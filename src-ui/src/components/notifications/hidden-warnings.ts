@@ -1,3 +1,4 @@
+import { defaultStorage } from '@kontourai/station-connect';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { toastStore } from '../../contexts/ToastContext';
@@ -37,7 +38,7 @@ const keyPrefix = (namespace: string) =>
 
 function readFact(key: string): WarningFact | undefined {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
+    const raw: unknown = JSON.parse(defaultStorage.get(key) ?? 'null');
     if (
       isRecord(raw) &&
       typeof raw.label === 'string' &&
@@ -51,15 +52,14 @@ function readFact(key: string): WarningFact | undefined {
 }
 
 function forget(key: string, fingerprint: string) {
-  if (readFact(key)?.fingerprint !== fingerprint) return;
-  localStorage.removeItem(key);
+  if (readFact(key)?.fingerprint !== fingerprint) return true;
+  if (!defaultStorage.remove(key)) return false;
   changed();
+  return true;
 }
 
-function saveChoice(save: () => void) {
-  try {
-    save();
-  } catch {
+function reportSave(saved: boolean) {
+  if (!saved) {
     toastStore.upsert({
       message: "Couldn't save your warning preference on this device.",
       tone: 'error',
@@ -91,22 +91,18 @@ export function useWarningVisibility(
 
   useEffect(() => {
     if (!key || !observed || storedFingerprint === undefined || hidden) return;
-    try {
-      forget(key, storedFingerprint);
-    } catch {
-      // A stale choice never suppresses the current fact, even if it cannot be removed.
-    }
+    forget(key, storedFingerprint);
   }, [key, observed, storedFingerprint, hidden]);
 
   return {
     hidden,
     onHide:
       key && fact && canChangeStoredChoice
-        ? () =>
-            saveChoice(() => {
-              localStorage.setItem(key, JSON.stringify(fact));
-              changed();
-            })
+        ? () => {
+            const saved = defaultStorage.set(key, JSON.stringify(fact));
+            if (saved) changed();
+            reportSave(saved);
+          }
         : undefined,
   };
 }
@@ -118,23 +114,17 @@ export function useHiddenWarnings() {
   return useMemo(() => {
     if (!namespace) return [];
     const prefix = keyPrefix(namespace);
-    try {
-      return Object.keys(localStorage).flatMap((key) => {
-        if (!key.startsWith(prefix)) return [];
-        const fact = readFact(key);
-        return fact
-          ? [
-              {
-                id: key.slice(prefix.length),
-                label: fact.label,
-                showAgain: () =>
-                  saveChoice(() => forget(key, fact.fingerprint)),
-              },
-            ]
-          : [];
-      });
-    } catch {
-      return [];
-    }
+    return defaultStorage.keysWithPrefix(prefix).flatMap((key) => {
+      const fact = readFact(key);
+      return fact
+        ? [
+            {
+              id: key.slice(prefix.length),
+              label: fact.label,
+              showAgain: () => reportSave(forget(key, fact.fingerprint)),
+            },
+          ]
+        : [];
+    });
   }, [namespace, version]);
 }
