@@ -222,9 +222,11 @@ function McpAppPreviewActions({
         target.requestScope.authorityKey === authority.authorityKey));
   const current = () =>
     authority.isCurrent() && target?.station?.isCurrent() !== false;
-  const previews = useFeaturePreviewsQuery(undefined, {
-    enabled: sameHost && current(),
-  });
+  const previews = useFeaturePreviewsQuery(
+    apiBase,
+    { enabled: sameHost && current() },
+    authority,
+  );
   const enabled =
     sameHost &&
     current() &&

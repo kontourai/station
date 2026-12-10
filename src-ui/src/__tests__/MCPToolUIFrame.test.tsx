@@ -146,35 +146,28 @@ describe('MCPToolUIFrame', () => {
         requestAuthority: authority,
       }));
       const mutations: unknown[] = [];
+      const json = (data: unknown) => Response.json({ success: true, data });
       fetchMock.mockImplementation((url: string, init?: RequestInit) => {
         if (url.endsWith('/api/feature-previews'))
-          return response([{ id: 'html-reply-choices', enabled }]);
-        if (url.endsWith('/ui-tools')) return response(['chart']);
+          return json([{ id: 'html-reply-choices', enabled }]);
+        if (url.endsWith('/ui-tools')) return json(['chart']);
         if (url.endsWith('/ui/chart'))
-          return response({ status: 'success', ref: toolRef, resourceUri });
+          return json({ status: 'success', ref: toolRef, resourceUri });
         if (url.endsWith('/ui/chart/resource'))
-          return response({ uri: resourceUri, text: '<main>Chart</main>' });
+          return json({ uri: resourceUri, text: '<main>Chart</main>' });
         if (
           url.endsWith('/mcp-app-preview?sessionId=apps&eventId=chart-result')
         )
-          return new Response(
-            JSON.stringify({
-              success: true,
-              data: {
-                reference: source,
-                toolRef,
-                resourceUri,
-                result: recorded,
-                actions: { board },
-              },
-            }),
-          );
+          return json({
+            reference: source,
+            toolRef,
+            resourceUri,
+            result: recorded,
+            actions: { board },
+          });
         if (init?.method === 'POST')
           mutations.push([url, JSON.parse(String(init.body))]);
-        if (url.endsWith('/api/board/pin'))
-          return new Response(
-            JSON.stringify({ success: true, data: { reference: board } }),
-          );
+        if (url.endsWith('/api/board/pin')) return json({ reference: board });
         throw new Error(`Unexpected request: ${url}`);
       });
       const turn = {
