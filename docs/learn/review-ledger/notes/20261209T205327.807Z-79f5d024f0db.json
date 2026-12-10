@@ -1,0 +1,7 @@
+{
+  "revision": "9d847140d3c59b597558211e78458ca3577ba4bf",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Project fixture journeys against the Projects and Settings rows. The 28 selected Chromium cases cover the current Basic info save refusal and discard guard, Workspace path suggestion dismissal and selection geometry, viewport-contained phone dock switching, and current Customize engine inventory. Four selected cases failed with the old fixtures or reversed path direction and passed after restoration. These were fixture-backed browser journeys, with no new live-provider claims.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-architecture.spec.ts","tests/project-forms.spec.ts","tests/project-lifecycle.spec.ts"]}
+  ]
+}
