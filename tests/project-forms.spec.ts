@@ -522,7 +522,9 @@ test.describe('Project forms', () => {
     }
   });
 
-  test('the Overview Folder card keeps the full path readable at 360px, 768px and 1280px', async (page) => {
+  test('the Overview Folder card keeps the full path readable at 360px, 768px and 1280px', async ({
+    page,
+  }) => {
     test.setTimeout(90_000);
     const project = await routeLongPathProject(page);
     for (const value of Object.values(LONG_WORKING_DIRECTORIES)) {

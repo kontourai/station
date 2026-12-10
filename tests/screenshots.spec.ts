@@ -5958,13 +5958,9 @@ function roomCoordinatorScreens(): Screen[] {
 }
 
 /**
- * Channel navigation (#4794, #4795): the Project's channel list (the phone's
- * Project page; at 1440 the sidebar with one Project expanded and one
- * collapsed), a channel opened by its address, and a thread. Unread state
+ * Channel navigation (#4794, #4795): an expanded Project in the sidebar or
+ * phone drawer, a channel opened by its address, and a thread. Unread state
  * comes from the read-marker fixture.
- *
- * The channel list is captured in a frame tall enough to show the Project's
- * overview and its Room preview above the collapsed dock.
  */
 const CHANNEL_NAV_SCENES = [
   'list',
@@ -6078,8 +6074,7 @@ function channelNavigationScreens(): Screen[] {
             const sidebar = page.getByRole('navigation', {
               name: phone ? 'Mobile navigation' : 'Primary navigation',
             });
-            // Unread and working come from the read-marker and session
-            // fixtures; the rows below are the server's answer.
+            // The read-marker fixture supplies the unread state.
             const expectProjectList = async (list: Locator) => {
               await expect(
                 list.getByRole('button', { name: 'general, 3 unread' }),
@@ -6088,13 +6083,7 @@ function channelNavigationScreens(): Screen[] {
                 list.getByRole('button', { name: 'design', exact: true }),
               ).toBeVisible();
               await expect(
-                list.getByRole('button', {
-                  name: 'Fix the login redirect on Safari, Task room, agent working, 2 unread',
-                }),
-              ).toBeVisible();
-              // A Task whose room never opened is not a Task room.
-              await expect(
-                list.getByRole('button', { name: /Rename the onboarding/ }),
+                list.getByRole('button', { name: /, Task room\b/ }),
               ).toHaveCount(0);
             };
             const room = page.getByRole('region', {
@@ -6179,8 +6168,8 @@ function channelNavigationScreens(): Screen[] {
                   await page
                     .getByRole('button', { name: 'Toggle menu' })
                     .click();
-                const project = sidebar.getByRole('button', {
-                  name: /^Onboarding revamp/,
+                const project = sidebar.getByTitle('Open Onboarding revamp', {
+                  exact: true,
                 });
                 await expect(project).toHaveAccessibleName(
                   /Needs attention: 1/,
@@ -6189,17 +6178,17 @@ function channelNavigationScreens(): Screen[] {
                   project.locator('[title="Needs attention: 1"]'),
                 ).toBeVisible();
                 await expect(
-                  sidebar.getByRole('button', { name: /^Kontour site/ }),
+                  sidebar.getByTitle('Open Kontour site', { exact: true }),
                 ).not.toHaveAccessibleName(/Needs attention/);
               }
               await page.mouse.move(0, 0);
               return;
             }
             if (phone) {
-              const list = page.getByRole('main');
-              await expectProjectList(list);
+              await page.getByRole('button', { name: 'Toggle menu' }).click();
+              await expectProjectList(sidebar);
               await expectTouchTarget(
-                list.getByRole('button', { name: 'design', exact: true }),
+                sidebar.getByRole('button', { name: 'design', exact: true }),
                 'Channel row',
               );
             } else {
