@@ -6175,7 +6175,7 @@ function channelNavigationScreens(): Screen[] {
                   /Needs attention: 1/,
                 );
                 await expect(
-                  project.locator('[title="Needs attention: 1"]'),
+                  project.getByText('1', { exact: true }),
                 ).toBeVisible();
                 await expect(
                   sidebar.getByTitle('Open Kontour site', { exact: true }),
