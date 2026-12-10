@@ -107,6 +107,7 @@ const KEPT_REASON_TEXT: Record<
   uncommitted: 'it has uncommitted changes',
   unpushed: 'it has unpushed commits',
   'session-running': 'a run in it was still working',
+  'checked-out-elsewhere': 'another checkout needs the branch',
   'unsafe-config': 'its repository config names a program git would run',
   failed: 'cleaning it up failed',
 };

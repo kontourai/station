@@ -108,10 +108,11 @@ export interface TaskWorktreeView {
   path: string;
   branch: string;
   /**
-   * Set when the Task finished but its worktree was kept: its policy keeps
+   * Set when the Task finished but its worktree or branch was kept: policy keeps
    * it (`policy`), removing it would lose work (`uncommitted`, `unpushed`),
    * a Session in it had a running turn (`session-running`, retried when the
-   * turn ends), the repository's own config names a program git would run
+   * turn ends), another checkout needs its branch (`checked-out-elsewhere`),
+   * the repository's own config names a program git would run
    * (`unsafe-config`), or finalization failed (`failed`).
    */
   kept?: {
@@ -120,6 +121,7 @@ export interface TaskWorktreeView {
       | 'uncommitted'
       | 'unpushed'
       | 'session-running'
+      | 'checked-out-elsewhere'
       | 'unsafe-config'
       | 'failed';
     at: string;

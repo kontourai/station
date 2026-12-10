@@ -1163,10 +1163,11 @@ refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Se
 Sessions in worktrees and the Task has one, the response adds
 `taskWorktree: {path, branch, kept?}`, and `workspaceBinding.worktreePath`
 and `branch` name that worktree; `workspaceBinding.workingDirectory` stays the
-Project checkout. `kept: {reason, at, detail?}` says why a finished Task's
-worktree was not removed (`policy`, `uncommitted`, `unpushed`,
-`session-running` or `failed`). See [Task dispatch](../design/task-dispatcher.md#workspace-isolation)
-(#4507).
+Project checkout. `kept: {reason, at, detail?}` explains why Station kept the
+worktree or its branch after the Task finished. Reasons include `policy`,
+`uncommitted`, `unpushed`, `session-running`, `unsafe-config`, and `failed`.
+`checked-out-elsewhere` means another checkout still needs the branch.
+See [Task dispatch](../design/task-dispatcher.md#workspace-isolation) (#4507).
 
 The Task dispatch and board-intent routes return 409 for a Task worktree
 refusal. `task-worktree-locked`, `task-worktree-has-submodules`,
