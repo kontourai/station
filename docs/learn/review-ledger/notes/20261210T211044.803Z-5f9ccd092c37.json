@@ -1,0 +1,21 @@
+{
+  "revision": "149f55c3b3bcb7554e885191a25ae3dc18033036",
+
+  "notes": [
+    {"path":"docs/design/developer-surface.md","note":"Phone Project settings rows use a space between the visible label and muted value. The browser derives each accessible name from those same words.","inputs":["docs/design/developer-surface.md","src-ui/src/components/SectionNavigation.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Phone Project settings rows use a space between the visible label and muted value. The browser derives each accessible name from those same words.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/SectionNavigation.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The shell owns phone Project settings scrolling, including the edge used by the sticky draft bar.","inputs":["docs/guides/responsive-ui.md","src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/user/settings.md","note":"The shell owns phone Project settings scrolling, including the edge used by the sticky draft bar. Phone Project settings rows use a space between the visible label and muted value. The browser derives each accessible name from those same words.","inputs":["docs/user/settings.md","src-ui/src/components/SectionNavigation.tsx","src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"The picker focus, direction and hit target check now places the control clear of the phone save bar before taking the hit samples. This historical invitation capture is outside the Project settings scroll and draft controls.","inputs":["docs/learn/media/project-invitation-before-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"The picker focus, direction and hit target check now places the control clear of the phone save bar before taking the hit samples. This historical invitation capture is outside the Project settings scroll and draft controls.","inputs":["docs/learn/media/project-invitation-before-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"The picker focus, direction and hit target check now places the control clear of the phone save bar before taking the hit samples. This historical invitation capture is outside the Project settings scroll and draft controls.","inputs":["docs/learn/media/project-invitation-after-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"The picker focus, direction and hit target check now places the control clear of the phone save bar before taking the hit samples. This historical invitation capture is outside the Project settings scroll and draft controls.","inputs":["docs/learn/media/project-invitation-after-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}
