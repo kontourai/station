@@ -165,13 +165,9 @@ describe('pinned launch fields reach the engine child', () => {
         },
       },
     });
-    const exec = createMuseProcess(
-      ['exec', '--json', 'hello'],
-      undefined,
-      undefined,
-      undefined,
-      '/fixture-user-muse',
-    );
+    // An unlocked pin fills only what the connection left unset, so this
+    // connection names no program of its own and the pin supplies it.
+    const exec = createMuseProcess(['exec', '--json', 'hello']);
     await exited(exec.process as never);
     exec.release?.();
     let recorded = engine.read();
