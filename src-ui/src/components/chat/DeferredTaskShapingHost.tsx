@@ -10,7 +10,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { toastStore } from '../../contexts/ToastContext';
-import { dispatchNewChatIntent } from '../../lib/newChatIntent';
+import { openNewChatDraft } from '../../lib/newChatIntent';
 import {
   TASK_SHAPING_EVENT,
   type TaskShapingRequest,
@@ -38,14 +38,14 @@ export function TaskShapingHost() {
   const start = useEffectEvent(async (request: TaskShapingRequest) => {
     if (pending.current) return;
     if (!request.source) {
-      showChatPageOrDock(() => navigation.setDockState(true, true));
-      if (
-        !dispatchNewChatIntent({
+      const opened = await openNewChatDraft(
+        {
           taskShaping: true,
           selection: { context: request.projectSlug ?? '__global__' },
-        })
-      )
-        toastStore.show('Open Chat, then choose New Task again.');
+        },
+        () => showChatPageOrDock(() => navigation.setDockState(true, true)),
+      );
+      if (!opened) toastStore.show('Open Chat, then choose New Task again.');
       return;
     }
     if (!authority?.isCurrent()) {
