@@ -26,14 +26,14 @@ function formatMoney(
 export function formatCostBuckets(
   reported: readonly ThreadUsageReportedCost[] | undefined,
   estimated: readonly ThreadUsageEstimatedCost[] | undefined,
-  compact = false,
+  presentation: 'breakdown' | 'signature' | 'details' = 'breakdown',
 ): string | undefined {
+  const compact = presentation !== 'breakdown';
   const parts = [
-    ...(reported ?? []).map((bucket) =>
-      compact
-        ? formatMoney(bucket.amount, bucket.currency, true)
-        : `${formatMoney(bucket.amount, bucket.currency)} reported`,
-    ),
+    ...(reported ?? []).map((bucket) => {
+      const amount = formatMoney(bucket.amount, bucket.currency, compact);
+      return presentation === 'signature' ? amount : `${amount} reported`;
+    }),
     ...(estimated ?? []).map((bucket) =>
       compact
         ? `${formatMoney(bucket.amount, bucket.currency, true)} est.`

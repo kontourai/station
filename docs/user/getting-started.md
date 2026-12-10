@@ -855,10 +855,15 @@ once the chat has an answer. Project chats can offer **Turn into Task**.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back.
 
-Open **Details** to expand or collapse **Setup**, **Usage**, or **Work**.
-**Setup** holds the chat's goal where supported, plus quick controls for reasoning
-and tool details. Use **More in Settings** there to reach **Settings → Chat**
-for display and device preferences.
+On desktop, Chats shows the inbox and open chat side by side. On phones, pick
+a chat from the list and use Back to return.
+
+Open **Details** to see what's running, the chat's lineage, usage with children,
+and linked pull request checks. **Customize** lets you hide or reorder these
+sections on this device. **Setup** shows the chat's agent, model and account,
+and offers quick controls for reasoning and tool details. The inspector also
+holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
+with a recorded patch, choose **Open turn patch** to review it under Changes.
 
 To change engines, open the composer's model picker and choose a model under
 **Switches agent**. **Switch agent** shows what carries over and what starts
@@ -902,8 +907,8 @@ choose **Back to parent chat** in the chat's **⋯** sheet. The return action is
 also available when you reopen an older side chat from a link.
 
 Home, the Inbox and the legacy **Open chat** picker show a side chat in the
-status group for its own work. With **Chat workspace** on, the desktop Project
-sidebar and chat palette list it beneath its parent when both chats are visible.
+status group for its own work. With **Chat workspace** on, the chat palette
+lists it beneath its parent when both chats are visible.
 History lists it under **Side chats** on its parent's row. A side chat in another
 Project than the one History is
 scoped to has no entry, as its row would not be listed. Closing a side chat

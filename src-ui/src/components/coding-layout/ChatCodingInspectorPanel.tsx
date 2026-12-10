@@ -3,16 +3,24 @@ import { type RefObject, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useProject } from '../../contexts/ProjectsContext';
 import { Button } from '../Button';
-import {
-  type SessionContextCardProps,
-  SessionContextRows,
-} from '../chat-dock/SessionContextCard';
+import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
+import { SubagentTranscriptCard } from '../chat/SubagentTranscriptCard';
+import { foldTranscriptChildren } from '../chat/transcript-child-work';
+import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
+import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
+import {
+  type ChatInspectorData,
+  ChatInspectorDetails,
+} from './ChatInspectorDetails';
+import { useChatInspectorLineage } from './ChatInspectorLineage';
+import { ChatInspectorSetup } from './ChatInspectorSetup';
+import { ChatInspectorTurnPatch } from './ChatInspectorTurnPatch';
 import { DiffPanel } from './DiffPanel';
 import { FileContentViewer } from './FileContentViewer';
 import { FileTreePanel } from './FileTreePanel';
@@ -22,8 +30,10 @@ import './ChatCodingInspectorPanel.css';
 
 const chatInspectorTabs = [
   { key: 'details', label: 'Details' },
+  { key: 'setup', label: 'Setup' },
   { key: 'changes', label: 'Changes' },
   { key: 'files', label: 'Files' },
+  { key: 'delegated', label: 'Delegated' },
   { key: 'terminal', label: 'Terminal' },
 ] as const;
 
@@ -34,6 +44,9 @@ export function ChatInspectorPanel({
   tab,
   onSelect,
   details,
+  data,
+  patch,
+  onClearPatch,
   project,
   inline,
   anchorRef,
@@ -44,6 +57,9 @@ export function ChatInspectorPanel({
   tab: ChatInspectorTab;
   onSelect: (tab: ChatInspectorTab) => void;
   details: SessionContextCardProps;
+  data: ChatInspectorData;
+  patch?: ChatTurnPatchTarget;
+  onClearPatch: () => void;
   project: { slug: string; workingDir: string; threadId?: string } | null;
   inline: boolean;
   anchorRef: RefObject<HTMLElement | null>;
@@ -51,6 +67,19 @@ export function ChatInspectorPanel({
   onClose: () => void;
 }) {
   const [filePath, setFilePath] = useState<string | null>(null);
+  const history = useChatInspectorLineage(
+    data.conversationId,
+    data.apiBase,
+    data.requestScope,
+    tab === 'details' || tab === 'delegated',
+  );
+  const work =
+    tab === 'delegated'
+      ? [...foldTranscriptChildren(history.data?.events)].filter(
+          ([, child]) =>
+            child.item.status !== 'running' || !details.details?.runningWork,
+        )
+      : [];
   const content = (
     <>
       <ResponsiveDialogHeader
@@ -68,7 +97,7 @@ export function ChatInspectorPanel({
         }}
         activation="manual"
         aria-label="Chat inspector"
-        fill
+        className="chat-inspector__tabs"
       />
       {chatInspectorTabs.map(({ key }) => (
         <div
@@ -80,12 +109,63 @@ export function ChatInspectorPanel({
           hidden={tab !== key}
         >
           {tab !== key ? null : key === 'details' ? (
-            <div className="session-context-card chat-inspector__details">
-              <SessionContextRows
-                {...details}
-                onOpenChanges={() => onSelect('changes')}
-              />
+            <ChatInspectorDetails
+              data={data}
+              details={details}
+              history={history}
+              onOpenChanges={() => {
+                onClearPatch();
+                onSelect('changes');
+              }}
+            />
+          ) : key === 'setup' ? (
+            <ChatInspectorSetup data={data} details={details} />
+          ) : key === 'delegated' ? (
+            <div className="chat-inspector__details">
+              {details.details?.runningWork}
+              {history.isLoading ? (
+                <SkeletonBlock count={1} label="Loading delegated work" />
+              ) : history.isError ? (
+                <ErrorState
+                  variant="compact"
+                  title="Couldn’t read delegated work"
+                  action={
+                    <Button onClick={() => void history.refetch()}>
+                      Retry
+                    </Button>
+                  }
+                />
+              ) : work.length > 0 ? (
+                <ConversationConnectionProvider
+                  value={{
+                    apiBase: data.apiBase,
+                    requestScope: data.requestScope ?? undefined,
+                    station: data.station,
+                  }}
+                >
+                  {work.map(([key, child]) => (
+                    <SubagentTranscriptCard
+                      key={key}
+                      child={{ ...child, stationName: data.where }}
+                    />
+                  ))}
+                </ConversationConnectionProvider>
+              ) : !details.details?.runningWork ? (
+                <Empty variant="compact" label="No delegated work recorded" />
+              ) : null}
             </div>
+          ) : key === 'changes' && patch ? (
+            <>
+              <div className="chat-inspector__details">
+                <h3>Observed turn patch</h3>
+                {project && (
+                  <Button variant="ghost" size="sm" onClick={onClearPatch}>
+                    Working tree
+                  </Button>
+                )}
+              </div>
+              <ChatInspectorTurnPatch target={patch} />
+            </>
           ) : !project ? (
             <Empty variant="compact" label="This chat has no project folder" />
           ) : key === 'terminal' ? (

@@ -2253,13 +2253,18 @@ crowded and that nothing said what belonged in it. The rule:
 
 The preview uses one header across the dock, the full-screen chat and phones.
 On desktop, the title, Chats button and **More → Chats** open the chat
-switcher. The switcher supports search and grouped chats. Section arrangement
-is available in the Chats column when the preview is off. On phones, Back
-opens the grouped Chats list. The status opens **This chat**, where you can
-see the workspace, branch, model, approvals, work and usage. The summary
-shows the chat's age with the absolute start time in a tooltip. The Changes
-button shows the visible conversation's changed-file count and opens its
-file list.
+switcher. The switcher supports search and grouped chats. On the desktop Chats
+page, full inbox rows appear beside the chat, with section arrangement and
+inline approval controls available. On phones, Back opens the grouped Chats
+list.
+
+The status opens **This chat**. On the Chats page, **Details** shows the current
+execution, lineage, usage and linked pull request checks. Customize controls
+which sections appear and their order on this device. **Setup** keeps the
+chat's configuration, **Files** shows the folder, **Changes** shows the
+working tree or an observed turn patch, **Delegated** shows child work, and
+**Terminal** is bound to the chat's execution. The Changes button shows the
+visible conversation's changed-file count.
 
 While a subagent is open on desktop, a breadcrumb replaces the title:
 Back, the parent chat, then the subagent. The parent's status and Changes

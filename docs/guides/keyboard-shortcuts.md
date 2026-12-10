@@ -77,6 +77,10 @@ enabled, **⌘O** on macOS or **Ctrl+O** on Windows and Linux opens the chat
 palette. Use the arrow keys to move and Enter to open the selected chat.
 Ctrl+Enter opens it in the dock. Escape closes the palette.
 
+On the desktop Chats page, **⌥↑** and **⌥↓** move through the displayed chats.
+**⌘J** opens the next chat that needs you and **⌘\** shows or hides the list.
+On Windows and Linux, use Alt for Option and Ctrl for Command.
+
 ## Shortcut list
 
 Press **⌘/** on macOS or **Ctrl+/** on Windows and Linux, or **?** when focus is

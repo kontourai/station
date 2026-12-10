@@ -21,7 +21,7 @@ export function ReplySignature({
   const cost = formatCostBuckets(
     metrics?.reportedCost,
     metrics?.estimatedCost,
-    true,
+    'signature',
   );
   return (
     <fieldset className="message-action-bar__meta" aria-label="Reply signature">

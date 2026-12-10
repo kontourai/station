@@ -590,10 +590,15 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   await act(async () => {
     await vi.dynamicImportSettled();
   });
+  expect(screen.queryByRole('tab', { name: 'Details' })).toBeNull();
+  const list = await screen.findByRole('complementary', { name: 'Chats' });
+  const workspace = list.closest('.chat-dock__workspace');
+  expect(workspace?.contains(screen.getByTestId('reader'))).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /^Details/ }));
   const details = await screen.findByRole('tab', { name: 'Details' });
   expect(details.getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('button', { name: 'Changes: 1 file' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '1 changed file' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Changes: 1 file' }));
   expect(
     screen.getByRole('tab', { name: 'Changes' }).getAttribute('aria-selected'),
   ).toBe('true');

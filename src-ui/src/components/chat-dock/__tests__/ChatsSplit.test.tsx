@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { useState } from 'react';
+import { expect, test, vi } from 'vitest';
+import { KeyboardShortcutsProvider } from '../../../contexts/KeyboardShortcutsContext';
+import type { HomeWorkItem } from '../../../views/home/home-view-model';
+import { ChatsSplit } from '../ChatsSplit';
+
+vi.mock('../../../contexts/ProjectsContext', () => ({
+  useProjects: () => ({ projects: [] }),
+}));
+
+const NOW = Date.parse('2026-12-09T18:00:00Z');
+const items: HomeWorkItem[] = (
+  [
+    ['First decision', 'Needs attention'],
+    ['Second decision', 'Needs attention'],
+    ['Working chat', 'Running'],
+    ['Idle chat', 'Ready'],
+  ] as const
+).map(([title, lifecycleLabel], index) => ({
+  id: String(index),
+  kind: 'chat',
+  kindLabel: 'Direct chat',
+  title,
+  projectLabel: 'Station',
+  agentLabel: 'Coder',
+  modelLabel: 'GPT-5',
+  updatedAt: NOW - index * 10_000,
+  lifecycleLabel,
+  chatSessionId: String(index),
+}));
+
+function Workspace() {
+  const [chat, setChat] = useState('2');
+  return (
+    <KeyboardShortcutsProvider>
+      <ChatsSplit
+        items={items}
+        activeChatSessionId={chat}
+        openChatSessionIds={items.map(({ id }) => id)}
+        onFocusChat={setChat}
+        onOpenConversation={vi.fn()}
+        onOpenSession={vi.fn()}
+        onCloseChat={vi.fn()}
+        onOpenHistory={vi.fn()}
+        now={NOW}
+      />
+      <article aria-label="Open chat">
+        {items.find(({ id }) => id === chat)?.title}
+      </article>
+    </KeyboardShortcutsProvider>
+  );
+}
+
+test('Option arrows follow the displayed chats and Command J advances through the ones that need you', async () => {
+  render(<Workspace />);
+  const open = () =>
+    screen.getByRole('article', { name: 'Open chat' }).textContent;
+  const list = within(screen.getByRole('complementary', { name: 'Chats' }));
+  expect(list.getByText('First decision')).toBeTruthy();
+  expect(open()).toBe('Working chat');
+  fireEvent.keyDown(document.body, { key: 'ArrowDown', altKey: true });
+  await waitFor(() => expect(open()).toBe('Idle chat'));
+  fireEvent.keyDown(document.body, { key: 'ArrowUp', altKey: true });
+  await waitFor(() => expect(open()).toBe('Working chat'));
+  const primary = navigator.platform.toUpperCase().includes('MAC')
+    ? { metaKey: true }
+    : { ctrlKey: true };
+  fireEvent.keyDown(document.body, { key: 'j', ...primary });
+  await waitFor(() => expect(open()).toBe('First decision'));
+  fireEvent.keyDown(document.body, { key: 'j', ...primary });
+  await waitFor(() => expect(open()).toBe('Second decision'));
+  fireEvent.keyDown(document.body, { key: '\\', ...primary });
+  expect(screen.queryByRole('complementary', { name: 'Chats' })).toBeNull();
+  expect(open()).toBe('Second decision');
+  fireEvent.click(screen.getByRole('button', { name: /Show chats/ }));
+  expect(screen.getByRole('complementary', { name: 'Chats' })).toBeTruthy();
+});
