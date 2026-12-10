@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   fireEvent,
   render,
@@ -208,10 +209,26 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: false,
     mutateAsync: createTask,
   }),
-  useDispatchTaskMutation: () => ({
-    isPending: false,
-    mutateAsync: dispatchTask,
-  }),
+  useDispatchTaskMutation: () => {
+    const [failure, setFailure] = useState<{
+      variables: { taskId: string };
+      error: unknown;
+    }>();
+    return {
+      isPending: false,
+      ...failure,
+      mutateAsync: async (input: { taskId: string }) => {
+        try {
+          const result = await dispatchTask(input);
+          setFailure(undefined);
+          return result;
+        } catch (error) {
+          setFailure({ variables: input, error });
+          throw error;
+        }
+      },
+    };
+  },
   useUpdateTaskStatusMutation: () => ({
     isPending: false,
     mutateAsync: updateTaskStatus,
@@ -499,7 +516,7 @@ describe('ProjectTasksSection', () => {
       screen.getByRole('button', { name: 'Start Existing task' }),
     );
     await waitFor(() => expect(showToast).toHaveBeenCalledOnce());
-    expect(showToast.mock.calls[0]?.[0]).toMatch(/^Couldn’t start the Task\./);
+    expect(showToast.mock.calls[0]?.[0]).toBe('Couldn’t start the Task.');
     expect(
       within(screen.getByRole('region', { name: /^Idle/ })).getByText(
         'Existing task',
@@ -955,6 +972,47 @@ describe('ProjectTasksSection', () => {
     );
     expect(screen.getByText(/spawned session/)).toBeTruthy();
   });
+
+  test.each([
+    [
+      'task-worktree-locked',
+      'Git has the previous Task worktree locked. Reconnect its drive or unlock it with git worktree unlock, then dispatch again.',
+    ],
+    [
+      'task-worktree-has-submodules',
+      'Git still holds submodule data for the previous Task worktree. Save it, then remove this worktree with Git before retrying.',
+    ],
+    [
+      'task-worktree-create-unfinished',
+      "Git did not finish creating this Task's worktree. Remove it with git worktree remove --force --force, then dispatch again.",
+    ],
+  ])(
+    'shows the previous worktree path under a refused Task dispatch (%s)',
+    async (code, message) => {
+      const path = '/workspace/disconnected-drive/task-a';
+      dispatchTask.mockRejectedValueOnce(
+        new StationHttpError(400, message, {
+          code,
+          details: { worktreePath: path },
+        }),
+      );
+      render(
+        <ProjectTasksSection
+          slug="project-alpha"
+          projectId="project-alpha"
+          agents={['agent-one']}
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details for Existing task' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Dispatch' }));
+      const alert = await screen.findByRole('alert');
+      expect(within(alert).getByText(message)).toBeTruthy();
+      expect(within(alert).getByText(path, { selector: 'code' })).toBeTruthy();
+      expect(showToast).not.toHaveBeenCalled();
+    },
+  );
 
   test('shows a compact workflow line, tagged "matched by title", on a title-heuristic match', async () => {
     workflowTasks = [
