@@ -4,16 +4,17 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
+  render as renderInDom,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import { useSyncExternalStore } from 'react';
+import { type ReactElement, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { RegionShells } from '../../app-shell/RegionShells';
 import { ambientChatPaneFailureContext } from '../../components/chat-dock/chatPaneFailureContext';
 import { activeChatsStore } from '../../contexts/active-chats-store';
+import { NavigationProvider } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { RegionModelProvider } from '../../contexts/RegionModelContext';
 import { RegionPaneHost } from '../RegionPaneHost';
@@ -34,20 +35,6 @@ import { RegionPaneHost } from '../RegionPaneHost';
 vi.mock('../../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({ chatDockHeight: 320, chatDockWidth: 400 }),
   useDeviceSettingsActions: () => ({ setDeviceSetting: () => {} }),
-}));
-
-// `DockShell`'s own chrome reads this hook; the failure context deliberately
-// reads the navigation STORE instead, which stays real here.
-vi.mock('../../contexts/NavigationContext', () => ({
-  useNavigation: () => ({
-    dockMode: 'bottom',
-    isDockOpen: true,
-    isDockMaximized: false,
-    pathname: '/',
-    setDockState: () => {},
-    setDockMode: () => {},
-    collapseMaximizedDock: () => {},
-  }),
 }));
 
 vi.mock('../../contexts/ApiBaseContext', () => ({
@@ -78,6 +65,10 @@ const STORE_KEY = 'chat-failure-store-key';
 const CONVERSATION_ID = 'conversation-that-crashes';
 const TITLE = 'Are you running the latest version? Run ls -la';
 const CRASH = "Cannot read properties of undefined (reading 'capabilities')";
+
+function render(ui: ReactElement) {
+  return renderInDom(ui, { wrapper: NavigationProvider });
+}
 
 /** Throws while its conversation is the open one, like a conversation-specific crash. */
 function ConversationSpecificCrash() {
@@ -114,6 +105,7 @@ beforeEach(() => {
     conversationId: CONVERSATION_ID,
   });
   navigationStore.setActiveChat(CONVERSATION_ID);
+  navigationStore.setDockState(true, false);
 });
 
 afterEach(() => {
@@ -121,6 +113,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   activeChatsStore.removeChat(STORE_KEY);
   navigationStore.setActiveChat(null);
+  navigationStore.setDockState(false, false);
   window.localStorage.clear();
   delete (globalThis.navigator as { locks?: unknown }).locks;
 });
@@ -294,7 +287,10 @@ test('the failure can minimize the dock its header would have collapsed', async 
     />,
   );
   await screen.findByRole('region', { name: 'Chat unavailable' });
+  const dock = screen.getByRole('region', { name: 'Dock', exact: true });
+  expect(dock.classList.contains('is-collapsed')).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Minimize' }));
+  expect(dock.classList.contains('is-collapsed')).toBe(true);
   expect(new URL(window.location.href).searchParams.get('dock')).toBeNull();
   expect(new URL(window.location.href).searchParams.get('maximize')).toBeNull();
 });
