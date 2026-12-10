@@ -29,15 +29,15 @@ import {
   STATION_PROOF_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
+import {
+  activeLocalStationPath,
+  readActiveLocalStation,
+} from '@kontourai/station-shared/active-local-station';
 import { readExistingEnvironmentSecurityRecord } from '@kontourai/station-shared/environment-security-record';
 import {
   ENVIRONMENT_ACCESS_ACTIONS,
   environmentAccessRoute,
 } from '../environment-access-actions.js';
-import {
-  activeLocalStationPath,
-  readActiveLocalStation,
-} from './active-local-station.js';
 import {
   type ApiBaseSource,
   configureApiCredential,
@@ -652,8 +652,12 @@ async function mintEnvironmentPairingOffer(
           'code' in error &&
           error.code === 'origin_forbidden'
         ) {
+          const origin = new URL(publication.endpoint).origin;
+          // Station admits its own Serve address by itself when that address
+          // serves only this Station and Funnel is off; anything else is an
+          // address the operator has to allow.
           throw new Error(
-            `Station refuses the published Origin. Add --allowed-origin=${new URL(publication.endpoint).origin} to this instance's service startup arguments, restart it, and rerun the offer.`,
+            `Station does not accept ${origin} as its own address. Add ${origin} under Station › Devices with access › Allowed addresses, then rerun the offer. Station accepts a Tailscale Serve address on its own only when it serves nothing but this Station and Funnel is off.`,
           );
         }
         throw error;
@@ -699,10 +703,11 @@ function formatEnvironmentOfferOutput(input: {
     `Pairing code: ${input.offer.manualCode}`,
     `Expires: ${expires}`,
     `Access: ${input.offer.scope}`,
+    ...(input.publication?.note ? [input.publication.note] : []),
     input.publication
       ? `Reachability: published privately on this tailnet as ${input.publication.endpoint}.`
       : isLoopbackApiBase(endpoint)
-        ? 'Reachability: this offer uses loopback, so a phone cannot reach it directly. Use a reviewed reachable endpoint through the Computers page.'
+        ? 'Reachability: this offer uses loopback, so a phone cannot reach it directly. Rerun with --tailscale to publish this Station privately on your tailnet, or with --advertise-url=<url> to name an address the phone can already reach.'
         : 'Reachability: verify this advertised endpoint from the joining device; publication and Origin admission are managed separately.',
     'Payload (one-time pairing offer; scan or paste into Join):',
     input.payload,

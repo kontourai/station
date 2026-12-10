@@ -1,0 +1,23 @@
+{
+  "revision": "d9172d5ea5a114e6202e1de8b1cb16cfc1e887b3",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the dock, reader, inspector, and pop-out to the app connection provider. Details and the More menus use the same worktree read, and opening Details does not fetch it again. Checked placement, composer, configuration, and guide claims against their callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced the dock, reader, inspector, and pop-out to the app connection provider. Details and the More menus use the same worktree read, and opening Details does not fetch it again. Checked placement, composer, configuration, and guide claims against their callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the dock, reader, inspector, and pop-out to the app connection provider. Details and the More menus use the same worktree read, and opening Details does not fetch it again. Checked placement, composer, configuration, and guide claims against their callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the dock, reader, inspector, and pop-out to the app connection provider. Details and the More menus use the same worktree read, and opening Details does not fetch it again. Checked placement, composer, configuration, and guide claims against their callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the dock, reader, inspector, and pop-out to the app connection provider. Details and the More menus use the same worktree read, and opening Details does not fetch it again. Checked placement, composer, configuration, and guide claims against their callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the dock, reader, inspector, and pop-out to the app connection provider. Details and the More menus use the same worktree read, and opening Details does not fetch it again. Checked placement, composer, configuration, and guide claims against their callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Traced the dock, reader, inspector, and pop-out to the app connection provider. Details and the More menus use the same worktree read, and opening Details does not fetch it again. Checked placement, composer, configuration, and guide claims against their callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the dock, reader, inspector, and pop-out to the app connection provider. Details and the More menus use the same worktree read, and opening Details does not fetch it again. Checked placement, composer, configuration, and guide claims against their callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Traced the dock, reader, inspector, and pop-out to the app connection provider. Details and the More menus use the same worktree read, and opening Details does not fetch it again. Checked placement, composer, configuration, and guide claims against their callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

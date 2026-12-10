@@ -132,6 +132,8 @@ export interface WorktreeOutputSettlementEvidence {
   pullRequest?: WorktreeOutputPullRequestEvidence;
   /** `discarded`: the worktree had uncommitted or untracked changes. */
   hadUncommittedChanges?: boolean;
+  /** `discarded`: the folder was already absent when Station checked it for this decision. */
+  folderAlreadyMissing?: true;
   /** `discarded`: the request accepted losing those changes. */
   acceptedUncommittedLoss?: boolean;
   /**
@@ -250,12 +252,26 @@ export interface ProjectWorktreesRead {
   unrecordedLimited?: boolean;
 }
 
+export const WORKTREE_DISCARD_REFUSAL_DETAIL = 'worktree-discard-refusal';
+
 /**
  * What discarding a Session's worktree would lose, read now. It records and
  * removes nothing; a discard is judged again when it is asked for.
  */
 export type WorktreeDiscardInspection =
-  | { state: 'missing' }
+  | {
+      state: 'missing';
+      /** The folder itself is absent, including when Git still lists it. */
+      folderMissing?: true;
+      /** The folder, its Git record, and the branch are gone. */
+      nothingLeftToDiscard?: true;
+      /** The branch head (or pending discard's recorded head); send as `expectedHead`. */
+      head?: string;
+      containsSubmodules?: boolean;
+      blockedDetail?: string;
+      turnRunning?: boolean;
+      branchCheckedOutElsewhere?: boolean;
+    }
   /**
    * A discard began and its folder is still on disk, no longer listed by Git
    * as this Session's worktree. A discard is refused
@@ -273,6 +289,10 @@ export type WorktreeDiscardInspection =
        * discard removes them with the folder and asks for no acceptance.
        */
       ignoredFiles: number;
+      /** Git still holds submodule data for this worktree. */
+      containsSubmodules?: boolean;
+      /** Host-authored explanation for a blocked discard. */
+      blockedDetail?: string;
       /**
        * `false` when every commit is on the base branch, or the branch has
        * none of its own. `null` when it has commits and the base names no
@@ -317,13 +337,12 @@ export type WorktreeOutputSettlementRefusal =
   | 'worktree-missing'
   | 'unsafe-repository-config'
   | 'uncommitted-changes'
+  | 'worktree-has-submodules'
   | 'branch-moved'
   /**
    * Git did not remove the worktree, and the answer's sentence says which
-   * way: it is locked in Git, Git refused for another reason, or Git stopped
-   * partway because a file is in use or a folder cannot be written. In the
-   * last case, unlike every other refusal, part of the folder may already
-   * be gone. The discard stays pending.
+   * way: it is locked, Git refused, Git could not finish, or Git was
+   * interrupted by a signal. The discard stays pending.
    */
   | 'removal-failed'
   /**

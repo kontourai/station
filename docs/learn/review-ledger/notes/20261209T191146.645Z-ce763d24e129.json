@@ -1,0 +1,27 @@
+{
+  "revision": "43eba0b8b1d835d5ed93f499dcde3f5a6fbbbcb8",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Traced the discard dialog and HTTP route to the pending store, exact Git worktree removal, and conditional branch deletion. Real Git route tests cover missing folders with and without a Git entry, an entry left after removal, interruption, submodule refusal before intent, and changed heads.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/worktree-output-settlement-service.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked shared ConversationBody and Activity ownership against the composer change. The existing notice and send-disabled controls consume the local settled-worktree record.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked ConversationBody request routing. The worktree facts query uses the existing host request scope for host conversations, and paired and replay surfaces keep their connection authority.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked that the API reference changes only the Session worktree settlement section. The terminal socket credit protocol and linked anchor retain their existing descriptions.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API and SDK reading route against the updated Session worktree settlement section. Existing route paths and credential checks remain applicable to those integration examples.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked inspection variants, expected-head requests, missing-folder evidence, and failure messages against the route, persisted record, and real Git tests. The submodule refusal uses the same host-authored copy in inspect and discard. The route uses the existing Session authority and response envelope.","inputs":["docs/reference/api.md","src-server/routes/orchestration/worktree-output-settlement.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the additive fields on WorktreeDiscardInspection and WorktreeOutputSettlementEvidence, with HTTP request validation still owned by the route. Confirmed the provisioning runner distinguishes a signal and uses the C locale for Git error classification.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the worktree-settlement client response and refusal envelope against the additive inspection fields and the real Git route refusal. The SDK forwards the head and server refusal through the existing request methods.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared Discard control in Chat Details and Project settings, including how it describes an already missing folder, and traced the discarded record to the Workspace row and composer.","inputs":["docs/user/getting-started.md","src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the existing conversation owner and host-scoped React Query convention against the composer update. The shared reply composer still owns its notice and disabled state.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked that the SDK reference documents the additive discard fields and reuses the public Session worktree client and contracts. Existing request and authority ownership still apply.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

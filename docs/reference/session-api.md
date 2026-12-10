@@ -1113,8 +1113,8 @@ to keep inside the event, Station stores it out of line and the event carries
 when the tool call it gates holds spilled arguments, of their references:
 a Codex file change's diff lives only in its `tool.started`).
 `GET /api/orchestration/sessions/:threadId/requests/:requestId/content-binding`
-returns what an allow must load: the stored `request`, its `bound`
-`tool.started` events, whether the digest is `required`, and the
+returns what an allow must load: the `request` projected for the caller, its
+`bound` `tool.started` events, whether the digest is `required`, and the
 `viewedContentDigest`. A client loads every reference in them through
 `GET /api/orchestration/sessions/:threadId/content/:ref`, checks the digest
 against its own computation, and sends it. Without it the
@@ -2267,6 +2267,13 @@ Station decides nothing from the answer; a later `engine-mcp.status` reports
 the server's new state. A report carries `reconnect: true` only when the
 Session's engine declares a reconnect Station can send; clients offer
 Reconnect and Sign in only then.
+
+Event and input-request reads serve URL request links and `servers[].authUrl`
+only to a current caller who can answer the Session's requests. Other Session
+readers still receive the request message, requester, and purpose. This
+projection also applies to historical replay and reads through a paired Station.
+Inspection of an open URL request returns `linkRequest` with the same
+projection.
 
 ### Engine continuity and rewind (`/sessions/:threadId/continuity`, `/rewind`)
 
