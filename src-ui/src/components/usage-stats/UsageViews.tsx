@@ -32,6 +32,7 @@ import {
   usagePresets,
   usageRowCost,
   usageRowValue,
+  writePersonalUsageViews,
 } from './usage-view-model';
 import './UsageRollupPanel.css';
 
@@ -55,9 +56,7 @@ export function UsageViews() {
       key={JSON.stringify([scope.apiBase, scope.authorityKey, personOnStation])}
       scope={scope}
       agentEnabled={agentEnabled}
-      storageKey={
-        personOnStation ? `station-usage-views:${personOnStation}` : undefined
-      }
+      personOnStation={personOnStation}
     />
   );
 }
@@ -65,17 +64,17 @@ export function UsageViews() {
 function StationUsageViews({
   scope,
   agentEnabled,
-  storageKey,
+  personOnStation,
 }: {
   scope: Scope;
   agentEnabled: boolean;
-  storageKey?: string;
+  personOnStation?: string;
 }) {
   const tabId = useId();
   const { projects } = useProjects();
   const showEstimates = useShowEstimatedCosts();
   const [saved, setSaved] = useState(() =>
-    storageKey ? readPersonalUsageViews(storageKey) : [],
+    personOnStation ? readPersonalUsageViews(personOnStation) : [],
   );
   const [selected, setSelected] = useState<string>('day');
   const [draft, setDraft] = useState<UsageViewDefinition>(defaultUsageView);
@@ -135,19 +134,17 @@ function StationUsageViews({
   };
   const save = () => {
     const title = name.trim();
-    if (!title || !storageKey || !scope.isCurrent()) return;
+    if (!title || !personOnStation || !scope.isCurrent()) return;
     const view = {
       ...draft,
       id: activeSaved?.id ?? `saved-${randomCorrelationId()}`,
       name: title,
     };
-    const latest = readPersonalUsageViews(storageKey);
+    const latest = readPersonalUsageViews(personOnStation);
     const next = activeSaved
       ? latest.map((item) => (item.id === view.id ? view : item))
       : [...latest, view];
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
+    if (!writePersonalUsageViews(personOnStation, next)) {
       setSaveError(true);
       return;
     }
@@ -184,7 +181,7 @@ function StationUsageViews({
           onSelect={select}
           activation="manual"
         />
-        <Button size="sm" onClick={startCustom} disabled={!storageKey}>
+        <Button size="sm" onClick={startCustom} disabled={!personOnStation}>
           New view
         </Button>
       </div>

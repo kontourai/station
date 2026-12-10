@@ -1,3 +1,4 @@
+import { defaultStorage } from '@kontourai/station-connect';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { UsageRollupRow } from '@kontourai/station-contracts/usage-rollup';
 import type { UsageRollupQuery } from '@kontourai/station-sdk/usage-rollup-query';
@@ -80,29 +81,48 @@ function isSavedView(value: unknown): value is SavedUsageView {
   );
 }
 
-function readSavedUsageViews(key: string): SavedUsageView[] {
+function parseSavedUsageViews(raw: string | null): SavedUsageView[] {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    const value: unknown = JSON.parse(raw ?? '[]');
     return Array.isArray(value) ? value.filter(isSavedView) : [];
   } catch {
     return [];
   }
 }
 
-export function readPersonalUsageViews(key: string): SavedUsageView[] {
+function savedViewsKey(personOnStation: string): string {
+  return `station-usage-views:${personOnStation}`;
+}
+
+export function readPersonalUsageViews(
+  personOnStation: string,
+): SavedUsageView[] {
+  const key = savedViewsKey(personOnStation);
+  const current = defaultStorage.get(key);
+  if (current !== null) return parseSavedUsageViews(current);
+
   try {
-    if (localStorage.getItem(key) !== null) return readSavedUsageViews(key);
     const legacyPrefix = `${key}|grant=`;
     const views = new Map<string, SavedUsageView>();
-    for (const legacyKey of Object.keys(localStorage)) {
+    for (const legacyKey of Object.keys(window.localStorage)) {
       if (!legacyKey.startsWith(legacyPrefix)) continue;
-      for (const view of readSavedUsageViews(legacyKey))
+      for (const view of parseSavedUsageViews(defaultStorage.get(legacyKey)))
         if (!views.has(view.id)) views.set(view.id, view);
     }
     return [...views.values()];
   } catch {
     return [];
   }
+}
+
+export function writePersonalUsageViews(
+  personOnStation: string,
+  views: SavedUsageView[],
+): boolean {
+  const key = savedViewsKey(personOnStation);
+  const value = JSON.stringify(views);
+  defaultStorage.set(key, value);
+  return defaultStorage.get(key) === value;
 }
 
 export function usageGroupLabel(

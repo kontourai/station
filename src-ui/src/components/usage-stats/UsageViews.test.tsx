@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { defaultStorage } from '@kontourai/station-connect';
 import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import type {
   UsageRollupGroupBy,
@@ -146,7 +147,7 @@ beforeEach(() => {
 });
 
 test('a saved view survives re-pairing by the same person and stays private to their Station', () => {
-  localStorage.setItem(
+  defaultStorage.set(
     'station-usage-views:v1|env=anderson|principal=human:human%3Aaccount%3Aalice|grant=device:old:scopes=old',
     JSON.stringify([
       { id: 'saved-legacy', name: 'Old view', ...defaultUsageView },
@@ -169,6 +170,13 @@ test('a saved view survives re-pairing by the same person and stays private to t
   expect(screen.getByRole('tab', { name: 'Old view' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'My view' })).toBeTruthy();
   paired.unmount();
+  fixture.observation = {
+    ...owner,
+    principal: { kind: 'human', id: 'human:account:bob' },
+  };
+  const otherPerson = renderViews();
+  expect(screen.queryByRole('tab', { name: 'My view' })).toBeNull();
+  otherPerson.unmount();
   fixture.observation = { ...owner, environmentId: 'different-station' };
   renderViews();
   expect(screen.queryByRole('tab', { name: 'My view' })).toBeNull();
