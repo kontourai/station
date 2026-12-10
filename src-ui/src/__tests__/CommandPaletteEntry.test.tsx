@@ -16,7 +16,15 @@ import {
   ConnectionsProvider,
 } from '@kontourai/station-connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { commandFrecencyStorage } from '../components/command-frecency-storage';
 import {
@@ -149,16 +157,6 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
 import { CommandPalette } from '../components/CommandPalette';
 import { CommandPaletteEntry } from '../components/header/CommandPaletteEntry';
 
-function stubFrame() {
-  const frame: { callback: FrameRequestCallback | null } = { callback: null };
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frame.callback = cb;
-    return 1;
-  });
-  vi.stubGlobal('cancelAnimationFrame', () => {});
-  return frame;
-}
-
 async function renderShell() {
   const values = new Map<string, string>();
   const store = new ConnectionStore({
@@ -220,8 +218,7 @@ afterEach(() => {
 });
 
 describe('CommandPaletteEntry (#4694)', () => {
-  test('the pill opens the palette and Escape returns focus to it', async () => {
-    const frame = stubFrame();
+  test('the pill opens a keyboard-contained palette and Escape returns focus to it', async () => {
     await renderShell();
     const pill = screen.getByRole('button', { name: /^Search or jump to…/ });
     expect(pill.textContent).toContain('⌘K');
@@ -231,13 +228,23 @@ describe('CommandPaletteEntry (#4694)', () => {
     expect(document.activeElement).not.toBe(pill);
     fireEvent.click(pill);
     const dialog = screen.getByRole('dialog', { name: 'Command palette' });
-
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    act(() => {
-      frame.callback?.(0);
+    const search = within(dialog).getByRole('combobox');
+    const first = within(dialog).getByRole('button', {
+      name: 'Search Tasks and messages',
     });
-    expect(document.activeElement).toBe(pill);
+    expect(document.activeElement).toBe(search);
+
+    const user = userEvent.setup();
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(first);
+    await user.tab({ shift: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(first);
+    await user.tab();
+    expect(document.activeElement).toBe(first);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(pill));
   });
 
   test('on a phone it is a glyph-only control with the same name', async () => {

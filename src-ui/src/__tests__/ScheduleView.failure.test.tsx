@@ -1461,12 +1461,10 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     render(<ScheduleView />);
     fireEvent.click(screen.getByRole('button', { name: 'Actions for On job' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pause' }));
-    expect(screen.getByRole('alert').textContent).toMatch(
+    const pauseError = within(screen.getByRole('alert')).getByText(
       /^Couldn't pause 'On job': /,
     );
-    expect(toast.showToast).toHaveBeenLastCalledWith(
-      screen.getByRole('alert').textContent,
-    );
+    expect(toast.showToast).toHaveBeenLastCalledWith(pauseError.textContent);
     fireEvent.click(
       screen.getByRole('button', { name: 'Actions for Off job' }),
     );

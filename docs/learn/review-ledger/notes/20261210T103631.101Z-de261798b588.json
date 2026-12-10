@@ -1,0 +1,11 @@
+{
+  "revision": "ae53e98263f9e8faa570f7eb9f125f4ccbc7607a",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The shared Escape callback runs on AnchoredMenu's React panel before a portal ancestor can receive the key. Existing menu ref callers retain document handling and the dismissal stack. A selection temporarily focuses its opener for dialog capture. A persistent row regains focus if the action leaves the menu open.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/AnchoredMenu.tsx","src-ui/src/hooks/useMenuFocus.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The allowance regression now waits for the failed and empty presentations before testing the stored choice. The failed HTTP request and all successful read variants go through the same SDK and account page.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/EngineAccountOverview.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Rechecked the allowance regression against the same selected account and authority fixture. Waiting for the view to render each observation preserves coverage against erasing a saved choice.","inputs":["docs/guides/machine-relationships.md"]}
+  ]
+}

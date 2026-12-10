@@ -1,3 +1,4 @@
+import { Count } from '../../components/Count';
 import { LazyMarkdown } from '../../components/chat/LazyMarkdown';
 import { QuoteSurfaceCloseContext } from '../../components/chat/quote-surface';
 import { Dialog } from '../../components/Dialog';
@@ -20,7 +21,11 @@ export function ProjectKnowledgeViewerModal({
   return (
     <Dialog
       title={doc.filename}
-      subtitle={`${doc.chunkCount} chunks`}
+      subtitle={
+        <>
+          <Count value={doc.chunkCount} /> chunks
+        </>
+      }
       closeLabel="Close knowledge document"
       onClose={onClose}
       size="lg"

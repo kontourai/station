@@ -243,6 +243,12 @@ not hide a kit badge or a retired variant and a comparison against `"link"` is
 not one. The CSS ratchet
 reads CSS number syntax, exponents included (`1e2%`, `7e2`).
 
+`npm run ui-css-slop:ratchet` checks each stylesheet for new class roots
+ending in `-pill`, `-badge` or `-chip`, including roots used only by their
+modifiers or elements. Use `StatusChip`, `Tag` or `Count` for the shared
+appearance. When a root goes away, `npm run ui-css-slop:ratchet -- --update`
+removes it from the baseline. The update command rejects new roots.
+
 Shared token definitions come from `@kontourai/ui`. Legacy Station spacing
 names are compatibility aliases mapped by value, not by suffix: old
 `--space-1` remains 2px while `--k-space-1` is 4px. New and migrated styles use
@@ -255,28 +261,30 @@ feature-specific geometry are not blanket utility conversions.
 and CSS, including untracked non-ignored source. Its baseline names each
 inherited file/signature: new legacy-token references (pre-`--k-*` families:
 space, text, radius, font, background, border, accent, color, status and shadow), standard-action
-native-button recipes, native `dialog`/`alertdialog` shells, `role="alert"`
-elements that hold their own button, a native `select` (`raw-select`), a solid fill
+native-button recipes, native `dialog`/`alertdialog` shells, JSX literals
+`role="alert"` outside the canonical owner, alerts that hold their own button
+(`alert-with-action`), a native `select` (`raw-select`), a solid fill
 that reads the kit action token instead of `--st-accent` (`kit-accent-fill`) and a
 callout whose action is a primary button (`callout-action:…:primary`) or holds a
 second control (`callout-action:…:extra`, one per extra control) fail. The two
 are counted separately, so a baselined callout that gains a control fails even
 though its inherited primary is already in the baseline. Each finding prints its own fix.
-For an alert that offers a retry or other recovery, use `ErrorState` with an
-`action` (`variant="compact"` inline). When the action is not a recovery (a
-dismiss, a conflict choice, navigation), add the file/signature to the baseline
-and state the reason in the pull request. Native switches, menu triggers, ordinary
+Use `ReadFailure` for failed reads and `ErrorState` for other errors, with one
+next step where the surface can offer recovery. The gate prints the current
+alert count and its baseline. Reduce the file counts as alerts migrate.
+Native switches, menu triggers, ordinary
 geometry and literal code examples are not rejected solely for using native
 elements. A passing scan is not rendered-layout, accessibility or behavioral
 proof. Existing Fallow clone findings remain advisory candidates requiring
 source review; repeated small layout declarations are not automatically defects.
 
-The same command advises on new literal font sizes, padding and gaps in
+The same command advises on new literal font sizes in
 stylesheets and direct JSX style objects across the shell, SDK, Connect and
 pane packages. Follow the reported locations to inspect the owning row,
 control or layout recipe. This advisory has no baseline file. It compares
 the current branch and working tree with their merge base and reports a
-narrower scope when that base is unavailable.
+narrower scope when that base is unavailable. The CSS slop ratchet enforces
+the recorded spacing counts, and `--update` accepts reductions only.
 
 The baseline records inherited migration debt, not permission to add more.
 Reduce matching entries when consolidating an owner. New exceptions need owner

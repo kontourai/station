@@ -4,7 +4,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
 import { NoticeAction } from '../notifications/NoticeAction';
-import { SkeletonList } from '../state';
+import { ErrorState, SkeletonList } from '../state';
 
 const loadRequestInspection = () =>
   import('./RequestInspectionDialog').then((module) => ({
@@ -59,7 +59,7 @@ export function RequestInspectionAction({
       >
         {compact ? 'Inspect' : 'Inspect request'}
       </Action>
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? <ErrorState variant="compact" title={error} /> : null}
       {selected ? (
         <LazyBoundary
           load={loadRequestInspection}

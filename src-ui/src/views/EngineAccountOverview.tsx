@@ -26,9 +26,17 @@ import { Button } from '../components/Button';
 import { DisclosureToggle } from '../components/DisclosureToggle';
 import { providerSignInLink } from '../components/engine-sign-in/sign-in-links';
 import { InlineLink } from '../components/InlineLink';
+import { useWarningVisibility } from '../components/notifications/hidden-warnings';
 import { PageSection } from '../components/PageSection';
 import { ResponsiveSurfaceActions } from '../components/ResponsiveDialogSurface';
-import { Empty, ErrorState, SkeletonBlock } from '../components/state';
+import {
+  Empty,
+  ErrorState,
+  ReadFailure,
+  SkeletonBlock,
+  useRetainedReadFailure,
+} from '../components/state';
+import { WarningNote } from '../components/state/WarningNote';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../hooks/useBackgroundStatusReconciliation';
 import { useCoarseNow } from '../hooks/useCoarseNow';
@@ -341,9 +349,24 @@ function AccountCard({
           />
         )}
         {notice && <p role="status">{notice}</p>}
-        {signedIn && engineOn && (
-          <AccountLimits canManage={canManage} usage={usage} now={now} />
-        )}
+        {signedIn &&
+          engineOn &&
+          (canManage ? (
+            <AccountLimits
+              warningId={JSON.stringify([
+                'allowance',
+                connectionId,
+                ref,
+                account.namespace,
+              ])}
+              accountName={`${engineName} · ${account.label}`}
+              allowRetainedReading={allowance?.enabled !== false}
+              usage={usage}
+              now={now}
+            />
+          ) : (
+            <p>Limit access requires credential-management permission.</p>
+          ))}
         {allowance && (
           <div className="engine-account-card__allowance">
             <label>
@@ -396,46 +419,116 @@ function AccountCard({
 
 /** What the signed-in account reports: every window, or why none is shown. */
 function AccountLimits({
-  canManage,
+  warningId,
+  accountName,
+  allowRetainedReading,
   usage,
   now,
 }: {
-  canManage: boolean;
+  warningId: string;
+  accountName: string;
+  allowRetainedReading: boolean;
   usage: ReturnType<typeof useEngineAccountUsageQuery>;
   now: number;
 }) {
-  if (!canManage)
-    return <p>Limit access requires credential-management permission.</p>;
+  const failure = useRetainedReadFailure(usage, { held: true });
+  const current = usage.data?.status === 'ok' ? usage.data : undefined;
+  const unknown = usage.data?.status === 'unknown' ? usage.data : undefined;
+  // History contains no source marker to distinguish private provider reads
+  // from official engine reads after the account's provider choice is off.
+  const previousObservation = unknown?.history?.observations
+    .filter((reading) => reading.status === 'ok' && reading.windows.length > 0)
+    .at(-1);
+  const retainedQueryReading =
+    failure?.retryable && current?.windows.length ? current : undefined;
+  const lastReading = allowRetainedReading
+    ? failure
+      ? retainedQueryReading
+      : previousObservation
+    : undefined;
+  const exhausted = !failure && current?.exhausted;
+  const reason = failure?.detail ?? unknown?.reason;
+  const warningLabel = lastReading
+    ? `Couldn't refresh the allowance for ${accountName}`
+    : exhausted
+      ? `Allowance reached for ${accountName}`
+      : unknown && !failure
+        ? `Allowance unavailable for ${accountName}`
+        : undefined;
+  const { hidden, onHide } = useWarningVisibility(
+    warningId,
+    warningLabel
+      ? {
+          label: warningLabel,
+          fingerprint: exhausted
+            ? JSON.stringify([
+                'exhausted',
+                current?.windows
+                  .map((window) =>
+                    JSON.stringify([
+                      window.id,
+                      window.resetsAt,
+                      window.limitReached,
+                      window.allowed,
+                    ]),
+                  )
+                  .sort(),
+              ])
+            : JSON.stringify(['unavailable', reason, lastReading?.fetchedAt]),
+        }
+      : current?.windows.length && !failure
+        ? null
+        : undefined,
+    (storedFingerprint) =>
+      !failure &&
+      (Boolean(current?.windows.length) ||
+        (Boolean(unknown) && !storedFingerprint.startsWith('["exhausted",'))),
+  );
+  const refresh = () => void usage.refetch();
+
+  if (failure && !lastReading)
+    return (
+      <ReadFailure failure={failure} thing="the limits" onRetry={refresh} />
+    );
   if (usage.isLoading)
     return <SkeletonBlock count={1} label="Loading allowance" />;
-  if (usage.isError)
-    return (
-      <ErrorState
-        variant="compact"
-        title="Station couldn't load the limits"
-        action={
-          <Button size="sm" onClick={() => void usage.refetch()}>
-            Retry
-          </Button>
-        }
-      />
-    );
-  if (usage.data?.status === 'ok' && usage.data.windows.length > 0)
+  if (lastReading)
     return (
       <>
-        <AccountWindows windows={usage.data.windows} now={now} />
-        {usage.data.exhausted && (
-          <p role="status">
+        {!hidden && (
+          <WarningNote
+            onHide={onHide}
+            onRetry={refresh}
+            retrying={usage.isFetching}
+          >
+            Couldn’t refresh the allowance.
+            {reason && <span> {reason}</span>}
+          </WarningNote>
+        )}
+        <p className="engine-account-card__note">
+          Last reading · {relativeTimeAgoFromIso(lastReading.fetchedAt, now)}
+        </p>
+        <AccountWindows windows={lastReading.windows} now={now} />
+      </>
+    );
+  if (current && current.windows.length > 0)
+    return (
+      <>
+        <AccountWindows windows={current.windows} now={now} />
+        {exhausted && !hidden && (
+          <WarningNote onHide={onHide}>
             Allowance reached. Wait for a reset or use another account.
-          </p>
+          </WarningNote>
         )}
       </>
     );
   return (
-    <p className="engine-account-card__note">
-      Not visible to Station
-      {usage.data?.status === 'unknown' ? `. ${usage.data.reason}` : '.'}
-    </p>
+    <>
+      <p className="engine-account-card__note">Not visible to Station.</p>
+      {unknown && !hidden && (
+        <WarningNote onHide={onHide}>{unknown.reason}</WarningNote>
+      )}
+    </>
   );
 }
 

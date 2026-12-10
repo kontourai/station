@@ -5,7 +5,7 @@ import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
 import { useLinkedPullRequestsPreview } from '../../hooks/useLinkedPullRequestsPreview';
-import { RowMenu } from '../notifications/RowMenu';
+import { AnchoredMenuActions } from '../AnchoredMenuActions';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
 import { linkedPullRequestDescription } from '../pull-requests/linked-pull-request-search';
 
@@ -114,7 +114,7 @@ export function InboxLinkedPullRequest({
           {triggerContent}
         </button>
       ) : (
-        <RowMenu
+        <AnchoredMenuActions
           label={
             visual
               ? `Open one of ${links.length} linked pull requests, first ${description}`

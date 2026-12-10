@@ -1013,7 +1013,7 @@ test('a collapsed chat group stays collapsed for this viewer', () => {
   }
 });
 
-test('section counts name what they count, and a tool card and a subagent row say Running alike', () => {
+test('section counts name what they count, and a tool card and a subagent row say Working alike', () => {
   seedTwoChats();
   try {
     const { container } = render(<AgentsWorkspacePane />);
@@ -1024,11 +1024,10 @@ test('section counts name what they count, and a tool card and a subagent row sa
       screen.getByRole('heading', { name: 'Finished · 1 tool' }),
     ).toBeTruthy();
     const pill = (text: string) =>
-      [...container.querySelectorAll('.work-status-pill')].filter(
+      [...container.querySelectorAll('.work-status')].filter(
         (node) => node.textContent === text,
       );
-    // Running: the tool card carries the shared pill in the active tone...
-    const running = pill('Running');
+    const running = pill('Working');
     expect(running).toHaveLength(1);
     expect(running[0]?.classList.contains('status-pill--active')).toBe(true);
     // ...and the subagent row the same word in its status column.
@@ -1039,7 +1038,7 @@ test('section counts name what they count, and a tool card and a subagent row sa
     );
     const status = subagent?.querySelector('.child-work-row__status');
     expect(status?.getAttribute('data-status')).toBe('running');
-    expect(status?.firstChild?.textContent).toBe('Running');
+    expect(status?.firstChild?.textContent).toBe('Working');
     // A finished tool reads in sentence case, in the success tone.
     const [completed] = pill('Completed');
     expect(completed?.classList.contains('status-pill--positive')).toBe(true);

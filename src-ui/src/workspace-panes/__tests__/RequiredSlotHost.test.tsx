@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import type { WorkspacePaneInstanceId } from '@kontourai/station-contracts/workspace-pane';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { RequiredSlotHost } from '../RequiredSlotHost';
@@ -142,6 +142,7 @@ test.each(['passive effect', 'layout effect', 'first update'] as const)(
           instanceId={'chat' as WorkspacePaneInstanceId}
           paneName="Chat"
           readFailureContext={() => ({
+            preferRetry: true,
             back: {
               label: 'Close this chat',
               onBack: () => {
@@ -153,13 +154,11 @@ test.each(['passive effect', 'layout effect', 'first update'] as const)(
           <RequiredSlotHost slot="chat" defaultContent={<Broken />} />
         </WorkspacePaneFrame>,
       );
-      expect(
-        screen.getByRole('region', { name: 'Chat unavailable' }),
-      ).toBeTruthy();
+      const failure = screen.getByRole('region', { name: 'Chat unavailable' });
+      const alert = within(failure).getByRole('alert');
+      const retry = within(alert).getByRole('button', { name: 'Retry' });
       expect(signal).not.toHaveBeenCalled();
-      await act(async () =>
-        fireEvent.click(screen.getByRole('button', { name: 'Retry' })),
-      );
+      await act(async () => fireEvent.click(retry));
       expect(signal).not.toHaveBeenCalled();
       // Chat’s Close clears the conversation, then remounts the empty Chat.
       await act(async () =>

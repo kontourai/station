@@ -10,6 +10,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   'command-palette': 'General',
   nav: 'Navigation',
   dock: 'Chat & dock',
+  chat: 'Chat & dock',
   theme: 'Appearance',
 };
 

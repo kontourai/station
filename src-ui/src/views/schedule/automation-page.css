@@ -2,22 +2,6 @@
    Cards are PageSections; this draws what is inside them and the two-column
    frame (the page's own column, then Who runs it). */
 
-/* The status beside the title: the list's own dot and word (the dot is
-   drawn by `automations-row__status-dot`, one definition for both), in a
-   pill frame. */
-.automation-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-space-2);
-  vertical-align: middle;
-  padding: var(--k-space-1) var(--k-space-3);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-pill, 999px);
-  background: var(--k-panel);
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-}
-
 .automation-heading {
   display: flex;
   flex-wrap: wrap;
@@ -25,9 +9,15 @@
   gap: var(--k-space-1) var(--k-space-3);
 }
 
-.automation-pill--active {
-  border-color: var(--k-positive);
-  color: var(--k-positive);
+.automation-page__state--paused .status-pill__dot,
+.automation-page__state--missed .status-pill__dot {
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+  background: transparent;
+}
+
+.automation-page__state--missed .status-pill__dot {
+  border-style: dashed;
 }
 
 /* The page's column and Who runs it sit side by side while there is room and
