@@ -54,6 +54,11 @@ final class StationRuntimeSmokeTests: XCTestCase {
         XCTAssertTrue(scrollUntilHittable(cardAddress, in: app))
         cardAddress.tap()
         RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        // The notification sheet can also win the race with this first tap
+        // (#1174); reacquire Station only if a sheet actually went away.
+        if dismissSystemAlertIfPresent() {
+            app.activate()
+        }
         // The first keyboard's slide-to-type introduction can cover the
         // focused field; it is the simulator's, not Station's.
         dismissTypingIntroIfPresent(in: app)
