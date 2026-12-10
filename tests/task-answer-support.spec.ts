@@ -1,6 +1,11 @@
 import { copyFile } from 'node:fs/promises';
 import type { AccountPreferencesView } from '@kontourai/station-contracts/account-preferences';
+import type {
+  ProjectAccessRefusalDetails,
+  ProjectSharingEnablement,
+} from '@kontourai/station-contracts/project-membership';
 import { encodeTaskToolResultReference } from '@kontourai/station-contracts/task-graph';
+import type { TaskPullRequestFactsProjection } from '@kontourai/station-contracts/task-lane';
 import {
   type BasisProjection,
   composeBasisProjection,
@@ -464,7 +469,8 @@ async function seedStationAccess(page: Page) {
     }),
   );
   await page.route('**/api/**', async (route) => {
-    const path = new URL(route.request().url()).pathname;
+    const url = new URL(route.request().url());
+    const path = url.pathname;
     if (path === '/api/system/status')
       return route.fulfill(
         json({
@@ -505,6 +511,45 @@ async function seedStationAccess(page: Page) {
             project: { slug: 'project-ui' },
             targets: [],
           },
+        }),
+      );
+    if (
+      route.request().method() === 'GET' &&
+      path === '/api/projects/project-ui/access'
+    )
+      return route.fulfill({
+        status: 403,
+        ...json({
+          success: false,
+          error: 'Project sharing is off.',
+          details: {
+            sharing: 'off',
+            canEnable: true,
+          } satisfies ProjectAccessRefusalDetails,
+        }),
+      });
+    if (
+      route.request().method() === 'GET' &&
+      path === '/api/projects/project-ui/access/enablement'
+    )
+      return route.fulfill(
+        json({
+          success: true,
+          data: { enable: 'direct' } satisfies ProjectSharingEnablement,
+        }),
+      );
+    if (
+      route.request().method() === 'GET' &&
+      path === '/api/tasks/pull-request-facts' &&
+      url.searchParams.get('projectId') === 'project-ui'
+    )
+      return route.fulfill(
+        json({
+          success: true,
+          data: {
+            observedAt: '2026-08-25T00:00:00.000Z',
+            tasks: {},
+          } satisfies TaskPullRequestFactsProjection,
         }),
       );
     if (
