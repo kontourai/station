@@ -226,7 +226,7 @@ function MobileInboxPanelImpl({
       }}
       onRefresh={
         online && refresh && retryable
-          ? () => void refresh.run(true)
+          ? () => void refresh.run(Boolean(loadError))
           : undefined
       }
       onBack={activeChatSessionId ? onClose : undefined}

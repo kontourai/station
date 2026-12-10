@@ -124,7 +124,7 @@ export function describeSchedulerFailure(
   };
 }
 
-export function schedulerFailureDetail(error: unknown): string | undefined {
+function schedulerFailureDetail(error: unknown): string | undefined {
   return error instanceof SchedulerResponseError
     ? error.detail || undefined
     : undefined;
