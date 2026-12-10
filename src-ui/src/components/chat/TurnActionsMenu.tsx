@@ -335,6 +335,7 @@ export default function TurnActionsMenu({
             open={open}
             keepMounted
             anchorRef={triggerRef}
+            retainAnchorFocus={false}
             className="turn-footer__overflow-menu"
             label="Answer actions"
             style={position}
@@ -534,6 +535,7 @@ export function UserMessageActionsMenu({
           open={open}
           keepMounted
           anchorRef={triggerRef}
+          retainAnchorFocus={false}
           className="turn-footer__overflow-menu"
           label="Message actions"
           style={position}
