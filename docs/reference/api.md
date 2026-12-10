@@ -137,7 +137,8 @@ Control callers receive a 404. The response is
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
   `not-checked` when Station reached the Git listing cap or could not find
-  the recorded repository.
+  the recorded repository. A permissions error verifying a registered
+  folder yields `unread`.
   It is newest first. Stopped Sessions still appear while their worktrees are
   kept. Task-owned, isolated delegated writer, and settled worktrees are excluded.
 - `unrecorded` contains `path`, `folderName`, and a nullable `branch` and
@@ -147,8 +148,9 @@ Control callers receive a 404. The response is
   checkouts containing the Station home or process working folder. It also
   excludes names used for reviews or provisioned worktrees. Both command
   paths must use only letters, combining marks, decimal digits, spaces,
-  `. _ + @ , = ~ : / -`, or backslashes on Windows. Other paths appear
-  without a copyable command.
+  `. _ + @ , = ~ : / -`, or backslashes on Windows. On Windows, the command
+  uses double quotes, adds a dot after a trailing backslash, and is
+  unavailable for UNC paths. Other unsafe paths also omit the command.
 - `repositories` gives each checked repository's `path`, `truncated` flag,
   and `unread` flag. Station checks up to 256 Git entries per repository. One
   failed repository read leaves its affected rows unreadable and the rest visible.
@@ -157,6 +159,28 @@ Control callers receive a 404. The response is
   it could not check all protected folders.
 
 Use the Session settlement route to inspect or discard a recorded worktree.
+Each list caller can wait up to eight seconds, after which the route returns
+503. Worktree path probes have a two-second deadline and are reused while
+outstanding. These probes share two filesystem slots with the size reader.
+
+`GET /api/projects/:slug/worktrees/sizes` has the same person-only Project
+and Session read checks. It returns a typed `feature_preview_disabled` 404
+before starting the worktree read when **Kept worktree sizes** is off. It
+returns cached results and queues only visible, verified kept folders.
+The response is
+`{success: true, data: {sizes: [{conversationId, size}], complete}}`.
+`size` is `measured` with `bytes` and `measuredAt`, `partial` with
+`atLeastBytes` and `stoppedBy` (`time`, `entries`, `other-device`, `changed`,
+`links-changed`, `link-limit`, or `directory-limit`), `unreadable`, or
+`not-measured` with a `reason` of `queued`, `turn-running`, `settling`, or `busy`.
+Every visible present or unread folder has an answer. A folder whose
+verification could not complete is `busy` unless it already has queued work
+waiting for the shared budget. `settling` means an earlier filesystem call
+is still outstanding. A person-triggered `?retry=1` rechecks partial,
+unreadable and busy results and can restart an idle measurement.
+`complete` is false while a reported folder is queued. The list read has
+five seconds and returns the same 503 as the list route when it fails.
+The request does not wait for the size reader.
 
 ### Session worktree settlement
 
@@ -7284,7 +7308,10 @@ refused with 400 rather than clamped, an unavailable ledger answers 503 with
 Feature Preview. Disabled previews return 404 with `feature_preview_disabled`,
 `previewId` and `settingsPath`, before opening the ledger. The `polls` projection
 reports last-poll time, cursor and coverage/failure outcome; `partial` means the
-GitHub page omitted additional runs and did not advance the cursor. A delivery
+GitHub page omitted additional runs and did not advance the cursor. Each
+stream's `nextDueAt` is worked out when the record is read, from the last look
+and the source's current interval, so a changed interval shows at once; a
+stopped stream has none. A delivery
 whose action is held by a limit reads `suppressed` with that reason. `outcome`
 is one of `AUTOMATION_DELIVERY_OUTCOMES`; `stopped` means a person stopped
 the turn the delivery started, while the wall budget, an engine failure, a
@@ -8716,6 +8743,10 @@ follows the same rule.
 The optional `history` contains bounded hourly observations for the selected
 profile. Its `status: unavailable` reports a persistence failure.
 
+`GET /api/connections/:id/quota` reports the engine's active-account quota
+snapshot. It requires `access:manage` before starting the read and before
+returning the result. A caller refused at admission never starts the engine.
+
 Claude and Codex account rows can include a `providerAllowance` object with an
 opaque account key, provider, notice, notice revision, and enabled state. The
 operator can send `providerAllowanceReceipts: { "<account-key>": "<notice-revision>" }`
@@ -9276,7 +9307,8 @@ not phone reachability or approval; it does not enumerate other tailnet nodes,
 use allowed origins as mapping evidence or change Tailscale settings. The web
 app now reads it only to learn whether this device may invite another
 (`useThisDeviceAccess`); **Connect a device** takes its addresses from the
-routes below, and opens a pre-approved code on the first one.
+routes below, and opens a code for request-time approval on the first
+one.
 
 `POST /api/pairing/endpoint-check` with `{ "endpoint": string }` asks whether
 a typed HTTPS address answers as this Station before a code carries it. The
@@ -9292,8 +9324,8 @@ credentials or a non-URL is `400`; more than four checks at once is `429`. A hos
 answers `404`, and **Connect a device** then creates the code unchecked
 ([Connections](../guides/connections.md#check-a-typed-address),
 [contract](../../packages/contracts/src/station-routes.ts)). A pairing code carries a secret and the phone's decoder accepts only
-HTTPS, so cleartext LAN or Tailscale IP routes and loopback are never offered,
-although the offer service itself accepts private-network HTTP.
+HTTPS, so cleartext LAN or Tailscale IP routes and loopback are never offered.
+The offer service itself accepts private-network HTTP.
 
 `GET /api/system/routes` is a read-tier leaf any paired device may call. It
 answers `{ "environmentId": string, "routes": [{ "kind": "lan" | "tailscale" |
@@ -9341,10 +9373,11 @@ a current credential held on this computer (the desktop local grant or a
 
 
 `POST /api/pairing/offers` accepts `endpoint`, optional `scope`, and optional
-`approval: "on-create" | "on-request"`. The host CLI and pairing panel send
-`on-create`: creating the invitation approves the selected access, and its
-first recipient can request and exchange it once before expiry without another
-approval. The returned offer retains its existing wire shape; the approval
+`approval: "on-create" | "on-request"`. **Connect a device** sends
+`on-request`, including for a newly published tailnet address. Its recipient
+shows the matching number for the approver to type. The host CLI can send
+`on-create` to approve the selected access at creation. Its first recipient can
+then request and exchange it once before expiry. The returned offer retains its existing wire shape; the approval
 record is private server state. `DELETE /api/pairing/offers/:offerId` cancels it.
 
 The default is `on-request` for older callers and the desktop SSH flow. Public
@@ -9386,7 +9419,22 @@ not admit other Device-management routes or verified-person/account binding.
 Ordinary Device presets do not include the promotion.
 
 Each listed request carries the `scope` the device asked for (or its offer
-carried). A device's public access request
+carried). An authorized approver also sees `numberEntry` with `here` for a
+direct decision or `passkey-page` for entry on the consent origin.
+
+New clients send `"showsMatchNumber": true` on a public access request or a
+claim of a waiting pairing-code offer. A pre-approved offer can still be
+claimed without the declaration. A waiting request without it gets
+`400 update_required`. The requesting device receives a six-digit
+`matchNumber` in the 202 response with `Cache-Control: no-store`.
+
+For direct approval, submit the device's six digits as the string
+`matchNumber` in the `confirm` body. Missing or malformed values leave the
+request pending. A wrong six-digit value ends the request with
+`409 match_number_mismatch`. The requester can read
+`reason: "match_mismatch"` only in the denial for an exchange with that exact
+request's proof. An operator session stages the decision without a number.
+Enter it on the consent origin and confirm with a fresh passkey. A device's public access request
 (`POST /.well-known/station/v1/pairing/access-request`) may name `scope`:
 exactly one of `orchestration:read` (Read-only) or `orchestration:read
 orchestration:operate terminal:operate` (Standard), plus optionally
@@ -9563,7 +9611,7 @@ POST /api/pairing/requests/:requestId/confirm
 ```
 
 ```json
-{ "bindVerifiedIdentity": true }
+{ "bindVerifiedIdentity": true, "matchNumber": "482913" }
 ```
 
 This explicitly approves a **verified Tailscale-person binding** for a pending
@@ -9576,17 +9624,19 @@ Tailnet identity. The server chooses the subject; the body cannot supply one.
 Invalid fields/types return 400 and insufficient authority returns 403. This
 verified-person binding is unavailable in hosted mode (409
 `person_binding_unavailable`). Ordinary personal Device requests can still be
-approved without a body and remain device-only. Account/relay enrollment that
+approved with a matching number and remain device-only. Account/relay enrollment that
 requires an account binding cannot use that ordinary path. The separate
 `bindAccountIdentity` option is mutually exclusive with `bindVerifiedIdentity`.
 
 For browser account binding, `POST /api/pairing/requests/:requestId/account-consent`
 accepts an empty object and requires a current Device-bound operator session.
 It returns `202 step_up_required` with a transaction and consent review URL;
-the POST itself grants nothing. A fresh user-verified passkey on the consent
-origin commits the pinned request and account only after rechecking their state
-and the operator session. The existing `confirm` endpoint remains the host CLI
-path for `bindAccountIdentity`; ordinary unbound approvals are unchanged.
+the POST itself grants nothing. Enter the number on the consent origin and
+confirm with a fresh user-verified passkey. The server commits the pinned
+request and account after rechecking their state and the operator session.
+The `confirm` endpoint remains the host CLI path for `bindAccountIdentity`
+with the matching number. The dedicated provider-verified relay path can
+confirm its own server-marked enrollment without a number.
 
 Host `POST .../confirm` returns `personBindingApproved: true` and the binding
 receipt. The browser's consent decision returns `status: 'approved'`; the

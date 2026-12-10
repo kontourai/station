@@ -7,6 +7,7 @@ import {
   useStationReachability,
 } from './StationReachabilityFix';
 import './DevicePairingPanel.css';
+import '@kontourai/station-sdk/choice-tile.css';
 import {
   DEFAULT_PAIRING_SCOPE_PRESET,
   type DevicePairingExchangeAccess,
@@ -18,8 +19,15 @@ import {
   pairingScopePresetString,
   type StationProfileCredentialRef,
 } from '@kontourai/station-contracts';
-import { DEVICE_PAIRING_OFFER_TTL_MS } from '@kontourai/station-contracts/environment-security';
-import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
+import {
+  DEVICE_PAIRING_OFFER_TTL_MS,
+  MATCH_NUMBER_PATTERN,
+} from '@kontourai/station-contracts/environment-security';
+import {
+  pairingApprovalCopy,
+  pairingStateCopy,
+  pairingUpgradeCopy,
+} from '@kontourai/station-contracts/pairing-copy';
 import {
   isLoopbackOrUnspecifiedUrl,
   parseStationRoutesResponse,
@@ -27,9 +35,7 @@ import {
   type StationRoute,
 } from '@kontourai/station-contracts/station-routes';
 import {
-  Fragment,
   type InputHTMLAttributes,
-  type Ref,
   useCallback,
   useEffect,
   useId,
@@ -51,8 +57,6 @@ import {
   accessRequestNeedsOwnAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
-  describeAccessRequestFailure,
-  describePairingRequestFailure,
   encodeDevicePairingPayload,
   knownOperatorCli,
   loadPendingExchange,
@@ -62,7 +66,6 @@ import {
   retirePendingExchangeAfterReview,
   type ScannedPairingOffer,
   savePendingExchange,
-  stationAddressForDisplay,
 } from '../core/devicePairing';
 import { normalizeHostInput } from '../core/hostInput';
 import { MOBILE_APP_DOWNLOADS } from '../core/mobileAppDownloads';
@@ -84,6 +87,11 @@ import {
   rememberPairingEndpoint,
   suggestPairingEndpoint,
 } from '../core/pairingEndpointSuggestion';
+import {
+  describeAccessRequestFailure,
+  describePairingRequestFailure,
+  stationAddressForDisplay,
+} from '../core/pairingFailureCopy';
 import {
   isPairableEndpoint,
   type PairingRoute,
@@ -113,9 +121,13 @@ import {
   elevatedLabels,
   FULL_DEVICE_ACCESS_SCOPE,
   keptScopeForApproval,
+  MatchNumber,
+  MatchNumberApprovalLocations,
+  MatchNumberField,
   RequestedScopeChecklist,
   requestedScopeTokens,
 } from './RequestedAccess';
+import { SegmentedCodeField } from './SegmentedCodeField';
 
 export interface PairingResult {
   endpoint: string;
@@ -387,53 +399,12 @@ function ExternalMark() {
   );
 }
 
-/**
- * The typed code as ten cells with a dash after the fifth: filled cells show a
- * character, empty ones are plain boxes, and there are no words in the field.
- * One real input, laid over the cells and named "Pairing code", takes what is
- * typed or pasted; the cells only draw it.
- */
-function CodeCells({
-  value,
-  inputProps,
-  inputRef,
-}: {
-  value: string;
-  inputProps: InputHTMLAttributes<HTMLInputElement>;
-  inputRef: Ref<HTMLInputElement>;
-}) {
-  return (
-    <div className="pairing-code-field">
-      <div className="pairing-code-field__cells" aria-hidden="true">
-        {Array.from({ length: TYPED_CODE_LENGTH }, (_, index) => (
-          <Fragment key={index}>
-            {index === TYPED_CODE_LENGTH / 2 ? (
-              <span className="pairing-code-field__dash">–</span>
-            ) : null}
-            <span
-              className="pairing-code-field__cell"
-              data-filled={value[index] ? 'true' : undefined}
-              data-current={index === value.length ? 'true' : undefined}
-            >
-              {value[index] ?? ''}
-            </span>
-          </Fragment>
-        ))}
-      </div>
-      <input
-        ref={inputRef}
-        className="pairing-code-field__input"
-        {...inputProps}
-      />
-    </div>
-  );
-}
-
 export function JoinDevicePairingPanel({
   onPaired,
   onCancel,
   onApprovalPending,
   onApprovalCancelled,
+  mismatchedRequestId,
   initialMode = 'scan',
   initialManualEndpoint = '',
   initialManualCode = '',
@@ -469,6 +440,7 @@ export function JoinDevicePairingPanel({
   ) => PendingPairingExchange | undefined;
   /** The person stopped waiting; the caller's owner must stop its exchange. */
   onApprovalCancelled?: (pending: PendingPairingExchange) => void;
+  mismatchedRequestId?: string;
   initialMode?: 'direct' | 'scan' | 'manual';
   /** Destination and short code already collected by the host setup journey. */
   initialManualEndpoint?: string;
@@ -622,6 +594,11 @@ export function JoinDevicePairingPanel({
       ? loadPendingExchange(restorableEndpoint, 'direct')
       : null,
   );
+  const requestLabel = directLabel || pending?.targetConnectionLabel;
+  const pendingLabel =
+    requestLabel === 'Default' || requestLabel === pending?.endpoint
+      ? undefined
+      : requestLabel;
   useEffect(() => {
     if (!restorableEndpoint) return;
     let disposed = false;
@@ -647,6 +624,10 @@ export function JoinDevicePairingPanel({
   const [error, setError] = useState<string | null>(null);
   // Guidance after a recovery step; not a failure, so not the error box.
   const [notice, setNotice] = useState<string | null>(null);
+  const [numberMismatch, setNumberMismatch] = useState<Pick<
+    PendingPairingExchange,
+    'endpoint' | 'requestKind' | 'targetConnectionLabel'
+  > | null>(null);
   // An address the panel itself refused, shown on that field.
   const [addressError, setAddressError] = useState<string | null>(null);
   const addressErrorId = useId();
@@ -842,27 +823,34 @@ export function JoinDevicePairingPanel({
           return;
         }
 
-        // The shared pairing-state map (station#3849) — this surface is the
-        // dialog the reader opened for ONE request, so it takes the
-        // request-subject decline; `PendingPairingReconciler` renders chrome
-        // about a device and takes the other. The two states this map does
-        // not carry stay here.
+        if (
+          completion.status === 'declined' &&
+          completion.reason === 'match_mismatch'
+        ) {
+          setNumberMismatch({
+            endpoint: pending.endpoint,
+            requestKind: pending.requestKind,
+            targetConnectionLabel: pendingLabel,
+          });
+          setPending(null);
+          return;
+        }
         const message =
           completion.status === 'declined'
-            ? pairingStateCopy('declined-access-request', directLabel).message
+            ? pairingStateCopy('declined-access-request', pendingLabel).message
             : completion.status === 'expired'
               ? pairingStateCopy(
                   pending.requestKind === 'direct'
                     ? 'expired-access-request'
                     : 'expired-pairing-code',
-                  directLabel,
+                  pendingLabel,
                 ).message
               : completion.status === 'unavailable'
                 ? pairingStateCopy(
                     pending.requestKind === 'direct'
                       ? 'unavailable-access-request'
                       : 'unavailable-pairing-code',
-                    directLabel,
+                    pendingLabel,
                   ).message
                 : completion.status === 'identity-changed'
                   ? 'The Station identity changed during pairing.'
@@ -877,7 +865,7 @@ export function JoinDevicePairingPanel({
       disposed = true;
       abort.abort();
     };
-  }, [directLabel, hostOwnsPending, onPaired, pending]);
+  }, [pendingLabel, hostOwnsPending, onPaired, pending]);
 
   const begin = async (offer: ScannedPairingOffer) => {
     if (!httpConsent.allowed) return;
@@ -910,7 +898,8 @@ export function JoinDevicePairingPanel({
         proof: offer.challenge,
         requestId: request.requestId,
         deviceName: request.deviceName,
-        expiresAt: offer.expiresAt,
+        matchNumber: request.matchNumber,
+        expiresAt: Math.min(request.expiresAt, offer.expiresAt),
         expectedEnvironmentId: offer.environmentId,
         browserSession: canUseBrowserSession(offer.endpoint),
         requestKind: 'code',
@@ -969,7 +958,8 @@ export function JoinDevicePairingPanel({
         proof: manualCode.trim().toUpperCase(),
         requestId: request.requestId,
         deviceName: request.deviceName,
-        expiresAt: Date.now() + 5 * 60_000,
+        matchNumber: request.matchNumber,
+        expiresAt: request.expiresAt,
         browserSession: canUseBrowserSession(endpoint),
         requestKind: 'code',
       };
@@ -1150,6 +1140,7 @@ export function JoinDevicePairingPanel({
         // A Station that predates the field omits it; the form value stands.
         ...(request.deviceName ? { deviceName: request.deviceName } : {}),
         expiresAt: request.expiresAt,
+        matchNumber: request.matchNumber,
         expectedEnvironmentId: request.environmentId,
         // A served-from-Station request keeps its same-origin browser session;
         // a request to an entered or caller-supplied host uses the same origin
@@ -1189,8 +1180,7 @@ export function JoinDevicePairingPanel({
   };
 
   if (pending?.exchangeAttempt) {
-    const heldLabel =
-      directLabel || pending.targetConnectionLabel || 'The Station';
+    const heldLabel = pendingLabel || 'The Station';
     return (
       <div className="pairing-wait" role="alert">
         <strong>Pairing outcome needs review</strong>
@@ -1240,9 +1230,80 @@ export function JoinDevicePairingPanel({
     );
   }
 
+  const mismatch =
+    pending && pending.requestId === mismatchedRequestId
+      ? {
+          endpoint: pending.endpoint,
+          requestKind: pending.requestKind,
+          targetConnectionLabel: pendingLabel,
+        }
+      : numberMismatch;
+  if (mismatch) {
+    const needsCode = mismatch.requestKind === 'code';
+    const copy = pairingStateCopy(
+      needsCode ? 'mismatch-pairing-code' : 'mismatch-access-request',
+      mismatch.targetConnectionLabel,
+    );
+    return (
+      <div className="pairing-wait" role="alert">
+        <strong>{copy.title}</strong>
+        <p>{copy.message}</p>
+        <button
+          type="button"
+          style={primaryBtnStyle}
+          onClick={() => {
+            setNumberMismatch(null);
+            setPending(null);
+            setError(null);
+            if (needsCode) {
+              setReviewOffer(null);
+              setMode('manual');
+              setManualEndpoint(mismatch.endpoint);
+              setManualCode('');
+            } else {
+              void beginDirect();
+            }
+          }}
+        >
+          {needsCode ? 'Enter a new code' : 'Ask again'}
+        </button>
+      </div>
+    );
+  }
+
+  if (pending?.requestKind === 'direct' && !pending.matchNumber) {
+    const legacy = pairingStateCopy('legacy-pending');
+    return (
+      <div className="pairing-wait">
+        <strong role="status">{legacy.title}</strong>
+        <p>{legacy.message}</p>
+        <button
+          type="button"
+          style={primaryBtnStyle}
+          onClick={() => {
+            clearPendingExchange(
+              pending.endpoint,
+              pending.requestKind,
+              undefined,
+              pending.requestId,
+            );
+            onApprovalCancelled?.(pending);
+            setPending(null);
+            void beginDirect();
+          }}
+        >
+          Ask again
+        </button>
+      </div>
+    );
+  }
+
   if (pending) {
-    const pendingLabel = directLabel || pending.targetConnectionLabel;
-    const target = pendingLabel || 'this Station';
+    const target = pendingLabel || 'the Station';
+    const matchNumber =
+      pending.expiresAt > now && !waitingOnConnection
+        ? pending.matchNumber
+        : undefined;
     const approveCommand = `${pending.operatorCli ?? 'station'} environment access approve ${pending.requestId}`;
     // The name the approver sees: the Station's accepted one, which differs
     // from the form value when that name was taken.
@@ -1286,10 +1347,16 @@ export function JoinDevicePairingPanel({
             </>
           )}
         </p>
-        <span className="pairing-wait__timer" aria-live="off">
-          {requestExpiryLabel(pending.expiresAt, now)}
-        </span>
-        {pending.requestKind === 'direct' && !accountBoundDeviceRequest && (
+        {matchNumber ? (
+          <>
+            <MatchNumber
+              value={matchNumber}
+              note={pairingApprovalCopy.numberNote}
+            />
+            <MatchNumberApprovalLocations stationName={target} />
+          </>
+        ) : null}
+        {matchNumber && (
           // Closed by default: this is available when no other
           // trusted session is available, not the instruction. The command
           // itself gets a Copy button — the wrapped monospace text beneath
@@ -1337,8 +1404,7 @@ export function JoinDevicePairingPanel({
                 <CopyCommandButton command={approveCommand} />
               </div>
               <small style={{ color: 'var(--text-secondary, #999)' }}>
-                Run this on the Station or over SSH. From a source checkout, use{' '}
-                <code>./station</code>.
+                It asks for the number.
               </small>
             </div>
           </details>
@@ -1349,6 +1415,9 @@ export function JoinDevicePairingPanel({
             clear its site data.
           </span>
         )}
+        <span className="pairing-wait__timer" aria-live="off">
+          {requestExpiryLabel(pending.expiresAt, now)}
+        </span>
         <button
           type="button"
           onClick={() => {
@@ -1463,7 +1532,10 @@ export function JoinDevicePairingPanel({
         </span>
       )}
       {layout === 'card' ? (
-        <CodeCells
+        <SegmentedCodeField
+          length={10}
+          groupAt={5}
+          separator="dash"
           value={manualCode}
           inputProps={codeInputProps}
           inputRef={manualCodeRef}
@@ -1574,7 +1646,9 @@ export function JoinDevicePairingPanel({
           <HttpConnectionConsent consent={httpConsent} />
           {directEndpoint && !ownAddressTarget && (
             <details className="pairing-target">
-              <summary>Connection details</summary>
+              <summary className="pairing-disclosure">
+                Connection details
+              </summary>
               <span className="pairing-target__address">{directEndpoint}</span>
             </details>
           )}
@@ -1822,10 +1896,10 @@ export function approvalRefusalRemedy(input: {
   const scopeFlag = input.keptScope
     ? ` --scope=${input.keptScope.split(' ').join(',')}`
     : '';
-  const command = `${input.operatorCli} environment access approve ${input.requestId}${scopeFlag} --force${input.extraFlag ?? ''}`;
+  const command = `${input.operatorCli} environment access approve ${input.requestId}${scopeFlag}${input.extraFlag ?? ''}`;
   return input.keptElevated.length > 0
-    ? `Only this Station's operator can grant ${input.keptElevated.join(' or ')}. Use Limit access to leave ${input.keptElevated.length > 1 ? 'them' : 'it'} out of “${input.deviceName}”'s access, or run this on the Station: ${command}`
-    : `Approving “${input.deviceName}” needs a trusted Station session. Run this on the Station: ${command}`;
+    ? `Only this Station's operator can grant ${input.keptElevated.join(' or ')}. Use Limit access to leave ${input.keptElevated.length > 1 ? 'them' : 'it'} out of “${input.deviceName}”'s access, or run this on the Station: ${command}. It asks for the number the device shows.`
+    : `Approving “${input.deviceName}” needs a trusted Station session. Run this on the Station: ${command}. It asks for the number the device shows.`;
 }
 
 function authHeaders(credential: string | undefined): HeadersInit {
@@ -2008,7 +2082,9 @@ export function HostDevicePairingPanel({
   initialClientChannel = 'stable',
   onReconnect,
   quickPair = false,
+  focusRequestId,
 }: {
+  focusRequestId?: string;
   /**
    * "Pair phone": open straight to a pairing code on the best route this
    * Station reports, with every other reachable route one tap away. The
@@ -2035,6 +2111,10 @@ export function HostDevicePairingPanel({
   const [offer, setOffer] = useState<DevicePairingOffer | null>(null);
   const [qrTarget, setQrTarget] = useState<'app' | 'scanner'>('app');
   const [requests, setRequests] = useState<DevicePairingRequest[]>([]);
+  const [requestsLoaded, setRequestsLoaded] = useState(false);
+  const visibleRequests = focusRequestId
+    ? requests.filter((request) => request.requestId === focusRequestId)
+    : requests;
   const [personBindingSelection, setPersonBindingSelection] = useState<{
     apiBase: string;
     requests: ReadonlySet<string>;
@@ -2060,10 +2140,18 @@ export function HostDevicePairingPanel({
       ? personalApprovalSelection.requests
       : new Set<string>();
   const [devices, setDevices] = useState<PairedDevice[]>([]);
-  const [error, setErrorState] = useState<string | null>(null);
+  const [error, setErrorState] = useState<
+    string | { title?: string; message: string } | null
+  >(null);
+  const decisionMessage = error && typeof error !== 'string' ? error : null;
+  const decisionMessageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (decisionMessage)
+      decisionMessageRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [decisionMessage]);
   const errorOwner = useRef<'poll' | 'action' | null>(null);
   const setError = useCallback(
-    (message: string | null, owner: 'poll' | 'action' = 'action') => {
+    (message: typeof error, owner: 'poll' | 'action' = 'action') => {
       errorOwner.current = message ? owner : null;
       setErrorState(message);
     },
@@ -2256,6 +2344,7 @@ export function HostDevicePairingPanel({
         }
         if (requestResponse.ok && requestBody) {
           setRequests(requestBody.requests ?? []);
+          setRequestsLoaded(true);
           setAccountReview((review) =>
             review &&
             (requestBody.requests ?? []).some(
@@ -2304,11 +2393,64 @@ export function HostDevicePairingPanel({
     }
   }, [operatorLink, requests, setError]);
 
+  const [matchEntries, setMatchEntries] = useState(
+    new Map<string, { value: string; error: string | null }>(),
+  );
+  const matchInputs = useRef(new Map<string, HTMLInputElement>());
+  const matchEntryKey = (request: DevicePairingRequest) =>
+    apiBase + ':' + request.requestId + ':' + request.expiresAt;
+  const entryFor = (request: DevicePairingRequest) =>
+    matchEntries.get(matchEntryKey(request)) ?? { value: '', error: null };
+  const setEntry = (
+    request: DevicePairingRequest,
+    edit: { value?: string; error?: string | null },
+  ) => {
+    const key = matchEntryKey(request);
+    setMatchEntries((current) =>
+      new Map(current).set(key, {
+        ...(current.get(key) ?? { value: '', error: null }),
+        ...edit,
+      }),
+    );
+  };
+  const needsPasskeyPage = (request: DevicePairingRequest) =>
+    request.numberEntry === 'passkey-page' ||
+    accountBindingRequests.has(request.requestId);
+
+  useEffect(() => {
+    setMatchEntries((current) => {
+      const next = new Map<string, { value: string; error: string | null }>();
+      for (const request of requests) {
+        if (
+          request.status !== 'pending' ||
+          request.numberEntry === 'passkey-page' ||
+          accountBindingRequests.has(request.requestId)
+        )
+          continue;
+        const key = apiBase + ':' + request.requestId + ':' + request.expiresAt;
+        const entry = current.get(key);
+        if (entry) next.set(key, entry);
+      }
+      return current.size === next.size ? current : next;
+    });
+  }, [apiBase, requests, accountBindingRequests]);
+
   const actOnRequest = async (
     request: DevicePairingRequest,
     action: 'approve' | 'deny',
   ) => {
     if (requestActionIdsRef.current.has(request.requestId)) return;
+    const typed =
+      action === 'approve' && !needsPasskeyPage(request)
+        ? entryFor(request).value
+        : undefined;
+    if (typed !== undefined && !MATCH_NUMBER_PATTERN.test(typed)) {
+      setEntry(request, {
+        error: entryFor(request).error ?? pairingApprovalCopy.incomplete,
+      });
+      matchInputs.current.get(matchEntryKey(request))?.focus();
+      return;
+    }
     setError(null);
     setOperatorLink(null);
     refreshGeneration.current += 1;
@@ -2335,6 +2477,7 @@ export function HostDevicePairingPanel({
             ? { bindVerifiedIdentity: true }
             : {}),
         ...(scope !== undefined ? { scope } : {}),
+        ...(typed !== undefined ? { matchNumber: typed } : {}),
       };
       const response = await authenticatedFetch(
         `/api/pairing/requests/${request.requestId}${
@@ -2436,6 +2579,31 @@ export function HostDevicePairingPanel({
         return;
       }
       if (!response.ok) {
+        if (action === 'approve' && [400, 409].includes(response.status)) {
+          const decision = await response
+            .clone()
+            .json()
+            .catch(() => null);
+          if (decision?.error === 'match_number_required') {
+            setError({ message: pairingUpgradeCopy.match_number_required });
+            return;
+          }
+          if (decision?.error === 'match_number_mismatch') {
+            setEntry(request, { value: '', error: null });
+            setError({
+              title: pairingApprovalCopy.mismatchTitle,
+              message: pairingApprovalCopy.mismatchMessage(request.deviceName),
+            });
+            await refresh();
+            return;
+          }
+          if (decision?.error === 'request_decided') {
+            setEntry(request, { value: '', error: null });
+            setError({ message: pairingApprovalCopy.decided });
+            await refresh();
+            return;
+          }
+        }
         if (
           action === 'approve' &&
           (bindPerson || bindAccount) &&
@@ -2465,7 +2633,10 @@ export function HostDevicePairingPanel({
             : undefined;
         setError(
           response.status === 401
-            ? "This device's access to this Station needs review. Reconnect it, then try again."
+            ? {
+                message:
+                  "This device's access to this Station needs review. Reconnect it, then try again.",
+              }
             : // station#1490: this Station refuses to approve THIS request from
               // a session that presented no credential — the "a request cannot
               // approve itself" line this panel already prints to the joiner,
@@ -2732,7 +2903,7 @@ export function HostDevicePairingPanel({
             scopePreset === 'full-device'
               ? FULL_DEVICE_ACCESS_SCOPE
               : pairingScopePresetString(scopePreset),
-          approval: 'on-create',
+          approval: 'on-request',
         }),
       });
       if (!response.ok) {
@@ -2906,8 +3077,7 @@ export function HostDevicePairingPanel({
   const manualPairingForm = (
     <>
       <p style={{ margin: 0, color: 'var(--text-secondary, #999)' }}>
-        Create a single-use invitation with the access selected below. Anyone
-        with it can pair until it expires.
+        Create a single-use invitation with the access selected below.
       </p>
       <fieldset
         style={{
@@ -2925,13 +3095,9 @@ export function HostDevicePairingPanel({
           Access
         </legend>
         {OFFERED_SCOPE_PRESETS.map((preset) => (
-          <label
-            key={preset}
-            style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}
-          >
+          <label key={preset} className="requested-access__option choice-tile">
             <input
               type="radio"
-              style={{ accentColor: 'var(--accent-primary, #8b7cf6)' }}
               name="pairing-scope-preset"
               value={preset}
               checked={scopePreset === preset}
@@ -2952,6 +3118,7 @@ export function HostDevicePairingPanel({
           Station address
           <input
             aria-label="Pairing endpoint"
+            className="pairing-field"
             placeholder="https://"
             inputMode="url"
             autoCapitalize="none"
@@ -2961,12 +3128,11 @@ export function HostDevicePairingPanel({
               setEndpoint(event.target.value);
               setEndpointCheck(null);
             }}
-            style={{
-              ...inputStyle,
-              ...(endpointIsLoopback
+            style={
+              endpointIsLoopback
                 ? { borderColor: 'var(--status-error, #e66)' }
-                : {}),
-            }}
+                : undefined
+            }
           />
         </label>
         {endpointIsLoopback ? (
@@ -3034,13 +3200,26 @@ export function HostDevicePairingPanel({
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      {requests.length > 0 && (
+      {decisionMessage && (
+        <div className="pairing-error" role="alert" ref={decisionMessageRef}>
+          {decisionMessage.title && <strong>{decisionMessage.title}</strong>}
+          <p>{decisionMessage.message}</p>
+        </div>
+      )}
+      {focusRequestId && !error && visibleRequests.length === 0 && (
+        <p role="status">
+          {requestsLoaded
+            ? pairingApprovalCopy.decided
+            : 'Loading access request…'}
+        </p>
+      )}
+      {visibleRequests.length > 0 && (
         <section
           aria-label="Device access requests"
           style={{ display: 'grid', gap: 10 }}
         >
           <strong>Access requests</strong>
-          {requests.map((request) => (
+          {visibleRequests.map((request) => (
             <div
               key={request.requestId}
               style={{
@@ -3076,6 +3255,28 @@ export function HostDevicePairingPanel({
                   </span>
                 )}
               </div>
+              {request.status === 'pending' &&
+                (needsPasskeyPage(request) ? (
+                  <p className="match-number__note">
+                    Next, type the number {request.deviceName} shows on the
+                    passkey page.
+                  </p>
+                ) : (
+                  <MatchNumberField
+                    deviceName={request.deviceName}
+                    includeDeviceName={visibleRequests.length > 1}
+                    value={entryFor(request).value}
+                    error={entryFor(request).error}
+                    onChange={(value) => setEntry(request, { value })}
+                    onError={(error) => setEntry(request, { error })}
+                    inputRef={(element) => {
+                      const key = matchEntryKey(request);
+                      if (element) matchInputs.current.set(key, element);
+                      else matchInputs.current.delete(key);
+                    }}
+                    disabled={requestActionIds.has(request.requestId)}
+                  />
+                ))}
               {request.kind === 'delegation' ? (
                 <span style={{ color: 'var(--text-secondary, #999)' }}>
                   Lets this Station send work here. Project resource consent is
@@ -3199,15 +3400,7 @@ export function HostDevicePairingPanel({
                       ? 'Approve account-bound Device'
                       : 'Choose approval mode'}
                   </legend>
-                  <label
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'auto minmax(0, 1fr)',
-                      columnGap: 8,
-                      alignItems: 'start',
-                      minHeight: 44,
-                    }}
-                  >
+                  <label className="requested-access__option choice-tile">
                     <input
                       type="radio"
                       name={`approval-mode-${request.requestId}`}
@@ -3259,7 +3452,9 @@ export function HostDevicePairingPanel({
                     </span>
                   </label>
                   <details>
-                    <summary>Account details</summary>
+                    <summary className="pairing-disclosure">
+                      Account details
+                    </summary>
                     <div style={{ overflowWrap: 'anywhere' }}>
                       Account provider: {request.accountCandidate.issuer}
                       <br />
@@ -3269,15 +3464,7 @@ export function HostDevicePairingPanel({
                   {!request.requireAccountBinding &&
                     request.source === 'tailnet' &&
                     request.requester && (
-                      <label
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: 'auto minmax(0, 1fr)',
-                          columnGap: 8,
-                          alignItems: 'start',
-                          minHeight: 44,
-                        }}
-                      >
+                      <label className="requested-access__option choice-tile">
                         <input
                           type="radio"
                           name={`approval-mode-${request.requestId}`}
@@ -3320,15 +3507,7 @@ export function HostDevicePairingPanel({
                       </label>
                     )}
                   {!request.requireAccountBinding && (
-                    <label
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'auto minmax(0, 1fr)',
-                        columnGap: 8,
-                        alignItems: 'start',
-                        minHeight: 44,
-                      }}
-                    >
+                    <label className="requested-access__option choice-tile">
                       <input
                         type="radio"
                         name={`approval-mode-${request.requestId}`}
@@ -3398,6 +3577,11 @@ export function HostDevicePairingPanel({
                 >
                   <button
                     type="button"
+                    aria-label={
+                      visibleRequests.length > 1 && !needsPasskeyPage(request)
+                        ? `Approve ${request.deviceName}`
+                        : undefined
+                    }
                     style={{
                       ...primaryBtnStyle,
                       ...(request.accountCandidate !== undefined &&
@@ -3416,7 +3600,7 @@ export function HostDevicePairingPanel({
                     }
                     onClick={() => void actOnRequest(request, 'approve')}
                   >
-                    Approve
+                    {needsPasskeyPage(request) ? 'Continue' : 'Approve'}
                   </button>
                   <button
                     type="button"
@@ -3498,7 +3682,7 @@ export function HostDevicePairingPanel({
                   browser host, then restart. Or run{' '}
                   <code>
                     station environment access approve {accountPasskeyRequired}{' '}
-                    --force --bind-account
+                    --bind-account
                   </code>{' '}
                   on the Station host.{' '}
                 </>
@@ -3514,7 +3698,7 @@ export function HostDevicePairingPanel({
           )}
         </section>
       )}
-      {quickPair && (offer || !showOtherOptions) ? (
+      {focusRequestId ? null : quickPair && (offer || !showOtherOptions) ? (
         <div className="pairing-quick">
           {/* A choice only when there is one to make; a single route is
               shown as its address under the code instead. */}
@@ -3902,7 +4086,7 @@ export function HostDevicePairingPanel({
         </div>
       )}
 
-      {devices.length > 0 && (
+      {!focusRequestId && devices.length > 0 && (
         <section aria-label="Devices with access">
           <PairedDeviceList
             devices={devices}
@@ -3944,7 +4128,7 @@ export function HostDevicePairingPanel({
           </details>
         </section>
       )}
-      {error && (
+      {typeof error === 'string' && error && (
         <div className="pairing-error" role="alert">
           <p>{error}</p>
           {operatorLink && !operatorLink.requestId && (
@@ -3989,9 +4173,13 @@ export function HostDevicePairingPanel({
           )}
         </div>
       )}
-      <small style={{ color: 'var(--text-secondary, #999)' }}>
-        New devices appear in Devices with access once approved.
-      </small>
+      {!focusRequestId && (
+        <small style={{ color: 'var(--text-secondary, #999)' }}>
+          {offer
+            ? 'To approve, type the six digits shown on the requesting device.'
+            : 'New devices appear in Devices with access once approved.'}
+        </small>
+      )}
       <button
         type="button"
         onClick={async () => {

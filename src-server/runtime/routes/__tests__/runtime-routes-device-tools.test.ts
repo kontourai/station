@@ -83,6 +83,10 @@ vi.mock('../../../services/devices/device-tools.js', async (importOriginal) => {
   };
 });
 
+vi.mock('../../../services/devices/android-avd-list.js', () => ({
+  createAndroidAvdLister: () => async () => [],
+}));
+
 vi.mock('../runtime-route-support.js', () => {
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
   return {
@@ -197,9 +201,14 @@ describe('device tools lease rule in the runtime composition (S3)', () => {
       proof: offer.challenge,
       deviceName: `${kind} fixture`,
     });
-    pairing.confirmRequest(request.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      request.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     return pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

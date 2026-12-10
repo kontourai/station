@@ -7,7 +7,7 @@ import type {
 } from '@kontourai/station-contracts/product-telemetry';
 import { type Ref, useId } from 'react';
 import { Button } from './Button';
-import './ChoiceTile.css';
+import '@kontourai/station-sdk/choice-tile.css';
 import { PageCallout } from './PageCallout';
 import './UsageTelemetryDisclosure.css';
 

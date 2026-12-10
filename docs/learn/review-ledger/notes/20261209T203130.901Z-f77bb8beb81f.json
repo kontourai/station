@@ -1,0 +1,7 @@
+{
+  "revision": "21155ad507ebf906931a3ec16fc9cfdd7e4bc963",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"The automation actions runtime change records a distinct failure reason when an outside-author rule cannot mark its conversation as untrusted; the dispatch origin and automation proposal claims here are unchanged.","inputs":["docs/architecture/modules/orchestration.md","src-server/runtime/automation-actions-runtime.ts"]}
+  ]
+}

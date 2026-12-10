@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { hostname } from 'node:os';
+import { createInterface } from 'node:readline/promises';
 import {
   decodeDevicePairingPayload,
   encodeDevicePairingPayload,
@@ -21,6 +22,7 @@ import type {
 import {
   buildStationProofMessage,
   DEFAULT_PAIRING_SCOPE_PRESET,
+  MATCH_NUMBER_PATTERN,
   PAIRING_SCOPES,
   type PairingScope,
   PUBLIC_STATION_PROOF_PATH,
@@ -28,6 +30,13 @@ import {
   parsePairingScope,
   STATION_PROOF_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
+import {
+  formatMatchNumber,
+  normalizeMatchNumberEntry,
+  pairingApprovalCopy,
+  pairingStateCopy,
+  pairingUpgradeCopy,
+} from '@kontourai/station-contracts/pairing-copy';
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import {
   activeLocalStationPath,
@@ -241,6 +250,7 @@ interface EnvironmentCommandDependencies {
   stderr?: (value: string) => void;
   isInteractive?: boolean;
   confirm?: (question: string) => Promise<boolean>;
+  readNumber?: (question: string) => Promise<string>;
   /** Device-pairing overrides for `environment access request` (tests only). */
   pairing?: AccessRequestDependencies;
   /** Host-pairing offer overrides for deterministic CLI tests. */
@@ -1218,6 +1228,8 @@ function suggestDirectAccessInvocation(
 ): string {
   const base = `station environment access ${action} --api-base=${apiBase}`;
   if (action === 'list') return `${base}.`;
+  if (action === 'approve')
+    return `${base} <request-id>. It asks for the number the device shows.`;
   if (action === 'revoke' || action === 'remove')
     return `${base} <device>. Interactively this prompts for confirmation; pass --force only for non-interactive/scripted use.`;
   return (
@@ -1435,6 +1447,14 @@ export async function pairSavedStation(
     access = await requestAccess({ endpoint: origin, deviceName, origin });
   } catch (error) {
     const { code } = pairingErrorSignal(error);
+    if (code === 'match_number_upgrade_required')
+      throw new Error(pairingUpgradeCopy.match_number_upgrade_required);
+    if (code === 'match_number_missing')
+      throw new Error(
+        `${origin} didn’t send a number with this request. Run this again.`,
+      );
+    if (code === 'update_required')
+      throw new Error(pairingUpgradeCopy.update_required);
     throw new Error(
       `Could not request device access from ${origin}: ${describeApiError(
         code ?? (error instanceof Error ? error.message : error),
@@ -1442,7 +1462,7 @@ export async function pairSavedStation(
       )}`,
     );
   }
-  const { offerId, proof, requestId } = access;
+  const { offerId, proof, requestId, matchNumber, expiresAt } = access;
   if (
     typeof offerId !== 'string' ||
     typeof proof !== 'string' ||
@@ -1452,13 +1472,27 @@ export async function pairSavedStation(
       `Unexpected access-request response from ${origin}: missing pending-exchange fields (offerId/proof/requestId).`,
     );
   }
+  if (
+    typeof matchNumber !== 'string' ||
+    !MATCH_NUMBER_PATTERN.test(matchNumber)
+  )
+    throw new Error(
+      `${origin} didn’t send a number with this request. Run this again.`,
+    );
+  const minutes = Math.max(0, Math.ceil((expiresAt - now()) / 60_000));
+  const expiry = Number.isFinite(minutes)
+    ? ` (expires in ${minutes} minute${minutes === 1 ? '' : 's'})`
+    : '';
   stdout(
-    `Requested device access to ${origin} as "${deviceName}".\n` +
-      `Request id: ${requestId}\n` +
-      'Waiting for approval on the host… ' +
-      // The host's own CLI, as the Station named it (`station` from one
-      // that predates the field).
-      `Approve it there with: ${knownOperatorCli(access.operatorCli) ?? 'station'} environment access approve ${requestId} --force`,
+    [
+      `Asked ${origin} for access as ${JSON.stringify(terminalSafeText(access.deviceName ?? deviceName))}.`,
+      `Your number: ${formatMatchNumber(matchNumber).visual}`,
+      `${pairingApprovalCopy.numberNote} On that Station, open Notifications or`,
+      'Station › Devices with access, or run there:',
+      `  ${knownOperatorCli(access.operatorCli) ?? 'station'} environment access approve ${requestId}`,
+      'It asks for the number.',
+      `Waiting for approval…${expiry}`,
+    ].join('\n'),
   );
 
   const timeoutMs = timeoutSeconds * 1000;
@@ -1470,10 +1504,16 @@ export async function pairSavedStation(
       result = await exchange({ endpoint: origin, offerId, proof, requestId });
     } catch (error) {
       const { code, status } = pairingErrorSignal(error);
+      if (
+        code === 'request_denied' &&
+        status === 403 &&
+        (error as { reason?: unknown } | null)?.reason === 'match_mismatch'
+      ) {
+        const copy = pairingStateCopy('mismatch-access-request', origin);
+        throw new Error(`${copy.title}. ${copy.message}`);
+      }
       if (code === 'request_denied' || status === 403) {
-        throw new Error(
-          `The host denied device access for request ${requestId}.`,
-        );
+        throw new Error(`${origin} turned this request down (${requestId}).`);
       }
       if (code === 'offer_expired' || status === 410) {
         throw new Error(
@@ -2177,7 +2217,13 @@ async function runLocalAccessCommand(
         'latest',
         'force',
         ...(action === 'approve'
-          ? ['bind-person', 'bind-account', 'personal-device', 'scope']
+          ? [
+              'bind-person',
+              'bind-account',
+              'personal-device',
+              'scope',
+              'number',
+            ]
           : []),
       ]) ||
       (parsed.flags['bind-person'] !== undefined &&
@@ -2191,6 +2237,18 @@ async function runLocalAccessCommand(
   ) {
     throw usageError();
   }
+  const numberFlag = parsed.flags.number;
+  let matchNumber =
+    typeof numberFlag === 'string'
+      ? normalizeMatchNumberEntry(numberFlag)
+      : undefined;
+  if (
+    numberFlag !== undefined &&
+    (!matchNumber || !MATCH_NUMBER_PATTERN.test(matchNumber))
+  )
+    throw new Error(
+      '--number takes the six digits the device shows, such as 482913 or "482 913". Nothing was changed.',
+    );
   const explicitId = action === 'list' ? undefined : parsed.positionals[2];
   const useLatest = action !== 'list' && parsed.flags.latest === true;
   if (explicitId && useLatest) {
@@ -2226,6 +2284,22 @@ async function runLocalAccessCommand(
         : candidate.status === 'pending' || candidate.status === 'confirmed',
     )
     .sort((left, right) => right.createdAt - left.createdAt);
+  if (action === 'approve' && !explicitId && actionable.length > 1) {
+    if (useLatest)
+      throw new Error(
+        '--latest can’t choose between waiting requests. Name one by its ID.',
+      );
+    const waiting = actionable.map(
+      (candidate) =>
+        `  ${candidate.requestId}  ${accessRequestLabel(candidate)} asks for ${terminalSafeText(candidate.scope ?? 'device access')}`,
+    );
+    throw new Error(
+      [
+        'Several access requests are waiting. Approve one by its ID:',
+        ...waiting,
+      ].join('\n'),
+    );
+  }
   if (
     useLatest &&
     actionable[0] &&
@@ -2248,6 +2322,7 @@ async function runLocalAccessCommand(
         : undefined;
   if (!selected) {
     if (explicitId) {
+      if (action === 'approve') throw new Error(pairingApprovalCopy.decided);
       throw new Error(`No actionable access request matches ${explicitId}.`);
     }
     if (actionable.length === 0) {
@@ -2291,8 +2366,35 @@ async function runLocalAccessCommand(
       ? approvalKeptScope(selected, parsed.flags.scope, bindAccount)
       : undefined;
   const asksFor = keptScope ?? selected.scope;
+  const deviceLabel = `“${terminalSafeText(selected.deviceName)}”`;
   const force = parsed.flags.force === true;
-  if (!force) {
+  const write = dependencies.stdout ?? console.log;
+  if (action === 'approve' && !matchNumber) {
+    if (!dependencies.isInteractive)
+      throw new Error(
+        `Approving needs the number shown on ${accessRequestLabel(selected)}. Run this in a terminal to be asked for it, or pass --number=<six digits> with --force in a script. Nothing was changed.`,
+      );
+    write(
+      `${accessRequestLabel(selected)} asks for ${terminalSafeText(asksFor ?? 'device access')} on ${describeResolvedTargetForHuman(resolved)}.`,
+    );
+    const read = dependencies.readNumber ?? readNumberFromTerminal;
+    for (;;) {
+      const entry = await read(
+        `Type the number ${accessRequestLabel(selected)} shows (Enter to cancel): `,
+      );
+      if (!entry.trim()) {
+        write('Cancelled. Nothing was changed.');
+        return true;
+      }
+      const normalized = normalizeMatchNumberEntry(entry);
+      if (MATCH_NUMBER_PATTERN.test(normalized)) {
+        matchNumber = normalized;
+        break;
+      }
+      write('That isn’t six digits. Nothing was sent.');
+    }
+  }
+  if (!force && (action !== 'approve' || numberFlag !== undefined)) {
     if (!dependencies.isInteractive) {
       const rerunTarget =
         typeof parsed.flags.station === 'string'
@@ -2303,7 +2405,7 @@ async function runLocalAccessCommand(
       throw new Error(
         `${action === 'approve' ? 'Approving' : 'Denying'} device access requires --force when stdin is non-interactive, ` +
           `so a script can never silently grant a stranger's device access to this Station without a human confirming ` +
-          `${accessRequestLabel(selected)}${action === 'approve' && asksFor ? ` (it would get ${asksFor.split(' ').join(', ')})` : ''} first. Rerun: station environment access ${action} ${selected.requestId}${keptScope ? ` --scope=${keptScope.split(' ').join(',')}` : ''} --force${bindPerson ? ' --bind-person' : bindAccount ? ' --bind-account' : personalDevice ? ' --personal-device' : ''}${rerunTarget}`,
+          `${accessRequestLabel(selected)}${action === 'approve' && asksFor ? ` (it would get ${asksFor.split(' ').join(', ')})` : ''} first. Rerun: station environment access ${action} ${selected.requestId}${action === 'approve' ? ' --number=<six digits>' : ''}${keptScope ? ` --scope=${keptScope.split(' ').join(',')}` : ''} --force${bindPerson ? ' --bind-person' : bindAccount ? ' --bind-account' : personalDevice ? ' --personal-device' : ''}${rerunTarget}`,
       );
     }
     if (!dependencies.confirm) {
@@ -2332,8 +2434,9 @@ async function runLocalAccessCommand(
         ? { bindVerifiedIdentity: true }
         : {}),
     ...(keptScope !== undefined ? { scope: keptScope } : {}),
+    ...(action === 'approve' ? { matchNumber } : {}),
   };
-  const result = await requestOperatorJson(path, {
+  const response = requestOperatorJson(path, {
     method: action === 'approve' ? 'POST' : 'DELETE',
     ...(Object.keys(approveBody).length > 0
       ? {
@@ -2342,6 +2445,32 @@ async function runLocalAccessCommand(
         }
       : {}),
   });
+  const result =
+    action === 'approve'
+      ? await response.catch((error: unknown) => {
+          const { code, status } = pairingErrorSignal(error);
+          if (code === 'match_number_mismatch') {
+            throw new Error(
+              `${pairingApprovalCopy.mismatchTitle}. ${pairingApprovalCopy.mismatchMessage(deviceLabel)}`,
+            );
+          }
+          if (
+            status === 404 ||
+            status === 410 ||
+            code === 'request_decided' ||
+            code === 'offer_unavailable'
+          )
+            throw new Error(pairingApprovalCopy.decided);
+          if (
+            code === 'match_number_required' ||
+            code === 'match_number_invalid'
+          )
+            throw new Error(pairingApprovalCopy.incomplete);
+          throw new Error(
+            'The Station could not approve this access request. Check its status before trying again.',
+          );
+        })
+      : await response;
   if (
     bindPerson &&
     (!result ||
@@ -2389,7 +2518,11 @@ async function runLocalAccessCommand(
   ) {
     throw new Error('Station returned a mismatched access-request result.');
   }
-  (dependencies.stdout ?? console.log)(
+  if (action === 'approve') {
+    write(`Approved ${deviceLabel}.`);
+    return true;
+  }
+  write(
     terminalSafeJson({
       requestId: updated.requestId,
       deviceName: updated.deviceName,
@@ -2406,6 +2539,23 @@ async function runLocalAccessCommand(
     }),
   );
   return true;
+}
+
+async function readNumberFromTerminal(question: string): Promise<string> {
+  const terminal = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+  const inputClosed = new AbortController();
+  terminal.once('close', () => inputClosed.abort());
+  try {
+    return await terminal.question(question, { signal: inputClosed.signal });
+  } catch (error) {
+    if (inputClosed.signal.aborted) return '';
+    throw error;
+  } finally {
+    terminal.close();
+  }
 }
 
 function requireSecurityService(

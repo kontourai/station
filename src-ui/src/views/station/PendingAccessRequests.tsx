@@ -3,6 +3,7 @@ import {
   describeDeviceScope,
   requestedScopeTokens,
 } from '@kontourai/station-connect';
+import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
 import {
   DEVICE_REQUESTABLE_EXTRA_SCOPES,
   PAIRING_SCOPE_APPROVAL_FULL_ACCESS,
@@ -10,19 +11,18 @@ import {
   PAIRING_SCOPE_DESCRIPTIONS,
   type PairingScope,
 } from '@kontourai/station-contracts/environment-security';
+import { pairingApprovalCopy } from '@kontourai/station-contracts/pairing-copy';
 import {
   DevicePairingRequestActionError,
-  StationStepUpRequiredError,
-  useConfirmDevicePairingRequestMutation,
+  useAttentionQuery,
   useDenyDevicePairingRequestMutation,
 } from '@kontourai/station-sdk';
+import { useEffect, useRef, useState } from 'react';
+import { AccessRequestReview } from '../../components/attention/AccessRequestReview';
 import { Button } from '../../components/Button';
 import { useApiBase } from '../../contexts/ApiBaseContext';
-import { useThisStationName } from '../../hooks/useActiveStationName';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
-import { consentReviewUrl } from '../../utils/consentReviewUrl';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { ConfirmWithPasskey } from './ConfirmWithPasskey';
 import { usePendingDeviceRequests } from './useStationData';
 
 /** Why a decision did not go through, in the words the approver can act on. */
@@ -84,50 +84,64 @@ const ELEVATED_PHRASES: Partial<Record<PairingScope, string>> = {
  * passkey" opens; a request that needs a person's account linked opens the full
  * review in the connect dialog.
  */
-export function PendingAccessRequests() {
+export function PendingAccessRequests({
+  focusRequest,
+}: {
+  focusRequest?: string | null;
+} = {}) {
   const { apiBase } = useApiBase();
-  const stationName = useThisStationName() ?? 'This Station';
   const requests = usePendingDeviceRequests().filter(
     (request) => request.viewerCanDecide,
   );
-  const confirm = useConfirmDevicePairingRequestMutation();
-  const deny = useDenyDevicePairingRequestMutation();
-  if (requests.length === 0) return null;
-  const busy = confirm.isPending || deny.isPending;
-  // The one request a passkey confirmation is open for, and only while that
-  // request is still waiting: once it is decided it leaves the list.
-  const stepUp =
-    confirm.error instanceof StationStepUpRequiredError
-      ? confirm.error
-      : undefined;
-  const stepUpRequestId =
-    typeof confirm.variables === 'string' ? confirm.variables : undefined;
-  const reviewUrl = stepUp
-    ? consentReviewUrl(apiBase, stepUp.transaction.reviewUrl)
-    : undefined;
-  const reviewing =
-    reviewUrl &&
-    requests.some((item) => item.source.requestId === stepUpRequestId)
-      ? reviewUrl
-      : undefined;
+  const deny = useDenyDevicePairingRequestMutation(apiBase);
+  const attention = useAttentionQuery(apiBase);
+  const busy = deny.isPending;
+  const [reviewing, setReviewing] = useState<{
+    request: DevicePairingAttentionItem;
+    apiBase: string;
+  } | null>(null);
+  const openedFocus = useRef<string | null>(null);
+  const liveReview = requests.find(
+    (request) =>
+      request.source.requestId === reviewing?.request.source.requestId,
+  );
+  const focusedRow = requests.find(
+    (request) => request.source.requestId === focusRequest,
+  );
+  useEffect(() => {
+    if (reviewing && reviewing.apiBase !== apiBase) setReviewing(null);
+  }, [apiBase, reviewing]);
+  useEffect(() => {
+    if (!focusRequest) {
+      openedFocus.current = null;
+      return;
+    }
+    const key = apiBase + ':' + focusRequest;
+    if (openedFocus.current === key || !focusedRow) return;
+    openedFocus.current = key;
+    document
+      .getElementById('access-request-' + focusRequest)
+      ?.scrollIntoView?.({ block: 'nearest' });
+    if (focusedRow.requiresAccountBinding)
+      openConnectionsModal({ mode: 'pair-host', focusRequestId: focusRequest });
+    else setReviewing({ request: focusedRow, apiBase });
+  }, [apiBase, focusRequest, focusedRow]);
+
+  if (!requests.length && !focusRequest && !reviewing) return null;
   return (
     <>
+      {focusRequest &&
+      attention.isSuccess &&
+      !focusedRow &&
+      openedFocus.current !== apiBase + ':' + focusRequest ? (
+        <p role="status">{pairingApprovalCopy.decided}</p>
+      ) : null}
       <ul className="station-requests" aria-label="Devices asking for access">
         {requests.map((request) => {
           const requestId = request.source.requestId;
-          const confirmError =
-            confirm.isError &&
-            confirm.variables === requestId &&
-            !(confirm.error instanceof StationStepUpRequiredError)
-              ? decisionError(confirm.error, 'approve')
-              : null;
           const denyError =
             deny.isError && deny.variables === requestId
               ? decisionError(deny.error, 'deny')
-              : null;
-          const stepUpError =
-            stepUp && stepUpRequestId === requestId && !reviewUrl
-              ? 'The Station sent an invalid confirmation address. Nothing was applied.'
               : null;
           // Each action only where its call would go through. A Station that
           // does not say reads as one answer for both.
@@ -146,7 +160,11 @@ export function PendingAccessRequests() {
               ? 'It could view this Station and start, continue and steer its chats and Agent work.'
               : `Asks for ${askedFor(requestedScope)}.`;
           return (
-            <li key={requestId} className="station-request">
+            <li
+              key={requestId}
+              id={'access-request-' + requestId}
+              className="station-request"
+            >
               <div className="station-request__text">
                 <strong className="station-request__title">
                   {delegation
@@ -157,12 +175,12 @@ export function PendingAccessRequests() {
                   <span className="station-request__detail">
                     {asked}{' '}
                     {canApprove
-                      ? 'Approve it only if you started this on that device.'
+                      ? 'You’ll type the number its screen shows.'
                       : null}
                   </span>
                 ) : canApprove ? (
                   <span className="station-request__detail">
-                    Approve it only if you started this on that device.
+                    You’ll type the number its screen shows.
                   </span>
                 ) : null}
                 {!canApprove ? (
@@ -172,9 +190,9 @@ export function PendingAccessRequests() {
                       : 'This browser can’t grant that access. Approve it from the Station’s own computer, or ask the operator.'}
                   </span>
                 ) : null}
-                {confirmError || denyError || stepUpError ? (
+                {denyError ? (
                   <span role="alert" className="station-request__error">
-                    {confirmError ?? denyError ?? stepUpError}
+                    {denyError}
                   </span>
                 ) : null}
               </div>
@@ -184,7 +202,6 @@ export function PendingAccessRequests() {
                     size="sm"
                     disabled={busy}
                     onClick={() => {
-                      confirm.reset();
                       deny.mutate(requestId);
                     }}
                   >
@@ -199,11 +216,14 @@ export function PendingAccessRequests() {
                     onClick={() => {
                       deny.reset();
                       if (request.requiresAccountBinding)
-                        openConnectionsModal({ mode: 'pair-host' });
-                      else confirm.mutate(requestId);
+                        openConnectionsModal({
+                          mode: 'pair-host',
+                          focusRequestId: requestId,
+                        });
+                      else setReviewing({ request, apiBase });
                     }}
                   >
-                    {request.requiresAccountBinding ? 'Review' : 'Approve'}
+                    Review
                   </Button>
                 ) : null}
               </div>
@@ -211,11 +231,13 @@ export function PendingAccessRequests() {
           );
         })}
       </ul>
-      {reviewing ? (
-        <ConfirmWithPasskey
-          stationName={stationName}
-          reviewUrl={reviewing}
-          onCancel={() => confirm.reset()}
+      {reviewing && reviewing.apiBase === apiBase ? (
+        <AccessRequestReview
+          key={apiBase + ':' + reviewing.request.source.requestId}
+          request={liveReview ?? reviewing.request}
+          pendingCount={requests.length}
+          requestIsPending={liveReview !== undefined}
+          onClose={() => setReviewing(null)}
         />
       ) : null}
     </>
