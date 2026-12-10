@@ -39,6 +39,7 @@ import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
 import { SkeletonBlock } from '../state';
+import { HeaderUsageStatus } from './HeaderUsageStatus';
 import { HelpMenuSurface } from './HelpMenuSurface';
 
 /**
@@ -600,6 +601,7 @@ export function HeaderActions({
         />
       )}
 
+      <HeaderUsageStatus />
       <div style={{ position: 'relative' }}>
         <button
           type="button"

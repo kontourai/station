@@ -1,0 +1,28 @@
+.app-toolbar__icon-btn.header-usage__trigger {
+  flex: none;
+  width: auto;
+}
+
+.header-usage__body {
+  padding: var(--k-space-3);
+  max-height: 60dvh;
+  overflow-y: auto;
+}
+
+.header-usage__window {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-1) var(--k-space-3);
+}
+
+.header-usage__window .allowance-meter {
+  flex-basis: 100%;
+}
+
+@media (max-width: 640px) {
+  .header-usage__label {
+    display: none;
+  }
+}

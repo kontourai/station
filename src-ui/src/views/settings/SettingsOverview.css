@@ -1,0 +1,17 @@
+.settings-overview > p {
+  color: var(--k-text-muted);
+}
+
+.settings-overview__scopes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--k-space-3);
+}
+
+fieldset.settings__scope-group,
+.settings-overview__station-fields {
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
