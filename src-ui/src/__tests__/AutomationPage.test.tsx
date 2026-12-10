@@ -568,7 +568,7 @@ describe('the log and the strip', () => {
     const first = within(
       screen.getByRole('list', { name: 'Runs' }),
     ).getAllByRole('listitem')[0]!;
-    expect(within(first).getByText('Running')).toBeTruthy();
+    expect(within(first).getByText('Working')).toBeTruthy();
   });
 
   test('a link to a run focuses its row, by its run id or by the log id a toast carries', async () => {
@@ -689,7 +689,7 @@ describe('the log and the strip', () => {
       screen.getByRole('list', { name: 'Runs' }),
     ).getAllByRole('listitem');
     expect(items).toHaveLength(1);
-    expect(within(items[0]!).getByText('Running')).toBeTruthy();
+    expect(within(items[0]!).getByText('Working')).toBeTruthy();
   });
 
   test('the ids of an older occurrence’s attempts still find it when it falls past the window', async () => {

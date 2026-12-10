@@ -20,6 +20,7 @@ import {
   automationCreatedOn,
   automationFlag,
   automationStatus,
+  automationStatusLabel,
   hasFinished,
   lastOutcomeText,
   nextRunText,
@@ -305,7 +306,7 @@ function AutomationRow({
           className={`automations-row__status automations-row__status--${status.toLowerCase()}`}
         >
           <span className="automations-row__status-dot" aria-hidden="true" />
-          {pending ? PENDING_WORDS[pending] : status}
+          {pending ? PENDING_WORDS[pending] : automationStatusLabel(status)}
         </span>
       )}
       <div className="automations-row__menu">

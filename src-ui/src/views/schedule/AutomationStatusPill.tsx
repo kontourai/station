@@ -1,6 +1,5 @@
 import { StatusChip } from '../../components/StatusChip';
-import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
-import type { AutomationStatus } from './automationRow';
+import { type AutomationStatus, automationStatusLabel } from './automationRow';
 
 const tone = {
   Active: 'positive',
@@ -17,7 +16,7 @@ export function AutomationStatusPill({ status }: { status: AutomationStatus }) {
       running={status === 'Running'}
       className={`automation-page__state automation-page__state--${status.toLowerCase()}`}
     >
-      {status === 'Running' ? WORK_STATUS_WORDS.working : status}
+      {automationStatusLabel(status)}
     </StatusChip>
   );
 }
