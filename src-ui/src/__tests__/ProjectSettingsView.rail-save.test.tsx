@@ -12,6 +12,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import AddAppToProjectMenu from '../components/app-views/AddAppToProjectMenu';
 import { ProjectSettingsView } from '../views/ProjectSettingsView';
 
 const fixture = vi.hoisted(() => {
@@ -36,8 +37,19 @@ const fixture = vi.hoisted(() => {
     repositoryError: false,
     sharing: 'unavailable',
     mobile: false,
+    apps: [] as { name: string; displayName: string }[],
+    appsError: false,
+    refetchApps: vi.fn(),
+    applyView: vi.fn(),
+    catalog: [] as { id: string; plugin: string; enabled: boolean }[],
     externalEngine: false,
-    layouts: [] as { id: string; slug: string; name: string; type: string }[],
+    layouts: [] as {
+      id: string;
+      slug: string;
+      name: string;
+      type: string;
+      plugin?: string;
+    }[],
     update: vi.fn(),
     read: vi.fn(),
     navigate: vi.fn(),
@@ -81,6 +93,7 @@ vi.mock('../contexts/NavigationContext', () => ({
 }));
 vi.mock('../contexts/ProjectsContext', () => ({
   useScopedProjectQuery: () => ({ data: fixture.project, refetch: vi.fn() }),
+  useScopedProjectsQuery: () => ({ data: [fixture.project] }),
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibility: () => ({
@@ -99,6 +112,7 @@ vi.mock('@kontourai/station-sdk/project-access', () => ({
 vi.mock('@kontourai/station-sdk/client', async (original) => ({
   ...(await original()),
   getProject: (...args: unknown[]) => fixture.read(...args),
+  applyProjectLayout: (...args: unknown[]) => fixture.applyView(...args),
   readProjectSettingsCapabilities: async () => ({
     instructions: true,
     views: true,
@@ -107,8 +121,16 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original()),
   useUpdateProjectMutation: () => ({ mutateAsync: fixture.update }),
-  useProjectLayoutsQuery: () => ({ data: fixture.layouts }),
-  usePluginsQuery: () => ({ data: [] }),
+  useProjectLayoutsQuery: () => ({ data: fixture.layouts, isSuccess: true }),
+  usePluginsQuery: () => ({
+    data: fixture.apps,
+    isError: fixture.appsError,
+    refetch: fixture.refetchApps,
+  }),
+  useAvailableProjectLayoutsQuery: () => ({
+    data: fixture.catalog,
+    refetch: vi.fn(),
+  }),
   useGitStatusQuery: () => ({ data: { isRepo: true } }),
   usePullRequestContextQuery: () => ({
     data: fixture.repository,
@@ -157,6 +179,11 @@ beforeEach(() => {
   fixture.mobile = false;
   fixture.externalEngine = false;
   fixture.layouts = [];
+  fixture.apps = [];
+  fixture.appsError = false;
+  fixture.catalog = [];
+  fixture.refetchApps.mockReset();
+  fixture.applyView.mockReset();
   fixture.update
     .mockReset()
     .mockImplementation(async ({ slug: _, requestScope: __, ...changes }) => ({
@@ -166,21 +193,22 @@ beforeEach(() => {
   fixture.read.mockReset().mockImplementation(async () => fixture.project);
 });
 
+function renderWithQuery(child: React.ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  return render(
+    <QueryClientProvider client={client}>{child}</QueryClientProvider>,
+  );
+}
 function settings(section = '') {
   window.history.replaceState(
     {},
     '',
     `/projects/dispatch/settings${section ? `?section=${section}` : ''}`,
   );
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  clients.push(client);
-  return render(
-    <QueryClientProvider client={client}>
-      <ProjectSettingsView slug="dispatch" />
-    </QueryClientProvider>,
-  );
+  return renderWithQuery(<ProjectSettingsView slug="dispatch" />);
 }
 function rail() {
   return within(
@@ -449,4 +477,86 @@ test('Views keeps Overview and Files fixed and writes Tasks visibility only on S
   expect(fixture.update).toHaveBeenCalledWith(
     expect.objectContaining({ views: { hidden: ['tasks'] } }),
   );
+});
+
+test('Views opens the shared apps-only picker and keeps the Discover project-view filter attached', async () => {
+  fixture.apps = [
+    { name: 'notes', displayName: 'Notes' },
+    { name: 'daily', displayName: 'Daily brief' },
+  ];
+  fixture.catalog = [
+    { id: 'plugin:notes:docs', plugin: 'notes', enabled: true },
+  ];
+  fixture.applyView.mockResolvedValue({ slug: 'docs' });
+  settings('views');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Add one of your apps' }),
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Add one of your apps',
+  });
+  expect(await within(dialog).findByText('Notes')).toBeTruthy();
+  expect(within(dialog).getByText('Not for projects')).toBeTruthy();
+  expect(within(dialog).queryByText('Tasks')).toBeNull();
+  const link = within(dialog).getByRole('link', {
+    name: 'Find apps with a project view',
+  });
+  expect(link.getAttribute('href')).toBe('/apps/discover?opens=project-view');
+  const add = within(dialog).getByRole('button', {
+    name: 'Add',
+  }) as HTMLButtonElement;
+  await waitFor(() => expect(add.disabled).toBe(false));
+  fireEvent.click(add);
+  expect(await within(dialog).findByText('Added')).toBeTruthy();
+  expect(fixture.applyView).toHaveBeenCalledExactlyOnceWith(
+    fixture.scope.apiBase,
+    'dispatch',
+    'plugin:notes:docs',
+    expect.objectContaining({ requestScope: fixture.scope }),
+  );
+});
+
+test('the picker can retry a failed apps read', async () => {
+  fixture.appsError = true;
+  settings('views');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Add one of your apps' }),
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Add one of your apps',
+  });
+  expect(
+    await within(dialog).findByText("Couldn't load your apps"),
+  ).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Retry' }));
+  expect(fixture.refetchApps).toHaveBeenCalledOnce();
+});
+
+test('the reverse picker shows Added for a project that already has this view', async () => {
+  fixture.layouts = [
+    {
+      id: 'notes',
+      slug: 'docs',
+      name: 'Notes',
+      type: 'custom',
+      plugin: 'notes',
+    },
+  ];
+  fixture.catalog = [
+    { id: 'plugin:notes:docs', plugin: 'notes', enabled: true },
+  ];
+  renderWithQuery(
+    <AddAppToProjectMenu
+      app={{ name: 'notes', displayName: 'Notes' }}
+      presentation="sheet"
+      onAdded={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Add Notes to a project',
+  });
+  expect(await within(dialog).findByText('Added')).toBeTruthy();
+  expect(within(dialog).queryByRole('button', { name: 'Add' })).toBeNull();
+  expect(fixture.applyView).not.toHaveBeenCalled();
 });
