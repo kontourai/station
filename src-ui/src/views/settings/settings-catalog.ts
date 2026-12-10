@@ -651,17 +651,17 @@ const SETTINGS_CATALOG_SOURCE = [
   // screener rather than a fallback, which is why the Control group's caption
   // has to name both kinds of rule.
   {
-    id: 'approval-guardian',
-    title: 'Approval guardian',
-    section: 'permissions',
-    configKeys: ['approvalGuardian'],
-  },
-  {
     id: 'default-approval-mode',
     title: 'Default approval mode',
     section: 'permissions',
     keywords: ['approval', 'permissions', 'auto approve', 'ask first'],
     configKeys: ['defaultApprovalMode'],
+  },
+  {
+    id: 'approval-guardian',
+    title: 'Approval guardian',
+    section: 'permissions',
+    configKeys: ['approvalGuardian'],
   },
   {
     id: 'default-model',

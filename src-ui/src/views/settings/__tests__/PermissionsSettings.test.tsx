@@ -29,9 +29,9 @@ const fixture = vi.hoisted(() => ({
     },
   ],
   engines: [
-    { id: 'codex', type: 'codex', name: 'Codex' },
-    { id: 'adapter-a', type: 'claude' },
-    { id: 'adapter-b', type: 'codex' },
+    { id: 'codex', type: 'codex', name: 'Codex', config: {} },
+    { id: 'adapter-a', type: 'claude', config: {} },
+    { id: 'adapter-b', type: 'codex', config: {} },
   ],
 }));
 

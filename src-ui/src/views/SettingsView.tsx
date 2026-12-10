@@ -34,6 +34,7 @@ import {
   useUpdateProjectMutation,
 } from '@kontourai/station-sdk';
 import { updateAppLogLevel } from '@kontourai/station-sdk/app-config';
+import { isMemberProjectView } from '@kontourai/station-sdk/client';
 import { Select } from '@kontourai/ui/react';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -1515,7 +1516,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     savedConfig={savedConfig}
                     provenance={stationProvenance}
                     onChange={setConfig}
-                    projects={projects ?? []}
+                    projects={
+                      projects?.filter(
+                        (project) => !isMemberProjectView(project),
+                      ) ?? []
+                    }
                   />
                 )}
 

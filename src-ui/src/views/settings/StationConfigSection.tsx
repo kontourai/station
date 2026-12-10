@@ -87,7 +87,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'otelTelemetryKeyRef',
   ],
   // What agents may do without asking.
-  permissions: ['approvalGuardian', 'defaultApprovalMode'],
+  permissions: ['defaultApprovalMode', 'approvalGuardian'],
   // What a run starts with and what bounds it.
   'agent-runs': [
     'builtinAgentEngineConnectionId',

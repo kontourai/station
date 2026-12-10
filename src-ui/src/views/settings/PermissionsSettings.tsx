@@ -224,7 +224,11 @@ export function PermissionsSettings({
           projects={projects}
           agents={agents}
           connectedEngines={
-            new Set((engineQuery.data ?? []).map(connectionEngineId))
+            new Set(
+              (engineQuery.data ?? [])
+                .map(connectionEngineId)
+                .filter((id): id is string => id !== undefined),
+            )
           }
         />
         <PageSection headingAs="h4" title="Always-allowed rules">
