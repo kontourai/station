@@ -699,8 +699,7 @@ export function CommandPalette() {
     const timer = window.setTimeout(() => setDebouncedMessageQuery(query), 200);
     return () => window.clearTimeout(timer);
   }, [query]);
-  const messageSearch =
-    legacySearch?.query === query ? legacySearch.data : undefined;
+  const messageSearch = legacySearch?.data;
   const messageMatches = messageSearch?.matches ?? [];
   const remoteSearchStates =
     messageSearch?.instances.filter(

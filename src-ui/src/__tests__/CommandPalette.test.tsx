@@ -2536,9 +2536,7 @@ test('permission search finds the Settings page and opens the active chat’s ex
     });
     open();
     await typeQuery('permis');
-    expect(
-      screen.getByRole('option', { name: /^Permissions Settings/ }),
-    ).toBeTruthy();
+    expect(screen.getByRole('option', { name: /^Permissions/ })).toBeTruthy();
     fireEvent.click(
       screen.getByRole('option', {
         name: /Change this chat’s permission mode/,
@@ -2560,7 +2558,7 @@ test('Arrow keys and Enter open a Settings page found by synonym', async () => {
   await typeQuery('sandbox');
   const input = screen.getByRole('combobox');
   const permissions = screen.getByRole('option', {
-    name: /^Permissions Settings/,
+    name: /^Permissions/,
   });
   const first = input.getAttribute('aria-activedescendant');
   expect(first).toBe(permissions.id);
