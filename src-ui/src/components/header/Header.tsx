@@ -2,6 +2,7 @@ import { useProjectWorkspacePanesQuery } from '@kontourai/station-sdk/workspace-
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useProjects } from '../../contexts/ProjectsContext';
+import { MOBILE_NAVIGATION_RETURN_KEY } from '../../hooks/sectionFocusIntent';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
@@ -102,6 +103,9 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
           isMobile ? undefined : !projectSidebarCollapsed && !foldSidebar
         }
         aria-controls="mobile-navigation"
+        // The phone drawer's launchers (New project) leave with the drawer, so
+        // they name this control as the one focus comes back to.
+        data-return-key={isMobile ? MOBILE_NAVIGATION_RETURN_KEY : undefined}
       >
         {isMobile ? <MenuGlyph /> : <SidebarGlyph />}
       </button>

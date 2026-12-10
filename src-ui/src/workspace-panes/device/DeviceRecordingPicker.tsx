@@ -54,7 +54,6 @@ export function DeviceRecordingPicker({
       returnFocusTarget={returnFocusTarget}
       triggerLabel="Record to Task"
       dialogTitle="Record to Task"
-      eyebrow="Device recording"
       onClose={onClose}
       onAttached={() => {
         if (started.current)

@@ -290,6 +290,11 @@ import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection'
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
+import {
+  forgetOpener,
+  MOBILE_NAVIGATION_RETURN_KEY,
+  peekOpener,
+} from '../hooks/sectionFocusIntent';
 import { useGitLocationByThreadId } from '../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../hooks/useProjectAccents';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -1078,10 +1083,30 @@ describe('ProjectSidebar New Project affordance (station#1300)', () => {
 
   test('clicking it navigates to /projects/new, same as before', () => {
     resetState();
+    forgetOpener();
     renderSidebar(<ProjectSidebar />);
 
     fireEvent.click(screen.getByRole('button', { name: 'New Project' }));
     expect(navigate).toHaveBeenCalledWith('/projects/new');
+    // A desktop sidebar keeps its own "+", which the dialog returns focus to.
+    expect(peekOpener()).toBeNull();
+  });
+
+  test('on a phone it names the menu button as where focus comes back to, since the drawer closes', () => {
+    resetState();
+    presentation.isMobile = true;
+    try {
+      renderSidebar(<ProjectSidebar />);
+      // The drawer is closed (hidden) until the menu button opens it.
+      fireEvent.click(
+        screen.getByRole('button', { name: 'New Project', hidden: true }),
+      );
+      expect(navigate).toHaveBeenCalledWith('/projects/new');
+      expect(peekOpener()).toBe(MOBILE_NAVIGATION_RETURN_KEY);
+    } finally {
+      presentation.isMobile = false;
+      forgetOpener();
+    }
   });
 });
 

@@ -12,16 +12,19 @@ import './StatusChip.css';
 export function StatusChipFrame({
   tone,
   running = false,
+  role,
   className,
   children,
 }: {
   tone: SemanticTone;
   running?: boolean;
+  role?: 'status';
   className?: string;
   children: ReactNode;
 }) {
   return (
     <span
+      role={role}
       className={[
         'status-pill',
         `status-pill--${tone}`,

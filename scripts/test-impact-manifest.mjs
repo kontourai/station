@@ -1046,6 +1046,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-ui/src/__tests__/board-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/connection-host-copy.test.ts',
   'src-ui/src/__tests__/copy-affordance-cascade.test.ts',
+  // Walks src-ui/src for a dialog that is given an eyebrow; a new dialog has no
+  // import edge to this suite.
+  'src-ui/src/__tests__/dialog-eyebrow-ratchet.test.ts',
   'src-ui/src/__tests__/dock-bottom-clearance.test.ts',
   'src-ui/src/__tests__/home-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/keepPreviousDataConsumers.test.ts',
