@@ -156,6 +156,7 @@ import {
 } from '../chat-dock/TerminalRunNotes';
 import { UsageLimitBanner } from '../chat-dock/UsageLimitBanner';
 import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
+import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
 import {
   ContextPercentage,
   ConversationStats,
@@ -761,6 +762,17 @@ function LiveConversationBody({
       ? activeSession.conversationId
       : undefined;
   const settled = useSettledConversation(settledConversationId, turnInFlight);
+  const worktreeSettlement = useSessionWorktreeFacts(settledConversationId).data
+    ?.settlement;
+  const unavailableWorktreeNotice =
+    worktreeSettlement?.state === 'settled'
+      ? worktreeSettlement.outcome === 'discarded'
+        ? 'This chat’s worktree was discarded. The chat cannot continue.'
+        : worktreeSettlement.outcome === 'cleaned-up-without-decision' &&
+            worktreeSettlement.evidence.afterCleanup?.worktree === 'absent'
+          ? 'This chat’s worktree is gone. The chat cannot continue.'
+          : undefined
+      : undefined;
   const secondaryActions =
     station && station.routeKind !== 'host' ? undefined : dockSecondaryActions;
   // Read only when it decides something: a turn is running and the draft
@@ -3379,7 +3391,10 @@ function LiveConversationBody({
             quoteContext={chatInput.quotes}
             sessionId={activeSession.id}
             sendFailureNotice={sendFailureNotice}
-            composerNotice={settled ? SETTLED_COMPOSER_NOTICE : undefined}
+            composerNotice={
+              unavailableWorktreeNotice ??
+              (settled ? SETTLED_COMPOSER_NOTICE : undefined)
+            }
             stagedAgentNotice={
               stagedAgentChange
                 ? (() => {
@@ -3432,6 +3447,7 @@ function LiveConversationBody({
             onEnabledChange={onComposerEnabledChange}
             disabled={
               !agent ||
+              Boolean(unavailableWorktreeNotice) ||
               recoveryOpen ||
               resolvingOpen ||
               busyWaitBlocksSend ||
@@ -3443,10 +3459,15 @@ function LiveConversationBody({
             // no later send to draft for. Send itself stays disabled.
             allowDraftWhileDisabled={
               (busyWaitBlocksSend || resolvingOpen) &&
+              !unavailableWorktreeNotice &&
               !!agent &&
               callerMayContinue
             }
-            sendRefused={!callerMayContinue || workspaceRefusedWithoutNewChat}
+            sendRefused={
+              Boolean(unavailableWorktreeNotice) ||
+              !callerMayContinue ||
+              workspaceRefusedWithoutNewChat
+            }
             turnInFlight={turnInFlight}
             stopInActivity={stopInPill}
             busyFollowUp={busyFollowUp}

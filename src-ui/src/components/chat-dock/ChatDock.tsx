@@ -354,6 +354,7 @@ import { useCoordinatorDockActions } from './useCoordinatorDockActions';
 import { useDockCopyActions } from './useDockCopyActions';
 import { useFirstRunDockNudge } from './useFirstRunDockNudge';
 import { useInboxNeedsYouCount, useInboxWorkingCount } from './useInboxGroups';
+import { useSessionWorktreeFacts } from './useSessionWorktree';
 import {
   useConversationPointRead,
   useSideChatRelation,
@@ -1542,6 +1543,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inventoryChatStoreId = activeSession?.id;
   const hostConversation =
     !activeSession || chatBelongsToStation(activeSession);
+  // The card's pull-request and Scheduled rows read this Station's own
+  // per-conversation records; a chat another Station owns has none here.
+  const sessionContextConversationId = hostConversation
+    ? (activeSession?.conversationId ?? null)
+    : null;
   const conversationCanMutate =
     activeSession && hostConversation
       ? canMutateConversation(activeSession)
@@ -2546,10 +2552,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     [collapseDockForNavigation, setLayout],
   );
+  const worktreeFacts = useSessionWorktreeFacts(
+    activeSession?.replay || importedSessionId
+      ? undefined
+      : (sessionContextConversationId ?? undefined),
+  ).data;
   const copyActions = useDockCopyActions({
     conversationId: activeSession?.conversationId,
     sessionId: activeSession?.currentSessionId,
     workingDirectory: sessionDisplayCwd,
+    worktreeSettlement: worktreeFacts?.settlement,
   });
   // #3628: make this chat the person's coordinator, or stop.
   const coordinatorActions = useCoordinatorDockActions(
@@ -4353,11 +4365,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionContextActionsRef = useRef(sessionContextActions);
   sessionContextActionsRef.current = sessionContextActions;
   const sessionContextProjectSlug = activeSession?.projectSlug;
-  // The card's pull-request and Scheduled rows read this Station's own
-  // per-conversation records; a chat another Station owns has none here.
-  const sessionContextConversationId = hostConversation
-    ? (activeSession?.conversationId ?? null)
-    : null;
   const sessionContextDetailsId =
     activeTaskItem?.orchestrationThreadId ??
     activeSession?.currentSessionId ??
@@ -4434,6 +4441,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onOpenBackgroundTasks: () => actions().showBackgroundTasks(),
       pendingMessages: sessionContextPendingMessages,
       conversationId: sessionContextConversationId,
+      worktreeFacts,
       onOpenChatDetails: sessionContextDetailsId
         ? () => {
             actions().collapseDockForNavigation();
@@ -4478,6 +4486,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     backgroundTasksLimited,
     sessionContextPendingMessages,
     sessionContextConversationId,
+    worktreeFacts,
     sessionContextDetailsId,
     sessionInventoryPressable,
     sessionInventoryHostId,
