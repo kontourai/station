@@ -116,11 +116,13 @@ export function JobDetail({
   autoOpenRun,
   providerId,
   showHistoryNotice = true,
+  historyJobId,
   linkArrival,
 }: {
   name: string;
   autoOpenRun?: string | null;
   providerId?: string;
+  historyJobId?: string;
   /**
    * Draw the history's loading and failure notice beside the table. A caller
    * that already says it above the table (the Automation page's Runs card)
@@ -147,15 +149,20 @@ export function JobDetail({
         (run: RunSummary) =>
           run.source === 'schedule' &&
           run.sourceId === name &&
-          (!providerId || run.providerId === providerId),
+          (!providerId || run.providerId === providerId) &&
+          (!historyJobId || run.metadata?.jobId === historyJobId),
       ),
-    [name, providerId, runs],
+    [name, providerId, historyJobId, runs],
   );
   const reversedRuns = useMemo(
     () => [...scheduleRuns].reverse(),
     [scheduleRuns],
   );
-  const thisJob = jobs.find((job) => job.name === name);
+  const thisJob = jobs.find(
+    (job) =>
+      job.name === name &&
+      (!historyJobId || job.unattendedPrincipal?.jobId === historyJobId),
+  );
   const monitor = thisJob?.monitor;
   const monitorState = thisJob?.monitorState;
   const taskHref = monitorState?.triggeredTaskId

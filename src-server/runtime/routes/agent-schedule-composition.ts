@@ -726,12 +726,16 @@ export function composeAgentSchedule(
       const requester = person(c);
       if (!requester || requester.userId !== ownerId) return false;
       if (projectId !== null && !mayViewProjectJob(c, projectId)) return false;
+      if (runTarget === null) return true;
+      if (runTarget?.kind === 'conversation')
+        return (
+          Boolean(runTarget.conversationId) &&
+          requester.mayRead(runTarget.conversationId)
+        );
       return (
-        runTarget === null ||
-        ((runTarget?.kind === 'conversation' ||
-          runTarget?.kind === 'dedicated') &&
-          (!runTarget.conversationId ||
-            requester.mayRead(runTarget.conversationId)))
+        runTarget?.kind === 'dedicated' &&
+        (!runTarget.conversationId ||
+          requester.mayRead(runTarget.conversationId))
       );
     },
     jobProposals: createJobProposalApproval({

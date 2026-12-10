@@ -190,22 +190,30 @@ export function ScheduleView() {
   // that automation's runs only; a bare link matches by run id alone.
   const exactRun = useMemo(() => {
     if (!runTarget) return undefined;
-    return runs.find((run) =>
-      qualifiedRun
-        ? run.source === 'schedule' &&
-          run.sourceId === qualifiedRun.jobName &&
-          run.providerId === qualifiedRun.providerId &&
-          runMatchesLink(run, runTarget)
-        : run.runId === runTarget,
+    return runs.find(
+      (run) =>
+        run.source === 'schedule' &&
+        (qualifiedRun
+          ? run.sourceId === qualifiedRun.jobName &&
+            run.providerId === qualifiedRun.providerId &&
+            runMatchesLink(run, runTarget)
+          : run.runId === runTarget),
     );
   }, [qualifiedRun, runTarget, runs]);
-  const matchedDeepLinkedJob = qualifiedRun
-    ? jobs.find(
-        (job) =>
-          job.name === qualifiedRun.jobName &&
-          job.provider === qualifiedRun.providerId,
-      )
-    : undefined;
+  const exactJobId =
+    typeof exactRun?.metadata?.jobId === 'string'
+      ? exactRun.metadata.jobId
+      : undefined;
+  const matchedDeepLinkedJob =
+    qualifiedRun && (!runsLoading || exactRun)
+      ? jobs.find(
+          (job) =>
+            job.name === qualifiedRun.jobName &&
+            job.provider === qualifiedRun.providerId &&
+            (exactJobId === undefined ||
+              job.unattendedPrincipal?.jobId === exactJobId),
+        )
+      : undefined;
   // A link to one run lands on its automation's page, which lists that run.
   // The redirect replaces this entry: the qualified URL is only a way of
   // naming the page, so Back must return to where the link was followed from,
@@ -403,6 +411,7 @@ export function ScheduleView() {
                 name={exactRun.sourceId ?? qualifiedRun?.jobName ?? ''}
                 providerId={exactRun.providerId}
                 autoOpenRun={runTarget}
+                historyJobId={exactJobId}
                 showHistoryNotice={false}
               />
             </PageSection>

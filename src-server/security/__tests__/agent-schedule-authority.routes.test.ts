@@ -2856,36 +2856,51 @@ describe('acting on an automation is admitted against its stored target', () => 
     }
   });
 
-  test('the owner can read a kept run after deleting its automation', async () => {
-    let actor = 'victim-person';
-    const world = await realWorld(() => actor);
-    const request = (method: string, path: string) =>
-      personRequest(method, path, undefined, world.at.baseUrl);
-    try {
-      await world.scheduler.runJob('victim-job');
-      const before = await request('GET', '/api/runs?source=schedule');
-      expect(before.status).toBe(200);
-      expect(before.body.data).toHaveLength(1);
-      const [run] = before.body.data;
-      const detail = `/api/runs/${encodeURIComponent(run.runId)}`;
-      expect(
-        (await request('DELETE', '/scheduler/jobs/victim-job')).status,
-      ).toBe(200);
-      const kept = await request('GET', '/api/runs?source=schedule');
-      expect(kept.body.data).toEqual([
-        expect.objectContaining({ runId: run.runId }),
-      ]);
-      expect((await request('GET', detail)).status).toBe(200);
+  test.each(['recorded at claim', 'preserved at deletion'])(
+    'the owner can read a kept run with ownership %s',
+    async (ownership) => {
+      let actor = 'victim-person';
+      const world = await realWorld(() => actor);
+      const request = (method: string, path: string) =>
+        personRequest(method, path, undefined, world.at.baseUrl);
+      try {
+        await world.scheduler.runJob('victim-job');
+        const before = await request('GET', '/api/runs?source=schedule');
+        expect(before.status).toBe(200);
+        expect(before.body.data).toHaveLength(1);
+        const [run] = before.body.data;
+        const detail = `/api/runs/${encodeURIComponent(run.runId)}`;
+        if (ownership === 'preserved at deletion') {
+          const db = new DatabaseSync(
+            join(world.directory, 'scheduler.sqlite'),
+          );
+          try {
+            db.prepare(
+              "UPDATE scheduler_logs SET data = json_remove(data, '$.runOwnerId', '$.runProjectId') WHERE job_name = ?",
+            ).run('victim-job');
+          } finally {
+            db.close();
+          }
+        }
+        expect(
+          (await request('DELETE', '/scheduler/jobs/victim-job')).status,
+        ).toBe(200);
+        const kept = await request('GET', '/api/runs?source=schedule');
+        expect(kept.body.data).toEqual([
+          expect.objectContaining({ runId: run.runId }),
+        ]);
+        expect((await request('GET', detail)).status).toBe(200);
 
-      actor = 'other-person';
-      const refused = await request('GET', '/api/runs?source=schedule');
-      expect(refused.status).toBe(200);
-      expect(refused.body.data).toEqual([]);
-      expect((await request('GET', detail)).status).toBe(404);
-    } finally {
-      await world.close();
-    }
-  });
+        actor = 'other-person';
+        const refused = await request('GET', '/api/runs?source=schedule');
+        expect(refused.status).toBe(200);
+        expect(refused.body.data).toEqual([]);
+        expect((await request('GET', detail)).status).toBe(404);
+      } finally {
+        await world.close();
+      }
+    },
+  );
 
   test('creatorless legacy job remains inspectable by the operator', async () => {
     const world = await realWorld();

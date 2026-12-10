@@ -608,6 +608,32 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     );
   });
 
+  test('keeps a deleted automation’s run separate from a replacement with the same name', () => {
+    seedStarterJob();
+    schedulerHooks.jobs.data = schedulerHooks.jobs.data.map((job) => ({
+      ...(job as object),
+      unattendedPrincipal: { jobId: 'replacement-job' },
+    }));
+    const keptRun = {
+      ...starterRun('deleted-job-run'),
+      metadata: { jobId: 'deleted-job' },
+    };
+    schedulerHooks.runs = [
+      keptRun,
+      {
+        ...starterRun('replacement-job-run'),
+        startedAt: '2026-08-25T00:00:00.000Z',
+        metadata: { jobId: 'replacement-job' },
+      },
+    ];
+    window.history.replaceState({}, '', `/schedule?run=${keptRun.runId}`);
+    render(<ScheduleView />);
+
+    const section = screen.getByRole('region', { name: 'Scheduled run' });
+    expect(within(section).getAllByRole('row')).toHaveLength(2);
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
   test('renders a deleted automation’s retained run when the link names its log id', async () => {
     const kept = {
       ...starterRun('retained-run-uuid'),
