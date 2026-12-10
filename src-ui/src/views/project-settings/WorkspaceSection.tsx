@@ -88,6 +88,7 @@ export default function WorkspaceSection({
           suggestionsInitiallyOpen={false}
           value={form.workingDirectory ?? ''}
           onChange={(value) => setField('workingDirectory', value)}
+          browsable
           browseLabel="Browse"
           className="editor-input path-autocomplete__input"
         />
