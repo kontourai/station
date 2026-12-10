@@ -2372,7 +2372,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
       open();
       expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
 
-      await typeQuery('permissions');
+      await typeQuery('p');
       await screen.findByRole('option', {
         name: /^Settings: Default approval mode/,
       });
