@@ -182,15 +182,15 @@ export async function projectAuthorityFixture() {
     cookie: string;
     credential: string;
   }> = [];
-  for (const [username, name] of [
-    ['roomalice', 'Alice'],
-    ['roombob', 'Bob'],
+  for (const [username, name, role] of [
+    ['fixturecontributor', 'Contributor fixture', 'contributor'],
+    ['fixtureadmin', 'Admin fixture', 'admin'],
   ] as const) {
     const invitation = await membership.service.invite(
       scope,
       {
         email: null,
-        role: name === 'Alice' ? 'contributor' : 'admin',
+        role,
         expiresAt: new Date(Date.now() + 3600_000).toISOString(),
       },
       authority,
