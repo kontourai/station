@@ -885,10 +885,10 @@ describe('JobFormModal schedule compatibility', () => {
     expect(addMutate.mock.calls[1]![0].requestKey).toBe(firstKey);
   });
 
-  test('a confirmed create names its provider and its name, so only that row can say Created', async () => {
+  test('a confirmed create marks the built-in job using the name confirmed by the Station', async () => {
     created.noted.mockClear();
     addMutate.mockImplementationOnce((_: unknown, options: any) =>
-      options.onSuccess({ output: 'created', name: 'daily-briefing' }),
+      options.onSuccess({ output: 'created', name: 'daily-briefing-2' }),
     );
     const onClose = vi.fn();
     render(
@@ -902,13 +902,19 @@ describe('JobFormModal schedule compatibility', () => {
         }
       />,
     );
-    typeAndSubmit();
+    await act(async () => typeAndSubmit());
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(addMutate.mock.calls[0]![0].provider).toBe('cloud-scheduler');
+    expect(addMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        displayName: 'Daily briefing',
+        provider: 'built-in',
+      }),
+      expect.anything(),
+    );
     expect(created.noted).toHaveBeenCalledTimes(1);
     expect(created.noted).toHaveBeenCalledWith({
-      provider: 'cloud-scheduler',
-      name: 'daily-briefing',
+      provider: 'built-in',
+      name: 'daily-briefing-2',
     });
   });
 
