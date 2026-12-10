@@ -4991,9 +4991,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inspectorData = {
     conversationId: activeSession?.conversationId ?? '',
     apiBase: conversationConnection?.targetApiBase ?? apiBase,
-    requestScope:
-      conversationConnection?.requestScope ??
-      (hostConversation ? requestAuthority : null),
+    requestScope: conversationConnection
+      ? {
+          ...conversationConnection.requestScope,
+          isCurrent: conversationConnection.isCurrent,
+        }
+      : hostConversation
+        ? requestAuthority
+        : null,
     station: conversationConnection ?? undefined,
     accountScope: hostConversation
       ? (requestAuthority ?? undefined)
@@ -5003,7 +5008,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : undefined,
     agent: activeChatAgent?.name ?? activeSession?.agentName,
     engine: inspectorEngine,
-    model: activeChatModelLabel ?? undefined,
+    model:
+      chatModelLabel(
+        activeOrchestrationSession?.reportedModel ??
+          activeOrchestrationSession?.appliedModel ??
+          activeChatModelId,
+        effectiveModels,
+      ) ?? undefined,
     effort:
       typeof inspectorEffort === 'string'
         ? inspectorEffort.charAt(0).toUpperCase() + inspectorEffort.slice(1)

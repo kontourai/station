@@ -10,6 +10,7 @@ import type { ChatSession } from '../../types';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
+import type { ConversationConnection } from '../conversation/ConversationConnectionContext';
 import { linkedPullRequestDescription } from '../pull-requests/linked-pull-request-search';
 import {
   linkKey,
@@ -30,7 +31,7 @@ import { ChatInspectorUsage } from './ChatInspectorUsage';
 export interface ChatInspectorData {
   conversationId: string;
   apiBase: string;
-  requestScope?: ApiRequestScope | null;
+  requestScope?: ConversationConnection['requestScope'] | null;
   accountScope?: ApiRequestScope;
   connectionId?: string;
   station?: StationConnection;

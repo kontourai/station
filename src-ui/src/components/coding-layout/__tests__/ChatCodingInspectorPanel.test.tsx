@@ -18,7 +18,8 @@ import {
 const scope = {
   apiBase: 'https://station.example',
   authorityKey: 'owner',
-} satisfies ApiRequestScope;
+  isCurrent: () => true,
+} satisfies ApiRequestScope & { isCurrent: () => boolean };
 const onOpen = vi.fn();
 const onOpenModel = vi.fn();
 
@@ -134,7 +135,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
               producer: 'engine-subagent',
               reporterThreadId: 'current',
               childId: 'reviewer',
-              status: 'completed',
+              status: 'running',
+              parent: { turnId: 'review-turn' },
               title: 'Reviewer',
             },
           },
@@ -193,7 +195,9 @@ function Panel() {
           effort: 'High',
           where: 'Anderson',
           since: '2026-12-09T11:31:00Z',
-          toolServers: [{ name: 'Linear', state: 'needs-auth' }],
+          toolServers: [
+            { name: 'Linear', state: 'needs-auth', scope: 'engine-config' },
+          ],
           onOpenModel,
           lineage: {
             parent: 'parent',

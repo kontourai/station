@@ -7,6 +7,7 @@ import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
 import { SubagentTranscriptCard } from '../chat/SubagentTranscriptCard';
 import { foldTranscriptChildren } from '../chat/transcript-child-work';
 import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
+import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -132,12 +133,20 @@ export function ChatInspectorPanel({
                   }
                 />
               ) : work?.size ? (
-                [...work].map(([key, child]) => (
-                  <SubagentTranscriptCard
-                    key={key}
-                    child={{ ...child, stationName: data.where }}
-                  />
-                ))
+                <ConversationConnectionProvider
+                  value={{
+                    apiBase: data.apiBase,
+                    requestScope: data.requestScope ?? undefined,
+                    station: data.station,
+                  }}
+                >
+                  {[...work].map(([key, child]) => (
+                    <SubagentTranscriptCard
+                      key={key}
+                      child={{ ...child, stationName: data.where }}
+                    />
+                  ))}
+                </ConversationConnectionProvider>
               ) : !details.details?.runningWork ? (
                 <Empty variant="compact" label="No delegated work recorded" />
               ) : null}

@@ -18,18 +18,21 @@ vi.mock('../../../contexts/ProjectsContext', () => ({
 }));
 
 const NOW = Date.parse('2026-12-09T18:00:00Z');
-const items: HomeWorkItem[] = [
-  ['First decision', 'Needs attention'],
-  ['Second decision', 'Needs attention'],
-  ['Working chat', 'Running'],
-  ['Idle chat', 'Ready'],
-].map(([title, lifecycleLabel], index) => ({
+const items: HomeWorkItem[] = (
+  [
+    ['First decision', 'Needs attention'],
+    ['Second decision', 'Needs attention'],
+    ['Working chat', 'Running'],
+    ['Idle chat', 'Ready'],
+  ] as const
+).map(([title, lifecycleLabel], index) => ({
   id: String(index),
   kind: 'chat',
   kindLabel: 'Direct chat',
   title,
   projectLabel: 'Station',
   agentLabel: 'Coder',
+  modelLabel: 'GPT-5',
   updatedAt: NOW - index * 10_000,
   lifecycleLabel,
   chatSessionId: String(index),
