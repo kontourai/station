@@ -435,8 +435,12 @@ describe('Project worktrees through the chat route', () => {
       const body = (await response.json()) as { data: ProjectWorktreesRead };
       return body.data;
     };
+    station.store
+      .worktreeOutputSettlementStore()
+      .recordCleanupPreservation('first-chat', 'submodules');
     const firstRow = expect.objectContaining({
       conversationId: 'first-chat',
+      cleanupPreservedReason: 'submodules',
       path: firstPath,
       branch: firstBranch,
       title: expect.any(String),

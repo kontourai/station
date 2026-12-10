@@ -18,6 +18,7 @@ import {
   probeExactProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import { createLogger } from '../../utils/logger.js';
 import type {
   StoredWorktreeOutputSettlement,
   WorktreeOutputSettlementStore,
@@ -88,6 +89,8 @@ type MissingFolderInspection = Extract<
   { kind: 'folder-missing' }
 >;
 
+const logger = createLogger({ name: 'worktree-output-settlement' });
+
 /** The request key every cleanup-policy record carries; one per Session. */
 const CLEANUP_REQUEST_KEY = 'cleanup-policy';
 
@@ -120,6 +123,7 @@ const INSPECTION_REFUSAL: Record<
   WorktreeOutputSettlementRefusal
 > = {
   'unsafe-config': 'unsafe-repository-config',
+  'branch-unreadable': 'branch-unreadable',
   'not-a-directory': 'worktree-path-not-a-directory',
   replaced: 'worktree-replaced',
   'repository-missing': 'repository-missing',
@@ -135,6 +139,8 @@ const DISCARD_REFUSAL: Record<
   'branch-moved': 'branch-moved',
   'branch-checked-out-elsewhere': 'branch-checked-out-elsewhere',
   'folder-left': 'folder-left-behind',
+  'worktree-other-branch': 'worktree-other-branch',
+  'worktree-detached': 'worktree-detached',
 };
 
 /**
@@ -295,7 +301,10 @@ export class WorktreeOutputSettlementService {
         return {
           state: 'missing',
           folderMissing: true,
-          ...(!inspection.registered && !head && pending?.state !== 'pending'
+          ...(inspection.locked
+            ? { locked: true, lockReason: inspection.lockReason }
+            : {}),
+          ...(!inspection.pathListed && !head && pending?.state !== 'pending'
             ? { nothingLeftToDiscard: true }
             : {}),
           ...(head ? { head } : {}),
@@ -309,13 +318,29 @@ export class WorktreeOutputSettlementService {
         const refusal = inspection.result;
         if (refusal.kind !== 'refused') return { state: 'missing' };
         if (
-          this.deps.store.read(input.sessionId)?.record.state === 'pending' &&
-          (refusal.reason === 'worktree-missing' ||
-            refusal.reason === 'worktree-replaced')
+          refusal.reason === 'worktree-other-branch' ||
+          refusal.reason === 'worktree-detached'
+        )
+          return {
+            state: 'different-checkout',
+            checkout:
+              refusal.reason === 'worktree-other-branch'
+                ? 'other-branch'
+                : 'detached',
+          };
+        if (
+          refusal.reason === 'folder-left-behind' ||
+          (this.deps.store.read(input.sessionId)?.record.state === 'pending' &&
+            (refusal.reason === 'worktree-missing' ||
+              refusal.reason === 'worktree-replaced'))
         )
           return { state: 'left-behind' };
         return refusal.reason === 'worktree-missing'
-          ? { state: 'missing' }
+          ? {
+              state: 'missing',
+              blockedDetail:
+                "This worktree's branch is gone. Review the folder in Git before discarding it.",
+            }
           : {
               state: 'unreadable',
               detail:
@@ -341,6 +366,9 @@ export class WorktreeOutputSettlementService {
         head: inspection.head,
         uncommittedChanges: inspection.dirty,
         ignoredFiles: inspection.ignoredEntries,
+        ...(inspection.locked
+          ? { locked: true, lockReason: inspection.lockReason }
+          : {}),
         containsSubmodules: inspection.containsSubmodules,
         commitsNotOnBase: ownCommits
           ? compared
@@ -383,11 +411,26 @@ export class WorktreeOutputSettlementService {
         : await this.deps.worktrees
             .readSessionBranchHead(input.metadata)
             .catch(() => undefined);
-      const result = await this.deps.worktrees.finalize(input);
+      const result = await this.deps.worktrees.finalize({
+        ...input,
+        onPreserved: (reason) => {
+          try {
+            this.deps.store.recordCleanupPreservation(input.sessionId, reason);
+          } catch {
+            logger.warn(
+              'Could not record why Session cleanup preserved the worktree.',
+            );
+          }
+        },
+      });
       if (result === 'removed' && !decided)
         await this.recordCleanup(input, head);
       return result;
     });
+  }
+
+  readCleanupPreservation(sessionId: string) {
+    return this.deps.store.readCleanupPreservation(sessionId);
   }
 
   private async recordCleanup(
@@ -743,6 +786,10 @@ export class WorktreeOutputSettlementService {
       input.sessionId,
       allowMissingFolder,
     );
+    if (inspection.kind === 'unregistered-folder')
+      return { kind: 'refused', result: refused('folder-left-behind') };
+    if (inspection.kind === 'different-checkout')
+      return { kind: 'refused', result: refused(inspection.reason) };
     if (inspection.kind === 'missing')
       return {
         kind: 'refused',

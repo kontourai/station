@@ -149,7 +149,7 @@
 
 .chat-sidebar-group
   .inbox-row--chat-list:not(:hover, :focus-within)
-  .inbox-row__time {
+  .inbox-row__time--relative {
   display: none;
 }
 

@@ -1335,30 +1335,8 @@
   opacity: 0.5;
 }
 
-/* Stop shares Send's geometry so the control does not jump position when a turn
-   starts; only its fill and glyph change. Always enabled — stopping a running
-   turn must not depend on there being text in the input. */
-.chat-input .chat-input__stop-btn {
-  /* The white-carrying danger fill (4.98:1, see the hover note below). The
-     previous tint — `--error-text` on `--error-bg` — was a red square on a
-     dark-red circle that nearly vanished on a phone, where there is no
-     hover to reach the legible state. */
-  background: var(--error-fill);
-  color: white;
-}
-
 .chat-input .chat-input__stop-btn svg {
   fill: currentColor;
-}
-
-/* --error-primary was never defined (archive#1168), so this hover fill has
-   always resolved to `transparent` while the glyph still went white — in the
-   light theme that painted a white Stop icon onto a white composer, i.e. the
-   control for interrupting a running turn disappeared under the cursor.
-   --error-fill is the white-carrying danger fill (4.98:1 in both themes). */
-.chat-input .chat-input__stop-btn:hover:not(:disabled) {
-  background: var(--error-fill);
-  color: white;
 }
 
 /* The caption's parts: the engine name (and an override marker) shrink to an
@@ -2124,11 +2102,11 @@
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-control);
   background: var(--k-panel-raised);
-  color: var(--k-negative);
+  color: var(--st-danger-ink);
   margin-inline-end: var(--k-space-1);
 }
 .chat-input .chat-input__stop-btn:hover:not(:disabled) {
-  background: var(--k-negative-soft);
+  background: var(--st-danger-soft);
 }
 /* Trailing Stop (phone layout, see ChatInputArea): its gap sits before it. */
 .chat-input

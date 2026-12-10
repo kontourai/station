@@ -128,12 +128,15 @@ The transcript is never edited. See
 `GET /api/projects/:slug/worktrees` uses Project and Session read authority.
 A paired device needs `orchestration:read`. A signed-in Project member can
 read their chat worktrees on an account-bound device. Agents and Station
-Control callers receive a 404. The response is
-`{success: true, data: {kept, unrecorded, repositories, inventoryLimited, unrecordedLimited?}}`.
+Control callers receive a 404. The response contains `success` and `data`.
+The data fields are `kept`, `unrecorded`, `repositories`, `inventoryLimited`,
+and optional `unrecordedLimited`.
 
 - `kept` contains `conversationId`, `title`, `branch`, `path`,
   `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
-  `canDiscard`. The latter reflects the caller's Session mutation authority
+  `canDiscard`. If cleanup kept the worktree for Git-stored submodule
+  repositories, it also contains `cleanupPreservedReason: 'submodules'`.
+  `canDiscard` reflects the caller's Session mutation authority
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
   `not-checked` when Station reached the Git listing cap or could not find
@@ -184,26 +187,33 @@ The request does not wait for the size reader.
 
 ### Session worktree settlement
 
-`GET /api/orchestration/sessions/:threadId/worktree-settlement` returns
-`{success:true, data:{settlement, worktree}}`: the one
-[`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts),
-or `null`, and the worktree the conversation holds (`{path, branch, baseRef,
-createdAt}`), or `null` when it has none of its own. It uses Session read
-authority and the orchestration read scope. With `?inspect=1`, for a person
-and while no settlement is settled (none, or a discard that did not finish),
-`data.inspection` says what a discard would lose now
-(`WorktreeDiscardInspection`): `missing`, `left-behind` for a folder still on
-disk after a failed discard, `unreadable` with a detail, or
-`present` with the branch `head`, `uncommittedChanges`, `ignoredFiles` (the
-ignored paths a removal deletes), `commitsNotOnBase` (`null` when the branch
-has commits and the base names no branch to compare with), `baseBranch`,
-`turnRunning` and `branchCheckedOutElsewhere`. That read runs Git, one at a
-time for a Session; the plain read does not. When Git holds submodule data for
-the worktree, inspection returns `containsSubmodules: true` and a
-server-authored `blockedDetail`. A running turn or a branch checked out
-elsewhere also has a `blockedDetail`. When the folder itself is gone,
+`GET /api/orchestration/sessions/:threadId/worktree-settlement` uses Session
+read authority and the orchestration read scope. The response data contains
+a [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts)
+or `null`. It also contains `worktree` with `path`, `branch`, `baseRef`, and
+`createdAt`, or `null` if the conversation has no worktree of its own.
+
+A person can request `?inspect=1` while the worktree is open to a decision.
+This adds `data.inspection` (`WorktreeDiscardInspection`) with the current
+worktree state. `left-behind` means the folder is on disk without its Git record. `different-checkout` means Git still lists the folder
+on another branch or with no branch checked out. The other states are
+`missing`, `unreadable` with a detail, and `present`.
+
+A `present` inspection has `head`, `uncommittedChanges`, and `ignoredFiles`.
+It also has `commitsNotOnBase`, `baseBranch`, `turnRunning`, and
+`branchCheckedOutElsewhere`. A branch with new commits and no comparable base
+has `commitsNotOnBase: null`. The plain read uses only Station's records.
+Station runs Git for inspection, one read at a time for a Session. When Git
+holds submodule data for the worktree, inspection returns
+`containsSubmodules: true` and a server-authored `blockedDetail`.
+A running turn or a branch checked out elsewhere also has a `blockedDetail`. When the folder itself is gone,
 `missing` includes `folderMissing: true` and the branch `head` if available.
 Use that head as `expectedHead` when confirming or finishing a discard.
+A worktree with a Git lock has `locked: true` and a `blockedDetail`, even
+when the folder is missing. If Git supplies a lock reason, `lockReason`
+carries that text separately, shortened to 200 characters where needed.
+A present folder whose branch is gone has `state: 'missing'` and a
+`blockedDetail`, with no `folderMissing` flag.
 `nothingLeftToDiscard: true` means the folder, its Git record, and the
 branch are absent and there is no pending discard to finish.
 
@@ -249,8 +259,9 @@ own worktree, or `authority-changed`) with a `code` such as
 `already-settled`, `request-key-mismatch`, `settlement-pending`,
 `session-running`, `uncommitted-changes`, `worktree-has-submodules`,
 `branch-checked-out-elsewhere`,
-`branch-moved`, `removal-failed`, `folder-left-behind`,
-`worktree-path-not-a-directory`, `worktree-replaced`,
+`branch-moved`, `branch-unreadable`, `removal-failed`, `folder-left-behind`,
+`worktree-path-not-a-directory`, `worktree-replaced`, `worktree-other-branch`,
+`worktree-detached`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal
@@ -1135,6 +1146,15 @@ Project checkout. `kept: {reason, at, detail?}` says why a finished Task's
 worktree was not removed (`policy`, `uncommitted`, `unpushed`,
 `session-running` or `failed`). See [Task dispatch](../design/task-dispatcher.md#workspace-isolation)
 (#4507).
+
+`POST /api/tasks/:taskId/dispatch` returns 400 for a Task worktree refusal.
+A previous worktree blocked by `task-worktree-locked`,
+`task-worktree-has-submodules`, or `task-worktree-create-unfinished` has a
+separate `details.worktreePath` field. The board-intent route returns 409
+with the same code and details for these refusals. Station can also report
+`task-worktree-project-dirty`, `task-worktree-path-occupied`,
+`task-worktree-branch-in-use`, `task-worktree-base-unavailable`, or
+`task-worktree-repository-config` when preparing the checkout.
 
 `GET /api/tasks?projectId=` carries the same `taskWorktree` (or
 `taskWorktreeUnknown: true` when the worktree record cannot be read and a
@@ -3018,6 +3038,31 @@ A pane whose every mode needs a project, task or other context answers 400 with
 `code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
 advertise the `pluginPaneApps` capability flag.
 
+The Board records how it was made in `config.paneApp`
+(`{ plugin, paneId, component, name }`). A copy of the Board
+(`POST /api/me/layouts/:layoutSlug/clone`) drops it.
+
+### Remove a removed plugin's apps
+
+```http
+GET /api/me/layouts/from-plugin-pane/boards?plugin=drops
+POST /api/me/layouts/from-plugin-pane/remove
+```
+
+The GET answers `{ plugin, remove, keep }`, each a list of `{ slug, name }` of
+the caller's Boards whose `config.paneApp` names that plugin. `remove` lists
+the unchanged ones: same name as when made, and one tab still rendering the
+pane's component. `keep` lists the ones the caller renamed, gave other tabs or
+built a dashboard on. It reads only the caller's own records, whether or not
+the plugin is installed. A missing `plugin` answers 400.
+
+The POST takes `{ "plugin": "drops", "slugs": ["drops"] }`, the slugs the
+remove question named, and deletes each one that is still unchanged. It
+answers `{ plugin, removed, kept }`; a slug that is not such a Board is
+skipped. Apps › Discover and Apps › Library call it after the plugin's removal
+succeeds. Extra body fields answer 400. Both routes answer the
+`feature_preview_disabled` 404 while `pane-apps` is off. Hosts that serve them
+advertise the `pluginPaneAppRemoval` capability flag.
 ### Add a plugin layout as an app
 
 ```http
@@ -6817,7 +6862,10 @@ knowledge, toolServers, sandboxedToolView, inProcessScreen}`. A remote package i
 to list it, and a manifest or layout that is missing, malformed or over a
 bound leaves `app` absent for that entry only. Lists over their bound are
 refused, not cut short. See `RegistryAppFacts` in
-`@kontourai/station-contracts/catalog`.
+`@kontourai/station-contracts/catalog`. A Workspace Pane placed in `primary` or
+`standalone` adds `screen` to `opensAs` when `isWorkspacePaneAppScreen` accepts
+it and the plugin is its `provenance.pluginId`, the rule **Add to my apps**
+uses; otherwise it adds `project-view`.
 
 ### List Installed Plugins (Registry)
 

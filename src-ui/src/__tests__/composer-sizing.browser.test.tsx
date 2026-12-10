@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
+import { contrastRatio } from '../../../tests/helpers/color-contrast';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { deviceSettingsStub } from './device-settings-browser-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
@@ -91,6 +92,33 @@ const composerFixture = `
     }
     createRoot(document.getElementById('root')).render(<App/>);
   `;
+
+test('keeps the hovered Stop glyph legible in both themes', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(`
+    import {createRoot} from 'react-dom/client';
+    import {ComposerStopButton} from './src-ui/src/components/chat/ComposerStopButton';
+    createRoot(document.getElementById('root')).render(
+      <div className="chat-input"><ComposerStopButton onCancel={() => {}} /></div>
+    );
+  `);
+  try {
+    await page.addStyleTag({ content: cascade });
+    await page.addStyleTag({
+      content: '.chat-input__stop-btn { transition: none !important; }',
+    });
+    const stop = page.getByRole('button', { name: 'Stop the current turn' });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+      }, theme);
+      await stop.hover();
+      expect(await contrastRatio(stop), theme).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
 
 test.each([
   { initiallyHidden: false, state: 'visible' },

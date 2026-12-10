@@ -40,11 +40,16 @@ import {
   deletePersonalLayout,
   getPersonalLayout,
   listPersonalLayouts,
+  listPluginPaneAppBoards,
   type PersonalLayoutCreateInput,
   type PersonalLayoutUpdateInput,
   type PluginLayoutAppInput,
+  type PluginPaneAppBoard,
+  type PluginPaneAppBoards,
   type PluginPaneAppInput,
+  type PluginPaneAppRemoval,
   promotePersonalLayout,
+  removePluginPaneApps,
   reorderPersonalLayouts,
   updatePersonalLayout,
 } from '../client/personal-layouts';
@@ -119,6 +124,58 @@ export function usePluginPaneAppsCapability(enabled = true) {
     },
     { staleTime: 5 * 60_000, retry: false, enabled },
   );
+}
+
+/**
+ * Whether the host can name and remove a removed plugin's apps
+ * (`pluginPaneAppRemoval`, #6086). `null`: its handshake could not be read.
+ */
+export function usePluginPaneAppRemovalCapability(enabled = true) {
+  return useApiQuery(
+    ['me', 'layouts', 'plugin-pane-apps', 'removal-capability'],
+    async () => {
+      const handshake = await readPublicStationCapabilities(
+        await _getApiBase(),
+      );
+      return handshake
+        ? hasCapability(handshake, 'pluginPaneAppRemoval')
+        : null;
+    },
+    { staleTime: 5 * 60_000, retry: false, enabled },
+  );
+}
+
+/** The caller's apps made from `plugin`'s panes, for the remove question. */
+export function usePluginPaneAppBoardsQuery(
+  plugin: string,
+  config?: QueryConfig<PluginPaneAppBoards>,
+) {
+  return useApiQuery(
+    ['me', 'layouts', 'plugin-pane-apps', 'boards', plugin],
+    async () => listPluginPaneAppBoards(await _getApiBase(), plugin),
+    { refetchOnMount: 'always', retry: false, ...config },
+  );
+}
+
+/** Remove a removed plugin's named, unchanged apps (#6086). */
+export function useRemovePluginPaneAppsMutation(
+  options?: MutationOptions<
+    PluginPaneAppRemoval,
+    { plugin: string; slugs: string[] }
+  >,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { plugin: string; slugs: string[] }) =>
+      removePluginPaneApps(await _getApiBase(), input),
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: personalLayoutsKey() });
+      options?.onSuccess?.(data, variables);
+    },
+    onError: (error, variables) => {
+      options?.onError?.(error as Error, variables);
+    },
+  });
 }
 
 /** Add an installed plugin's pane as the caller's own app (#6000). */
@@ -315,5 +372,8 @@ export type {
   PersonalLayoutCreateInput,
   PersonalLayoutUpdateInput,
   PluginLayoutAppInput,
+  PluginPaneAppBoard,
+  PluginPaneAppBoards,
   PluginPaneAppInput,
+  PluginPaneAppRemoval,
 };

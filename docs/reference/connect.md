@@ -1010,6 +1010,7 @@ import { ConnectionsProvider } from '@kontourai/station-connect';
 |---|---|---|---|
 | `defaultUrl` | `string` | `'http://localhost:3141'` | Fallback URL when no connections are saved |
 | `store` | `ConnectionStore` | module singleton | Custom store instance |
+| `onActiveConnectionSelected` | `({ previousId, id }) => void` | — | Called synchronously when a selection through the provider (`setActiveConnection`, `setApiBase`, `resetToDefault`) commits a different active connection, before the selecting caller resumes. Not called when the store settles on another connection by itself (an injected connection appearing or going, a removal, another tab's selection). |
 | `children` | `ReactNode` | — | — |
 
 ---

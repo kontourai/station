@@ -611,7 +611,18 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
       expect(probe().getAttribute('data-namespace')).toBe(NS_B),
     );
     expect(readTranscriptWindow(windowKey)).toBeUndefined();
+    // #6116: A's chat is put away, not listed on B.
+    expect(activeChatsStore.getSnapshot()[conversationId]).toBeUndefined();
+    // A chat for the same conversation id on B starts from none of A's
+    // records: a known record would otherwise be adopted as it opens.
+    activeChatsStore.initChat(conversationId, {
+      agentSlug: 'dev-agent',
+      agentName: 'Dev Agent',
+      title: 'Authority',
+      conversationId,
+    });
     const afterSwitch = activeChatsStore.getSnapshot()[conversationId];
+    expect(afterSwitch).toBeDefined();
     expect(afterSwitch?.conversationActivity).toBeUndefined();
     // Nothing of A's is left for the fallback clock or liveness to read.
     expect(afterSwitch?.openTurnStartedAt).toBeUndefined();

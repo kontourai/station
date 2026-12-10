@@ -102,9 +102,9 @@ composer could send, and otherwise says why in a toast
 
 Message action rows reserve their layout space. Hover and keyboard focus may
 reveal controls, but must not change bubble size or the position of later messages.
-The desktop chat header's **Inventory** button opens the full Chat inventory
-directly; on a phone it is the **Chat inventory** row of the header's **⋯**
-sheet, because a third trailing control wrapped the one-row header (#4192).
+Choose **Chat inventory** from the chat header's **⋯** menu on desktop and
+phone. On desktop, the **This chat** card's footer opens the compact inventory
+beside the transcript. On phones, the menu keeps the header on one row (#4192).
 Select **View details** on an item to read its authored
 message, attachment metadata or safe tool result; the cue then reads **Hide
 details** and a second press closes it. Recorded decisions and other
