@@ -208,10 +208,13 @@ export function useChatDockOverlays({
     startingDraftTexts.current.set(scope, reserved);
     const draft = { text };
     activeDraftStart.current = draft;
+    let settled = false;
     return (outcome: 'in-chat' | 'unconfirmed' | 'keep-current') => {
+      if (settled) return;
       if (activeDraftStart.current === draft)
         activeDraftStart.current = undefined;
       if (outcome !== 'unconfirmed') {
+        settled = true;
         reserved.delete(text);
         if (!reserved.size) startingDraftTexts.current.delete(scope);
       }

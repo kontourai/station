@@ -227,11 +227,15 @@ The **Send and start another** preview adds a second action to the dock's
 start composer. It uses the same first send. Once Station accepts that send,
 the draft clears and keeps the Project, Agent, models and effort. The desktop
 composer regains focus. On a phone, the keyboard waits for a tap. Files and
-context clear, and a Full access pick resets.
-The draft stays read-only until the first answer. Additional starts still
-depend on the worktree receipts. The send leaves chat navigation available.
-If the draft has closed, the notice links to the chat. A refusal keeps the
-message in that chat's composer.
+context clear. Full access resets, and Auto resets when the default is more
+restrictive. Ask first stays selected.
+The draft stays read-only until the first answer, including files and context.
+Ordinary Start and the background send share file staging and the send guard.
+The receiving chat shows Starting while the background send owns its prompt.
+Additional starts still depend on the worktree receipts.
+If the dock is collapsed or the draft closes, a notice reports the result.
+After dismissal, a refusal keeps the message in the chat's composer. A late
+acceptance clears the still-open draft when it holds the sent text.
 The shortcut is Command+Shift+Enter on macOS and Ctrl+Shift+Enter elsewhere.
 
 First-run Home uses

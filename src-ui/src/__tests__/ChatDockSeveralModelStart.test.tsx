@@ -7,6 +7,13 @@ import {
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
 import {
+  PUBLIC_HANDSHAKE_SCHEMA_VERSION,
+  PUBLIC_STATION_HANDSHAKE_PATH,
+  REMOTE_AUTH_PROTOCOL_VERSION,
+  STATION_COMPAT_MIN_CLIENT_PROTOCOL,
+  STATION_COMPAT_PROTOCOL_VERSION,
+} from '@kontourai/station-contracts/environment-security';
+import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
@@ -32,7 +39,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useEffect } from 'react';
 import {
   afterEach,
   beforeEach,
@@ -81,6 +88,8 @@ const fixture = vi.hoisted(() => ({
   paired: false,
   visualSkills: false,
   approvalSupported: true,
+  approvalDefault: undefined as 'auto' | 'never' | undefined,
+  backgroundMounted: new Set<string>(),
   authorityCurrent: true,
   preferencesLoading: false,
   preferencesScopeStale: false,
@@ -161,7 +170,7 @@ const agentConnections = [
     enabled: true,
     status: 'ready',
     config: {},
-    capabilities: ['agent-runtime'],
+    capabilities: ['agent-runtime', 'file-input'],
   },
   {
     id: 'second-engine',
@@ -194,7 +203,10 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => fixture.scope,
 }));
 vi.mock('../contexts/ConfigContext', () => ({
-  useConfig: () => ({ defaultChatFontSize: 14 }),
+  useConfig: () => ({
+    defaultChatFontSize: 14,
+    defaultApprovalMode: fixture.approvalDefault,
+  }),
   CONFIG_DEFAULTS: { defaultChatFontSize: 14 },
 }));
 vi.mock('../contexts/ModelsContext', () => ({
@@ -307,6 +319,30 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     refetch: () => {},
   }),
 }));
+vi.mock(
+  '../components/chat-dock/BackgroundDraftStart',
+  async (importOriginal) => {
+    const real =
+      await importOriginal<
+        typeof import('../components/chat-dock/BackgroundDraftStart')
+      >();
+    return {
+      ...real,
+      BackgroundDraftStart: (
+        props: ComponentProps<typeof real.BackgroundDraftStart>,
+      ) => {
+        const { sessionId } = props.request;
+        useEffect(() => {
+          fixture.backgroundMounted.add(sessionId);
+          return () => {
+            fixture.backgroundMounted.delete(sessionId);
+          };
+        }, [sessionId]);
+        return <real.BackgroundDraftStart {...props} />;
+      },
+    };
+  },
+);
 vi.mock('../components/chat-start/StartComposer', async (importOriginal) => {
   const real =
     await importOriginal<
@@ -333,6 +369,8 @@ const starts: ForegroundMessageInput[] = [];
 const replies: Array<(response: Response) => void> = [];
 const disconnects: Array<(error: Error) => void> = [];
 const interrupts: string[] = [];
+const attachmentRequests: string[] = [];
+let finishFileRead: (() => void) | undefined;
 let finishAccountRead:
   | ((accounts: Awaited<ReturnType<typeof fetchEngineAccounts>>) => void)
   | undefined;
@@ -401,6 +439,8 @@ beforeEach(() => {
   fixture.paired = false;
   fixture.visualSkills = false;
   fixture.approvalSupported = true;
+  fixture.approvalDefault = undefined;
+  fixture.backgroundMounted.clear();
   fixture.authorityCurrent = true;
   fixture.preferencesLoading = false;
   fixture.preferencesScopeStale = false;
@@ -415,11 +455,45 @@ beforeEach(() => {
   replies.length = 0;
   disconnects.length = 0;
   interrupts.length = 0;
+  attachmentRequests.length = 0;
   finishAccountRead = undefined;
+  finishFileRead = undefined;
   navigationStore.navigate('/', { dock: 'open', maximize: null, chat: null });
   vi.stubGlobal(
     'fetch',
     async (input: RequestInfo | URL, options?: RequestInit) => {
+      const target = new URL(String(input), fixture.scope.apiBase);
+      if (target.pathname.includes('attachment'))
+        attachmentRequests.push(target.pathname);
+      if (
+        target.pathname === '/api/orchestration/attachment-staging/capability'
+      ) {
+        return new Promise<Response>((resolve) => {
+          finishFileRead = () => resolve(new Response(null, { status: 404 }));
+        });
+      }
+      if (
+        String(input) === `http://station.test${PUBLIC_STATION_HANDSHAKE_PATH}`
+      ) {
+        return Response.json({
+          schemaVersion: PUBLIC_HANDSHAKE_SCHEMA_VERSION,
+          environmentId: 'sample-station',
+          authentication: {
+            scheme: 'bearer',
+            protocolVersion: REMOTE_AUTH_PROTOCOL_VERSION,
+          },
+          transports: {
+            http: REMOTE_AUTH_PROTOCOL_VERSION,
+            sse: REMOTE_AUTH_PROTOCOL_VERSION,
+            websocket: REMOTE_AUTH_PROTOCOL_VERSION,
+          },
+          compatibility: {
+            serverVersion: '0.4.1',
+            protocolVersion: STATION_COMPAT_PROTOCOL_VERSION,
+            minClientProtocol: STATION_COMPAT_MIN_CLIENT_PROTOCOL,
+          },
+        });
+      }
       if (
         fixture.autopilot &&
         String(input).startsWith(
@@ -620,6 +694,7 @@ async function sendAndStartAnother() {
     screen.getByRole('button', { name: 'Send and start another' }),
   );
   await waitFor(() => expect(starts).toHaveLength(1));
+  expect(fixture.backgroundMounted.size).toBe(1);
 }
 
 test.each(['worktree', 'refused'] as const)(
@@ -630,9 +705,18 @@ test.each(['worktree', 'refused'] as const)(
     await sendAndStartAnother();
     fireEvent.keyDown(draftField(), { key: 'Escape' });
     expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+    if (outcome === 'worktree') {
+      act(() => {
+        expect(dispatchNewChatIntent({})).toBe(true);
+      });
+      await screen.findByRole('form', { name: 'Start work' });
+      expect(draftField().value).toBe('');
+    }
     await act(async () => answer(0, outcome));
+    expect(fixture.backgroundMounted.size).toBe(0);
     await waitFor(() => {
       const notice = toastStore.getSnapshot().at(-1);
+      expect(toastStore.getSnapshot()).toHaveLength(1);
       if (outcome === 'worktree') {
         expect(notice?.message).toBe(`Started “${message}”`);
         expect(
@@ -691,33 +775,234 @@ test('focuses a fresh draft only after the sent chat is accepted', async () => {
   expect(screen.getByRole('button', { name: /1 working/ })).toBeTruthy();
 });
 
-test.each(['Full access', 'Ask first'] as const)(
-  'keeps only non-elevated permissions after an accepted start (%s)',
-  async (permission) => {
+test('keeps the draft files read-only while Station answers', async () => {
+  fixture.sendAnother = true;
+  await openDraft({ runSetup: false });
+  await sendAndStartAnother();
+  const form = screen.getByRole('form', { name: 'Start work' });
+  expect(
+    within(form).getByRole<HTMLButtonElement>('button', {
+      name: 'Attach files',
+    }).disabled,
+  ).toBe(true);
+  fireEvent.paste(draftField(), {
+    clipboardData: {
+      files: [new File(['image'], 'pasted.png', { type: 'image/png' })],
+      items: [],
+    },
+  });
+  expect(within(form).queryByText('pasted.png')).toBeNull();
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(draftField().value).toBe(''));
+  expect(
+    within(form).getByRole<HTMLButtonElement>('button', {
+      name: 'Attach files',
+    }).disabled,
+  ).toBe(false);
+});
+
+async function holdFileStart(background: boolean) {
+  fixture.sendAnother = background;
+  setClientCredentialResolver(() => ({
+    origin: fixture.scope.apiBase,
+    requestAuthority: fixture.scope,
+  }));
+  onTestFinished(() => setClientCredentialResolver(undefined));
+  await openDraft({
+    runSetup: false,
+    initialFiles: [
+      new File(['test attachment'], 'notes.txt', { type: 'text/plain' }),
+    ],
+  });
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: background ? 'Send and start another' : 'Start',
+    }),
+  );
+  await waitFor(
+    () =>
+      expect(finishFileRead, attachmentRequests.join(', ')).toBeTypeOf(
+        'function',
+      ),
+    { timeout: 5000 },
+  );
+  const chatId = Object.keys(activeChatsStore.getSnapshot())[0];
+  if (background) {
+    act(() => {
+      navigationStore.setDockState(true, false);
+      navigationStore.navigate('/', { chat: chatId });
+    });
+    await waitFor(() => {
+      expect(navigationStore.getSnapshot().activeChat).toBe(chatId);
+      expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+    });
+  }
+  return chatId;
+}
+
+test.each([false, true])(
+  'one Start owns the prompt while a file stages (background %s)',
+  async (background) => {
+    await holdFileStart(background);
+    const send = await screen.findByRole<HTMLButtonElement>('button', {
+      name: 'Send',
+    });
+    expect(send.disabled).toBe(true);
+    fireEvent.click(send);
+    await act(async () => finishFileRead?.());
+    await waitFor(() => expect(starts).toHaveLength(1));
+    expect(starts[0]).toMatchObject({
+      message,
+      attachments: [expect.objectContaining({ name: 'notes.txt' })],
+    });
+    await act(async () => answer(0, 'worktree'));
+    expect(starts).toHaveLength(1);
+    expect(
+      activeChatsStore.getSnapshot()[starts[0].conversationId!].input ?? '',
+    ).toBe('');
+  },
+);
+
+test('a background start cannot send a prompt another writer already consumed', async () => {
+  const chatId = await holdFileStart(true);
+  // Another view can consume the prompt without using this reader's Send button.
+  act(() =>
+    activeChatsStore.updateChat(chatId, {
+      input: '',
+      messages: [
+        {
+          id: 'prior-message',
+          role: 'user',
+          content: message,
+          timestamp: Date.now(),
+        },
+      ],
+    }),
+  );
+  await act(async () => finishFileRead?.());
+  await waitFor(() => {
+    expect(starts).toHaveLength(0);
+    expect(toastStore.getSnapshot().at(-1)?.message).toContain(
+      'Start is unconfirmed',
+    );
+  });
+  const chat = activeChatsStore.getSnapshot()[chatId];
+  expect(chat.input).toBe('');
+  expect(chat.messages).toHaveLength(1);
+  expect(fixture.backgroundMounted.size).toBe(0);
+});
+
+test('keeps one notice for a dismissed several-model start', async () => {
+  fixture.sendAnother = true;
+  await openDraft();
+  await chooseModels(['B']);
+  await sendAndStartAnother();
+  fireEvent.keyDown(draftField(), { key: 'Escape' });
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  await act(async () => answer(1, 'worktree'));
+  const notices = toastStore.getSnapshot();
+  expect(notices).toHaveLength(1);
+  expect(notices[0].message).toContain('Started 2 of 2 chats.');
+  expect(notices[0].message).toContain(message);
+  expect(notices[0].actions?.[0]?.label).toBe('Open chat');
+});
+
+test('a background sender that cannot read its file is released', async () => {
+  fixture.sendAnother = true;
+  const file = new File(['broken attachment'], 'notes.txt', {
+    type: 'text/plain',
+  });
+  vi.spyOn(file, 'slice').mockImplementation(() => {
+    throw new Error('Test file read failed');
+  });
+  await openDraft({ initialFiles: [file], runSetup: false });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Send and start another' }),
+  );
+  expect(await screen.findByText(/files could not be attached/i)).toBeTruthy();
+  expect(starts).toHaveLength(0);
+  expect(fixture.backgroundMounted.size).toBe(0);
+});
+
+test('unmounting the pane releases its background sender', async () => {
+  fixture.sendAnother = true;
+  await openDraft({ runSetup: false });
+  await sendAndStartAnother();
+  cleanup();
+  expect(fixture.backgroundMounted.size).toBe(0);
+  await act(async () => answer(0, 'worktree'));
+  expect(starts).toHaveLength(1);
+});
+
+test('names the accepted chat when the dock was collapsed during the send', async () => {
+  fixture.sendAnother = true;
+  await openDraft({ runSetup: false });
+  await sendAndStartAnother();
+  act(() => navigationStore.setDockState(false, false));
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() =>
+    expect(toastStore.getSnapshot()).toEqual([
+      expect.objectContaining({
+        message: `Started “${message}”`,
+        actions: [expect.objectContaining({ label: 'Open chat' })],
+      }),
+    ]),
+  );
+});
+
+test.each([
+  {
+    label: 'Full access',
+    pick: 'never',
+    carried: undefined,
+    approvalDefault: undefined,
+  },
+  {
+    label: 'Ask first',
+    pick: 'ask',
+    carried: 'ask',
+    approvalDefault: undefined,
+  },
+  {
+    label: 'Auto',
+    pick: 'auto',
+    carried: undefined,
+    approvalDefault: undefined,
+  },
+  { label: 'Auto', pick: 'auto', carried: 'auto', approvalDefault: 'auto' },
+  { label: 'Auto', pick: 'auto', carried: 'auto', approvalDefault: 'never' },
+] as const)(
+  'keeps only non-elevated permissions after an accepted start ($label, default $approvalDefault)',
+  async ({ label, pick, carried, approvalDefault }) => {
     fixture.sendAnother = true;
-    await openDraft();
+    const refresh = await openDraft();
+    const announcement = screen.getByRole('status', { name: 'Start result' });
     fireEvent.click(screen.getByRole('button', { name: /^Permissions:/ }));
     fireEvent.click(
-      await screen.findByRole('radio', { name: new RegExp(`^${permission}`) }),
+      await screen.findByRole('radio', { name: new RegExp(`^${label}`) }),
     );
-    if (permission === 'Full access')
+    if (pick === 'never')
       fireEvent.click(
         await screen.findByRole('button', { name: 'Enable full access' }),
       );
+    if (approvalDefault) {
+      fixture.approvalDefault = approvalDefault;
+      await act(async () => refresh());
+    }
     await sendAndStartAnother();
-    expect(starts[0].setApprovalMode).toBe(
-      permission === 'Full access' ? 'never' : 'ask',
-    );
+    expect(starts[0].setApprovalMode).toBe(pick);
     await act(async () => answer(0, 'worktree'));
     await waitFor(() => expect(draftField().value).toBe(''));
-    if (permission === 'Full access') {
-      const notice = await screen.findByRole('status', {
-        name: 'Full access was not kept for the next chat.',
-      });
-      expect(notice.textContent).toBe(
-        'Full access was not kept for the next chat.',
+    expect(screen.getByRole('status', { name: 'Start result' })).toBe(
+      announcement,
+    );
+    expect(announcement.textContent).toContain(`Sent. ${message}`);
+    if (carried) expect(announcement.textContent).not.toContain('was not kept');
+    else
+      expect(announcement.textContent).toContain(
+        `${label} was not kept for the next chat.`,
       );
-    }
     fireEvent.change(draftField(), {
       target: { value: 'Send a new request.' },
     });
@@ -725,9 +1010,7 @@ test.each(['Full access', 'Ask first'] as const)(
       screen.getByRole('button', { name: 'Send and start another' }),
     );
     await waitFor(() => expect(starts).toHaveLength(2));
-    expect(starts[1].setApprovalMode).toBe(
-      permission === 'Full access' ? undefined : 'ask',
-    );
+    expect(starts[1].setApprovalMode).toBe(carried);
     await act(async () => answer(1, 'worktree'));
   },
 );
@@ -751,6 +1034,8 @@ test.each(['refused', 'unconfirmed'] as const)(
     expect(draftField().value).toBe(message);
     expect(navigationStore.getSnapshot().activeChat).toBeNull();
     expect(starts).toHaveLength(1);
+    expect(fixture.backgroundMounted.size).toBe(0);
+    expect(toastStore.getSnapshot()).toHaveLength(0);
     if (outcome === 'unconfirmed') {
       fireEvent.click(screen.getByRole('button', { name: /^Model:/ }));
       expect(
@@ -761,6 +1046,100 @@ test.each(['refused', 'unconfirmed'] as const)(
     }
   },
 );
+
+test.each([true, false])(
+  'a 503 is definitive only with a Station answer (%s)',
+  async (stationAnswer) => {
+    fixture.sendAnother = true;
+    await openDraft();
+    await sendAndStartAnother();
+    await act(async () =>
+      replies[0](
+        Response.json(
+          {
+            success: false,
+            code: 'worktree_unavailable',
+            error:
+              'Station could not resolve worktree base HEAD to a Git commit.',
+          },
+          {
+            status: 503,
+            headers: stationAnswer
+              ? {
+                  [STATION_ENVELOPE_HEADER]: STATION_ENVELOPE_HEADER_VALUE,
+                }
+              : {},
+          },
+        ),
+      ),
+    );
+    const result = stationAnswer
+      ? /couldn.t set up a separate folder/i
+      : /start was not confirmed/i;
+    expect(await screen.findByText(result)).toBeTruthy();
+    expect(draftField().value).toBe(message);
+    expect(fixture.backgroundMounted.size).toBe(0);
+  },
+);
+
+test('a late acceptance clears the unconfirmed draft and announces the chat once', async () => {
+  fixture.sendAnother = true;
+  await openDraft({ runSetup: false });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Send and start another' }),
+    );
+    await vi.waitFor(() => expect(starts).toHaveLength(1));
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    expect(screen.getByText(/start was not confirmed/i)).toBeTruthy();
+    await act(async () => answer(0, 'worktree'));
+    expect(draftField().value).toBe('');
+    expect(screen.queryByText(/start was not confirmed/i)).toBeNull();
+    expect(
+      screen.getByRole('status', { name: 'Start result' }).textContent,
+    ).toContain(`Sent. ${message}`);
+    expect(toastStore.getSnapshot()).toHaveLength(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('a pending reservation reports the same message and releases it on late refusal', async () => {
+  fixture.sendAnother = true;
+  await openDraft({ runSetup: false });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Send and start another' }),
+    );
+    await vi.waitFor(() => expect(starts).toHaveLength(1));
+    fireEvent.keyDown(draftField(), { key: 'Escape' });
+    act(() => {
+      expect(dispatchNewChatIntent({ initialPrompt: message })).toBe(true);
+    });
+    await vi.waitFor(() => expect(draftField().value).toBe(message));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Send and start another' }),
+    );
+    expect(
+      screen.getByText('This message is already being sent.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Start' }).disabled,
+    ).toBe(false);
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    await act(async () => answer(0, 'refused'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Send and start another' }),
+    );
+    await vi.waitFor(() => expect(starts).toHaveLength(2));
+    await act(async () => answer(1, 'worktree'));
+    expect(fixture.backgroundMounted.size).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 test('shows the worktree recovery reason on a refused start', async () => {
   fixture.sendAnother = true;

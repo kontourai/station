@@ -659,8 +659,9 @@ Enable [**Send and start another**](settings.md#feature-previews) to keep
 the start composer open after a send. On a phone, find the action under
 **⋯**. Press **Command+Shift+Enter** on macOS or **Ctrl+Shift+Enter** elsewhere.
 The next draft keeps the Project, Agent, models, and effort choices. Files,
-context, and a Full access pick start fresh. A refusal or unconfirmed send keeps
-your message. If you leave during a start, Station tells you where to find it.
+context, and a Full access pick start fresh. Auto resets when the default is
+more restrictive. The draft stays read-only while Station answers. If you
+leave during a start, Station tells you where to find the message.
 
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;

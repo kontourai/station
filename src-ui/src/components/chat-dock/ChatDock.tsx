@@ -30,6 +30,7 @@ import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import {
   comparisonModelEffort,
   comparisonModelLabel,
+  ModelComparisonPreview,
   readStartChatSelection,
   type SeveralModelStart,
   type StartAnother,
@@ -275,13 +276,11 @@ import {
 import {
   BackgroundDraftStart,
   type BackgroundDraftStartRequest,
-  stagedStartFiles,
   useDockChatInput,
+  useHeldStart,
+  watchStartDelivery,
 } from './BackgroundDraftStart';
-import {
-  type FirstSendAdmission,
-  sendBoundFirstMessage,
-} from './boundFirstSend';
+import { sendBoundFirstMessage } from './boundFirstSend';
 import { useChatAuthRecovery } from './ChatAuthRecoveryContext';
 import {
   ChatDockActiveIdentity,
@@ -782,8 +781,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     authority: typeof requestAuthority;
     /** Start's files: staged by this chat's own intake before the send. */
     files?: File[];
-    /** `staging` while the intake reads them, `staged` once it has. */
-    filesPhase?: 'staging' | 'staged';
     /** #4406: a re-sent message's own attachments, sent with its prompt. */
     attachments?: FileAttachment[];
     several?: Pick<
@@ -1912,6 +1909,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // its text.
   const newChatDraftOpen = useRef(showNewChatModal);
   newChatDraftOpen.current = showNewChatModal;
+  const paneOpen = useRef(isPaneOpen);
+  paneOpen.current = isPaneOpen;
   const leaveNewChatDraft = useCallback(() => {
     if (newChatDraftOpen.current) closeNewChatDraft();
   }, [closeNewChatDraft]);
@@ -2155,127 +2154,58 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     // generic toast must not be suppressed in that case.
     isChatVisible: isPaneOpen && !readerCovered,
   });
-  // Start's first message is held here until its files stage; the composer
-  // shows it waiting rather than offering a second Send.
-  const startSendWaitsForUploads = Boolean(
-    pendingGoalSend &&
-      pendingGoalSend.sessionId === activeSessionId &&
-      pendingGoalSend.prompt !== undefined &&
-      (pendingGoalSend.files || pendingGoalSend.filesPhase),
+  const backgroundStartPending = backgroundDraftStarts.some(
+    (start) => start.sessionId === activeSessionId,
   );
-  useEffect(() => {
-    if (!pendingGoalSend) return;
-    const several = pendingGoalSend.several;
-    if (
-      several?.isCurrent() === false ||
-      (pendingGoalSend.authority && !pendingGoalSend.authority.isCurrent())
-    ) {
-      setPendingGoalSend(null);
-      several?.abandon();
-      return;
-    }
-    if (activeSessionId !== pendingGoalSend.sessionId) {
-      setPendingGoalSend(null);
-      several?.abandon();
-      return;
-    }
-    if (activeSessionForHook?.id !== pendingGoalSend.sessionId) return;
-    // Start's files go through the same intake as a file picked in this
-    // chat: its engine's image answer, the attachment limits, and staging.
-    // The first send waits for that, so it carries them.
-    if (pendingGoalSend.files) {
-      const { files, sessionId } = pendingGoalSend;
-      setPendingGoalSend({
-        ...pendingGoalSend,
-        files: undefined,
-        filesPhase: 'staging',
-      });
-      void chatInput
-        .selectAttachmentFiles(files)
-        .finally(() =>
-          setPendingGoalSend((current) =>
-            current?.sessionId === sessionId && current.filesPhase === 'staging'
-              ? { ...current, filesPhase: 'staged' }
-              : current,
-          ),
-        );
-      return;
-    }
-    if (pendingGoalSend.filesPhase === 'staging') return;
-    if (pendingGoalSend.filesPhase === 'staged') {
-      const files = stagedStartFiles({
-        attachmentError: chatInput.attachmentError,
-        attachmentStages: chatInput.attachmentStages,
-        sendBlockedReason: chatInput.sendBlockedReason,
-      });
-      if (files === 'waiting') return;
-      // A declined or incomplete attachment stays with the draft.
-      if (files === 'refused') {
-        setPendingGoalSend(null);
-        several?.abandon();
-        return;
-      }
-    }
-    if (pendingGoalSend.prompt === undefined) {
-      setPendingGoalSend(null);
-      return;
-    }
-    if (
-      activeSessionForHook.stationBinding?.affinity.kind !== 'host' &&
-      activeSessionForHook.stationBinding &&
-      !conversationConnection?.isCurrent()
-    )
-      return;
-    if (chatInput.sendBlockedReason) return;
-    setPendingGoalSend(null);
-    // This pending send's own callback, taken with it: it answers for this send
-    // and no other.
-    const bound = boundSend.take(pendingGoalSend);
-    if (chatInput.input !== pendingGoalSend.prompt) {
-      // The composer no longer holds the held message: nothing is sent.
-      bound?.('refused');
-      several?.abandon();
-      return;
-    }
-    if (several) {
-      several.run(chatInput.handleSend);
-      return;
-    }
-    const send = (onAdmission: (status: FirstSendAdmission) => void) =>
-      new Promise<boolean>((resolve) => {
-        void chatInput
-          .handleSend(pendingGoalSend.prompt, pendingGoalSend.attachments, {
-            ambientContext: pendingGoalSend.ambientContext,
-            // Only a send Station admitted records the default: a refusal before
-            // the start, a message kept for a lookup, or an answer that never
-            // came, does not.
-            ...(bound ? { onAdmission, onSent: resolve } : {}),
-          })
-          // A send that never reached the server (nothing to send, an
-          // attachment that did not upload) was not admitted.
-          .finally(() => resolve(false));
-      });
-    if (bound) void sendBoundFirstMessage(send, bound);
-    else
-      void chatInput.handleSend(
-        pendingGoalSend.prompt,
-        pendingGoalSend.attachments,
-        { ambientContext: pendingGoalSend.ambientContext },
+  const startSendWaitsForUploads = backgroundStartPending
+    ? 'start'
+    : Boolean(
+        pendingGoalSend?.sessionId === activeSessionId &&
+          pendingGoalSend?.prompt !== undefined &&
+          pendingGoalSend.files?.length,
       );
-  }, [
-    activeSessionId,
-    activeSessionForHook?.id,
-    activeSessionForHook?.stationBinding,
-    conversationConnection,
+  useHeldStart(
     pendingGoalSend,
-    chatInput.input,
-    chatInput.handleSend,
-    chatInput.sendBlockedReason,
-    chatInput.selectAttachmentFiles,
-    chatInput.attachmentStages,
-    chatInput.attachmentError,
-    boundSend,
-  ]);
+    activeSessionForHook,
+    conversationConnection,
+    chatInput,
+    {
+      isCurrent: (start) =>
+        activeSessionId === start.sessionId &&
+        start.several?.isCurrent() !== false &&
+        start.authority?.isCurrent() !== false,
+      abandon: (start, reason) => {
+        setPendingGoalSend(null);
+        boundSend.take(start)?.('refused');
+        start.several?.abandon(reason);
+      },
+      run: (start) => {
+        setPendingGoalSend(null);
+        if (start.prompt === undefined) return;
+        const bound = boundSend.take(start);
+        if (start.several) {
+          start.several.run(chatInput.handleSend);
+          return;
+        }
+        const { prompt, attachments, ambientContext } = start;
+        if (bound)
+          void sendBoundFirstMessage(
+            (onAdmission) =>
+              new Promise<boolean>((resolve) => {
+                void chatInput
+                  .handleSend(prompt, attachments, {
+                    ambientContext,
+                    onAdmission,
+                    onSent: resolve,
+                  })
+                  .finally(() => resolve(false));
+              }),
+            bound,
+          );
+        else void chatInput.handleSend(prompt, attachments, { ambientContext });
+      },
+    },
+  );
 
   // The enriched catalog row for the chat the dock is showing, resolved once
   // for every surface that renders its identity (station#3309).
@@ -5486,17 +5416,24 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     const settleText =
       another && reserveNewChatText(newChatScopeRef.current, draftText);
     if (another && !settleText) {
-      another.onResult('unconfirmed');
+      another.onResult('reserved', {
+        text: 'This message is already being sent.',
+      });
       return;
     }
     let firstFinished = false;
+    let firstSettled = false;
     let backgroundId: string | undefined;
     let localRefusal: string | undefined;
+    let firstTurnId: string | undefined;
+    let stopDeliveryWatch: (() => void) | undefined;
     const releaseDraftSend = () => {
-      if (backgroundId)
-        setBackgroundDraftStarts((current) =>
-          current.filter((request) => request.sessionId !== backgroundId),
-        );
+      if (!backgroundId) return;
+      const sessionId = backgroundId;
+      backgroundId = undefined;
+      setBackgroundDraftStarts((current) =>
+        current.filter((request) => request.sessionId !== sessionId),
+      );
     };
     const openChatAction = (sessionId: string) => ({
       label: 'Open chat',
@@ -5508,6 +5445,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     });
     let noteId: string | undefined;
     let toastId: string | undefined;
+    let firstNotice: Parameters<typeof upsertToast>[0] | undefined;
+    const showFirstNotice = (notice: Parameters<typeof upsertToast>[0]) => {
+      firstNotice = notice;
+      if (starts.length === 1 || toastId)
+        toastId = upsertToast({ ...notice, id: toastId });
+    };
     let prepared:
       | {
           message: string;
@@ -5523,6 +5466,128 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           (!another || firstFinished || startAnotherEnabledRef.current) &&
           prepared?.connection?.isCurrent() !== false,
       );
+    const reportFirstResult: NonNullable<
+      Parameters<typeof runSeveralModelStart>[1]['onFirstResult']
+    > = (sessionId, outcome, error, localReason) => {
+      if (!another || firstSettled) return;
+      stopDeliveryWatch?.();
+      stopDeliveryWatch = undefined;
+      firstFinished = true;
+      releaseDraftSend();
+      const current = another.isCurrent() && newChatDraftOpen.current;
+      const visible = current && paneOpen.current;
+      if (!requestAuthority?.isCurrent()) {
+        settleText?.('unconfirmed');
+        if (current) another.onResult('unconfirmed');
+        else showToast('The Station connection changed. Check your chats.');
+        return;
+      }
+      if (outcome !== 'unconfirmed') firstSettled = true;
+      const openChat = openChatAction(sessionId);
+      if (outcome === 'accepted') {
+        settleText?.('in-chat');
+        const title = conversationTitle({
+          sessionId,
+          title: activeChatsStore.getSnapshot()[sessionId]?.title,
+          firstRequest: draftText,
+        });
+        if (current)
+          another.onResult(outcome, { text: 'Sent.', chatTitle: title });
+        if (!visible)
+          showFirstNotice({
+            sessionId,
+            message: `Started “${title}”`,
+            actions: [openChat],
+          });
+        return;
+      }
+      if (outcome === 'unconfirmed') {
+        settleText?.('unconfirmed');
+        if (firstTurnId && !lifetime.signal.aborted)
+          stopDeliveryWatch = watchStartDelivery(
+            sessionId,
+            firstTurnId,
+            lifetime.signal,
+            requestAuthority.isCurrent,
+            (result) =>
+              reportFirstResult(
+                sessionId,
+                result,
+                undefined,
+                result === 'not-sent'
+                  ? 'Station did not receive this message.'
+                  : undefined,
+              ),
+          );
+        if (current)
+          another.onResult(outcome, {
+            text: 'Check the chat before sending again.',
+            action: openChat,
+          });
+        if (!visible)
+          showFirstNotice({
+            sessionId,
+            message:
+              'Start is unconfirmed. Open the chat to check your message.',
+            tone: 'warning',
+            actions: [openChat],
+          });
+        return;
+      }
+      const fullAccess = isFullAccessRefusal(error)
+        ? fullAccessRefusalNotice(error, 'message-not-sent')
+        : undefined;
+      const failure =
+        error && !fullAccess
+          ? describeStationFailure(error, prepared?.connection)
+          : undefined;
+      const reason = fullAccess
+        ? 'Full access was refused.'
+        : (localReason ??
+          failure?.body ??
+          localRefusal ??
+          'The message was not sent.');
+      const hint =
+        failure &&
+        chatErrorHintFor(
+          failure,
+          conversationAccessFor(
+            activeChatsStore.getSnapshot()[sessionId],
+            prepared?.connection,
+          ),
+        );
+      const signIn =
+        requestAuth &&
+        error instanceof Error &&
+        'status' in error &&
+        error.status === 401
+          ? { label: 'Sign in', onClick: () => requestAuth() }
+          : undefined;
+      if (current) {
+        settleText?.('keep-current');
+        activeChatsStore.removeChat(sessionId);
+        another.onResult(outcome, {
+          text: `${reason} ${hint ?? 'Your draft is kept.'}`,
+          fullAccess,
+          action: signIn,
+        });
+        if (!visible)
+          showFirstNotice({
+            message: `${reason} Your new chat draft is kept.`,
+            tone: 'warning',
+            actions: signIn ? [signIn] : undefined,
+          });
+      } else {
+        settleText?.('in-chat');
+        updateChat(sessionId, { input: draftText });
+        showFirstNotice({
+          sessionId,
+          message: `${reason} Your text is in the chat draft.`,
+          tone: 'warning',
+          actions: [openChat],
+        });
+      }
+    };
     return runSeveralModelStart(starts, {
       canStart,
       lifetime: lifetime.signal,
@@ -5543,18 +5608,28 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       send: async (chat, first, { onSending, ...observers }, signal) => {
         let admissionReported = false;
         let requestMade = false;
-        const onForegroundRequest = () => {
+        const onForegroundRequest = (clientTurnId: string) => {
           requestMade = true;
+          if (first) {
+            firstTurnId = clientTurnId;
+            onSending();
+          }
         };
         const onAdmission: NonNullable<typeof observers.onAdmission> = (
           status,
+          error,
         ) => {
           admissionReported = true;
-          observers.onAdmission?.(status);
+          observers.onAdmission?.(status, error);
         };
         const finish = (result: unknown) => {
-          if (result === false && !admissionReported)
+          if (result === false && !admissionReported) {
+            if (!requestMade && first)
+              localRefusal ??= activeChatsStore
+                .getSnapshot()
+                [chat.sessionId]?.ephemeralMessages?.at(-1)?.content;
             onAdmission(requestMade ? 'indeterminate' : 'not-invoked');
+          }
           return result === true;
         };
         if (!first) {
@@ -5585,8 +5660,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             prompt: chat.initialMessage,
             files: chat.initialFiles?.length ? chat.initialFiles : undefined,
             isCurrent: () => !signal.aborted && canStart(),
-            abandon: (reason) => {
+            abandon: (reason, changed) => {
               localRefusal = reason;
+              if (changed) {
+                onSending();
+                onAdmission('indeterminate');
+              }
               resolve(finish(false));
             },
             run: (send) => {
@@ -5596,9 +5675,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 startSignal: signal,
                 onPrepared: (message, connection) => {
                   prepared = { message, connection };
-                  onSending();
+                },
+                onPreparationRefusal: (reason) => {
+                  localRefusal = reason;
                 },
                 onSent: (_admitted, rawResult) => {
+                  if (rawResult === undefined) onSending();
                   result = rawResult;
                 },
                 ...observers,
@@ -5620,101 +5702,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           }
         });
       },
-      onFirstResult: another
-        ? (sessionId, outcome, error) => {
-            firstFinished = true;
-            releaseDraftSend();
-            const current = another.isCurrent() && newChatDraftOpen.current;
-            if (!requestAuthority?.isCurrent()) {
-              settleText?.('unconfirmed');
-              if (current) another.onResult('unconfirmed');
-              else
-                showToast('The Station connection changed. Check your chats.');
-              return;
-            }
-            const openChat = openChatAction(sessionId);
-            if (outcome === 'accepted') {
-              settleText?.('in-chat');
-              if (current) another.onResult(outcome);
-              else {
-                const title = conversationTitle({
-                  sessionId,
-                  title: activeChatsStore.getSnapshot()[sessionId]?.title,
-                  firstRequest: draftText,
-                });
-                upsertToast({
-                  sessionId,
-                  message: `Started “${title}”`,
-                  actions: [openChat],
-                });
-              }
-              return;
-            }
-            if (outcome === 'unconfirmed') {
-              settleText?.('unconfirmed');
-              if (current)
-                another.onResult(outcome, {
-                  text: 'Check the chat before sending again.',
-                  action: openChat,
-                });
-              else
-                toastId = upsertToast({
-                  sessionId,
-                  message:
-                    'Start is unconfirmed. Open the chat to check your message.',
-                  tone: 'warning',
-                  actions: [openChat],
-                });
-              return;
-            }
-            const fullAccess = isFullAccessRefusal(error)
-              ? fullAccessRefusalNotice(error, 'message-not-sent')
-              : undefined;
-            const failure =
-              error && !fullAccess
-                ? describeStationFailure(error, prepared?.connection)
-                : undefined;
-            const reason = fullAccess
-              ? 'Full access was refused.'
-              : (failure?.body ?? localRefusal ?? 'The message was not sent.');
-            const hint =
-              failure &&
-              chatErrorHintFor(
-                failure,
-                conversationAccessFor(
-                  activeChatsStore.getSnapshot()[sessionId],
-                  prepared?.connection,
-                ),
-              );
-            const signIn =
-              requestAuth &&
-              error instanceof Error &&
-              'status' in error &&
-              error.status === 401
-                ? { label: 'Sign in', onClick: () => requestAuth() }
-                : undefined;
-            if (current) {
-              settleText?.('keep-current');
-              activeChatsStore.removeChat(sessionId);
-              another.onResult(outcome, {
-                text: `${reason} ${hint ?? 'Your draft is kept.'}`,
-                fullAccess,
-                action: signIn,
-              });
-            } else {
-              settleText?.('in-chat');
-              updateChat(sessionId, { input: draftText });
-              upsertToast({
-                sessionId,
-                message: `${reason} Your text is in the chat draft.`,
-                tone: 'warning',
-                actions: [openChat],
-              });
-            }
-          }
-        : undefined,
+      onFirstResult: another ? reportFirstResult : undefined,
       onStopped: (sessionId, message) => {
-        if (!requestAuthority?.isCurrent()) return;
+        if (!requestAuthority?.isCurrent() || (another && starts.length === 1))
+          return;
         const previous =
           activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages;
         addEphemeralMessage(sessionId, {
@@ -5728,6 +5719,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       },
       onSummary: (message) => {
         if (another && starts.length === 1) return;
+        if (firstNotice && requestAuthority?.isCurrent()) {
+          toastId = upsertToast({
+            ...firstNotice,
+            message: `${message} ${firstNotice.message}`,
+          });
+          return;
+        }
         toastId = showToast(
           requestAuthority?.isCurrent()
             ? message
@@ -5735,9 +5733,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         );
       },
       onLateResult: (firstChat, note, summary, resultChat, result) => {
-        if (!requestAuthority?.isCurrent()) return;
-        if (another && result.started && resultChat === firstChat)
-          settleText?.('in-chat');
+        if (!requestAuthority?.isCurrent() || (another && starts.length === 1))
+          return;
         const openResult = openChatAction(resultChat);
         const action = { label: openResult.label, handler: openResult.onClick };
         const notices =
@@ -6074,9 +6071,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 )}
               >
                 {/* The resize handle (bottom drag/snap, or the side-panel width
-              grip) is `DockShell`'s job now for a docked placement —
-              rendered once outside every occupant (station#4460). A
-              full-screen placement never had one. */}
+            grip) is `DockShell`'s job now for a docked placement —
+            rendered once outside every occupant (station#4460). A
+            full-screen placement never had one. */}
                 {sessionInventoryControls ? (
                   <LazyBoundary
                     load={loadChatDockSessionInventoryHost}
@@ -6402,7 +6399,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             onClose={() => setImportedSessionId(null)}
                           />
                           {/* The imported conversation's Continue sits beside
-                          its origin, here in the title bar. */}
+                        its origin, here in the title bar. */}
                           <span
                             className="chat-dock__header-action"
                             ref={setImportedActionSlot}
@@ -6536,9 +6533,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 {(workspaceShown || showNewChatModal || isMobile) && (
                   <>
                     {/* The old second chrome bar (`ChatDockTabBar`) is retired on
-                  desktop too (#3309) — mobile absorbed its rows into one bar
-                  first (#1066), and the header above now carries its
-                  controls. #1064's no-third-bar decision stands. */}
+                desktop too (#3309) — mobile absorbed its rows into one bar
+                first (#1066), and the header above now carries its
+                controls. #1064's no-third-bar decision stands. */}
                     {/* Keep drafts and the phone inbox mounted across dock collapse. */}
                     <div
                       className="chat-dock__workspace"
@@ -6598,13 +6595,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         />
                       )}
                       {/* The right-mode dock is a ~400px column; the inbox panel's
-                    240px floor would crush the conversation surface, so the
-                    panel (and its toggle) only exist in bottom mode.
-                    station#1797: the panel itself mounts only while
-                    expanded — collapsed means collapsed, with no rail
-                    duplicating the header's own expand/collapse toggle
-                    (the "Show chats/Hide chats" row of the header's More
-                    menu since #1536 F, the single control for this now). */}
+                  240px floor would crush the conversation surface, so the
+                  panel (and its toggle) only exist in bottom mode.
+                  station#1797: the panel itself mounts only while
+                  expanded — collapsed means collapsed, with no rail
+                  duplicating the header's own expand/collapse toggle
+                  (the "Show chats/Hide chats" row of the header's More
+                  menu since #1536 F, the single control for this now). */}
                       {workspaceShown &&
                         !chatWorkspace &&
                         desktopInboxAvailable &&
@@ -6944,8 +6941,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               </ConversationHeaderActionSlot.Provider>
                             ) : null}
                             {/* A deep link (a notification tap) is opening another
-                      conversation: say so instead of showing the previous one
-                      until it opens. */}
+                    conversation: say so instead of showing the previous one
+                    until it opens. */}
                             {workspaceShown &&
                             coveringStaleChat &&
                             !showNewChatModal &&
@@ -6978,8 +6975,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ) : null
                             ) : null}
                             {/* The chat the draft opened over stays mounted under it,
-                      hidden and inert, so its form answers, reply text and
-                      scroll survive a draft that is dismissed. */}
+                    hidden and inert, so its form answers, reply text and
+                    scroll survive a draft that is dismissed. */}
                             {showChatContent ? (
                               <div
                                 className="chat-dock__covered-chat"
@@ -7577,13 +7574,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       </ChildChatNavigation>
     </TranscriptPrefetchTargetProvider>
   );
-  if (!chatWorkspace) return pane;
+  const comparisonPane = (
+    <ModelComparisonPreview.Provider value={severalModelsEnabled}>
+      {pane}
+    </ModelComparisonPreview.Provider>
+  );
+  if (!chatWorkspace) return comparisonPane;
   return (
     <SharedChatUsage
       source={usageSource}
       readTarget={conversationConnection ?? null}
     >
-      {pane}
+      {comparisonPane}
     </SharedChatUsage>
   );
 }

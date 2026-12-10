@@ -1,3 +1,4 @@
+import { createContext } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { ChatUIState } from '../../contexts/active-chats-state';
 import type { SkillExperienceDraft } from '../../lib/skill-experience-draft';
@@ -13,6 +14,8 @@ import {
 } from '../../utils/modelCapabilities';
 
 export const MAX_START_MODELS = 4;
+
+export const ModelComparisonPreview = createContext(false);
 
 export function startModelEfforts(model: SelectableModel): readonly string[] {
   return model.capabilities?.supportsEffort
@@ -129,9 +132,10 @@ export type FirstStartOutcome =
 export type StartAnother = {
   isCurrent: () => boolean;
   onResult: (
-    outcome: FirstStartOutcome,
+    outcome: FirstStartOutcome | 'reserved',
     feedback?: {
       text: string;
+      chatTitle?: string;
       fullAccess?: FullAccessRefusalNotice;
       action?: { label: string; onClick: () => void };
     },

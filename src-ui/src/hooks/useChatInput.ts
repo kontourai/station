@@ -625,12 +625,16 @@ export function useChatInput({
         /** What became of this send at the server: see `useSendMessage`. */
         onAdmission?: (
           status: 'accepted' | 'not-invoked' | 'indeterminate',
+          error?: unknown,
         ) => void;
         onAccepted?: NonNullable<
           Parameters<typeof sendMessageAction>[7]
         >['onAccepted'];
         onStationRefusal?: (error: unknown) => void;
-        onForegroundRequest?: () => void;
+        onForegroundRequest?: NonNullable<
+          Parameters<typeof sendMessageAction>[7]
+        >['onForegroundRequest'];
+        onPreparationRefusal?: (reason: string) => void;
         onPrepared?: (message: string, connection?: StationConnection) => void;
         startSignal?: AbortSignal;
       },
@@ -641,7 +645,9 @@ export function useChatInput({
       if (options?.startSignal?.aborted) return;
       if (!prepared) return;
       if ('refused' in prepared) {
-        showToast(prepared.refused, 'error');
+        if (options?.onPreparationRefusal)
+          options.onPreparationRefusal(prepared.refused);
+        else showToast(prepared.refused, 'error');
         return;
       }
       const { text, draft: canonicalDraft, quotes: submittedQuotes } = prepared;

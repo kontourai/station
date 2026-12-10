@@ -128,9 +128,21 @@ export interface StartComposerVoice {
 // HEIF some pickers do not class as image/*, and the document types.
 const START_FILE_ACCEPT = 'image/*,.heic,.heif,.pdf,.txt,.csv,.md,.json';
 
-function StartAttachButton({ onAdd }: { onAdd: (files: File[]) => void }) {
+function StartAttachButton({
+  onAdd,
+  disabled,
+  disabledReason,
+}: {
+  onAdd: (files: File[]) => void;
+  disabled?: boolean;
+  disabledReason?: string;
+}) {
   const { fileInputRef, attachButtonRef, handleFileSelect, openFilePicker } =
-    useFileAttachment({ onFilesSelected: onAdd });
+    useFileAttachment({
+      onFilesSelected: (files) => {
+        if (!disabled) onAdd(files);
+      },
+    });
   return (
     <>
       <input
@@ -139,6 +151,7 @@ function StartAttachButton({ onAdd }: { onAdd: (files: File[]) => void }) {
         multiple
         accept={START_FILE_ACCEPT}
         onChange={handleFileSelect}
+        disabled={disabled}
         hidden
       />
       <button
@@ -147,6 +160,8 @@ function StartAttachButton({ onAdd }: { onAdd: (files: File[]) => void }) {
         className="start-composer__tool"
         aria-label="Attach files"
         title="Attach files"
+        disabled={disabled}
+        aria-describedby={disabled ? disabledReason : undefined}
         onClick={openFilePicker}
       >
         <svg
@@ -491,6 +506,7 @@ export function StartComposer({
   const draft = layout === 'draft';
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
+  const pendingReasonId = useId();
   const projectControl = (
     <>
       {project.status === 'ready' && (
@@ -500,7 +516,7 @@ export function StartComposer({
           aria-haspopup={projectFixed ? undefined : 'dialog'}
           aria-label={`Project: ${project.label}`}
           title={project.folder}
-          disabled={projectFixed}
+          disabled={projectFixed || promptReadOnly}
           onClick={(event) => onOpenProject(event.currentTarget)}
         >
           {!project.isGlobal && (
@@ -588,6 +604,7 @@ export function StartComposer({
               <Button
                 variant="link"
                 className="start-composer__without-project"
+                disabled={promptReadOnly}
                 onClick={onClearProject}
               >
                 or start without a project
@@ -613,6 +630,8 @@ export function StartComposer({
                 key={item.id}
                 type="button"
                 className="start-composer__context-chip"
+                disabled={promptReadOnly}
+                aria-describedby={promptReadOnly ? pendingReasonId : undefined}
                 aria-pressed={item.selected}
                 aria-label={`${item.label}: ${item.detail}`}
                 title={item.detail}
@@ -628,6 +647,13 @@ export function StartComposer({
             ))}
           </fieldset>
         )}
+        {promptReadOnly !== undefined && (
+          <span id={pendingReasonId} className="sr-only" role="status">
+            {promptReadOnly
+              ? 'Starting this chat. Wait before editing the draft.'
+              : null}
+          </span>
+        )}
         <textarea
           ref={fieldRef}
           data-native-image-paste={
@@ -641,7 +667,10 @@ export function StartComposer({
           rows={compact ? 1 : 3}
           value={prompt}
           readOnly={promptReadOnly}
-          onChange={(event) => onPromptChange(event.target.value)}
+          aria-describedby={promptReadOnly ? pendingReasonId : undefined}
+          onChange={(event) => {
+            if (!promptReadOnly) onPromptChange(event.target.value);
+          }}
           onKeyDown={(event) => {
             if (!isComposerSubmitKey(event, returnSends)) return;
             event.preventDefault();
@@ -652,6 +681,7 @@ export function StartComposer({
             const pasted = filesFromDataTransfer(event.clipboardData);
             if (pasted.length === 0) return;
             event.preventDefault();
+            if (promptReadOnly) return;
             setFileError(null);
             files.onAdd(pasted);
           }}
@@ -674,6 +704,7 @@ export function StartComposer({
                   type="button"
                   className="start-composer__chip-remove"
                   aria-label={`Remove ${file.name}`}
+                  disabled={promptReadOnly}
                   onClick={() => files.onRemove(index)}
                 >
                   <CloseGlyph />
@@ -704,7 +735,13 @@ export function StartComposer({
         <div className="start-composer__bar">
           <div className="start-composer__actions">
             <span className="start-composer__tools">
-              {files && <StartAttachButton onAdd={files.onAdd} />}
+              {files && (
+                <StartAttachButton
+                  onAdd={files.onAdd}
+                  disabled={promptReadOnly}
+                  disabledReason={pendingReasonId}
+                />
+              )}
               {voice && (
                 <VoiceOrb
                   state={voice.state}
@@ -714,13 +751,15 @@ export function StartComposer({
                   onStop={voice.onStop}
                 />
               )}
-              {overflowActions && overflowActions.length > 0 && (
-                <ActionOverflowMenu
-                  label="More start options"
-                  actions={overflowActions}
-                  triggerClassName="action-overflow__trigger start-composer__more"
-                />
-              )}
+              {!promptReadOnly &&
+                overflowActions &&
+                overflowActions.length > 0 && (
+                  <ActionOverflowMenu
+                    label="More start options"
+                    actions={overflowActions}
+                    triggerClassName="action-overflow__trigger start-composer__more"
+                  />
+                )}
               {firstRun && projectControl}
             </span>
             {!startBlockedReason && (
@@ -728,6 +767,7 @@ export function StartComposer({
                 className="composer-choices start-composer__chips"
                 data-several-models={Boolean(modelChips) || undefined}
                 aria-label="Chat setup"
+                disabled={promptReadOnly}
               >
                 <ComposerRunControl
                   closeHandle={

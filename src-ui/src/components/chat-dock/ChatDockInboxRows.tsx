@@ -7,6 +7,7 @@ import {
   type CSSProperties,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -52,6 +53,7 @@ import {
 import {
   comparisonModelEffort,
   comparisonModelLabel,
+  ModelComparisonPreview,
 } from '../chat-start/startChatSelection';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { DiscardDraftButton } from '../drafts/DiscardDraftButton';
@@ -684,18 +686,34 @@ function useHasUnsentComposerDraft(item: HomeWorkItem): boolean {
 }
 
 function ComparedChatModel({ item }: { item: HomeWorkItem }) {
-  const key = item.chatSessionId;
+  const enabled = useContext(ModelComparisonPreview);
+  if (!enabled || !item.chatSessionId) return null;
+  return (
+    <ComparedChatLabelForChat
+      sessionId={item.chatSessionId}
+      model={item.modelLabel}
+    />
+  );
+}
+
+function ComparedChatLabelForChat({
+  sessionId,
+  model,
+}: {
+  sessionId: string;
+  model: string;
+}) {
   const comparison = useSyncExternalStore(
     activeChatsStore.subscribe,
     () => {
-      const chat = key ? activeChatsStore.getSnapshot()[key] : undefined;
+      const chat = activeChatsStore.getSnapshot()[sessionId];
       return comparisonModelEffort(chat);
     },
     () => undefined,
   );
   return (
     comparison !== undefined && (
-      <ComparedChatModelLabel model={item.modelLabel} effort={comparison} />
+      <ComparedChatModelLabel model={model} effort={comparison} />
     )
   );
 }

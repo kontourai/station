@@ -69,7 +69,10 @@ import {
 } from '../../lib/newChatIntent';
 import type { SkillExperienceDraft } from '../../lib/skill-experience-draft';
 import { TASK_SHAPING_INSTRUCTION } from '../../lib/task-shaping';
-import type { ApprovalMode } from '../../utils/approvalMode';
+import {
+  type ApprovalMode,
+  approvalModeChipLabel,
+} from '../../utils/approvalMode';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import {
   type EffectiveModelSource,
@@ -108,7 +111,10 @@ import {
   ExtraModelChip,
   SeveralModelRow,
 } from '../chat-start/SeveralModelStartControls';
-import { startApprovalControl } from '../chat-start/StartApprovalSummary';
+import {
+  startApprovalControl,
+  useStartApproval,
+} from '../chat-start/StartApprovalSummary';
 import {
   type StartAgentChip,
   StartComposer,
@@ -479,6 +485,8 @@ export function NewChatModal({
     string | undefined
   >();
   const [prompt, setPrompt] = useState(initialPrompt ?? '');
+  const promptCurrent = useRef(prompt);
+  promptCurrent.current = prompt;
   const [shaping, setShaping] = useState(taskShaping);
   const [startFiles, setStartFiles] = useState<File[]>(initialFiles ?? []);
   const sendingAnother = useRef(false);
@@ -495,7 +503,11 @@ export function NewChatModal({
   }, [prompt, draftHasFiles]);
   const [submitting, setSubmitting] = useState(false);
   const [unconfirmedPrompt, setUnconfirmedPrompt] = useState<string>();
-  const [fullAccessReset, setFullAccessReset] = useState(false);
+  const [startAnnouncement, setStartAnnouncement] = useState<{
+    sent: string;
+    permissions?: string;
+  }>();
+  const currentAnother = useRef<object>(null);
   const [startRecovery, setStartRecovery] =
     useState<Parameters<StartAnother['onResult']>[1]>();
   const submitInFlight = useRef(false);
@@ -947,6 +959,17 @@ export function NewChatModal({
       stationIdForEnvironment(environmentId),
     );
 
+  const approvalSources = {
+    acpConnections,
+    projectDefault: selectionModel.projectChatDefaults?.approvalMode.resolved,
+    projectDefaultUnavailable: selectionModel.projectChatDefaultsUnavailable,
+    pick: approvalPick,
+  };
+  const inheritedApproval = useStartApproval({
+    ...approvalSources,
+    pick: undefined,
+  });
+
   const handleSelect = (
     agent: AgentData,
     options: {
@@ -1221,7 +1244,7 @@ export function NewChatModal({
         if (composer) {
           submitInFlight.current = true;
           sendingAnother.current = options.another === true;
-          setFullAccessReset(false);
+          setStartAnnouncement(undefined);
           setStartRecovery(undefined);
           setSubmitting(true);
         }
@@ -1316,28 +1339,52 @@ export function NewChatModal({
             ]
           : undefined;
         let admitted = !options.another;
+        const request = {};
+        currentAnother.current = options.another ? request : null;
         void Promise.resolve(
           options.another && onStartAnother && starts
             ? onStartAnother(starts, prompt, {
-                isCurrent: () => requestActive.current,
+                isCurrent: () =>
+                  requestActive.current && currentAnother.current === request,
                 onResult: (outcome, feedback) => {
                   admitted = outcome === 'accepted';
                   submitInFlight.current = false;
                   sendingAnother.current = false;
                   setSubmitting(false);
                   if (admitted) {
+                    const sameDraft = promptCurrent.current === prompt;
+                    const inherited = inheritedApproval(
+                      choice?.executionAgentId ?? agent.slug,
+                    ).startMode;
+                    const resetApproval =
+                      sameDraft &&
+                      (approvalPick === 'never' ||
+                        (approvalPick === 'auto' &&
+                          inherited !== 'auto' &&
+                          inherited !== 'never'));
+                    setUnconfirmedPrompt(undefined);
+                    setStartRecovery(undefined);
+                    setStartAnnouncement({
+                      sent: feedback?.chatTitle
+                        ? `Sent. ${feedback.chatTitle}`
+                        : 'Sent.',
+                      permissions:
+                        resetApproval && approvalPick
+                          ? `${approvalModeChipLabel(approvalPick)} was not kept for the next chat.`
+                          : undefined,
+                    });
+                    if (!sameDraft) return;
                     setPrompt('');
                     setStartFiles([]);
                     setSelectedDraftContextIds([]);
                     setSelectFeedback(null);
-                    if (approvalPick === 'never') {
+                    if (resetApproval)
                       setApprovalPick(
-                        startSelection?.approvalMode === 'never'
-                          ? undefined
-                          : startSelection?.approvalMode,
+                        startSelection?.approvalMode === 'ask' ||
+                          startSelection?.approvalMode === 'connection-default'
+                          ? startSelection.approvalMode
+                          : undefined,
                       );
-                      setFullAccessReset(true);
-                    }
                     if (!isMobile)
                       requestAnimationFrame(() => {
                         if (
@@ -1354,6 +1401,7 @@ export function NewChatModal({
                     setSelectFeedback(null);
                     return;
                   }
+                  setUnconfirmedPrompt(undefined);
                   if (feedback?.fullAccess) setApprovalPick(undefined);
                   setSelectFeedback(
                     feedback?.fullAccess
@@ -1777,12 +1825,6 @@ export function NewChatModal({
   const accents = projectAccentBySlug;
   const draftModel = draftAgent ? start.modelFor(draftAgent) : undefined;
   const draftModelLabel = draftModel && startModelLabel(draftModel);
-  const approvalSources = {
-    acpConnections,
-    projectDefault: selectionModel.projectChatDefaults?.approvalMode.resolved,
-    projectDefaultUnavailable: selectionModel.projectChatDefaultsUnavailable,
-    pick: approvalPick,
-  };
   const agentChip: StartAgentChip =
     runtimeLoading ||
     modelsLoading ||
@@ -2566,13 +2608,19 @@ export function NewChatModal({
             )}
             {/* setupError covers the project list too: a failed read is said,
               never shown as a guessed project chip. */}
-            {fullAccessReset && (
+            {onStartAnother && (
               <p
                 role="status"
-                aria-label="Full access was not kept for the next chat."
-                className="start-composer__note"
+                aria-label="Start result"
+                aria-atomic="true"
+                className={
+                  startAnnouncement?.permissions
+                    ? 'start-composer__note'
+                    : 'sr-only'
+                }
               >
-                Full access was not kept for the next chat.
+                <span className="sr-only">{startAnnouncement?.sent}</span>
+                {startAnnouncement?.permissions}
               </p>
             )}
             {startRecovery?.fullAccess && (
@@ -2813,7 +2861,9 @@ export function NewChatModal({
                 : undefined)
             }
             pending={submitting}
-            promptReadOnly={submitting && sendingAnother.current}
+            promptReadOnly={
+              onStartAnother ? submitting && sendingAnother.current : undefined
+            }
             startAction={
               startAnotherOffered && !isMobile ? (
                 <Button
@@ -2833,8 +2883,10 @@ export function NewChatModal({
             }}
             files={{
               list: startFiles,
-              onAdd: (files) =>
-                setStartFiles((current) => [...current, ...files]),
+              onAdd: (files) => {
+                if (!sendingAnother.current)
+                  setStartFiles((current) => [...current, ...files]);
+              },
               onRemove: (index) =>
                 setStartFiles((current) =>
                   current.filter((_, position) => position !== index),

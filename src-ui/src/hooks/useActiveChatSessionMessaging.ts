@@ -437,12 +437,12 @@ export function useSendMessage(
         /** The person's original text when this caller already prepared the send. */
         restoreDraft?: string;
         /** Form ownership observes admission without inferring delivery from the legacy return value. */
-        onAdmission?: (status: SendAdmission) => void;
+        onAdmission?: (status: SendAdmission, error?: unknown) => void;
         onAccepted?: (receipt: ForegroundMessageReceipt) => void;
         /** A foreground request was explicitly refused by Station. */
         onStationRefusal?: (error: unknown) => void;
         onAuthError?: () => void;
-        onForegroundRequest?: () => void;
+        onForegroundRequest?: (clientTurnId: string) => void;
         /**
          * Called once this send's text is durable in the outbox, before its
          * request is made: the composer's saved draft may be let go then.
@@ -1406,7 +1406,7 @@ export function useSendMessage(
           automaticBackground: Boolean(options?.dispatch),
           onRequest: () => {
             requestMade = true;
-            options?.onForegroundRequest?.();
+            options?.onForegroundRequest?.(resolvedTurnId);
           },
           signal: abortController.signal,
           skillExperience: sourceStart,
@@ -2356,12 +2356,12 @@ export function useSendMessage(
           options?.onStationRefusal &&
           stationAnswered(err) &&
           err.status !== undefined &&
-          err.status >= 400 &&
-          err.status < 500
+          err.status >= 400
         )
           options.onStationRefusal(err);
         options?.onAdmission?.(
           isProvablyNotSent(err) ? 'not-invoked' : 'indeterminate',
+          err,
         );
         return false;
       }

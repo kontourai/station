@@ -366,7 +366,7 @@ interface ChatInputAreaProps {
    * The host already sends this draft once its uploads finish (a new chat's
    * first message), so Send waits with it instead of sending a second time.
    */
-  sendQueuedForUploads?: boolean;
+  sendQueuedForUploads?: boolean | 'start';
   /**
    * The latest send-failure notice, one line. Shown in the composer only when
    * a dock too short for the transcript steps it aside (the notice lives there).
@@ -948,7 +948,7 @@ export function ChatInputArea({
   // then says why, with Retry or Remove.
   const uploadsInFlight = hasUploadsInFlight(attachmentStages);
   const [sendAfterUploads, setSendAfterUploads] = useState(false);
-  const waitingForUploads = sendQueuedForUploads || sendAfterUploads;
+  const waitingForUploads = Boolean(sendQueuedForUploads || sendAfterUploads);
   const refusalReasons = [
     ...new Set(refusedAttachments?.map(({ reason }) => reason)),
   ];
@@ -1809,7 +1809,9 @@ export function ChatInputArea({
               className="chat-input__attachment-notice chat-input__upload-wait"
               role="status"
             >
-              Sends when uploads finish
+              {sendQueuedForUploads === 'start'
+                ? 'Starting…'
+                : 'Sends when uploads finish'}
               {sendAfterUploads && (
                 <span className="chat-input__blocked-actions">
                   <button

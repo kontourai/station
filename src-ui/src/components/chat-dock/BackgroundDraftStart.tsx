@@ -1,18 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useChatInput } from '../../hooks/useChatInput';
 import { hasUploadsInFlight } from '../../hooks/useComposerAttachments';
 import { useChatDockViewModel } from './useChatDockViewModel';
 
-export type BackgroundDraftStartRequest = {
+type HeldStart = {
   sessionId: string;
   prompt?: string;
   files?: File[];
+};
+
+export type BackgroundDraftStartRequest = HeldStart & {
   isCurrent: () => boolean;
-  abandon: (reason?: string) => void;
+  abandon: (reason?: string, changed?: true) => void;
   run: (send: ReturnType<typeof useChatInput>['handleSend']) => void;
 };
 
-export function stagedStartFiles(
+function stagedStartFiles(
   input: Pick<
     ReturnType<typeof useChatInput>,
     'attachmentStages' | 'attachmentError' | 'sendBlockedReason'
@@ -105,6 +109,126 @@ export function useDockChatInput({
   });
 }
 
+export function useHeldStart<Start extends HeldStart>(
+  start: Start | null,
+  session: ChatView['activeSessionForHook'],
+  connection: ChatView['conversationConnection'],
+  input: ReturnType<typeof useChatInput>,
+  {
+    isCurrent,
+    abandon,
+    run,
+  }: {
+    isCurrent: (start: Start) => boolean;
+    abandon: (start: Start, reason?: string, changed?: true) => void;
+    run: (start: Start) => void;
+  },
+) {
+  const owner = useRef<{
+    start: Start;
+    stage?: object;
+    claimed?: true;
+  }>(null);
+  const [readStage, setReadStage] = useState<object>();
+
+  useEffect(() => {
+    if (!start) {
+      owner.current = null;
+      return;
+    }
+    if (owner.current?.start !== start) owner.current = { start };
+    const claim = owner.current;
+    if (claim.claimed) return;
+    const stop = (reason?: string, changed?: true) => {
+      claim.claimed = true;
+      abandon(start, reason, changed);
+    };
+    if (!isCurrent(start)) {
+      stop('The start changed before the message was sent.');
+      return;
+    }
+    if (session?.id !== start.sessionId) return;
+    if (
+      connection?.isCurrent() === false ||
+      (!connection &&
+        session.stationBinding &&
+        session.stationBinding.affinity.kind !== 'host')
+    )
+      return;
+    if (start.files?.length) {
+      if (!claim.stage) {
+        const stage = {};
+        claim.stage = stage;
+        void input.selectAttachmentFiles(start.files).then(
+          () => {
+            if (owner.current === claim && !claim.claimed) setReadStage(stage);
+          },
+          () => {
+            if (owner.current === claim && !claim.claimed)
+              stop('The files could not be attached.');
+          },
+        );
+      }
+      if (claim.stage !== readStage) return;
+      const files = stagedStartFiles(input);
+      if (files === 'waiting') return;
+      if (files === 'refused') {
+        stop(
+          input.attachmentError ??
+            input.sendBlockedReason ??
+            'A file did not finish uploading.',
+        );
+        return;
+      }
+    }
+    if (start.prompt !== undefined && input.sendBlockedReason) return;
+    if (start.prompt !== undefined && input.input !== start.prompt) {
+      stop('The chat draft changed before the start.', true);
+      return;
+    }
+    claim.claimed = true;
+    run(start);
+  }, [abandon, connection, input, isCurrent, run, session, readStage, start]);
+}
+
+export function watchStartDelivery(
+  sessionId: string,
+  turnId: string,
+  lifetime: AbortSignal,
+  isCurrent: () => boolean,
+  settled: (outcome: 'accepted' | 'not-sent') => void,
+) {
+  let watching = true;
+  const stop = () => {
+    watching = false;
+    unsubscribe();
+    lifetime.removeEventListener('abort', stop);
+  };
+  const check = () => {
+    if (!watching) return;
+    const chat = activeChatsStore.getSnapshot()[sessionId];
+    if (!chat || !isCurrent()) return stop();
+    const outcome =
+      chat.deliveryChecks?.[turnId] === 'started'
+        ? 'accepted'
+        : chat.outboundQueuedTurns?.some(
+              (row) =>
+                row.clientTurnId === turnId &&
+                row.status === 'failed' &&
+                row.deliveryCheck?.outcome === 'not-received',
+            )
+          ? 'not-sent'
+          : undefined;
+    if (!outcome) return;
+    stop();
+    settled(outcome);
+  };
+  const unsubscribe = activeChatsStore.subscribe(check);
+  lifetime.addEventListener('abort', stop, { once: true });
+  queueMicrotask(check);
+  return stop;
+}
+
 /** A start owns a composer sender without taking over the dock reader. */
 export function BackgroundDraftStart({
   request,
@@ -131,44 +255,11 @@ export function BackgroundDraftStart({
     isChatVisible: false,
     showSendFailureToast: false,
   });
-  const started = useRef(false);
-  const staging = useRef(false);
-  const [filesRead, setFilesRead] = useState(false);
-
-  useEffect(() => {
-    if (started.current) return;
-    if (!request.isCurrent()) {
-      started.current = true;
-      request.abandon();
-      return;
-    }
-    if (!session || (connection && !connection.isCurrent())) return;
-    if (request.files?.length) {
-      if (!staging.current) {
-        staging.current = true;
-        void input
-          .selectAttachmentFiles(request.files)
-          .finally(() => setFilesRead(true));
-      }
-      if (!filesRead) return;
-      const files = stagedStartFiles(input);
-      if (files === 'waiting') return;
-      if (files === 'refused') {
-        started.current = true;
-        request.abandon(
-          input.attachmentError ?? input.sendBlockedReason ?? undefined,
-        );
-        return;
-      }
-    }
-    if (input.sendBlockedReason) return;
-    started.current = true;
-    if (input.input !== request.prompt) {
-      request.abandon();
-      return;
-    }
-    request.run(input.handleSend);
-  }, [connection, filesRead, input, request, session]);
+  useHeldStart(request, session, connection, input, {
+    isCurrent: request.isCurrent,
+    abandon: (_start, reason, changed) => request.abandon(reason, changed),
+    run: () => request.run(input.handleSend),
+  });
 
   return null;
 }
