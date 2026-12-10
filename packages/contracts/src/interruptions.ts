@@ -1,4 +1,4 @@
-import { isObjectRecord } from './record-guard.js';
+import { isRecord } from './record-guard.js';
 
 export const INTERRUPTION_KINDS = [
   'approval',
@@ -97,7 +97,7 @@ export function validInterruptionChoice(
 export function isInterruptionChoices(
   value: unknown,
 ): value is InterruptionChoices {
-  if (!isObjectRecord(value)) return false;
+  if (!isRecord(value)) return false;
   const entries = Object.entries(value);
   return (
     entries.length <= MAX_INTERRUPTION_CHOICES &&

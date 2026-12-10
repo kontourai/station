@@ -34,6 +34,6 @@ export function useNotificationPreference(
     writeState: confirmation.state,
     check: confirmation.check,
     write,
-    reset: () => write(defaultValue),
+    reset: () => write(defaultValue ?? null),
   };
 }
