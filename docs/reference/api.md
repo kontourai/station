@@ -134,8 +134,8 @@ and optional `unrecordedLimited`.
 
 - `kept` contains `conversationId`, `title`, `branch`, `path`,
   `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
-  `canDiscard`. If cleanup kept the worktree for Git-stored submodule
-  repositories, it also contains `cleanupPreservedReason: 'submodules'`.
+  `canDiscard`. `cleanupPreservedReason` can be `submodules`, `unsafe-config`,
+  or `status-unavailable` when cleanup preserved the worktree.
   `canDiscard` reflects the caller's Session mutation authority
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
@@ -194,10 +194,11 @@ or `null`. It also contains `worktree` with `path`, `branch`, `baseRef`, and
 `createdAt`, or `null` if the conversation has no worktree of its own.
 
 A person can request `?inspect=1` while the worktree is open to a decision.
-This adds `data.inspection` (`WorktreeDiscardInspection`) with the current
-worktree state. `left-behind` means the folder is on disk without its Git record. `different-checkout` means Git still lists the folder
-on another branch or with no branch checked out. The other states are
-`missing`, `unreadable` with a detail, and `present`.
+This adds `data.inspection` (`WorktreeDiscardInspection`). The state
+`folder-not-worktree` means something other than the chat's worktree is there.
+It gives the branch head (or `null`), the kind of path, and whether an unfinished
+discard likely left it there. Older hosts can return `left-behind` or
+`different-checkout`. Other states are `missing`, `unreadable`, and `present`.
 
 A `present` inspection has `head`, `uncommittedChanges`, and `ignoredFiles`.
 It also has `commitsNotOnBase`, `baseBranch`, `turnRunning`, and
@@ -215,7 +216,8 @@ carries that text separately, shortened to 200 characters where needed.
 A present folder whose branch is gone has `state: 'missing'` and a
 `blockedDetail`, with no `folderMissing` flag.
 `nothingLeftToDiscard: true` means the folder, its Git record, and the
-branch are absent and there is no pending discard to finish.
+branch are absent and there is no pending discard to finish. When
+`canClearRecord: true` is also present, the host supports `expectedAbsent`.
 
 A conversation's worktree belongs to its first Session, whose id is the
 conversation's. Any Session of the conversation names it in the path: a later
@@ -225,42 +227,66 @@ the caller needs authority over both.
 `POST` to the same path settles it once. It requires an authenticated person
 with Session mutation authority and the orchestration operate scope; agent
 callers are refused. The strict body is one of
-`{requestKey, outcome:'discarded', acceptUncommittedLoss?, expectedHead?}`,
+`{requestKey, outcome:'discarded', acceptUncommittedLoss?, expectedHead?, leaveFolder?, expectedAbsent?}`,
 `{requestKey, outcome:'kept'}` or
 `{requestKey, outcome:'released', pullRequest:{provider, host, repository:{owner, name}, ref}}`.
 `requestKey` is 1–128 characters of `A-Z a-z 0-9 . _ : -`. A body that names
 an `actor` is refused with 400: the actor is the request's principal.
-`expectedHead` is the commit id the person was shown; a branch whose head is
-another commit is refused with `branch-moved` and nothing is removed. The
+`expectedHead` is the commit the person was shown. If its branch has moved,
+Station returns `branch-moved` and leaves the checkout and branch intact. The
 Session must have started in a worktree of its own, and no turn may be running
 in it. A discard removes files the repository ignores without
 `acceptUncommittedLoss`; the record counts the ignored paths `git status`
 listed (`ignoredEntries`). When the folder is already gone at inspection,
 the record carries `folderAlreadyMissing: true`; its last uncommitted state
-and ignored files could not be read. If Git still lists the worktree,
-Station clears that entry with `git worktree remove`. A worktree with
-submodule data is refused even when the folder is missing or
-`acceptUncommittedLoss` is true. A discard is refused while the branch has moved on
-or another checkout has it; only when it completes an earlier discard whose
-worktree is already gone does it keep the branch in those cases, and the
-record says so (`branchKept`). A `kept` base must name a local or
-remote-tracking branch: a branch name is read as that branch even when a tag
-shares it, any spelling of `HEAD` is the branch it has checked out, and a
-detached checkout, a tag or a commit id is refused. The cleanup record's
+and ignored files could not be read. If Git still lists that path on the
+chat's branch, Station removes the entry with `git worktree remove`. If the path
+comes back during the check, Station refuses with `worktree-path-returned`.
+A worktree with submodule data is refused even when the folder is missing or
+`acceptUncommittedLoss` is true. A fresh discard refuses a branch that moved
+or is checked out elsewhere. A retry can finish when the worktree is already
+gone. It records why Station kept the branch in `branchKept`. When a checkout
+starts during ref deletion,
+Station restores the ref at the recorded head if it is still absent. A branch
+used for a rebase or bisect blocks a fresh discard before the pending record.
+This includes branches scheduled for update by a rebase. An offline checkout
+still protects its branch. If a different process recreates the ref before
+Station can restore it, Station keeps that ref and does not overwrite it.
+
+Send `leaveFolder: true` with `expectedHead` from a `folder-not-worktree`
+inspection. Omit `expectedHead` if that inspection has `head: null`.
+`checkout` identifies the chat's checkout on another branch or in detached HEAD.
+`pathListed` says whether Git still lists a worktree at the path.
+Station leaves the path and its Git record. A chat's original live worktree
+is refused with `folder-is-worktree`. The settlement records `leftFolder`,
+`leftFolderBy`, and `registrationLeft` when applicable.
+
+Send `expectedAbsent: true` without a head or a folder or loss choice to
+settle an empty record. Station rechecks the absence of the folder, Git's
+record, and the branch without changing Git. A pending discard or an item
+that reappeared is refused with `discard-not-empty`.
+
+A `kept` base must name a local or remote-tracking branch. Station reads a
+branch name as that branch even when a tag shares its name. `HEAD` names the
+currently checked-out branch. A detached checkout, tag, or commit id is
+refused. The cleanup record's
 `afterCleanup` reports what was observed gone afterwards, not who removed it.
 
 A new record answers 201 with `data:{status:'recorded', settlement}`; a replay
 of the same request key and request, a discard that completed an earlier
 half-done one, or a discard requested after another person already recorded
-it, answers 200 with `status:'existing'`. Session authority is
+it, answers 200 with `status:'existing'`. For a different request key, its
+`expectedHead` must be absent or match the recorded head. Session authority is
 checked again after Station's Git and forge reads, immediately before anything
 is recorded or removed. A refusal answers 409 (404 for a Session without its
 own worktree, or `authority-changed`) with a `code` such as
 `already-settled`, `request-key-mismatch`, `settlement-pending`,
 `session-running`, `uncommitted-changes`, `worktree-has-submodules`,
 `branch-checked-out-elsewhere`,
-`branch-moved`, `branch-unreadable`, `removal-failed`, `folder-left-behind`,
-`worktree-path-not-a-directory`, `worktree-replaced`, `worktree-other-branch`,
+`branch-moved`, `branch-unreadable`, `rebase-in-progress`, `bisect-in-progress`,
+`worktree-status-unavailable`, `removal-failed`, `folder-left-behind`,
+`worktree-path-not-a-directory`, `worktree-replaced`, `folder-is-worktree`,
+`discard-not-empty`, `worktree-path-returned`, `worktree-other-branch`,
 `worktree-detached`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
@@ -271,10 +297,11 @@ display in the dialog. With `removal-failed`,
 Git refused, could not finish, or was interrupted by a signal. The reply
 describes what happened and the discard stays pending. Git can drop its
 record while files remain, or delete the folder while its record remains.
-If the folder is still on disk and Git no longer lists it, the next
-inspection reports `left-behind` and the discard answers `folder-left-behind`.
-The inspection reports a missing folder as `missing`, and a discard can
-finish it. Unhandled failures return 500.
+If a partial removal left files, the next inspection reports
+`folder-not-worktree` with `leftByDiscard: true`. A plain discard can answer
+`folder-left-behind`; the `leaveFolder` choice can finish it.
+A missing folder is `missing`. A discard can finish it when the remaining
+Git state permits removal. Unhandled failures return 500.
 Outcomes, evidence and crash behavior are described in
 [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement).
 The SDK's `worktree-settlement` client reads this route and sends a discard;
@@ -1142,17 +1169,21 @@ refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Se
 Sessions in worktrees and the Task has one, the response adds
 `taskWorktree: {path, branch, kept?}`, and `workspaceBinding.worktreePath`
 and `branch` name that worktree; `workspaceBinding.workingDirectory` stays the
-Project checkout. `kept: {reason, at, detail?}` says why a finished Task's
-worktree was not removed (`policy`, `uncommitted`, `unpushed`,
-`session-running` or `failed`). See [Task dispatch](../design/task-dispatcher.md#workspace-isolation)
-(#4507).
+Project checkout. `kept: {reason, at, detail?}` explains why Station kept the
+worktree or its branch after the Task finished. Reasons include `policy`,
+`uncommitted`, `unpushed`, `session-running`, `unsafe-config`, and `failed`.
+`checked-out-elsewhere` means another checkout still needs the branch.
+`branch-recreated` means the branch was recreated during cleanup and kept.
+See [Task dispatch](../design/task-dispatcher.md#workspace-isolation) (#4507).
 
-`POST /api/tasks/:taskId/dispatch` returns 400 for a Task worktree refusal.
-A previous worktree blocked by `task-worktree-locked`,
-`task-worktree-has-submodules`, or `task-worktree-create-unfinished` has a
-separate `details.worktreePath` field. The board-intent route returns 409
-with the same code and details for these refusals. Station can also report
-`task-worktree-project-dirty`, `task-worktree-path-occupied`,
+The Task dispatch and board-intent routes return 409 for a Task worktree
+refusal. `task-worktree-locked`, `task-worktree-has-submodules`,
+`task-worktree-parent-unavailable` and
+`task-worktree-create-unfinished` carry `details.worktreePath`.
+`task-worktree-parent-unavailable` also carries `details.worktreeParentPath`.
+`task-worktree-project-dirty` carries up to three filenames in
+`details.changedPaths` and a `details.remainingChangedPathCount`.
+Station can also report `task-worktree-path-occupied`,
 `task-worktree-branch-in-use`, `task-worktree-base-unavailable`, or
 `task-worktree-repository-config` when preparing the checkout.
 
@@ -8766,7 +8797,12 @@ promise to dispatch arbitrary reviewer engines.
 `receipt`, optional Flow-evidence attachment disposition, and cleanup result.
 Reviewer findings remain evidence input; the receipt is not approval, pass,
 exception, or gate completion. A cleanup result can retain the workspace when
-shutdown was not confirmed.
+shutdown was not confirmed. If Git refuses cleanup, the result names the path
+and gives Git's reason. Running reviews and retained worktrees both count
+toward the workspace limit. At capacity, Station retries recorded closed
+worktrees with plain Git removal. The refusal names the worktrees and why they
+still count. Workspaces with changes, submodules, locks or unconfirmed reviewer
+shutdown remain protected.
 
 The [SDK helper](../../packages/sdk/src/client/reviews.ts) defaults each HTTP
 request to 30 seconds. An explicit `409 review_request_conflict` is returned

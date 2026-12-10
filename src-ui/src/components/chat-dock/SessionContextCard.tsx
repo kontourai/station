@@ -365,7 +365,19 @@ export function SessionContextRows({
           icon={<FolderGlyph className="session-context-card__glyph" />}
         >
           <span className="session-context-card__primary">
-            Worktree discarded
+            {settlement.evidence.branchKept === 'checked-out-elsewhere'
+              ? 'Discarded. Its branch was kept because another folder has it checked out.'
+              : settlement.evidence.branchKept === 'rebase-in-progress'
+                ? 'Discarded. Its branch was kept for a rebase in progress.'
+                : settlement.evidence.branchKept === 'bisect-in-progress'
+                  ? 'Discarded. Its branch was kept for a bisect in progress.'
+                  : settlement.evidence.branchKept === 'recreated'
+                    ? 'Discarded. Its branch was recreated and kept.'
+                    : settlement.evidence.branchKept === 'moved'
+                      ? 'Discarded. Its branch changed and was kept.'
+                      : settlement.evidence.leftFolder
+                        ? 'Discarded. The folder at its path was left as it was.'
+                        : 'Worktree discarded'}
           </span>
           {discardedAt && discardedAgo ? (
             <time
