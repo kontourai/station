@@ -1,0 +1,11 @@
+{
+  "revision": "9cdc8b90fd32b7984ce4749e22e345e4c2903937",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the settings guide edit (the engine-launch-settings paragraph no longer names internal route paths and says the permission applies to the controls, the CLI and the API). The efficiency guide cites other previews and none of the engine program or environment controls.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the settings guide edit. The engine-launch-settings row and section keep the required shape: ID, user-facing name, what turning it on does, and the cost; the wording change removes internal route paths and changes no rule this guide states.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/user/settings.md","note":"Edited and checked: the engine-launch-settings section now says Station refuses a program or environment change from a device that cannot run commands, whether it comes from the controls, the CLI or the API, with the preview on or off. This matches the route tests and removes the internal route paths the public hygiene check flags.","inputs":["docs/user/settings.md"]}
+  ]
+}
