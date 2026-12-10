@@ -729,10 +729,16 @@ function main() {
       if (!Object.keys(counts[file]).length) delete counts[file];
     }
   }
+  const { added, reduced } = compareUiCopy(
+    counts,
+    readBaseline(BASELINE_PATH),
+    'UI CSS slop',
+  );
+  const growth = [...added, ...detail.added];
+  reportGrowth(growth, declarations);
   if (update) {
-    if (detail.added.length) {
-      reportGrowth(detail.added, declarations);
-      console.error('UI CSS detail baseline may only shrink.');
+    if (growth.length) {
+      console.error('The UI CSS baseline may only shrink.');
       process.exitCode = 1;
       return;
     }
@@ -759,13 +765,6 @@ function main() {
     );
     return;
   }
-  const { added, reduced } = compareUiCopy(
-    counts,
-    readBaseline(BASELINE_PATH),
-    'UI CSS slop',
-  );
-  const growth = [...added, ...detail.added];
-  reportGrowth(growth, declarations);
   const reductions = reduced.length + detail.reduced.length;
   if (reductions)
     console.log(

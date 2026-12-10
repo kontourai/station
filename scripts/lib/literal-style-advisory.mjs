@@ -240,10 +240,12 @@ export function reportLiteralStyles(root = process.cwd()) {
     const current = literalStyles(
       file,
       readFileSync(resolve(root, file), 'utf8'),
-    );
+    ).filter(({ property }) => property === 'font-size');
     if (current.length === 0) continue;
     const previous = oldPath
-      ? literalStyles(oldPath, git(['show', `${base}:${oldPath}`]))
+      ? literalStyles(oldPath, git(['show', `${base}:${oldPath}`])).filter(
+          ({ property }) => property === 'font-size',
+        )
       : [];
     for (const {
       line,
@@ -253,9 +255,7 @@ export function reportLiteralStyles(root = process.cwd()) {
       count,
     } of newLiteralStyles(current, previous, lines)) {
       const guidance =
-        property === 'font-size'
-          ? 'Check the shared text role or published --k-text-* size token in both density modes.'
-          : 'Check the owning component’s spacing recipe or published --k-space-* token.';
+        'Check the shared text role or published --k-text-* size token in both density modes.';
       if (candidateLines) {
         const noun = count === 1 ? 'declaration' : 'declarations';
         const singleLine = candidateLines.length === 1;

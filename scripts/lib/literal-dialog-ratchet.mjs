@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import ts from 'typescript-api';
-import { listTrackedFilesUnder } from './gate-scope.mjs';
+import { execFileSyncBounded } from './bounded-capture.mjs';
 
 const ownerModules = new Set([
   'src-ui/src/components/Dialog',
@@ -107,8 +107,14 @@ export function checkLiteralDialogs() {
   }
   let total = 0;
   let passed = true;
-  for (const file of listTrackedFilesUnder('.', ['.tsx'])) {
+  const paths = execFileSyncBounded(
+    'git',
+    ['ls-files', '-co', '--exclude-standard', '-z'],
+    { encoding: 'utf8' },
+  ).split('\0');
+  for (const file of new Set(paths)) {
     if (
+      !file.endsWith('.tsx') ||
       /(^|\/)(__tests__|tests|fixtures)\//.test(file) ||
       /\.(test|spec)\.tsx$/.test(file) ||
       ownerModules.has(file.slice(0, -4)) ||

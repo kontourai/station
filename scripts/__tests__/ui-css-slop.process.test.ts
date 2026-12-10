@@ -143,18 +143,25 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   expect(grown.stderr).not.toContain('generated.css');
   expect(grown.stderr).not.toContain('hex-color');
 
+  const beforeUpdate = readFileSync(baseline, 'utf8');
+  const refused = run('--update');
+  expect(refused.status, refused.stderr).toBe(1);
+  expect(refused.stderr).toContain('baseline may only shrink');
+  expect(readFileSync(baseline, 'utf8')).toBe(beforeUpdate);
+  expect(readFileSync(detailBaseline, 'utf8')).toBe(recordedDetails);
+
+  writeFileSync(sheet, '.card { color: #fff; z-index: 10; }');
+  writeFileSync(join(cwd, 'src-ui/src/views/Glass.css'), '.glass {}');
   const updated = run('--update');
   expect(updated.status, updated.stderr).toBe(0);
   expect(JSON.parse(readFileSync(baseline, 'utf8'))).toEqual({
     version: 1,
     files: {
       'src-ui/src/views/Card.css': {
-        gradient: 1,
         'hex-color': 1,
         'numeric-z-index': 1,
       },
       [detailFile]: { 'font-size-relative': 1 },
-      'src-ui/src/views/Glass.css': { 'backdrop-blur': 1 },
     },
   });
   expect(JSON.parse(readFileSync(detailBaseline, 'utf8'))).toEqual({

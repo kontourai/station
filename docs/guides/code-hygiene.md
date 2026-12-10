@@ -266,12 +266,13 @@ elements. A passing scan is not rendered-layout, accessibility or behavioral
 proof. Existing Fallow clone findings remain advisory candidates requiring
 source review; repeated small layout declarations are not automatically defects.
 
-The same command advises on new literal font sizes, padding and gaps in
+The same command advises on new literal font sizes in
 stylesheets and direct JSX style objects across the shell, SDK, Connect and
 pane packages. Follow the reported locations to inspect the owning row,
 control or layout recipe. This advisory has no baseline file. It compares
 the current branch and working tree with their merge base and reports a
-narrower scope when that base is unavailable.
+narrower scope when that base is unavailable. The CSS slop ratchet enforces
+the recorded spacing counts, and `--update` accepts reductions only.
 
 The baseline records inherited migration debt, not permission to add more.
 Reduce matching entries when consolidating an owner. New exceptions need owner

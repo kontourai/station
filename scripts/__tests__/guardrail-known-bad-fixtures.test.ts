@@ -250,6 +250,23 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
     expect(result.status).toBe(0);
   });
 
+  it('checks untracked literal dialogs and ignores files excluded by Git', () => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: cleanFiles(),
+    });
+    const markup = 'export const Dialog = () => <section role="dialog" />;\n';
+    const path = 'src-ui/src/views/UntrackedDialog.tsx';
+    writeFileSync(join(dir, '.gitignore'), 'IgnoredDialog.tsx\n');
+    writeFileSync(join(dir, 'src-ui/src/views/IgnoredDialog.tsx'), markup);
+    writeFileSync(join(dir, path), markup);
+    const result = runStatePrimitives(dir);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${path}:1: role="dialog"`);
+    expect(result.stderr).not.toContain('IgnoredDialog.tsx');
+  });
+
   it.each([
     ['dialog', '<section role="dialog" aria-label="Custom settings" />'],
     [

@@ -8,7 +8,7 @@
   "fabricatedLoadingCeiling": 0,
   "unguardedEmptyCeiling": 0,
   "bespokeButtonCeiling": 108,
-  "modalFamilyCeiling": 14,
+  "modalFamilyCeiling": 10,
   "dashedEmptyFrameExceptions": [
     {
       "file": "src-ui/src/views/ProjectPage.css",

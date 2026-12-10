@@ -76,7 +76,7 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
   );
 }, 60_000);
 
-test('the CLI advises on new literal styles across the UI while preserving the ratchet exit code', () => {
+test('the CLI advises on new literal font sizes and leaves spacing to the CSS ratchet', () => {
   const cwd = makeTempDir('station-literal-style-cli-');
   const env = {
     ...sanitizedGitEnvironment(),
@@ -182,35 +182,16 @@ test('the CLI advises on new literal styles across the UI while preserving the r
   expect(result.error).toBeUndefined();
   expect(result.status, result.stderr).toBe(0);
   const findings = result.stderr.trim().split('\n');
-  expect(findings).toHaveLength(8);
+  expect(findings).toHaveLength(2);
   expect(findings).toEqual(
     expect.arrayContaining([
       expect.stringContaining(
         `${row}:5: literal style advisory: font-size uses 12.5px.`,
       ),
       expect.stringContaining(
-        `${row}: literal style advisory: 1 new padding declaration using 4px among changed lines 1, 2.`,
-      ),
-      expect.stringContaining(
-        `${row}:2: literal style advisory: 2 new gap declarations using 6px.`,
-      ),
-      expect.stringContaining(
-        `${sdk}:1: literal style advisory: padding-inline uses 8px.`,
-      ),
-      expect.stringContaining(
-        `${pane}:1: literal style advisory: column-gap uses 0.5rem.`,
-      ),
-      expect.stringContaining(
         `${board}:2: literal style advisory: font-size uses 13px.`,
-      ),
-      expect.stringContaining(
-        `${discovery}: literal style advisory: 1 new padding declaration using 8px 14px among changed lines 2, 3.`,
-      ),
-      expect.stringContaining(
-        `${theme}:1: literal style advisory: row-gap uses 10px.`,
       ),
     ]),
   );
   expect(result.stderr).toContain('--k-text-*');
-  expect(result.stderr).toContain('--k-space-*');
 }, 60_000);
