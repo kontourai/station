@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { AnchoredMenu } from './AnchoredMenu';
+import { Count } from './Count';
 import { CheckGlyph } from './icons/Glyph';
 import {
   ResponsiveDialogHeader,
@@ -486,9 +487,11 @@ export function ActionOverflowMenu({
       >
         {only.label}
         {badgeCount > 0 && (
-          <span className="chat-dock__more-badge" aria-hidden="true">
-            {badgeCount}
-          </span>
+          <Count
+            value={badgeCount}
+            className="chat-dock__more-badge"
+            aria-hidden
+          />
         )}
       </button>
     );
@@ -653,9 +656,11 @@ export function ActionOverflowMenu({
         {triggerText}
         <span aria-hidden="true">{triggerGlyph ?? '⋯'}</span>
         {badgeCount > 0 ? (
-          <span className="chat-dock__more-badge" aria-hidden="true">
-            {badgeCount}
-          </span>
+          <Count
+            value={badgeCount}
+            className="chat-dock__more-badge"
+            aria-hidden
+          />
         ) : status ? (
           <span className="action-overflow__status-dot" aria-hidden="true" />
         ) : null}

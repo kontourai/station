@@ -1,3 +1,4 @@
+import { Count } from '../../components/Count';
 import { LazyMarkdown } from '../../components/chat/LazyMarkdown';
 import { QuoteSurfaceCloseContext } from '../../components/chat/quote-surface';
 import { DocumentGlyph } from '../../components/icons/Glyph';
@@ -38,8 +39,8 @@ export function ProjectKnowledgeViewerModal({
             <span className="project-page__doc-viewer-name">
               {doc.filename}
             </span>
-            <span className="project-page__doc-badge">
-              {doc.chunkCount} chunks
+            <span className="project-page__doc-count">
+              <Count value={doc.chunkCount} /> chunks
             </span>
           </div>
           <ResponsiveDialogCloseButton

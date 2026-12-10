@@ -232,6 +232,12 @@ not hide a kit badge or a retired variant and a comparison against `"link"` is
 not one. The CSS ratchet
 reads CSS number syntax, exponents included (`1e2%`, `7e2`).
 
+`npm run ui-css-slop:ratchet` checks each stylesheet for new class roots
+ending in `-pill`, `-badge` or `-chip`, including roots used only by their
+modifiers or elements. Use `StatusChip`, `Tag` or `Count` for the shared
+appearance. When a root goes away, `npm run ui-css-slop:ratchet -- --update`
+removes it from the baseline. The update command rejects new roots.
+
 Shared token definitions come from `@kontourai/ui`. Legacy Station spacing
 names are compatibility aliases mapped by value, not by suffix: old
 `--space-1` remains 2px while `--k-space-1` is 4px. New and migrated styles use

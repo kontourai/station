@@ -2107,17 +2107,6 @@ button:hover:where(:not(:disabled)) {
   position: absolute;
   top: 0;
   right: 0;
-  display: inline-flex;
-  min-width: 15px;
-  height: 15px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 4px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  font-size: var(--k-text-xs);
-  line-height: 1;
 }
 
 /* The menu is `position: fixed` from the trigger's own rect (the header sits at
