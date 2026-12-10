@@ -48,6 +48,7 @@ const fixture = vi.hoisted(() => ({
   git: undefined as unknown,
   inbox: [] as unknown[],
   backgroundRunning: 0,
+  chatWorkspace: false,
   surfaceWidth: 0,
   // Width taken from the transcript's column by something beside it in the
   // surface, as an open Chat inventory aside takes it (#3882).
@@ -412,6 +413,11 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     telemetry: { track: () => {} },
     useAcknowledgeConversationMutation: () => ({ mutate: () => {} }),
     useEngineConnectionsQuery: () => ({ data: [] }),
+    useFeaturePreviewsQuery: () => ({
+      data: fixture.chatWorkspace
+        ? [{ id: 'chat-workspace', enabled: true }]
+        : [],
+    }),
     useConversationInventoryQuery: () => ({ data: [] }),
     useGenerateSessionSummaryMutation: () => ({ mutate: () => {} }),
     useInvalidateQuery: () => () => {},
@@ -521,6 +527,7 @@ beforeEach(() => {
   fixture.git = GIT;
   fixture.inbox = [inboxRow({})];
   fixture.backgroundRunning = 2;
+  fixture.chatWorkspace = false;
   fixture.surfaceWidth = 1200;
   fixture.besideTranscript = 0;
   fixture.authority = undefined;
@@ -1203,6 +1210,7 @@ describe('the chat’s own worktree', () => {
     branchCheckedOutElsewhere: false,
   };
   afterEach(() => {
+    deviceSettingsStore.reset('chatDetailsCollapsed');
     fixture.worktree = { settlement: null, worktree: null };
     fixture.worktreeInspection = undefined;
     fixture.discards = [];
@@ -1260,34 +1268,18 @@ describe('the chat’s own worktree', () => {
 
   test('collapsing Setup from the device setting keeps a worktree discard open', async () => {
     fixture.authority = AUTHORITY;
+    fixture.chatWorkspace = true;
+    fixture.backgroundRunning = 0;
     fixture.worktree = kept;
     fixture.worktreeInspection = present;
     deviceSettingsStore.reset('chatDetailsCollapsed');
-    const { SessionContextRows } = await import(
-      '../components/chat-dock/SessionContextCard'
-    );
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    render(
-      <QueryClientProvider client={client}>
-        <NavigationProvider>
-          <SessionContextRows
-            workspace={null}
-            gitStatus={null}
-            status={null}
-            conversationId="thread-1"
-            pendingMessages={0}
-            backgroundTasksRunning={0}
-            details={{ agentModel: 'Codex' }}
-          />
-        </NavigationProvider>
-      </QueryClientProvider>,
-    );
+    renderDock();
+    fireEvent.click(screen.getByRole('button', { name: /^Details\b/ }));
+    const details = await screen.findByRole('dialog', { name: 'This chat' });
 
-    const setup = screen.getByRole('button', { name: 'Setup' });
+    const setup = within(details).getByRole('button', { name: 'Setup' });
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Discard worktree' }),
+      await within(details).findByRole('button', { name: 'Discard worktree' }),
     );
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Discard this chat’s worktree?',
@@ -1308,7 +1300,7 @@ describe('the chat’s own worktree', () => {
     await waitFor(() => expect(fixture.discards).toHaveLength(1));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     act(() => deviceSettingsStore.reset('chatDetailsCollapsed'));
-    expect(await screen.findByText(/^Discarded/)).toBeTruthy();
+    expect(await within(details).findByText('Worktree discarded')).toBeTruthy();
   });
 
   test('a worktree with nothing to lose says so and asks for no acceptance', async () => {
