@@ -24,6 +24,7 @@ import {
   useWorkItemClaimQuery,
   useWorkItemsQuery,
 } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
@@ -41,6 +42,7 @@ import {
   Empty,
   ErrorState,
   HeldReadNote,
+  READ_FAILURE_FALLBACK,
   readFailureRetryable,
   SkeletonBlock,
   SkeletonList,
@@ -132,6 +134,30 @@ function externalProviderItems(
         // GitHub refs compare case-insensitively (#4003 review F5).
         !localWorkItemRefs.has(workItemRefKey(item.workItemRef)),
     );
+}
+
+function taskWorktreeDispatchFailure(error: unknown) {
+  if (
+    !(error instanceof StationHttpError) ||
+    !error.code?.startsWith('task-worktree-')
+  )
+    return undefined;
+  const details = error.details;
+  const path =
+    details &&
+    typeof details === 'object' &&
+    'worktreePath' in details &&
+    typeof details.worktreePath === 'string'
+      ? details.worktreePath
+      : undefined;
+  return { path, message: error.message };
+}
+
+function taskDispatchErrorMessage(error: unknown): string {
+  const worktree = taskWorktreeDispatchFailure(error);
+  if (worktree) return worktree.message;
+  const detail = describeReadFailure(error);
+  return detail === READ_FAILURE_FALLBACK ? 'Couldn’t start the Task.' : detail;
 }
 
 export function ProjectTasksSection({
@@ -460,6 +486,17 @@ export function ProjectTasksSection({
     };
   }
 
+  const selectedDispatchError =
+    dispatchTaskMutation.variables?.taskId === selectedTask?.id
+      ? dispatchTaskMutation.error
+      : undefined;
+  const previousWorktree = taskWorktreeDispatchFailure(selectedDispatchError);
+  const visibleTaskDetails = useRef<string | undefined>(undefined);
+  visibleTaskDetails.current =
+    presentation === 'list' && showRecordDetails && !selectedProviderItem
+      ? selectedTask?.id
+      : undefined;
+
   /** Dispatch for a Task, or null: the one eligibility decision. */
   function dispatchable(task: TaskRecord) {
     return dispatchTarget(
@@ -482,9 +519,12 @@ export function ProjectTasksSection({
   async function dispatchSelectedTask() {
     const target = selectedTask && dispatchable(selectedTask);
     if (!target) return;
-    const result = await dispatchTaskMutation.mutateAsync(
-      dispatchInput(target),
-    );
+    let result: Awaited<ReturnType<typeof dispatchTaskMutation.mutateAsync>>;
+    try {
+      result = await dispatchTaskMutation.mutateAsync(dispatchInput(target));
+    } catch {
+      return; // The selected Task displays the mutation's refusal below.
+    }
     selectLocalTask(result.task.id);
     await invalidateTasks(result.task.id);
   }
@@ -545,9 +585,18 @@ export function ProjectTasksSection({
           }
           await invalidateTasks(taskId);
         } catch (error) {
-          toastStore.show(
-            `${action.kind === 'mark-done' ? 'Couldn’t mark the Task done.' : 'Couldn’t start the Task.'} ${describeReadFailure(error)}`,
-          );
+          if (action.kind === 'dispatch') {
+            if (visibleTaskDetails.current === taskId) return;
+            toastStore.show(
+              taskWorktreeDispatchFailure(error)?.path
+                ? 'Couldn’t start the Task. Open Details for the worktree path.'
+                : taskDispatchErrorMessage(error),
+            );
+          } else {
+            toastStore.show(
+              `Couldn’t mark the Task done. ${describeReadFailure(error)}`,
+            );
+          }
         } finally {
           setPendingTaskIds((ids) => {
             const next = new Set(ids);
@@ -1067,6 +1116,18 @@ export function ProjectTasksSection({
             ) : selectedTask ? (
               <LocalTaskDetail
                 task={selectedTask}
+                dispatchError={
+                  selectedDispatchError ? (
+                    previousWorktree?.path ? (
+                      <>
+                        <div>{previousWorktree.message}</div>
+                        <code dir="ltr">{previousWorktree.path}</code>
+                      </>
+                    ) : (
+                      taskDispatchErrorMessage(selectedDispatchError)
+                    )
+                  ) : undefined
+                }
                 slug={slug}
                 projectId={projectId}
                 claim={taskClaim}

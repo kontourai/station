@@ -1,0 +1,15 @@
+{
+  "revision": "249e2a651df8c4a6cf4d38802d3a268033a84b20",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Traced Claude JSONL import through the attached-session owner, event store and shared conversation projection. A notice emits its marker and opens a promptless provider turn. Read-only access, attached-source discovery and continuation authority still follow the existing paths. The isolated replay verified separate turn IDs, tool and text order, and usage and completion counts.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced Claude JSONL import through the attached-session owner, event store and shared conversation projection. A notice emits its marker and opens a promptless provider turn. Read-only access, attached-source discovery and continuation authority still follow the existing paths. The isolated replay verified separate turn IDs, tool and text order, and usage and completion counts.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Traced Claude JSONL import through the attached-session owner, event store and shared conversation projection. A notice emits its marker and opens a promptless provider turn. Read-only access, attached-source discovery and continuation authority still follow the existing paths. The isolated replay verified separate turn IDs, tool and text order, and usage and completion counts.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced Claude JSONL import through the attached-session owner, event store and shared conversation projection. A notice emits its marker and opens a promptless provider turn. Read-only access, attached-source discovery and continuation authority still follow the existing paths. The isolated replay verified separate turn IDs, tool and text order, and usage and completion counts.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced Claude JSONL import through the attached-session owner, event store and shared conversation projection. A notice emits its marker and opens a promptless provider turn. Read-only access, attached-source discovery and continuation authority still follow the existing paths. The isolated replay verified separate turn IDs, tool and text order, and usage and completion counts.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]}
+  ]
+}

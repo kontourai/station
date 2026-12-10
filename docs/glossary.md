@@ -24,8 +24,16 @@ running on a Station distinct.
   read "Connect a device" and "Remove" for what the protocol, the API paths and
   the CLI call pairing and revoking. A Device is named by its browser and
   system when it connects ("Windows · Chrome"), and its operator can rename it.
-  A device is connected with a code, a scanned square code, or an approved
-  access request, and is listed under Station › Devices with access.
+  A device is connected with a code, a scanned QR code, or an approved
+  access request, and is listed under Station › Devices with access (the
+  desktop tray uses the same name). The device being connected either scans
+  the QR code ("Scan a QR code": with the phone's Camera app, which opens the
+  Station app, or with Station's own scanner) or types the code and the
+  Station's address ("Enter a pairing code"). These labels live in one place,
+  `PAIRING_LABELS` in
+  [`pairing-copy.ts`](../packages/contracts/src/pairing-copy.ts). "Revoke"
+  stays only where it names something else: ending an outside app's MCP
+  access, or a phone's own operating-system permission.
 - **Matching number** — six digits a device shows while it waits for approval.
   Whoever approves types it on the Station. A different number turns the
   request down. A pairing code starts a connection, while a matching number
@@ -533,6 +541,7 @@ release delivery.
 | A project's named view | **Layout** |
 | Something installable with a screen of its own | **App**: **Apps › Discover** finds them and **Apps › Library** manages what is installed. Not the Project's **Library** of files. "Plugin" stays the packaging and developer word |
 | The sidebar section after Projects | **Apps**: one row for each Layout you own, each with its own icon, then **Discover**, which opens **Apps › Discover**. Today's Boards are such Layouts, so both meanings of Apps are one: things with a screen of their own. An installed app reaches a row through **Add to my apps** on its detail or **Where it goes** in its install review; chat steps about plugins say "app" too ("Proposed adding an app"). |
+| An app row's menu, with Plugin apps on | **Open**, **Open beside chat**, **Add to a project as a view…** (an installed app that brings a layout), **Move up** and **Move down** (the order is yours, kept by Station), **Rename**, **About** (the app in **Apps › Library**) and **Remove…**. There is no **Turn off** yet: an app turned off would come back from Library's "Off" list, which is not built. A chat an app starts is labelled **Sent from** the app. |
 | An MCP server that provides tools | **Tool server** |
 | A catalogue of one kind of installable thing (skills, tool servers, layouts) | **Browse <kind>** ("Browse skills"), a page opened from where that kind is used. Not "Registry" |
 | A place at the edge of the window a surface can occupy | **Region** |

@@ -32,7 +32,6 @@ export function ChatModelPopover({
   onSelect,
   onRuntimeOptionChange,
   onReset,
-  onNewChat,
   onOpenEngines,
   onClose,
 }: {
@@ -55,7 +54,6 @@ export function ChatModelPopover({
     typeof ModelRuntimeOptionFields
   >['onRuntimeOptionChange'];
   onReset?: () => void;
-  onNewChat?: () => void;
   onOpenEngines?: () => void;
   onClose: () => void;
 }) {
@@ -71,14 +69,25 @@ export function ChatModelPopover({
   const isCurrentEngine = (model: SelectableModel) =>
     model.executionAgentId === currentExecutionAgentId;
   const currentEngineModels = matches.filter(isCurrentEngine);
+  const otherEngineModels = matches.filter((model) => !isCurrentEngine(model));
   const otherEngines = new Map<string, SelectableModel[]>();
-  for (const model of matches) {
-    if (isCurrentEngine(model)) continue;
+  for (const model of otherEngineModels) {
     const label = model.engineName ?? model.providerName ?? 'Engine';
     const group = otherEngines.get(label) ?? [];
     group.push(model);
     otherEngines.set(label, group);
   }
+  const firstSwitchReason = otherEngineModels[0]?.unavailableReason;
+  const switchReason =
+    firstSwitchReason &&
+    otherEngineModels.every(
+      (model) =>
+        model.available === false &&
+        model.unavailableReason === firstSwitchReason,
+    )
+      ? firstSwitchReason
+      : undefined;
+  const switchReasonId = `${titleId}-switch-reason`;
   const activeId = currentModel ?? defaultModel;
   const selectedModels = models.filter(
     (model) =>
@@ -98,8 +107,15 @@ export function ChatModelPopover({
         <Button
           variant="ghost"
           className="chat-model-popover__model"
-          aria-pressed={active}
-          disabled={otherEngine || model.available === false}
+          aria-pressed={otherEngine ? undefined : active}
+          aria-haspopup={otherEngine ? 'dialog' : undefined}
+          aria-describedby={
+            otherEngine && switchReason ? switchReasonId : undefined
+          }
+          title={
+            otherEngine && !switchReason ? model.unavailableReason : undefined
+          }
+          disabled={model.available === false}
           onClick={() => chooseModelRoute(model, onSelect, currentProviderId)}
         >
           <ModelIcon model={model} />
@@ -181,22 +197,16 @@ export function ChatModelPopover({
               </section>
             )}
             {otherEngines.size > 0 && (
-              <>
-                <p className="chat-model-popover__note">
-                  Other engines start a new chat
-                  {onNewChat && (
-                    <Button variant="ghost" tone="link" onClick={onNewChat}>
-                      New chat
-                    </Button>
-                  )}
-                </p>
+              <section aria-label="Switches agent">
+                <h3>Switches agent</h3>
+                {switchReason && <p id={switchReasonId}>{switchReason}</p>}
                 {[...otherEngines].map(([name, options]) => (
-                  <section key={name} aria-label={name}>
-                    <h3>{name}</h3>
+                  <div key={name}>
+                    <h4>{name}</h4>
                     <ul>{options.map((model) => modelRow(model, true))}</ul>
-                  </section>
+                  </div>
                 ))}
-              </>
+              </section>
             )}
           </>
         )}

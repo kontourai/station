@@ -3,6 +3,10 @@
  */
 
 import type { AgentMcpPromptListing } from '@kontourai/station-contracts/mcp-prompts';
+import {
+  EXECUTION_MODE,
+  type ExecutionMode,
+} from '@kontourai/station-contracts/tool';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -62,8 +66,26 @@ const MCP_READY: BindingStatus = {
 
 // The composer's own wiring: the hook's commands into the selector, with the
 // query the composer derives from `/fixture` (everything after the slash).
-function SlashMenu({ input }: { input: string }) {
-  const { commands } = useSlashCommands('writer', null, MCP_READY);
+function SlashMenu({
+  input,
+  executionMode,
+}: {
+  input: string;
+  executionMode: ExecutionMode;
+}) {
+  const native = executionMode === EXECUTION_MODE.STATION;
+  const { commands } = useSlashCommands(
+    'writer',
+    { executionMode },
+    {
+      ...MCP_READY,
+      capabilityState: {
+        ...MCP_READY.capabilityState,
+        mcp: !native,
+        tool_execution: !native,
+      },
+    },
+  );
   return (
     <SlashCommandSelector
       query={input.slice(1)}
@@ -94,25 +116,28 @@ afterEach(() => {
 });
 
 describe('#3284 the slash menu lists an MCP prompt', () => {
-  test('typing /fixture shows /fixture:summarize with its MCP badge', () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <SlashMenu input="/fixture" />
-      </QueryClientProvider>,
-    );
+  test.each([EXECUTION_MODE.EXTERNAL, EXECUTION_MODE.STATION])(
+    'typing /fixture in %s mode shows /fixture:summarize with its MCP badge',
+    (executionMode) => {
+      render(
+        <QueryClientProvider client={queryClient}>
+          <SlashMenu input="/fixture" executionMode={executionMode} />
+        </QueryClientProvider>,
+      );
 
-    const menu = screen.getByRole('listbox', { name: 'Suggestions' });
-    const row = within(menu).getByRole('option', {
-      name: /\/fixture:summarize/,
-    });
-    expect(within(row).getByText('/fixture:summarize')).toBeTruthy();
-    expect(within(row).getByText('MCP')).toBeTruthy();
-    expect(
-      within(row).getByText(
-        'Summarize a topic in a chosen tone. · <topic> [tone]',
-      ),
-    ).toBeTruthy();
-    // `/fixture` matches nothing else, so the prompt is the menu's only row.
-    expect(within(menu).getAllByRole('option')).toHaveLength(1);
-  });
+      const menu = screen.getByRole('listbox', { name: 'Suggestions' });
+      const row = within(menu).getByRole('option', {
+        name: /\/fixture:summarize/,
+      });
+      expect(within(row).getByText('/fixture:summarize')).toBeTruthy();
+      expect(within(row).getByText('MCP')).toBeTruthy();
+      expect(
+        within(row).getByText(
+          'Summarize a topic in a chosen tone. · <topic> [tone]',
+        ),
+      ).toBeTruthy();
+      // `/fixture` matches nothing else, so the prompt is the menu's only row.
+      expect(within(menu).getAllByRole('option')).toHaveLength(1);
+    },
+  );
 });

@@ -1,0 +1,9 @@
+{
+  "revision": "d9b656faa1dfd4b2bf68e6e0f717d660ce38e943",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the preview-off phone and desktop settings journey through seedChat and the shared normal shell-recovery response. The fixture still opens the real settings dialog and checks that Done stays reachable while it scrolls. The recovery read admits the fixture shell without changing the composer or its documented control layout.","inputs":["docs/design/chat-composer.md","tests/chat-settings-and-task-notices.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the workspace desktop journey after merging the shared chat palette. Its More menu opens Details and shows More in Settings. The same browser case still drives the title, sidebar, and Chats palette entries, keyboard selection, focus restoration, and the side-dock resize control. The separate legacy settings and Open chat shortcut cases retain preview-off evidence. This uses a fixture model catalog in macOS Chromium.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

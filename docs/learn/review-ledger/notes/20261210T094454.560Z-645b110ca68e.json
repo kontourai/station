@@ -1,0 +1,7 @@
+{
+  "revision": "96ad6f46408a31458a51e52cdd1209c7aace2f15",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reviewed the merged page: main's endpoint-check text and this change's Connect a device screen section both stand, with no conflict markers, and match pairingRoutes, the panel's Opens line and the phone welcome.","inputs":["docs/guides/connections.md"]}
+  ]
+}

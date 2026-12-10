@@ -1,0 +1,17 @@
+{
+  "revision": "f8a42baa8f06bc7495077c225bf0fcf5a54e0057",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the merged kept-worktree inventory and size candidates. Only a verified current folder enters the size queue, and the preservation fact stays on the inventory row.","inputs":["docs/design/isolated-agent-runs.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the shared Project settings fixture and the separate kept-worktree list. Moving its preservation label into the size line does not change the Knowledge settings flow.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the independently typed inventory and size responses. The inventory row carries the optional cleanup reason. The preview still controls size reads and the folder checks still use the shared budget.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked that the merged reader checks its nested row against ProjectWorktreesRead. The preservation reason and the separate preview-gated sizes response keep their existing shapes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the kept-worktree and sizes SDK clients against the merged Project route. Scope, preview handling and background measurement states remain the same.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked how Project settings shows the preservation reason on verified folders, beside the size when its preview is enabled. Unchecked folders show their own state.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

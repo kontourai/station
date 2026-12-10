@@ -368,7 +368,7 @@ function createRuntimeSystemRouteDepsWithoutDiscovery(
             servedOrigins: () =>
               context.consentChannel.publication
                 ? Promise.resolve(context.consentChannel.publication.appOrigins)
-                : publicIngressOriginResolver(context.port).resolve(),
+                : publicIngressOriginResolver(context.port).resolveOwned(),
             magicDnsHost: () =>
               publicIngressOriginResolver(context.port).magicDnsHost(),
             environmentId: async () =>

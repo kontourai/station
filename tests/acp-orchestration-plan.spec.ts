@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { selectCodingPane } from './helpers/coding-stack';
+import { seedDeveloperPreview } from './helpers/developer-previews';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
@@ -177,6 +178,7 @@ test.describe('ACP orchestration + plan surface (#149)', () => {
   test('AC3: plan.updated renders the Plan inspector tab and live-updates it', async ({
     page,
   }, testInfo) => {
+    await seedDeveloperPreview(page, 'experimentalFlowEnabled');
     await openChatDockAndStream(page);
 
     await selectCodingPane(page, 'Plan');

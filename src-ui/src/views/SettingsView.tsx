@@ -4,11 +4,17 @@ import type {
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
 import { PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL } from '@kontourai/station-contracts/product-telemetry';
+import { Select } from '@kontourai/ui/react';
+import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import { SAFE_MODE_PATH } from '../app-shell/shellBootAdmission';
 import { useStationRoutesPreview } from '../components/connections/useStationRoutes';
 import { SectionNavigation } from '../components/SectionNavigation';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useTelemetryStatus } from '../hooks/useTelemetryStatus';
+import {
+  CHAT_RETURN_HINT,
+  CHAT_RETURN_OPTIONS,
+} from '../lib/composerReturnKey';
 import { describeStationFailure } from '../utils/stationFailure';
 import { AccountPreferencesSection } from './settings/AccountPreferencesSection';
 import { DeveloperFeatures } from './settings/DeveloperFeatures';
@@ -253,6 +259,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { data: stationProvenance } = useConfigProvenanceQuery();
   const {
     chatFontSize,
+    chatReturnBehavior,
     featureSettings,
     hapticsEnabled,
     terminalScreenReader,
@@ -270,6 +277,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { isMobile, isDesktop } = usePlatformProfile();
   const developerFeatures = useDeveloperFeatures();
   const stationRoutesEnabled = useStationRoutesPreview();
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   // #2144 slice 6 item D. The same query the disclosure card reads; React
   // Query dedupes on its key so there is one request, not two answers.
   const telemetryDisclosure = useUsageTelemetryDisclosureState();
@@ -416,6 +424,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           developerToolsEnabled,
           experimentalTrustEnabled: developerFeatures.trust,
           experimentalStationRoutesEnabled: stationRoutesEnabled,
+          chatWorkspaceEnabled: chatWorkspace,
         }).map((entry) => entry.section)
       : activeSection === 'overview'
         ? ALL_LEAF_SECTION_IDS.filter(operatorMayView)
@@ -453,7 +462,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     const entry = SETTINGS_CATALOG.find(
       (candidate) => candidate.id === highlight,
     );
-    if (!highlight || !entry) {
+    if (
+      !highlight ||
+      !entry ||
+      (entry.conditional === 'chat-workspace' && !chatWorkspace)
+    ) {
       if (highlight) {
         const url = new URL(window.location.href);
         url.searchParams.delete('highlight');
@@ -613,6 +626,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     developerToolsEnabled,
     developerFeatures.trust,
     stationRoutesEnabled,
+    chatWorkspace,
   ]);
 
   // Reconciling the server snapshot with the form is a question about *time*,
@@ -1691,6 +1705,36 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       containerScope="device"
                       projectOverride={projectOverride}
                     />
+                    {chatWorkspace && (
+                      <PageRow
+                        {...settingsRow('chat-return-behavior')}
+                        description={CHAT_RETURN_HINT}
+                        control={
+                          <Select
+                            aria-label={
+                              settingsRow('chat-return-behavior').title
+                            }
+                            value={chatReturnBehavior}
+                            onChange={(event) => {
+                              const choice = CHAT_RETURN_OPTIONS.find(
+                                ({ value }) => value === event.target.value,
+                              );
+                              if (choice)
+                                setDeviceSetting(
+                                  'chatReturnBehavior',
+                                  choice.value,
+                                );
+                            }}
+                          >
+                            {CHAT_RETURN_OPTIONS.map(({ value, label }) => (
+                              <option key={value} value={value}>
+                                {label}
+                              </option>
+                            ))}
+                          </Select>
+                        }
+                      />
+                    )}
                     <ModelPickerPreferencesRow />
                     {/* #585: one control names all device-local delivery
                   outcomes. The in-chat gear panel renders the same options

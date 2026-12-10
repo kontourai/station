@@ -22,7 +22,8 @@
   max-width: 100%;
 }
 .personal-board__toolbar button,
-.personal-board__section-actions button {
+.personal-board__section-actions button,
+.personal-board__retry-projects {
   min-height: 44px;
 }
 .personal-board__toolbar span {

@@ -2841,6 +2841,17 @@ export function createTaskRoutes(
           : {}),
       });
       if (outcome.kind === 'forbidden') return fullAccessRefusal(c);
+      if (outcome.kind === 'failed' && outcome.worktreeRefusal) {
+        return c.json(
+          {
+            success: false,
+            error: outcome.reason,
+            code: outcome.worktreeRefusal.code,
+            details: { worktreePath: outcome.worktreeRefusal.worktreePath },
+          },
+          400,
+        );
+      }
       if (outcome.kind !== 'dispatched') throw new Error(outcome.reason);
       const data = outcome.result;
       return c.json({ success: true, data });

@@ -84,16 +84,18 @@ are committed or removed (the same rule foreground worktree chats follow).
 
 Provisioning is idempotent per Task:
 
-- a recorded worktree that still exists is reused once git confirms it is
-  registered on its branch;
+- Station reuses a recorded worktree on its registered branch if creation
+  finished;
 - a recorded worktree that is gone (removed by hand, or left behind when the
   repository moved) is provisioned again: the Task's own branch is checked
   out at its derived path, so its committed work comes back. Only that
-  branch's registrations whose folders are gone are forgotten; other
-  worktrees' records stay, even when their folders are missing for now. A
-  branch still checked out in an existing folder elsewhere is refused;
-- a registered worktree at the Task's derived path and branch that is not
-  recorded yet is adopted;
+  branch's unlocked worktree records without submodule data are cleared
+  with Git. Station checks all candidates before clearing any of them.
+  It refuses if the branch is still checked out elsewhere;
+- Station adopts a complete, unrecorded checkout at the derived path and
+  branch, including one a person locked. An `initializing` lock and a
+  missing index in Git's record together mark an unfinished checkout.
+  Station refuses those checkouts during adoption, reuse and continuation;
 - otherwise one is created.
 
 The start moves to the worktree path and records it as `worktree` with
@@ -140,11 +142,11 @@ written when provisioning finishes, not when the dispatch stops waiting: a
 dispatch that times out or is aborted during provisioning returns `aborted`,
 and the checkout that finishes later is still the Task's, reused by its next
 dispatch. If the Task finished or was removed in the meantime, the late
-checkout is finalized at once. A Station that stops between `worktree add` and
-the record leaves a checkout at the Task's derived path, which the next
-dispatch adopts. Every git command (and repository open) the provisioning
-service runs has a deadline, five minutes by default, after which it is
-stopped and refused, so one hung command cannot hold either queue.
+checkout is finalized at once. If Station stops after Git completed its
+checkout and before Station wrote the record, the next dispatch can adopt it.
+Git commands and repository opens have a five-minute deadline by default.
+A timed-out worktree add gets SIGTERM first, so Git can clean up. Station
+stops it with SIGKILL after a short grace period if it still has not exited.
 
 **Finishing.** A Task must reach a terminal status to authorize finalization of
 its worktree. Moving the Task to `done` (by status change, a board or repair action, or close-on-merge)

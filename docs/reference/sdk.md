@@ -1488,7 +1488,9 @@ that Agent; a reference naming another plugin is refused. Use `agentId()`
 from `@kontourai/station-sdk/agent` for a clean Agent ID. This entry also
 exports `STATION_AGENT_ID`, the reserved ID for Station's Agent. A plugin
 using this export should account for older hosts whose shared SDK lacks it.
-When no Agent matches, the function warns and sends nothing.
+When no Agent matches, the function warns and sends nothing. On an installed
+app's own screen in the sidebar, the chat it opens is labelled "Sent from" the
+app in its header.
 
 ```tsx
 const sendToChat = useSendToChat('my-plugin:assistant');
@@ -2295,6 +2297,16 @@ removes the Board's own key, AND invalidates
 `['projects', projectSlug, 'layouts']` — the record crosses a scope boundary,
 so a cache that refreshed only one side would tell two stories about it.
 
+### `usePersonalAppOrderCapability()` and `useReorderPersonalLayoutsMutation(options?)`
+
+`usePersonalAppOrderCapability()` reads whether the host advertises
+`personalAppOrder`; `null` means its handshake could not be read, and an older
+host answers the route 404. `useReorderPersonalLayoutsMutation()` posts every
+slug in its new order to `/api/me/layouts/reorder` (client:
+`reorderPersonalLayouts(apiBase, slugs)`). It reorders the `['me', 'layouts']`
+cache at once, puts it back when the host refuses, and re-reads the list when
+it settles.
+
 ### `usePluginPaneAppsCapability()` and `useAddPluginPaneAppMutation(options?)`
 
 `usePluginPaneAppsCapability()` reads whether the host advertises
@@ -2306,6 +2318,17 @@ was added before. It invalidates `['me', 'layouts']`. The server refuses a pane
 that needs a project, a plugin the caller cannot see, and every call while the
 `pane-apps` Feature Preview is off. `isWorkspacePaneAppScreen` from the Pane
 subpath says which panes qualify.
+
+### `usePluginPaneAppRemovalCapability()`, `usePluginPaneAppBoardsQuery(plugin, config?)` and `useRemovePluginPaneAppsMutation(options?)`
+
+`usePluginPaneAppRemovalCapability()` reads whether the host advertises
+`pluginPaneAppRemoval`; `null` means its handshake could not be read.
+`usePluginPaneAppBoardsQuery(plugin)` reads
+`/api/me/layouts/from-plugin-pane/boards`: the caller's apps made from that
+plugin's panes, as `remove` (unchanged) and `keep` (changed).
+`useRemovePluginPaneAppsMutation()` posts `{ plugin, slugs }` to
+`/api/me/layouts/from-plugin-pane/remove`, which deletes the named apps that
+are still unchanged, and invalidates `['me', 'layouts']`.
 
 ### `usePluginLayoutAppsCapability(enabled?)` and `useAddPluginLayoutAppMutation(options?)`
 
@@ -4413,7 +4436,9 @@ the relevant tab/action callbacks and the SDK navigation/auth contexts. Set
 actions while retaining internal/external links. Omitting that flag preserves
 the older behavior and can leave prompt controls without a useful callback.
 The retained `layoutPrompts` prop is a header input, not the current layout
-manifest's field name (`skills`).
+manifest's field name (`skills`). An optional `identity: { name, icon? }` leads
+the bar with an app's name and icon; Station passes it on an installed app's
+own screen and hides it below 640px, where the tabs need the width.
 
 ---
 

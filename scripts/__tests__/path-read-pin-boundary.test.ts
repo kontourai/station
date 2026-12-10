@@ -132,6 +132,10 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   // workspace. Direct scenario/mapper imports provide behavior-selection edges.
   'scripts/__tests__/engine-delivery-probes.test.ts',
   'src-server/providers/__tests__/claude-adapter-events.test.ts',
+  // Reads the logical.test TLS certificate and key under the CLI's fixtures/
+  // (test data, excluded from source pins) to serve a real HTTPS handshake.
+  // Its tailscale-serve-exposure import selects it for changes (#6048).
+  'src-server/services/connections/__tests__/tailscale-serve-exposure.test.ts',
   // Reads identity/config files created in isolated Station temp homes, never
   // repository source. Direct telemetry imports own changed-test selection.
   'src-server/__tests__/telemetry.test.ts',
@@ -707,6 +711,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     TEMP_VIA_FIXTURE,
   'src-server/providers/app-home/__tests__/app-home-profiles.test.ts':
     TEMP_VIA_FIXTURE,
+  'src-server/routes/orchestration/__tests__/task-dispatch-worktree-isolation.routes.test.ts':
+    'snapshots Git worktree records in its tracked temporary repository to verify that refused dispatch leaves them unchanged',
   'src-server/routes/orchestration/__tests__/tasks.routes.test.ts':
     TEMP_VIA_FIXTURE,
   'src-server/routes/orchestration/__tests__/engine-matrix.integration.test.ts':

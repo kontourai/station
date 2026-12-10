@@ -1,0 +1,19 @@
+{
+  "revision": "9733d2ac865e8b618baf484a3c93a08f38b44ae3",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"#6048 slice 6: the device pairing-management allowlist gained POST /api/pairing/endpoint-check next to POST /api/pairing/offers (same authority; promoted approvers still refused, tested). No other authorization change; citing pages' claims unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"#6048 slice 6: the device pairing-management allowlist gained POST /api/pairing/endpoint-check next to POST /api/pairing/offers (same authority; promoted approvers still refused, tested). No other authorization change; citing pages' claims unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"#6048 slice 6: the device pairing-management allowlist gained POST /api/pairing/endpoint-check next to POST /api/pairing/offers (same authority; promoted approvers still refused, tested). No other authorization change; citing pages' claims unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"#6048 slice 6: the device pairing-management allowlist gained POST /api/pairing/endpoint-check next to POST /api/pairing/offers (same authority; promoted approvers still refused, tested). No other authorization change; citing pages' claims unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#6048 slice 6: the device pairing-management allowlist gained POST /api/pairing/endpoint-check next to POST /api/pairing/offers (same authority; promoted approvers still refused, tested). No other authorization change; citing pages' claims unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#6048 slice 6: the device pairing-management allowlist gained POST /api/pairing/endpoint-check next to POST /api/pairing/offers (same authority; promoted approvers still refused, tested). No other authorization change; citing pages' claims unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6048 slice 6: the device pairing-management allowlist gained POST /api/pairing/endpoint-check next to POST /api/pairing/offers (same authority; promoted approvers still refused, tested). No other authorization change; citing pages' claims unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]}
+  ]
+}

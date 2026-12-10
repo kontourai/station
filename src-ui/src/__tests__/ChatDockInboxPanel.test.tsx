@@ -1349,11 +1349,11 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
     });
   });
 
-  it('shows the project beside the title and one recency beside the status', () => {
-    renderPanel();
-    const row = screen.getByRole('button', { name: /^active title/ });
-    expect(within(row).getByText('active project')).toBeTruthy();
-    expect(within(row).getByText('active agent')).toBeTruthy();
+  it('shows the project beside the title and one recency for an idle chat', () => {
+    renderPanel({ items: [item('idle', 'Ready', NOW - 60_000)] });
+    const row = screen.getByRole('button', { name: /^idle title/ });
+    expect(within(row).getByText('idle project')).toBeTruthy();
+    expect(within(row).getByText('idle agent')).toBeTruthy();
     expect(within(row).getAllByText('1m ago')).toHaveLength(1);
   });
 });

@@ -1900,6 +1900,17 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     origin: 'explicit',
     personalTokens: 'refused',
   },
+  // #6048: whether a typed address answers as this Station before a pairing
+  // code carries it. The handler admits whoever may create the code.
+  {
+    id: '/api/pairing/endpoint-check:POST:manage',
+    method: 'POST',
+    prefix: '/api/pairing/endpoint-check',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+    personalTokens: 'refused',
+  },
   ...[
     '/api/pairing/reachability/tailnet',
     '/api/pairing/reachability/tailnet/remove',
@@ -4189,10 +4200,17 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // `POST /api/me/layouts` writes, from an installed plugin pane the caller
     // can see; it reads no other person's or Station's data.
     { method: 'POST', path: '/api/me/layouts/from-plugin-pane' },
+    // #6086 reads and removes only the caller's own Boards, by what each
+    // recorded when Add to my apps made it.
+    { method: 'GET', path: '/api/me/layouts/from-plugin-pane/boards' },
+    { method: 'POST', path: '/api/me/layouts/from-plugin-pane/remove' },
     // #5462 the same write for an installed plugin's layout: one of the
     // caller's own Boards, from a plugin the caller can see; it reads no other
     // person's or Station's data.
     { method: 'POST', path: '/api/me/layouts/from-plugin-layout' },
+    // #5463 stores the order of the caller's own Boards, keyed by the
+    // caller; it reads no other person's or Station's data.
+    { method: 'POST', path: '/api/me/layouts/reorder' },
     { method: 'PUT', path: '/api/projects/:slug/layout-policy' },
     // #5066 whether the Project's Tasks watch the pull requests they keep. It
     // writes one Project setting; the runtime Project guard admits only the

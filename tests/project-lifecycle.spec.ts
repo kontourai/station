@@ -286,7 +286,15 @@ async function seedProjectRoutes(page: Page) {
         const body = route.request().postDataJSON() as Project;
         if (body.name === 'Reject Save') {
           await route.fulfill(
-            json({ success: false, error: 'Name rejected by policy' }, 400),
+            json(
+              {
+                success: false,
+                code: 'validation_failed',
+                error: 'Name rejected by policy',
+                details: { fieldErrors: { name: ['Name rejected by policy'] } },
+              },
+              400,
+            ),
           );
           return;
         }
@@ -438,6 +446,37 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
   });
 });
 
+test('Project workspace path suggestions dismiss before leaving settings on a phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedProjectRoutes(page);
+  await page.goto('/projects/demo/settings?section=workspace');
+
+  const directory = page.getByRole('textbox', {
+    name: 'Working Directory',
+    exact: true,
+  });
+  await directory.fill('/tmp/pro');
+  const options = page.locator('.path-autocomplete__option');
+  await expect(options).toHaveCount(2);
+  for (const option of await options.all()) {
+    expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
+  }
+
+  await page.getByRole('tab', { name: 'Overview', exact: true }).click();
+  const guard = page.getByRole('dialog', {
+    name: 'Unsaved Changes',
+    exact: true,
+  });
+  await expect(guard).toBeVisible();
+  await expect(options).toHaveCount(0);
+  await guard.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(page).toHaveURL(/\/projects\/demo$/);
+});
+
 test.describe('Project lifecycle', () => {
   test.beforeEach(async ({ page }) => {
     await seedProjectRoutes(page);
@@ -585,7 +624,14 @@ test.describe('Project lifecycle', () => {
       /\/projects\/demo\/settings\?section=basic-info$/,
     );
 
-    const nameInput = page.locator('.project-settings__name-input');
+    await page
+      .getByRole('navigation', { name: 'Project settings sections' })
+      .getByRole('link', { name: 'Basic info', exact: true })
+      .click();
+    const nameInput = page.getByRole('textbox', {
+      name: 'Name *',
+      exact: true,
+    });
     await expect(nameInput).toBeVisible();
     await nameInput.fill('Draft Project Name');
     await expect(page.getByText('unsaved')).toBeVisible();
@@ -598,10 +644,11 @@ test.describe('Project lifecycle', () => {
 
     await nameInput.fill('Reject Save');
     await page.getByRole('button', { name: 'Save' }).click();
-    const refusal = page
-      .getByRole('alert')
-      .filter({ hasText: 'Could not save project settings' });
-    await expect(refusal.getByText('Try again in a moment.')).toBeVisible();
+    await expect(
+      page
+        .getByRole('alert')
+        .getByText('Name rejected by policy', { exact: true }),
+    ).toBeVisible();
     await expect(nameInput).toHaveValue('Reject Save');
     await expect(page).toHaveURL(
       /\/projects\/demo\/settings\?section=basic-info$/,

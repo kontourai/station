@@ -223,6 +223,77 @@ async function routeLongPathProject(page: Page) {
   return project;
 }
 
+async function expectPathReadsWhole(
+  line: Locator,
+  value: string,
+  context: string,
+) {
+  const path = await line.evaluate((node) => {
+    const selection = window.getSelection()!;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const selected = selection.toString();
+    selection.removeAllRanges();
+
+    const segments = Array.from(node.querySelector('span')!.childNodes).filter(
+      (part) => part.nodeType === Node.TEXT_NODE,
+    );
+    const leaf = segments.at(-1)!;
+    range.selectNodeContents(leaf);
+    const leafBox = range.getBoundingClientRect();
+    const parent = segments.at(-2)!;
+    const end = parent.textContent!.length;
+    range.setStart(parent, end - 1);
+    range.setEnd(parent, end);
+    const lineBox = node.getBoundingClientRect();
+    return {
+      innerText: (node as HTMLElement).innerText,
+      selected,
+      line: { left: lineBox.left, right: lineBox.right, width: lineBox.width },
+      leaf: {
+        left: leafBox.left,
+        right: leafBox.right,
+        width: leafBox.width,
+        top: leafBox.top,
+      },
+      separator: {
+        right: range.getBoundingClientRect().right,
+        top: range.getBoundingClientRect().top,
+      },
+    };
+  });
+  expect(path.innerText, `${context}: rendered text`).toBe(value);
+  expect(path.selected, `${context}: copied text`).toBe(value);
+  expect(
+    path.leaf.right,
+    `${context}: leaf ends inside the preview`,
+  ).toBeLessThanOrEqual(path.line.right + 1);
+  if (path.leaf.width > path.line.width) {
+    expect(
+      Math.abs(path.leaf.right - path.line.right),
+      `${context}: the clipped leaf keeps its end`,
+    ).toBeLessThanOrEqual(1);
+  } else {
+    expect(
+      path.leaf.left,
+      `${context}: a leaf that fits stays whole`,
+    ).toBeGreaterThanOrEqual(path.line.left - 0.5);
+  }
+  if (Math.abs(path.separator.top - path.leaf.top) <= 1) {
+    expect(
+      Math.abs(path.separator.right - path.leaf.left),
+      `${context}: separator adjoins the leaf`,
+    ).toBeLessThanOrEqual(1);
+  } else {
+    expect(
+      path.separator.top,
+      `${context}: the separator is on the preceding line`,
+    ).toBeLessThan(path.leaf.top);
+  }
+}
+
 /** A path that fits is not pushed right by the rtl line: it starts at the left. */
 async function expectShortPathStartsLeft(line: Locator, context: string) {
   const { start, left } = await line.evaluate((node) => {
@@ -375,6 +446,9 @@ test.describe('Project forms', () => {
         ).toBeGreaterThanOrEqual(240);
 
         // Nothing in the header sits on anything else.
+        await expect(
+          section.getByRole('heading', { name: 'Workspace', exact: true }),
+        ).toBeVisible();
         const title = await inside('.page-section__title');
         const preview = await inside('.project-settings__identity-preview');
         for (const [name, rect] of [
@@ -448,9 +522,7 @@ test.describe('Project forms', () => {
     }
   });
 
-  test('the Overview Folder card keeps the full path readable at 360px, 768px and 1280px', async ({
-    page,
-  }) => {
+  test('the Overview Folder card keeps the full path readable at 360px, 768px and 1280px', async (page) => {
     test.setTimeout(90_000);
     const project = await routeLongPathProject(page);
     for (const value of Object.values(LONG_WORKING_DIRECTORIES)) {
@@ -469,6 +541,39 @@ test.describe('Project forms', () => {
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(width);
       }
+    }
+  });
+
+  test('the Project working directory keeps its complete text and visible leaf at 360px, 768px and 1280px (#2799)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const project = await routeLongPathProject(page);
+    const line = page.locator(
+      '#section-workspace .project-settings__identity-path .station-path__value',
+    );
+    for (const [label, value] of Object.entries(LONG_WORKING_DIRECTORIES)) {
+      project.workingDirectory = value;
+      await page.goto('/projects/long-path/settings?section=workspace');
+      await expect(line).toHaveText(value);
+      for (const width of [360, 768, 1280]) {
+        const context = `${label} at ${width}px`;
+        await page.setViewportSize({ width, height: 900 });
+        await expectPathReadsWhole(line, value, context);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+          `${context}: no horizontal overflow`,
+        ).toBe(true);
+      }
+    }
+    project.workingDirectory = '/srv/demo';
+    await page.goto('/projects/long-path/settings?section=workspace');
+    await expect(line).toHaveText('/srv/demo');
+    for (const width of [360, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectShortPathStartsLeft(line, `short path at ${width}px`);
     }
   });
 
@@ -499,6 +604,7 @@ test.describe('Project forms', () => {
       await expect(overlay).toHaveCSS('height', '360px');
       await expect(overlay).toHaveCSS('overflow', 'hidden');
 
+      const name = page.getByRole('textbox', { name: 'Name', exact: true });
       await page.getByRole('radio', { name: /^A folder/ }).check();
       await page
         .getByPlaceholder('~/code/my-project')
@@ -508,9 +614,7 @@ test.describe('Project forms', () => {
       await expect(
         page.getByRole('button', { name: 'Browse all' }),
       ).toHaveCount(0);
-      await expect(page.locator('#new-project-name')).toHaveValue(
-        'Keyboard-safe project',
-      );
+      await expect(name).toHaveValue('Keyboard-safe project');
       await expect(page.getByPlaceholder('~/code/my-project')).toHaveValue(
         '/tmp/keyboard-safe',
       );
@@ -525,7 +629,7 @@ test.describe('Project forms', () => {
         expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(
           MIN_TOUCH_TARGET_PX,
         );
-        await page.locator('#new-project-name').click();
+        await name.click();
         await expect(option).toBeHidden();
       }
 

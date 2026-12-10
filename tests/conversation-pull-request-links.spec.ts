@@ -267,7 +267,9 @@ test('keeps same-number links distinct and shows explicit, derived and Task prov
   const mutations = await mount(page);
   await expect(page.getByText('one.test/team/repo #17')).toBeVisible();
   await expect(page.getByText('two.test/another/repo #17')).toHaveCount(2);
-  await expect(page.getByText('from branch', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("from this Task's branch", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText('from a Task', { exact: true })).toBeVisible();
   await expect(page.getByText(/permission expired/).first()).toBeVisible();
   // The explicit link's Unlink is in its row menu; the Task-declared link
@@ -423,6 +425,11 @@ async function mountPane(page: Page) {
   await page.route(
     'http://station.test/api/**',
     rejectUnexpectedFixtureRequest,
+  );
+  await page.route('http://station.test/api/feature-previews', (route) =>
+    route.request().method() === 'GET'
+      ? json(route, { success: true, data: [] })
+      : rejectUnexpectedFixtureRequest(route),
   );
   await page.route('http://station.test/', (route) =>
     route.fulfill({
