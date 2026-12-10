@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
-import { QuestionGlyph, SettingsGlyph } from '../icons/Glyph';
+import { QuestionGlyph, SettingsGlyph, ShieldGlyph } from '../icons/Glyph';
 import { MyAccessPanel } from '../profile/MyAccessPanel';
 import './HeaderMenu.css';
 
@@ -175,7 +175,7 @@ export function ProfileMenu({
         <StationToolLibraryProvider>
           <MyAccessPanel compact />
         </StationToolLibraryProvider>
-        {row('access', 'My access', <SettingsGlyph />, onOpenProfile)}
+        {row('access', 'My access', <ShieldGlyph />, onOpenProfile)}
         {row(
           'profile',
           'Profile',
