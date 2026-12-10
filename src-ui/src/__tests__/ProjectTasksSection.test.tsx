@@ -534,7 +534,7 @@ describe('ProjectTasksSection', () => {
       for (const name of ['Needs you · 1', 'Board', 'List', 'New task']) {
         await user.tab();
         expect(document.activeElement).toBe(
-          screen.getByRole('button', { name, exact: true }),
+          screen.getByRole('button', { name }),
         );
       }
     } finally {
@@ -608,9 +608,7 @@ describe('ProjectTasksSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(updateTaskStatus).not.toHaveBeenCalled();
     fireEvent.click(markDone);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Mark done', exact: true }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
     expect(await within(card).findByText('Not saved')).toBeTruthy();
     expect(
       within(card).getByText(/This Task can't move from Blocked to Done/),

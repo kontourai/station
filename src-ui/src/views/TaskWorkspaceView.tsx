@@ -667,14 +667,16 @@ function TaskWorkspaceContent({
   );
   const agents = useAgents();
   const task = graph.task;
-  const dispatchSessionId = graph.links.findLast(
-    (link) =>
-      link.source === 'dispatch' &&
-      link.relationType === 'spawned_session' &&
-      link.sourceType === 'task' &&
-      link.sourceId === task.id &&
-      link.targetType === 'session',
-  )?.targetId;
+  const dispatchSessionId = graph.links
+    .filter(
+      (link) =>
+        link.source === 'dispatch' &&
+        link.relationType === 'spawned_session' &&
+        link.sourceType === 'task' &&
+        link.sourceId === task.id &&
+        link.targetType === 'session',
+    )
+    .at(-1)?.targetId;
   const effectiveTask = useMemo(
     () =>
       task.sessionId || !dispatchSessionId
