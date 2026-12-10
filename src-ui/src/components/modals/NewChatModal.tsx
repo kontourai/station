@@ -62,7 +62,6 @@ import {
   type NewChatHandoff,
   type NewChatStartBinding,
   type NewChatStartSelection,
-  type StartAutopilot,
   startBindingRefusal,
   stationIdentityKey,
 } from '../../lib/newChatIntent';
@@ -214,14 +213,12 @@ function startTailFor(
     files,
     ambientContext,
     approval,
-    autopilot,
   }: {
     experience?: SkillExperienceDraft;
     send: boolean;
     files?: File[];
     ambientContext?: string;
     approval?: ApprovalMode;
-    autopilot?: StartAutopilot;
   },
 ) {
   const tail: [
@@ -233,7 +230,6 @@ function startTailFor(
     files?: File[],
     ambientContext?: string,
     approval?: ApprovalMode,
-    autopilot?: StartAutopilot,
   ] =
     choice?.environmentId === 'current'
       ? [
@@ -258,7 +254,6 @@ function startTailFor(
   if (files?.length) tail[5] = files;
   if (ambientContext) tail[6] = ambientContext;
   if (approval) tail[7] = approval;
-  if (autopilot) tail[8] = autopilot;
   return tail;
 }
 
@@ -1011,6 +1006,13 @@ export function NewChatModal({
         setShowChatOptions(true);
         return;
       }
+      if (startSelection?.autopilot) {
+        setSelectFeedback(
+          'Autopilot is set for a chat on this Station. Choose an engine here to start.',
+        );
+        setShowChatOptions(true);
+        return;
+      }
       if (
         experience ||
         !choice.executionAgentId ||
@@ -1117,19 +1119,6 @@ export function NewChatModal({
     // a throw there (a failed lazy chunk, a broken route) previously vanished,
     // which from the user's seat is identical to the silent fall-through.
     const dispatch = (projectSlug?: string, projectName?: string) => {
-      const autopilot = startSelection?.autopilot;
-      if (
-        autopilot &&
-        (!requestAuthority?.isCurrent() ||
-          stationIdentityKey(requestAuthority) !== autopilot.stationKey ||
-          stationIdForEnvironment(choice?.environmentId) !== 'current' ||
-          selected.length > 0)
-      ) {
-        setSelectFeedback(
-          'Start with Autopilot on its original Station and with one model. Your message is kept.',
-        );
-        return;
-      }
       if (selected.length + 1 > MAX_START_MODELS) {
         setSelectFeedback('Choose up to four models.');
         return;
@@ -1223,7 +1212,6 @@ export function NewChatModal({
             files: startFiles,
             ambientContext,
             approval: approvalPick,
-            autopilot,
           }),
         );
         void Promise.resolve(

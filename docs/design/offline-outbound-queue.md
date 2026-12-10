@@ -253,6 +253,11 @@ Approvals are also excluded. They are live server decisions with expiring
 authority. Station queues the user turn that led to an approval, never the
 approval response itself.
 
+A first send with an Autopilot duration chosen on Home waits for its
+conversation grant on the selected Station. If Station refuses the grant,
+the message stays available for retry. The pending activation does not enter
+the browser outbox.
+
 Personal approval defaults are captured for a first interactive send before it
 becomes durable. The pending choice retains the account namespace that selected
 it. Unknown authority holds the choice for verification; a different verified

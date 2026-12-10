@@ -1384,37 +1384,6 @@ export function useSendMessage(
                   ),
                 ) === null
               )));
-        if (startAutopilot) {
-          if (
-            !requestScope?.isCurrent() ||
-            stationIdentityKey({
-              apiBase,
-              authorityKey: requestScope.authorityKey,
-            }) !== startAutopilot.stationKey ||
-            station.host !== true ||
-            !isFirstSend ||
-            queueBusyFollowUp ||
-            sourceStart ||
-            mcpPromptOrigin
-          ) {
-            throw new Error(
-              'Start Autopilot from the original Station in a new chat.',
-            );
-          }
-          const { armStartAutopilot } = await import('../lib/startAutopilot');
-          await armStartAutopilot(
-            apiBase,
-            sentConversationId,
-            startAutopilot.seconds,
-            {
-              requestScope,
-              signal: abortController.signal,
-            },
-          );
-          if (!requestScope.isCurrent())
-            throw new Error('The Station connection changed.');
-          updateChat(sessionId, { startAutopilot: undefined });
-        }
         const dispatchInput = {
           apiBase,
           sessionId,
@@ -1494,6 +1463,37 @@ export function useSendMessage(
             !dispatchInput.skillExperience &&
             dispatchInput.executionOnCurrentStation !== false,
         );
+        if (startAutopilot) {
+          if (
+            !requestScope?.isCurrent() ||
+            stationIdentityKey({
+              apiBase,
+              authorityKey: requestScope.authorityKey,
+            }) !== startAutopilot.stationKey ||
+            station.host !== true ||
+            !isFirstSend ||
+            queueBusyFollowUp ||
+            sourceStart ||
+            mcpPromptOrigin
+          ) {
+            throw new Error(
+              'Start Autopilot from the original Station in a new chat.',
+            );
+          }
+          const { armStartAutopilot } = await import('../lib/startAutopilot');
+          await armStartAutopilot(
+            apiBase,
+            sentConversationId,
+            startAutopilot.seconds,
+            {
+              requestScope,
+              signal: abortController.signal,
+            },
+          );
+          if (!requestScope.isCurrent())
+            throw new Error('The Station connection changed.');
+          updateChat(sessionId, { startAutopilot: undefined });
+        }
         if (queueBusyFollowUp && requestScope && !requestScope.isCurrent())
           throw new Error('The Station connection changed.');
         const queuedResult = queueBusyFollowUp
