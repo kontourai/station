@@ -1,9 +1,18 @@
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type {
-  AutomationConfiguration,
-  AutomationRule,
+import { DatabaseSync } from 'node:sqlite';
+import {
+  AUTOMATION_EVENT_FIELDS,
+  type AutomationConfiguration,
+  type AutomationRule,
+  GITHUB_NEW_ITEM_EVENTS,
 } from '@kontourai/station-contracts/automation';
+import {
+  GITHUB_ISSUE_FIELDS,
+  GITHUB_PULL_REQUEST_FIELDS,
+  ISSUE_OPENED,
+  PULL_REQUEST_OPENED,
+} from '@kontourai/telltale';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
@@ -17,11 +26,21 @@ import {
 } from '../automation-ledger.js';
 import { AutomationStore } from '../automation-store.js';
 import {
+  bindGitHubNewItemsPreview,
   CURSOR_OVERLAP_MS,
   composeGitHubAutomationObservation,
+  FUTURE_ITEM_SKEW_MS,
   GitHubPollAutomationPoller,
   pinnedWorkflowFiles,
+  withNextPollTimes,
 } from '../github-poll.js';
+import {
+  GITHUB_ITEM_REPOSITORY,
+  githubIssue,
+  githubItemsFetcher,
+  githubPullRequest,
+  ISSUE_RULE,
+} from './fixtures/github-created-fixture.js';
 import {
   QUALIFICATION_RULE,
   workflowRun,
@@ -198,6 +217,7 @@ describe('github-poll through the built-in scheduler tick', () => {
         store: new AutomationStore(home),
         ledger: {
           get: () => stopLedger,
+          getExisting: () => stopLedger,
           close,
         },
         fetcher,
@@ -239,6 +259,7 @@ describe('GitHubPollAutomationPoller', () => {
       store: new AutomationStore(home),
       ledger: {
         get: () => ledger,
+        getExisting: () => ledger,
         close: () => undefined,
       },
       fetcher,
@@ -258,7 +279,11 @@ describe('GitHubPollAutomationPoller', () => {
     } as never);
     const personal = composeGitHubAutomationObservation(registry, false, {
       store: new AutomationStore(home),
-      ledger: { get: () => ledger, close: () => undefined },
+      ledger: {
+        get: () => ledger,
+        getExisting: () => ledger,
+        close: () => undefined,
+      },
     });
     expect(personal.poller).toBeDefined();
     await registry.setEnabled('github-automation-observations', true);
@@ -267,7 +292,11 @@ describe('GitHubPollAutomationPoller', () => {
     } as never);
     const hosted = composeGitHubAutomationObservation(hostedRegistry, true, {
       store: new AutomationStore(home),
-      ledger: { get: () => ledger, close: () => undefined },
+      ledger: {
+        get: () => ledger,
+        getExisting: () => ledger,
+        close: () => undefined,
+      },
     });
     expect(hosted).toEqual({ preview: undefined, poller: undefined });
     expect(
@@ -296,7 +325,7 @@ describe('GitHubPollAutomationPoller', () => {
     const subject = new GitHubPollAutomationPoller({
       preview,
       store: new AutomationStore(home),
-      ledger: { get, close: () => undefined },
+      ledger: { get, getExisting: () => undefined, close: () => undefined },
       fetcher,
       integrationSecretResolver: resolver() as never,
     });
@@ -351,7 +380,11 @@ describe('GitHubPollAutomationPoller', () => {
     const subject = new GitHubPollAutomationPoller({
       preview,
       store: new AutomationStore(home),
-      ledger: { get: () => ledger, close: () => undefined },
+      ledger: {
+        get: () => ledger,
+        getExisting: () => ledger,
+        close: () => undefined,
+      },
       fetcher,
       integrationSecretResolver: resolver() as never,
     });
@@ -528,6 +561,14 @@ describe('GitHubPollAutomationPoller', () => {
         lastPolledAt: new Date(T0).toISOString(),
         lastOutcome: 'partial',
         cursorAt: new Date(latest).toISOString(),
+        streams: [
+          {
+            stream: 'workflow_run',
+            lastPolledAt: new Date(T0).toISOString(),
+            lastOutcome: 'partial',
+            reason: 'incomplete',
+          },
+        ],
       },
     ]);
     const firstDeliveries = ledger.listDeliveries();
@@ -759,5 +800,888 @@ describe('pinnedWorkflowFiles', () => {
         },
       ]),
     ).toBeUndefined();
+  });
+});
+
+describe('new GitHub items through the poller and ledger', () => {
+  const T0 = Date.parse('2026-12-06T08:00:00Z');
+  const signal = new AbortController().signal;
+  const issueKey = { sourceId: 'source-1', resource: 'issue' } as const;
+  const pullKey = { sourceId: 'source-1', resource: 'pull_request' } as const;
+  const pullRule: AutomationRule = {
+    ...ISSUE_RULE,
+    id: 'pull-rule',
+    match: {
+      type: 'github.pull_request.opened',
+      where: {
+        'pull_request.author_association': 'COLLABORATOR',
+        'pull_request.draft': 'true',
+        'pull_request.base_ref': 'main',
+        'pull_request.cross_repository': 'true',
+      },
+    },
+  };
+  let home: string;
+  let shared: SharedAutomationLedger;
+  let previewOn: boolean;
+  let observationsOn: boolean;
+  let repositoryId: number;
+  let items: (
+    | ReturnType<typeof githubIssue>
+    | ReturnType<typeof githubPullRequest>['listed']
+  )[];
+  let pullRequests: ReturnType<typeof githubPullRequest>['full'][];
+  const credentials = resolver();
+  const fetchItems = githubItemsFetcher({
+    items: () => items,
+    pullRequests: () => pullRequests,
+    repository: () => ({ ...GITHUB_ITEM_REPOSITORY, id: repositoryId }),
+  });
+  /** A test's answer for one request; undefined falls through to the fixture. */
+  let respond: ((url: string) => Response | undefined) | undefined;
+  const fetcher = vi.fn(
+    async (url: string, _init: RequestInit) =>
+      respond?.(url) ??
+      (url === WORKFLOW_RUNS_URL ? listing([]) : fetchItems(url)),
+  );
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(T0);
+    home = makeTempDir('automation-created-poll-');
+    const directory = join(home, 'automation');
+    shared = new SharedAutomationLedger(
+      () => createAutomationLedger({ directory }),
+      () => existsSync(join(directory, 'automation.sqlite')),
+    );
+    previewOn = true;
+    observationsOn = true;
+    repositoryId = GITHUB_ITEM_REPOSITORY.id;
+    items = [githubIssue(9, iso(T0 - 1_000))];
+    pullRequests = [];
+    respond = undefined;
+    vi.clearAllMocks();
+    writeConfiguration(home, configuration([ISSUE_RULE]));
+  });
+
+  afterEach(() => {
+    shared.close();
+    vi.useRealTimers();
+  });
+
+  function createPoller() {
+    return new GitHubPollAutomationPoller({
+      preview: {
+        select: ({ enabled, disabled }) =>
+          observationsOn ? enabled() : disabled(),
+      },
+      newItemsPreview: {
+        select: ({ enabled, disabled }) => (previewOn ? enabled() : disabled()),
+      },
+      store: new AutomationStore(home),
+      ledger: shared,
+      fetcher,
+      integrationSecretResolver: credentials as never,
+    });
+  }
+
+  async function tick(now: number, poller = createPoller()) {
+    vi.setSystemTime(now);
+    return poller.poll({ now, signal });
+  }
+
+  test('Station’s item fields and types match the published Telltale contract', () => {
+    expect(AUTOMATION_EVENT_FIELDS['github.issue.opened']).toEqual(
+      GITHUB_ISSUE_FIELDS,
+    );
+    expect(AUTOMATION_EVENT_FIELDS['github.pull_request.opened']).toEqual(
+      GITHUB_PULL_REQUEST_FIELDS,
+    );
+    // The Station type is `github.` plus Telltale's type for that resource.
+    expect(
+      Object.entries(GITHUB_NEW_ITEM_EVENTS).map(([type, { resource }]) => [
+        type,
+        resource,
+      ]),
+    ).toEqual([
+      [`github.${ISSUE_OPENED}`, 'issue'],
+      [`github.${PULL_REQUEST_OPENED}`, 'pull_request'],
+    ]);
+  });
+
+  test('the ledger’s stream CHECK names exactly the contract’s resources', () => {
+    shared.get();
+    const db = new DatabaseSync(join(home, 'automation', 'automation.sqlite'), {
+      readOnly: true,
+    });
+    try {
+      const { sql } = db
+        .prepare(
+          "SELECT sql FROM sqlite_master WHERE name = 'automation_created_poll_cursors'",
+        )
+        .get() as { sql: string };
+      const named = /resource IN \(([^)]*)\)/.exec(sql)?.[1];
+      expect(
+        named?.split(',').map((value) => value.trim().slice(1, -1)),
+      ).toEqual(
+        Object.values(GITHUB_NEW_ITEM_EVENTS).map(({ resource }) => resource),
+      );
+    } finally {
+      db.close();
+    }
+  });
+
+  test('first enable records the four-member cursor and no backlog, then a restart delivers only the next issue', async () => {
+    const first = createPoller();
+    expect(await tick(T0, first)).toEqual([
+      expect.objectContaining({ seen: 0, outcome: 'ok' }),
+    ]);
+    expect(shared.get().createdPollState(issueKey)?.cursor).toEqual({
+      resource: 'issue',
+      repository: 'kontourai/station',
+      repositoryId,
+      watermark: 9,
+    });
+    expect(shared.get().listDeliveries()).toEqual([]);
+    expect(
+      fetcher.mock.calls.every(
+        ([url]) => !url.includes('/actions/') && !url.includes('/pulls'),
+      ),
+    ).toBe(true);
+    expect(
+      fetcher.mock.calls.some(
+        ([url]) => url === 'https://api.github.com/repos/kontourai/station',
+      ),
+    ).toBe(true);
+    for (const [, init] of fetcher.mock.calls)
+      expect(new Headers(init.headers).get('Authorization')).toBe(
+        'Bearer ghs_test_token',
+      );
+    expect(credentials.resolveForIntegration).toHaveBeenCalledExactlyOnceWith({
+      integrationId: 'automation:github-poll',
+      secretEnvRefs: { GITHUB_TOKEN: 'github-token' },
+    });
+    expect(credentials.settle).toHaveBeenCalledExactlyOnceWith({
+      outcome: 'success',
+    });
+    first.close();
+    items = [githubIssue(10, iso(T0 + 1_000)), ...items];
+    const restarted = createPoller();
+    expect(await tick(T0 + INTERVAL, restarted)).toEqual([
+      expect.objectContaining({ matched: 1, seen: 1 }),
+    ]);
+    expect(shared.get().listDeliveries()).toEqual([
+      expect.objectContaining({
+        eventType: 'github.issue.opened',
+        outcome: 'matched',
+      }),
+    ]);
+    expect(shared.get().listActionIntents()).toEqual([
+      expect.objectContaining({
+        episodeId: 'issue:910010:opened',
+        event: expect.objectContaining({
+          fields: expect.objectContaining({ 'issue.number': '10' }),
+        }),
+      }),
+    ]);
+    expect(await tick(T0 + 2 * INTERVAL, restarted)).toEqual([
+      expect.objectContaining({ seen: 0 }),
+    ]);
+    expect(shared.get().listDeliveries()).toHaveLength(1);
+  });
+
+  test('same-second issues commit independently and a crash rolls back the second delivery and cursor', async () => {
+    await tick(T0);
+    const beforeCrash = shared.get();
+    const recordIntake = beforeCrash.recordIntake.bind(beforeCrash);
+    const written: string[] = [];
+    const crash = vi
+      .spyOn(beforeCrash, 'recordIntake')
+      .mockImplementation((input) => {
+        const result = recordIntake(input);
+        written.push(input.delivery.semanticKey);
+        if (written.length === 2)
+          throw new Error('Fixture crashed after recording intake');
+        return result;
+      });
+    const created = iso(T0 + 1_000);
+    items = [
+      githubIssue(11, created),
+      githubIssue(10, created),
+      githubIssue(9, iso(T0 - 1_000)),
+    ];
+    expect(await tick(T0 + INTERVAL)).toEqual([]);
+    expect(written).toEqual(['issue:910010:opened', 'issue:910011:opened']);
+    expect(beforeCrash.createdPollState(issueKey)?.cursor?.watermark).toBe(10);
+    expect(beforeCrash.listDeliveries()).toHaveLength(1);
+    expect(
+      beforeCrash.listActionIntents().map(({ episodeId }) => episodeId),
+    ).toEqual(['issue:910010:opened']);
+    crash.mockRestore();
+    shared.close();
+
+    expect(await tick(T0 + 2 * INTERVAL)).toEqual([
+      expect.objectContaining({ matched: 1, seen: 1, duplicate: 0 }),
+    ]);
+    expect(
+      shared
+        .get()
+        .listActionIntents()
+        .map(({ episodeId }) => episodeId),
+    ).toEqual(['issue:910010:opened', 'issue:910011:opened']);
+    expect(shared.get().createdPollState(issueKey)?.cursor?.watermark).toBe(11);
+  });
+
+  test.each([
+    'rule',
+    'source',
+    'new items preview',
+    'observations preview',
+  ] as const)(
+    'disarming via the %s drops the cursor and re-enabling baselines items opened while off',
+    async (through) => {
+      const enabled = configuration([ISSUE_RULE]);
+      await tick(T0);
+      switch (through) {
+        case 'rule':
+          writeConfiguration(
+            home,
+            configuration([{ ...ISSUE_RULE, mode: 'off' }]),
+          );
+          break;
+        case 'source':
+          writeConfiguration(home, {
+            ...enabled,
+            sources: enabled.sources.map((source) => ({
+              ...source,
+              enabled: false,
+            })),
+          });
+          break;
+        case 'new items preview':
+          previewOn = false;
+          break;
+        case 'observations preview':
+          observationsOn = false;
+          break;
+      }
+      fetcher.mockClear();
+      items = [githubIssue(10, iso(T0 + 1_000))];
+      await tick(T0 + INTERVAL);
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(shared.get().createdPollState(issueKey)).toBeUndefined();
+      writeConfiguration(home, enabled);
+      previewOn = observationsOn = true;
+      await tick(T0 + 2 * INTERVAL);
+      expect(shared.get().createdPollState(issueKey)?.cursor?.watermark).toBe(
+        10,
+      );
+      expect(shared.get().listDeliveries()).toEqual([]);
+      items = [
+        githubIssue(11, iso(T0 + 2 * INTERVAL + 1_000)),
+        githubIssue(10, iso(T0 + 1_000)),
+      ];
+      expect(await tick(T0 + 3 * INTERVAL)).toEqual([
+        expect.objectContaining({ matched: 1, seen: 1 }),
+      ]);
+    },
+  );
+
+  test('with the preview off an issue-only source opens no ledger and makes no requests', async () => {
+    previewOn = false;
+    await tick(T0);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(shared.getExisting()).toBeUndefined();
+  });
+
+  test.each([false, true])(
+    'a workflow-only source uses its pinned runs endpoint with the preview set to %s',
+    async (enabled) => {
+      previewOn = enabled;
+      writeConfiguration(home, configuration());
+      await tick(T0);
+      expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+        WORKFLOW_RUNS_URL,
+      ]);
+    },
+  );
+
+  test('a mixed source preserves pinned workflow polling while its independent pull stream matches a fork', async () => {
+    writeConfiguration(
+      home,
+      configuration([QUALIFICATION_RULE, ISSUE_RULE, pullRule]),
+    );
+    await tick(T0);
+    fetcher.mockClear();
+    const pull = githubPullRequest(iso(T0 + 1_000));
+    items = [pull.listed];
+    pullRequests = [pull.full];
+    expect(await tick(T0 + INTERVAL)).toEqual([
+      expect.objectContaining({ matched: 1, seen: 1 }),
+    ]);
+    expect(
+      fetcher.mock.calls
+        .filter(([url]) => url.includes('/actions/'))
+        .map(([url]) => url),
+    ).toEqual([WORKFLOW_RUNS_URL]);
+    expect(fetcher.mock.calls.some(([url]) => url.includes('/pulls?'))).toBe(
+      true,
+    );
+    expect(shared.get().createdPollState(issueKey)?.cursor?.watermark).toBe(10);
+    expect(shared.get().createdPollState(pullKey)?.cursor?.watermark).toBe(10);
+    expect(shared.get().listActionIntents()[0]?.event).toMatchObject({
+      type: 'github.pull_request.opened',
+      semanticKey: 'pull_request:720010:opened',
+      fields: {
+        'pull_request.html_url': 'https://github.com/kontourai/station/pull/10',
+        'pull_request.cross_repository': 'true',
+      },
+    });
+  });
+
+  test('a pull request from a deleted fork matches without a head repository, and one whose base branch is filtered matches only a rule that does not name it', async () => {
+    const anyBase: AutomationRule = {
+      ...pullRule,
+      id: 'pull-any-base',
+      match: {
+        type: 'github.pull_request.opened',
+        where: { 'pull_request.author_association': 'COLLABORATOR' },
+      },
+    };
+    writeConfiguration(home, configuration([pullRule, anyBase]));
+    await tick(T0);
+    const numbered = (number: number) => {
+      const pull = githubPullRequest(iso(T0 + 1_000));
+      const htmlUrl = `https://github.com/kontourai/station/pull/${number}`;
+      return {
+        listed: {
+          ...pull.listed,
+          id: 910_000 + number,
+          number,
+          html_url: htmlUrl,
+          pull_request: {
+            url: `https://api.github.com/repos/kontourai/station/pulls/${number}`,
+            html_url: htmlUrl,
+          },
+        } as typeof pull.listed,
+        full: { ...pull.full, id: 720_000 + number, number, html_url: htmlUrl },
+      };
+    };
+    const deletedFork = numbered(10);
+    const filteredBase = numbered(11);
+    items = [filteredBase.listed, deletedFork.listed];
+    pullRequests = [
+      {
+        ...filteredBase.full,
+        base: { ...filteredBase.full.base, ref: 'main..release' },
+      },
+      {
+        ...deletedFork.full,
+        // GitHub answers null for the head repository of a deleted fork.
+        head: { ...deletedFork.full.head, repo: null },
+      } as unknown as (typeof pullRequests)[number],
+    ];
+    expect(await tick(T0 + INTERVAL)).toEqual([
+      expect.objectContaining({ outcome: 'ok', seen: 2, matched: 2 }),
+    ]);
+    const intents = shared
+      .get()
+      .listActionIntents()
+      .map(({ ruleId, event }) => ({
+        ruleId,
+        number: event.fields['pull_request.number'],
+        event,
+      }))
+      .sort((a, b) =>
+        `${a.number}:${a.ruleId}`.localeCompare(`${b.number}:${b.ruleId}`),
+      );
+    expect(intents.map(({ ruleId, number }) => [number, ruleId])).toEqual([
+      ['10', 'pull-any-base'],
+      ['10', 'pull-rule'],
+      ['11', 'pull-any-base'],
+    ]);
+    const fork = intents[0]!.event.fields;
+    expect(fork).toMatchObject({
+      'pull_request.cross_repository': 'true',
+      'pull_request.base_ref': 'main',
+    });
+    expect(fork).not.toHaveProperty('pull_request.head_repository_id');
+    const filtered = intents[2]!.event.fields;
+    expect(filtered).not.toHaveProperty('pull_request.base_ref');
+    expect(filtered).toMatchObject({
+      'pull_request.head_repository_id': '9876',
+      'pull_request.cross_repository': 'true',
+    });
+  });
+
+  test('a shortened interval applies at the next tick, and a credential-free item stream still waits 15 minutes', async () => {
+    const withInterval = (pollIntervalMs: number, anonymous: boolean) => {
+      const config = configuration([QUALIFICATION_RULE, ISSUE_RULE]);
+      writeConfiguration(home, {
+        ...config,
+        sources: config.sources.map((source) => {
+          if (source.kind !== 'github-poll')
+            throw new Error('Fixture requires a poll source');
+          const { credentialSecretBinding, ...rest } = source;
+          return anonymous
+            ? { ...rest, pollIntervalMs }
+            : { ...source, pollIntervalMs };
+        }),
+      });
+    };
+    const looked = (path: string) =>
+      fetcher.mock.calls.filter(([url]) => url.includes(path)).length;
+    const hour = 60 * 60_000;
+    withInterval(hour, false);
+    await tick(T0);
+    // Shortened to a minute: the next tick a minute later looks at once.
+    withInterval(60_000, false);
+    fetcher.mockClear();
+    await tick(T0 + 60_000);
+    expect(looked('/actions/')).toBe(1);
+    expect(looked('/issues')).toBeGreaterThan(0);
+    const scheduled = withNextPollTimes(
+      shared.get().listPolls(),
+      new AutomationStore(home).read().sources,
+    );
+    expect(
+      scheduled[0]?.streams?.map(({ stream, nextDueAt }) => [
+        stream,
+        nextDueAt,
+      ]),
+    ).toEqual([
+      ['workflow_run', new Date(T0 + 120_000).toISOString()],
+      ['issue', new Date(T0 + 120_000).toISOString()],
+    ]);
+    // Without a credential, a one-minute interval still spaces item looks
+    // 15 minutes apart; the workflow stream follows the minute.
+    withInterval(60_000, true);
+    fetcher.mockClear();
+    for (let minute = 2; minute < 16; minute += 1)
+      await tick(T0 + minute * 60_000);
+    expect(looked('/actions/')).toBe(14);
+    expect(looked('/issues')).toBe(0);
+    expect(
+      withNextPollTimes(
+        shared.get().listPolls(),
+        new AutomationStore(home).read().sources,
+      )[0]?.streams?.[1]?.nextDueAt,
+    ).toBe(new Date(T0 + 60_000 + 15 * 60_000).toISOString());
+    await tick(T0 + 16 * 60_000);
+    expect(looked('/issues')).toBeGreaterThan(0);
+  });
+
+  test('credential-free streams retry no sooner than 15 minutes independently of workflow settings', async () => {
+    const config = configuration([ISSUE_RULE, pullRule]);
+    writeConfiguration(home, {
+      ...config,
+      sources: config.sources.map((source) => {
+        if (source.kind !== 'github-poll')
+          throw new Error('Fixture requires a poll source');
+        const { credentialSecretBinding, ...anonymous } = source;
+        return anonymous;
+      }),
+    });
+    await tick(T0);
+    expect(fetcher).toHaveBeenCalled();
+    expect(credentials.resolveForIntegration).not.toHaveBeenCalled();
+    fetcher.mockClear();
+    await tick(T0 + INTERVAL);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(await tick(T0 + 3 * INTERVAL)).toEqual([
+      expect.objectContaining({ outcome: 'ok' }),
+    ]);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
+  test('a replaced repository stalls the stream and reports an unavailable source poll until reset', async () => {
+    writeConfiguration(home, configuration([QUALIFICATION_RULE, ISSUE_RULE]));
+    await tick(T0);
+    repositoryId += 1;
+    items = [githubIssue(10, iso(T0 + 1_000))];
+    await tick(T0 + INTERVAL);
+    expect(shared.get().createdPollState(issueKey)).toMatchObject({
+      lastOutcome: 'repository_changed',
+      cursor: { repositoryId: repositoryId - 1, watermark: 9 },
+    });
+    expect(shared.get().listPolls()).toEqual([
+      expect.objectContaining({
+        sourceId: 'source-1',
+        lastOutcome: 'unavailable',
+      }),
+    ]);
+    fetcher.mockClear();
+    expect(await tick(T0 + INTERVAL * 2)).toEqual([
+      expect.objectContaining({ outcome: 'unavailable' }),
+    ]);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([WORKFLOW_RUNS_URL]);
+    expect(shared.get().listPolls()[0]?.lastOutcome).toBe('unavailable');
+    expect(shared.get().listDeliveries()).toEqual([]);
+  });
+
+  test('turning the preview off during the listing prevents any later request and discards its response', async () => {
+    fetcher.mockImplementationOnce(async (url) => {
+      previewOn = false;
+      return fetchItems(url);
+    });
+    expect(await tick(T0)).toEqual([
+      expect.objectContaining({ outcome: 'skipped-disabled' }),
+    ]);
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(shared.get().createdPollState(issueKey)).toBeUndefined();
+  });
+  test('an issue dated just after Station’s clock waits, holds the issues after it, and is matched once the clock passes it', async () => {
+    await tick(T0);
+    const now = T0 + INTERVAL;
+    items = [
+      githubIssue(11, iso(now - 1_000)),
+      githubIssue(10, iso(now + 2_000)),
+      githubIssue(9, iso(T0 - 1_000)),
+    ];
+    expect(await tick(now)).toEqual([
+      expect.objectContaining({ outcome: 'partial', seen: 0, matched: 0 }),
+    ]);
+    expect(shared.get().listDeliveries()).toEqual([]);
+    expect(shared.get().createdPollState(issueKey)).toMatchObject({
+      lastOutcome: 'not_yet',
+      cursor: { watermark: 9 },
+    });
+    expect(shared.get().listPolls()[0]?.streams).toEqual([
+      expect.objectContaining({
+        stream: 'issue',
+        lastOutcome: 'partial',
+        reason: 'not_yet',
+      }),
+    ]);
+    expect(await tick(now + INTERVAL)).toEqual([
+      expect.objectContaining({ outcome: 'ok', matched: 2, seen: 2 }),
+    ]);
+    expect(
+      shared
+        .get()
+        .listActionIntents()
+        .map(({ episodeId }) => episodeId)
+        .sort(),
+    ).toEqual(['issue:910010:opened', 'issue:910011:opened']);
+    expect(shared.get().createdPollState(issueKey)?.cursor?.watermark).toBe(11);
+  });
+
+  test('an issue dated beyond the tolerated skew is refused as clock_behind, the stream moves past it, and its record says the clock is behind', async () => {
+    await tick(T0);
+    const now = T0 + INTERVAL;
+    items = [
+      githubIssue(11, iso(now - 1_000)),
+      githubIssue(10, iso(now + FUTURE_ITEM_SKEW_MS + 60_000)),
+      githubIssue(9, iso(T0 - 1_000)),
+    ];
+    expect(await tick(now)).toEqual([
+      expect.objectContaining({
+        outcome: 'partial',
+        refused: 1,
+        matched: 1,
+        seen: 2,
+      }),
+    ]);
+    expect(shared.get().createdPollState(issueKey)).toMatchObject({
+      lastOutcome: 'clock_behind',
+      cursor: { watermark: 11 },
+    });
+    const deliveries = shared.get().listDeliveries();
+    expect(
+      deliveries.map(({ outcome, reason }) => [outcome, reason ?? null]).sort(),
+    ).toEqual([
+      ['matched', null],
+      ['refused', 'clock_behind'],
+    ]);
+    const [poll] = shared.get().listPolls();
+    expect(poll?.lastOutcome).toBe('partial');
+    expect(poll?.streams).toEqual([
+      {
+        stream: 'issue',
+        lastPolledAt: new Date(now).toISOString(),
+        lastOutcome: 'partial',
+        reason: 'clock_behind',
+      },
+    ]);
+    // The next look over nothing new is complete again.
+    expect(await tick(now + INTERVAL)).toEqual([
+      expect.objectContaining({ outcome: 'ok', seen: 0 }),
+    ]);
+    expect(shared.get().listPolls()[0]?.streams?.[0]).not.toHaveProperty(
+      'reason',
+    );
+  });
+
+  test('a look that runs out of requests records how far behind the stream is, and the next look goes on', async () => {
+    await tick(T0);
+    const now = T0 + INTERVAL;
+    // Only #9 and #60 are on the newest page: every number between is read on
+    // its own, more than one look's allowance.
+    items = [
+      githubIssue(60, iso(now - 1_000)),
+      githubIssue(9, iso(T0 - 1_000)),
+    ];
+    expect(await tick(now)).toEqual([
+      expect.objectContaining({ outcome: 'partial', seen: 0 }),
+    ]);
+    const state = shared.get().createdPollState(issueKey);
+    expect(state?.lastOutcome).toBe('partial');
+    const watermark = state?.cursor?.watermark ?? 0;
+    expect(watermark).toBeGreaterThan(9);
+    expect(watermark).toBeLessThan(60);
+    const [stream] = shared.get().listPolls()[0]?.streams ?? [];
+    expect(stream).toEqual({
+      stream: 'issue',
+      lastPolledAt: new Date(now).toISOString(),
+      lastOutcome: 'partial',
+      reason: 'incomplete',
+      behind: 60 - watermark,
+    });
+    let at = now;
+    for (let look = 0; look < 5; look += 1) {
+      at += INTERVAL;
+      const [summary] = await tick(at);
+      if (summary?.outcome === 'ok') break;
+    }
+    expect(shared.get().createdPollState(issueKey)?.cursor?.watermark).toBe(60);
+    expect(shared.get().listPolls()[0]?.streams?.[0]).not.toHaveProperty(
+      'behind',
+    );
+    expect(
+      shared
+        .get()
+        .listActionIntents()
+        .map(({ episodeId }) => episodeId),
+    ).toEqual(['issue:910060:opened']);
+  });
+
+  test('one listing reads the configuration a bounded number of times however many requests it makes', async () => {
+    const read = vi.spyOn(AutomationStore.prototype, 'read');
+    await tick(T0);
+    // Two reads per request, as before, would be more than the requests.
+    expect(fetcher.mock.calls.length).toBeGreaterThan(10);
+    expect(read.mock.calls.length).toBeLessThanOrEqual(8);
+    read.mockRestore();
+  });
+
+  test('with observations off, a tick over an existing ledger with no stream rows writes nothing', async () => {
+    writeConfiguration(home, configuration());
+    await tick(T0);
+    const existing = shared.getExisting();
+    if (!existing) throw new Error('Fixture expects an existing ledger');
+    expect(existing.createdPollState(issueKey)).toBeUndefined();
+    const writes = vi.spyOn(
+      existing as unknown as { transaction: (work: () => unknown) => unknown },
+      'transaction',
+    );
+    observationsOn = false;
+    fetcher.mockClear();
+    expect(await tick(T0 + INTERVAL)).toEqual([]);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(writes).not.toHaveBeenCalled();
+    // A stream row to drop is a write, once.
+    observationsOn = true;
+    writeConfiguration(home, configuration([ISSUE_RULE]));
+    await tick(T0 + 2 * INTERVAL);
+    expect(existing.createdPollState(issueKey)).toBeDefined();
+    writes.mockClear();
+    observationsOn = false;
+    await tick(T0 + 3 * INTERVAL);
+    expect(writes).toHaveBeenCalledOnce();
+    expect(existing.createdPollState(issueKey)).toBeUndefined();
+    writes.mockClear();
+    await tick(T0 + 4 * INTERVAL);
+    expect(writes).not.toHaveBeenCalled();
+  });
+
+  test('an issue stream failure stays visible when the workflow stream has looked more recently', async () => {
+    const config = configuration([QUALIFICATION_RULE, ISSUE_RULE]);
+    writeConfiguration(home, {
+      ...config,
+      sources: config.sources.map((source) => {
+        if (source.kind !== 'github-poll')
+          throw new Error('Fixture requires a poll source');
+        const { credentialSecretBinding, ...anonymous } = source;
+        return anonymous;
+      }),
+    });
+    respond = (url) =>
+      url.includes('/issues?')
+        ? new Response('{}', { status: 503 })
+        : undefined;
+    await tick(T0);
+    respond = undefined;
+    // The credential-free issue stream is not due again for 15 minutes.
+    await tick(T0 + INTERVAL);
+    const scheduled = () =>
+      withNextPollTimes(
+        shared.get().listPolls(),
+        new AutomationStore(home).read().sources,
+      );
+    const [poll] = scheduled();
+    expect(poll).toMatchObject({
+      sourceId: 'source-1',
+      lastPolledAt: new Date(T0 + INTERVAL).toISOString(),
+      lastOutcome: 'unavailable',
+    });
+    expect(poll?.streams).toEqual([
+      {
+        stream: 'workflow_run',
+        lastPolledAt: new Date(T0 + INTERVAL).toISOString(),
+        lastOutcome: 'ok',
+        nextDueAt: new Date(T0 + 2 * INTERVAL).toISOString(),
+      },
+      {
+        stream: 'issue',
+        lastPolledAt: new Date(T0).toISOString(),
+        lastOutcome: 'unavailable',
+        reason: 'unavailable',
+        // A stream without a credential is spaced 15 minutes apart.
+        nextDueAt: new Date(T0 + 15 * 60_000).toISOString(),
+      },
+    ]);
+    // The published time is the poller's: not before it, and at it.
+    fetcher.mockClear();
+    await tick(T0 + 15 * 60_000 - 1);
+    expect(
+      fetcher.mock.calls.filter(([url]) => url.includes('/issues')),
+    ).toEqual([]);
+    await tick(T0 + 15 * 60_000);
+    expect(
+      fetcher.mock.calls.filter(([url]) => url.includes('/issues')).length,
+    ).toBeGreaterThan(0);
+    expect(scheduled()[0]?.streams?.[1]).toEqual({
+      stream: 'issue',
+      lastPolledAt: new Date(T0 + 15 * 60_000).toISOString(),
+      lastOutcome: 'ok',
+      nextDueAt: new Date(T0 + 30 * 60_000).toISOString(),
+    });
+  });
+
+  test('a cursor that is not this stream’s stalls it once and later ticks make no request', async () => {
+    shared.get().commitCreatedPoll(
+      issueKey,
+      {
+        lastPolledAt: T0 - INTERVAL,
+        lastOutcome: 'ok',
+        cursor: {
+          resource: 'pull_request',
+          repository: 'kontourai/station',
+          repositoryId,
+          watermark: 9,
+        },
+      },
+      () => undefined,
+    );
+    expect(await tick(T0)).toEqual([
+      expect.objectContaining({ outcome: 'unavailable' }),
+    ]);
+    expect(shared.get().createdPollState(issueKey)?.lastOutcome).toBe(
+      'invalid_cursor',
+    );
+    expect(shared.get().listPolls()[0]?.streams).toEqual([
+      expect.objectContaining({
+        stream: 'issue',
+        lastOutcome: 'unavailable',
+        reason: 'invalid_cursor',
+      }),
+    ]);
+    // A stopped stream has no next look until a person resets it.
+    expect(
+      withNextPollTimes(
+        shared.get().listPolls(),
+        new AutomationStore(home).read().sources,
+      )[0]?.streams?.[0],
+    ).not.toHaveProperty('nextDueAt');
+    fetcher.mockClear();
+    expect(await tick(T0 + INTERVAL)).toEqual([
+      expect.objectContaining({ outcome: 'unavailable' }),
+    ]);
+    expect(await tick(T0 + 2 * INTERVAL)).toEqual([
+      expect.objectContaining({ outcome: 'unavailable' }),
+    ]);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(shared.get().listDeliveries()).toEqual([]);
+  });
+
+  test.each([
+    ['a rate limit (429)', 429, {}, 'unavailable'],
+    [
+      'a rate limit (403)',
+      403,
+      { 'x-ratelimit-remaining': '0' },
+      'unavailable',
+    ],
+    ['a forbidden read (403)', 403, {}, 'unavailable'],
+    ['a refused credential (401)', 401, {}, 'unauthorized'],
+  ] as const)(
+    '%s mid-listing keeps what was classified before it and waits a full interval',
+    async (_name, status, headers, outcome) => {
+      await tick(T0);
+      const now = T0 + INTERVAL;
+      items = [
+        githubIssue(12, iso(now - 1_000)),
+        githubIssue(11, iso(now - 2_000)),
+        githubIssue(10, iso(now - 3_000)),
+        githubIssue(9, iso(T0 - 1_000)),
+      ];
+      // #11 is missing from the newest page, so it is read on its own, after
+      // #10 is classified from the page.
+      respond = (url) =>
+        url.includes('/issues?')
+          ? Response.json(items.filter(({ number }) => number !== 11))
+          : url.endsWith('/issues/11')
+            ? new Response('{}', { status, headers })
+            : undefined;
+      expect(await tick(now)).toEqual([
+        expect.objectContaining({ outcome, matched: 1, seen: 1 }),
+      ]);
+      expect(
+        shared
+          .get()
+          .listActionIntents()
+          .map(({ episodeId }) => episodeId),
+      ).toEqual(['issue:910010:opened']);
+      expect(shared.get().createdPollState(issueKey)).toMatchObject({
+        lastOutcome: outcome,
+        cursor: { watermark: 10 },
+      });
+      expect(shared.get().listPolls()[0]?.streams).toEqual([
+        expect.objectContaining({
+          stream: 'issue',
+          lastOutcome: outcome,
+          reason: outcome,
+        }),
+      ]);
+      respond = undefined;
+      fetcher.mockClear();
+      expect(await tick(now + INTERVAL - 1)).toEqual([
+        expect.objectContaining({ outcome: 'skipped-not-due' }),
+      ]);
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(await tick(now + INTERVAL)).toEqual([
+        expect.objectContaining({ outcome: 'ok', matched: 2 }),
+      ]);
+      expect(shared.get().createdPollState(issueKey)?.cursor?.watermark).toBe(
+        12,
+      );
+    },
+  );
+
+  test('the new items preview is bound once on a personal Station and never offered on a hosted one', () => {
+    const personal = new FeaturePreviewRegistry(home, {
+      info: () => undefined,
+    } as never);
+    expect(bindGitHubNewItemsPreview(personal, false)).toBeDefined();
+    expect(
+      personal.list().some(({ id }) => id === 'github-automation-new-items'),
+    ).toBe(true);
+    const hosted = new FeaturePreviewRegistry(home, {
+      info: () => undefined,
+    } as never);
+    expect(bindGitHubNewItemsPreview(hosted, true)).toBeUndefined();
+    expect(
+      hosted.list().some(({ id }) => id === 'github-automation-new-items'),
+    ).toBe(false);
   });
 });
