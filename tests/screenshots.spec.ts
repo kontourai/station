@@ -7401,13 +7401,13 @@ function projectCoordinationScreens(): Screen[] {
                         success: true,
                         data: {
                           projectSlug: slug,
-                          canManage: true,
+                          canChange: true,
                           settings: {
                             fixFailingChecks: false,
                             addressReviewComments: false,
                             reviewEachHead: false,
                           },
-                          activeCount: 0,
+                          stillOn: 0,
                         },
                       },
                     });
@@ -7658,7 +7658,9 @@ function projectCoordinationScreens(): Screen[] {
                   'Verify every export before the release',
                 );
                 await expect(
-                  body.getByText('Choose a unique project name.'),
+                  body.getByText('Choose a unique project name.', {
+                    exact: true,
+                  }),
                 ).toBeVisible();
               }
             } else if (section === 'partial-save') {
@@ -7680,7 +7682,9 @@ function projectCoordinationScreens(): Screen[] {
               await expect(feedback).toBeChecked();
             } else if (section === 'unavailable') {
               await expect(
-                body.getByText('Memory is off', { exact: true }),
+                body.getByText('Project memory, models and usage is off', {
+                  exact: true,
+                }),
               ).toBeVisible();
               await expect(
                 body.getByRole('button', { name: 'Open Feature previews' }),

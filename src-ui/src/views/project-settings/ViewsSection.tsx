@@ -227,6 +227,7 @@ export default function ViewsSection({
         <Dialog
           title={selectedRow.label}
           closeLabel="Close view actions"
+          overlayClassName="responsive-sheet"
           onClose={() => setSelected(undefined)}
         >
           <div className="content-stack">
@@ -257,6 +258,7 @@ export default function ViewsSection({
           message={`${appName(removing)} stays installed and in your sidebar.`}
           confirmLabel="Remove view"
           cancelLabel="Keep"
+          overlayClassName="responsive-sheet"
           variant="danger"
           pending={write.pending}
           details={

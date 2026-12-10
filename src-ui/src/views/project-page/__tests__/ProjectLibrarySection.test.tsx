@@ -15,7 +15,6 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-const flags = new Set<string>();
 const navigate = vi.fn();
 const request = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 const addUpload = vi.fn<(path: string) => Promise<Response>>();
@@ -32,10 +31,8 @@ function captureScope() {
 }
 let items: ProjectLibraryItem[] = [];
 let libraryState: 'ok' | 'error' = 'ok';
+let libraryAvailable = true;
 
-vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => flags,
-}));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: captureScope,
 }));
@@ -46,7 +43,7 @@ vi.mock('@kontourai/station-sdk/project-library', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('@kontourai/station-sdk/project-library')
   >()),
-  readProjectLibraryCapability: async () => true,
+  readProjectLibraryCapability: async () => libraryAvailable,
   downloadProjectLibraryContent: vi.fn(async () => ({
     bytes: new TextEncoder().encode('quarterly findings'),
     mediaType: 'text/plain',
@@ -121,8 +118,7 @@ const orphanItem: ProjectLibraryItem = {
 };
 
 beforeEach(() => {
-  flags.clear();
-  flags.add('project-library');
+  libraryAvailable = true;
   items = [uploadItem, keptItem, orphanItem];
   libraryState = 'ok';
   navigate.mockReset();
@@ -237,7 +233,8 @@ describe('ProjectLibrarySection', () => {
     });
 
     expect(await screen.findByText('Added 2 files.')).toBeTruthy();
-    expect(screen.getByText("1 file didn't upload: rejected.md")).toBeTruthy();
+    expect(screen.getByText('Upload did not finish')).toBeTruthy();
+    expect(screen.getByText('rejected.md')).toBeTruthy();
     expect(await screen.findByText('second.md')).toBeTruthy();
     expect(screen.getByText('third.md')).toBeTruthy();
     expect(screen.queryByText('rejected.md')).toBeNull();
@@ -353,9 +350,13 @@ describe('ProjectLibrarySection', () => {
     expect(await screen.findByText('added.md')).toBeTruthy();
   });
 
-  test('nothing renders while the preview is off', () => {
-    flags.clear();
+  test('shows the update required state when Station has no Library capability', async () => {
+    libraryAvailable = false;
     mount();
-    expect(screen.queryByText('Library')).toBeNull();
+    expect(
+      await screen.findByText("This Station can't keep a Library"),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add files' })).toBeNull();
+    expect(libraryRequests()).toEqual([]);
   });
 });

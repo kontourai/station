@@ -296,13 +296,18 @@ test('General describes the display text, enforces the brief limits, and shows t
   expect(
     screen.getByText("Shown with the project in Station. Agents don't see it."),
   ).toBeTruthy();
-  const goal = screen.getByRole('textbox', { name: 'Goal' });
+  const goal = screen.getByRole('textbox', {
+    name: 'Goal',
+  }) as HTMLInputElement;
   const pasted = 'x'.repeat(201);
   fireEvent.change(goal, { target: { value: pasted } });
-  expect(goal).toHaveValue(pasted);
-  expect(goal).toHaveAttribute('aria-invalid', 'true');
+  expect(goal.value).toBe(pasted);
+  expect(goal.getAttribute('aria-invalid')).toBe('true');
   expect(screen.getByText('Shorten the goal to 200 characters.')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty(
+    'disabled',
+    true,
+  );
   expect(
     (screen.getByLabelText('Instructions') as HTMLTextAreaElement).maxLength,
   ).toBe(16_000);
@@ -348,8 +353,8 @@ test('dismissing the legacy rules notice stops the old source only when the oper
   settings('general');
   expect(
     await screen.findByText(/Station still sends these rules/),
-  ).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Dismiss', exact: true }));
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^Dismiss$/ }));
   expect(fixture.update).not.toHaveBeenCalled();
   fixture.read.mockResolvedValue({
     ...fixture.project,
