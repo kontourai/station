@@ -2,6 +2,7 @@ import { INBOX_SCOPE_CURRENT_PROJECT } from '@kontourai/station-contracts/device
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useOptionalShortcutRegistry } from '../../contexts/KeyboardShortcutsContext';
+import { useNavigation } from '../../contexts/NavigationContext';
 import { isCurrentInboxItem } from '../../views/home/conversation-read-state';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
@@ -174,7 +175,13 @@ export function ChatWorkspaceLists({
   );
   const [query, setQuery] = useState('');
   const [openError, setOpenError] = useState<string>();
-  const showRows = !isMobile || paletteOpen;
+  const pathname = useNavigation((state) => state.pathname);
+  const showSidebarRows =
+    pathname !== '/chats' && !pathname?.startsWith('/chats/');
+  const sidebarSlots = showSidebarRows
+    ? slots
+    : slots.filter(({ name }) => name.startsWith('start:'));
+  const showRows = (!isMobile && showSidebarRows) || paletteOpen;
   const controller = useInboxPanelController({
     ...options,
     items: showRows ? options.items : NO_ITEMS,
@@ -258,7 +265,7 @@ export function ChatWorkspaceLists({
   return (
     <>
       {!isMobile &&
-        slots.map(({ name, element }) => {
+        sidebarSlots.map(({ name, element }) => {
           if (name === 'tools') {
             return createPortal(
               <div className="chat-sidebar-toolbar">

@@ -513,6 +513,9 @@ const loadChatDockInboxPanel = () =>
     default: module.ChatDockInboxPanel,
   }));
 
+const loadChatsSplit = () =>
+  import('./ChatsSplit').then(({ ChatsSplit }) => ({ default: ChatsSplit }));
+
 const loadMobileInboxPanel = () =>
   import('./MobileInboxPanel').then((module) => ({
     default: module.MobileInboxPanel,
@@ -6549,6 +6552,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     duplicating the header's own expand/collapse toggle
                     (the "Show chats/Hide chats" row of the header's More
                     menu since #1536 F, the single control for this now). */}
+                      {workspaceShown &&
+                        chatWorkspace &&
+                        inChatsRoute &&
+                        !isMobile && (
+                          <LazyBoundary
+                            load={loadChatsSplit}
+                            shareAcrossMounts
+                            componentProps={{
+                              ...desktopInboxPanelProps,
+                              onNewChat: openNewChatFromDesktopInbox,
+                            }}
+                            pending={<SkeletonBlock label="Loading chats" />}
+                          />
+                        )}
                       {workspaceShown &&
                         !chatWorkspace &&
                         desktopInboxAvailable &&
