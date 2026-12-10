@@ -555,7 +555,7 @@ test.each([false, true])(
     );
     const row = list.getByRole('listitem');
     expect(within(row).getByText('Review the patch')).toBeTruthy();
-    expect(within(row).getByText('Running')).toBeTruthy();
+    expect(within(row).getByText('Working')).toBeTruthy();
     fireEvent.click(
       within(row).getByRole('button', {
         name: enabled ? 'Open chat' : /^Open .*Review the patch/,
