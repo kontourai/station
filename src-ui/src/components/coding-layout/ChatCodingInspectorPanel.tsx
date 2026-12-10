@@ -75,8 +75,11 @@ export function ChatInspectorPanel({
   );
   const work =
     tab === 'delegated'
-      ? foldTranscriptChildren(history.data?.events)
-      : undefined;
+      ? [...foldTranscriptChildren(history.data?.events)].filter(
+          ([, child]) =>
+            child.item.status !== 'running' || !details.details?.runningWork,
+        )
+      : [];
   const content = (
     <>
       <ResponsiveDialogHeader
@@ -132,7 +135,7 @@ export function ChatInspectorPanel({
                     </Button>
                   }
                 />
-              ) : work?.size ? (
+              ) : work.length > 0 ? (
                 <ConversationConnectionProvider
                   value={{
                     apiBase: data.apiBase,
@@ -140,7 +143,7 @@ export function ChatInspectorPanel({
                     station: data.station,
                   }}
                 >
-                  {[...work].map(([key, child]) => (
+                  {work.map(([key, child]) => (
                     <SubagentTranscriptCard
                       key={key}
                       child={{ ...child, stationName: data.where }}
