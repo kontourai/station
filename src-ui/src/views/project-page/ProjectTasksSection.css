@@ -39,6 +39,7 @@
 
 .project-task-board[data-layout="swipe"] .segmented__option {
   min-height: 44px;
+  padding-inline: var(--k-space-2);
 }
 
 .project-tasks-section__needs-you {

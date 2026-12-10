@@ -11,6 +11,7 @@ import type { TaskListRecord } from '@kontourai/station-sdk';
 import {
   type FocusEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -95,13 +96,24 @@ export function ProjectTaskBoard({
   const [showDone, setShowDone] = useState(false);
   const announcement = useWaitingAnnouncement(derivations, tasks, settled);
 
+  const revealLane = useCallback((id: TaskBoardLane, inStrip: boolean) => {
+    const lane = laneElements.current.get(id);
+    if (!lane) return;
+    const strip = laneStrip.current;
+    if (inStrip && strip) {
+      strip.scrollLeft +=
+        lane.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+    } else {
+      lane.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      lane.focus({ preventScroll: true });
+    }
+  }, []);
+
   useEffect(() => {
-    if (!selectedLane) return;
+    if (!selectedLane || list) return;
     setActiveLane(selectedLane);
-    const target = laneElements.current.get(selectedLane);
-    target?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    if (!swipe) target?.focus({ preventScroll: true });
-  }, [selectedLane, swipe]);
+    revealLane(selectedLane, swipe);
+  }, [list, revealLane, selectedLane, swipe]);
 
   useEffect(() => {
     if (!swipe || typeof IntersectionObserver === 'undefined') return;
@@ -222,9 +234,7 @@ export function ProjectTaskBoard({
           }))}
           onChange={(id) => {
             setActiveLane(id);
-            laneElements.current
-              .get(id)
-              ?.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+            revealLane(id, true);
           }}
         />
       )}

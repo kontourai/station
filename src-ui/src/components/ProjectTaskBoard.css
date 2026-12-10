@@ -83,6 +83,14 @@
   overflow-wrap: anywhere;
 }
 
+.task-card > .inbox-row__flag {
+  --inbox-row-text-size: var(--k-text-sm);
+  --inbox-row-line: var(--k-leading-normal);
+  --inbox-row-pad-block: 0px;
+  --inbox-row-pad-inline: 0px;
+  --inbox-row-unread-gutter: 0px;
+}
+
 .task-card__title {
   color: var(--k-text);
   font-weight: 600;

@@ -139,6 +139,8 @@ test('on a phone the status and actions meet the touch floor and the selected la
       .toBe('true');
     const lane = page.getByRole('region', { name: 'In review', exact: true });
     expect((await lane.boundingBox())?.width).toBeLessThanOrEqual(390);
+    const lanePicker = page.getByRole('group', { name: 'Task lanes' });
+    const pickerLeft = (await lanePicker.boundingBox())?.x;
     await page.getByRole('button', { name: 'Done 0' }).click();
     expect(
       await page
@@ -146,6 +148,7 @@ test('on a phone the status and actions meet the touch floor and the selected la
         .getByText('Nothing here')
         .isVisible(),
     ).toBe(true);
+    expect((await lanePicker.boundingBox())?.x).toBe(pickerLeft);
     const checklistRow = page.locator('label', {
       hasText: 'Keep the release checklist',
     });
