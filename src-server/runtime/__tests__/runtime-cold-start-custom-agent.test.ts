@@ -2190,6 +2190,11 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         bound: expect.any(Function),
         stop: expect.any(Function),
       }),
+      // #6048: the Wi-Fi listeners reach the server beside its loopback one.
+      expect.objectContaining({
+        attach: expect.any(Function),
+        configure: expect.any(Function),
+      }),
     );
     expect(attachVoiceWebSocket).toHaveBeenCalledWith(
       port + 2,

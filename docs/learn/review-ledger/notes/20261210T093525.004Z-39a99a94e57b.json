@@ -1,0 +1,7 @@
+{
+  "revision": "d852c3a317d312e4f84e53537c850f6218fad94e",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Reviewed the SDK related-pane entry and its actual browser caller. The setup change compiles the test Station before the process-start deadline. The browser still verifies each related operation and the tool open in the sandboxed frame.","inputs":["docs/reference/sdk.md","tests/related-panes-frame.spec.ts"]}
+  ]
+}
