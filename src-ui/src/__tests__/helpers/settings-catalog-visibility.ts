@@ -14,6 +14,7 @@ export function visibleCatalogIds(options: {
   developerToolsEnabled?: boolean;
   experimentalTrustEnabled?: boolean;
   experimentalStationRoutesEnabled?: boolean;
+  chatWorkspaceEnabled?: boolean;
 }) {
   return SETTINGS_CATALOG.filter((entry) => {
     // A target that needs Developer tools as well as its own condition.
@@ -27,6 +28,8 @@ export function visibleCatalogIds(options: {
       return options.experimentalTrustEnabled === true;
     if (entry.conditional === 'experimental-station-routes')
       return options.experimentalStationRoutesEnabled === true;
+    if (entry.conditional === 'chat-workspace')
+      return options.chatWorkspaceEnabled === true;
     if (entry.conditional === 'operator') return options.isOperator === true;
     return true;
   }).map((entry) => entry.id);
