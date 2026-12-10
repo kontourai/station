@@ -37,6 +37,7 @@ const CALLOUT_CONTROL =
 const STANDARD_ACTION =
   /(?:__action\b|__confirm\b|--(?:primary|secondary|danger)\b)/;
 const ACTION_TAG = /^(?:button|Button|ActionControl|NoticeAction)$/;
+const ALERT_OWNERS = new Set(['packages/sdk/src/components/ErrorState.tsx']);
 // The kit's Badge and StatusBadge are uppercase mono tags with a 128px floor.
 // A state is a StatusChip, a kind or scope a Tag, a number a Count. Panes
 // import published packages only, so the rule covers the shell.
@@ -67,6 +68,7 @@ const REMEDIES = Object.freeze({
     'use Select from @kontourai/ui/react (a trigger with .choice-trigger for a menu); a native select has OS chrome.',
   'alert-with-action':
     'use ErrorState with an action (variant="compact" inline). If the action is not a recovery (dismiss, conflict choice, navigation), baseline it with a reason in the PR.',
+  'literal-alert': 'use ErrorState for errors or ReadFailure for failed reads.',
 });
 
 const KIT_MODULE = /^@kontourai\/ui(?:\/|$)/;
@@ -373,6 +375,9 @@ export function inspectComponentStyle(file, source) {
       alert.hit = true;
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(ast);
+      if (!ALERT_OWNERS.has(file) && hasLiteralRole(node, ast, /^alert$/)) {
+        findings.push({ kind: 'literal-alert', key: tag });
+      }
       if (tag === 'dialog') {
         findings.push({ kind: 'bespoke-dialog', key: tag });
       }
@@ -543,17 +548,27 @@ if (invokedDirectly(import.meta.url)) {
   );
   if (baseline.version !== 1)
     throw new Error('Unsupported component/style baseline version');
-  const added = compareComponentStyle(
-    componentStyleInventory(),
-    baseline.files,
-  );
+  const current = componentStyleInventory();
+  const added = compareComponentStyle(current, baseline.files);
   for (const finding of added) {
     console.error(
       `${finding.file}: ${finding.key} (+${finding.added}); ${REMEDIES[finding.key.split(':', 1)[0]]}`,
     );
   }
+  console.log(`Component/style hygiene: ${added.length} new finding(s).`);
+  const countAlerts = (files) =>
+    Object.values(files).reduce(
+      (total, counts) =>
+        total +
+        Object.entries(counts).reduce(
+          (count, [key, value]) =>
+            key.startsWith('literal-alert:') ? count + value : count,
+          0,
+        ),
+      0,
+    );
   console.log(
-    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog, state-badge, retired-button, raw-select, kit-accent-fill, callout-action or alert-with-action finding(s).`,
+    `Literal alerts outside state owners: ${countAlerts(current)} (baseline ${countAlerts(baseline.files)}).`,
   );
   if (added.length) process.exitCode = 1;
   try {

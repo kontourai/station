@@ -126,7 +126,11 @@ export function ScheduleView() {
       ?.focus();
     setFocusMenuOf(null);
   }, [focusMenuOf]);
-  const [runError, setRunError] = useState<string | null>(null);
+  const [runError, setRunError] = useState<{
+    authority: typeof authority;
+    message: string;
+    job: SchedulerJob;
+  } | null>(null);
   const [retryFailure, setRetryFailure] = useState<ReturnType<
     typeof selectSchedulerFailure
   > | null>(null);
@@ -244,7 +248,7 @@ export function ScheduleView() {
       setRunError(null);
       const onError = (e: Error) => {
         const message = `Couldn't ${action} '${label}': ${errorText(e)}`;
-        setRunError(message);
+        setRunError({ authority, message, job });
         showToast(message);
       };
       toggleJob.mutate(
@@ -252,7 +256,7 @@ export function ScheduleView() {
         { onError },
       );
     },
-    [toggleJob, showToast],
+    [authority, toggleJob, showToast],
   );
   const pendingAction: PendingRowAction | undefined = deleteJob.isPending
     ? { name: String(deleteJob.variables), action: 'delete' }
@@ -385,7 +389,17 @@ export function ScheduleView() {
               </ul>
             </section>
           )}
-          {runError && <p role="alert">{runError}</p>}
+          {runError && runError.authority === authority && (
+            <ErrorState
+              variant="compact"
+              title={runError.message}
+              action={
+                <Button size="sm" onClick={() => openAutomation(runError.job)}>
+                  Open automation
+                </Button>
+              }
+            />
+          )}
 
           {runTarget && runsFailure && !runsOnPage ? (
             <ReadFailure

@@ -68,7 +68,7 @@ Applies to `src-ui`, `packages/basis-pane` and `packages/board-pane`.
 | Disclosure | `DisclosureToggle` for a folded list section | No published primitive; a native `button` with `aria-expanded` |
 | Key/value, table | No primitive; semantic `dl`/`table` with `--k-*` tokens | Same |
 
-`npm run lint:component-style` flags new literal font sizes, padding and gaps in CSS and direct JSX styles. Check the shared owner. It also rejects `role="alert"` elements with their own button. Use `ErrorState`.
+`npm run lint:component-style` reports new literal font sizes, padding and gaps in CSS and direct JSX styles. It also rejects new literal `role="alert"` outside the canonical owner. Use `ReadFailure` for failed reads and `ErrorState` for other errors.
 
 Layout, touch targets and dialogs: [responsive UI](../docs/guides/responsive-ui.md). Data ownership, tones and styling: [frontend patterns](../docs/patterns/frontend.md).
 

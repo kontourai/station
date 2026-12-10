@@ -183,6 +183,7 @@ beforeEach(() => {
   providers.capabilities = ['request-key-replay'];
   providers.requestKeyReplayMs = 7 * 24 * 60 * 60 * 1000;
   runMutation.mutate.mockReset();
+  inert.mutate.mockReset();
   runMutation.isPending = false;
   refetchRuns.mockReset().mockResolvedValue({ isError: false, data: [] });
   toast.showToast.mockReset();
@@ -192,6 +193,21 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+test('a failed pause offers one next step to open the affected automation', () => {
+  inert.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>
+    options.onError(new Error('The connection closed.')),
+  );
+  render(<ScheduleView />);
+  fireEvent.click(screen.getByRole('button', { name: /^Actions for / }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Pause' }));
+
+  const failure = within(screen.getByRole('alert'));
+  expect(failure.getByText(/Couldn't pause 'digest'/)).toBeTruthy();
+  expect(failure.getAllByRole('button')).toHaveLength(1);
+  fireEvent.click(failure.getByRole('button', { name: 'Open automation' }));
+  expect(navigateMock).toHaveBeenCalledWith('/automations/digest');
 });
 
 describe('Run now from the automation list', () => {
