@@ -2249,10 +2249,14 @@ test.describe('compatibility-aware reconnect', () => {
                 .getByRole('button', { name: 'Scan a QR code', exact: true })
                 .tap();
               const scan = page.getByRole('dialog', {
-                name: 'Scan a pairing code',
+                name: 'Enter a pairing code',
+                exact: true,
               });
-              // Headless Chromium has no camera, so the scanner gives way to
-              // code entry instead of a camera error.
+              await expect(
+                scan.getByRole('status').filter({
+                  hasText: /^No camera here\. Type the code instead\.$/,
+                }),
+              ).toBeVisible();
               await expect(scan.getByLabel('Pairing code')).toBeVisible();
               await expect(
                 scan.getByRole('button', { name: 'Scan code', exact: true }),
@@ -2300,7 +2304,7 @@ test.describe('compatibility-aware reconnect', () => {
               ).toBeVisible();
 
               await invite
-                .getByRole('button', { name: 'Back', exact: true })
+                .getByRole('button', { name: 'Done', exact: true })
                 .tap();
 
               await stations
