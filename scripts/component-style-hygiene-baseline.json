@@ -132,9 +132,6 @@
       "legacy-token:--text-primary": 2,
       "legacy-token:--text-secondary": 2
     },
-    "src-ui/src/components/CommandPalette.tsx": {
-      "bespoke-dialog:div": 1
-    },
     "src-ui/src/components/ContextMenu.tsx": {
       "bespoke-action:{`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}`}": 1
     },
@@ -179,9 +176,6 @@
       "legacy-token:--radius-md": 1,
       "legacy-token:--bg-secondary": 1,
       "legacy-token:--text-muted": 1
-    },
-    "src-ui/src/components/EnginePicker.tsx": {
-      "bespoke-dialog:div": 1
     },
     "src-ui/src/components/EnvironmentPicker.tsx": {
       "raw-select:select": 1,
@@ -1109,9 +1103,6 @@
       "legacy-token:--text-on-accent-yellow": 1,
       "legacy-token:--color-border": 1
     },
-    "src-ui/src/components/first-run/Coachmark.tsx": {
-      "bespoke-dialog:div": 1
-    },
     "src-ui/src/components/first-run/UnpairedSampleWorkspace.css": {
       "legacy-token:--bg-primary": 2,
       "legacy-token:--text-primary": 1,
@@ -1226,7 +1217,6 @@
       "literal-alert:p": 1
     },
     "src-ui/src/components/modals/NewChatModal.tsx": {
-      "bespoke-dialog:div": 1,
       "alert-with-action:p": 1,
       "literal-alert:p": 4,
       "literal-alert:div": 1

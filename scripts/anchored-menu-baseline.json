@@ -59,10 +59,6 @@
     "portals": 1,
     "escape": 1
   },
-  "components/chat-dock/ChatPalette.tsx": {
-    "portals": 1,
-    "escape": 1
-  },
   "components/chat-dock/ChatWorkspaceHeader.tsx": {
     "portals": 1,
     "escape": 0
@@ -115,10 +111,6 @@
     "portals": 1,
     "escape": 0
   },
-  "components/CommandPalette.tsx": {
-    "portals": 0,
-    "escape": 1
-  },
   "components/conversation-stats/ConversationStats.tsx": {
     "portals": 0,
     "escape": 1
@@ -126,10 +118,6 @@
   "components/DetailHeader.tsx": {
     "portals": 1,
     "escape": 0
-  },
-  "components/first-run/Coachmark.tsx": {
-    "portals": 1,
-    "escape": 1
   },
   "components/header/HeaderActions.tsx": {
     "portals": 2,
@@ -157,7 +145,7 @@
   },
   "components/modals/NewChatModal.tsx": {
     "portals": 0,
-    "escape": 2
+    "escape": 1
   },
   "components/modals/SkillRunModal.tsx": {
     "portals": 1,
