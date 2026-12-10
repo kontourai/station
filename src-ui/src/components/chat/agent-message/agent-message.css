@@ -110,6 +110,10 @@
   font-size: var(--st-body);
 }
 
+.agent-outgoing:not([data-agent-accent]) {
+  border-left: 4px solid var(--text-secondary);
+}
+
 .agent-outgoing[data-agent-accent] {
   border-inline-end: 4px solid var(--agent-accent);
 }
@@ -123,7 +127,7 @@
 
 .agent-outgoing__icon {
   display: inline-flex;
-  color: var(--k-text-faint);
+  color: var(--text-secondary);
   font-size: var(--st-heading);
 }
 
@@ -190,7 +194,7 @@
   min-height: 44px;
   cursor: pointer;
 }
-.agent-cause-disclosure > summary > svg:first-child {
+.agent-cause-disclosure[data-agent-accent] > summary > svg:first-child {
   color: var(--agent-accent);
 }
 .agent-cause-disclosure > summary:focus-visible {

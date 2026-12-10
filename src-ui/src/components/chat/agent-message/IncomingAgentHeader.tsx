@@ -1,5 +1,6 @@
 import type { ClientOriginSender } from '@kontourai/station-contracts/client-origin';
 import type { ReactNode } from 'react';
+import { useChatWorkspacePreview } from '../../../app-shell/chat-workspace-preview';
 import {
   COORDINATOR_LABEL,
   type IncomingStationOrigin,
@@ -126,9 +127,11 @@ export function IncomingAgentCause({
   children?: ReactNode;
 }) {
   const label = incomingSenderSummary(sender, origin);
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   return (
     <details
       className="agent-cause-disclosure"
+      data-agent-accent={chatWorkspace ? '' : undefined}
       open={sender.kind === 'delegation-result' || undefined}
     >
       <summary className="agent-cause">

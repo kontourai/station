@@ -521,38 +521,53 @@ test('#2457: a live Claude child with its cell wired shows exactly ONE Stop — 
   expect(stopButtons()).toHaveLength(1);
 });
 
-test('the chat panel presents the child status and opens its chat from the same card as the transcript', () => {
-  openChat('codex');
-  const childId = '3f1c9b2e-8d4a-4c11-9e2f-5b7a6c0d1e2f';
-  childWorkGlobalStore.ingest(API, {
-    provider: 'codex',
-    threadId: 'exec-1',
-    createdAt: '2026-09-24T00:00:00.000Z',
-    method: 'child-work.updated',
-    delta: {
-      kind: 'upsert',
-      item: {
-        producer: 'engine-subagent',
-        reporterThreadId: 'exec-1',
-        childId,
-        status: 'running',
-        title: 'Review the patch',
-        transcript: { kind: 'codex-thread', threadId: childId },
+test.each([false, true])(
+  'the chat panel shows live child work and opens its chat with Chat workspace %s',
+  (enabled) => {
+    openChat('codex');
+    const childId = '3f1c9b2e-8d4a-4c11-9e2f-5b7a6c0d1e2f';
+    childWorkGlobalStore.ingest(API, {
+      provider: 'codex',
+      threadId: 'exec-1',
+      createdAt: '2026-09-24T00:00:00.000Z',
+      method: 'child-work.updated',
+      delta: {
+        kind: 'upsert',
+        item: {
+          producer: 'engine-subagent',
+          reporterThreadId: 'exec-1',
+          childId,
+          status: 'running',
+          title: 'Review the patch',
+          transcript: { kind: 'codex-thread', threadId: childId },
+        },
       },
-    },
-  });
-  render(<AgentsWorkspacePane runningFor={CHAT} />);
-  const list = screen.getByRole('list', { name: 'Running background tasks' });
-  const card = within(list).getByTestId('subagent-card');
-  expect(within(card).getByText('Review the patch')).toBeTruthy();
-  expect(within(card).getByText('Running')).toBeTruthy();
-  fireEvent.click(within(card).getByRole('button', { name: 'Open chat' }));
-  expect(showSurface).toHaveBeenCalledWith('chat', {
-    session: 'exec-1',
-    childId,
-    childTitle: 'Review the patch',
-  });
-});
+    });
+    render(
+      <ChatWorkspacePreviewContext.Provider
+        value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled }}
+      >
+        <AgentsWorkspacePane runningFor={CHAT} />
+      </ChatWorkspacePreviewContext.Provider>,
+    );
+    const list = within(
+      screen.getByRole('list', { name: 'Running background tasks' }),
+    );
+    const row = list.getByRole('listitem');
+    expect(within(row).getByText('Review the patch')).toBeTruthy();
+    expect(within(row).getByText('Running')).toBeTruthy();
+    fireEvent.click(
+      within(row).getByRole('button', {
+        name: enabled ? 'Open chat' : /^Open Review the patch/,
+      }),
+    );
+    expect(showSurface).toHaveBeenCalledWith('chat', {
+      session: 'exec-1',
+      childId,
+      childTitle: 'Review the patch',
+    });
+  },
+);
 
 test('a Codex child with no stop seam gets no Stop per chat', () => {
   openChat('codex');

@@ -11,6 +11,7 @@ import {
   useStopProviderTaskMutation,
 } from '@kontourai/station-sdk';
 import { type CSSProperties, useMemo, useState } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { ChildWorkActivity } from '../../components/chat/ChildWorkActivity';
 import { ChildWorkIdentity } from '../../components/chat/ChildWorkIdentity';
 import { DelegatedWorkCard } from '../../components/chat/DelegatedWorkCard';
@@ -116,6 +117,7 @@ export function ChildWorkRow({
   onOpenChild?: (item: ChildWorkItem, title: string) => void;
 }) {
   const target = useOptionalConversationConnection();
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const owningStationName = target?.station?.binding.stationName ?? stationName;
   const [expanded, setExpanded] = useState(false);
   const { item } = row;
@@ -214,7 +216,7 @@ export function ChildWorkRow({
       Nothing to stop yet — try again.
     </span>
   );
-  if (inChatPanel) {
+  if (chatWorkspace && inChatPanel) {
     return (
       <li>
         <DelegatedWorkCard
