@@ -15,11 +15,12 @@ import {
 } from '../../../security/station-control-request-authority.js';
 import { createAutomationChatHold } from '../../../services/automation/automation-chat-hold.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
+import { STATION_CONTROL_OPERATOR_PRINCIPAL_ID } from '../../../tools/station-control-policy.js';
 import type { StationControlCaller } from '../../../tools/station-control-shared.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
 
 const principal = {
-  id: 'human:local:operator',
+  id: STATION_CONTROL_OPERATOR_PRINCIPAL_ID,
   kind: 'human' as const,
   display: 'Operator',
 };
@@ -29,13 +30,17 @@ const SESSIONS: Record<string, string> = {
   'task-person-task-1': 'ordinary',
   'other-session': 'other-conv',
 };
+/**
+ * The operator's own Agent, bound: the scope rule admits it everywhere, so
+ * any refusal here is the hold's.
+ */
 const agent = (
   sessionId: string,
   conversationId?: string,
 ): StationControlCaller => ({
   sessionId,
   ...(conversationId ? { conversationId } : {}),
-  assurance: 'bearer-exposed',
+  assurance: 'bound',
   principal: {
     id: principal.id,
     source: 'session-owner',
@@ -46,6 +51,7 @@ const agent = (
 function app(authority: StationControlRequestAuthority | undefined) {
   const executeForegroundMessage = vi.fn(async (request: unknown) => ({
     conversationId: (request as { conversationId?: string }).conversationId,
+    providerTurnId: 'turn-1',
     target: { id: 'claude' },
   }));
   const continueForegroundMessage = vi.fn(async (_request: unknown) => ({
@@ -114,7 +120,7 @@ function app(authority: StationControlRequestAuthority | undefined) {
 const caller = (c: StationControlCaller): StationControlRequestAuthority => ({
   kind: 'caller',
   caller: c,
-  boundOperator: false,
+  boundOperator: true,
 });
 
 describe('send_message continuing a held automation chat (#5869)', () => {

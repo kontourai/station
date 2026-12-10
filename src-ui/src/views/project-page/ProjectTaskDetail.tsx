@@ -8,10 +8,7 @@ import type {
 } from '@kontourai/station-sdk';
 import { type ReactNode, useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
-import {
-  AUTOMATION_TASK_SUCCESSOR_REASON,
-  useAutomationNewItemsEnabled,
-} from '../../components/automationNewItems';
+import { AUTOMATION_TASK_SUCCESSOR_REASON } from '../../components/automationNewItems';
 import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
@@ -183,6 +180,7 @@ export function LocalTaskDetail({
   onDispatch,
   onCloseDetails,
   dispatchError,
+  automationNewItems = false,
 }: {
   task: TaskRecord;
   slug: string;
@@ -197,6 +195,8 @@ export function LocalTaskDetail({
   onCloseDetails?: () => void;
   /** Why the last Dispatch of this Task was refused, shown with the Task. */
   dispatchError?: ReactNode;
+  /** #5869: whether the new item triggers preview is on. */
+  automationNewItems?: boolean;
 }) {
   const { navigate } = useNavigation();
   const dispatchReasonId = useId();
@@ -208,7 +208,6 @@ export function LocalTaskDetail({
   });
   const claimedByOther = claim?.state === 'claimed-by-other';
   // #5869: a Task an automation rule started is not dispatched again.
-  const automationNewItems = useAutomationNewItemsEnabled();
   const automationStarted =
     automationNewItems && task.createdBy === 'automation-rule';
   // One description, from the block that was chosen: the element it names is

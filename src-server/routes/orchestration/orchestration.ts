@@ -2795,12 +2795,20 @@ export function createOrchestrationRoutes(
       getTenantRequestContext(c.req.raw),
       deps.hostedTenantRegistry,
     );
-  /** #5869: another chat's Agent reads no held chat's events. */
+  /**
+   * #5869: another chat's Agent reads no held chat's events. Refused only
+   * when the caller can read the Session, so a caller who cannot gets the
+   * route's own answer and learns nothing about the hold.
+   */
   const heldSessionRead = (c: Context) =>
     automationChatHeldFromRequest(
       deps.automationChatHold,
       c.req.raw,
       param(c, 'threadId'),
+    ) &&
+    orchestrationService.canUserReadSession(
+      param(c, 'threadId'),
+      readAuthorityFor(c),
     );
   const readClientObservation = (
     c: Context,
@@ -8428,6 +8436,8 @@ export function createOrchestrationRoutes(
     const current = () =>
       deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
       orchestrationService.canUserReadSession(sessionId, authority);
+    // #5869: a held chat's basis is its own content.
+    if (heldSessionRead(c)) return automationChatHeldReadRefusal(c);
     const outcome = deps.exactAnswerBasis
       ? await deps.exactAnswerBasis.read({
           sessionId,
@@ -8440,9 +8450,6 @@ export function createOrchestrationRoutes(
       return c.json({ success: false, error: 'Basis unavailable' }, 503);
     if (outcome?.status === 'not-found')
       return c.json({ success: false, error: 'Basis not found' }, 404);
-    // #5869: a held chat's basis is its own content, refused only once the
-    // owner-scoped read found it, as on the assessment target.
-    if (outcome && heldSessionRead(c)) return automationChatHeldReadRefusal(c);
     if (!outcome) {
       const answer =
         await orchestrationService.sessionQueries.readAnswerBasis?.(
@@ -8461,7 +8468,6 @@ export function createOrchestrationRoutes(
         return c.json({ success: false, error: 'Basis unavailable' }, 503);
       if (answer.status !== 'found')
         return c.json({ success: false, error: 'Basis not found' }, 404);
-      if (heldSessionRead(c)) return automationChatHeldReadRefusal(c);
       const assessed = deps.answerAssessmentModule
         ? await deps.answerAssessmentModule.readExactAnswerAssessmentWithReviewedSource(
             {

@@ -3348,7 +3348,13 @@ test('a chat reads whether an automation rule started it and whether its content
       logger: { debug: vi.fn() },
       getUserId: () => 'owner',
       isRequestPrincipalCurrent: () => true,
-      automationChatHold: { forSession },
+      // Only the Session read is asked here; a person's request is never
+      // refused for the hold.
+      automationChatHold: {
+        forSession,
+        forConversation: () => undefined,
+        heldFrom: () => false,
+      },
     },
   );
   const read = async (id: string) => {
