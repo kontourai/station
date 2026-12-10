@@ -1479,7 +1479,7 @@ describe('the chat’s own worktree', () => {
       });
       renderDock(client);
       if (!phone)
-        await screen.findByText('Unable to load this part of Station.');
+        await screen.findByText("Couldn't load this part of Station.");
       const menuButton = await screen.findByRole('button', {
         name: phone ? 'Chat actions' : /^More dock actions/,
       });
