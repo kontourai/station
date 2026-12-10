@@ -1,7 +1,3 @@
-import {
-  LOCAL_OPERATOR_PROVIDER,
-  LOCAL_OPERATOR_SUBJECT,
-} from '@kontourai/station-contracts/principal';
 import { useNewChatDefaultCapability } from '@kontourai/station-sdk';
 import React, {
   useEffect,
@@ -13,7 +9,6 @@ import React, {
 } from 'react';
 import { markHomeStartPainted } from '../../app-shell/after-home-paint';
 import { type AgentData, useAgents } from '../../contexts/AgentsContext';
-import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -44,7 +39,6 @@ import {
   type NewChatStartSelection,
   type StartAutopilot,
   startBindingRefusal,
-  stationIdentityKey,
 } from '../../lib/newChatIntent';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import type { AgentFixRoute } from '../AgentReadinessCell';
@@ -78,7 +72,7 @@ import {
 import { VISUAL_SKILLS_PREVIEW_ID } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, SkeletonList } from '../state';
 import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
-import { useFirstRunStart } from './first-run-start';
+import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
 
 // The pickers and setup guidance load on first use, outside Home's bundle.
 const StartPickerMenus = React.lazy(() =>
@@ -231,12 +225,8 @@ export function HomeStartComposer({
   /** A Project page fixes its context without rebinding Home or the dock. */
   projectSlug?: string;
 }) {
-  const { namespace, observation } = useAuthorityPersistence();
-  const authority = useHostRequestAuthorityScope();
-  const owner =
-    observation?.grant.kind === 'operator' ||
-    observation?.principal.id ===
-      `human:${LOCAL_OPERATOR_PROVIDER}:${LOCAL_OPERATOR_SUBJECT}`;
+  const { namespace } = useAuthorityPersistence();
+  const currentStationKey = useHomeAutopilotStation();
   const { setDockState, isDockOpen, activeChat } = useNavigation();
   const dockDraftOpen = useDockNewChatDraftOpen();
   // An open dock showing a chat or its New chat draft has a composer of its
@@ -330,13 +320,8 @@ export function HomeStartComposer({
   // The Permissions chip's pick rides every selection this composer sends.
   const [approvalPick, setApprovalPick] = useState<ApprovalMode>();
   const [autopilot, setAutopilot] = useState<StartAutopilot>();
-  const currentStationKey = authority?.isCurrent()
-    ? stationIdentityKey(authority)
-    : undefined;
   const startAutopilot =
-    owner && autopilot?.stationKey === currentStationKey
-      ? autopilot
-      : undefined;
+    autopilot?.stationKey === currentStationKey ? autopilot : undefined;
   const start = {
     ...baseStart,
     startSelection: (
@@ -606,7 +591,7 @@ export function HomeStartComposer({
           setAutopilot(undefined);
         },
         autopilot:
-          owner && currentStationKey && stationFor(agent) === 'current'
+          currentStationKey && stationFor(agent) === 'current'
             ? {
                 seconds: startAutopilot?.seconds,
                 onPick: (seconds) => {

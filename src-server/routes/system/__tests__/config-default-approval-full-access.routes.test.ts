@@ -1,8 +1,8 @@
 /**
  * #2436: the Station's default approval posture applies to every session
  * start, the unattended ones included (owner decision 2026-09-23). Raising it
- * to full access therefore needs the operator in person or a device holding
- * `approval:full-access`, like every other way to start a session there.
+ * to full access requires Station Owner authority. A device holding
+ * `approval:full-access` can use it for a session without changing Station defaults.
  *
  * Real pieces: the Station's security service pairs the devices and stores
  * the grant, the runtime auth boundary stamps principal and scope, the config
@@ -253,6 +253,23 @@ test('the owner can change the approval guardian and a Member cannot overwrite i
   });
   expect((await f.storedConfig()).approvalGuardian?.enabled).toBe(true);
 });
+
+test.each([
+  { mcpUiHost: false },
+  { registryTrust: { profiles: [] } },
+] satisfies Partial<AppConfig>[])(
+  'only an Owner can change Station tool UI and registry trust settings (%j)',
+  async (patch) => {
+    const f = await fixture();
+    const member = f.pairPhone();
+    const refused = await f.save(member.credential, patch);
+    expect(refused.status).toBe(403);
+    expect(refused.body.error).toContain('Only this Station’s owner');
+    expect(await f.storedConfig()).not.toMatchObject(patch);
+    expect((await f.save(f.operator.credential, patch)).status).toBe(200);
+    expect(await f.storedConfig()).toMatchObject(patch);
+  },
+);
 
 test("an agent's station-control call, marked or not, cannot raise the Station default to full access", async () => {
   const f = await fixture();

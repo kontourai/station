@@ -9,6 +9,10 @@
  * behaves as it always did.
  */
 
+import {
+  LOCAL_OPERATOR_PROVIDER,
+  LOCAL_OPERATOR_SUBJECT,
+} from '@kontourai/station-contracts/principal';
 import { fetchEngineAccounts } from '@kontourai/station-sdk/engine-accounts';
 import {
   createContext,
@@ -21,6 +25,7 @@ import {
   useState,
 } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import {
   commitNewChatDefault,
   declineNewChatDefault,
@@ -101,6 +106,13 @@ interface FirstRunStart {
 }
 
 const FirstRunStartContext = createContext<FirstRunStart | null>(null);
+const HomeAutopilotStationContext = createContext<string | undefined>(
+  undefined,
+);
+
+export function useHomeAutopilotStation() {
+  return useContext(HomeAutopilotStationContext);
+}
 
 /** The first-run start Home shares, or `null` anywhere else. */
 export function useFirstRunStart(): FirstRunStart | null {
@@ -123,6 +135,11 @@ export function FirstRunStartProvider({
   children: ReactNode;
 }) {
   const scope = useHostRequestAuthorityScope();
+  const { observation } = useAuthorityPersistence();
+  const owner =
+    observation?.grant.kind === 'operator' ||
+    observation?.principal.id ===
+      `human:${LOCAL_OPERATOR_PROVIDER}:${LOCAL_OPERATOR_SUBJECT}`;
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
   const stationKey = scope ? stationIdentityKey(scope) : undefined;
@@ -307,7 +324,11 @@ export function FirstRunStartProvider({
   const liveRow = row ? found.rows.find((entry) => entry.id === row.id) : row;
   return (
     <FirstRunStartContext.Provider value={value}>
-      {children}
+      <HomeAutopilotStationContext.Provider
+        value={owner && scope?.isCurrent() ? stationKey : undefined}
+      >
+        {children}
+      </HomeAutopilotStationContext.Provider>
       {row?.signIn?.kind === 'account' && (
         <EngineAccountSignInSheet
           engineId={row.id}

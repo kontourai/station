@@ -151,6 +151,8 @@ const STATION_SAFETY_KEYS = [
   'defaultWorkspaceIsolation',
   'noProjectChatFolder',
   'confinedNetwork',
+  'registryTrust',
+  'mcpUiHost',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**
