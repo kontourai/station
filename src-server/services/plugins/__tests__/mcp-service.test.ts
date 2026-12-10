@@ -2423,6 +2423,7 @@ describe('MCPService', () => {
       const readResource = vi.fn().mockResolvedValue({
         contents: [{ uri: 'ui://mcp-1/panel', text: '<p>secured</p>' }],
       });
+      connectMCPMock.mockClear();
       connectMCPMock.mockResolvedValueOnce({
         client: { readResource, callTool: vi.fn() },
         serverId: 'mcp-1',
@@ -2452,8 +2453,9 @@ describe('MCPService', () => {
 
       await svc.readMCPUIResource('mcp-1', 'ui://mcp-1/panel');
 
+      expect(connectMCPMock).toHaveBeenCalledOnce();
       expect(connectMCPMock).toHaveBeenCalledWith(
-        def,
+        expect.objectContaining(def),
         expect.objectContaining({
           authProvider: expect.objectContaining({
             redirectUrl:

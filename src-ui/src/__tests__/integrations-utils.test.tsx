@@ -31,10 +31,11 @@ const baseIntegration: IntegrationViewModel = {
 };
 
 describe('integrations utils', () => {
-  test('formToMcpJson serializes stdio integration config', () => {
+  test('formToMcpJson exports the launch config without stored values', () => {
     expect(formToMcpJson(baseIntegration)).toContain('"mcpServers"');
     expect(formToMcpJson(baseIntegration)).toContain('"command": "npx"');
-    expect(formToMcpJson(baseIntegration)).toContain('"TOKEN": "abc"');
+    expect(formToMcpJson(baseIntegration)).not.toContain('"TOKEN"');
+    expect(formToMcpJson(baseIntegration)).not.toContain('"abc"');
   });
 
   test('parseMcpJson parses mcpServers config back into an integration form', () => {

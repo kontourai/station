@@ -21,12 +21,12 @@ test.each([
   [
     'inline flag',
     { command: 'fixture-tool', args: ['--api-key=argument-sentinel'] },
-    'arguments',
+    'argument 1',
   ],
   [
     'separate flag',
     { command: 'fixture-tool', args: ['--password', 'argument-sentinel'] },
-    'arguments',
+    'argument 2',
   ],
   [
     'URL userinfo',
@@ -56,6 +56,14 @@ test.each([
         mcpServers: { safe: { command: 'fixture-tool' }, refused: definition },
       }),
     );
-    expect(result).toEqual({ error: CONFIG_MESSAGES[issue] });
+    const messages = {
+      ...CONFIG_MESSAGES,
+      'argument 1':
+        'Station can’t keep a secret in argument 1. Put it in a secure field and write ${NAME} in its place.',
+      'argument 2':
+        'Station can’t keep a secret in argument 2. Put it in a secure field and write ${NAME} in its place.',
+    };
+    expect(result).toEqual({ error: messages[issue] });
+    expect(JSON.stringify(result)).not.toContain('sentinel');
   },
 );
