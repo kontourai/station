@@ -1,0 +1,7 @@
+{
+  "revision": "89bf2db56fa3f6ba40b49b3e39504d811808e5fe",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked the Task Details kept reason and its fallback copy. Starter Work still uses the ordinary dispatcher and its claim flow.","inputs":["docs/guides/starter-work.md","src-ui/src/views/project-page/ProjectTasksSection.tsx"]}
+  ]
+}

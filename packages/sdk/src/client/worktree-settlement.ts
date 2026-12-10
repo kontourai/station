@@ -3,6 +3,7 @@ import {
   WORKTREE_DISCARD_REFUSAL_DETAIL,
   type WorktreeDiscardInspection,
   type WorktreeOutputSettlement,
+  type WorktreeOutputSettlementRequest,
 } from '@kontourai/station-contracts/workspace-isolation';
 import { envelopeError } from './api-error-message';
 import { ChatHttpError } from './chatHttpError';
@@ -66,18 +67,18 @@ export async function getSessionWorktreeSettlement(
 }
 
 /**
- * Removes a chat's worktree and branch. Only a signed-in person may. Send the
- * `head` the person was shown as `expectedHead`; `acceptUncommittedLoss` is
- * required when changes are not committed. Reuse `requestKey` to retry.
+ * Only a signed-in person may discard. Send the displayed `head` as
+ * `expectedHead` and use `acceptUncommittedLoss` for uncommitted changes.
+ * Use `leaveFolder` to leave an unrelated path or `expectedAbsent` to clear
+ * a record after everything is gone. Reuse `requestKey` to retry.
  */
 export async function discardSessionWorktree(
   apiBase: string,
   sessionId: string,
-  request: {
-    requestKey: string;
-    expectedHead?: string;
-    acceptUncommittedLoss?: boolean;
-  },
+  request: Omit<
+    Extract<WorktreeOutputSettlementRequest, { outcome: 'discarded' }>,
+    'outcome'
+  >,
   options?: ClientRequestOptions,
 ): Promise<{ settlement: WorktreeOutputSettlement }> {
   const response = await mutateJson(path(apiBase, sessionId), 'POST', options, {

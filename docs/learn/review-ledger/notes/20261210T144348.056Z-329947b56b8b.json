@@ -1,0 +1,31 @@
+{
+  "revision": "8763ffa69b03e28db63e77d8a79b69df952665f9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced review admission, salvage, and capacity diagnostics to the Evidence owner. Verified that opening a review never authorizes a cleanup retry and that closed checkout verification still belongs to the Git workspace source.","inputs":["docs/architecture/module-map.md","packages/contracts/src/task-graph.ts","src-server/services/evidence/__tests__/review-evidence-module.test.ts","src-server/services/evidence/git-review-workspace-source.ts","src-server/services/evidence/review-evidence-module.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the Git review workspace refusal fixtures. The added capacity check reports a failed checkout verification without changing checkout ownership or granting access to another repository.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-server/routes/projects/__tests__/coding-git-read-confinement.routes.test.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the additive Task worktree retention reason. A recreated branch changes the Task details summary and leaves composer send, retry, and ownership rules intact.","inputs":["docs/design/chat-composer.md","packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Reviewed discard admission, independent Git discovery, and worktree inspection fields against the discard, branch callback, and kept-branch projection. Confirmed that clear record still only writes the settlement when Git is already empty.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/worktree-output-settlement-service.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the new worktree fields documented in the API against the terminal boundary. They describe discard and Task cleanup outcomes and leave terminal working-directory behavior unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the additive Task dispatch refusal detail and checkout inspection fields. The same routes and request authority still apply.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Followed typed Task refusals and the kept-branch reason through the Task Details pane. The existing starter entry points and Task collection semantics remain accurate.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the new directory classification. The review Git fixture lists only its disposable coordination directory to read quarantined snapshots, and does not scan the code checkout.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the typed unavailable-parent refusal, worktree checkout attributes, branch-recreation reason, and bounded review-capacity result against their server and client consumers.","inputs":["docs/reference/api.md","packages/contracts/src/task-graph.ts","src-server/services/evidence/git-review-workspace-source.ts","src-server/services/evidence/review-evidence-module.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed review evidence capacity failure propagation. The existing CLI commands and result access are unchanged, with path and reason text supplied by the server.","inputs":["docs/reference/cli.md","src-server/services/evidence/review-evidence-module.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the additive inspection and Task retention values against server persistence and presentation. Existing worktree request flags and outcomes remain compatible.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-graph.ts","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked Task dispatch and details vocabulary against the additive retention reason. No new tool or task status was added.","inputs":["docs/reference/station-docs.md","packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the previous Task worktree refusal with Git removal of a stale record while a drive is offline. The instructions now distinguish reconnecting a drive or share from recreating a folder the person deleted.","inputs":["docs/user/getting-started.md","packages/contracts/src/task-graph.ts"]}
+  ]
+}
