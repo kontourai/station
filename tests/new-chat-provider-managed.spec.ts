@@ -720,6 +720,7 @@ for (const preview of [false, true]) {
     const dock = page.locator('#chat-dock');
     const more = dock.getByRole('button', { name: 'More', exact: true });
     if (preview) await expect(more).toBeVisible();
+    else await openNewChatForViewport(page);
     const dockToggle = page.getByRole('button', {
       name: 'Bottom region',
       exact: true,
