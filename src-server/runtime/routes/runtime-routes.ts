@@ -1024,10 +1024,12 @@ import {
   setMcpUiRenderAllowed,
 } from '../../services/plugins/mcp-ui-permissions.js';
 import { gateMediatedMcpCall } from '../../services/plugins/mediated-untrusted-content-gate.js';
+import type { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
 import { createPluginCommandRequirementResolver } from '../../services/plugins/plugin-command-effect-admission.js';
 import { PluginDraftService } from '../../services/plugins/plugin-draft-service.js';
 import type { PluginInstallationHost } from '../../services/plugins/plugin-installation-service.js';
 import { PluginLifecycleProposalService } from '../../services/plugins/plugin-lifecycle-proposals.js';
+import type { PluginOperationalContributions } from '../../services/plugins/plugin-operational-contributions.js';
 import { PluginVisibilityService } from '../../services/plugins/plugin-visibility-service.js';
 import { createLocalRegistryTrustPolicyAuthority } from '../../services/plugins/registry-trust-policy.js';
 import { sharedUntrustedContentLedger } from '../../services/plugins/untrusted-content-policy.js';
@@ -1673,6 +1675,8 @@ export interface ConfigureRuntimeRoutesContext {
   // Origin of the isolated plugin-frame document, if the shared listener runs.
   getPluginFrameOrigin?: () => string | undefined;
   featurePreviews: FeaturePreviewRegistry;
+  pluginBrowserRecovery?: PluginBrowserRecovery;
+  pluginOperationalContributions?: PluginOperationalContributions;
   localV1GatewayPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   providerFailoverEnabled?: () => boolean;
   stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
@@ -4878,6 +4882,8 @@ export function configureRuntimeRoutes(
       context.logger,
       context.eventBus,
       {
+        browserRecovery: context.pluginBrowserRecovery,
+        operationalContributions: context.pluginOperationalContributions,
         recoveryInventoryPreview: context.featurePreviews.bind({
           id: 'plugin-recovery-inventory',
           label: 'Plugin recovery inventory',

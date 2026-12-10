@@ -42,6 +42,7 @@ interface GatewaySocket {
 interface DiscordGatewayServiceOptions {
   homeDir: string;
   logger: Logger;
+  chatApps?: ChatAppCore;
   /**
    * #4519: the managed sentence when the policy allows no remote clients.
    * Discord messages are commands from people off this machine, even over an
@@ -143,7 +144,7 @@ export class DiscordGatewayService {
     this.configurationStore = new DiscordGatewayConfigurationStore(
       options.homeDir,
     );
-    this.core = new ChatAppCore(options.homeDir);
+    this.core = options.chatApps ?? new ChatAppCore(options.homeDir);
     this.authorization = new DiscordAuthorizationService(
       this.configurationStore,
       this.core,

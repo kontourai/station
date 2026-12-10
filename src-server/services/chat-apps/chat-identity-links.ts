@@ -22,6 +22,10 @@ export class ChatIdentityLinks {
   constructor(
     private readonly store: ChatAppStore,
     private readonly adapters: ChatChannelAdapterRegistry,
+    private readonly customAdapterDisabledIn: (
+      db: DatabaseSync,
+      app: ChatAppId,
+    ) => boolean,
   ) {}
 
   // UNWIRED(#4143): callers supply the authenticated principal and proof of external identity.
@@ -29,7 +33,16 @@ export class ChatIdentityLinks {
     const parsed = parseChatIdentityLink(link);
     if (!parsed || parsed.provenance || parsed.revokedAt !== undefined)
       throw new Error('Invalid chat identity link');
-    this.store.transaction((db) => this.appendIn(db, parsed), beforeCommit);
+    if (!this.adapters.has(parsed.app))
+      throw new Error('Chat app is unavailable');
+    this.store.transaction(
+      (db) => {
+        if (this.customAdapterDisabledIn(db, parsed.app))
+          throw new Error('Chat app is unavailable');
+        this.appendIn(db, parsed);
+      },
+      () => beforeCommit() && this.adapters.has(parsed.app),
+    );
   }
 
   // UNWIRED(#4143): lane 3C exposes the operator's link projection.

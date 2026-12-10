@@ -15,7 +15,10 @@ import { DiscordAuthorizationService } from '../../discord/discord-authorization
 import { DiscordGatewayConfigurationStore } from '../../discord/discord-gateway-config-store.js';
 import { DiscordGatewayService } from '../../discord/discord-gateway-service.js';
 import { ChatAppCore, splitChatText } from '../chat-app-core.js';
-import type { ChatChannelAdapter } from '../chat-channel-adapter-registry.js';
+import {
+  type ChatChannelAdapter,
+  ChatChannelAdapterRegistry,
+} from '../chat-channel-adapter-registry.js';
 
 const makeTempDir = trackTempDirs();
 const guildId = '1' + '23456789' + '012345678';
@@ -120,13 +123,14 @@ describe('kernel-registered chat channel adapters', () => {
       .fn<ChatChannelAdapter['send']>()
       .mockResolvedValue({ externalMessageId: '$delivered' });
     const adapter = { id: app, version: 1, send } satisfies ChatChannelAdapter;
-    const core = new ChatAppCore(homeDir, [adapter]);
+    const registry = new ChatChannelAdapterRegistry([adapter], () => true);
+    const core = new ChatAppCore(homeDir, registry);
     await expect(core.deliver(context, 'unbound')).resolves.toBe(false);
     expect(send).not.toHaveBeenCalled();
     core.links.link(link, () => true);
     core.bind(binding, () => true);
 
-    const reopened = new ChatAppCore(homeDir, [adapter]);
+    const reopened = new ChatAppCore(homeDir, registry);
     expect(reopened.links.lookup(app, link.externalUserId)).toEqual({
       state: 'linked',
       link,
@@ -136,7 +140,7 @@ describe('kernel-registered chat channel adapters', () => {
     expect(send).toHaveBeenCalledExactlyOnceWith(destination, 'Update');
 
     reopened.setKillSwitch(killSwitch, () => true);
-    const restarted = new ChatAppCore(homeDir, [adapter]);
+    const restarted = new ChatAppCore(homeDir, registry);
     await expect(restarted.deliver(context, 'Disabled')).resolves.toBe(false);
     expect(send).toHaveBeenCalledTimes(1);
     const receipts = restarted.deliveryLog();
@@ -173,7 +177,13 @@ describe('kernel-registered chat channel adapters', () => {
     async ({ target, matchingContext, mismatch }) => {
       const homeDir = makeTempDir('station-chat-channel-');
       const send = vi.fn(async () => ({ externalMessageId: '$delivered' }));
-      const core = new ChatAppCore(homeDir, [{ id: app, version: 1, send }]);
+      const core = new ChatAppCore(
+        homeDir,
+        new ChatChannelAdapterRegistry(
+          [{ id: app, version: 1, send }],
+          () => true,
+        ),
+      );
       core.bind({ ...binding, target }, () => true);
 
       const wrongContext = { ...matchingContext, ...mismatch };
@@ -195,7 +205,13 @@ describe('kernel-registered chat channel adapters', () => {
     const send = vi
       .fn<ChatChannelAdapter['send']>()
       .mockResolvedValue({ externalMessageId: '$delivered' });
-    const core = new ChatAppCore(homeDir, [{ id: app, version: 1, send }]);
+    const core = new ChatAppCore(
+      homeDir,
+      new ChatChannelAdapterRegistry(
+        [{ id: app, version: 1, send }],
+        () => true,
+      ),
+    );
     core.links.link(link, () => true);
     core.bind(binding, () => true);
 
@@ -217,11 +233,20 @@ describe('kernel-registered chat channel adapters', () => {
     await expect(
       withoutAdapter.deliver(context, () => send(destination, 'unknown')),
     ).resolves.toBe(false);
+    const withoutAdmission = new ChatAppCore(
+      homeDir,
+      new ChatChannelAdapterRegistry([{ id: app, version: 1, send }]),
+    );
+    expect(withoutAdmission.isDisabled(app)).toBe(true);
+    await expect(
+      withoutAdmission.deliver(context, 'No admission'),
+    ).resolves.toBe(false);
     await expect(
       core.deliver({ ...context, app: 'matrix/../../slack' }, 'invalid'),
     ).resolves.toBe(false);
     expect(send).not.toHaveBeenCalled();
     expect(core.deliveryLog().map((entry) => entry.outcome)).toEqual([
+      { state: 'refused', reason: 'not-connected' },
       { state: 'refused', reason: 'not-connected' },
     ]);
   });
@@ -230,7 +255,7 @@ describe('kernel-registered chat channel adapters', () => {
     const homeDir = makeTempDir('station-chat-channel-');
     const send = vi.fn(async () => ({ externalMessageId: '1700000000.1234' }));
     expect(
-      () => new ChatAppCore(homeDir, [{ id: 'slack', version: 1, send }]),
+      () => new ChatChannelAdapterRegistry([{ id: 'slack', version: 1, send }]),
     ).toThrow('Invalid or duplicate chat channel adapter');
     const slackContext = {
       app: 'slack',

@@ -23,13 +23,21 @@ export interface ChatChannelAdapter {
   ): Promise<{ externalMessageId: string }>;
 }
 
+export interface HostConfiguredChatChannelAdapter extends ChatChannelAdapter {
+  /** Digest of the installed package whose declaration this transport serves. */
+  readonly contentDigest: string;
+}
+
 const builtins: ReadonlySet<ChatAppId> = new Set(BUILTIN_CHAT_APP_IDS);
 
 /** One kernel-owned registry per core. Stored rows never register an adapter. */
 export class ChatChannelAdapterRegistry {
   private readonly adapters = new Map<ChatAppId, ChatChannelAdapter['send']>();
 
-  constructor(adapters: readonly ChatChannelAdapter[] = []) {
+  constructor(
+    adapters: readonly ChatChannelAdapter[] = [],
+    private readonly admitted: (app: ChatAppId) => boolean = () => false,
+  ) {
     for (const adapter of adapters) {
       if (
         !parseChatAppId(adapter.id) ||
@@ -45,10 +53,15 @@ export class ChatChannelAdapterRegistry {
   }
 
   has(app: ChatAppId): boolean {
-    return builtins.has(app) || this.adapters.has(app);
+    return this.isBuiltin(app) || this.sender(app) !== undefined;
+  }
+
+  isBuiltin(app: ChatAppId): boolean {
+    return builtins.has(app);
   }
 
   sender(app: ChatAppId): ChatChannelAdapter['send'] | undefined {
-    return this.adapters.get(app);
+    const send = this.adapters.get(app);
+    return send && this.admitted(app) ? send : undefined;
   }
 }

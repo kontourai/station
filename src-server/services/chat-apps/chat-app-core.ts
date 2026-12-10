@@ -24,7 +24,6 @@ import {
 } from '../discord/discord-gateway-config-store.js';
 import { ChatAppStore, readChatRecord } from './chat-app-store.js';
 import {
-  type ChatChannelAdapter,
   ChatChannelAdapterRegistry,
   type ChatChannelDeliveryContext,
 } from './chat-channel-adapter-registry.js';
@@ -73,10 +72,12 @@ export class ChatAppCore {
   private readonly adapters: ChatChannelAdapterRegistry;
   readonly links: ChatIdentityLinks;
 
-  constructor(homeDir: string, adapters: readonly ChatChannelAdapter[] = []) {
-    this.adapters = new ChatChannelAdapterRegistry(adapters);
+  constructor(homeDir: string, adapters = new ChatChannelAdapterRegistry()) {
+    this.adapters = adapters;
     this.store = new ChatAppStore(homeDir);
-    this.links = new ChatIdentityLinks(this.store, this.adapters);
+    this.links = new ChatIdentityLinks(this.store, this.adapters, (db, app) =>
+      this.customAdapterDisabledIn(db, app),
+    );
   }
 
   importLegacyDiscord(
@@ -277,6 +278,7 @@ export class ChatAppCore {
     externalChannelId: string;
     externalThreadId?: string;
   }): ChatChannelBinding | undefined {
+    if (!this.adapters.has(input.app)) return undefined;
     return this.store.read((db) => this.resolveBindingIn(db, input));
   }
 
@@ -289,7 +291,6 @@ export class ChatAppCore {
       externalThreadId?: string;
     },
   ): ChatChannelBinding | undefined {
-    if (!this.adapters.has(input.app)) return undefined;
     const read = (threadId: string) =>
       readChatRecord<ChatChannelBinding>(
         db
@@ -327,8 +328,12 @@ export class ChatAppCore {
     if (!parsed || parsed.provenance || !this.adapters.has(parsed.app))
       throw new Error('Invalid channel binding');
     this.store.transaction(
-      (db) => this.appendBindingIn(db, parsed),
-      beforeCommit,
+      (db) => {
+        if (this.customAdapterDisabledIn(db, parsed.app))
+          throw new Error('Chat app is unavailable');
+        this.appendBindingIn(db, parsed);
+      },
+      () => beforeCommit() && this.adapters.has(parsed.app),
     );
   }
 
@@ -350,10 +355,23 @@ export class ChatAppCore {
     return parsed;
   }
 
+  private customAdapterDisabledIn(db: DatabaseSync, app: ChatAppId): boolean {
+    if (this.adapters.isBuiltin(app)) return false;
+    try {
+      return this.killSwitchIn(db, app)?.disabled === true;
+    } catch {
+      return true;
+    }
+  }
+
   isDisabled(app: ChatAppId): boolean {
     return (
       !this.adapters.has(app) ||
-      this.store.read((db) => this.killSwitchIn(db, app)?.disabled === true)
+      this.store.read((db) =>
+        this.adapters.isBuiltin(app)
+          ? this.killSwitchIn(db, app)?.disabled === true
+          : this.customAdapterDisabledIn(db, app),
+      )
     );
   }
 
@@ -447,7 +465,8 @@ export class ChatAppCore {
       createdAt: new Date().toISOString(),
       outcome: { state: 'pending' },
     };
-    const registered = this.adapters.has(context.app);
+    const registered =
+      sender !== undefined || this.adapters.isBuiltin(context.app);
     if ((sender || !registered) && !parseChatDeliveryLogEntry(entry))
       return false;
     const refuse = (reason: 'not-connected' | 'invalid-message') => {
@@ -474,7 +493,12 @@ export class ChatAppCore {
       (db) => this.appendDeliveryIn(db, entry),
       () => true,
     );
-    if (this.isDisabled(context.app)) {
+    const disabled = this.store.read((db) =>
+      sender
+        ? this.customAdapterDisabledIn(db, context.app)
+        : this.killSwitchIn(db, context.app)?.disabled === true,
+    );
+    if (disabled) {
       this.settleDelivery(entry.id, {
         state: 'refused',
         reason: 'app-disabled',
@@ -482,7 +506,14 @@ export class ChatAppCore {
       return false;
     }
     if (sender) {
-      const target = this.resolveBinding(context)?.target;
+      const target = this.store.read((db) => {
+        try {
+          return parseChatChannelBinding(this.resolveBindingIn(db, context))
+            ?.target;
+        } catch {
+          return undefined;
+        }
+      });
       const matchesTarget =
         target?.kind === 'project'
           ? target.projectId === context.projectId
@@ -492,6 +523,13 @@ export class ChatAppCore {
         this.settleDelivery(entry.id, {
           state: 'refused',
           reason: 'channel-unbound',
+        });
+        return false;
+      }
+      if (!this.adapters.has(context.app)) {
+        this.settleDelivery(entry.id, {
+          state: 'refused',
+          reason: 'not-connected',
         });
         return false;
       }

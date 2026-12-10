@@ -1,0 +1,39 @@
+{
+  "path": "docs/design/extensibility-audit.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "Capability and SDK export audit with the #6046 operational contribution and Knowledge scope follow-up.",
+
+  "limits": "The follow-up reviews the changed operational and Knowledge boundaries. It does not qualify a third-party transport, deployment, or release.",
+
+  "sources": [
+    "docs/guides/plugins.md",
+
+    "docs/design/plugin-knowledge-store-contributions.md",
+
+    "packages/contracts/src/plugin.ts",
+
+    "packages/sdk/package.json",
+
+    "packages/sdk/src/__tests__/plugin-authoring-exports.test.ts",
+
+    "src-server/routes/plugins/plugin-operational-contribution-routes.ts",
+
+    "src-server/runtime/bootstrap/station-runtime.ts",
+
+    "src-server/services/chat-apps/chat-app-core.ts",
+
+    "src-server/services/chat-apps/chat-channel-adapter-registry.ts",
+
+    "src-server/services/plugins/plugin-operational-contributions.ts"
+  ],
+
+  "checks": [
+    "Source trace from manifest and consent through runtime composition, catalog authorization, and transport dispatch.",
+
+    "Local smoke checks passed for managed retirement, grant revocation, and unreadable grants. Removing the transport permission check caused the revocation assertion to fail, and restoring it passed."
+  ]
+}
