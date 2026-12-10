@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { useMenuFocus } from '../../hooks/useMenuFocus';
 import './UsageViews.css';
 
 export interface UsageChartMark {
@@ -25,13 +26,22 @@ export function UsageViewChart({
   const [focused, setFocused] = useState<string>();
   const activeKey = hovered ?? focused;
   const active = marks.find((mark) => mark.key === activeKey);
+  const tooltipRef = useMenuFocus<HTMLDivElement>(
+    Boolean(active),
+    () => {
+      setHovered(undefined);
+      setFocused(undefined);
+    },
+    undefined,
+    { focusOnOpen: false },
+  );
   const peak = Math.max(0, ...marks.map((mark) => mark.value ?? 0)) || 1;
 
   return (
     <div className="usage-chart" data-vertical={vertical || undefined}>
       <div className="usage-chart__readout">
         {active && (
-          <div id={tooltipId} role="tooltip">
+          <div ref={tooltipRef} id={tooltipId} role="tooltip">
             <strong>{active.measurement}</strong>
             {' · '}
             {active.label}
@@ -52,12 +62,6 @@ export function UsageViewChart({
               onMouseLeave={() => setHovered(undefined)}
               onFocus={() => setFocused(mark.key)}
               onBlur={() => setFocused(undefined)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  setHovered(undefined);
-                  setFocused(undefined);
-                }
-              }}
               onClick={() => setFocused(mark.key)}
             >
               <span className="usage-chart__label">{mark.label}</span>
