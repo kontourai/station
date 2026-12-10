@@ -1,3 +1,7 @@
+import {
+  STATION_ENVELOPE_HEADER,
+  STATION_ENVELOPE_HEADER_VALUE,
+} from '@kontourai/station-contracts/http';
 import { expect, test } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
@@ -398,6 +402,7 @@ async function seedDefaultAgentRoutes(
         await route.fulfill({
           status: 500,
           contentType: 'application/json',
+          headers: { [STATION_ENVELOPE_HEADER]: STATION_ENVELOPE_HEADER_VALUE },
           body: JSON.stringify({
             success: false,
             error: 'Synthetic provider failure',
