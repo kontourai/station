@@ -73,18 +73,22 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
       const card = document
         .querySelector('.toast-card')
         ?.getBoundingClientRect();
+      const dismiss = document
+        .getElementById('dismiss')
+        ?.getBoundingClientRect();
       return {
         card: card
-          ? { height: Math.round(card.height), right: Math.round(card.right) }
+          ? {
+              height: Math.round(card.height),
+              right: Math.round(card.right),
+              top: Math.round(card.top),
+            }
           : null,
         message: centre('message'),
         link: centre('link'),
         more: centre('more'),
-        dismiss: centre('dismiss'),
-        dismissRight: Math.round(
-          document.getElementById('dismiss')?.getBoundingClientRect().right ??
-            0,
-        ),
+        dismissTop: Math.round(dismiss?.top ?? 0),
+        dismissRight: Math.round(dismiss?.right ?? 0),
       };
     });
     await page.close();
@@ -92,10 +96,10 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
   }
 
   test.each([[1440], [390]])(
-    'at %ipx a short toast keeps icon, message, ×n, link, ⋯ and × on one line',
+    'at %ipx a short toast keeps its actions beside the message',
     async (width) => {
       const m = await rows(width, toast('Daily digest started'));
-      for (const part of [m.link, m.more, m.dismiss]) {
+      for (const part of [m.link, m.more]) {
         expect(
           Math.abs((part ?? 0) - (m.message ?? 0)),
           'a part of the toast left the message line',
@@ -109,7 +113,7 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
     },
   );
 
-  test('a long message wraps first, and the actions drop under it with × still last', async () => {
+  test('a long message wraps above its actions with × at the top right', async () => {
     const long =
       'The nightly digest failed because the connection to the engine was refused twice in a row and again';
     const m = await rows(390, toast(long));
@@ -117,14 +121,13 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
       (m.message ?? 0) + 8,
     );
     expect(m.more).toBe(m.link);
-    expect(m.dismiss, 'the × left the actions line').toBe(m.link);
+    expect(m.dismissTop - (m.card?.top ?? 0)).toBeLessThanOrEqual(2);
+    expect(m.dismissRight).toBeGreaterThan((m.card?.right ?? 0) - 24);
   });
 
-  test('a toast with no actions keeps × at the right edge, level with the message', async () => {
+  test('a toast with no actions keeps × at the top right', async () => {
     const m = await rows(390, toast('Copied', false));
-    expect(Math.abs((m.dismiss ?? 0) - (m.message ?? 0))).toBeLessThanOrEqual(
-      3,
-    );
+    expect(m.dismissTop - (m.card?.top ?? 0)).toBeLessThanOrEqual(2);
     expect(m.dismissRight).toBeGreaterThan((m.card?.right ?? 0) - 24);
   });
 

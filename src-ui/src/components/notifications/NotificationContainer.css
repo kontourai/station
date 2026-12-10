@@ -92,9 +92,12 @@
 /* A toast is an overlay: the one overlay surface (raised panel in dark, the
    line, the card radius, elevation 2). Its tone is the icon and nothing else. */
 .toast-card {
+  --toast-dismiss-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  position: relative;
   width: 100%;
   min-width: 0;
   padding: var(--k-space-3);
+  padding-inline-end: var(--toast-dismiss-size);
   border: 1px solid var(--st-line);
   border-radius: var(--st-radius-card);
   background: var(--st-overlay);
@@ -233,16 +236,14 @@
 }
 
 .toast-card__dismiss {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
   display: grid;
-  /* The control height on a desktop, the 44px touch floor on a touch screen
-     (--touch-target-min is set only there), reaching into the card's padding
-     instead of growing the card below a one-line message. */
-  width: max(var(--st-control-h), var(--touch-target-min, 0px));
-  height: max(var(--st-control-h), var(--touch-target-min, 0px));
-  flex: 0 0 auto;
+  width: var(--toast-dismiss-size);
+  height: var(--toast-dismiss-size);
   place-items: center;
-  margin-block: calc(-1 * var(--k-space-3));
-  margin-inline-end: calc(-1 * var(--k-space-2));
+  margin: 0;
   padding: 0;
   border: 0;
   border-radius: var(--st-radius-control);
@@ -266,26 +267,11 @@
   margin-top: var(--k-space-2);
 }
 
-/* A plain toast is one line when it fits: icon, message, ×n, the link, ⋯ and
-   ×. Its header dissolves so the message, the actions and the message share one flex row,
-   and the row wraps only when the message is too long to leave the actions
-   room: they then drop beneath the message.
+/* The plain toast's message and actions share a flex row when they fit.
+   If the message takes the row, the actions wrap below it.
 
    A toast with an eyebrow, a detail, a chat title or diagnostics is several
    lines of its own and keeps the stacked card. */
-.toast-card {
-  position: relative;
-  --toast-dismiss-size: max(var(--st-control-h), var(--touch-target-min, 0px));
-  padding-inline-end: var(--toast-dismiss-size);
-}
-
-.toast-card__dismiss {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  margin: 0;
-}
-
 .toast-card:not(
   :has(
     .toast-card__meta,
@@ -547,7 +533,8 @@
   }
 
   .toast-card {
-    padding: 12px;
+    padding-block: 12px;
+    padding-inline-start: 12px;
   }
 
   /* The approval queue's decision buttons share the row. A transient toast's
@@ -614,8 +601,9 @@
   }
 
   .toast-card--turn .toast-card__dismiss {
+    position: static;
     order: 2;
-    margin: 0;
+    flex: 0 0 auto;
   }
 }
 
