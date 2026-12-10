@@ -3,6 +3,7 @@ import {
   describeDeviceScope,
 } from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
@@ -53,7 +54,7 @@ function sectionDescription(
   switch (section) {
     case 'devices':
       return counts.devices === null
-        ? 'Connect a phone or computer, and it appears here once you approve it.'
+        ? 'Choose Connect a device to add a phone or computer.'
         : `${counts.devices} with access`;
     case 'people':
       return 'A person’s role caps what their devices can do.';
@@ -98,7 +99,7 @@ export function StationOverview({
         />
       ) : null}
       <PageCreateAction
-        label="Connect a device"
+        label={PAIRING_LABELS.connectDevice}
         phone="inline"
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
@@ -167,7 +168,7 @@ export function StationOverview({
                 ) : (
                   <PageRow
                     label="Devices with access"
-                    description="Connect a phone or computer, and it appears here once you approve it."
+                    description="Choose Connect a device to add a phone or computer."
                     to={stationSectionPath('devices')}
                   />
                 )}

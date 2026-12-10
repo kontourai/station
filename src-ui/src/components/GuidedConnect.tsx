@@ -5,8 +5,9 @@
  * Empty primitive: there is nothing missing to report, only a first connection
  * to make.
  *
- * One column, one card. The code from the computer is typed (or the square code
- * scanned) right here, inline, so there is no button between a person and the
+ * One column, one card. The code from the computer is typed right here,
+ * inline (a phone's Camera app scanning the QR code opens the Station app
+ * instead, never this page), so there is no button between a person and the
  * field they came to fill. Asking for access is a quieter row beneath it.
  * After a code connects, the screen says whose Station this is and what the
  * device may do there before it opens it.
@@ -17,10 +18,7 @@ import {
   ConnectionManagerModal,
   JoinDevicePairingPanel,
   normalizeHostInput,
-  type PairedDeviceSummary,
-  type PairingResult,
   stationAddressForDisplay,
-  usePairedDeviceCompletion,
 } from '@kontourai/station-connect';
 import { pairingDeepLinkScheme } from '@kontourai/station-connect/pairing-deep-link';
 import { authenticatedFetch } from '@kontourai/station-sdk';
@@ -33,8 +31,8 @@ import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { ConnectedToStation } from './ConnectedToStation';
 import { ArrowRightGlyph, CopyGlyph, ExternalLinkGlyph } from './icons/Glyph';
 import './GuidedConnect.css';
-import { triggerHaptic } from '../platform/native/haptics';
 import { reconnectLocalService } from '../platform/native/localServiceReconnect';
+import { useCodePairing } from './useCodePairing';
 
 type GuidedConnectPanel = 'pair-device' | 'request-access';
 
@@ -62,8 +60,8 @@ export function GuidedConnect({
 }: GuidedConnectProps) {
   const [openPanel, setOpenPanel] = useState<GuidedConnectPanel | null>(null);
   const [pairingPayload, setPairingPayload] = useState<string>();
-  const [pairingError, setPairingError] = useState<string>();
-  const [paired, setPaired] = useState<PairedDeviceSummary | null>(null);
+  const { paired, pairingError, setPairingError, succeeded, handlePaired } =
+    useCodePairing();
   // What the code form knows that the rows beneath it depend on: the address
   // typed there, and this page's own address while the Station refuses it.
   const [typedAddress, setTypedAddress] = useState('');
@@ -78,11 +76,14 @@ export function GuidedConnect({
     },
     [],
   );
-  const openBrowserInvitation = useCallback((payload: string) => {
-    setPairingPayload(payload);
-    setPairingError(undefined);
-    setOpenPanel('pair-device');
-  }, []);
+  const openBrowserInvitation = useCallback(
+    (payload: string) => {
+      setPairingPayload(payload);
+      setPairingError(undefined);
+      setOpenPanel('pair-device');
+    },
+    [setPairingError],
+  );
   usePairingDeepLink({
     enabled: false,
     onPairingPayload: openBrowserInvitation,
@@ -124,45 +125,6 @@ export function GuidedConnect({
       })
       .catch(() => undefined);
   };
-  const succeeded = useCallback((summary: PairedDeviceSummary) => {
-    triggerHaptic('success');
-    setPaired(summary);
-  }, []);
-  const passesCompatibility = useCallback(
-    async (endpoint: string, credential?: string) => {
-      try {
-        const result = await checkHostCompatibility(
-          endpoint,
-          undefined,
-          credential,
-        );
-        if (!result.blocking && result.verdict === 'compatible') return true;
-        setPairingError(
-          result.verdict === 'unknown'
-            ? result.reason
-            : 'This Station and this app can’t work together until one of them is updated.',
-        );
-      } catch {
-        setPairingError(
-          'Station compatibility could not be verified. Check that this device can reach the Station, then try again.',
-        );
-      }
-      return false;
-    },
-    [],
-  );
-  const completePairing = usePairedDeviceCompletion({
-    passesCompatibility,
-    onPairingSucceeded: succeeded,
-  });
-  const handlePaired = useCallback(
-    async (result: PairingResult) => {
-      setPairingError(undefined);
-      await completePairing(result);
-    },
-    [completePairing],
-  );
-
   if (paired)
     return (
       <div className="guided-connect">
@@ -204,10 +166,13 @@ export function GuidedConnect({
               <strong>Connect a device</strong>.
             </li>
             <li>
-              Scan the square code with this device’s camera. It opens Station
-              here, already connected.
+              Type the pairing code it shows, and the Station’s address, here.
             </li>
           </ol>
+          <p className="guided-connect__aside">
+            On a phone with the Station app, you can scan the QR code with the
+            Camera app instead. It opens the Station app, not this page.
+          </p>
           <JoinDevicePairingPanel
             layout="card"
             initialMode="manual"

@@ -1,0 +1,7 @@
+{
+  "revision": "6f6d1737685924f5796999f550683153aefdc30e",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Rechecked after merging #6075 into connect-vocabulary: the only pairingFailureCopy.ts change is the origin_forbidden code-redeem message, now pointing at the Station app and the phone's Camera app instead of the retired 'square code'. connect.md does not quote that message; its own-address claim (a browser asks for access only from the Station's own address and sends nothing elsewhere) is describeAccessRequestFailure, unchanged. The merged matching-number paragraph keeps #6075's request-time approval steps with the #6080 labels (Opens Station, Change, Scan a QR code).","inputs":["packages/connect/src/core/pairingFailureCopy.ts"]}
+  ]
+}

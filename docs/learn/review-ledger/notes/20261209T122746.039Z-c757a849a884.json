@@ -1,0 +1,7 @@
+{
+  "revision": "a676571118193d400a8fd79691af1e5acd3330e6",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"responsive-action-surfaces.txt now names the access editor's buttons 'Remove' and 'Save access' to match the rendered label; the inventory's classification and the guide's responsive rules are unchanged.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}
