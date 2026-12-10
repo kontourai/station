@@ -60,6 +60,14 @@ async function waitForAttachedSession(): Promise<void> {
     .toBe('read-only-attached');
 }
 
+async function returnToMobileChat(page: Page) {
+  const dock = page.getByRole('region', { name: 'Chat dock', exact: true });
+  await dock
+    .getByRole('button', { name: 'Actions for Chats', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Back to chat', exact: true }).click();
+}
+
 test('enables external Codex continuation only after a completed source turn is observed', async ({
   page,
 }) => {
@@ -179,9 +187,7 @@ test('enables external Codex continuation only after a completed source turn is 
     ).toBeEnabled();
     expect(readFileSync(sourcePath, 'utf8')).toBe(initial + appended);
     await page.setViewportSize({ width: 320, height: 720 });
-    await page
-      .getByRole('button', { name: 'Back to chat', exact: true })
-      .click();
+    await returnToMobileChat(page);
     const mobileComposer = detail.getByRole('textbox', { name: 'Message' });
     await expect(mobileComposer).toBeInViewport();
     await expect(mobileComposer).toBeEnabled();
@@ -520,9 +526,7 @@ test.describe
       expect(page.url()).toBe(urlBeforeAppend);
 
       await page.setViewportSize({ width: 320, height: 720 });
-      await page
-        .getByRole('button', { name: 'Back to chat', exact: true })
-        .click();
+      await returnToMobileChat(page);
       await expect(detail).toBeVisible();
       // Read only: Continue in Station is the one action; nothing here
       // acts on the source session.
@@ -555,7 +559,11 @@ test('opens an attached session in the normal mobile chat without adopting befor
   await expect(
     detail.getByText('Imported mobile answer.', { exact: true }),
   ).toHaveCount(1);
-  await page.getByRole('button', { name: 'Back to chat', exact: true }).click();
+  await expect(
+    page
+      .getByRole('region', { name: 'Chat dock', exact: true })
+      .getByRole('button', { name: 'Chats', exact: true }),
+  ).toBeVisible();
   const composer = detail.getByPlaceholder('Message…', { exact: true });
   await expect(composer).toBeVisible();
   await composer.fill('UI audit draft — do not send.');
