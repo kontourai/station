@@ -34,10 +34,12 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { AGENT_AUDIENCE_VERSION } from '@kontourai/station-contracts/agent';
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import {
   DEPLOYMENT_AUTHENTICATION_VERSION,
   type DeploymentAuthenticationProvider,
 } from '@kontourai/station-contracts/deployment-authentication';
+import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
@@ -377,14 +379,25 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       providerService: deepStub({ listProviderConnections: () => [] }),
       connectionService: deepStub({
         checkGatedModelConnectionIds: () => new Set<string>(),
-        listRuntimeConnections: async () => [
+        listRuntimeConnections: async (): Promise<AgentConnectionView[]> => [
           {
-            id: 'claude',
+            id: engineConnectionId('claude'),
             name: 'Claude Code',
-            engineId: 'claude',
             kind: 'agent',
+            type: 'claude',
             enabled: true,
             capabilities: ['agent-runtime'],
+            config: { engineId: 'claude' },
+            status: 'ready',
+            prerequisites: [],
+            setup: { state: 'ready', detected: true, configured: true },
+          },
+        ],
+        listEngineConnectionIdentities: async () => [
+          {
+            id: engineConnectionId('claude'),
+            engineId: 'claude',
+            type: 'claude',
           },
         ],
       }),
