@@ -149,7 +149,7 @@ import {
   resetSequencedLiveEventsForTests,
 } from '../hooks/orchestration/sequencedLiveEvents';
 
-const THREAD = 'station:thread-redesign';
+const THREAD = 'task-thread-redesign-1';
 
 function baseSession(overrides: Record<string, unknown> = {}) {
   return {

@@ -978,6 +978,7 @@ function ToolApprovalControls({
           onCheck={check}
           summary={summary}
           details={details}
+          marker={marker}
           openGrouped={() => approvalSheet?.show(request) ?? false}
         />
       ) : (
@@ -1001,11 +1002,14 @@ function ToolApprovalSheet({
   details,
   openGrouped,
   grouped = false,
+  marker,
 }: ToolApprovalControlProps & {
   summary: ReactNode;
   details: ReactNode;
   openGrouped: () => boolean;
   grouped?: boolean;
+  /** #5869: shown inside the sheet too, where a phone answers it. */
+  marker?: ReactNode;
 }) {
   const {
     phase,
@@ -1072,6 +1076,7 @@ function ToolApprovalSheet({
           returnFocusTarget={sheet.triggerRef.current}
           actions={actions}
         >
+          {marker}
           {details ?? <p className="request-sheet__status">{summary}</p>}
           <ApprovalContentStatus gate={contentGate} />
           {status}

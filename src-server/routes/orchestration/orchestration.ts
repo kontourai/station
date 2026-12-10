@@ -305,6 +305,10 @@ import {
   PeerDelegationAttemptDuplicateError,
 } from '../../tools/station-control-delegation.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
+import {
+  automationChatHeldFromRequest,
+  automationChatHeldReadRefusal,
+} from '../automation-chat-held-refusal.js';
 import { assertBoundedJsonResponse } from '../chat/bounded-response.js';
 import {
   errorMessage,
@@ -2696,7 +2700,10 @@ export function createOrchestrationRoutes(
      * #5869: whether a Session's chat belongs to a Task an automation rule
      * started, and whether its content stays in it.
      */
-    automationChatHold?: Pick<AutomationChatHoldReader, 'forSession'>;
+    automationChatHold?: Pick<
+      AutomationChatHoldReader,
+      'forSession' | 'forConversation' | 'heldFrom'
+    >;
     readTurnCheckpointDiff?: (input: {
       threadId: string;
       turnId: string;
@@ -3414,6 +3421,20 @@ export function createOrchestrationRoutes(
           }),
       );
       if ('refused' in scoped) return scoped.refused;
+      // #5869: another chat's Agent sends a held chat no work, once its scope
+      // admitted the follow-up; its own Agent and a person still may.
+      if (
+        [conversation.conversationId, conversation.inputReplyThreadId].some(
+          (id) =>
+            id !== undefined &&
+            automationChatHeldFromRequest(
+              deps.automationChatHold,
+              c.req.raw,
+              id,
+            ),
+        )
+      )
+        return automationChatHeldReadRefusal(c);
       const projectDefault =
         !target.environment && projectSlug
           ? deps.projectDefaultEnvironment?.(projectSlug)
@@ -8356,6 +8377,16 @@ export function createOrchestrationRoutes(
       deps.isRequestPrincipalCurrent?.(c.req.raw) !== true
     )
       return c.json({ success: false, error: 'Assessment not found' }, 404);
+    // #5869: the answer to assess is the held chat's own content; said only
+    // after the owner-scoped read, so it tells a caller nothing more.
+    if (
+      automationChatHeldFromRequest(
+        deps.automationChatHold,
+        c.req.raw,
+        param(c, 'threadId'),
+      )
+    )
+      return automationChatHeldReadRefusal(c);
     try {
       return c.json({
         success: true,

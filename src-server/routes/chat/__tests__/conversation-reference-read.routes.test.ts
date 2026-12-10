@@ -8,7 +8,11 @@
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import { Hono } from 'hono';
 import { describe, expect, test } from 'vitest';
-import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
+import {
+  bindStationControlRequestAuthority,
+  type StationControlRequestAuthority,
+} from '../../../security/station-control-request-authority.js';
+import { createAutomationChatHold } from '../../../services/automation/automation-chat-hold.js';
 import type { StationControlDispatchTarget } from '../../../tools/station-control-policy.js';
 import { STATION_CONTROL_OPERATOR_PRINCIPAL_ID } from '../../../tools/station-control-policy.js';
 import type { StationControlCaller } from '../../../tools/station-control-shared.js';
@@ -51,10 +55,23 @@ const UNREADABLE_CALLER: StationControlCaller = {
 const OWN_PROJECT = { kind: 'project', id: 'project-1' } as const;
 
 /** Conversation `C1` was started as session `C1` and continued in `S1`. */
-const SESSIONS: Record<string, string> = { S1: 'C1', caller: 'caller-conv' };
+const SESSIONS: Record<string, string> = {
+  S1: 'C1',
+  caller: 'caller-conv',
+  'task-rule-task-1': 'held',
+  'task-person-task-1': 'ordinary',
+};
 const THREADS: Record<string, string[]> = {
   C1: ['C1', 'S1'],
   'caller-conv': ['caller-conv', 'caller'],
+  held: ['held', 'task-rule-task-1'],
+  ordinary: ['ordinary', 'task-person-task-1'],
+};
+/** The held chat's own Agent. */
+const HELD_AGENT: StationControlCaller = {
+  ...AGENT,
+  sessionId: 'task-rule-task-1',
+  conversationId: 'held',
 };
 const TARGETS: Record<string, StationControlDispatchTarget> = {
   // The owner's, in another Project.
@@ -113,6 +130,23 @@ const TARGETS: Record<string, StationControlDispatchTarget> = {
     remote: true,
     ownerHoldsAction: true,
   },
+  // The owner's, in the caller's own Project: an automation rule started
+  // it and it was marked at start.
+  held: {
+    ownerId: OWNER,
+    scope: OWN_PROJECT,
+    host: false,
+    remote: false,
+    ownerHoldsAction: true,
+  },
+  // The owner's, in the same Project, started from a person's Task.
+  ordinary: {
+    ownerId: OWNER,
+    scope: OWN_PROJECT,
+    host: false,
+    remote: false,
+    ownerHoldsAction: true,
+  },
   // Another person's, running unconfined.
   'other-owner-host': {
     ownerId: 'human:test:someone-else',
@@ -128,12 +162,35 @@ const message = (id: string): ConversationMessage => ({
   parts: [{ type: 'text', text: `${id} text` }],
 });
 
+/**
+ * The hold the runtime composes, over this file's conversations: `held` runs
+ * a rule's Task and its Session was marked at start; `ordinary` runs a
+ * person's Task.
+ */
+const automationChatHold = createAutomationChatHold({
+  conversationForSession: (id) =>
+    SESSIONS[id] ? { conversationId: SESSIONS[id] } : undefined,
+  conversationSessions: (id) =>
+    (THREADS[id] ?? [id]).map((sessionId) => ({ sessionId })),
+  readProjectTaskRoomExecutionBinding: (id) =>
+    id === 'task-rule-task-1'
+      ? { taskId: 'rule-task' }
+      : id === 'task-person-task-1'
+        ? { taskId: 'person-task' }
+        : undefined,
+  readTask: (taskId) => ({
+    createdBy: taskId === 'rule-task' ? 'automation-rule' : 'user',
+  }),
+  isMarked: (...ids) => ids.includes('task-rule-task-1'),
+});
+
 function app(
-  caller: StationControlCaller,
+  caller: StationControlCaller | StationControlRequestAuthority | undefined,
   turns: { thread: string; prompt: string; actor: unknown }[],
 ) {
   const conversationIdOf = (id: string) => SESSIONS[id] ?? id;
   const routes = createConversationReferenceReadRoutes({
+    automationChatHold,
     readConversationMessages: async (_request, _slug, conversationId) =>
       TARGETS[conversationId]
         ? {
@@ -164,11 +221,18 @@ function app(
   });
   const host = new Hono();
   host.use('*', async (c, next) => {
-    bindStationControlRequestAuthority(c.req.raw, {
-      kind: 'caller',
-      caller,
-      boundOperator: caller.assurance === 'bound',
-    });
+    // No authority at all is a person in the app.
+    if (caller)
+      bindStationControlRequestAuthority(
+        c.req.raw,
+        'kind' in caller
+          ? caller
+          : {
+              kind: 'caller',
+              caller,
+              boundOperator: caller.assurance === 'bound',
+            },
+      );
     await next();
   });
   host.route('/api/conversations', routes);
@@ -314,5 +378,70 @@ describe('read_conversation admission', () => {
       status: 200,
       body: { data: { access: 'scope', messageCount: 1 } },
     });
+  });
+});
+
+describe('read_conversation of a chat an automation rule started', () => {
+  const HELD = {
+    status: 403,
+    body: {
+      success: false,
+      code: 'automation_chat_held',
+      error:
+        'An automation rule started that chat, and its approval applies only there, so another chat’s Agent can’t read it or send it work.',
+    },
+  };
+
+  test('another chat’s Agent in the same Project is refused, by session id too', async () => {
+    const read = app(AGENT, []);
+    expect(await read('/api/conversations/held/read')).toEqual(HELD);
+    expect(await read('/api/conversations/task-rule-task-1/read')).toEqual(
+      HELD,
+    );
+    // The same Agent reads an ordinary chat in that Project.
+    expect(await read('/api/conversations/ordinary/read')).toMatchObject({
+      status: 200,
+      body: { data: { conversationId: 'ordinary', access: 'scope' } },
+    });
+  });
+
+  test('a person’s reference to it does not admit another chat’s Agent', async () => {
+    const read = app(UNREADABLE_CALLER, [
+      {
+        thread: 'caller',
+        prompt: 'Look at [Run](/activity?session=task-rule-task-1).',
+        actor: { kind: 'operator' },
+      },
+    ]);
+    expect(await read('/api/conversations/held/read')).toEqual(HELD);
+  });
+
+  test('a bound operator in another chat is refused; an Agent with no caller identity is too', async () => {
+    expect(
+      await app(BOUND_OPERATOR, [])('/api/conversations/held/read'),
+    ).toEqual(HELD);
+    expect(
+      await app({ kind: 'caller-less' }, [])('/api/conversations/held/read'),
+    ).toEqual(HELD);
+  });
+
+  test('its own Agent reads it, and a person in the app opens it', async () => {
+    expect(
+      await app(HELD_AGENT, [])('/api/conversations/held/read'),
+    ).toMatchObject({
+      status: 200,
+      body: {
+        data: { conversationId: 'held', access: 'own', messageCount: 1 },
+      },
+    });
+    expect(
+      await app(undefined, [])('/api/conversations/held/read'),
+    ).toMatchObject({
+      status: 200,
+      body: { data: { conversationId: 'held', access: 'person' } },
+    });
+    expect(
+      await app({ kind: 'server' }, [])('/api/conversations/held/read'),
+    ).toMatchObject({ status: 200 });
   });
 });

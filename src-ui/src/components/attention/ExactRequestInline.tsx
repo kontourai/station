@@ -5,6 +5,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { AutomationRequestMarker } from '../AutomationUntrustedMarker';
 import { Button } from '../Button';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { describeReadFailure, ErrorState, SkeletonBlock } from '../state';
@@ -62,18 +63,24 @@ export function ExactRequestInline({
   // A new authority is a new inspection: remount rather than carry a read or
   // an attempt across it.
   return (
-    <ExactRequestDecisionRow
-      // A new authority or a new exact request is a new inspection: remount
-      // rather than carry a read or an attempt latch across it.
-      key={`${authority.authorityKey}|${reference.threadId}|${reference.requestId}|${reference.requestEventId}`}
-      authority={authority}
-      conversationRow={conversationRow}
-      reference={reference}
-      openHref={openHref}
-      onOpen={onOpen}
-      quiet={quiet}
-      open={open}
-    />
+    <>
+      <AutomationRequestMarker
+        threadId={reference.threadId}
+        authority={authority}
+      />
+      <ExactRequestDecisionRow
+        // A new authority or a new exact request is a new inspection: remount
+        // rather than carry a read or an attempt latch across it.
+        key={`${authority.authorityKey}|${reference.threadId}|${reference.requestId}|${reference.requestEventId}`}
+        authority={authority}
+        conversationRow={conversationRow}
+        reference={reference}
+        openHref={openHref}
+        onOpen={onOpen}
+        quiet={quiet}
+        open={open}
+      />
+    </>
   );
 }
 

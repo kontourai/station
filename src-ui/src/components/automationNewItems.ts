@@ -1,4 +1,5 @@
 import type { AutomationChatHold } from '@kontourai/station-contracts/automation';
+import { isTaskSessionIdShape } from '@kontourai/station-contracts/task-graph';
 import { resolveApiBase } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
@@ -43,9 +44,18 @@ const NEITHER: AutomationChatHold = { ruleStarted: false, held: false };
  */
 export function useAutomationChatHold(
   sessionId: string | undefined,
-  connection: { apiBase?: string; requestScope?: ApiRequestScope },
+  connection: {
+    apiBase?: string;
+    requestScope?: ApiRequestScope;
+    /** The caller knows this Session is its Task's own chat. */
+    taskBound?: boolean;
+  },
 ): AutomationChatHold {
-  const { apiBase, requestScope } = connection;
+  const { apiBase, requestScope, taskBound = false } = connection;
+  // Only a Task's dispatched Session can be one a rule started: an ordinary
+  // chat, which the client can tell from its id, is never read.
+  const taskSession =
+    sessionId !== undefined && (taskBound || isTaskSessionIdShape(sessionId));
   const hold = useQuery({
     queryKey: [
       'automation-chat-hold',
@@ -53,7 +63,7 @@ export function useAutomationChatHold(
       requestScope?.authorityKey ?? null,
       sessionId,
     ],
-    enabled: sessionId !== undefined,
+    enabled: taskSession,
     staleTime: 60_000,
     queryFn: async ({ signal }) =>
       readSessionAutomationHold(await resolveApiBase(apiBase), sessionId!, {
@@ -61,7 +71,7 @@ export function useAutomationChatHold(
         signal,
       }),
   });
-  return hold.data ?? NEITHER;
+  return (taskSession ? hold.data : undefined) ?? NEITHER;
 }
 
 /**

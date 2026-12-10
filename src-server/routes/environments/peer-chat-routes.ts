@@ -1,4 +1,8 @@
 import { isAuthorityObservation } from '@kontourai/station-contracts/authority-observation';
+import {
+  AUTOMATION_CHAT_HELD_CODE,
+  AUTOMATION_CHAT_HELD_MESSAGE,
+} from '@kontourai/station-contracts/automation';
 import { CHAT_ATTACHMENT_MAX_BYTES } from '@kontourai/station-contracts/chat-attachment';
 import {
   CLIENT_PROTOCOL_HEADER,
@@ -26,6 +30,7 @@ import type { ConversationMessage } from '@kontourai/station-shared/conversation
 import { type Context, Hono } from 'hono';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { requestMayBeAnAgent } from '../../security/coding-authority.js';
+import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   boundCarriedMessages,
@@ -66,6 +71,12 @@ export function createPeerChatRoutes(deps: {
         }
       | undefined
     >;
+    /**
+     * #5869: a held chat an automation rule started is never continued on
+     * another Station, where it would start a new conversation. Absent (a
+     * narrow composition), no chat is held.
+     */
+    automationChatHold?: Pick<AutomationChatHoldReader, 'forConversation'>;
   };
 }) {
   const app = new Hono();
@@ -160,6 +171,18 @@ export function createPeerChatRoutes(deps: {
     try {
       if (!source)
         return c.json({ success: false, error: 'Conversation not found' }, 404);
+      // Said once the caller's read is confirmed, before anything is sent.
+      if (
+        handoff.automationChatHold?.forConversation(body.conversationId)?.held
+      )
+        return c.json(
+          {
+            success: false,
+            code: AUTOMATION_CHAT_HELD_CODE,
+            error: AUTOMATION_CHAT_HELD_MESSAGE,
+          },
+          403,
+        );
       if (source.agentSlug !== body.targetAgent)
         return c.json(
           {

@@ -269,7 +269,7 @@ function session(): ChatSession {
     agentSlug: 'station',
     agentName: 'Station',
     conversationId: 'conversation-auto',
-    currentSessionId: 'session-auto',
+    currentSessionId: 'task-auto-1',
     status: 'idle',
     messages: [],
     input: '',
@@ -343,7 +343,7 @@ afterEach(() => {
 /** Renders the pane and waits until the chat's own Session has been read. */
 async function renderAfterHoldRead(): Promise<AreaProps> {
   await renderPane();
-  await waitFor(() => expect(hold.reads).toContain('session-auto'));
+  await waitFor(() => expect(hold.reads).toContain('task-auto-1'));
   await waitFor(() => expect(contentArea.held).toBe(hold.current.held));
   return contentArea.props!;
 }

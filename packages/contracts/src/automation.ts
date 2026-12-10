@@ -226,8 +226,9 @@ export function admitsOutsideGitHubAuthors(
 /**
  * #5869: what Station knows about a chat an automation rule started. A rule's
  * approval and budget apply to the one conversation it started, so while the
- * conversation is held (its rule admits outside authors and no person has
- * cleared that), nothing copies it into another chat, Task or share link.
+ * conversation is held (an automation rule started it and it is marked as
+ * having read untrusted content), nothing copies it into another chat, Task
+ * or share link, and no other chat's Agent reads it.
  */
 export interface AutomationChatHold {
   /** The chat belongs to a Task an automation rule started. */
@@ -242,6 +243,10 @@ export const AUTOMATION_CHAT_HELD_CODE = 'automation_chat_held' as const;
 /** The refusal's sentence, the same on every route that gives it. */
 export const AUTOMATION_CHAT_HELD_MESSAGE =
   'An automation rule started this chat, and its approval applies only here, so it can’t be copied.';
+
+/** The same refusal, given to another chat's Agent that asked to read it or send it work. */
+export const AUTOMATION_CHAT_HELD_READ_MESSAGE =
+  'An automation rule started that chat, and its approval applies only there, so another chat’s Agent can’t read it or send it work.';
 
 /** The fields an event of this new item type must carry. */
 export function githubNewItemRequiredFields(

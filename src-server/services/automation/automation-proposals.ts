@@ -708,23 +708,29 @@ function listOf(words: readonly string[]): string {
 function outsideAuthorsWarning(
   type: string,
   where: Readonly<Record<string, unknown>>,
+  maxStartsPerHour: number,
 ): string | undefined {
   if (!isGitHubNewItemEventType(type)) return undefined;
   if (!admitsOutsideGitHubAuthors(type, where)) return undefined;
   const field = where[GITHUB_NEW_ITEM_EVENTS[type].associationField];
+  // A value GitHub does not define is named as such, never echoed: the
+  // agent wrote it, and the card is a person's reason to confirm.
   const who =
     field === undefined
       ? 'anyone on GitHub'
-      : listOf(
-          (Array.isArray(field) ? field : [field])
-            .filter(isOutsideGitHubAuthor)
-            .map((value) =>
-              typeof value === 'string'
-                ? (GITHUB_ASSOCIATION_WORDS[value] ?? value)
-                : String(value),
-            ),
-        );
-  return `People outside the repository can start this: ${who}. Each run starts marked as having read untrusted content.`;
+      : listOf([
+          ...new Set(
+            (Array.isArray(field) ? field : [field])
+              .filter(isOutsideGitHubAuthor)
+              .map((value) =>
+                typeof value === 'string' &&
+                Object.hasOwn(GITHUB_ASSOCIATION_WORDS, value)
+                  ? GITHUB_ASSOCIATION_WORDS[value]!
+                  : 'Unknown association',
+              ),
+          ),
+        ]);
+  return `People outside the repository can start this, up to its limit of ${maxStartsPerHour} runs an hour: ${who}. The Agent will read what they wrote, and each run starts marked as having read untrusted content.`;
 }
 
 /** What a new item rule's card calls its item; absent for workflow runs. */
@@ -758,6 +764,7 @@ function describeRuleProposal(
   const outsideAuthors = outsideAuthorsWarning(
     rule.match.type,
     rule.match.where,
+    rule.rateLimit.maxStartsPerHour,
   );
   return {
     title: item

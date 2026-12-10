@@ -1804,7 +1804,7 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     // Its own warning, with the associations in words, not inside the
     // authority sentence a rule in steps replaces.
     expect(proposal.description.outsideAuthors).toBe(
-      'People outside the repository can start this: people with no tie to the repository. Each run starts marked as having read untrusted content.',
+      'People outside the repository can start this, up to its limit of 2 runs an hour: people with no tie to the repository. The Agent will read what they wrote, and each run starts marked as having read untrusted content.',
     );
     expect(proposal.description.authority).not.toContain(
       'outside the repository',
@@ -1830,8 +1830,52 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     expect(stepped.status, JSON.stringify(stepped.body)).toBe(200);
     expect(stepped.body.data.description.authoritySteps).toBeDefined();
     expect(stepped.body.data.description.outsideAuthors).toBe(
-      'People outside the repository can start this: past contributors and first-time contributors. Each run starts marked as having read untrusted content.',
+      'People outside the repository can start this, up to its limit of 2 runs an hour: past contributors and first-time contributors. The Agent will read what they wrote, and each run starts marked as having read untrusted content.',
     );
+
+    // A value GitHub does not define is named as an unknown association,
+    // never echoed back; one that is not a string is refused outright.
+    facts.stepsEnabled = false;
+    const notString = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item(
+        { 'issue.author_association': ['OWNER', 7] },
+        { name: 'A number as an association' },
+      ),
+    );
+    expect(notString.status).toBe(400);
+    expect(notString.body.code).toBe('automation_proposal_invalid');
+    // A fresh chat, since this one already has as many proposals waiting as
+    // a chat may.
+    const fresh = await confirmedSource();
+    const unknown = await agent(
+      'bound',
+      fresh.sessionId,
+      'POST',
+      RULES,
+      rule(
+        { sourceId: fresh.sourceId },
+        {
+          name: 'Unknown associations',
+          match: {
+            type: 'github.issue.opened',
+            where: {
+              'issue.author_association': ['OWNER', 'SUPERUSER<b>', 'NOBODY?'],
+            },
+          },
+        },
+      ),
+    );
+    expect(unknown.status, JSON.stringify(unknown.body)).toBe(200);
+    const card = (await stored(fresh.sessionId, unknown.body.data.id))
+      .description;
+    expect(card.outsideAuthors).toBe(
+      'People outside the repository can start this, up to its limit of 2 runs an hour: Unknown association. The Agent will read what they wrote, and each run starts marked as having read untrusted content.',
+    );
+    expect(JSON.stringify(card)).not.toContain('SUPERUSER');
   });
 
   test('with the preview off, steps are refused exactly as an unknown action field is, and the same rule without them is proposed', async () => {

@@ -60,6 +60,7 @@ import type { StationControlDispatchScope } from '../../runtime/mcp/station-cont
 import type { FullAccessGrant } from '../../security/coding-authority.js';
 import { resolveClientOriginForRequest } from '../../security/runtime-request-security.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
+import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import type { DelegationResultDelivery } from '../../services/orchestration/delegation-result-delivery.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -77,6 +78,7 @@ import {
   stationControlRefusalBody,
 } from '../../tools/station-control-policy.js';
 import type { StationControlCaller } from '../../tools/station-control-shared.js';
+import { automationChatHeldReadRefusal } from '../automation-chat-held-refusal.js';
 import { errorMessage, getBody, validate } from '../schemas/schemas.js';
 import { refuseOutOfScopeDispatch } from './dispatch-scope.js';
 import {
@@ -254,6 +256,12 @@ export interface SessionAgentControlDeps {
     typeof resolveDispatchActor
   >[0]['resolveAgentDispatchActor'];
   hostedTenantRegistry?: HostedTenantRegistry;
+  /**
+   * #5869: another chat's Agent sends no work to a held chat an automation
+   * rule started, whose answers would come back to it. Absent (a narrow
+   * composition), no chat is held.
+   */
+  automationChatHold?: Pick<AutomationChatHoldReader, 'heldFrom'>;
   /**
    * Starts a turn on an existing conversation: the same entry the
    * conversation continue route uses (server scope included). It is handed
@@ -593,6 +601,9 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
       const target = actingSession(body.sessionId);
       const refused = authorizeTarget(c, target);
       if (refused) return refused;
+      // Decided after the target is admitted, so it says nothing more.
+      if (deps.automationChatHold?.heldFrom(target.conversationId, caller))
+        return automationChatHeldReadRefusal(c);
 
       const id = {
         callerSessionId: caller.sessionId,

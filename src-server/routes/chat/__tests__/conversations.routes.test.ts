@@ -5225,7 +5225,7 @@ describe('a chat an automation rule started (#5869)', () => {
       { branchPointTurnId: 't1' },
     ],
   ])(
-    '%s of a held chat is refused before anything of it is read',
+    '%s of a held chat is refused once the caller has read it, and nothing is copied',
     async (_name, body) => {
       const { app, eventStore, createTargetConversation, source } =
         forkApp('held');
@@ -5236,11 +5236,25 @@ describe('a chat an automation rule started (#5869)', () => {
         code: CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
         error: AUTOMATION_CHAT_HELD_MESSAGE,
       });
-      expect(source.getMessages).not.toHaveBeenCalled();
+      // The source was read as this caller first, so the refusal tells a
+      // caller who may read it nothing new.
+      expect(source.getMessages).toHaveBeenCalled();
       expect(createTargetConversation).not.toHaveBeenCalled();
       expect(eventStore.appendConversationFork).not.toHaveBeenCalled();
     },
   );
+
+  test('a caller who cannot read a held chat is told it is not found, not that it is held', async () => {
+    const { app, createTargetConversation, source } = forkApp('held');
+    source.getMessages.mockResolvedValue([]);
+    source.getConversation.mockResolvedValue(null);
+    const response = await fork(app, 'held');
+    expect(response.status).toBe(404);
+    expect(await json(response)).toMatchObject({
+      code: CONVERSATION_FORK_REFUSAL_CODES.sourceNotFound,
+    });
+    expect(createTargetConversation).not.toHaveBeenCalled();
+  });
 
   test.each([
     [

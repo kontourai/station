@@ -4,6 +4,7 @@ import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { AutomationRequestMarker } from '../AutomationUntrustedMarker';
 import { Button } from '../Button';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import {
@@ -299,6 +300,10 @@ export function RequestInspectionDialog({
         onClose={onClose}
       />
       <div className="request-inspection-body">
+        <AutomationRequestMarker
+          threadId={reference.threadId}
+          authority={authority}
+        />
         {!current ? (
           <p role="alert">
             Station authorization changed. Close and inspect the request again.

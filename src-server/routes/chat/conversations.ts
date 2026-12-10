@@ -111,6 +111,10 @@ import {
   conversationOps,
 } from '../../telemetry/metrics.js';
 import type { Logger } from '../../utils/logger.js';
+import {
+  automationChatHeldFromRequest,
+  automationChatHeldReadRefusal,
+} from '../automation-chat-held-refusal.js';
 import { refuseOutOfScopeDispatch } from '../orchestration/dispatch-scope.js';
 import {
   contextActionSchema,
@@ -739,10 +743,14 @@ export function createConversationRoutes(
   sideChatsPreview?: FeaturePreviewSelector,
   /**
    * #5869: a chat an automation rule started whose content stays in it is
-   * never forked, as a fork, a side chat or an edit and resend. Absent (a
-   * narrow composition), no chat is held.
+   * never forked, as a fork, a side chat or an edit and resend, and its
+   * messages are not given to another chat's Agent. Absent (a narrow
+   * composition), no chat is held.
    */
-  automationChatHold?: Pick<AutomationChatHoldReader, 'forConversation'>,
+  automationChatHold?: Pick<
+    AutomationChatHoldReader,
+    'forConversation' | 'heldFrom'
+  >,
 ) {
   const app = new Hono();
   const sessionSummaries =
@@ -1172,13 +1180,6 @@ export function createConversationRoutes(
           'view',
         );
         if (sourceRefused) return sourceRefused;
-        if (automationChatHold?.forConversation(sourceConversationId)?.held)
-          return forkRefusal(
-            c,
-            403,
-            CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
-            AUTOMATION_CHAT_HELD_MESSAGE,
-          );
         const body = getBody(c);
         const relation =
           body.relation === 'side-chat' ? ('side-chat' as const) : undefined;
@@ -1419,6 +1420,15 @@ export function createConversationRoutes(
             'Conversation not found',
           );
         }
+        // #5869: said only after the source has been read as this caller, so
+        // a caller who may not read it cannot tell a held chat from none.
+        if (automationChatHold?.forConversation(sourceConversationId)?.held)
+          return forkRefusal(
+            c,
+            403,
+            CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
+            AUTOMATION_CHAT_HELD_MESSAGE,
+          );
         // A side chat is one level: a side chat of a side chat is refused.
         // Said only now, after the source has been read as this caller, so it
         // tells a caller nothing the ordinary source read does not.
@@ -2551,6 +2561,15 @@ export function createConversationRoutes(
       );
       if (!read)
         return c.json({ success: false, error: 'Conversation not found' }, 404);
+      // #5869: decided once the caller has read it, as for a fork.
+      if (
+        automationChatHeldFromRequest(
+          automationChatHold,
+          c.req.raw,
+          conversationId,
+        )
+      )
+        return automationChatHeldReadRefusal(c);
       const { messages, source } = read;
       if (source !== 'store') {
         conversationOps.add(1, {

@@ -1368,6 +1368,15 @@ export function createTaskSessionId(
   return `task-${taskId}-${dispatchIndex}`;
 }
 
+/**
+ * Whether a Session id has the shape `createTaskSessionId` gives a Task's
+ * dispatched Session. A client reads it to skip a Task-only read for a chat
+ * that is not one; it grants nothing, and the server decides every action.
+ */
+export function isTaskSessionIdShape(sessionId: string): boolean {
+  return /^task-.+-\d+$/u.test(sessionId);
+}
+
 /** Shared wording for Task controls and server-authored room status lines. */
 export function taskStatusLabel(status: TaskStatus): string {
   return {

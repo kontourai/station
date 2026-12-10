@@ -2023,6 +2023,33 @@ export function configureRuntimeRoutes(
     | Pick<TaskFollowUpWake, 'placementRefusal'>
     | undefined;
   let pullRequestFeedback: ReturnType<typeof composePullRequestFeedbackRuntime>;
+  // #5869: one reader for every route that would copy a chat elsewhere or
+  // give it to another chat's Agent, and for the narrow read that keeps the
+  // chat's menus to what it allows. Composed first, so every route sees it.
+  const automationEventStore = context.orchestrationEventStore;
+  const automationChatHold = automationEventStore
+    ? createAutomationChatHold({
+        conversationForSession: (sessionId) =>
+          automationEventStore.conversationForSession(sessionId),
+        conversationSessions: (conversationId) =>
+          automationEventStore.conversationSessions(conversationId),
+        readProjectTaskRoomExecutionBinding: (sessionId) =>
+          automationEventStore.readProjectTaskRoomExecutionBinding(sessionId),
+        readTask: (taskId) => context.taskGraphService.readTask(taskId),
+        // Read per request: the Automation ledger is composed further down.
+        startedByRule: (taskId, sessionIds) => {
+          const ledger = automationLedger.getExisting();
+          return sessionIds.some(
+            (sessionId) =>
+              ledger?.intentForTask(taskId, sessionId) !== undefined,
+          );
+        },
+        isMarked: (...ids) => {
+          const marks = sharedUntrustedContentLedger.durableMarks;
+          return marks ? marks.isMarked(...ids) : true;
+        },
+      })
+    : undefined;
   // Shared by the operator grant routes and diagnostics admission.
   const unattendedGrantStore = new UnattendedGrantStore(
     context.configLoader.getProjectHomeDir(),
@@ -6060,6 +6087,7 @@ export function configureRuntimeRoutes(
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       isRequestPrincipalCurrent,
       projects: context.projectService,
+      ...(automationChatHold ? { automationChatHold } : {}),
     }),
   );
   const sessionInventoryAppRead = createSessionInventoryAppReadModule({
@@ -6562,24 +6590,6 @@ export function configureRuntimeRoutes(
         relationships: taskRelationshipAuthority,
         work: taskRoomWork,
         events: context.orchestrationEventStore,
-      })
-    : undefined;
-  // #5869: one reader for every route that would copy a chat elsewhere, and
-  // for the narrow read that keeps the chat's menus to what it allows.
-  const automationEventStore = context.orchestrationEventStore;
-  const automationChatHold = automationEventStore
-    ? createAutomationChatHold({
-        conversationForSession: (sessionId) =>
-          automationEventStore.conversationForSession(sessionId),
-        conversationSessions: (conversationId) =>
-          automationEventStore.conversationSessions(conversationId),
-        readProjectTaskRoomExecutionBinding: (sessionId) =>
-          automationEventStore.readProjectTaskRoomExecutionBinding(sessionId),
-        readTask: (taskId) => context.taskGraphService.readTask(taskId),
-        isMarked: (...ids) => {
-          const marks = sharedUntrustedContentLedger.durableMarks;
-          return marks ? marks.isMarked(...ids) : true;
-        },
       })
     : undefined;
   // #4511: bound below, once the Automation ledger is composed.
@@ -9301,6 +9311,7 @@ export function configureRuntimeRoutes(
         resolvePrincipal: resolveOrchestrationRequestPrincipal,
         resolveAgentDispatchActor,
         hostedTenantRegistry,
+        ...(automationChatHold ? { automationChatHold } : {}),
         continueForegroundMessage: stationServerEntry((input) =>
           continueExecutionTargetMessage(
             {
@@ -9333,6 +9344,7 @@ export function configureRuntimeRoutes(
         resolvePrincipal: resolveOrchestrationRequestPrincipal,
         hostedTenantRegistry,
         workClaims,
+        ...(automationChatHold ? { automationChatHold } : {}),
       }),
     );
     context.app.route(
@@ -12821,6 +12833,7 @@ export function configureRuntimeRoutes(
             conversationId,
             conversationReadAuthorityForContext(c),
           ),
+        ...(automationChatHold ? { automationChatHold } : {}),
       },
     }),
   );
@@ -14891,6 +14904,7 @@ export function configureRuntimeRoutes(
         .find((device) => device.id === deviceId)?.kind,
     authorityFor: conversationReadAuthorityForRequest,
     scope: stationControlDispatchScope,
+    ...(automationChatHold ? { automationChatHold } : {}),
     logger: context.logger,
   });
   context.app.route(

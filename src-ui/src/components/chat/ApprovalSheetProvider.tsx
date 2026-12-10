@@ -16,6 +16,8 @@ import { pendingRequestKind } from '../../hooks/orchestration/pendingRequestRows
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { attentionWord } from '../../views/home/work-status';
 import { ActionRow } from '../ActionRow';
+import { AutomationUntrustedMarker } from '../AutomationUntrustedMarker';
+import { useAutomationChatHeld } from '../automationNewItems';
 import { Button } from '../Button';
 import {
   REVEAL_APPROVAL_EVENT,
@@ -77,6 +79,7 @@ export function ApprovalSheetProvider({
   onSettledElsewhere?: (request: PendingApprovalRequest) => void;
 }) {
   const mobile = useIsMobile();
+  const automationChatHeld = useAutomationChatHeld();
   const [open, setOpen] = useState(false);
   // Bumped whenever the module-wide settled set changes, so the filter reruns.
   const [settledVersion, setSettledVersion] = useState(0);
@@ -299,6 +302,8 @@ export function ApprovalSheetProvider({
             onDismiss={dismiss}
             actions={bulkActions}
           >
+            {/* #5869: a held chat's approvals say so where they are answered. */}
+            <AutomationUntrustedMarker held={automationChatHeld} />
             <div className="approval-sheet__requests">
               {requests.map((request) => (
                 <ToolCallDisplay

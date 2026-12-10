@@ -69,4 +69,58 @@ describe('automation chat hold (#5869)', () => {
       createAutomationChatHold(ports()).forSession('lonely'),
     ).toBeUndefined();
   });
+
+  test('a child Session id reads the same as its conversation, through either reader', () => {
+    const hold = createAutomationChatHold(ports());
+    expect(hold.forConversation('s-2')).toEqual(hold.forSession('s-2'));
+    expect(hold.forConversation('s-2')?.held).toBe(true);
+  });
+
+  test("a rule-started chat whose Task was deleted stays held, from the rule's own record of the start", () => {
+    const recorded: (readonly string[])[] = [];
+    const hold = createAutomationChatHold(
+      ports({
+        readTask: () => null,
+        startedByRule: (taskId, sessionIds) => {
+          recorded.push(sessionIds);
+          return taskId === 'rule-task' && sessionIds.includes('s-1');
+        },
+      }),
+    );
+    expect(hold.forSession('s-2')).toEqual({
+      ruleStarted: true,
+      held: true,
+      taskId: 'rule-task',
+    });
+    expect(recorded.length).toBeGreaterThan(0);
+    // A deleted Task no rule started holds nothing.
+    const person = createAutomationChatHold(
+      ports({ readTask: () => null, startedByRule: () => false }),
+    );
+    expect(person.forSession('s-1')).toBeUndefined();
+    // A record that cannot be read keeps the chat held.
+    const unreadable = createAutomationChatHold(
+      ports({
+        readTask: () => null,
+        startedByRule: () => {
+          throw new Error('ledger unreadable');
+        },
+      }),
+    );
+    expect(unreadable.forSession('s-1')?.held).toBe(true);
+  });
+
+  test("another conversation's Agent is kept from a held chat; the chat's own is not", () => {
+    const hold = createAutomationChatHold(ports());
+    expect(hold.heldFrom('c-1', { sessionId: 'other' })).toBe(true);
+    expect(
+      hold.heldFrom('s-2', { sessionId: 'other', conversationId: 'c-9' }),
+    ).toBe(true);
+    expect(hold.heldFrom('c-1', { sessionId: 's-2' })).toBe(false);
+    expect(
+      hold.heldFrom('s-1', { sessionId: 'x', conversationId: 'c-1' }),
+    ).toBe(false);
+    const unmarked = createAutomationChatHold(ports({ isMarked: () => false }));
+    expect(unmarked.heldFrom('c-1', { sessionId: 'other' })).toBe(false);
+  });
 });
