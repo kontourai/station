@@ -1,0 +1,7 @@
+{
+  "revision": "dc6eb275f8fd4eeb150a227505099b459233311b",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Workspace browser tests now answer the project's kept-worktree read with a valid empty inventory. Their Git, computer and isolation assertions still use the normal Workspace controls.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-lifecycle.spec.ts"]}
+  ]
+}
