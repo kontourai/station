@@ -1,0 +1,7 @@
+{
+  "revision": "b7f8b566e4d19499c5fc6f809975800fd4320586",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the current restore contract in #6062, the dock state action and the phone browser journey. Restore returns a maximized dock to its last open size and a new full-screen Home chat restores to Half.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

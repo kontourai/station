@@ -1,0 +1,7 @@
+{
+  "revision": "78c23a455c677a5464e7889e81dfd135abd59164",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the dock action and mounted close regression. The test now starts with an already-open side chat, clicks the real Close chat action, verifies that its tab is removed and the parent is selected, and checks that the saved History entry remains.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

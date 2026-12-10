@@ -785,7 +785,7 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
     await seed(page);
   });
 
-  test('one bar above the transcript: the title once, Chat’s one verb (New) as a named icon beside the breadcrumb', async ({
+  test('one bar above the transcript with the title once and one New chat in Chats', async ({
     page,
   }) => {
     await landOnChat(page);
@@ -796,7 +796,13 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
       centreChat(page).locator('.chat-dock__header-identity'),
     ).toHaveCount(0);
     await expect(bar(page).getByText('Dev Agent Chat')).toHaveCount(1);
-    const create = bar(page).getByRole('button', { name: 'New chat' });
+    const create = inbox(page).getByRole('button', {
+      name: 'New chat',
+      exact: true,
+    });
+    await expect(
+      bar(page).getByRole('button', { name: 'New chat' }),
+    ).toHaveCount(0);
     await expect(create).toBeVisible();
     // No words, and no Open beside it: the inbox sits beside Chat. No
     // session count either; the inbox enumerates the chats.
@@ -805,15 +811,17 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
       bar(page).getByRole('button', { name: /^Open conversation/ }),
     ).toHaveCount(0);
     await expect(bar(page)).not.toContainText(/\bsessions?\b/i);
-    await expect(
-      bar(page).getByRole('button', { name: 'More dock actions' }),
-    ).toBeVisible();
-    // The bar is one row: every control shares the breadcrumb's line.
+    const more = bar(page).getByRole('button', { name: 'More dock actions' });
+    await expect(more).toBeVisible();
     const crumb = (await crumbs(page).boundingBox())!;
-    const verb = (await create.boundingBox())!;
+    const verb = (await more.boundingBox())!;
     expect(
       Math.abs(verb.y + verb.height / 2 - (crumb.y + crumb.height / 2)),
     ).toBeLessThan(12);
+    await create.click();
+    await expect(
+      centreChat(page).getByRole('region', { name: 'New chat', exact: true }),
+    ).toBeVisible();
   });
 
   test('a tool that would crowd the transcript folds the inbox, unfolds it on close, and never overrides the reader’s own choice', async ({

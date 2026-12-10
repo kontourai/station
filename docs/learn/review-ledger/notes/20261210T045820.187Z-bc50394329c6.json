@@ -1,0 +1,9 @@
+{
+  "revision": "7909a29507115c14722dd46ed989d8df190fcfbf",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Verified the two-Station browser path through the Activity deep link and current desktop and phone Inbox. Each variant keeps the latest reader when the earlier read returns, retains connected focus, and checks Snooze, Wake, Mark done, and Undo.","inputs":["docs/design/station-connection.md","tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the real lifecycle read that gates the Activity follow-up, the current Inbox controls, and the restored model fixture. Both recovery cases exercise exact persisted conversation and model selection through the outgoing browser request.","inputs":["docs/guides/testing.md","tests/conversation-surfaces.spec.ts","tests/helpers/orchestration.ts"]}
+  ]
+}

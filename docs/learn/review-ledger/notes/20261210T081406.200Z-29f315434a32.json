@@ -1,0 +1,9 @@
+{
+  "revision": "9d6956c0505f0837cdbfbac3ff86658c8eff6335",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the saved History regression after its fixture began reporting the opened conversation tab in the dock's derived session inventory. The delayed authority response still gates closing History, and the title and selected route remain determined by the dock.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the saved History regression after its fixture began reporting the opened conversation tab in the dock's derived session inventory. The delayed authority response still gates closing History, and the title and selected route remain determined by the dock.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

@@ -73,6 +73,18 @@ test('cold mobile history shows the complete reply before paging through a noisy
     };
     await page.setViewportSize({ width: 390, height: 844 });
     await seedMobileTaskSwitcher(page);
+    await page.route(
+      `**/api/orchestration/sessions/${id}/worktree-settlement`,
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({
+              json: {
+                success: true,
+                data: { settlement: null, worktree: null },
+              },
+            })
+          : rejectUnexpectedFixtureRequest(route),
+    );
     await page.route(`**/api/orchestration/agent-schedule/${id}`, (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({

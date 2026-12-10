@@ -636,6 +636,7 @@ test.describe('Plugin Update Flow', () => {
     await expect(installDialog).toBeVisible();
     await installDialog.press('Escape');
     await expect(installDialog).toBeHidden();
+    await setVisualViewport(page, 844, 0);
 
     await page.getByRole('button', { name: /Lifecycle Plugin/ }).click();
     const removeTrigger = page.getByRole('button', {
@@ -645,6 +646,7 @@ test.describe('Plugin Update Flow', () => {
     await page.getByRole('menuitem', { name: 'Remove' }).click();
     const confirm = page.getByRole('dialog', { name: 'Remove plugin' });
     await expect(confirm).toBeVisible();
+    await setVisualViewport(page, 480, 12);
     await expect(confirm).toBeFocused();
     for (const name of ['Cancel', 'Remove']) {
       const bounds = await confirm.getByRole('button', { name }).boundingBox();
