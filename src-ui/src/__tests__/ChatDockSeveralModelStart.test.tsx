@@ -932,18 +932,69 @@ async function holdFileStart(background: boolean) {
     { timeout: 5000 },
   );
   const chatId = Object.keys(activeChatsStore.getSnapshot())[0];
-  if (background) {
-    act(() => {
-      navigationStore.setDockState(true, false);
-      navigationStore.navigate('/', { chat: chatId });
-    });
-    await waitFor(() => {
-      expect(navigationStore.getSnapshot().activeChat).toBe(chatId);
-      expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
-    });
-  }
+  if (background) await openReceivingChat(chatId);
   return { chatId, refresh };
 }
+
+async function openReceivingChat(chatId: string) {
+  act(() => {
+    navigationStore.setDockState(true, false);
+    navigationStore.navigate('/', { chat: chatId });
+  });
+  await waitFor(() => {
+    expect(navigationStore.getSnapshot().activeChat).toBe(chatId);
+    expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+  });
+}
+
+test('Enter cannot send before the receiving chat has read its attachment', async () => {
+  fixture.sendAnother = true;
+  setClientCredentialResolver(() => ({
+    origin: fixture.scope.apiBase,
+    requestAuthority: fixture.scope,
+  }));
+  onTestFinished(() => setClientCredentialResolver(undefined));
+  const file = new File(['test attachment'], 'notes.txt', {
+    type: 'text/plain',
+  });
+  const read = FileReader.prototype.readAsDataURL;
+  let releaseRead: (() => void) | undefined;
+  const hold = vi
+    .spyOn(FileReader.prototype, 'readAsDataURL')
+    .mockImplementation(function (this: FileReader, blob: Blob) {
+      if (blob === file) releaseRead = () => read.call(this, blob);
+      else read.call(this, blob);
+    });
+  onTestFinished(() => hold.mockRestore());
+  await openDraft({ runSetup: false, initialFiles: [file] });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Send and start another' }),
+  );
+  await waitFor(() => expect(releaseRead).toBeTypeOf('function'));
+  await openReceivingChat(Object.keys(activeChatsStore.getSnapshot())[0]);
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Message',
+  });
+  expect(field.readOnly).toBe(true);
+  expect(field.value).toBe(message);
+  await act(async () => {
+    field.focus();
+    fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
+  });
+  expect(field.value).toBe(message);
+  expect(starts).toHaveLength(0);
+  releaseRead?.();
+  await waitFor(() => expect(finishFileRead).toBeTypeOf('function'));
+  await act(async () => finishFileRead?.());
+  await waitFor(() => expect(starts).toHaveLength(1));
+  expect(starts[0]).toMatchObject({
+    message,
+    attachments: [expect.objectContaining({ name: 'notes.txt' })],
+  });
+  await act(async () => answer(0, 'worktree'));
+  expect(starts).toHaveLength(1);
+  expect(field.value).toBe('');
+});
 
 test.each([false, true])(
   'one Start owns the prompt while a file stages (background %s)',
