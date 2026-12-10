@@ -2,9 +2,10 @@
 
 import type { ApiRequestScope } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { setShowEstimatedCosts } from '../../../lib/cost-formatting';
 import {
   ChatTurnPatchContext,
   type ChatTurnPatchTarget,
@@ -176,6 +177,7 @@ function Panel({ conversationId }: { conversationId: string }) {
         <TurnChanges sessionId="current" turnId="second" hasChanges />
       </article>
       <ChatInspectorPanel
+        chatWorkspace
         patch={patch}
         id="chat"
         inline
@@ -238,6 +240,7 @@ function mount(conversationId = 'conv') {
 
 beforeEach(() => {
   localStorage.clear();
+  setShowEstimatedCosts(true);
   vi.clearAllMocks();
 });
 
@@ -267,6 +270,13 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   const usage = within(screen.getByRole('region', { name: 'Usage' }));
   expect(usage.getByText('1,590')).toBeTruthy();
   expect(usage.getByText('$0.25 reported · €0.58 est.')).toBeTruthy();
+  try {
+    act(() => setShowEstimatedCosts(false));
+    expect(usage.getByText('$0.25 reported', { exact: true })).toBeTruthy();
+    expect(usage.queryByText(/€0\.58/)).toBeNull();
+  } finally {
+    act(() => setShowEstimatedCosts(true));
+  }
   expect(usage.getByText('62% left')).toBeTruthy();
   const checks = within(screen.getByRole('region', { name: 'Checks' }));
   expect(

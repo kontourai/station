@@ -221,6 +221,7 @@ export type StartAgentChip =
       >[0]['acpConnections'];
       /** Present: the Permissions chip is a picker for `approvalPick`. */
       onApprovalPick?: (mode: ApprovalMode) => void;
+      autopilot?: Parameters<typeof StartApprovalSummary>[0]['autopilot'];
     };
 
 /** The project chip: the context the start runs in. */
@@ -858,6 +859,7 @@ export function StartComposer({
                         }
                         pick={agent.approvalPick}
                         onPick={agent.onApprovalPick}
+                        autopilot={agent.autopilot}
                       />
                     )}
                 </ComposerRunControl>

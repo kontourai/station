@@ -712,6 +712,7 @@ export type ChatUIState = {
    * pick survives a reload and rides the next send.
    */
   queuedApprovalMode?: ApprovalMode;
+  startAutopilot?: import('../lib/newChatIntent').StartAutopilot;
   queuedApprovalDefaultNamespace?: string;
   /**
    * #2436: the latest server-recorded posture decision this client has

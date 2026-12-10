@@ -201,13 +201,9 @@ export const SETTINGS_SECTIONS = [
     group: 'this-station',
     synonyms: ['troubleshoot', 'health', 'logs'],
   },
-  // #2182: what agents may do without asking. Two rows, and that is the
-  // whole of it today — the epic's other permissions ideas have no consumer
-  // yet, and a section padded to look substantial would be the same lie as
-  // the card this one came out of.
   {
     id: 'permissions',
-    title: 'Permissions',
+    title: 'Permissions and safety',
     group: 'control',
     synonyms: [
       'sandbox',
@@ -766,18 +762,23 @@ const SETTINGS_CATALOG_SOURCE = [
   // screener rather than a fallback, which is why the Control group's caption
   // has to name both kinds of rule.
   {
-    id: 'approval-guardian',
-    title: 'Approval guardian',
-    section: 'permissions',
-    configKeys: ['approvalGuardian'],
-  },
-  {
     id: 'default-approval-mode',
     synonyms: ['execution policy', 'sandbox rules'],
     title: 'Default approval mode',
     section: 'permissions',
-    keywords: ['approval', 'permissions', 'auto approve', 'ask first'],
+    keywords: [
+      'approval',
+      'permissions and safety',
+      'auto approve',
+      'ask first',
+    ],
     configKeys: ['defaultApprovalMode'],
+  },
+  {
+    id: 'approval-guardian',
+    title: 'Approval guardian',
+    section: 'permissions',
+    configKeys: ['approvalGuardian'],
   },
   {
     id: 'default-model',
@@ -975,6 +976,13 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'chat',
     keywords: ['tool calls', 'arguments', 'results'],
     configKeys: ['chatShowToolDetails'],
+  },
+  {
+    id: 'show-estimated-costs',
+    title: 'Show estimated costs',
+    section: 'chat',
+    keywords: ['usage', 'cost estimates', 'pricing', 'est.'],
+    configKeys: ['showEstimatedCosts'],
   },
   {
     id: 'chat-dock-auto-hide',

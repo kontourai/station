@@ -19,6 +19,7 @@ import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { setShortcutContext } from '../../contexts/KeyboardShortcutsContext';
 import {
   AGENT_MODEL_LABEL,
+  CURRENT_AGENT_LABEL,
   ENGINE_MODEL_LABEL,
   useAgentModelLabel,
 } from '../../hooks/useAgentModelLabel';
@@ -881,6 +882,11 @@ export function ChatInputArea({
   const approvalEngineId = acpApproval
     ? acpApproval.engineId
     : nonAcpApprovalEngine(agentConnectionId);
+  const showApprovalMode =
+    !childReply &&
+    executionMode === EXECUTION_MODE.EXTERNAL &&
+    acpApproval?.control !== 'engine' &&
+    approvalModeKnobSupported(approvalEngineId, acpApproval?.control);
   // Steering takes text only (`steerTurn` carries an input string). A host
   // with `followUpAttachments` queues a draft's files with it; on any other
   // the mid-turn queue holds text only, so a draft with files cannot join a
@@ -1074,7 +1080,7 @@ export function ChatInputArea({
     modelIdentity,
     modelAndEffort,
   } = useAgentModelLabel({
-    agent: setupAgentLabel,
+    agent: setupAgentLabel ?? (chatWorkspace ? undefined : CURRENT_AGENT_LABEL),
     modelId: currentModel || agentDefaultModel,
     models: availableModels,
     providerId: currentProviderId,
@@ -2637,12 +2643,7 @@ export function ChatInputArea({
                   engineHasModes={acpSessionModes.length > 0}
                 />
               ) : (
-                !childReply &&
-                executionMode === EXECUTION_MODE.EXTERNAL &&
-                approvalModeKnobSupported(
-                  approvalEngineId,
-                  acpApproval?.control,
-                ) && (
+                showApprovalMode && (
                   <ApprovalModeChip
                     // Structural reset (not blur-dependent) for the chip's local
                     // confirm state when the active session changes — this

@@ -9,6 +9,7 @@ import {
 
 export const AGENT_MODEL_LABEL = 'Agent & model';
 export const ENGINE_MODEL_LABEL = 'Engine & model';
+export const CURRENT_AGENT_LABEL = 'Current Agent';
 
 export function selectAgentModelLabel({
   agent,

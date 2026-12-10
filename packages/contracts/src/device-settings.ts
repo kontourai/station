@@ -447,6 +447,7 @@ export interface DeviceSettings {
   chatShowReasoning: boolean;
   /** Allow expanding tool calls to view arguments/results. */
   chatShowToolDetails: boolean;
+  showEstimatedCosts: boolean;
   /**
    * Chat message font size in px. `null` means "follow the Station-configured
    * default" (`AppConfig.defaultChatFontSize`) — a number is stored only once
@@ -1216,6 +1217,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: true,
   }),
   defineDeviceSetting({
+    key: 'showEstimatedCosts',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Show estimated costs',
+    help: 'Show estimated costs alongside reported costs on this device.',
+    description: 'Display cost estimates marked est.',
+    defaultValue: true,
+  }),
+  defineDeviceSetting({
     key: 'chatReturnBehavior',
     scope: 'device',
     descriptor: { kind: 'enum', values: ['auto', 'send', 'newline'] },
@@ -1557,6 +1567,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'modelPickerPreferences',
   'chatShowReasoning',
   'chatShowToolDetails',
+  'showEstimatedCosts',
   'chatFontSize',
   'chatAnswerWidth',
   'chatReturnBehavior',

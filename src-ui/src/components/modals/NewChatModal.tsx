@@ -1033,6 +1033,13 @@ export function NewChatModal({
         setShowChatOptions(true);
         return;
       }
+      if (startSelection?.autopilot) {
+        setSelectFeedback(
+          'Autopilot is set for a chat on this Station. Choose an engine here to start.',
+        );
+        setShowChatOptions(true);
+        return;
+      }
       if (
         experience ||
         !choice.executionAgentId ||

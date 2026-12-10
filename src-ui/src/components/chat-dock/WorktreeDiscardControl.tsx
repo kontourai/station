@@ -1,4 +1,5 @@
 import type { WorktreeDiscardInspection } from '@kontourai/station-contracts/workspace-isolation';
+import { ChatHttpError } from '@kontourai/station-sdk/client';
 import { discardRefusalMessage } from '@kontourai/station-sdk/worktree-settlement';
 import { useState } from 'react';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -7,6 +8,31 @@ import { LoadingDots } from '../LoadingDots';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { useSessionWorktree } from './useSessionWorktree';
 import './WorktreeDiscardControl.css';
+
+type LeaveFolderInspection = Extract<
+  WorktreeDiscardInspection,
+  { state: 'folder-not-worktree' }
+>;
+
+function describePath(inspection: LeaveFolderInspection): string {
+  if (inspection.checkout === 'other-branch')
+    return 'This chat’s folder is on another branch.';
+  if (inspection.checkout === 'detached')
+    return 'This chat’s folder has no branch checked out.';
+  if (inspection.pathKind === 'file-or-link')
+    return 'A file or link is at this chat’s worktree path.';
+  if (inspection.leftByDiscard) return 'Part of the folder is still on disk.';
+  return 'Something else is at this chat’s worktree path.';
+}
+
+function describeLeaveFolder(inspection: LeaveFolderInspection): string {
+  const path =
+    inspection.pathKind === 'file-or-link' ? 'the file or link' : 'the folder';
+  const record = inspection.pathListed ? ' and Git’s worktree record' : '';
+  return inspection.head
+    ? `Station removes this chat’s branch and leaves ${path}${record}. The chat cannot continue afterwards.`
+    : `The branch is already gone. Station leaves ${path}${record} and finishes the discard.`;
+}
 
 /**
  * What a discard loses, and whether it can go ahead.
@@ -28,14 +54,14 @@ function discardLosses(
     return { lines: [inspection.detail], blocked: true };
   if (
     inspection.blockedDetail ||
-    inspection.locked ||
-    inspection.containsSubmodules ||
+    ('locked' in inspection && inspection.locked) ||
+    ('containsSubmodules' in inspection && inspection.containsSubmodules) ||
     inspection.turnRunning ||
     inspection.branchCheckedOutElsewhere
   )
     return { lines: [], blocked: true };
   if (inspection.state === 'missing' && inspection.nothingLeftToDiscard)
-    return { lines: [], blocked: true };
+    return { lines: [], blocked: !inspection.canClearRecord };
   if (inspection.state === 'missing')
     return inspection.folderMissing || missingHead
       ? {
@@ -45,24 +71,23 @@ function discardLosses(
           blocked: !missingHead,
         }
       : { lines: [], blocked: true };
+  const present = inspection.state === 'present' ? inspection : undefined;
   const lines = [
-    ...(inspection.uncommittedChanges
-      ? ['Changes that are not committed']
-      : []),
+    ...(present?.uncommittedChanges ? ['Changes that are not committed'] : []),
     ...(inspection.commitsNotOnBase === true
       ? [`Commits that are not on ${inspection.baseBranch}`]
       : inspection.commitsNotOnBase === null
         ? ['Commits on this branch, which has no base branch to compare with']
         : []),
-    ...(inspection.ignoredFiles > 0
+    ...(present && present.ignoredFiles > 0
       ? [
-          `${inspection.ignoredFiles} ${inspection.ignoredFiles === 1 ? 'file' : 'files'} Git ignores, such as build output and local settings`,
+          `${present.ignoredFiles} ${present.ignoredFiles === 1 ? 'file' : 'files'} Git ignores, such as build output and local settings`,
         ]
       : []),
   ];
   return {
     lines:
-      lines.length > 0
+      lines.length > 0 || !present
         ? lines
         : [
             `Nothing is lost: ${inspection.baseBranch ? `every commit is on ${inspection.baseBranch}` : 'the branch has no commits of its own'}, and the folder holds nothing else.`,
@@ -87,6 +112,8 @@ export function WorktreeDiscardControl({
   );
   const read = inspection.data?.inspection;
   const present = read?.state === 'present' ? read : undefined;
+  const otherFolder = read?.state === 'folder-not-worktree' ? read : undefined;
+  const clearRecord = read?.state === 'missing' && read.canClearRecord === true;
   const missingHead = read?.state === 'missing' ? read.head : undefined;
   const losses = discardLosses(read, missingHead);
   const missing =
@@ -97,6 +124,17 @@ export function WorktreeDiscardControl({
     read?.state === 'present' || read?.state === 'missing'
       ? read.lockReason
       : undefined;
+  const refusalMessage = discardRefusalMessage(discard.error);
+  const mustReopen =
+    refusalMessage !== undefined &&
+    discard.error instanceof ChatHttpError &&
+    [
+      'branch-moved',
+      'worktree-replaced',
+      'folder-is-worktree',
+      'worktree-path-returned',
+      'discard-not-empty',
+    ].includes(discard.error.code ?? '');
   const genericBlocked = losses.blocked
     ? inspection.isPending
       ? 'Station is checking what this discard would remove.'
@@ -106,6 +144,16 @@ export function WorktreeDiscardControl({
     setDeciding(false);
     forget();
   };
+  const dialogMessage =
+    blockedDetail ??
+    (read?.state === 'missing' && read.nothingLeftToDiscard
+      ? 'The folder and its branch are already gone. There is nothing left to discard.'
+      : (genericBlocked ??
+        (otherFolder
+          ? describeLeaveFolder(otherFolder)
+          : missing
+            ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
+            : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')));
   return (
     <>
       <Button
@@ -119,16 +167,16 @@ export function WorktreeDiscardControl({
       <ConfirmModal
         isOpen={deciding}
         variant="danger"
-        title="Discard this chat’s worktree?"
-        message={
-          blockedDetail ??
-          (read?.state === 'missing' && read.nothingLeftToDiscard
-            ? 'The folder and its branch are already gone. There is nothing left to discard.'
-            : (genericBlocked ??
-              (missing
-                ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
-                : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')))
+        title={
+          otherFolder
+            ? otherFolder.head
+              ? 'Discard this chat’s branch?'
+              : 'Finish this discard?'
+            : clearRecord
+              ? 'Clear this worktree record?'
+              : 'Discard this chat’s worktree?'
         }
+        message={dialogMessage === refusalMessage ? '' : dialogMessage}
         details={
           inspection.isPending ? (
             <LoadingDots />
@@ -138,6 +186,14 @@ export function WorktreeDiscardControl({
             </p>
           ) : (
             <>
+              {otherFolder && !losses.blocked && !mustReopen && (
+                <p>{describePath(otherFolder)}</p>
+              )}
+              {otherFolder || read?.state === 'left-behind' ? (
+                <p className="worktree-discard__left-behind">
+                  <bdi dir="ltr">{path}</bdi>
+                </p>
+              ) : null}
               {losses.lines.length > 0 ? (
                 <ul className="worktree-discard__losses">
                   {losses.lines.map((line) => (
@@ -153,34 +209,43 @@ export function WorktreeDiscardControl({
                   </dd>
                 </dl>
               ) : null}
-              {read?.state === 'left-behind' ? (
-                <p className="worktree-discard__left-behind">
-                  <bdi dir="ltr">{path}</bdi>
-                </p>
-              ) : null}
             </>
           )
         }
         confirmLabel={
-          present?.uncommittedChanges && !losses.blocked
-            ? 'Discard worktree and changes'
-            : 'Discard worktree'
+          clearRecord
+            ? 'Clear record'
+            : otherFolder
+              ? otherFolder.head
+                ? 'Leave folder, discard branch'
+                : 'Leave folder and finish'
+              : present?.uncommittedChanges && !losses.blocked
+                ? 'Discard worktree and changes'
+                : 'Discard worktree'
         }
-        confirmDisabled={losses.blocked}
+        confirmDisabled={losses.blocked || mustReopen}
         pending={discard.isPending}
         error={
           discard.error
-            ? (discardRefusalMessage(discard.error) ??
-              userFacingErrorMessage(discard.error))
+            ? (refusalMessage ?? userFacingErrorMessage(discard.error))
             : null
         }
         onCancel={close}
         onConfirm={() =>
           discard.mutate(
-            {
-              expectedHead: present?.head ?? missingHead,
-              acceptUncommittedLoss: present?.uncommittedChanges,
-            },
+            clearRecord
+              ? { expectedAbsent: true }
+              : otherFolder
+                ? {
+                    leaveFolder: true,
+                    expectedHead: otherFolder.head ?? undefined,
+                  }
+                : {
+                    expectedHead: present?.head ?? missingHead,
+                    ...(present?.uncommittedChanges
+                      ? { acceptUncommittedLoss: true }
+                      : {}),
+                  },
             { onSuccess: close },
           )
         }

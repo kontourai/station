@@ -1,8 +1,11 @@
 import { useConversationUsageTreeQuery } from '@kontourai/station-sdk';
 import type { StationConnection } from '../../connections/station-connection';
+import {
+  formatCostBuckets,
+  useShowEstimatedCosts,
+} from '../../lib/cost-formatting';
 import { Button } from '../Button';
 import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
-import { formatCostBuckets } from '../conversation-stats/cost-buckets';
 import { ErrorState, SkeletonBlock } from '../state';
 
 export function ChatInspectorUsage({
@@ -16,6 +19,7 @@ export function ChatInspectorUsage({
   station?: StationConnection;
   weeklyRemaining?: number;
 }) {
+  const showEstimates = useShowEstimatedCosts();
   const canRead = station?.routeKind !== 'relay';
   const usage = useConversationUsageTreeQuery(conversationId, apiBase, {
     readTarget: station,
@@ -28,6 +32,7 @@ export function ChatInspectorUsage({
     formatCostBuckets(
       total.cost.reportedCost,
       total.cost.estimatedCost,
+      showEstimates,
       'details',
     );
   return (

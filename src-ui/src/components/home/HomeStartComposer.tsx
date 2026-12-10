@@ -37,6 +37,7 @@ import {
   type NewChatHandoff,
   type NewChatStartBinding,
   type NewChatStartSelection,
+  type StartAutopilot,
   startBindingRefusal,
 } from '../../lib/newChatIntent';
 import type { ApprovalMode } from '../../utils/approvalMode';
@@ -71,7 +72,7 @@ import {
 import { VISUAL_SKILLS_PREVIEW_ID } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, SkeletonList } from '../state';
 import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
-import { useFirstRunStart } from './first-run-start';
+import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
 
 // The pickers and setup guidance load on first use, outside Home's bundle.
 const StartPickerMenus = React.lazy(() =>
@@ -225,6 +226,7 @@ export function HomeStartComposer({
   projectSlug?: string;
 }) {
   const { namespace } = useAuthorityPersistence();
+  const currentStationKey = useHomeAutopilotStation();
   const { setDockState, isDockOpen, activeChat } = useNavigation();
   const dockDraftOpen = useDockNewChatDraftOpen();
   // An open dock showing a chat or its New chat draft has a composer of its
@@ -317,13 +319,22 @@ export function HomeStartComposer({
   const baseStart = useStartSelection(selection, context);
   // The Permissions chip's pick rides every selection this composer sends.
   const [approvalPick, setApprovalPick] = useState<ApprovalMode>();
+  const [autopilot, setAutopilot] = useState<StartAutopilot>();
+  const startAutopilot =
+    autopilot?.stationKey === currentStationKey ? autopilot : undefined;
   const start = {
     ...baseStart,
     startSelection: (
       ...args: Parameters<typeof baseStart.startSelection>
     ): NewChatStartSelection => {
       const chosen = baseStart.startSelection(...args);
-      return approvalPick ? { ...chosen, approvalMode: approvalPick } : chosen;
+      return {
+        ...chosen,
+        ...(approvalPick ? { approvalMode: approvalPick } : {}),
+        ...(startAutopilot && stationFor(args[0]) === 'current'
+          ? { autopilot: startAutopilot }
+          : {}),
+      };
     },
   };
   const [prompt, setPromptState] = useState('');
@@ -488,6 +499,7 @@ export function HomeStartComposer({
     const text = prompt;
     const files = startFiles;
     const sentPick = approvalPick;
+    const sentAutopilot = autopilot;
     const accepted = dispatchNewChatIntent({
       initialPrompt: text,
       ...(files.length ? { initialFiles: files } : {}),
@@ -503,6 +515,9 @@ export function HomeStartComposer({
           // unless a newer pick was made meanwhile.
           setApprovalPick((current) =>
             current === sentPick ? undefined : current,
+          );
+          setAutopilot((current) =>
+            current === sentAutopilot ? undefined : current,
           );
         }
       },
@@ -571,7 +586,24 @@ export function HomeStartComposer({
           selection.projectChatDefaultsUnavailable,
         approvalPick,
         approvalConnections: acpConnections,
-        onApprovalPick: setApprovalPick,
+        onApprovalPick: (mode) => {
+          setApprovalPick(mode);
+          setAutopilot(undefined);
+        },
+        autopilot:
+          currentStationKey && stationFor(agent) === 'current'
+            ? {
+                seconds: startAutopilot?.seconds,
+                onPick: (seconds) => {
+                  setApprovalPick(undefined);
+                  setAutopilot(
+                    seconds
+                      ? { stationKey: currentStationKey, seconds }
+                      : undefined,
+                  );
+                },
+              }
+            : undefined,
       };
   // The sidebar's colours, from the one project list it shows.
   const accents = useProjectAccents();
@@ -669,6 +701,7 @@ export function HomeStartComposer({
     const sentText = prompt;
     const sentFiles = startFiles;
     const sentPick = approvalPick;
+    const sentAutopilot = autopilot;
     const accepted = dispatchNewChatIntent({
       startWithDefault: true,
       initialPrompt: prompt,
@@ -719,6 +752,9 @@ export function HomeStartComposer({
           // the defaults again, unless a newer pick was made meanwhile.
           setApprovalPick((current) =>
             current === sentPick ? undefined : current,
+          );
+          setAutopilot((current) =>
+            current === sentAutopilot ? undefined : current,
           );
         }
       },

@@ -1,0 +1,33 @@
+{
+  "revision": "958dc93de85085fdfe2db70aa35a75bf02632ca1",
+
+  "notes": [
+    {"path":"docs/design/developer-surface.md","note":"Traced the preview switch and both Monitoring Usage branches. Saved views reuse the existing authorized usage rollup. The Station overview, coverage dialog and receipt drilldown remain available; scope and event filtering still belong to the existing readers.","inputs":["docs/design/developer-surface.md","src-ui/src/views/MonitoringView.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Rechecked the presentation change at InboxContextLine. The full page keeps the chat identity. The compact bell shows known Project, machine, Agent and engine fields. Its documentation paragraph overlaps the open bell rewrite. Push delivery, registration and authority paths are unaffected.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/inboxContext.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Reviewed the captured rollup against its current source. The image documents the historical receipt table and coverage controls; it predates the Show estimated costs control and is retained as historical evidence.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the added Usage display guidance and Agent name fallback against the UI and the rollup route. The architecture review's references to independent observation paths, recording populations and partial coverage still apply.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the additive device-only estimated cost preference against the existing Return behavior, layout record, model picker and Developer tools defaults cited by the affected documents. Their scopes, values and consumers are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the additive device-only estimated cost preference against the existing Return behavior, layout record, model picker and Developer tools defaults cited by the affected documents. Their scopes, values and consumers are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the additive device-only estimated cost preference against the existing Return behavior, layout record, model picker and Developer tools defaults cited by the affected documents. Their scopes, values and consumers are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the additive device-only estimated cost preference against the existing Return behavior, layout record, model picker and Developer tools defaults cited by the affected documents. Their scopes, values and consumers are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the additive device-only estimated cost preference against the existing Return behavior, layout record, model picker and Developer tools defaults cited by the affected documents. Their scopes, values and consumers are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Usage views entry against the registered Feature Preview and the default-off presentation split. The existing settings links, authority scope and preview instructions remain accurate.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Usage views entry against the registered Feature Preview and the default-off presentation split. The existing settings links, authority scope and preview instructions remain accurate.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the constructor registration and the Monitoring Usage consumer. The label, description and default follow the existing UI-only preview path. Existing catalog, persistence and choice semantics continue to apply.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the constructor registration and the Monitoring Usage consumer. The label, description and default follow the existing UI-only preview path. Existing catalog, persistence and choice semantics continue to apply.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the constructor registration and the Monitoring Usage consumer. The label, description and default follow the existing UI-only preview path. Existing catalog, persistence and choice semantics continue to apply.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]}
+  ]
+}

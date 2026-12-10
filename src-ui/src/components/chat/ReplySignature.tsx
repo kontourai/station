@@ -1,7 +1,10 @@
 import type { TurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
 import { formatMeasuredTokens } from '@kontourai/station-shared/usage-measurement';
+import {
+  formatCostBuckets,
+  useShowEstimatedCosts,
+} from '../../lib/cost-formatting';
 import { absoluteTime, formatDuration } from '../../utils/relativeTime';
-import { formatCostBuckets } from '../conversation-stats/cost-buckets';
 
 export function ReplySignature({
   model,
@@ -12,6 +15,7 @@ export function ReplySignature({
   envelope: TurnProvenanceEnvelope | undefined;
   showTime: boolean;
 }) {
+  const showEstimates = useShowEstimatedCosts();
   const usage =
     envelope?.usage.state === 'observed' ? envelope.usage.value : undefined;
   const tokens =
@@ -23,6 +27,7 @@ export function ReplySignature({
   const cost = formatCostBuckets(
     metrics?.reportedCost,
     metrics?.estimatedCost,
+    showEstimates,
     'signature',
   );
   const settledAt =

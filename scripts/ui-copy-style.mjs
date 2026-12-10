@@ -317,6 +317,10 @@ function main() {
 function hasRetiredAgentModelCopy(root = process.cwd()) {
   const retired =
     /\b(?:Engine\s+(?:&|&amp;)\s+model|Run\s+setup|Current\s+Agent)\b/i;
+  const previewOffLabels = new Map([
+    ['ENGINE_MODEL_LABEL', 'Engine & model'],
+    ['CURRENT_AGENT_LABEL', 'Current Agent'],
+  ]);
   let found = false;
   for (const file of uiCopyFiles(root)) {
     if (!file.startsWith('src-ui/')) continue;
@@ -325,10 +329,9 @@ function hasRetiredAgentModelCopy(root = process.cwd()) {
       if (
         file === 'src-ui/src/hooks/useAgentModelLabel.ts' &&
         ts.isStringLiteral(node) &&
-        node.text === 'Engine & model' &&
         ts.isVariableDeclaration(node.parent) &&
         ts.isIdentifier(node.parent.name) &&
-        node.parent.name.text === 'ENGINE_MODEL_LABEL'
+        previewOffLabels.get(node.parent.name.text) === node.text
       )
         return undefined;
       if (

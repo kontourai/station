@@ -130,7 +130,7 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   mkdirSync(join(cwd, 'src-ui/src/hooks'));
   writeFileSync(
     join(cwd, 'src-ui/src/hooks/useAgentModelLabel.ts'),
-    'export const ENGINE_MODEL_LABEL = "Engine & model";',
+    'export const ENGINE_MODEL_LABEL = "Engine & model";\nexport const CURRENT_AGENT_LABEL = "Current Agent";',
   );
   expect(run().status).toBe(0);
   writeFileSync(

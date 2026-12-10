@@ -46,6 +46,17 @@
   display: grid;
 }
 
+.chat-inspector__panel--usage {
+  padding: var(--k-space-3);
+}
+
+.session-context-sheet-overlay[data-sheet] .chat-inspector--usage-page {
+  max-block-size: 100dvh;
+  block-size: 100dvh;
+  border-radius: 0;
+  padding-block-start: env(safe-area-inset-top, 0px);
+}
+
 .chat-inspector__tabs {
   overflow-x: auto;
   flex-wrap: nowrap;

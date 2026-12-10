@@ -31,6 +31,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
+import { resolveViewFromPath } from '../app-shell/routing';
 import {
   ChatWorkspacePane,
   renderAmbientChatPane,
@@ -285,6 +286,11 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useAcknowledgeConversationMutation: () => ({ mutate: () => {} }),
     useEngineConnectionsQuery: () => ({ data: [] }),
     useConversationInventoryQuery: () => ({ data: [] }),
+    useConversationUsageTreeQuery: () => ({}),
+    useStatsQuery: () => ({
+      data: { modelId: 'sonnet', turns: 2, toolCalls: 4, totalTokens: 1200 },
+      refetch: async () => {},
+    }),
     useFeaturePreviewsQuery: () => ({
       data: [{ id: 'chat-workspace', enabled: preview.enabled }],
     }),
@@ -362,7 +368,8 @@ vi.mock('../components/modals/NewChatModal', () => ({
 
 function ChatsRoute() {
   const { pathname } = useNavigation();
-  const id = decodeURIComponent(pathname.slice('/chats/'.length));
+  const route = resolveViewFromPath(pathname);
+  if (route.type !== 'chats') return null;
   return (
     <ChatWorkspacePreviewContext.Provider
       value={{
@@ -377,7 +384,8 @@ function ChatsRoute() {
       <ChatWorkspacePane
         placement="fullscreen"
         conversationScope="ambient"
-        chatsRouteId={id || null}
+        chatsRouteId={route.chatId ?? null}
+        chatsRouteUsage={route.usage}
       />
     </ChatWorkspacePreviewContext.Provider>
   );
@@ -511,8 +519,12 @@ describe('a warm deep link while another conversation is shown', () => {
   });
 });
 
-function mountExistingRouteChat({ mobile = false, changes = false } = {}) {
-  preview.enabled = true;
+function mountExistingRouteChat({
+  mobile = false,
+  changes = false,
+  chatWorkspace = true,
+} = {}) {
+  preview.enabled = chatWorkspace;
   shown.mobile = mobile;
   shown.changes = changes;
   const session: Partial<ChatSession> = {
@@ -610,6 +622,42 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   await waitFor(() => expect(fetchConversationById).toHaveBeenCalledTimes(2));
   expect(window.location.pathname).toBe('/chats/missing-conversation');
 });
+
+test.each([false, true])(
+  'the Usage route selects the inspector tab with Chat workspace %s',
+  async (chatWorkspace) => {
+    mountExistingRouteChat({ chatWorkspace });
+    if (chatWorkspace) {
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+      expect(screen.queryByRole('tab', { name: 'Details' })).toBeNull();
+    } else {
+      expect(
+        (await screen.findByRole('tab', { name: 'Details' })).getAttribute(
+          'aria-selected',
+        ),
+      ).toBe('true');
+    }
+    act(() => navigationStore.navigate('/usage/conversation-original'));
+    expect(
+      (await screen.findByRole('tab', { name: 'Usage' })).getAttribute(
+        'aria-selected',
+      ),
+    ).toBe('true');
+    expect(Boolean(screen.queryByRole('tab', { name: 'Delegated' }))).toBe(
+      chatWorkspace,
+    );
+    const tab = within(screen.getByRole('tabpanel', { name: 'Usage' }));
+    expect(tab.getByText('1,200')).toBeTruthy();
+    expect(tab.getByText('Tool calls').nextElementSibling?.textContent).toBe(
+      '4',
+    );
+    expect(
+      screen.queryByRole('dialog', { name: 'Conversation Statistics' }),
+    ).toBeNull();
+  },
+);
 
 test('Chats exits the opening state and offers Retry when the Agent catalog is unavailable', async () => {
   shown.agentsLoaded = false;

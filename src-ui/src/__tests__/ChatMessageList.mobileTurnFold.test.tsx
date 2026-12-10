@@ -14,6 +14,7 @@ import type { OrchestrationCommand } from '@kontourai/station-contracts/orchestr
 import { _setApiBase } from '@kontourai/station-sdk';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -22,6 +23,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { setShowEstimatedCosts } from '../lib/cost-formatting';
 
 const { mobile, windowEvents } = vi.hoisted(() => ({
   mobile: { current: true },
@@ -491,6 +493,14 @@ describe('transcript: one work row per settled turn', () => {
       expect(within(signature).getByText('Opus 4.5')).toBeTruthy();
       expect(within(signature).getByText('1,500 tokens')).toBeTruthy();
       expect(within(signature).getByText(expectedCost)).toBeTruthy();
+      try {
+        act(() => setShowEstimatedCosts(false));
+        expect(Boolean(within(signature).queryByText(expectedCost))).toBe(
+          !expectedCost.endsWith(' est.'),
+        );
+      } finally {
+        act(() => setShowEstimatedCosts(true));
+      }
       expect(within(signature).getByText('1m 52s')).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
       fireEvent.click(

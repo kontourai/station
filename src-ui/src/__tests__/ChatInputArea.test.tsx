@@ -2848,6 +2848,19 @@ describe('ChatInputArea queued-retry Discard', () => {
   );
 });
 
+test('with Chat workspace off, an unnamed setup keeps the Current Agent label', () => {
+  renderChatInputArea({
+    agentSlug: '',
+    agentLabel: undefined,
+    currentModel: undefined,
+    agentDefaultModel: undefined,
+    availableModels: [],
+  });
+  expect(
+    screen.getByRole('button', { name: 'Current Agent', exact: true }),
+  ).toBe(screen.getByTestId('run-setup-trigger'));
+});
+
 test.each([undefined, 'claude'])(
   'reply setup uses provider identity %s without connection initials',
   async (executionEngineId) => {

@@ -738,11 +738,17 @@ interface ProjectMetadata {
   workingDirectory?: string;
   layoutCount: number;
   hasKnowledge: boolean;
+  defaultApprovalMode?: ProjectChatApprovalPosture;
+  defaultApprovalModeSelection?: ProjectChatDefaultSelection;
   defaultProviderId?: string;
   position?: number;
   lifecycle?: ProjectLifecycle; // paused or archived; absent is active
 }
 ```
+
+The operator's Project list includes saved approval fields when set. Read
+`GET /api/projects/:slug/chat-defaults` for the mode resolved for the caller,
+including their last-used mode when the Project uses that setting.
 
 Operator Project lists and details may return `derivedIcon` from repository
 artwork under 12 KiB without saving it. Explicit `icon` and `iconDisabled` take
