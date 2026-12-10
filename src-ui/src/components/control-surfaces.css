@@ -2518,8 +2518,8 @@
   flex: 0 0 auto;
   width: var(--k-space-6);
   height: var(--k-space-6);
-  min-width: 32px;
-  min-height: 32px;
+  min-width: var(--touch-target-min, 32px);
+  min-height: var(--touch-target-min, 32px);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
@@ -2615,13 +2615,6 @@
     right: auto;
     left: 50%;
     translate: -50% 0;
-  }
-}
-
-@media (pointer: coarse) {
-  .chat-input__activity .chat-scroll-to-bottom {
-    min-width: 44px;
-    min-height: 44px;
   }
 }
 
