@@ -20,6 +20,9 @@ vi.mock('../../../core/PluginRegistry', () => ({
 
 vi.mock('@kontourai/station-sdk', () => ({
   useFileSystemBrowseQuery: (path?: string) => browseMock(path),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
+  usePluginPaneAppRemovalCapability: () => ({ isPending: true }),
+  usePluginPaneAppBoardsQuery: () => ({ isPending: true, isError: false }),
 }));
 
 import { PluginModalStack } from '../PluginModalStack';
