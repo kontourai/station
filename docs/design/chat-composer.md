@@ -1919,7 +1919,9 @@ the person's idea as the visible message. The answer/input **Add to Task**
 picker offers **New Task from this** even with an empty Task catalog.
 
 In a chat, **Browse all conversations** opens the saved conversation list
-with rename and delete actions. **History** opens the current conversation's
+with rename and delete actions. Choose a saved chat to open its transcript
+and make it the current chat under its saved title. The list stays visible
+while Station resolves the chat. **History** opens the current conversation's
 read-only timeline. Chat actions also keeps background tasks, connection
 management where needed, and chat settings. Its geometry action is **Full screen**
 or **Exit full screen**; the open phone bar also shows the same switch as a
