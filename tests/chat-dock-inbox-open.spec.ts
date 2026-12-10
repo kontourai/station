@@ -438,7 +438,10 @@ for (const [mode, width, theme, decision] of [
       });
       await row.hover();
       await trigger.click();
-      const menu = row.getByRole('menu');
+      const menu = page.getByRole('menu', {
+        name: 'Actions for Station session',
+        exact: true,
+      });
       await expect(
         menu.getByRole('menuitem', { name: /^In 1 hour/ }),
       ).toBeVisible();
