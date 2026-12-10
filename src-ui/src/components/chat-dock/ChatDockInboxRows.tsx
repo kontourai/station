@@ -1464,7 +1464,7 @@ export function InboxRow({
             ) : hasTime &&
               (!chatList ||
                 (status.rung !== 'running' && status.rung !== 'quiet')) ? (
-              <span className="inbox-row__time">
+              <span className="inbox-row__time inbox-row__time--relative">
                 {relativeTime(item.updatedAt, now)}
               </span>
             ) : null}
