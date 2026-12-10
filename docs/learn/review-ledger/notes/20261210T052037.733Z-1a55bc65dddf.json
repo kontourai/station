@@ -1,0 +1,67 @@
+{
+  "revision": "aa499a80a708922fba88350a679b8991bd26e199",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Traced the shared held-start effect through the existing foreground orchestration send. A verified Station refusal still reaches the same request owner. No route moved.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the single held-start effect, the visible and background composer callers, and the draft and reader boundaries. A send owns its files and text while reader navigation stays with the pane.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/useChatDockOverlays.ts","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Traced preparation and admission. An ambiguous response still hands no authority to open the next draft. A later observed start for that exact turn can settle the draft.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared file-staging and prompt guard, the read-only draft controls, the first receipt gate, permission carry, acceptance announcements, and dismissal and late results against mounted cases.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockContentArea.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced the proposed start to the existing send and request authority. The new action stays outside bound sign-in starts. A confirmed sign-in refusal can still offer the existing sign-in action.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the dock listens for the exact existing turn delivery record after an unanswered send. It does not create a new retry, delivery lookup, or outbox command.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked that selecting another chat leaves the pending send alive without changing reader ownership. The active receiving chat blocks a second composer send during preparation.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked status ownership for an open, collapsed or dismissed start draft. The dock reports accepted chats when the draft cannot show an outcome.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the first send still reads existing approval defaults and sends its chosen pick. A fresh draft drops a more permissive Auto pick and resets Full access.","inputs":["docs/design/settings-architecture.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Confirmed ConversationBody only forwards the pending first-send variant to its existing composer. Selected Session identity, routable reader and transcript ownership are the same.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked ConversationBody forwards a composer wait flag. The shared send effect checks the same Station connection before staging files and sending. Authority and transport rules remain in their established owners.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the link to the existing Feature previews settings and the updated draft receipt wording. The efficiency guidance does not promise a delivery outcome or a new engine run.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked that the draft still sends through the same composer and run command path. No command catalog, command syntax or dispatch contract changed.","inputs":["docs/guides/commands.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Compared the Settings row to the registry and the mounted notice outcomes. Both switches remain client previews. A dismissal notice points to the chat that holds the message.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared pending control labels, phone overflow and desktop focus paths in source and mounted composer scenarios. Comparison captions subscribe only within the enabled dock preview.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that the shared held-start effect uses the existing send request, Stage 1 still waits for worktree receipts, and no route or request field was added.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked Auto carry against the existing inherited permission sources. The draft reads rather than changes the selected Station default.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked that the existing admission observer can carry an error and the browser still distinguishes a verified Station envelope from a proxy response. No public contract changed.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the in-flight turn identity, file staging and foreground send still use existing SDK calls and authority scope. No SDK exports or envelope changed.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced accepted, refused and late outcomes through existing local chat and client turn identities. The pending composer state does not change the stored Session record.","inputs":["docs/reference/session-api.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the draft action offer excludes a visual skill and that the shared composer still forwards the existing experience option for ordinary starts. No skill schema or entry contract changed.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the draft and running chat remain separate surfaces in the same Project. Worktree assignment still comes from Station and a pending send does not own the reader.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the next draft keeps its Project, Agent and model effort settings, the pending draft is read-only, and confirmed acceptance clears text and files. The owner tests exercise permission reset and dismissal notices.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/useChatDockOverlays.ts","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked that the background send uses the same chat pane and leaves its open context under reader control. No board layout or saved placement changed.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that both preview labels and registry descriptions agree. The new draft holds the prompt while visible, and the notice locates the refused chat after dismissal.","inputs":["docs/user/settings.md"]},
+
+    {"path":"packages/sdk/README.md","note":"Traced the UI change through the existing foreground request and its resolved scope. It adds no SDK entry point, authority claim or publication change.","inputs":["packages/sdk/README.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked ConversationBody forwards the pending start flag to the existing composer. Verified failure wording remains in the shared Station failure translation and the existing refusal disclosure.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"This before image records the old Agent list. The source changes affect a preview-only start action and leave that historical view accurate.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the normal draft controls and compact row. The preview-only action, pending refusal and status do not appear in this baseline visual comparison.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"This before image records the old Project start surface. The dock change alters no part of the historical capture.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked the Project start frame still uses the ordinary Start route and supplies no background-action prop. The documented image still represents its preview-off controls.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

@@ -7,12 +7,14 @@ import {
   type CSSProperties,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
+import { activeChatsStore } from '../../contexts/active-chats-store';
 import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { useConversationOnScreen } from '../../contexts/conversation-on-screen-store';
 import { useSessionWorkClaims } from '../../contexts/WorkClaimsContext';
@@ -22,6 +24,7 @@ import {
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
 import { useDocumentFocused } from '../../hooks/useDocumentFocused';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { agentMark, workIdentityMarks } from '../../utils/identity-marks';
 import { clockTime, relativeTime } from '../../utils/relativeTime';
@@ -47,6 +50,11 @@ import {
   type ContextMenuAction,
   contextMenuAnchor,
 } from '../ContextMenu';
+import {
+  comparisonModelEffort,
+  comparisonModelLabel,
+  ModelComparisonPreview,
+} from '../chat-start/startChatSelection';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { DiscardDraftButton } from '../drafts/DiscardDraftButton';
 import {
@@ -677,6 +685,53 @@ function useHasUnsentComposerDraft(item: HomeWorkItem): boolean {
     () => (key ? chatDraftsStore.hasDraft(key) : false),
     () => false,
   );
+}
+
+function ComparedChatModel({ item }: { item: HomeWorkItem }) {
+  const enabled = useContext(ModelComparisonPreview);
+  if (!enabled || !item.chatSessionId) return null;
+  return (
+    <ComparedChatLabelForChat
+      sessionId={item.chatSessionId}
+      model={item.modelLabel}
+    />
+  );
+}
+
+function ComparedChatLabelForChat({
+  sessionId,
+  model,
+}: {
+  sessionId: string;
+  model: string;
+}) {
+  const comparison = useSyncExternalStore(
+    activeChatsStore.subscribe,
+    () => {
+      const chat = activeChatsStore.getSnapshot()[sessionId];
+      return comparisonModelEffort(chat);
+    },
+    () => undefined,
+  );
+  return (
+    comparison !== undefined && (
+      <ComparedChatModelLabel model={model} effort={comparison} />
+    )
+  );
+}
+
+function ComparedChatModelLabel({
+  model,
+  effort,
+}: {
+  model: string;
+  effort?: string;
+}) {
+  const previews = useSurfaceVisibilityFlags();
+  const label = comparisonModelLabel(model, effort);
+  return previews.has('several-model-start') && label ? (
+    <span className="inbox-row__comparison-model">{label}</span>
+  ) : null;
 }
 
 /**
@@ -1514,6 +1569,7 @@ export function InboxRow({
             <InboxRowChips chips={chips} />
           </>
         )}
+        <ComparedChatModel item={item} />
         {spokenContext && (
           <>
             {' '}
