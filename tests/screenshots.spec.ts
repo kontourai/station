@@ -3662,13 +3662,13 @@ function taskCapabilityScreens(): Screen[] {
           await expect(review).toBeVisible();
           await expect(details).toHaveAttribute('aria-selected', 'true');
           await visibleWithinStrip();
-          await details.focus();
+          await tabs.getByRole('tab', { name: 'Conversation' }).click();
           await page.keyboard.press('ArrowRight');
           await expect(review).toBeFocused();
           await expect(review).toHaveAttribute('aria-selected', 'true');
           await expect(page).toHaveURL(/taskView=review/);
           await page.keyboard.press('ArrowRight');
-          await expect(page).toHaveURL(/taskView=overview/);
+          await expect(page).toHaveURL(/taskView=work-chats/);
           await page.keyboard.press('ArrowLeft');
           await expect(page).toHaveURL(/taskView=review/);
           await page.goto(screen.path);
@@ -3704,7 +3704,6 @@ function taskCapabilityScreens(): Screen[] {
               document.documentElement.setAttribute('data-theme', selected),
             theme,
           );
-          await details.click();
           const panel = page.getByRole('region', {
             name: 'Capabilities and evidence',
           });
