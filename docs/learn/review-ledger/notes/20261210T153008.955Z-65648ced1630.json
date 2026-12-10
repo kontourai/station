@@ -1,0 +1,15 @@
+{
+  "revision": "6bd43d83651c09d7de36c8e3eb2a86e40aa3f28a",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the device fallback reset classification. The two settings now use the existing preference reset plan, which excludes portable values while signed in. Existing registry definitions and reset paths retain their behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the device fallback reset classification. The two settings now use the existing preference reset plan, which excludes portable values while signed in. Existing registry definitions and reset paths retain their behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Reviewed the device fallback reset classification. The two settings now use the existing preference reset plan, which excludes portable values while signed in. Existing registry definitions and reset paths retain their behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the device fallback reset classification. The two settings now use the existing preference reset plan, which excludes portable values while signed in. Existing registry definitions and reset paths retain their behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the device fallback reset classification. The two settings now use the existing preference reset plan, which excludes portable values while signed in. Existing registry definitions and reset paths retain their behavior.","inputs":["packages/contracts/src/device-settings.ts"]}
+  ]
+}
