@@ -1,10 +1,55 @@
-import { isNotificationStationId } from '@kontourai/station-contracts/notification';
+import {
+  isNotificationStationId,
+  NOTIFICATION_STATION_QUERY_PARAM,
+} from '@kontourai/station-contracts/notification';
 import {
   getNotificationOpenNotice,
   type NotificationOpenNotice,
   type NotificationOpenRequest,
   setNotificationOpenNotice,
 } from './notificationStationOpen';
+
+const LINK_BASE = 'https://station.invalid';
+const MAX_LINK_LENGTH = 2048;
+
+/**
+ * A notification link as an open request: an in-app path only (`/…` with
+ * an optional query; never a scheme, `//host`, backslash, fragment,
+ * whitespace or control character, and the normalized path must not be
+ * `//host` either). The Station parameter becomes `stationId` and leaves
+ * the params; anything else is null.
+ */
+export function notificationLinkRequest(
+  link: unknown,
+): NotificationOpenRequest | null {
+  if (
+    typeof link !== 'string' ||
+    link.length === 0 ||
+    link.length > MAX_LINK_LENGTH ||
+    !link.startsWith('/') ||
+    link.startsWith('//') ||
+    link.includes('\\') ||
+    link.includes('#') ||
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point.
+    /[\s\u0000-\u001f\u007f-\u009f]/.test(link)
+  )
+    return null;
+  let url: URL;
+  try {
+    url = new URL(link, LINK_BASE);
+  } catch {
+    return null;
+  }
+  if (url.origin !== LINK_BASE || url.pathname.startsWith('//')) return null;
+  const params = Object.fromEntries(url.searchParams);
+  const stationId = params[NOTIFICATION_STATION_QUERY_PARAM];
+  delete params[NOTIFICATION_STATION_QUERY_PARAM];
+  return {
+    pathname: url.pathname,
+    params,
+    ...(isNotificationStationId(stationId) ? { stationId } : {}),
+  };
+}
 
 /** The subset of a saved connection this module reads. */
 export interface NotificationStationConnection {

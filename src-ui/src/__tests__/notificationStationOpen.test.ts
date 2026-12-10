@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   type NotificationStationConnection,
+  notificationLinkRequest,
   openNotificationTarget,
   resolveNotificationStation,
   takeNotificationChat,
@@ -16,7 +17,6 @@ import {
   holdColdNotificationLink,
   installNotificationOpener,
   type NotificationOpenRequest,
-  notificationLinkRequest,
   requestNotificationOpen,
   setNotificationOpenNotice,
 } from '../lib/notificationStationOpen';

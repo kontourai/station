@@ -20,10 +20,8 @@
  * outside the app is ever opened.
  */
 
-import {
-  type NotificationOpenRequest,
-  notificationLinkRequest,
-} from './notificationStationOpen';
+import { notificationLinkRequest } from './notification-open-runtime';
+import { type NotificationOpenRequest } from './notificationStationOpen';
 
 export const NOTIFICATION_OPEN_EVENT = 'station://notification-open';
 
