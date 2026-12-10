@@ -2157,7 +2157,7 @@ describe('hosted: nothing to approve with, so nothing is offered', () => {
 describe('acting on an automation is admitted against its stored target', () => {
   const makeTempDir = trackTempDirs();
 
-  async function realWorld() {
+  async function realWorld(requestUserId?: () => string) {
     const runs: ScheduledConversationRunInput[] = [];
     const directory = makeTempDir('automation-authority-');
     const scheduler = new SchedulerService({
@@ -2181,6 +2181,7 @@ describe('acting on an automation is admitted against its stored target', () => 
       hosted: false,
       scheduler,
       retargetsGrantedJob: () => false,
+      ...(requestUserId ? { requestUserId } : {}),
     });
     await scheduler.addJob({
       name: 'victim-job',
@@ -2850,6 +2851,37 @@ describe('acting on an automation is admitted against its stored target', () => 
       expect(person.body.data.automations[0]).not.toHaveProperty(
         'consecutiveFailures',
       );
+    } finally {
+      await world.close();
+    }
+  });
+
+  test('the owner can read a kept run after deleting its automation', async () => {
+    let actor = 'victim-person';
+    const world = await realWorld(() => actor);
+    const request = (method: string, path: string) =>
+      personRequest(method, path, undefined, world.at.baseUrl);
+    try {
+      await world.scheduler.runJob('victim-job');
+      const before = await request('GET', '/api/runs?source=schedule');
+      expect(before.status).toBe(200);
+      expect(before.body.data).toHaveLength(1);
+      const [run] = before.body.data;
+      const detail = `/api/runs/${encodeURIComponent(run.runId)}`;
+      expect(
+        (await request('DELETE', '/scheduler/jobs/victim-job')).status,
+      ).toBe(200);
+      const kept = await request('GET', '/api/runs?source=schedule');
+      expect(kept.body.data).toEqual([
+        expect.objectContaining({ runId: run.runId }),
+      ]);
+      expect((await request('GET', detail)).status).toBe(200);
+
+      actor = 'other-person';
+      const refused = await request('GET', '/api/runs?source=schedule');
+      expect(refused.status).toBe(200);
+      expect(refused.body.data).toEqual([]);
+      expect((await request('GET', detail)).status).toBe(404);
     } finally {
       await world.close();
     }

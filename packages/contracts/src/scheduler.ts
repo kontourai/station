@@ -443,6 +443,9 @@ export interface SchedulerLogEntry {
   jobId?: string;
   /** Target captured at claim; null means a Station-engine run. Absent is legacy. */
   runTarget?: SchedulerAutomationTarget | null;
+  /** Owner and Project captured with the run, including after job deletion. */
+  runOwnerId?: string;
+  runProjectId?: string | null;
   startedAt: string;
   /** Exact recurring occurrence selected before the scheduler invoked an Adapter. */
   scheduledFor?: string;

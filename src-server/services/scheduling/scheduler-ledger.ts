@@ -1544,6 +1544,19 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           .prepare('DELETE FROM scheduler_jobs WHERE name = ?')
           .run(name) as { changes?: number };
         if (changed.changes === 1) {
+          if (job.createdBy) {
+            // Older runs already recorded the target. Preserve the immutable
+            // owner and Project before deleting their definition.
+            this.db
+              .prepare(
+                `UPDATE scheduler_logs
+                  SET data = json_set(data, '$.runOwnerId', ?, '$.runProjectId', ?)
+                WHERE job_id = ? AND json_valid(data)
+                  AND json_type(data, '$.runTarget') IS NOT NULL
+                  AND json_type(data, '$.runOwnerId') IS NULL`,
+              )
+              .run(job.createdBy.userId, job.projectId ?? null, current.job_id);
+          }
           this.db
             .prepare('DELETE FROM scheduler_dedicated_intents WHERE job_id = ?')
             .run(current.job_id);
@@ -2335,19 +2348,25 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     );
   }
 
-  private targetForClaim(claim: ClaimRow): {
-    runTarget?: SchedulerAutomationTarget | null;
-  } {
+  private targetForClaim(
+    claim: ClaimRow,
+  ): Pick<SchedulerLogEntry, 'runTarget' | 'runOwnerId' | 'runProjectId'> {
     if (!claim.job_data) return {};
-    const target = parseStoredJob(claim.job_data).target ?? null;
+    const job = parseStoredJob(claim.job_data);
+    const target = job.target ?? null;
+    const ownership = {
+      runOwnerId: job.createdBy?.userId,
+      runProjectId: job.projectId ?? null,
+    };
     if (target?.kind !== 'dedicated' || target.conversationId)
-      return { runTarget: target };
+      return { ...ownership, runTarget: target };
     const bound = this.db
       .prepare(
         'SELECT conversation_id FROM scheduler_run_conversations WHERE run_id = ?',
       )
       .get(claim.run_id) as { conversation_id: string } | undefined;
     return {
+      ...ownership,
       runTarget: bound
         ? { ...target, conversationId: bound.conversation_id }
         : target,
@@ -2466,6 +2485,8 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       job: job.name,
       jobId,
       runTarget: job.target ?? null,
+      runOwnerId: job.createdBy?.userId,
+      runProjectId: job.projectId ?? null,
       startedAt: at,
       scheduledFor: new Date(scheduledForMs).toISOString(),
       firedAt: at,

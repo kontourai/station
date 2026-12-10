@@ -137,6 +137,10 @@ export function projectSchedulerLogToRun(
       job: log.job,
       jobId: log.jobId,
       ...(log.runTarget !== undefined ? { runTarget: log.runTarget } : {}),
+      ...(log.runOwnerId !== undefined ? { runOwnerId: log.runOwnerId } : {}),
+      ...(log.runProjectId !== undefined
+        ? { runProjectId: log.runProjectId }
+        : {}),
       scheduledFor: log.scheduledFor,
       firedAt: log.firedAt,
       manual: log.manual ?? false,

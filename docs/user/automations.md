@@ -98,8 +98,9 @@ status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
 **Delete** says "It won't run again. Its chat and past results stay where
 they are." and offers **Pause instead** under the message; deleting cannot be undone, pausing
 can. Deleting removes only the automation. Its chat and the messages in it
-are not touched, so the results stay there. The list of its runs is no longer
-shown once it is deleted.
+stay in place. An existing run link opens the kept result on Automations for
+the person who owned the run, provided they still have access to the
+destination. This requires the ownership and destination recorded with the run.
 
 A filter appears once you have more than 15 automations. If the scheduler is
 stopped, or has stopped checking for due runs on time, the page says so above

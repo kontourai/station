@@ -694,22 +694,46 @@ export function composeAgentSchedule(
           : requester.userId === job.createdBy?.userId)
       );
     },
-    scheduleRunReadFilter: (c, jobs) => (run) =>
-      jobs.some(
-        (job) =>
-          job.name === run.sourceId &&
-          job.provider === run.providerId &&
-          composition.mayReadAutomationRun(c, job, {
-            jobId:
-              typeof run.metadata?.jobId === 'string'
-                ? run.metadata.jobId
-                : undefined,
-            runTarget: run.metadata?.runTarget as
-              | SchedulerJob['target']
-              | null
-              | undefined,
-          }),
-      ),
+    scheduleRunReadFilter: (c, jobs) => (run) => {
+      const jobId =
+        typeof run.metadata?.jobId === 'string'
+          ? run.metadata.jobId
+          : undefined;
+      const runTarget = run.metadata?.runTarget as
+        | SchedulerJob['target']
+        | null
+        | undefined;
+      const job = jobs.find(
+        (candidate) =>
+          candidate.name === run.sourceId &&
+          candidate.provider === run.providerId &&
+          (!jobId || candidate.unattendedPrincipal?.jobId === jobId),
+      );
+      if (job)
+        return composition.mayReadAutomationRun(c, job, { jobId, runTarget });
+
+      const ownerId = run.metadata?.runOwnerId;
+      const projectId = run.metadata?.runProjectId;
+      if (
+        run.providerId !== 'built-in' ||
+        !jobId ||
+        typeof ownerId !== 'string' ||
+        (projectId !== null && typeof projectId !== 'string') ||
+        requestMayBeAnAgent(c.req.raw)
+      )
+        return false;
+
+      const requester = person(c);
+      if (!requester || requester.userId !== ownerId) return false;
+      if (projectId !== null && !mayViewProjectJob(c, projectId)) return false;
+      return (
+        runTarget === null ||
+        ((runTarget?.kind === 'conversation' ||
+          runTarget?.kind === 'dedicated') &&
+          (!runTarget.conversationId ||
+            requester.mayRead(runTarget.conversationId)))
+      );
+    },
     jobProposals: createJobProposalApproval({
       store: deps.hosted ? undefined : deps.store,
       person,
