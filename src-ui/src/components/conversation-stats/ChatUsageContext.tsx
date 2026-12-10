@@ -2,6 +2,7 @@ import type { ConversationStatsResponse } from '@kontourai/station-contracts/run
 import { formatMeasuredTokens } from '@kontourai/station-shared/usage-measurement';
 import { useState } from 'react';
 import { useContextCompaction } from '../../hooks/useContextCompaction';
+import { errorText } from '../../utils/errorText';
 import { Button } from '../Button';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { ContextCompactionControl } from './ContextCompactionControl';
@@ -144,7 +145,7 @@ function ChatUsageCompaction({
         }
         confirmLabel={task ? 'Refresh context' : 'Compact context'}
         pending={compact.isPending}
-        error={compact.error?.message}
+        error={compact.isError ? errorText(compact.error) : undefined}
         onCancel={() => setConfirm(false)}
         onConfirm={() =>
           compact.mutate(undefined, { onSuccess: () => setConfirm(false) })

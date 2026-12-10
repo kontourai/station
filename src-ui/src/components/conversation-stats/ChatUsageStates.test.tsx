@@ -97,9 +97,9 @@ function mount(
   );
 }
 
-function serve(transport: (url: URL) => Response) {
-  const read = vi.fn(async (url: RequestInfo | URL) =>
-    transport(new URL(String(url))),
+function serve(transport: (url: URL, method?: string) => Response) {
+  const read = vi.fn(async (url: RequestInfo | URL, options?: RequestInit) =>
+    transport(new URL(String(url)), options?.method),
   );
   setClientCredentialResolver(() => ({
     origin: scope.apiBase,
@@ -253,13 +253,23 @@ test.each([false, true])(
       estimatedCost: 0.96,
       measurement: { source: 'station-memory' },
     };
-    const read = serve((url) => {
+    const read = serve((url, method) => {
       expect(url.pathname).toBe(
         '/api/orchestration/conversations/chat/compaction',
       );
+      if (method === 'POST')
+        return Response.json(
+          { success: false, error: 'Provider diagnostic 1234' },
+          { status: 500 },
+        );
       return Response.json({
         success: true,
-        data: { threshold: 80, autoEnabled: true, state: 'ready' },
+        data: {
+          threshold: 80,
+          autoEnabled: true,
+          state: 'ready',
+          currentSessionId: 'child',
+        },
       });
     });
     mount({
@@ -285,9 +295,14 @@ test.each([false, true])(
         await screen.findByRole('button', { name: 'Compact now…' }),
       );
       expect(screen.getByText('Auto-compact at 80% · Settings')).toBeTruthy();
-      expect(
+      const dialog = within(
         screen.getByRole('dialog', { name: 'Compact context now?' }),
-      ).toBeTruthy();
+      );
+      fireEvent.click(
+        dialog.getByRole('button', { name: 'Compact context', exact: true }),
+      );
+      expect(await dialog.findByText('Try again in a moment.')).toBeTruthy();
+      expect(dialog.queryByText('Provider diagnostic 1234')).toBeNull();
     } else {
       expect(screen.queryByText('Compact now…')).toBeNull();
       expect(read).not.toHaveBeenCalled();
