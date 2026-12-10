@@ -862,6 +862,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['chatShowToolDetails'],
   },
   {
+    id: 'show-estimated-costs',
+    title: 'Show estimated costs',
+    section: 'chat',
+    keywords: ['usage', 'cost estimates', 'pricing', 'est.'],
+    configKeys: ['showEstimatedCosts'],
+  },
+  {
     id: 'chat-dock-auto-hide',
     title: 'Auto-hide chat dock',
     section: 'chat',

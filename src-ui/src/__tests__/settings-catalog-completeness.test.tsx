@@ -562,6 +562,7 @@ function deviceDefault<T>(key: string): T {
 let deviceChatSettings = {
   chatShowReasoning: deviceDefault<boolean>('chatShowReasoning'),
   chatShowToolDetails: deviceDefault<boolean>('chatShowToolDetails'),
+  showEstimatedCosts: deviceDefault<boolean>('showEstimatedCosts'),
   chatDockAutoHide: deviceDefault<boolean>('chatDockAutoHide'),
   diffStyle: deviceDefault<'unified' | 'split'>('diffStyle'),
   diffWrap: deviceDefault<boolean>('diffWrap'),
@@ -729,6 +730,7 @@ describe('settings catalog completeness', () => {
     deviceChatSettings = {
       chatShowReasoning: deviceDefault<boolean>('chatShowReasoning'),
       chatShowToolDetails: deviceDefault<boolean>('chatShowToolDetails'),
+      showEstimatedCosts: deviceDefault<boolean>('showEstimatedCosts'),
       chatDockAutoHide: deviceDefault<boolean>('chatDockAutoHide'),
       diffStyle: deviceDefault<'unified' | 'split'>('diffStyle'),
       diffWrap: deviceDefault<boolean>('diffWrap'),
@@ -794,7 +796,7 @@ describe('settings catalog completeness', () => {
       grant: { kind: 'operator' },
     };
     window.history.replaceState({}, '', '/settings');
-    await renderSettings();
+    const overview = await renderSettings();
     const account = within(
       await screen.findByRole('region', { name: /^You\s*Account$/ }),
     );
@@ -818,6 +820,7 @@ describe('settings catalog completeness', () => {
         device,
         {
           'Chat layout': 'chat&highlight=chat-auto-float-browser',
+          'Estimated costs': 'chat&highlight=show-estimated-costs',
           Notifications: 'notifications&highlight=push-notifications',
           Voice: 'voice&highlight=speech-to-text',
           'Keyboard shortcuts':
@@ -845,6 +848,19 @@ describe('settings catalog completeness', () => {
       station.getByRole('link', { name: 'Permissions and safety' }),
     );
     expect(navigateMock).toHaveBeenCalledWith('/settings?view=permissions');
+
+    const costsLink = device.getByRole<HTMLAnchorElement>('link', {
+      name: 'Estimated costs',
+    });
+    window.history.replaceState({}, '', costsLink.href);
+    overview.unmount();
+    await renderSettings();
+    const showCosts = await screen.findByRole('switch', {
+      name: 'Show estimated costs',
+    });
+    expect(showCosts.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(showCosts);
+    expect(setDeviceSetting).toHaveBeenCalledWith('showEstimatedCosts', false);
   });
 
   test('a Member can view the current approval mode but cannot edit or save it', async () => {

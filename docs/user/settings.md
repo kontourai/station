@@ -29,6 +29,11 @@ Use Settings search or the command palette to jump to **Accounts and sign-in**,
 Accounts and sign-in describes any access restriction on the connected Station.
 The usage disclosure lists what the Station reports for each sharing choice.
 
+Use **Settings → Chat → Show estimated costs** to control estimated amounts
+on this device. The **Estimated costs** link under **This device** on the
+Settings overview opens the same switch. Monitoring → Usage shares that
+setting. Reported amounts stay visible in their original currency or unit.
+
 **Skill shortcuts** shows the saved bindings for command skills. Open a context
 that makes a skill available to edit its binding. Bindings for unavailable
 skills stay saved on this device.
@@ -291,7 +296,7 @@ only when this Station's build can run it; if none is, the section says
 | `learning-lifecycle-review` | Learning lifecycle review | Shows evidence, decisions, active guidance, effects and retirement in Project Sources. | Personal POSIX hosts only. Owner-reviewed activation can change future Task context; it does not install or deploy a Skill. |
 | `project-pause-archive` | Pause and archive Projects | Offers **Pause** and **Archive** in Project settings. Both stop the Project's running chats and hold its turns and schedules until **Resume** or **Unarchive**. | Turning it off hides Pause and Archive but keeps every hold: a paused or archived Project still offers Resume or Unarchive. |
 | `project-schedules` | Project schedules | Offers **Schedules** in Project settings and lets an agent propose a Project schedule. Each run starts a new Task in the Project. | Each run starts an agent and can spend model credits. Turning it off holds every Project schedule: none runs, and Run now is refused. |
-| `context-cache-inspector` | Context and cache inspector | Shows the latest Station Agent prompt size, estimated context breakdown, provider cache measurements and compaction settings in chat stats. | Available on personal Stations. Missing provider measurements stay unknown. |
+| `context-cache-inspector` | Context and cache inspector | Shows the latest Station Agent prompt size, estimated context breakdown, provider cache measurements and compaction settings in chat Usage. | Available on personal Stations. Missing provider measurements stay unknown. |
 | `context-tool-folding` | Tool folding | Replaces completed tool work with one-line status summaries in later VoltAgent prompts. | Uses no model credits. The transcript keeps the full results. |
 | `context-compaction` | Context compaction | Offers a bounded summary cold start and opt-in threshold compaction where supported. | Summary generation can spend model tokens. Old messages stay retained; native tool and approval state is omitted, not transferred. Unknown capacity prevents automatic compaction. |
 | `project-supervision` | Project supervision | Retains opted-in Task supervision and reconciles missed next actions through the conversation inbox. | Needs Coordinator chat. May queue model turns; current access, Task incarnation, waits, capacity and original delivery keys still govern placement. |

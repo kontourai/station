@@ -13,6 +13,7 @@ const AREAS: readonly {
   { setting: 'theme', title: 'Appearance' },
   { setting: 'model-picker-preferences', title: 'Chat preferences' },
   { setting: 'chat-auto-float-browser', title: 'Chat layout' },
+  { setting: 'show-estimated-costs', title: 'Estimated costs' },
   { setting: 'push-notifications', title: 'Notifications' },
   { setting: 'speech-to-text', title: 'Voice' },
   { setting: 'keyboard-shortcuts', title: 'Keyboard shortcuts' },

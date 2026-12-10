@@ -285,6 +285,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     // Settings row, so the in-chat gear was the only place to change them.
     chatShowReasoning,
     chatShowToolDetails,
+    showEstimatedCosts,
     chatDockAutoHide,
     diffStyle,
     diffWrap,
@@ -1843,6 +1844,19 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                             setDeviceSetting('chatShowToolDetails', checked)
                           }
                           label={settingsRow('chat-show-tool-details').title}
+                        />
+                      }
+                    />
+                    <PageRow
+                      {...settingsRow('show-estimated-costs')}
+                      description="Show costs marked est. on this device."
+                      control={
+                        <Toggle
+                          checked={showEstimatedCosts}
+                          onChange={(checked) =>
+                            setDeviceSetting('showEstimatedCosts', checked)
+                          }
+                          label={settingsRow('show-estimated-costs').title}
                         />
                       }
                     />

@@ -763,6 +763,15 @@
       "configKey": "chatShowToolDetails"
     },
     {
+      "id": "show-estimated-costs",
+      "label": "Show estimated costs",
+      "help": "Show estimated costs alongside reported costs on this device.",
+      "scope": "device",
+      "section": "chat",
+      "route": "/settings?view=chat&highlight=show-estimated-costs",
+      "configKey": "showEstimatedCosts"
+    },
+    {
       "id": "chat-dock-auto-hide",
       "label": "Auto-hide chat dock",
       "help": "An idle, open chat dock collapses to its bar after five seconds in your interface.",

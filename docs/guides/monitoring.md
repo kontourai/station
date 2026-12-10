@@ -936,9 +936,9 @@ daily, model, provider and project views for this Station. The separate
 your period, measure, grouping, provider split, project filter and chart or
 table choice as a tab on this device.
 
-Use **Show estimated costs** in Monitoring → Usage to hide estimated amounts
-on this device. Estimated amounts are marked **est.** Reported amounts keep
-their original currency or unit.
+Use **Show estimated costs** in Settings → Chat or Monitoring → Usage to hide
+estimated amounts on this device. Estimated amounts are marked **est.**
+Reported amounts keep their original currency or unit.
 
 Developer → System → Performance polls host CPU and memory diagnostics every
 five seconds while mounted. The CPU probe keeps its shared cache and sampling
