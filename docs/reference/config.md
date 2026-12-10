@@ -164,13 +164,18 @@ See the [delegation grants decision](../decisions/delegation-grants.md).
 `lanDiscoveryEnabled` is a Station boolean, default `false`, saved in
 `config/app.json`. Changing it requires the bound Station owner (the local
 operator, or one of the owner's own devices with
-[owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02)); an `access:manage` grant alone does not suffice. **Settings → Pairing → Discover
-this Station nearby** changes that intent without changing listener binding,
-ports or firewall rules.
+[owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02)); an `access:manage` grant alone does not suffice. **Let nearby
+devices find this Station**, on the Station page under Devices with access,
+changes that intent without changing listener binding, ports or firewall rules.
 
 The authorized config read also reports `lanDiscoveryStatus`, an observation
-with `state` (`disabled`, `starting`, `published`, `loopback-only` or
-`unavailable`), `message`, and optional `serviceName`, `port` and `addresses`.
+with `state` (`disabled`, `starting`, `published`, `published-app-origin`,
+`loopback-only` or `unavailable`), `message`, and optional `serviceName`,
+`port`, `addresses` and `appOrigin`. `localOnly` is `true` while the API
+listener accepts only loopback connections, whatever the discovery choice.
+`published-app-origin` means a loopback-only Station advertises its one owned
+HTTPS app address instead of a LAN address; see
+[loopback-only hosts](../guides/connections.md#loopback-only-hosts).
 This status is not persisted configuration or authenticated identity. Publication
 uses the actual bound API port and eligible private IPv4 interface; IPv6-only,
 IPv6 wildcard and public-only listeners do not establish a publishable address.
