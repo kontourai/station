@@ -3521,7 +3521,7 @@ station environment operator passkeys approve <code> [--device=<id-prefix>] [--a
 station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]
 station environment operator passkeys revoke <passkey-id> [--api-base=<loopback-url>|--station=<name>]
 station environment access list [--api-base=<loopback-url>|--station=<name>]
-station environment access approve [<request-id-or-offer-id>|--latest] [--scope=<scope,…>] [--force] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]
+station environment access approve <request-id> [--number=<six digits> --force] [--scope=<scope,…>] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]
 station environment access deny [<request-id-or-offer-id>|--latest] [--force] [--api-base=<loopback-url>|--station=<name>]
 station environment access devices [--json] [--api-base=<url>|--station=<name>]
 station environment access scope <device-id|id-prefix|name> (--add=<scope,…>|--remove=<scope,…>|--set=<scope,…>) [--dry-run] [--api-base=<url>|--station=<name>]
@@ -3615,12 +3615,13 @@ station environment peers remove <environment-id>
   secret-free saved Station (`--station=<name>` chooses the name). Afterwards
   `station chat --station=<name>` authenticates with no further flags.
   `--force` re-pairs an already-paired endpoint instead of reporting it
-  already paired. For a loopback origin it prints the approve
-  command with an explicit `--api-base` of that address, so a host whose saved
-  default is another Station cannot answer it. For any other origin (a proxied
-  https address whose port is not the Station's own) it prints no command: it
-  says to approve on the host's Station page, under "Devices asking for
-  access". While waiting, a host that answers `429 rate_limited` is
+  already paired. It prints the six-digit number and the approve command,
+  which asks the operator for that number. For a loopback origin the command
+  carries an explicit `--api-base` of that address, so a host whose saved
+  default is another Station cannot answer it; for any other origin (a proxied
+  https address whose port is not the Station's own) it names no port, and
+  the host's Notifications or Station › Devices with access approve it too.
+  While waiting, a host that answers `429 rate_limited` is
   not a refusal: the CLI waits as long as the host's `Retry-After` says, or
   backs off (4 s, 8 s, 16 s, then 30 s) when it sent none, says when it will
   check again, and never waits past `--timeout`: once the budget is spent no
@@ -5114,7 +5115,7 @@ project or saved-default Station. Explicit `--station`, `--api-base` and
 Use the same `STATION_HOME` and CLI channel as the running host. Discovery does
 not authorize a remote Station or replace the local identity/proof checks.
 
-`station environment access approve <request-id> --api-base=http://127.0.0.1:<port>` requires the selected Station home (`STATION_HOME` or its saved local binding). The packaged client uses the same read-only record validation and listener challenge proof as the host. Non-interactive approval still requires `--force`; ordinary interactive use asks for confirmation.
+`station environment access approve <request-id> --api-base=http://127.0.0.1:<port>` requires the selected Station home (`STATION_HOME` or its saved local binding). The packaged client uses the same read-only record validation and listener challenge proof as the host. The interactive command asks for the six digits shown on the requesting device. Enter a blank line to cancel. Non-interactive approval requires both `--number` and `--force`. Name the request by ID when several are waiting. A wrong six-digit entry turns that request down.
 
 
 ### Recognize a verified person across devices
@@ -5123,7 +5124,7 @@ On the computer operating the Station, run
 `station environment access approve <request-id> --bind-person` to explicitly
 bind a verified Tailscale pairing request to that person. The CLI verifies the
 local Station before presenting its operator credential, and the confirmation
-names the verified subject. Non-interactive use also requires `--force`.
+names the verified subject. Type the number shown on the requesting device. Non-interactive use requires `--number` and `--force`.
 
 The option is valid only for approval of a server-verified identity. It adds no
 Project membership or device scope. Without it, approval remains device-only.

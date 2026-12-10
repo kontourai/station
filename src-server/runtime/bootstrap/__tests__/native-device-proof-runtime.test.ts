@@ -194,6 +194,7 @@ describe('#3557 Station groups at native admission', () => {
       request.requestId,
       { kind: 'presented-credential' },
       { principalId, kind: 'verified-ingress' },
+      { matchNumber: request.matchNumber, mayDeny: true },
     );
     const { device } = pairing.exchange({
       offerId: offer.offerId,

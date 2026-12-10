@@ -26,6 +26,10 @@ running on a Station distinct.
   system when it connects ("Windows · Chrome"), and its operator can rename it.
   A device is connected with a code, a scanned square code, or an approved
   access request, and is listed under Station › Devices with access.
+- **Matching number** — six digits a device shows while it waits for approval.
+  Whoever approves types it on the Station. A different number turns the
+  request down. A pairing code starts a connection, while a matching number
+  verifies a pending request. See the [remote-access threat model](security/remote-access-threat-model.md#matching-numbers-on-access-requests).
 - **Allowed address** — a web address, other than the Station's own, whose
   Station pages may connect to it with a code. A device connected there uses
   only its own access, and voice isn't available there. Changed under

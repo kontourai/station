@@ -7,6 +7,7 @@ import {
   useConnections,
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
+import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
 import {
   telemetry,
   useAttentionQuery,
@@ -459,6 +460,9 @@ export function HeaderActions({
   const connAccessibleName = [
     connChipLabel,
     compactConn || isIdle ? undefined : connStateLabel,
+    pendingApproval?.matchNumber
+      ? pendingMatchNumberDescription(pendingApproval.matchNumber)
+      : undefined,
     'Station menu',
   ]
     .filter(Boolean)

@@ -223,7 +223,8 @@ nearby** on the computer, then choose **Find nearby Stations** on the native pho
 app (on the welcome screen it is under **More ways to connect**). Discovery is
 off by default and shows names and local addresses without
 granting access. Select the intended computer, confirm the exact address and any
-unencrypted HTTP warning, request access, and approve on the computer. Android
+unencrypted HTTP warning and request access. On the computer, review the request
+and type the six digits shown on the phone. Android
 versions before Android 14 offer QR and manual address entry instead. Browser
 clients do not browse the local network. Choose **Enter Station address** to
 type an address when discovery is unavailable or finds nothing.
@@ -255,8 +256,9 @@ this browser.
 
 A browser opened with the host's one-time sign-in link can create invitations
 and manage paired devices. Choose Read-only, Standard or Full device access
-before creating the invitation;
-anyone holding it can pair once before it expires, without another approval.
+before creating the invitation. When the phone requests access, review the
+device and type the six digits shown on the phone. The same approval applies
+when you make the Station reachable on your tailnet.
 Cancel an unused invitation to prevent it being redeemed. Revoking a paired
 device removes access it already received.
 

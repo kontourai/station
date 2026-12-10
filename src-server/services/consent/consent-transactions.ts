@@ -40,6 +40,7 @@ import {
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
+import { MATCH_NUMBER_PATTERN } from '@kontourai/station-contracts/environment-security';
 import type { PluginCommandEffectsWithdrawalSummary } from '@kontourai/station-contracts/plugin-command-effect';
 
 export const LOCAL_CONSENT_TENANT = 'local';
@@ -100,6 +101,8 @@ interface ConsentDescriptionItem {
 
 /** The canonical human-readable description the review page renders. */
 export interface ConsentDescription {
+  /** The requester label for a blank number field on the consent origin. */
+  readonly matchNumberDeviceName?: string;
   readonly title: string;
   readonly summary: string;
   readonly items: readonly ConsentDescriptionItem[];
@@ -153,7 +156,9 @@ export class ConsentCommitRefusedError extends Error {
     public readonly reason:
       | 'commit_refused'
       | 'target_changed'
-      | 'session_ended' = 'commit_refused',
+      | 'session_ended'
+      | 'not_pending'
+      | 'match_number_mismatch' = 'commit_refused',
   ) {
     super(safeDetail);
     this.name = 'ConsentCommitRefusedError';
@@ -188,12 +193,14 @@ export class ConsentSecretEffect {
 interface OperatorDecisionProof {
   readonly sessionId: string;
   readonly verify?: (challenge: string) => Promise<string>;
+  readonly matchNumber?: unknown;
 }
 
 interface ConsentTransactionInit {
   /** Personal approvals may be decided only by their transaction-bound requester session. */
   readonly decisionPolicy?: 'requester-session';
   readonly ceremony?: 'webauthn';
+  readonly entry?: 'match-number';
   readonly operatorSessionId?: string;
   readonly tenantId: string;
   readonly target: ConsentTargetSnapshot;
@@ -220,6 +227,7 @@ interface ConsentTransactionInit {
   /** Commits the approval's domain effect. Runs only after every check passed. */
   readonly commitApproval: (
     passkeyId?: string,
+    matchNumber?: string,
   ) => Promise<ConsentEffect | ConsentSecretEffect> | Promise<void>;
   /**
    * Review HIGH 1: mutual exclusion between target revalidation → grant
@@ -235,6 +243,7 @@ interface ConsentTransactionInit {
 interface ConsentTransactionRecord {
   readonly decisionPolicy?: 'requester-session';
   readonly ceremony?: 'webauthn';
+  readonly entry?: 'match-number';
   readonly operatorSessionId?: string;
   readonly id: string;
   readonly tenantId: string;
@@ -258,6 +267,7 @@ interface ConsentTransactionRecord {
   readonly revalidateTarget: () => Promise<ConsentTargetSnapshot | null>;
   readonly commitApproval: (
     passkeyId?: string,
+    matchNumber?: string,
   ) => Promise<ConsentEffect | ConsentSecretEffect> | Promise<void>;
   readonly guardDecision?: <T>(fn: () => Promise<T>) => Promise<T>;
   readonly audit: ConsentAuditEvent[];
@@ -283,6 +293,7 @@ export type ConsentDecisionAuthority =
 
 export interface ConsentTransactionView {
   readonly ceremony?: 'webauthn';
+  readonly entry?: 'match-number';
   readonly operatorSessionId?: string;
   readonly id: string;
   readonly tenantId: string;
@@ -319,6 +330,8 @@ type ConsentDecideRefusalReason =
   | 'authority_refused'
   | 'not_found'
   | 'not_pending'
+  | 'match_number_invalid'
+  | 'match_number_mismatch'
   | 'decision_in_flight'
   | 'nonce_missing'
   | 'nonce_invalid'
@@ -374,6 +387,7 @@ function viewOf(
 ): ConsentTransactionView {
   return {
     ceremony: record.ceremony,
+    ...(record.entry ? { entry: record.entry } : {}),
     operatorSessionId: record.operatorSessionId,
     id: record.id,
     tenantId: record.tenantId,
@@ -510,6 +524,7 @@ export class ConsentTransactionStore {
     const createdAt = this.#now();
     const record: ConsentTransactionRecord = {
       ceremony: init.ceremony,
+      entry: init.entry,
       operatorSessionId: init.operatorSessionId,
       id: randomUUID(),
       tenantId: init.tenantId,
@@ -732,6 +747,15 @@ export class ConsentTransactionStore {
         }
         if (this.#now() >= record.expiresAt) return refuse('not_pending');
       }
+      const matchNumber = proof?.matchNumber;
+      if (
+        decision === 'approved' &&
+        (record.entry === 'match-number'
+          ? typeof matchNumber !== 'string' ||
+            !MATCH_NUMBER_PATTERN.test(matchNumber)
+          : matchNumber !== undefined)
+      )
+        return refuse('match_number_invalid');
       // Review HIGH 1: the revalidate → commit span runs inside the
       // creator-supplied guard, so nothing that takes the same guard (the
       // plugin update/uninstall routes, for plugin targets) can swap the
@@ -747,6 +771,8 @@ export class ConsentTransactionStore {
             return refuse(error.reason, error.safeDetail);
           throw error;
         }
+        if (revalidated === null && record.entry === 'match-number')
+          return refuse('not_pending');
         if (
           revalidated === null ||
           revalidated.kind !== record.target.kind ||
@@ -776,13 +802,21 @@ export class ConsentTransactionStore {
         }
         let secret: string | undefined;
         try {
-          const effect = await record.commitApproval(passkeyId);
+          const effect = await record.commitApproval(
+            passkeyId,
+            typeof matchNumber === 'string' ? matchNumber : undefined,
+          );
           if (effect instanceof ConsentSecretEffect) {
             record.effect = structuredClone(effect.effect);
             secret = effect.secret;
           } else if (effect) record.effect = structuredClone(effect);
         } catch (error) {
           if (error instanceof ConsentCommitRefusedError) {
+            if (error.reason === 'match_number_mismatch') {
+              record.status = 'denied';
+              record.decidedAt = this.#now();
+              record.decidedVia = via;
+            }
             return refuse(error.reason, error.safeDetail);
           }
           return refuse(

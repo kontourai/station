@@ -19,11 +19,12 @@ import {
   type StationPerson,
 } from '@kontourai/station-contracts/station-groups';
 import { useStationPeopleQuery } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { navigationStore } from '../../contexts/navigation-store';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
@@ -426,6 +427,11 @@ function DeviceEntry({
  * A refusal or a cancelled confirmation shows beside the device it concerns.
  */
 export function StationDevices() {
+  const request = useSyncExternalStore(
+    navigationStore.subscribe,
+    () => new URLSearchParams(window.location.search).get('request'),
+    () => null,
+  );
   const isMobile = useIsMobile();
   const { query, devices } = useDevicesWithAccess();
   const people = useStationPeopleQuery();
@@ -626,7 +632,7 @@ export function StationDevices() {
         phone="inline"
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
-      <PendingAccessRequests />
+      <PendingAccessRequests focusRequest={request} />
       {body}
       {devices && devices.length > 0 ? (
         <p className="station-devices__footnote">
