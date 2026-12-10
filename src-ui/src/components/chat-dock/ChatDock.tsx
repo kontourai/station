@@ -3654,6 +3654,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     [beginReaderOpen, openReaderConversation],
   );
+  const openUserSelectedConversationInScopedPane = useCallback(
+    async (...args: Parameters<typeof openConversationInScopedPane>) =>
+      (await openSelectedConversationInScopedPane(...args)) === true,
+    [openSelectedConversationInScopedPane],
+  );
   const openConversationForDock = useCallback(
     async (
       conversation: ConversationOpenRecovery['conversation'] | string,
