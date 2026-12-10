@@ -666,7 +666,7 @@ test('invitation setup and its created link remain usable at both widths and the
     await page
       .getByRole('button', { name: 'Review browser requests', exact: true })
       .click();
-    expect(new URL(page.url()).pathname).toBe('/notifications');
+    expect(new URL(page.url()).pathname).toBe('/inbox');
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

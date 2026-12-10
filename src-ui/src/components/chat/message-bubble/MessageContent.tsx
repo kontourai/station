@@ -329,12 +329,14 @@ function MessageContentComponent({
                 callerAccess,
               );
               if (translated) {
-                const wantsDetails = translateChatError(
-                  currentChatError({
-                    message: raw,
-                    code: part.runtimeErrorCode,
-                  }),
-                ).disclosureRaw;
+                const recordedError = {
+                  message: raw,
+                  code: part.runtimeErrorCode,
+                };
+                const wantsDetails =
+                  translateChatError(recordedError).disclosureRaw ||
+                  translateChatError(currentChatError(recordedError))
+                    .disclosureRaw;
                 return (
                   <div key={index}>
                     <LazyMarkdown>{translated}</LazyMarkdown>

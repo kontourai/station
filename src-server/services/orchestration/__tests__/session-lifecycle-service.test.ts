@@ -2104,6 +2104,7 @@ describe('provider-plan quota terminal notice (#2265)', () => {
     expect(projection.terminalAttribution).toEqual({
       kind: 'runtime_error',
       detail: 'The engine reported an error: agent crashed',
+      turnId: 'turn-1',
     });
   });
 });
