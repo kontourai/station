@@ -128,7 +128,7 @@ export function ScheduleView() {
   }, [focusMenuOf]);
   const [runError, setRunError] = useState<{
     authority: typeof authority;
-    message: string;
+    title: string;
     job: SchedulerJob;
   } | null>(null);
   const [retryFailure, setRetryFailure] = useState<ReturnType<
@@ -247,9 +247,9 @@ export function ScheduleView() {
       const label = jobLabel(job);
       setRunError(null);
       const onError = (e: Error) => {
-        const message = `Couldn't ${action} '${label}': ${errorText(e)}`;
-        setRunError({ authority, message, job });
-        showToast(message);
+        const title = `Couldn't ${action} '${label}': ${errorText(e)}`;
+        setRunError({ authority, title, job });
+        showToast(title);
       };
       toggleJob.mutate(
         { target: job.name, enabled: action === 'resume' },
@@ -392,7 +392,7 @@ export function ScheduleView() {
           {runError && runError.authority === authority && (
             <ErrorState
               variant="compact"
-              title={runError.message}
+              title={runError.title}
               action={
                 <Button size="sm" onClick={() => openAutomation(runError.job)}>
                   Open automation
