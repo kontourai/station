@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -23,11 +29,19 @@ const actions = [
 test.each([
   {
     name: 'action overflow',
-    triggerName: 'More actions',
+    triggerName: 'More actions — 2 tasks running',
     first: 'First action',
     next: 'Last action',
     backdrop: 'Close more actions',
-    component: <ActionOverflowMenu label="More actions" actions={actions} />,
+    count: '2',
+    component: (
+      <ActionOverflowMenu
+        label="More actions"
+        actions={actions}
+        badgeCount={2}
+        badgeLabel="2 tasks running"
+      />
+    ),
   },
   {
     name: 'row actions',
@@ -76,7 +90,7 @@ test.each([
   },
 ])(
   '$name supports keyboard entry, navigation, and focus return',
-  async ({ component, triggerName, first, next, backdrop }) => {
+  async ({ component, triggerName, first, next, backdrop, count }) => {
     const user = userEvent.setup();
     render(
       <>
@@ -105,6 +119,7 @@ test.each([
     await user.click(outside);
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(backdrop ? trigger : outside);
+    if (count) expect(within(trigger).getByText(count)).toBeTruthy();
   },
 );
 
