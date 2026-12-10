@@ -495,7 +495,7 @@ test('Chat defaults offers to clear stored Task effort only with the preview on'
   settings('chat-defaults');
   expect(await screen.findByText(notice)).toBeTruthy();
   expect(screen.queryByRole('combobox', { name: /effort/i })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Clear', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: /^Clear$/ }));
   expect(screen.getByText('Unsaved changes')).toBeTruthy();
   expect(fixture.update).not.toHaveBeenCalled();
 });

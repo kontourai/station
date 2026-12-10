@@ -260,6 +260,25 @@ async function seedProjectRoutes(page: Page) {
       return;
     }
 
+    if (path === '/api/projects/demo/deletion-preview' && method === 'GET') {
+      await route.fulfill(
+        json({
+          success: true,
+          data: {
+            removes: {
+              layouts: state.layouts.demo.length,
+              knowledgeDocuments: 0,
+              libraryFiles: 0,
+              schedules: 0,
+            },
+            stops: { runningSessions: 0 },
+            keeps: { tasks: 0, sessions: 0 },
+          },
+        }),
+      );
+      return;
+    }
+
     const projectMatch = path.match(/^\/api\/projects\/([^/]+)$/);
     if (projectMatch) {
       const slug = decodeURIComponent(projectMatch[1]);
