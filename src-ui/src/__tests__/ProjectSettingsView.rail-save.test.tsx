@@ -108,6 +108,19 @@ vi.mock('@kontourai/station-sdk/project-room-coordinator', () => ({
 }));
 vi.mock('@kontourai/station-sdk/project-access', () => ({
   useProjectSharingEnablement: () => ({ data: { enable: fixture.sharing } }),
+  useProjectAccess: (_slug: string, scope?: object) => ({
+    query: {
+      data: scope
+        ? {
+            members: [
+              { status: 'active' },
+              { status: 'active' },
+              { status: 'revoked' },
+            ],
+          }
+        : undefined,
+    },
+  }),
 }));
 vi.mock('@kontourai/station-sdk/client', async (original) => ({
   ...(await original()),
@@ -386,7 +399,14 @@ test('Pull requests waits for Save', async () => {
 
 test('phone settings shows values in the section list and opens a detail with a back link', async () => {
   fixture.mobile = true;
+  fixture.project.sharingEnabled = true;
   settings();
+  expect(
+    rail().getByRole('link', {
+      name: 'Chat defaults Station · Station default',
+    }),
+  ).toBeTruthy();
+  expect(rail().getByRole('link', { name: 'People 2 people' })).toBeTruthy();
   const general = rail().getByRole('link', { name: 'General Dispatch' });
   fireEvent.click(general);
   expect(

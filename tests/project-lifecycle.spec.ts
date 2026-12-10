@@ -22,6 +22,8 @@ type Project = {
   workingDirectory?: string;
   defaultModel?: string;
   agents?: string[];
+  defaultEnvironment?: { kind: 'current' } | { kind: 'saved'; id: string };
+  repositoryDisplay?: string;
 };
 
 async function seedProjectRoutes(page: Page) {
@@ -384,6 +386,7 @@ async function seedProjectRoutes(page: Page) {
     await route.fulfill(json({ success: true, data: [] }));
   });
   await mockShellRecoveryStatus(page);
+  return state;
 }
 
 test('project tabs remain reachable at 390px and open canonical Files and Settings', async ({
@@ -628,7 +631,9 @@ test.describe('Project lifecycle', () => {
     await nameInput.fill('Reject Save');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Not saved', { exact: true })).toBeVisible();
-    await expect(page.getByText('Name rejected by policy')).toBeVisible();
+    await expect(
+      page.getByText('Name rejected by policy', { exact: true }),
+    ).toBeVisible();
     await expect(nameInput).toHaveValue('Reject Save');
     await expect(page).toHaveURL(
       /\/projects\/demo\/settings\?section=general$/,
@@ -682,4 +687,73 @@ test('phone Views keeps the switch tappable and opens reorder and remove actions
   await expect(
     page.getByRole('tab', { name: 'Notes', exact: true }),
   ).toHaveCount(0);
+});
+
+test('Workspace shows the folder, Browse and the checked Git branch and remote', async ({
+  page,
+}) => {
+  const state = await seedProjectRoutes(page);
+  state.projects[0].repositoryDisplay = 'github.com/example/dispatch';
+  await page.route('**/api/coding/git/status?**', (route) =>
+    route.fulfill(
+      json({ success: true, data: { isRepo: true, branch: 'main' } }),
+    ),
+  );
+  await page.goto('/projects/demo/settings?section=workspace');
+  await expect(page.getByRole('textbox', { name: 'Folder' })).toHaveValue(
+    '/tmp/demo',
+  );
+  await expect(
+    page.getByRole('button', { name: 'Browse', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Branch main · Remote github.com/example/dispatch'),
+  ).toBeVisible();
+});
+
+test('Workspace Runs on saves the chosen computer with the project draft', async ({
+  page,
+}) => {
+  const state = await seedProjectRoutes(page);
+  state.projects[0].defaultEnvironment = {
+    kind: 'saved',
+    id: 'fixture-computer',
+  };
+  await page.goto('/projects/demo/settings?section=workspace');
+  await expect(page.getByRole('heading', { name: 'Runs on' })).toBeVisible();
+  const computer = page.getByRole('combobox', { name: 'Default environment' });
+  await expect(computer).toHaveValue('fixture-computer');
+  await computer.selectOption('current');
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+  expect(state.projects[0].defaultEnvironment).toEqual({
+    kind: 'saved',
+    id: 'fixture-computer',
+  });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  expect(state.projects[0].defaultEnvironment).toEqual({ kind: 'current' });
+});
+
+test('Workspace resolves the Station mode and disables worktrees for a non-Git folder', async ({
+  page,
+}) => {
+  await seedProjectRoutes(page);
+  await page.route('**/api/coding/git/status?**', (route) =>
+    route.fulfill(json({ success: true, data: { isRepo: false } })),
+  );
+  await page.goto('/projects/demo/settings?section=workspace');
+  const modes = page.getByRole('radiogroup', {
+    name: 'How chats use the folder',
+  });
+  await expect(modes.getByRole('radio')).toHaveCount(3);
+  await expect(
+    modes.getByRole('radio', { name: 'Station default (the folder)' }),
+  ).toBeChecked();
+  await expect(
+    modes.getByRole('radio', { name: 'Work in the folder' }),
+  ).toBeEnabled();
+  await expect(
+    modes.getByRole('radio', { name: 'A Git worktree per chat' }),
+  ).toBeDisabled();
+  await expect(modes.getByText('Needs a Git repository')).toBeVisible();
 });

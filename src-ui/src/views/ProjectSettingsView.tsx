@@ -41,8 +41,8 @@ import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { isProjectShared } from '../lib/project-sharing';
 import { visibleProjectViews } from '../lib/project-views';
 import { workspaceModeCopy } from '../lib/workspace-mode-copy';
-import { approvalModeLabel } from '../utils/approvalMode';
 import { CustomizeDetailTitle } from './customize/CustomizeDetailTitle';
+import { ProjectSettingsPhoneNav } from './project-settings/ProjectSettingsPhoneNav';
 import { PROJECT_COORDINATION_PREVIEW_ID } from './project-settings/projectCoordinationPreview';
 import {
   type AgentFeedbackSwitches,
@@ -224,13 +224,10 @@ function ProjectSettingsEditor({
   const forge =
     context?.available &&
     (context.provider === 'github' || context.provider === 'gitlab');
-  const sharing = useProjectSharingEnablement(
-    slug,
-    authority,
-    !isProjectShared(project),
-  );
+  const shared = isProjectShared(project);
+  const sharing = useProjectSharingEnablement(slug, authority, !shared);
   const people =
-    isProjectShared(project) ||
+    shared ||
     (sharing.data !== undefined && sharing.data.enable !== 'unavailable');
   const layouts = useProjectLayoutsQuery(slug, { enabled: mobile });
   const feedbackAvailable =
@@ -440,14 +437,6 @@ function ProjectSettingsEditor({
     ]
       .filter(Boolean)
       .join(' · '),
-    'chat-defaults': [
-      form.defaultModel,
-      form.defaultApprovalMode === 'inherit'
-        ? 'Station default'
-        : approvalModeLabel(form.defaultApprovalMode),
-    ]
-      .filter(Boolean)
-      .join(' · '),
     tools: form.toolDefaults?.mcpServers?.length
       ? `${form.toolDefaults.mcpServers.length} tool servers`
       : 'None',
@@ -466,6 +455,19 @@ function ProjectSettingsEditor({
           : true,
   );
   const firstPreview = visible.find(([id]) => id in PREVIEWS)?.[0];
+  const navigation = {
+    label: 'Project settings sections',
+    items: visible.map(([key, label]) => ({
+      key,
+      label,
+      href: hrefForSection(key),
+      value: values[key],
+      groupLabel: key === firstPreview ? 'Previews' : undefined,
+    })),
+    activeKey: activeSection,
+    showSelection: !list,
+    onNavigate: navigateToSection,
+  };
   const title = SECTIONS.find(([id]) => id === activeSection)?.[1] ?? 'General';
 
   let unavailable: React.ReactNode;
@@ -695,21 +697,17 @@ function ProjectSettingsEditor({
     <div
       className={`project-settings__editor page-columns${mobile ? ' project-settings__editor--phone' : ''}`}
     >
-      {(!mobile || list) && (
-        <SectionNavigation
-          label="Project settings sections"
-          phonePresentation="list"
-          items={visible.map(([key, label]) => ({
-            key,
-            label,
-            href: hrefForSection(key),
-            value: values[key],
-            groupLabel: key === firstPreview ? 'Previews' : undefined,
-          }))}
-          activeKey={activeSection}
-          showSelection={!list}
-          onNavigate={navigateToSection}
-        />
+      {mobile ? (
+        list && (
+          <ProjectSettingsPhoneNav
+            {...navigation}
+            slug={slug}
+            shared={shared}
+            form={form}
+          />
+        )
+      ) : (
+        <SectionNavigation {...navigation} />
       )}
       <div className="page-columns__main project-settings__content">
         {mobile && !list && (
