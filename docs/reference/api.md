@@ -168,12 +168,20 @@ createdAt}`), or `null` when it has none of its own. It uses Session read
 authority and the orchestration read scope. With `?inspect=1`, for a person
 and while no settlement is settled (none, or a discard that did not finish),
 `data.inspection` says what a discard would lose now
-(`WorktreeDiscardInspection`): `missing`, `unreadable` with a detail, or
+(`WorktreeDiscardInspection`): `missing`, `left-behind` for a folder still on
+disk after a failed discard, `unreadable` with a detail, or
 `present` with the branch `head`, `uncommittedChanges`, `ignoredFiles` (the
 ignored paths a removal deletes), `commitsNotOnBase` (`null` when the branch
 has commits and the base names no branch to compare with), `baseBranch`,
 `turnRunning` and `branchCheckedOutElsewhere`. That read runs Git, one at a
-time for a Session; the plain read does not.
+time for a Session; the plain read does not. When Git holds submodule data for
+the worktree, inspection returns `containsSubmodules: true` and a
+server-authored `blockedDetail`. A running turn or a branch checked out
+elsewhere also has a `blockedDetail`. When the folder itself is gone,
+`missing` includes `folderMissing: true` and the branch `head` if available.
+Use that head as `expectedHead` when confirming or finishing a discard.
+`nothingLeftToDiscard: true` means the folder, its Git record, and the
+branch are absent and there is no pending discard to finish.
 
 A conversation's worktree belongs to its first Session, whose id is the
 conversation's. Any Session of the conversation names it in the path: a later
@@ -193,7 +201,12 @@ another commit is refused with `branch-moved` and nothing is removed. The
 Session must have started in a worktree of its own, and no turn may be running
 in it. A discard removes files the repository ignores without
 `acceptUncommittedLoss`; the record counts the ignored paths `git status`
-listed (`ignoredEntries`). A discard is refused while the branch has moved on
+listed (`ignoredEntries`). When the folder is already gone at inspection,
+the record carries `folderAlreadyMissing: true`; its last uncommitted state
+and ignored files could not be read. If Git still lists the worktree,
+Station clears that entry with `git worktree remove`. A worktree with
+submodule data is refused even when the folder is missing or
+`acceptUncommittedLoss` is true. A discard is refused while the branch has moved on
 or another checkout has it; only when it completes an earlier discard whose
 worktree is already gone does it keep the branch in those cases, and the
 record says so (`branchKept`). A `kept` base must name a local or
@@ -203,30 +216,30 @@ detached checkout, a tag or a commit id is refused. The cleanup record's
 `afterCleanup` reports what was observed gone afterwards, not who removed it.
 
 A new record answers 201 with `data:{status:'recorded', settlement}`; a replay
-of the same request key and request, or a discard that completed an earlier
-half-done one, answers 200 with `status:'existing'`. Session authority is
+of the same request key and request, a discard that completed an earlier
+half-done one, or a discard requested after another person already recorded
+it, answers 200 with `status:'existing'`. Session authority is
 checked again after Station's Git and forge reads, immediately before anything
 is recorded or removed. A refusal answers 409 (404 for a Session without its
 own worktree, or `authority-changed`) with a `code` such as
 `already-settled`, `request-key-mismatch`, `settlement-pending`,
-`session-running`, `uncommitted-changes`, `branch-checked-out-elsewhere`,
+`session-running`, `uncommitted-changes`, `worktree-has-submodules`,
+`branch-checked-out-elsewhere`,
 `branch-moved`, `removal-failed`, `folder-left-behind`,
 `worktree-path-not-a-directory`, `worktree-replaced`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal
-records and removes nothing, with one exception: `removal-failed` means Git
-did not remove the worktree, and the answer's sentence says which way. Git
-refused before deleting anything (the worktree is locked, or another refusal
-Git explains when asked directly), or Git stopped partway because a file in
-it is open in another program or a folder in it is read-only, and may have
-removed part of it. The discard stays recorded as pending. Git drops a
-worktree's registration even when it could not delete every file, so the next
-discard may find a folder Git no longer lists: it answers
-`folder-left-behind`, names the folder, and removes nothing. Station deletes
-no folder Git does not list as the worktree; once a person has deleted it, a
-discard finishes. While a discard is pending, the inspection reports that
-folder as `left-behind`. Any other failure is a 500, not one of these codes.
+records and removes nothing, with one exception. Discard refusals with
+`details.kind: 'worktree-discard-refusal'` have a host-authored sentence for
+display in the dialog. With `removal-failed`,
+Git refused, could not finish, or was interrupted by a signal. The reply
+describes what happened and the discard stays pending. Git can drop its
+record while files remain, or delete the folder while its record remains.
+If the folder is still on disk and Git no longer lists it, the next
+inspection reports `left-behind` and the discard answers `folder-left-behind`.
+The inspection reports a missing folder as `missing`, and a discard can
+finish it. Unhandled failures return 500.
 Outcomes, evidence and crash behavior are described in
 [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement).
 The SDK's `worktree-settlement` client reads this route and sends a discard;
@@ -2984,6 +2997,31 @@ skipped. Apps › Discover and Apps › Library call it after the plugin's remov
 succeeds. Extra body fields answer 400. Both routes answer the
 `feature_preview_disabled` 404 while `pane-apps` is off. Hosts that serve them
 advertise the `pluginPaneAppRemoval` capability flag.
+### Add a plugin layout as an app
+
+```http
+POST /api/me/layouts/from-plugin-layout
+```
+
+```json
+{ "plugin": "enterprise-layout", "layoutSlug": "enterprise" }
+```
+
+Creates the caller's own Board from an installed plugin's layout (#5462). The
+Board keeps the layout's name, icon, tabs, default and available agents,
+required providers and skills, and records `plugin` and `pluginLayout` in its
+config. `layoutSlug` is optional and picks one of the plugin's layouts; without
+it the plugin's first layout is used. It answers `201` with the Board, or `200`
+with the Board the caller already has for that plugin and layout, so adding
+twice, or adding after a rename, makes one Board. A slug another Board uses is
+numbered past (`enterprise-2`).
+
+A plugin the caller cannot see and a layout that is not installed share one
+404. A layout that needs a repository answers 400 with
+`code: "layout_needs_project"`: add it to a project instead. Extra body fields
+answer 400. While the `pane-apps` Feature Preview is off, the route answers 404
+with `code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
+advertise the `pluginLayoutApps` capability flag.
 
 ### Promote a Board into a project
 
@@ -5985,6 +6023,13 @@ listed provider declaration are not proof that its runtime contribution is
 active. The [list handler](../../src-server/routes/plugins/plugin-install-routes.ts)
 shows the complete current projection.
 
+A row can also carry `app`, the same `RegistryAppFacts` Apps › Discover reads
+for a catalogue entry (tab names, panes, where it can open, what it brings),
+derived from the installed manifest and layouts, and `capabilities`, the
+manifest's declared capabilities (#5462). Each is absent when the manifest
+declares none or Station could not read it; an older host sends neither, and a
+client treats the absent field as unknown, so neither needs a capability flag.
+
 Each valid row also carries `registryTrust`, read from the selected
 generation's activation plan: `{state: "verified", revision, receipt}` with the
 persisted `RegistryAcquisitionReceipt` (registry entry, registry key digest,
@@ -6227,7 +6272,7 @@ it is not proof that every possible response path was executed.
 
 | Surface | Current disposition |
 | --- | --- |
-| `/api/plugins`, plugin command admission, Project Pane catalog, layout pickers, Registry layouts, Home-role candidates/holder | Projected for the calling principal |
+| `/api/plugins`, plugin command admission, Project Pane catalog, layout pickers, Registry layouts, Home-role candidates/holder, adding a plugin pane or layout to your apps | Projected for the calling principal |
 | Project layout list/detail | Projected with retained user-record text |
 | Plugin update checks/reload, command-effect withdrawal and uncaptured-effect reads, Registry plugin available/installed lists, Registry Agent/integration installed lists | Instance operator only |
 
@@ -8698,6 +8743,10 @@ provider's endpoint nor the stored credential is touched. The credential-usage r
 follows the same rule.
 The optional `history` contains bounded hourly observations for the selected
 profile. Its `status: unavailable` reports a persistence failure.
+
+`GET /api/connections/:id/quota` reports the engine's active-account quota
+snapshot. It requires `access:manage` before starting the read and before
+returning the result. A caller refused at admission never starts the engine.
 
 Claude and Codex account rows can include a `providerAllowance` object with an
 opaque account key, provider, notice, notice revision, and enabled state. The

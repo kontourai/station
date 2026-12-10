@@ -141,6 +141,7 @@ describe('public handshake capability flags (station#1095)', () => {
       pluginAgentEngines: true,
       pluginPaneApps: true,
       pluginPaneAppRemoval: true,
+      pluginLayoutApps: true,
       pluginRegistryAgentEngines: true,
     });
   });
@@ -219,6 +220,7 @@ describe('public handshake capability flags (station#1095)', () => {
       pluginAgentEngines: true,
       pluginPaneApps: true,
       pluginPaneAppRemoval: true,
+      pluginLayoutApps: true,
       pluginRegistryAgentEngines: true,
     });
     for (const buildIdentityField of [

@@ -1315,6 +1315,11 @@ export interface StationCapabilityFlags {
    * once the plugin is removed.
    */
   pluginPaneAppRemoval?: boolean;
+  /**
+   * #5462: `POST /api/me/layouts/from-plugin-layout` adds an installed
+   * plugin's layout that needs no project as the caller's own app.
+   */
+  pluginLayoutApps?: boolean;
   peerChatTunnelV1?: boolean;
   delegationLocalConversationV1?: boolean;
   /**

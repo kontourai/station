@@ -111,6 +111,33 @@ export async function addPluginPaneApp(
   return (await unwrapOrThrow(response)) as LayoutConfig;
 }
 
+/** Which installed plugin layout to add as the caller's own app. */
+export interface PluginLayoutAppInput {
+  plugin: string;
+  /** Needed only when the plugin declares more than one layout. */
+  layoutSlug?: string;
+}
+
+/**
+ * `POST /api/me/layouts/from-plugin-layout` (#5462) — add an installed
+ * plugin's layout that needs no project as the caller's own app. Answers the
+ * Board that renders it; adding the same layout again answers the one it
+ * already made. Gate the call on the `pluginLayoutApps` capability.
+ */
+export async function addPluginLayoutApp(
+  apiBase: string,
+  body: PluginLayoutAppInput,
+  opts?: ClientRequestOptions,
+): Promise<LayoutConfig> {
+  const response = await mutateJson(
+    `${apiBase}/api/me/layouts/from-plugin-layout`,
+    'POST',
+    opts,
+    body,
+  );
+  return (await unwrapOrThrow(response)) as LayoutConfig;
+}
+
 /** One of the caller's apps named in the question before removing a plugin. */
 export interface PluginPaneAppBoard {
   slug: string;

@@ -1502,6 +1502,7 @@ export {
 export type {
   PersonalLayoutCreateInput,
   PersonalLayoutUpdateInput,
+  PluginLayoutAppInput,
   PluginPaneAppBoard,
   PluginPaneAppBoards,
   PluginPaneAppInput,
@@ -1510,11 +1511,13 @@ export type {
 export {
   personalLayoutKey,
   personalLayoutsKey,
+  useAddPluginLayoutAppMutation,
   useAddPluginPaneAppMutation,
   useCreatePersonalLayoutMutation,
   useDeletePersonalLayoutMutation,
   usePersonalLayoutQuery,
   usePersonalLayoutsQuery,
+  usePluginLayoutAppsCapability,
   usePluginPaneAppBoardsQuery,
   usePluginPaneAppRemovalCapability,
   usePluginPaneAppsCapability,
