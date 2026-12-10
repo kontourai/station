@@ -1,3 +1,4 @@
+import { PUBLISH_ACTIVE_LOCAL_ENV } from '@kontourai/station-shared/active-local-station';
 import { SERVICE_LAUNCHER_ENV } from '@kontourai/station-shared/service-launcher-protocol';
 import { SUPERVISOR_ENV } from '@kontourai/station-supervisor/protocol';
 import { INTERNAL_API_TOKEN_ENV } from './internal-api-token.js';
@@ -42,6 +43,9 @@ const SUPERVISOR_CHANNEL_ENV_KEYS = [
   SUPERVISOR_ENV.generation,
   'STATION_SERVICE_MANAGED',
   SERVICE_LAUNCHER_ENV,
+  // The desktop's request that its sidecar publish its own discovery record.
+  // A Station started from a terminal there must not claim the record too.
+  PUBLISH_ACTIVE_LOCAL_ENV,
 ] as const;
 
 /** Removes the boot-internal secrets and, despite the name, the
