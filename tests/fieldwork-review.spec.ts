@@ -256,7 +256,9 @@ test.describe('Fieldwork Review plugin', () => {
     test.setTimeout(90_000);
     await ensureFieldworkLayout(page);
     await page.goto(`/projects/${PROJECT_SLUG}/layouts/fieldwork-review`);
-    await page.getByTestId('fieldwork-launch').click();
+    const reviewPane = page.getByTestId('fieldwork-review');
+    await expect(reviewPane).toBeVisible({ timeout: 30_000 });
+    await reviewPane.getByTestId('fieldwork-launch').click();
     await expect(page.getByText('1 proposal')).toBeVisible({ timeout: 20_000 });
     const openReview = page.getByRole('button', {
       name: 'Open review',

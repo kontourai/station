@@ -815,9 +815,7 @@ for (const [label, viewport] of [
     await expect(dialog).toBeHidden();
     await expect(mic).toBeFocused();
   });
-  test(`${label}: typing keeps Stop fixed at the send-row edge`, async ({
-    page,
-  }, testInfo) => {
+  test(`${label}: typing keeps Stop in place`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
     const executionRequests: Array<Record<string, unknown>> = [];
     await installMockOrchestrationSse(page);
@@ -880,14 +878,15 @@ for (const [label, viewport] of [
     await installMockOrchestrationSse(page);
     await seedRoutes(page, executionRequests);
     // This host can stage the files, but cannot hold them in the busy queue.
-    await page.route('**/.well-known/station/v1', async (route) => {
-      const response = await route.fetch();
-      const handshake = (await response.json()) as {
-        capabilities: Record<string, unknown>;
-      };
-      delete handshake.capabilities.followUpAttachments;
-      await route.fulfill({ response, json: handshake });
-    });
+    const response = await page.request.get('/.well-known/station/v1');
+    expect(response.ok()).toBe(true);
+    const handshake = (await response.json()) as {
+      capabilities: Record<string, unknown>;
+    };
+    delete handshake.capabilities.followUpAttachments;
+    await page.route('**/.well-known/station/v1', (route) =>
+      route.fulfill({ json: handshake }),
+    );
     const { composer, started } = await openStartComposer(page, label);
     await closeRunSetup(page);
     await composer

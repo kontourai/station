@@ -2891,6 +2891,8 @@ test('History opens the saved title and selects that chat from an empty dock', a
     createdAt: '2026-12-06T12:00:00.000Z',
     updatedAt: '2026-12-06T12:01:00.000Z',
     messageCount: 1,
+    mutable: true,
+    answerability: { answerable: true },
   };
   const resolution: ConversationOpenResolution = {
     status: 'resolved',
@@ -2914,14 +2916,21 @@ test('History opens the saved title and selects that chat from an empty dock', a
         : fetchBefore(input, init),
     ),
   );
-  openConversationAction.mockImplementationOnce(async () => {
-    activeChatsStore.initChat('late-saved-tab', {
+  openConversationAction.mockImplementationOnce(async (...args) => {
+    const tab = {
+      ...chatSession('late-saved-tab'),
+      conversationId: conversation.id,
+      title: 'New chat',
+    };
+    dockProbe.sessions.push(tab);
+    activeChatsStore.initChat(tab.id, {
       agentSlug: conversation.agentSlug,
       agentName: 'Assistant',
       title: 'New chat',
       conversationId: conversation.id,
     });
-    return 'late-saved-tab';
+    args[8]?.initialized(tab.id);
+    return tab.id;
   });
   updateChat.mockImplementation((id, patch) =>
     activeChatsStore.updateChat(id, patch),
