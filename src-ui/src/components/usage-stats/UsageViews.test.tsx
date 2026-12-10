@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+
+import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import type {
   UsageRollupGroupBy,
   UsageRollupRow,
@@ -13,8 +15,10 @@ import {
   SharedChatUsage,
 } from '../conversation-stats/ContextPercentage';
 import { UsageViews } from './UsageViews';
+import { defaultUsageView } from './usage-view-model';
 
 const fixture = vi.hoisted(() => ({
+  observation: null as AuthorityObservation | null,
   agentEnabled: true,
   queries: [] as UsageRollupQuery[],
   splitQueries: [] as UsageRollupQuery[],
@@ -93,7 +97,7 @@ vi.mock('../../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [{ slug: 'station', name: 'Station' }] }),
 }));
 vi.mock('../../contexts/AuthorityPersistenceContext', () => ({
-  useAuthorityPersistence: () => ({ namespace: 'station-operator' }),
+  useAuthorityPersistence: () => ({ observation: fixture.observation }),
 }));
 vi.mock('../../contexts/StatsContext', () => ({
   useStats: () => ({
@@ -129,10 +133,45 @@ function change(label: string, value: string) {
 
 beforeEach(() => {
   localStorage.clear();
+  fixture.observation = {
+    schemaVersion: 'station.authority-observation/v1',
+    environmentId: 'anderson',
+    principal: { kind: 'human', id: 'human:account:alice' },
+    grant: { kind: 'operator' },
+  };
   setShowEstimatedCosts(true);
   fixture.agentEnabled = true;
   fixture.queries.length = 0;
   fixture.splitQueries.length = 0;
+});
+
+test('a saved view survives re-pairing by the same person and stays private to their Station', () => {
+  localStorage.setItem(
+    'station-usage-views:v1|env=anderson|principal=human:human%3Aaccount%3Aalice|grant=device:old:scopes=old',
+    JSON.stringify([
+      { id: 'saved-legacy', name: 'Old view', ...defaultUsageView },
+    ]),
+  );
+  const first = renderViews();
+  expect(screen.getByRole('tab', { name: 'Old view' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'New view' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
+    target: { value: 'My view' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
+  first.unmount();
+  const owner = fixture.observation!;
+  fixture.observation = {
+    ...owner,
+    grant: { kind: 'device', deviceId: 'new', grantedScopes: ['read'] },
+  };
+  const paired = renderViews();
+  expect(screen.getByRole('tab', { name: 'Old view' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'My view' })).toBeTruthy();
+  paired.unmount();
+  fixture.observation = { ...owner, environmentId: 'different-station' };
+  renderViews();
+  expect(screen.queryByRole('tab', { name: 'My view' })).toBeNull();
 });
 
 test('each preset loads its grouping and displays its recorded identity', () => {

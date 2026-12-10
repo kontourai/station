@@ -3,10 +3,20 @@ import {
   useConnectionStatus,
   useConnections,
 } from '@kontourai/station-connect';
+import { isApprovalMode } from '@kontourai/station-contracts/provider';
+import type { UsageRollup } from '@kontourai/station-contracts/usage-rollup';
+import { fetchPairedDevices } from '@kontourai/station-sdk';
 import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
-import { DEFAULT_CLIENT_REQUEST_TIMEOUT_MS } from '@kontourai/station-sdk/client';
+import {
+  DEFAULT_CLIENT_REQUEST_TIMEOUT_MS,
+  getJson,
+} from '@kontourai/station-sdk/client';
+import {
+  fetchUsageRollup,
+  useUsageRollupQuery,
+} from '@kontourai/station-sdk/usage-rollup-query';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
 import { useStationConditions } from '../../components/notifications/StationConditions';
 import { openStationDetails } from '../../components/notifications/stationDetailsEvents';
@@ -16,7 +26,10 @@ import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { captureStationConnectionAuthority } from '../../connections/station-connection-authority';
+import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useConfigSnapshot } from '../../contexts/ConfigContext';
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
@@ -25,7 +38,13 @@ import {
   probeServerConnection,
 } from '../../lib/serverHealth';
 import { needsAccess } from '../../lib/stationSwitcher';
+import {
+  resolveThemeMode,
+  subscribeSystemThemeMode,
+} from '../../lib/theme-mode';
+import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { useDevicesWithAccess } from '../station/useStationData';
 import { SettingsScopeBadge } from './SettingsScopeBadge';
 import { settingsStationAccess } from './SettingsStationAccess';
 import { SETTINGS_OVERVIEW_AREAS } from './settings-overview-areas';
@@ -33,15 +52,109 @@ import './SettingsOverview.css';
 
 type AreaScope = 'account' | 'device' | 'station';
 
-function AreaCards({ scope }: { scope: AreaScope }) {
+function AreaCards({
+  scope,
+  values,
+}: {
+  scope: AreaScope;
+  values?: Record<string, ReactNode>;
+}) {
   return (
     <PageGroupList>
       {SETTINGS_OVERVIEW_AREAS.filter((area) => area.scope === scope).map(
         ({ title, href }) => (
-          <PageRow key={title} title={title} to={href} />
+          <PageRow
+            key={title}
+            title={title}
+            to={href}
+            status={values?.[title]}
+          />
         ),
       )}
     </PageGroupList>
+  );
+}
+
+const stationTokenWindow = {
+  days: 7,
+  groupBy: 'station',
+  localOnly: true,
+} as const;
+
+function stationTokens(usage: UsageRollup): string {
+  const measured = usage.rows.filter(
+    (row) => row.inputTokens !== undefined || row.outputTokens !== undefined,
+  );
+  if (!measured.length) return 'Not reported';
+  const sum = measured.reduce(
+    (sum, row) => sum + (row.inputTokens ?? 0) + (row.outputTokens ?? 0),
+    0,
+  );
+  const partial = usage.coverage.some(({ state }) => state !== 'complete');
+  return `${partial ? 'At least ' : ''}${sum.toLocaleString()}`;
+}
+
+function ActiveStationFacts() {
+  const { config, error } = useConfigSnapshot();
+  const { devices, query: deviceQuery } = useDevicesWithAccess();
+  const scope = useHostRequestAuthorityScope();
+  const usage = useUsageRollupQuery(stationTokenWindow, {
+    requestScope: scope ?? undefined,
+    requireRequestScope: true,
+    enabled: scope?.isCurrent() === true,
+  });
+  const tokens =
+    usage.isError || !scope
+      ? 'Unavailable'
+      : usage.data
+        ? stationTokens(usage.data)
+        : 'Loading';
+  return (
+    <StationOverviewFacts
+      mode={
+        error
+          ? 'Unavailable'
+          : config
+            ? approvalModeLabel(
+                config.defaultApprovalMode ?? 'connection-default',
+              )
+            : 'Loading'
+      }
+      devices={
+        deviceQuery.isError
+          ? 'Unavailable'
+          : (devices?.filter(({ kind }) => kind === 'device').length ??
+            'Loading')
+      }
+      tokens={tokens}
+    />
+  );
+}
+
+function StationOverviewFacts({
+  mode,
+  devices,
+  tokens,
+}: {
+  mode: string;
+  devices: ReactNode;
+  tokens: string;
+}) {
+  return (
+    <dl className="settings-overview__station-facts">
+      <div>
+        <dt>Default mode</dt>
+        <dd>{mode}</dd>
+      </div>
+      <div>
+        <dt>Devices with access</dt>
+        <dd>{devices}</dd>
+      </div>
+      <div>
+        <dt>Tokens (7 days)</dt>
+        <dd>{tokens}</dd>
+      </div>
+    </dl>
   );
 }
 
@@ -71,26 +184,55 @@ function SavedStationRow({ connection }: { connection: SavedConnection }) {
         () => Boolean(scope?.isCurrent() && !signal.aborted),
       );
       try {
-        const result = await getAuthorityObservation(
-          authority.requestScope.apiBase,
-          {
-            requestScope: authority.requestScope,
-            signal,
-            timeoutMs: DEFAULT_CLIENT_REQUEST_TIMEOUT_MS,
-          },
-        );
+        const { requestScope } = authority;
+        const { apiBase } = requestScope;
+        const options = {
+          requestScope,
+          signal,
+          timeoutMs: DEFAULT_CLIENT_REQUEST_TIMEOUT_MS,
+        };
+        const result = await getAuthorityObservation(apiBase, options);
         if (result.environmentId !== connection.environmentId)
           throw new Error('A different Station answered.');
-        return result;
+        const [config, devices, usage] = await Promise.allSettled([
+          getJson(`${apiBase}/config/app`, options).then(async (response) => {
+            if (!response.ok)
+              throw new Error('Could not read Station settings.');
+            const body = await response.json();
+            if (!body.success || !body.data)
+              throw new Error('Station settings unavailable.');
+            const mode = body.data.defaultApprovalMode;
+            return approvalModeLabel(
+              isApprovalMode(mode) ? mode : 'connection-default',
+            );
+          }),
+          fetchPairedDevices(apiBase, options),
+          fetchUsageRollup(stationTokenWindow, options),
+        ]);
+        return {
+          access: settingsStationAccess(result),
+          mode: config.status === 'fulfilled' ? config.value : 'Unavailable',
+          devices:
+            devices.status === 'fulfilled'
+              ? devices.value.filter(
+                  ({ revokedAt, kind }) =>
+                    revokedAt === null && kind === 'device',
+                ).length
+              : 'Unavailable',
+          tokens:
+            usage.status === 'fulfilled'
+              ? stationTokens(usage.value)
+              : 'Unavailable',
+        };
       } finally {
         authority.release();
       }
     },
   });
-  const access =
-    canObserve && observation.isSuccess
-      ? settingsStationAccess(observation.data)
-      : undefined;
+  const facts = canObserve ? observation.data : undefined;
+  const access = facts?.access;
+  const unread =
+    canObserve && observation.isFetching ? 'Loading' : 'Unavailable';
   const switchStation = () => {
     setSwitching(true);
     setSwitchError(undefined);
@@ -123,7 +265,13 @@ function SavedStationRow({ connection }: { connection: SavedConnection }) {
             Open {connection.name}
           </Button>
         }
-      />
+      >
+        <StationOverviewFacts
+          mode={facts?.mode ?? unread}
+          devices={facts?.devices ?? unread}
+          tokens={facts?.tokens ?? unread}
+        />
+      </PageRow>
       {switchError != null && (
         <ErrorState
           variant="compact"
@@ -147,6 +295,46 @@ export function SettingsOverview({
   access: ReturnType<typeof settingsStationAccess>;
   hrefForSection: (section: string) => string;
 }) {
+  const account = useAccountPreferences();
+  const device = useDeviceSettings();
+  const resolvedTheme = useSyncExternalStore(subscribeSystemThemeMode, () =>
+    resolveThemeMode(device.theme),
+  );
+  const accountValues = {
+    Account:
+      account.status === 'account'
+        ? 'Signed in'
+        : account.status === 'device'
+          ? 'On this device'
+          : 'Unavailable',
+    Appearance:
+      device.theme === 'system'
+        ? `System, ${resolvedTheme} now`
+        : resolvedTheme === 'dark'
+          ? 'Dark'
+          : 'Light',
+    'Chat preferences': `${device.modelPickerPreferences?.favorites?.length ?? 0} favorites`,
+  };
+  const deviceValues = {
+    'Chat layout': {
+      bottom: 'Dock at the bottom',
+      left: 'Dock on the left',
+      right: 'Dock on the right',
+    }[device.dockSlotPlacement],
+    Sounds: Object.values(
+      device.featureSettings?.notificationSounds ?? {},
+    ).some((sound) => sound !== 'none')
+      ? 'On'
+      : 'Off',
+    'Estimated costs': device.showEstimatedCosts ? 'On' : 'Off',
+    Notifications: device.featureSettings?.pushNotificationsEnabled
+      ? 'Push on'
+      : 'Push off',
+    Voice: device.sttProvider ? 'Push to talk' : 'Off',
+    'Keyboard shortcuts': Object.keys(device.shortcutOverrides ?? {}).length
+      ? 'Customized'
+      : 'Defaults',
+  };
   const { activeConnection, connections } = useConnections();
   const name = useActiveStationName() ?? 'This Station';
   const health = useConnectionStatus({
@@ -192,10 +380,10 @@ export function SettingsOverview({
             </>
           }
         >
-          <AreaCards scope="account" />
+          <AreaCards scope="account" values={accountValues} />
         </PageGroup>
         <PageGroup label="This device">
-          <AreaCards scope="device" />
+          <AreaCards scope="device" values={deviceValues} />
         </PageGroup>
       </div>
       <PageGroup
@@ -228,7 +416,9 @@ export function SettingsOverview({
                 )
               }
               to="/station"
-            />
+            >
+              <ActiveStationFacts />
+            </PageRow>
           ) : !connections.length ? (
             <Empty label="Connect your first Station" />
           ) : null}
@@ -238,6 +428,10 @@ export function SettingsOverview({
               <SavedStationRow key={connection.id} connection={connection} />
             ))}
         </PageGroupList>
+        <p>
+          Owners can change their Station settings. Members have read-only
+          access.
+        </p>
         <Button
           size="sm"
           onClick={() => openConnectionsModal({ mode: 'connect-station' })}

@@ -22,7 +22,7 @@ import {
   defaultUsageView,
   formatUsageValue,
   groupLabels,
-  readSavedUsageViews,
+  readPersonalUsageViews,
   type UsageGroup,
   type UsageMeasure,
   type UsageViewDefinition,
@@ -39,7 +39,10 @@ type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
 export function UsageViews() {
   const scope = useHostRequestAuthorityScope();
-  const { namespace } = useAuthorityPersistence();
+  const { observation } = useAuthorityPersistence();
+  const personOnStation = observation
+    ? `v1|env=${encodeURIComponent(observation.environmentId)}|principal=${encodeURIComponent(observation.principal.kind)}:${encodeURIComponent(observation.principal.id)}`
+    : undefined;
   const previews = useFeaturePreviewsQuery();
   const agentEnabled =
     previews.data?.some(
@@ -49,10 +52,12 @@ export function UsageViews() {
     return <Empty label="Connect to this Station to view usage." />;
   return (
     <StationUsageViews
-      key={JSON.stringify([scope.apiBase, scope.authorityKey, namespace])}
+      key={JSON.stringify([scope.apiBase, scope.authorityKey, personOnStation])}
       scope={scope}
       agentEnabled={agentEnabled}
-      storageKey={namespace ? `station-usage-views:${namespace}` : undefined}
+      storageKey={
+        personOnStation ? `station-usage-views:${personOnStation}` : undefined
+      }
     />
   );
 }
@@ -70,7 +75,7 @@ function StationUsageViews({
   const { projects } = useProjects();
   const showEstimates = useShowEstimatedCosts();
   const [saved, setSaved] = useState(() =>
-    storageKey ? readSavedUsageViews(storageKey) : [],
+    storageKey ? readPersonalUsageViews(storageKey) : [],
   );
   const [selected, setSelected] = useState<string>('day');
   const [draft, setDraft] = useState<UsageViewDefinition>(defaultUsageView);
@@ -136,7 +141,7 @@ function StationUsageViews({
       id: activeSaved?.id ?? `saved-${randomCorrelationId()}`,
       name: title,
     };
-    const latest = readSavedUsageViews(storageKey);
+    const latest = readPersonalUsageViews(storageKey);
     const next = activeSaved
       ? latest.map((item) => (item.id === view.id ? view : item))
       : [...latest, view];

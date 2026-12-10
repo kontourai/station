@@ -107,6 +107,7 @@ export function adapterDefaultApprovalMode(
 export const APPROVAL_MODE_OPTIONS: ReadonlyArray<{
   value: ApprovalMode;
   label: string;
+  chipLabel?: string;
   description: string;
 }> = [
   {
@@ -117,6 +118,7 @@ export const APPROVAL_MODE_OPTIONS: ReadonlyArray<{
   {
     value: 'ask',
     label: 'Ask first',
+    chipLabel: 'Ask',
     description: 'Asks before actions outside the engine’s own rules.',
   },
   {
@@ -237,16 +239,9 @@ export function approvalModeLabel(mode: ApprovalMode): string {
  * `--default`/`--override` variants, so repeating it as text was redundant at
  * exactly the width where it cost the most.
  */
-const APPROVAL_MODE_CHIP_LABELS: Record<ApprovalMode, string> = {
-  'connection-default': 'Default',
-  ask: 'Ask',
-  auto: 'Auto',
-  // Keeps the severity legible at a glance — the danger is the point.
-  never: 'Full access',
-};
-
 export function approvalModeChipLabel(mode: ApprovalMode): string {
-  return APPROVAL_MODE_CHIP_LABELS[mode] ?? mode;
+  const option = APPROVAL_MODE_OPTIONS.find(({ value }) => value === mode);
+  return option?.chipLabel ?? option?.label ?? mode;
 }
 
 /**

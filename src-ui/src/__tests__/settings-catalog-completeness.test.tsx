@@ -74,6 +74,7 @@ vi.mock('@kontourai/station-connect', () => ({
 }));
 let storagePreviewEnabled = false;
 let overviewPreviewEnabled = false;
+let permissionsPreviewEnabled = false;
 let settingsObservation: AuthorityObservation | null = null;
 let savedOverviewStations: SavedConnection[] = [];
 const switchOverviewStation = vi.fn(async (_id: string) => {});
@@ -115,7 +116,10 @@ vi.mock('@kontourai/station-sdk', async () => {
       isPending: false,
     }),
     usePairedDevicesQuery: () => ({ data: [] }),
+    fetchPairedDevices: async () => [{ kind: 'device', revokedAt: null }],
     useAgentsQuery: () => ({ data: [] }),
+    useACPConnectionsQuery: () => ({ data: [] }),
+    useProjectChatDefaultsQuery: () => ({ data: undefined }),
     useAutomationSources: () => ({
       data: { configurationFingerprint: 'f'.repeat(64), sources: [] },
     }),
@@ -345,6 +349,16 @@ vi.mock('@kontourai/station-sdk', async () => {
           description: 'Show the overview',
           enabled: overviewPreviewEnabled,
         },
+        ...(permissionsPreviewEnabled
+          ? [
+              {
+                id: 'permissions-preview',
+                label: 'Preview approval modes',
+                description: 'Try an example.',
+                enabled: true,
+              },
+            ]
+          : []),
         ...(storagePreviewEnabled
           ? [
               {
@@ -699,7 +713,13 @@ describe('settings catalog completeness', () => {
   beforeEach(() => {
     storagePreviewEnabled = false;
     overviewPreviewEnabled = false;
-    settingsObservation = null;
+    permissionsPreviewEnabled = false;
+    settingsObservation = {
+      schemaVersion: 'station.authority-observation/v1',
+      environmentId: 'local-station',
+      principal: { kind: 'human', id: 'human:local:operator' },
+      grant: { kind: 'operator' },
+    };
     savedOverviewStations = [];
     switchOverviewStation.mockClear();
     telemetryDisclosureRevision = 'settings-revision';
@@ -795,6 +815,10 @@ describe('settings catalog completeness', () => {
       principal: { kind: 'human', id: 'human:local:operator' },
       grant: { kind: 'operator' },
     };
+    configSnapshot = {
+      config: { ...INITIAL_CONFIG, defaultApprovalMode: 'ask' },
+      dataUpdatedAt: 2,
+    };
     window.history.replaceState({}, '', '/settings');
     const overview = await renderSettings();
     const account = within(
@@ -806,6 +830,19 @@ describe('settings catalog completeness', () => {
     );
     expect(station.getByText('Owner')).toBeTruthy();
     expect(station.getByText('Connected')).toBeTruthy();
+    const activeRow = station.getByText('Connected').closest('.page-row');
+    if (!(activeRow instanceof HTMLElement))
+      throw new Error('Station row missing');
+    const facts = within(activeRow);
+    expect(facts.getByText('Default mode').parentElement?.textContent).toBe(
+      'Default modeAsk first',
+    );
+    expect(facts.getByText('Devices with access')).toBeTruthy();
+    expect(facts.getByText('Tokens (7 days)')).toBeTruthy();
+    expect(
+      device.getByRole('link', { name: 'Estimated costs' }).closest('.page-row')
+        ?.textContent,
+    ).toContain('On');
     for (const [group, links] of [
       [
         account,
@@ -863,38 +900,77 @@ describe('settings catalog completeness', () => {
     expect(setDeviceSetting).toHaveBeenCalledWith('showEstimatedCosts', false);
   });
 
-  test('a Member can view the current approval mode but cannot edit or save it', async () => {
-    overviewPreviewEnabled = true;
-    pluginVisibilityRefused = true;
-    settingsObservation = {
-      schemaVersion: 'station.authority-observation/v1',
-      environmentId: 'local-station',
-      principal: { kind: 'human', id: 'human:account:member' },
-      grant: {
-        kind: 'device',
-        deviceId: 'paired-device',
-        grantedScopes: ['config:read'],
-      },
-    };
-    configSnapshot = {
-      config: { ...INITIAL_CONFIG, defaultApprovalMode: 'ask' },
-      dataUpdatedAt: 2,
-    };
-    window.history.replaceState({}, '', '/settings?view=permissions');
-    await renderSettings();
-    const approval = await screen.findByRole<HTMLSelectElement>('combobox', {
-      name: 'Default approval mode',
-    });
-    expect(approval.value).toBe('ask');
-    expect(approval.matches(':disabled')).toBe(true);
-    expect(
-      screen.getByText(
-        'Members can view Station settings. Owners can change them.',
-      ),
-    ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    expect(updateConfig).not.toHaveBeenCalled();
-  });
+  test.each([true, false])(
+    'a Member can explore permission settings but cannot edit them with Overview %s',
+    async (overviewEnabled) => {
+      overviewPreviewEnabled = overviewEnabled;
+      permissionsPreviewEnabled = true;
+      pluginVisibilityRefused = true;
+      settingsObservation = {
+        schemaVersion: 'station.authority-observation/v1',
+        environmentId: 'local-station',
+        principal: { kind: 'human', id: 'human:account:member' },
+        grant: {
+          kind: 'device',
+          deviceId: 'paired-device',
+          grantedScopes: ['config:read'],
+        },
+      };
+      configSnapshot = {
+        config: {
+          ...INITIAL_CONFIG,
+          defaultApprovalMode: 'ask',
+          approvalGuardian: { enabled: true },
+        },
+        dataUpdatedAt: 2,
+      };
+      window.history.replaceState({}, '', '/settings?view=permissions');
+      await renderSettings();
+      const approval = await screen.findByRole<HTMLSelectElement>('combobox', {
+        name: 'Default approval mode',
+      });
+      expect(approval.value).toBe('ask');
+      expect(approval.matches(':disabled')).toBe(true);
+      const info = screen.getByRole('button', { name: 'More about This chat' });
+      expect(info.matches(':disabled')).toBe(false);
+      fireEvent.click(info);
+      expect(screen.getByRole('tooltip').textContent).toContain(
+        'picked in the composer',
+      );
+      expect(
+        screen
+          .getByRole('link', { name: 'Permissions and safety' })
+          .getAttribute('aria-current'),
+      ).toBe('location');
+      expect(
+        screen
+          .getByRole('combobox', { name: 'Preview engine' })
+          .matches(':disabled'),
+      ).toBe(false);
+      expect(
+        (
+          await screen.findByRole('combobox', { name: 'Guardian mode' })
+        ).matches(':disabled'),
+      ).toBe(true);
+      const guardianInfo = screen.getByRole('button', {
+        name: 'More about Approval guardian',
+      });
+      expect(guardianInfo.matches(':disabled')).toBe(false);
+      fireEvent.click(guardianInfo);
+      expect(
+        screen
+          .getAllByRole('tooltip')
+          .some((tip) => tip.textContent?.includes('Judges each call')),
+      ).toBe(true);
+      expect(
+        screen.getByText(
+          'Members can view Station settings. Owners can change them.',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+      expect(updateConfig).not.toHaveBeenCalled();
+    },
+  );
 
   test('saved Stations use their own verified access when listed in Overview', async () => {
     overviewPreviewEnabled = true;
@@ -937,6 +1013,21 @@ describe('settings catalog completeness', () => {
       origin: remote.url,
       requestAuthority: requestScope,
       transport: async (url) => {
+        const path = new URL(String(url)).pathname;
+        if (path === '/config/app')
+          return Response.json({
+            success: true,
+            data: { defaultApprovalMode: 'auto' },
+          });
+        if (path === '/api/analytics/usage-rollup') {
+          return Response.json({
+            success: true,
+            data: {
+              coverage: [],
+              rows: [{ inputTokens: 100, outputTokens: 23 }],
+            },
+          });
+        }
         expect(String(url)).toBe(`${remote.url}/api/auth/authority`);
         return Response.json({
           schemaVersion: 'station.authority-observation/v1',
@@ -954,6 +1045,12 @@ describe('settings catalog completeness', () => {
       await renderSettings();
       expect(await screen.findByText('Member')).toBeTruthy();
       expect(screen.getByText('Reachable')).toBeTruthy();
+      const facts = screen
+        .getByRole('button', { name: 'Open Shared Station' })
+        .closest('.page-row');
+      expect(facts?.textContent).toContain('Default modeAuto');
+      expect(facts?.textContent).toContain('Devices with access1');
+      expect(facts?.textContent).toContain('Tokens (7 days)123');
       fireEvent.click(
         screen.getByRole('button', { name: 'Open Shared Station' }),
       );
@@ -2000,9 +2097,7 @@ describe('settings catalog completeness', () => {
     expectExactCatalog(
       rendered,
       SETTINGS_CATALOG.filter((entry) =>
-        ['account-preferences', 'permissions', 'agent-runs'].includes(
-          entry.section,
-        ),
+        ['account-preferences', 'agent-runs'].includes(entry.section),
       ).map((entry) => entry.id),
     );
     expect(window.location.search).toBe('');
@@ -2019,12 +2114,7 @@ describe('settings catalog completeness', () => {
       '',
       '/settings?keep=1&section=appearance&view=system&highlight=core-app-updates',
     );
-    const { SettingsView } = await import('../views/SettingsView');
-    const { container } = render(
-      <QueryClientProvider client={new QueryClient()}>
-        <SettingsView onBack={vi.fn()} />
-      </QueryClientProvider>,
-    );
+    const { container } = await renderSettings();
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole('combobox', { name: 'Automatic server download' }),
@@ -2423,7 +2513,7 @@ describe('settings catalog completeness', () => {
     window.history.replaceState({}, '', '/settings');
     const { container } = await renderSettings();
     expect(container.querySelector('#section-agent-runs')).toBeTruthy();
-    expect(container.querySelector('#section-permissions')).toBeTruthy();
+    expect(container.querySelector('#section-permissions')).toBeNull();
     expect(container.querySelector('#section-system')).toBeNull();
     expect(
       screen
@@ -2503,7 +2593,7 @@ describe('settings catalog completeness', () => {
     // Overview: every section on screen, rather than the reader stranded on
     // the one the dead `view` named.
     expect(container.querySelector('#section-agent-runs')).toBeTruthy();
-    expect(container.querySelector('#section-permissions')).toBeTruthy();
+    expect(container.querySelector('#section-permissions')).toBeNull();
   });
 
   // #2144 slice 4 renamed these, and nothing asserted them — so the rename was

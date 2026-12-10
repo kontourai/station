@@ -62,6 +62,7 @@ function effectiveDefaultPlaceholder(
 export function renderSettingRow({
   definition,
   value,
+  readOnly,
   provenance,
   onChange,
   runtimeDefault,
@@ -80,7 +81,7 @@ export function renderSettingRow({
   const Custom = CUSTOM_ROW_RENDERERS[key];
   // #4517: the server refuses a write to a locked setting; the row says so
   // and disables its control rather than offering an edit that will fail.
-  const locked = isManagedLock(provenance);
+  const locked = readOnly || isManagedLock(provenance);
   // #2144 slice 3: the composite rows (approval guardian, distribution
   // profile, built-in engine) get no scope badge, inheritance popover or
   // reset affordance. Each owns its own internal layout rather
@@ -92,7 +93,10 @@ export function renderSettingRow({
         <ManagedSettingBadge provenance={provenance} />
         {/* A disabled fieldset disables every native control inside the
             custom editor, whatever its internal layout. */}
-        <fieldset className="setting-managed-fieldset" disabled={locked}>
+        <fieldset
+          className="setting-managed-fieldset"
+          disabled={key === 'approvalGuardian' ? undefined : locked}
+        >
           <Custom
             definition={
               catalogEntry
@@ -100,6 +104,7 @@ export function renderSettingRow({
                 : definition
             }
             value={value}
+            readOnly={locked}
             provenance={provenance}
             onChange={onChange}
           />

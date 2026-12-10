@@ -76,7 +76,10 @@ describe('ApprovalModeChip', () => {
     );
     await openSheet();
     expect(option(/^Ask first/)).toHaveProperty('checked', true);
-    fireEvent.click(screen.getByText('Codex permissions'));
+    expect(
+      screen.getByText('Codex permissions and safety limits').closest('details')
+        ?.open,
+    ).toBe(true);
     expect(
       screen.getByText(/Codex asks about untrusted commands/),
     ).toBeTruthy();
@@ -95,7 +98,11 @@ describe('ApprovalModeChip', () => {
     );
     await openSheet();
     expect(option(/^Ask first/)).toBeTruthy();
-    fireEvent.click(screen.getByText('Claude Code permissions'));
+    expect(
+      screen
+        .getByText('Claude Code permissions and safety limits')
+        .closest('details')?.open,
+    ).toBe(true);
     expect(screen.getByText(/Claude asks before tool calls/)).toBeTruthy();
     expect(screen.queryByText(/configured reviewer may approve/i)).toBeNull();
   });
@@ -356,7 +363,10 @@ describe('ApprovalModeChip', () => {
     await openSheet();
     const defaultOption = option(/^Default/);
     expect(defaultOption.getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByText('Codex permissions'));
+    expect(
+      screen.getByText('Codex permissions and safety limits').closest('details')
+        ?.open,
+    ).toBe(true);
     expect(
       screen.getByText(/Codex settings apply until you pick one/),
     ).toBeTruthy();
@@ -700,7 +710,10 @@ describe('ApprovalModeChip', () => {
     );
 
     await openSheet();
-    fireEvent.click(screen.getByText('Codex permissions'));
+    expect(
+      screen.getByText('Codex permissions and safety limits').closest('details')
+        ?.open,
+    ).toBe(true);
     const engineNote = screen.getByText(
       /File writes stay sandboxed to the workspace/,
     );

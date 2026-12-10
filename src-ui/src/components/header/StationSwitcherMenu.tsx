@@ -40,6 +40,7 @@ import { InlineLink } from '../InlineLink';
 import { ManagedRemoteClientsNote } from '../managed/ManagedRemoteClientsNote';
 import { useStationConditions } from '../notifications/StationConditions';
 import { openStationDetails } from '../notifications/stationDetailsEvents';
+import { HeaderUsageStatus } from './HeaderUsageStatus';
 import './HeaderMenu.css';
 
 /** Below this many Stations a filter field is more clutter than help. */
@@ -346,6 +347,7 @@ function StationMenuSurface({
           </span>
           <span className="station-switcher__state">{stateLine}</span>
         </div>
+        <HeaderUsageStatus onNavigate={onClose} />
         {activeStatus === 'error' && onRetry && (
           <>
             <button

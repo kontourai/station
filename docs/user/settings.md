@@ -31,8 +31,9 @@ The usage disclosure lists what the Station reports for each sharing choice.
 
 Use **Settings → Chat → Show estimated costs** to control estimated amounts
 on this device. The **Estimated costs** link under **This device** on the
-Settings overview opens the same switch. Monitoring → Usage shares that
-setting. Reported amounts stay visible in their original currency or unit.
+Settings overview opens the same switch. Monitoring → Usage, engine account
+activity, Profile insights, and Project Usage share that setting. Estimated
+amounts are marked **est.** Reported amounts keep their original currency or unit.
 
 **Skill shortcuts** shows the saved bindings for command skills. Open a context
 that makes a skill available to edit its binding. Bindings for unavailable
@@ -50,8 +51,12 @@ settings and the order Station uses for a new chat. Turn on **Preview approval
 modes** in Feature previews to try an example. Use **Change settings** to set
 the Station default or open the settings that own an engine, Project or Agent
 exception. **Rules by agent** shows where each adapter can honor always-allowed
-rules. With the Autopilot preview on, start or stop chat-specific Autopilot from
-the Permissions chip in a running chat. Manage grants across chats under
+rules. Members can use Preview and read the explanations. Only the Station
+Owner can change Station permission or safety settings. With the Autopilot
+preview on, the Owner can pick 1, 4, 6, or 24 hours in Home’s Permissions
+picker for a chat on this Station. The duration starts when Station creates
+the grant before the first turn. The Permissions picker in a running chat can
+turn Autopilot on or stop it. Manage grants across chats under
 **Guard rails and safety**.
 
 **Text size**, **Interface font** and **Code font** are on the **Appearance**
@@ -310,7 +315,7 @@ only when this Station's build can run it; if none is, the section says
 | `standing-agents` | Standing Agents | Set up named agents with their own chats, memory notes, and routines. Choose a template and review a proposal before creating an agent. | Starting the home chat and running routines can use model credits. New routines start paused. Turning the preview off prevents new routine turns and keeps your settings and chats. |
 | `coordinator-picture` | Coordinator working picture | Lets the designated coordinator keep short notes about readable work, shown on Home. | Needs Coordinator chat. Notes can contain work details; access to each source is rechecked. Finished notes expire after seven days. |
 | `usage-status-capsule` | Usage status in the header | Opens provider-reported allowance windows and reset times from the header. Usage changes to a warning when any of these windows has under 10% left. | Off by default. Uses the existing account usage reads and provider permissions. Reads can contact an opted-in provider and refresh while the app is visible. |
-| `settings-overview` | Settings overview | Opens Settings to a summary of your account, this device and your saved Stations. Open a Station to see its settings. Members have read-only Station controls. | Off by default. Checks access to saved Stations while the overview is open. Settings links and account preferences keep their existing permissions and storage. |
+| `settings-overview` | Settings overview | Opens Settings to current account and device values and saved Stations. Station rows show the default mode, devices with access, and seven days of reported token usage when those reads are available. Open a Station to see its settings. Members have read-only Station controls. | Off by default. Checks access to saved Stations while the overview is open. Settings links and account preferences keep their existing permissions and storage. |
 | `conversation-resolution` | Open and Settled inbox | Keeps conversations Open until explicitly settled. Task closure follows the existing Task close-on-merge setting. | Personal resolution state syncs across devices. Turning it off preserves saved choices and restores turn-based grouping; no provider cost. |
 | `settle-when-done` | Settle when merged | Settles a chat of the Station operator's when Station sees the last of its linked pull requests merge. See [Settle when merged](#settle-when-merged). | Needs Open and Settled inbox. Self-hosted Stations only; not offered on a hosted Station. Only pull requests Station already checks for agent feedback, one chat per pull request, and no extra forge requests. Off by default; turning it off settles nothing more and keeps what was settled. No model cost. |
 | `external-session-history` | Third-party history | In global History, browse older conversations and choose which to import. | Browsing reads local provider stores. Imports save messages in Station. |

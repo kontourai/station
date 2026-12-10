@@ -15,6 +15,7 @@ const AREAS: readonly {
   { setting: 'chat-auto-float-browser', title: 'Chat layout' },
   { setting: 'show-estimated-costs', title: 'Estimated costs' },
   { setting: 'push-notifications', title: 'Notifications' },
+  { setting: 'push-notifications', title: 'Sounds', openPage: true },
   { setting: 'speech-to-text', title: 'Voice' },
   { setting: 'keyboard-shortcuts', title: 'Keyboard shortcuts' },
   {

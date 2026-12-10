@@ -7,6 +7,7 @@ import { Button } from '../../components/Button';
 import { PageSection } from '../../components/PageSection';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { formatCost, useShowEstimatedCosts } from '../../lib/cost-formatting';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
 const DAYS = 30;
@@ -23,13 +24,24 @@ function formatTokens(value: number | undefined): string {
 }
 
 /** One-currency costs only; anything else is shown as mixed. */
-function formatCost(row: UsageRollupRow): string {
-  const single = row.reportedCost ?? row.estimatedCost;
-  if (single) return `${single.amount.toFixed(4)} ${single.currency}`;
-  const buckets = row.reportedCostBuckets ?? row.estimatedCostBuckets;
-  if (buckets?.length === 1)
-    return `${buckets[0]!.amount.toFixed(4)} ${buckets[0]!.currency}`;
-  return buckets?.length ? 'Mixed currencies' : '—';
+function rowCost(row: UsageRollupRow, showEstimates: boolean): string {
+  const reported = row.reportedCost
+    ? [row.reportedCost]
+    : row.reportedCostBuckets;
+  const estimates = row.estimatedCost
+    ? [row.estimatedCost]
+    : row.estimatedCostBuckets;
+  const source = reported?.length ? 'reported' : 'estimated';
+  const costs = reported?.length
+    ? reported
+    : showEstimates
+      ? estimates
+      : undefined;
+  if (costs && costs.length > 1)
+    return source === 'estimated'
+      ? 'Mixed currencies (est.)'
+      : 'Mixed currencies';
+  return formatCost(costs?.[0], source, showEstimates) ?? '—';
 }
 
 function UsageTable({
@@ -41,6 +53,7 @@ function UsageTable({
   rows: readonly UsageRollupRow[];
   label: (row: UsageRollupRow) => string;
 }) {
+  const showEstimates = useShowEstimatedCosts();
   return (
     <table className="project-settings__usage-table">
       <caption>{caption}</caption>
@@ -56,7 +69,7 @@ function UsageTable({
           <tr key={row.key}>
             <th scope="row">{label(row)}</th>
             <td>{formatTokens(rowTokens(row))}</td>
-            <td>{formatCost(row)}</td>
+            <td>{rowCost(row, showEstimates)}</td>
           </tr>
         ))}
       </tbody>

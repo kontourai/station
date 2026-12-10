@@ -9,6 +9,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import { HeaderUsageStatus } from '../HeaderUsageStatus';
@@ -51,6 +52,24 @@ vi.mock('../../../contexts/NavigationContext', () => ({
 }));
 
 afterEach(() => setClientCredentialResolver(undefined));
+
+function StationMenu() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Station menu"
+        aria-describedby="allowance-warning"
+        onClick={() => setOpen(!open)}
+      >
+        Station menu
+        <HeaderUsageStatus warningId="allowance-warning" />
+      </button>
+      {open && <HeaderUsageStatus />}
+    </>
+  );
+}
 
 function mountHeaderUsage(usedPercent: number) {
   const resetsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
@@ -109,7 +128,7 @@ function mountHeaderUsage(usedPercent: number) {
           },
         }}
       >
-        <HeaderUsageStatus />
+        <StationMenu />
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>
   );
@@ -127,9 +146,11 @@ test.each([
   async (used, left, warns) => {
     state.enabled = true;
     const { resetsAt } = mountHeaderUsage(used);
-    fireEvent.click(await screen.findByRole('button', { name: /^Usage/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Station menu' }),
+    );
     const dialog = within(
-      screen.getByRole('dialog', { name: 'Provider allowances' }),
+      await screen.findByRole('region', { name: 'Provider allowances' }),
     );
     const account = within(
       dialog.getByRole('region', { name: 'ChatGPT subscription' }),
@@ -152,15 +173,14 @@ test.each([
     expect(
       dialog.getByRole('link', { name: 'Open Providers' }).getAttribute('href'),
     ).toBe('/customize/providers');
-    fireEvent.keyDown(
-      dialog.getByRole('button', { name: 'Close provider allowances' }),
-      { key: 'Escape' },
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    const trigger = screen.getByRole('button', {
-      name: warns ? 'Usage, allowance below 10%' : 'Usage',
-    });
+    const trigger = screen.getByRole('button', { name: 'Station menu' });
     expect(trigger.querySelector('.status-pill--caution') !== null).toBe(warns);
+    fireEvent.click(trigger);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('region', { name: 'Provider allowances' }),
+      ).toBeNull(),
+    );
   },
 );
 
@@ -171,12 +191,14 @@ test('turning off the preview removes the usage entry and its allowance reads', 
   expect(transport).not.toHaveBeenCalled();
   state.enabled = true;
   refreshPreview();
-  fireEvent.click(await screen.findByRole('button', { name: 'Usage' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Station menu' }));
   expect(
     await screen.findByRole('meter', { name: 'Weekly limit: 50% left' }),
   ).toBeTruthy();
   state.enabled = false;
   refreshPreview();
-  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(
+    screen.queryByRole('region', { name: 'Provider allowances' }),
+  ).toBeNull();
   expect(screen.queryByRole('button', { name: 'Usage' })).toBeNull();
 });

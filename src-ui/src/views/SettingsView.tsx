@@ -223,7 +223,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       ({ id, enabled }) => id === 'settings-overview' && enabled,
     ) === true;
   const stationAccess = settingsStationAccess(observation);
-  const stationReadOnly = overviewEnabled && stationAccess !== 'Owner';
+  const stationReadOnly = stationAccess !== 'Owner';
   const StationFields = stationReadOnly ? 'fieldset' : 'section';
   const {
     config: configData,
@@ -1550,10 +1550,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
             {/* ── Defaults scope ── */}
             {groupVisible('control') && (
-              <StationFields
+              <section
                 aria-label="Control settings"
                 className="settings__scope-group"
-                disabled={stationReadOnly || undefined}
               >
                 <div className="settings__scope-caption">
                   <SettingsScopeBadge scope="station" />
@@ -1565,6 +1564,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     savedConfig={savedConfig}
                     provenance={stationProvenance}
                     onChange={setConfig}
+                    readOnly={stationReadOnly}
                     projects={
                       projects?.filter(
                         (project): project is ProjectMetadata =>
@@ -1575,38 +1575,43 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 )}
 
                 {sectionVisible('agent-runs') && (
-                  <AgentDefaultsSection
-                    config={config}
-                    validationErrors={validationErrors}
-                    validationWarnings={validationWarnings}
-                    onChange={setConfig}
-                    projectOverride={projectOverride}
-                    projectReadReady={selectedProject !== undefined}
-                    region={config.region || ''}
-                    regionError={validationErrors.region}
-                    regionProvenance={provenance?.region}
-                    provenance={provenance}
-                    showRegion={showRegion}
-                    onRegionChange={(value) =>
-                      setConfig({ ...config, region: value })
-                    }
+                  <StationSettingFields
+                    readOnly={stationReadOnly}
+                    label="Agent runs"
                   >
-                    {/* #2182: what a run starts with and what bounds it —
+                    <AgentDefaultsSection
+                      config={config}
+                      validationErrors={validationErrors}
+                      validationWarnings={validationWarnings}
+                      onChange={setConfig}
+                      projectOverride={projectOverride}
+                      projectReadReady={selectedProject !== undefined}
+                      region={config.region || ''}
+                      regionError={validationErrors.region}
+                      regionProvenance={provenance?.region}
+                      provenance={provenance}
+                      showRegion={showRegion}
+                      onRegionChange={(value) =>
+                        setConfig({ ...config, region: value })
+                      }
+                    >
+                      {/* #2182: what a run starts with and what bounds it —
                   which engine carries the built-in agent, its step and
                   output-token ceilings, the workspace a new chat gets and
                   whether it is checkpointed. */}
-                    <StationConfigSection
-                      section="agent-runs"
-                      embedded
-                      config={config}
-                      provenance={provenance}
-                      onChange={setConfig}
-                      containerScope="station"
-                      projectOverride={projectOverride}
-                    />
-                  </AgentDefaultsSection>
+                      <StationConfigSection
+                        section="agent-runs"
+                        embedded
+                        config={config}
+                        provenance={provenance}
+                        onChange={setConfig}
+                        containerScope="station"
+                        projectOverride={projectOverride}
+                      />
+                    </AgentDefaultsSection>
+                  </StationSettingFields>
                 )}
-              </StationFields>
+              </section>
             )}
 
             {/* ── This device scope ── */}

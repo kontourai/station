@@ -4,7 +4,7 @@ export const usageSlashCommand = {
 };
 
 export function isUsageCommand(command: string): boolean {
-  return /^\/(usage|stats)$/i.test(command.trim());
+  return /^\/usage$/i.test(command.trim());
 }
 
 export function usagePathForChat(conversationId?: string): string {

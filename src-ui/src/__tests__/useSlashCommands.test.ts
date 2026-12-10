@@ -100,6 +100,13 @@ describe('useSlashCommands — ACP command source (#149 orchestration cutover)',
         source: 'acp',
         availability: { available: true },
       },
+      {
+        cmd: '/stats',
+        description: 'Show engine stats',
+        isCustom: true,
+        source: 'acp',
+        availability: { available: true },
+      },
     ]);
   });
 

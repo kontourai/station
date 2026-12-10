@@ -32,6 +32,7 @@ import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../hooks/useBackgroundStatusReconciliation';
 import { useCoarseNow } from '../hooks/useCoarseNow';
+import { formatCost, useShowEstimatedCosts } from '../lib/cost-formatting';
 import { openExternalLink } from '../platform/openExternalLink';
 import { formatDuration, relativeTimeAgoFromIso } from '../utils/relativeTime';
 import { describeStationFailure } from '../utils/stationFailure';
@@ -1155,10 +1156,13 @@ function AllowanceHistory({
   );
 }
 function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
+  const showEstimates = useShowEstimatedCosts();
   const [currency, setCurrency] = useState('USD');
-  const [metric, setMetric] = useState<
+  const [selectedMetric, setMetric] = useState<
     'auto' | 'tokens' | 'reported' | 'estimated'
   >('auto');
+  const metric =
+    !showEstimates && selectedMetric === 'estimated' ? 'auto' : selectedMetric;
   const rows = data.rows.filter((row) => row.provider === engine);
   if (!rows.length)
     return (
@@ -1183,20 +1187,28 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
   const reported = rows.flatMap((row) =>
     row.reportedCost ? [row.reportedCost] : (row.reportedCostBuckets ?? []),
   );
-  const estimates = rows.flatMap((row) =>
-    row.estimatedCost ? [row.estimatedCost] : (row.estimatedCostBuckets ?? []),
-  );
-  const amountLabel = (amount: number, currency: string) =>
-    currency === 'USD'
-      ? `$${amount.toFixed(2)}`
-      : `${currency} ${amount.toFixed(2)}`;
-  const costTotal = (items: Array<{ amount: number; currency: string }>) => {
+  const estimates = showEstimates
+    ? rows.flatMap((row) =>
+        row.estimatedCost
+          ? [row.estimatedCost]
+          : (row.estimatedCostBuckets ?? []),
+      )
+    : [];
+  const amountLabel = (
+    amount: number,
+    currency: string,
+    source: 'reported' | 'estimated',
+  ) => formatCost({ amount, currency }, source, showEstimates, 2);
+  const costTotal = (
+    items: Array<{ amount: number; currency: string }>,
+    source: 'reported' | 'estimated',
+  ) => {
     const totals = new Map<string, number>();
     for (const item of items)
       totals.set(item.currency, (totals.get(item.currency) ?? 0) + item.amount);
     return (
       [...totals]
-        .map(([currency, amount]) => amountLabel(amount, currency))
+        .map(([currency, amount]) => amountLabel(amount, currency, source))
         .join(' · ') || '—'
     );
   };
@@ -1269,31 +1281,35 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
         </div>
         <div>
           <span>Reported cost</span>
-          <strong>{costTotal(reported)}</strong>
+          <strong>{costTotal(reported, 'reported')}</strong>
         </div>
-        <div>
-          <span>Estimated cost</span>
-          <strong>{costTotal(estimates)}</strong>
-        </div>
+        {showEstimates && (
+          <div>
+            <span>Estimated cost</span>
+            <strong>{costTotal(estimates, 'estimated')}</strong>
+          </div>
+        )}
       </div>
       <fieldset aria-label="Trend measure">
-        {(['tokens', 'reported', 'estimated'] as const).map((value) => (
-          <Button
-            key={value}
-            aria-pressed={
-              metric === value ||
-              (metric === 'auto' &&
-                (costAvailable ? costSource === value : value === 'tokens'))
-            }
-            onClick={() => setMetric(value)}
-          >
-            {value === 'tokens'
-              ? 'Tokens'
-              : value === 'reported'
-                ? 'Reported cost'
-                : 'Estimated cost'}
-          </Button>
-        ))}
+        {(['tokens', 'reported', 'estimated'] as const)
+          .filter((value) => showEstimates || value !== 'estimated')
+          .map((value) => (
+            <Button
+              key={value}
+              aria-pressed={
+                metric === value ||
+                (metric === 'auto' &&
+                  (costAvailable ? costSource === value : value === 'tokens'))
+              }
+              onClick={() => setMetric(value)}
+            >
+              {value === 'tokens'
+                ? 'Tokens'
+                : value === 'reported'
+                  ? 'Reported cost'
+                  : 'Estimated cost'}
+            </Button>
+          ))}
       </fieldset>
       {costAvailable && currencies.length > 1 && (
         <label>
@@ -1326,7 +1342,7 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
           {chartRows.map(({ day }, index) => (
             <span
               key={day}
-              title={`${day}: ${values[index] === undefined ? 'Not reported' : costAvailable ? amountLabel(values[index]!, chartCurrency) : values[index]?.toLocaleString()}`}
+              title={`${day}: ${values[index] === undefined ? 'Not reported' : costAvailable ? amountLabel(values[index]!, chartCurrency, costSource) : values[index]?.toLocaleString()}`}
               data-unreported={values[index] === undefined || undefined}
               style={{
                 height: `${Math.max(2, ((values[index] ?? 0) / peak) * 100)}%`,

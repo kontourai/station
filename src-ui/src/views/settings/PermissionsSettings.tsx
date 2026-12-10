@@ -32,6 +32,7 @@ import {
   PermissionExceptions,
 } from './PermissionExceptions';
 import { PermissionsPreview } from './PermissionsPreview';
+import { StationSettingFields } from './SettingsStationAccess';
 import { StationConfigSection } from './StationConfigSection';
 import './PermissionsSettings.css';
 
@@ -50,12 +51,14 @@ export function PermissionsSettings({
   provenance,
   onChange,
   projects,
+  readOnly = false,
 }: {
   config: AppConfig;
   savedConfig: AppConfig;
   provenance?: Record<string, SettingProvenanceEntry>;
   onChange: (config: AppConfig) => void;
   projects: ProjectMetadata[];
+  readOnly?: boolean;
 }) {
   const agentQuery = useAgentsQuery();
   const engineQuery = useEngineConnectionsQuery();
@@ -166,7 +169,19 @@ export function PermissionsSettings({
             <div key={name}>
               <dt>
                 {to.startsWith('#') ? (
-                  <a href={to}>{name}</a>
+                  <Button
+                    variant="ghost"
+                    tone="link"
+                    size="sm"
+                    className="permissions-settings__fact-action"
+                    onClick={() => {
+                      const target = document.getElementById(to.slice(1));
+                      target?.scrollIntoView?.({ block: 'start' });
+                      target?.focus({ preventScroll: true });
+                    }}
+                  >
+                    {name}
+                  </Button>
                 ) : (
                   <InlineLink to={to}>{name}</InlineLink>
                 )}
@@ -176,7 +191,7 @@ export function PermissionsSettings({
           ))}
         </dl>
         <h4>Where a chat’s mode comes from</h4>
-        <p id="permissions-managed-limit">
+        <p id="permissions-managed-limit" tabIndex={-1}>
           <strong>Managed limit</strong>{' '}
           <InfoTip label="Managed limit">
             An organization’s policy can cap the mode at every level.
@@ -200,10 +215,12 @@ export function PermissionsSettings({
       </PageSection>
 
       <PageSection headingAs="h3" title="Change settings" region>
-        <StationConfigSection
-          {...settingProps}
-          settingKeys={['defaultApprovalMode']}
-        />
+        <StationSettingFields readOnly={readOnly} label="Station approval mode">
+          <StationConfigSection
+            {...settingProps}
+            settingKeys={['defaultApprovalMode']}
+          />
+        </StationSettingFields>
         <dl className="permissions-settings__modes" aria-label="Approval modes">
           {APPROVAL_MODE_OPTIONS.map(({ value, label, description }) => (
             <div
@@ -223,6 +240,7 @@ export function PermissionsSettings({
           exceptions={exceptions}
           projects={projects}
           agents={agents}
+          readOnly={readOnly}
           connectedEngines={
             new Set(
               (engineQuery.data ?? [])
@@ -267,9 +285,14 @@ export function PermissionsSettings({
           <StationConfigSection
             {...settingProps}
             settingKeys={['approvalGuardian']}
+            readOnly={readOnly}
           />
-          <AutopilotGrantSettings />
-          <DelegationGrantSettings />
+          {!readOnly && (
+            <>
+              <AutopilotGrantSettings />
+              <DelegationGrantSettings />
+            </>
+          )}
         </PageSection>
       </PageSection>
     </PageSection>

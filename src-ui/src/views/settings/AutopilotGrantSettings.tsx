@@ -1,6 +1,5 @@
 import {
   AUTOPILOT_DEFAULT_DURATION_SECONDS,
-  AUTOPILOT_MAX_DURATION_SECONDS,
   AUTOPILOT_PREVIEW_ID,
   type AutopilotGrant,
   type AutopilotPosture,
@@ -20,10 +19,14 @@ import {
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { START_AUTOPILOT_DURATIONS } from '../../lib/newChatIntent';
+import {
+  createConversationAutopilot,
+  AUTOPILOT_GRANTS_PATH as PATH,
+} from '../../lib/startAutopilot';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import './AutopilotPostureControl.css';
 
-const PATH = '/config/autopilot-grants';
 type Authority = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
 interface AutopilotListPayload {
@@ -80,20 +83,18 @@ function formatExpiry(expiresAt: number | null): string {
   return `Ends ${new Date(expiresAt).toLocaleTimeString()}`;
 }
 
-/** The chat-tree durations the composer offers; the default is marked. */
-const CHAT_DURATION_OPTIONS = [
-  { seconds: 3600, label: '1 hour' },
-  { seconds: 14_400, label: '4 hours' },
-  { seconds: 21_600, label: '6 hours' },
-  { seconds: AUTOPILOT_MAX_DURATION_SECONDS, label: '24 hours' },
-] as const;
-
 const AUTOPILOT_DESCRIPTION =
   'Full access for a while, then back to your mode.';
 const CHAT_AUTOPILOT_SCOPE =
   'This chat and the work it starts. Safety limits stay on.';
 
-export function DraftAutopilotSection() {
+export function DraftAutopilotSection({
+  selection,
+  blocked,
+}: {
+  selection?: { seconds?: number; onPick: (seconds?: number) => void };
+  blocked: boolean;
+}) {
   const previewEnabled = useAutopilotPreviewEnabled();
   if (!previewEnabled) return null;
   return (
@@ -102,7 +103,33 @@ export function DraftAutopilotSection() {
       <span>
         {AUTOPILOT_DESCRIPTION} {CHAT_AUTOPILOT_SCOPE}
       </span>
-      <span>Choose 1 to 24 hours after the chat starts.</span>
+      {selection && !blocked ? (
+        <fieldset
+          className="composer-mode-sheet__duration"
+          aria-label="Autopilot duration"
+        >
+          {START_AUTOPILOT_DURATIONS.map(({ seconds, label }) => (
+            <Button
+              key={seconds}
+              size="sm"
+              aria-pressed={selection.seconds === seconds}
+              onClick={() =>
+                selection.onPick(
+                  selection.seconds === seconds ? undefined : seconds,
+                )
+              }
+            >
+              {label}
+            </Button>
+          ))}
+        </fieldset>
+      ) : (
+        <span>
+          {blocked
+            ? 'Managed by your organization.'
+            : 'Choose a duration after the chat starts.'}
+        </span>
+      )}
     </div>
   );
 }
@@ -170,26 +197,20 @@ export function AutopilotPostureControl({
         | { kind: 'revoke'; grantId: string },
     ) => {
       if (!authority) return;
-      const endpoint =
-        action.kind === 'revoke'
-          ? `${authority.apiBase}${PATH}/${encodeURIComponent(action.grantId)}`
-          : `${authority.apiBase}${PATH}`;
-      const response = await authenticatedFetch(endpoint, {
-        method: action.kind === 'revoke' ? 'DELETE' : 'POST',
-        ...(action.kind === 'enable'
-          ? {
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                scope: {
-                  kind: 'conversation-tree',
-                  rootConversationId: action.rootConversationId,
-                },
-                expiry: { kind: 'duration', seconds: action.seconds },
-              }),
-            }
-          : {}),
-        requestScope: authority,
-      });
+      if (action.kind === 'enable') {
+        return createConversationAutopilot(
+          authority.apiBase,
+          action.rootConversationId,
+          action.seconds,
+          {
+            requestScope: authority,
+          },
+        );
+      }
+      const response = await authenticatedFetch(
+        `${authority.apiBase}${PATH}/${encodeURIComponent(action.grantId)}`,
+        { method: 'DELETE', requestScope: authority },
+      );
       if (!response.ok) {
         const failure = await response.json().catch(() => null);
         throw new Error(
@@ -279,7 +300,7 @@ export function AutopilotPostureControl({
           </button>
         ) : (
           rootId &&
-          CHAT_DURATION_OPTIONS.map((option) => (
+          START_AUTOPILOT_DURATIONS.map((option) => (
             <button
               key={option.seconds}
               type="button"

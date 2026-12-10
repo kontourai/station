@@ -5,6 +5,18 @@ import {
 import { isRecord } from '../utils/isRecord';
 import type { NewChatModelChoice } from '../utils/modelCapabilities';
 
+export const START_AUTOPILOT_DURATIONS = [
+  { seconds: 3600, label: '1 hour' },
+  { seconds: 14_400, label: '4 hours' },
+  { seconds: 21_600, label: '6 hours' },
+  { seconds: 86_400, label: '24 hours' },
+] as const;
+
+export interface StartAutopilot {
+  stationKey: string;
+  seconds: number;
+}
+
 export const OPEN_NEW_CHAT_EVENT = 'station:open-new-chat';
 
 /**
@@ -19,6 +31,7 @@ export interface NewChatStartSelection {
   model?: NewChatModelChoice;
   /** The Permissions chip's pick, queued on the chat that starts. */
   approvalMode?: ApprovalMode;
+  autopilot?: StartAutopilot;
 }
 
 /**
@@ -326,7 +339,24 @@ function optionalString(value: unknown): string | undefined | null {
 /** A malformed selection is refused whole, never partly applied. */
 function readSelection(value: unknown): NewChatStartSelection | undefined {
   if (!isRecord(value)) return undefined;
-  const { context, agentSlug, model, approvalMode } = value;
+  const { context, agentSlug, model, approvalMode, autopilot } = value;
+  let startAutopilot: StartAutopilot | undefined;
+  if (autopilot !== undefined) {
+    if (
+      !isRecord(autopilot) ||
+      typeof autopilot.stationKey !== 'string' ||
+      !autopilot.stationKey ||
+      typeof autopilot.seconds !== 'number' ||
+      !START_AUTOPILOT_DURATIONS.some(
+        ({ seconds }) => seconds === autopilot.seconds,
+      )
+    )
+      return undefined;
+    startAutopilot = {
+      stationKey: autopilot.stationKey,
+      seconds: autopilot.seconds,
+    };
+  }
   if (typeof context !== 'string' || !context) return undefined;
   if (approvalMode !== undefined && !isApprovalMode(approvalMode))
     return undefined;
@@ -369,6 +399,7 @@ function readSelection(value: unknown): NewChatStartSelection | undefined {
     ...(slug ? { agentSlug: slug } : {}),
     ...(choice ? { model: choice } : {}),
     ...(approvalMode !== undefined ? { approvalMode } : {}),
+    ...(startAutopilot ? { autopilot: startAutopilot } : {}),
   };
 }
 

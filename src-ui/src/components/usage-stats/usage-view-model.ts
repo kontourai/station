@@ -80,10 +80,26 @@ function isSavedView(value: unknown): value is SavedUsageView {
   );
 }
 
-export function readSavedUsageViews(key: string): SavedUsageView[] {
+function readSavedUsageViews(key: string): SavedUsageView[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
     return Array.isArray(value) ? value.filter(isSavedView) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function readPersonalUsageViews(key: string): SavedUsageView[] {
+  try {
+    if (localStorage.getItem(key) !== null) return readSavedUsageViews(key);
+    const legacyPrefix = `${key}|grant=`;
+    const views = new Map<string, SavedUsageView>();
+    for (const legacyKey of Object.keys(localStorage)) {
+      if (!legacyKey.startsWith(legacyPrefix)) continue;
+      for (const view of readSavedUsageViews(legacyKey))
+        if (!views.has(view.id)) views.set(view.id, view);
+    }
+    return [...views.values()];
   } catch {
     return [];
   }

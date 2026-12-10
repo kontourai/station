@@ -29,9 +29,12 @@ vi.mock('../contexts/ActiveChatsContext', () => ({
   useActiveChatActions: () => fixture,
 }));
 
-test.each(['/usage', '/stats'])(
-  '%s opens the current ACP chat’s Usage tab without a transcript entry',
-  async (command) => {
+test.each([
+  ['/usage', true, '/usage/new%2Fchat'],
+  ['/stats', '/stats', '/'],
+] as const)(
+  '%s in an ACP chat returns %s and leaves the browser at %s',
+  async (command, handled, pathname) => {
     fixture.updateChat.mockClear();
     window.history.replaceState({}, '', '/');
     const client = new QueryClient();
@@ -44,10 +47,10 @@ test.each(['/usage', '/stats'])(
       result.current('chat', command, {
         autocomplete: { openModel: vi.fn(), closeCommand: vi.fn(), closeAll },
       }),
-    ).resolves.toBe(true);
+    ).resolves.toBe(handled);
     expect(fixture.updateChat).toHaveBeenCalledWith('chat', { input: '' });
     expect(closeAll).toHaveBeenCalledOnce();
-    expect(window.location.pathname).toBe('/usage/new%2Fchat');
+    expect(window.location.pathname).toBe(pathname);
     expect(fixture.addEphemeralMessage).not.toHaveBeenCalled();
   },
 );

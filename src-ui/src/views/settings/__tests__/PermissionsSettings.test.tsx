@@ -83,7 +83,7 @@ const projects: ProjectMetadata[] = [
   },
 ];
 
-async function setup({ withComposer = false } = {}) {
+async function setup({ withComposer = false, readOnly = false } = {}) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <NavigationProvider>
@@ -93,9 +93,14 @@ async function setup({ withComposer = false } = {}) {
             savedConfig={{ defaultApprovalMode: 'ask' }}
             onChange={fixture.change}
             projects={projects}
+            readOnly={readOnly}
           />
           {withComposer && (
-            <ApprovalModeChip engineConnectionId="codex" onChange={vi.fn()} />
+            <ApprovalModeChip
+              engineConnectionId="codex"
+              stationDefault="ask"
+              onChange={vi.fn()}
+            />
           )}
         </Suspense>
       </NavigationProvider>
@@ -108,11 +113,17 @@ beforeEach(() => {
   fixture.preview = true;
   fixture.projectError = false;
   vi.clearAllMocks();
+  window.history.replaceState({}, '', '/');
 });
 
 test('the composer and Permissions page show the same four mode descriptions', async () => {
   await setup({ withComposer: true });
-  fireEvent.click(screen.getByRole('button', { name: /^Approval mode:/ }));
+  const chip = screen.getByRole('button', {
+    name: /^Approval mode:.*Ask first/,
+  });
+  expect(chip.textContent).toContain('Approval Ask');
+  expect(chip.title).toContain('Ask first');
+  fireEvent.click(chip);
   const options = await screen.findByRole('radiogroup', {
     name: 'Approval mode',
   });
@@ -137,13 +148,23 @@ test('the composer and Permissions page show the same four mode descriptions', a
 });
 
 test('Preview only changes the example and resolves a Project exception ahead of the saved Station default', async () => {
-  await setup();
+  await setup({ readOnly: true });
   const summary = within(
     screen.getByRole('region', { name: 'How it is set up now' }),
   );
   const change = within(
     screen.getByRole('region', { name: 'Change settings' }),
   );
+  expect(
+    change
+      .getByRole('combobox', { name: 'Default approval mode' })
+      .matches(':disabled'),
+  ).toBe(true);
+  expect(
+    summary
+      .getByRole('combobox', { name: 'Preview engine' })
+      .matches(':disabled'),
+  ).toBe(false);
   expect(
     summary.queryByRole('combobox', { name: 'Default approval mode' }),
   ).toBeNull();
@@ -168,6 +189,26 @@ test('Preview only changes the example and resolves a Project exception ahead of
     change.getByRole('combobox', { name: 'Default approval mode' }),
   ).toHaveProperty('value', 'never');
   expect(fixture.change).not.toHaveBeenCalled();
+});
+
+test('the summary jumps to its fact and the composer opens Settings in app', async () => {
+  await setup({ withComposer: true });
+  const summary = within(
+    screen.getByRole('region', { name: 'How it is set up now' }),
+  );
+  fireEvent.click(summary.getByRole('button', { name: 'Managed limit' }));
+  expect(document.activeElement?.id).toBe('permissions-managed-limit');
+  expect(window.location.pathname).toBe('/');
+  fireEvent.click(screen.getByRole('button', { name: /^Approval mode:/ }));
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: 'Permissions and safety settings',
+    }),
+  );
+  expect(window.location.pathname + window.location.search).toBe(
+    '/settings?view=permissions',
+  );
+  expect(screen.queryByRole('dialog', { name: 'Approval mode' })).toBeNull();
 });
 
 test('a failed Project read leaves the Preview unresolved and retryable', async () => {

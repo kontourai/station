@@ -519,7 +519,7 @@ export function HeaderActions({
         aria-haspopup="menu"
         aria-expanded={connectionMenuOpen}
         {...connectionGesture}
-        aria-describedby={connectionNameAnchor ? connectionHintId : undefined}
+        aria-describedby={`${connectionNameAnchor ? `${connectionHintId} ` : ''}${connectionHintId}-allowance`}
         // The dot carries the state by shape and the state word by text; the
         // title is the pointer convenience of the same name, which is also
         // what a phone's dot-and-chevron chip says to a screen reader.
@@ -537,6 +537,7 @@ export function HeaderActions({
           </span>
         )}
         <span className="app-toolbar__conn-label">{connChipLabel}</span>
+        <HeaderUsageStatus warningId={`${connectionHintId}-allowance`} />
         {compactConn || isIdle ? null : (
           <>
             {' '}
@@ -604,7 +605,6 @@ export function HeaderActions({
         />
       )}
 
-      <HeaderUsageStatus />
       <div style={{ position: 'relative' }}>
         <button
           type="button"

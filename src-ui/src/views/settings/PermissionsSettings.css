@@ -19,6 +19,17 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
 }
 
+.permissions-settings__facts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  overflow-wrap: normal;
+}
+
+.permissions-settings__fact-action {
+  padding-inline: 0;
+  white-space: normal;
+  text-align: start;
+}
+
 .permissions-settings__sources {
   list-style: none;
 }

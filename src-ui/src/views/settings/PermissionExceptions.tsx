@@ -23,11 +23,13 @@ export function PermissionExceptions({
   projects,
   agents,
   connectedEngines,
+  readOnly = false,
 }: {
   exceptions: readonly PermissionException[];
   projects: readonly ProjectMetadata[];
   agents: readonly AgentData[];
   connectedEngines: ReadonlySet<string>;
+  readOnly?: boolean;
 }) {
   const [target, setTarget] = useState('');
   return (
@@ -60,46 +62,51 @@ export function PermissionExceptions({
       ) : (
         <p>Default modes apply.</p>
       )}
-      <div className="permissions-settings__choices">
-        <Select
-          aria-label="Add exception"
-          value={target}
-          onChange={(event) => setTarget(event.target.value)}
-        >
-          <option value="">Add exception…</option>
-          <optgroup label="Engines">
-            {INTERACTIVE_APPROVAL_ENGINES.filter(
-              (id) =>
-                id === 'codex' || id === 'claude' || connectedEngines.has(id),
-            ).map((id) => (
-              <option
-                key={id}
-                value={`/settings?view=account-preferences&highlight=personal-${id}-approval`}
-              >
-                {engineDisplayLabel(id) ?? id}
-              </option>
-            ))}
-          </optgroup>
-          <optgroup label="Projects">
-            {projects.map(({ slug, name }) => (
-              <option
-                key={slug}
-                value={`/projects/${encodeURIComponent(slug)}/settings?section=new-chat`}
-              >
-                {name}
-              </option>
-            ))}
-          </optgroup>
-          <optgroup label="Agents">
-            {agents.map(({ slug, name }) => (
-              <option key={slug} value={`/agents/${encodeURIComponent(slug)}`}>
-                {name}
-              </option>
-            ))}
-          </optgroup>
-        </Select>
-        {target && <InlineLink to={target}>Open settings</InlineLink>}
-      </div>
+      {!readOnly && (
+        <div className="permissions-settings__choices">
+          <Select
+            aria-label="Add exception"
+            value={target}
+            onChange={(event) => setTarget(event.target.value)}
+          >
+            <option value="">Add exception…</option>
+            <optgroup label="Engines">
+              {INTERACTIVE_APPROVAL_ENGINES.filter(
+                (id) =>
+                  id === 'codex' || id === 'claude' || connectedEngines.has(id),
+              ).map((id) => (
+                <option
+                  key={id}
+                  value={`/settings?view=account-preferences&highlight=personal-${id}-approval`}
+                >
+                  {engineDisplayLabel(id) ?? id}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Projects">
+              {projects.map(({ slug, name }) => (
+                <option
+                  key={slug}
+                  value={`/projects/${encodeURIComponent(slug)}/settings?section=new-chat`}
+                >
+                  {name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Agents">
+              {agents.map(({ slug, name }) => (
+                <option
+                  key={slug}
+                  value={`/agents/${encodeURIComponent(slug)}`}
+                >
+                  {name}
+                </option>
+              ))}
+            </optgroup>
+          </Select>
+          {target && <InlineLink to={target}>Open settings</InlineLink>}
+        </div>
+      )}
     </PageSection>
   );
 }

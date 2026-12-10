@@ -15,8 +15,7 @@ why a command is unavailable.
 | MCP prompt | A prompt offered by an MCP server in the Station agent's tool view, typed as `/<server>:<prompt>` | The server reads the prompt (`prompts/get`) with the typed arguments; its text is sent as the turn |
 | Engine command | Commands advertised by an engine connected through ACP | Raw command text sent to that engine |
 
-Station handles `/usage` and the hidden `/stats` alias before checking any
-other command source. ACP connections send the remaining slash commands to
+Station handles `/usage` before checking any other command source. ACP connections send the remaining slash commands to
 the engine directly. Other connections check authored commands, then offered
 command skills, then MCP prompts, then built-in handlers. Claude and Codex
 receive unrecognized commands, and other providers show an unknown-command notice. A command appearing
@@ -86,8 +85,9 @@ editor.
 ## Usage
 
 Type `/usage` in a chat to open its Usage tab. The tab shows context size,
-account limits where permitted, and the usage this chat reported. Existing
-`/stats` commands and links open the same tab. Reported costs and estimates
+account limits where permitted, and the usage this chat reported. Older links
+to Station’s `/stats` page redirect to `/usage`. The composer still sends an
+engine’s own `/stats` command to that engine. Reported costs and estimates
 have separate labels. Turn off **Show estimated costs** in Settings to see
 only reported costs.
 

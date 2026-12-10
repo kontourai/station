@@ -4,6 +4,7 @@ import type { ReactNode, RefObject } from 'react';
 import { useContext, useState } from 'react';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
+import { navigationStore } from '../../contexts/navigation-store';
 import { interactiveApprovalEngine } from '../../lib/account-preference-values';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import {
@@ -56,6 +57,7 @@ interface ComposerModeSheetProps {
   chatOverride?: boolean;
   isNewSession?: boolean;
   autopilot?: ReactNode;
+  draftAutopilot?: { seconds?: number; onPick: (seconds?: number) => void };
   /**
    * `dialog` when the trigger sits in a dialog (the dock's New chat), so the
    * picker opens above it, as that dialog's other menus do.
@@ -102,12 +104,21 @@ function ComposerModeSheetContent({
   chatOverride,
   isNewSession,
   autopilot,
+  draftAutopilot,
   layer = 'popover',
 }: ComposerModeSheetProps) {
   // #4390: the engine's product name, never its raw id.
   const engineProduct = engineConnectionId
     ? engineDisplayLabel(engineConnectionId)
     : null;
+  const engineCaveat = APPROVAL_MODE_OPTIONS.find(
+    ({ value }) => value === effectiveMode,
+  );
+  const activeCaveat =
+    engineConnectionId &&
+    engineCaveat &&
+    approvalModeDescription(effectiveMode, engineConnectionId) !==
+      engineCaveat.description;
   const account = useAccountPreferences();
   const queryClient = useContext(QueryClientContext);
   const target = useOptionalConversationConnection();
@@ -302,11 +313,17 @@ function ComposerModeSheetContent({
             (isNewSession &&
               queryClient &&
               (!target?.station || target.station.routeKind === 'host') && (
-                <DraftAutopilotSection />
+                <DraftAutopilotSection
+                  selection={draftAutopilot}
+                  blocked={aboveCeiling('never')}
+                />
               ))}
           {engineConnectionId && (
-            <details className="composer-mode-sheet__notes">
-              <summary>{engineProduct} permissions</summary>
+            <details
+              className="composer-mode-sheet__notes"
+              open={Boolean(activeCaveat)}
+            >
+              <summary>{engineProduct} permissions and safety limits</summary>
               {APPROVAL_MODE_OPTIONS.map(({ value, label, description }) => {
                 const detail = approvalModeDescription(
                   value,
@@ -322,9 +339,16 @@ function ComposerModeSheetContent({
           )}
           {(!target?.station || target.station.routeKind === 'host') && (
             <div className="composer-mode-sheet__notes">
-              <a href="/settings?view=permissions">
+              <Button
+                variant="ghost"
+                tone="link"
+                onClick={() => {
+                  navigationStore.navigate('/settings?view=permissions');
+                  onClose();
+                }}
+              >
                 Permissions and safety settings
-              </a>
+              </Button>
             </div>
           )}
         </>

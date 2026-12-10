@@ -1,4 +1,5 @@
 import type { AgentData } from '../../contexts/AgentsContext';
+import type { StartAutopilot } from '../../lib/newChatIntent';
 import type { SkillExperienceDraft } from '../../lib/skill-experience-draft';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import type { EffectiveModelSource } from '../../utils/execution';
@@ -28,6 +29,7 @@ export type StartChatArguments = [
   ambientContext?: string,
   /** The Permissions chip's pick, queued on the chat that opens. */
   approvalMode?: ApprovalMode,
+  autopilot?: StartAutopilot,
 ];
 
 export function readStartChatSelection([
@@ -50,6 +52,7 @@ export function readStartChatSelection([
   initialFiles,
   ambientContext,
   approvalMode,
+  autopilot,
 ]: StartChatArguments) {
   return {
     agent,
@@ -71,10 +74,18 @@ export function readStartChatSelection([
     initialFiles,
     ambientContext,
     approvalMode,
+    autopilot,
   };
 }
 
 export type StartChatSelection = ReturnType<typeof readStartChatSelection>;
+
+export function startChatPermissions({
+  approvalMode,
+  autopilot,
+}: StartChatSelection) {
+  return { queuedApprovalMode: approvalMode, startAutopilot: autopilot };
+}
 
 export type SeveralModelStart = {
   selection: StartChatSelection;

@@ -11,6 +11,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
   PAIRING_SCOPE_APPROVAL_FULL_ACCESS,
   PAIRING_SCOPE_PRESETS,
@@ -160,20 +161,21 @@ async function fixture() {
   });
   app.route('/config', createConfigRoutes(configLoader, logger));
 
-  const setDefault = async (
-    credential: string,
-    defaultApprovalMode: string,
-  ) => {
+  const save = async (credential: string, config: Partial<AppConfig>) => {
     const res = await app.request('/config/app', {
       method: 'PUT',
       headers: {
         Authorization: `Bearer ${credential}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ defaultApprovalMode }),
+      body: JSON.stringify(config),
     });
     return { status: res.status, body: (await res.json()) as any };
   };
+  const setDefault = (
+    credential: string,
+    defaultApprovalMode: NonNullable<AppConfig['defaultApprovalMode']>,
+  ) => save(credential, { defaultApprovalMode });
   const setDefaultInternally = async (
     agent: boolean,
     defaultApprovalMode: string,
@@ -192,26 +194,29 @@ async function fixture() {
     operator,
     pairPhone,
     grant,
+    save,
     setDefault,
     setDefaultInternally,
     stored,
+    storedConfig: () => configLoader.loadAppConfig(),
     lowerConcurrently,
   };
 }
 
-test('a device without the grant cannot raise the Station default to full access', async () => {
+test('a Member cannot raise the Station default to full access without the grant', async () => {
   const f = await fixture();
   const phone = f.pairPhone();
   const refused = await f.setDefault(phone.credential, 'never');
   expect(refused.status).toBe(403);
   expect(refused.body.code).toBe('approval-full-access-not-granted');
   expect(await f.stored()).toBeUndefined();
-  // Anything stricter is open.
-  expect((await f.setDefault(phone.credential, 'auto')).status).toBe(200);
-  expect(await f.stored()).toBe('auto');
+  const stricter = await f.setDefault(phone.credential, 'auto');
+  expect(stricter.status).toBe(403);
+  expect(stricter.body.error).toContain('Only this Station’s owner');
+  expect(await f.stored()).toBeUndefined();
 });
 
-test('the operator, or a granted device, may; resending a standing never needs no grant', async () => {
+test('the owner may update Station safety; a session grant does not let a Member change it', async () => {
   const f = await fixture();
   expect((await f.setDefault(f.operator.credential, 'never')).status).toBe(200);
   expect(await f.stored()).toBe('never');
@@ -221,8 +226,32 @@ test('the operator, or a granted device, may; resending a standing never needs n
 
   expect((await f.setDefault(f.operator.credential, 'ask')).status).toBe(200);
   f.grant(phone.device.id);
-  expect((await f.setDefault(phone.credential, 'never')).status).toBe(200);
-  expect(await f.stored()).toBe('never');
+  const refused = await f.setDefault(phone.credential, 'never');
+  expect(refused.status).toBe(403);
+  expect(refused.body.error).toContain('Only this Station’s owner');
+  expect(await f.stored()).toBe('ask');
+});
+
+test('the owner can change the approval guardian and a Member cannot overwrite it', async () => {
+  const f = await fixture();
+  const member = f.pairPhone();
+  expect(
+    (
+      await f.save(f.operator.credential, {
+        approvalGuardian: { enabled: true },
+      })
+    ).status,
+  ).toBe(200);
+  const refused = await f.save(member.credential, {
+    approvalGuardian: { enabled: false },
+  });
+  expect(refused.status).toBe(403);
+  expect(refused.body).toMatchObject({
+    error:
+      'Only this Station’s owner can change its permissions and safety settings.',
+    persisted: false,
+  });
+  expect((await f.storedConfig()).approvalGuardian?.enabled).toBe(true);
 });
 
 test("an agent's station-control call, marked or not, cannot raise the Station default to full access", async () => {

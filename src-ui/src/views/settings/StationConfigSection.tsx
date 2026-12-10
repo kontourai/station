@@ -182,6 +182,7 @@ export function StationConfigSection({
   onChange,
   icon = '⚙',
   embedded = false,
+  readOnly = false,
   containerScope,
   projectOverride,
   telemetryPublishers,
@@ -210,6 +211,7 @@ export function StationConfigSection({
    * instead of opening a second one under the same section id.
    */
   embedded?: boolean;
+  readOnly?: boolean;
   /** The rule the enclosing scope group's caption states (`registry-row-types.ts`). */
   /**
    * Required, not optional (#2182 review M6): for a Station row, an ABSENT
@@ -261,6 +263,7 @@ export function StationConfigSection({
       ? projectOverride.values[overrideKey]
       : undefined;
     return renderSettingRow({
+      readOnly,
       definition:
         key === 'defaultMaxTurns' && config.runtime === 'strands'
           ? {

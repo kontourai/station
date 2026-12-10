@@ -1,8 +1,3 @@
-.app-toolbar__icon-btn.header-usage__trigger {
-  flex: none;
-  width: auto;
-}
-
 .header-usage__body {
   padding: var(--k-space-3);
   max-height: 60dvh;

@@ -4,16 +4,22 @@ import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceCont
 import { LazyBoundary } from '../LazyBoundary';
 
 const loadUsageStatus = () =>
-  import('./UsageStatusCapsule').then(({ UsageStatusCapsule }) => ({
-    default: UsageStatusCapsule,
+  import('./UsageStatusCapsule').then(({ HeaderAllowanceStatus }) => ({
+    default: HeaderAllowanceStatus,
   }));
 
-export function HeaderUsageStatus() {
+export function HeaderUsageStatus(props: {
+  warningId?: string;
+  onNavigate?: () => void;
+}) {
   const { observation } = useAuthorityPersistence();
-  return observation ? <ObservedUsageStatus /> : null;
+  return observation ? <ObservedUsageStatus {...props} /> : null;
 }
 
-function ObservedUsageStatus() {
+function ObservedUsageStatus(props: {
+  warningId?: string;
+  onNavigate?: () => void;
+}) {
   const previews = useFeaturePreviewsQuery();
   const scope = useHostRequestAuthorityScope();
   const enabled = previews.data?.some(
@@ -24,7 +30,7 @@ function ObservedUsageStatus() {
     <LazyBoundary
       key={scope.authorityKey}
       load={loadUsageStatus}
-      componentProps={{ scope }}
+      componentProps={{ scope, ...props }}
       pending={null}
     />
   );

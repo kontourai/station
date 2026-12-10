@@ -8,6 +8,18 @@
   gap: var(--k-space-3);
 }
 
+.settings-overview__station-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--k-space-3);
+  margin: var(--k-space-2) 0 0;
+}
+
+.settings-overview__station-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
 fieldset.settings__scope-group,
 .settings-overview__station-fields {
   margin-inline: 0;

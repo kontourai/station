@@ -934,11 +934,15 @@ Enable the **Usage views** Feature Preview in Settings to switch between
 daily, model, provider and project views for this Station. The separate
 **Usage by agent** preview adds the Agent grouping. Use **New view** to save
 your period, measure, grouping, provider split, project filter and chart or
-table choice as a tab on this device.
+table choice as a tab on this device. Each person has separate tabs for each
+Station, and re-pairing preserves them.
 
 Use **Show estimated costs** in Settings → Chat or Monitoring → Usage to hide
-estimated amounts on this device. Estimated amounts are marked **est.**
-Reported amounts keep their original currency or unit.
+estimated amounts on this device. Engine account activity, Profile insights,
+and Project Usage share this setting. Estimated amounts are marked **est.**
+Reported amounts keep their original currency or unit. When the header
+allowance preview is on, open the Station capsule to see the same provider
+allowance readings as Usage account meters.
 
 Developer → System → Performance polls host CPU and memory diagnostics every
 five seconds while mounted. The CPU probe keeps its shared cache and sampling
