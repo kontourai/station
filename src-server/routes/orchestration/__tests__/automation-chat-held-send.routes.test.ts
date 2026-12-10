@@ -44,7 +44,7 @@ const agent = (
   principal: {
     id: principal.id,
     source: 'session-owner',
-    elevationEligible: false,
+    elevationEligible: true,
   },
 });
 

@@ -134,11 +134,12 @@ describe('createAnswerShareRoutes', () => {
       error: AUTOMATION_CHAT_HELD_MESSAGE,
     });
     expect(mint).not.toHaveBeenCalled();
-    for (const sessionId of ['ordinary']) {
-      const response = await post(app, { sessionId, turnId: 'turn-1' });
-      expect(response.status).toBe(201);
-    }
-    expect(mint).toHaveBeenCalledTimes(2);
+    const ordinary = await post(app, {
+      sessionId: 'ordinary',
+      turnId: 'turn-1',
+    });
+    expect(ordinary.status).toBe(201);
+    expect(mint).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a hosted mint the hosted view could never open (#2561)', async () => {
