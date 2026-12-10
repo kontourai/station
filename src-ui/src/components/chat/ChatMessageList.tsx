@@ -55,7 +55,7 @@ import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import {
   REVEAL_APPROVAL_EVENT,
-  type RevealApprovalDetail,
+  type RevealApprovalEventDetail,
 } from '../status/approvalReveal';
 import { ApprovalSheetProvider } from './ApprovalSheetProvider';
 import { incomingMessageLabel } from './agent-message/IncomingAgentHeader';
@@ -1232,41 +1232,107 @@ function ChatMessageListComponent({
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [syncMessageRevealHash]);
-  // The status pill (or the approval queue) asks for a pending approval's
-  // card. A long transcript virtualizes its rows, so the card's row may not
-  // be mounted: find the row that carries the request and let the
-  // virtualizer bring it in; the requester then focuses the card.
   const [approvalRevealRowId, setApprovalRevealRowId] = useState<string>();
+  const approvalRevealPending = useRef<RevealApprovalEventDetail>();
+  const approvalFocusTarget = useRef<HTMLElement | null>(null);
+  const syncApprovalPosition = useCallback((element: HTMLElement) => {
+    const away =
+      element.scrollHeight - element.scrollTop - element.clientHeight > 1;
+    isUserScrolledUpRef.current = away;
+    setIsUserScrolledUp(away);
+    visibleAnchorRef.current = away ? captureChatScrollAnchor(element) : null;
+  }, []);
+  const noteVirtualizedScroll = useCallback(
+    (element: HTMLElement) => {
+      noteProgrammaticScroll(element);
+      if (approvalRevealPending.current) syncApprovalPosition(element);
+    },
+    [noteProgrammaticScroll, syncApprovalPosition],
+  );
+  const positionApprovalTarget = useCallback(
+    (element: HTMLDivElement, target: HTMLElement) => {
+      const viewportTop =
+        element.getBoundingClientRect().top + element.clientTop;
+      const viewportBottom = viewportTop + element.clientHeight;
+      const bounds = target.getBoundingClientRect();
+      const delta =
+        bounds.top < viewportTop
+          ? bounds.top - viewportTop
+          : Math.max(0, bounds.bottom - viewportBottom);
+      if (!delta) return false;
+      const before = element.scrollTop;
+      writeProgrammaticScroll(element, before + delta);
+      if (Math.abs(element.scrollTop - before) <= 0.5) return false;
+      releaseReaderHold();
+      setReaderRestoreRequest(null);
+      syncApprovalPosition(element);
+      setScrollAnchorVersion((version) => version + 1);
+      return true;
+    },
+    [releaseReaderHold, syncApprovalPosition, writeProgrammaticScroll],
+  );
   useEffect(() => {
     const onReveal = (event: Event) => {
-      const detail = (event as CustomEvent<RevealApprovalDetail>).detail;
-      if (!detail?.requestId) return;
-      const row = transcriptRowsRef.current.find(
-        (candidate) =>
-          candidate.kind !== 'subagent' &&
-          (candidate.message.contentParts ?? []).some(
-            (part) =>
-              part.approvalId === detail.requestId &&
-              (detail.threadId === undefined ||
-                part.approvalThreadId === detail.threadId),
-          ),
-      );
-      if (!row) return;
+      const detail = (event as CustomEvent<RevealApprovalEventDetail>).detail;
+      const element = messagesContainerRef.current;
+      if (!detail?.requestId || !element?.clientHeight) return;
+      const rows = transcriptRowsRef.current;
+      const row = detail.mountedCard
+        ? undefined
+        : rows.find(
+            (candidate) =>
+              candidate.kind !== 'subagent' &&
+              (candidate.message.contentParts ?? []).some(
+                (part) =>
+                  part.approvalId === detail.requestId &&
+                  (detail.threadId === undefined ||
+                    part.approvalThreadId === detail.threadId),
+              ),
+          );
+      if (detail.mountedCard ? !element.contains(detail.mountedCard) : !row)
+        return;
+
       cancelReopen(false);
       scrollAnimationRef.current?.cancel();
-      isUserScrolledUpRef.current = true;
-      setIsUserScrolledUp(true);
-      setApprovalRevealRowId(row.id);
+      detail.positionTarget = (target) => {
+        if (!element.contains(target)) return;
+        approvalFocusTarget.current = target;
+        const moved = positionApprovalTarget(element, target);
+        if (approvalRevealPending.current === detail) {
+          approvalRevealPending.current = undefined;
+          setApprovalRevealRowId(undefined);
+          if (!moved) setScrollAnchorVersion((version) => version + 1);
+        }
+      };
+      if (row && rows.length > VIRTUALIZE_AFTER_MESSAGE_COUNT) {
+        releaseReaderHold();
+        setReaderRestoreRequest(null);
+        approvalRevealPending.current = detail;
+        setApprovalRevealRowId(row.id);
+      }
     };
     window.addEventListener(REVEAL_APPROVAL_EVENT, onReveal);
     return () => window.removeEventListener(REVEAL_APPROVAL_EVENT, onReveal);
-  }, [cancelReopen]);
+  }, [
+    cancelReopen,
+    messagesContainerRef,
+    positionApprovalTarget,
+    releaseReaderHold,
+  ]);
   useEffect(() => {
     if (!approvalRevealRowId) return;
-    // One reveal per request: clear it so the next tap can ask again.
-    const timer = setTimeout(() => setApprovalRevealRowId(undefined), 500);
+    const timer = setTimeout(() => {
+      approvalRevealPending.current = undefined;
+      setApprovalRevealRowId(undefined);
+    }, 500);
     return () => clearTimeout(timer);
   }, [approvalRevealRowId]);
+  useLayoutEffect(() => {
+    void activeSession.id;
+    approvalRevealPending.current = undefined;
+    approvalFocusTarget.current = null;
+    setApprovalRevealRowId(undefined);
+  }, [activeSession.id]);
   const requestedMessageRowId = (() => {
     if (capturedMessageHash === transcriptRevealHash) return undefined;
     const encoded = transcriptRevealHash.match(/^#station-message=(.+)$/)?.[1];
@@ -1497,7 +1563,13 @@ function ChatMessageListComponent({
     if (pinFrameRef.current !== undefined)
       cancelAnimationFrame(pinFrameRef.current);
     const el = messagesContainerRef.current;
-    if (!el || isUserScrolledUpRef.current || readerHoldRef.current) return;
+    if (
+      !el ||
+      isUserScrolledUpRef.current ||
+      readerHoldRef.current ||
+      approvalRevealPending.current
+    )
+      return;
     writeProgrammaticScroll(el, el.scrollHeight);
     markTranscriptPhase('pin-layout');
     pinFrameRef.current = requestAnimationFrame(() => {
@@ -1505,7 +1577,8 @@ function ChatMessageListComponent({
       if (
         messagesContainerRef.current &&
         !isUserScrolledUpRef.current &&
-        !readerHoldRef.current
+        !readerHoldRef.current &&
+        !approvalRevealPending.current
       ) {
         markTranscriptPhase('pin-raf');
         writeProgrammaticScroll(
@@ -1755,9 +1828,19 @@ function ChatMessageListComponent({
           return;
         }
       }
-      if (messageRevealOwnsPosition.current) return;
-      if (scrollAnimationRef.current) return;
+      if (messageRevealOwnsPosition.current || scrollAnimationRef.current)
+        return;
       if (!returning && !resized) return;
+      // Showing the down arrow can move the activity row into the composer,
+      // shortening the viewport after the reveal already focused its button.
+      const approvalTarget = approvalFocusTarget.current;
+      if (
+        approvalTarget &&
+        document.activeElement === approvalTarget &&
+        positionApprovalTarget(el, approvalTarget)
+      )
+        return;
+      if (approvalRevealPending.current) return;
       if (isUserScrolledUpRef.current || readerHoldRef.current) {
         const anchor = returning
           ? (reopenedAnchorRef.current ?? visibleAnchorRef.current)
@@ -1807,6 +1890,7 @@ function ChatMessageListComponent({
   }, [
     currentReaderBookmark,
     noteProgrammaticScroll,
+    positionApprovalTarget,
     readerPositionIsCurrent,
     readerPositionKey,
     writeProgrammaticScroll,
@@ -1830,7 +1914,7 @@ function ChatMessageListComponent({
       // Hidden: no anchor to take (see the size observer above).
       if (el.clientHeight === 0) return;
       // A running glide aims at the live end on every frame already.
-      if (scrollAnimationRef.current) return;
+      if (scrollAnimationRef.current || approvalRevealPending.current) return;
       const held = readerHoldRef.current ? activatedRowRef.current : null;
       const toggle = held ? openHeldToggle(el, held) : null;
       if (held && toggle && toggle !== held.toggle)
@@ -1908,6 +1992,7 @@ function ChatMessageListComponent({
         if (
           !isUserScrolledUpRef.current &&
           !scrollAnimationRef.current &&
+          !approvalRevealPending.current &&
           el.scrollTop >= (lastKnownScrollTopRef.current ?? 0) - 1
         )
           writeProgrammaticScroll(el, el.scrollHeight);
@@ -2272,6 +2357,7 @@ function ChatMessageListComponent({
       preventDefault?: () => void;
     }) => {
       const input = readerInputRef.current;
+      approvalFocusTarget.current = null;
       cancelReopen(true, { keepBookmark: true });
       const element = messagesContainerRef.current;
       tailIntentRef.current = false;
@@ -3069,7 +3155,10 @@ function ChatMessageListComponent({
     readingAwayFromLatest && canShowDownControls ? (
       <ScrollToBottomButton
         onClick={handleScrollToBottom}
-        labelled={chatWorkspace}
+        labelled={chatWorkspace && touchTurnControls}
+        quiet={
+          chatWorkspace && !touchTurnControls && Boolean(scrollControlsTarget)
+        }
       />
     ) : null;
   const scrollControls = scrollToBottomControl;
@@ -3234,11 +3323,12 @@ function ChatMessageListComponent({
                         <TranscriptVirtualizer
                           rows={transcriptRows}
                           scrollElement={messagesContainerRef}
-                          onProgrammaticScroll={noteProgrammaticScroll}
+                          onProgrammaticScroll={noteVirtualizedScroll}
                           renderRow={renderTranscriptRow}
                           followTail={
                             !isUserScrolledUp &&
                             !readerHeld &&
+                            !approvalRevealRowId &&
                             !requestedMessageRowId
                           }
                           followTick={`${tailContentLength}:${tailPartsLength}`}
@@ -3246,13 +3336,17 @@ function ChatMessageListComponent({
                           preserveAnchor={
                             !scrollingToBottom && !requestedMessageAvailable
                           }
+                          approvalRevealRowId={
+                            requestedMessageRowId
+                              ? undefined
+                              : approvalRevealRowId
+                          }
                           revealRowId={
                             requestedMessageRowId
                               ? readerLayoutVisible
                                 ? requestedMessageRowId
                                 : undefined
-                              : (approvalRevealRowId ??
-                                turnRevealRowId ??
+                              : (turnRevealRowId ??
                                 currentReaderRestoreRequest?.anchor?.key)
                           }
                           restoreAnchor={

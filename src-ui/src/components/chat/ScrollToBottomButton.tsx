@@ -4,6 +4,7 @@ import { prefersInstantScroll } from './animateScrollToBottom';
 interface ScrollToBottomButtonProps {
   onClick: () => void;
   labelled?: boolean;
+  quiet?: boolean;
 }
 
 const FADE_IN_MS = 150;
@@ -11,6 +12,7 @@ const FADE_IN_MS = 150;
 export function ScrollToBottomButton({
   onClick,
   labelled = false,
+  quiet = false,
 }: ScrollToBottomButtonProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -28,6 +30,7 @@ export function ScrollToBottomButton({
       type="button"
       className="chat-scroll-to-bottom"
       data-labelled={labelled || undefined}
+      data-quiet={quiet || undefined}
       onClick={onClick}
       title="Scroll to bottom"
       aria-label={labelled ? 'Latest' : 'Scroll to bottom'}
