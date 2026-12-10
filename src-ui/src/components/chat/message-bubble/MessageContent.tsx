@@ -38,6 +38,7 @@ import {
   splitToolCallRuns,
 } from '../tool-call-runs';
 import {
+  type TranscriptChild,
   useTranscriptChildBlocks,
   useTranscriptChildrenForCalls,
 } from '../transcript-child-work';
@@ -465,6 +466,34 @@ export function TranscriptParts({
   }
 
   return null;
+}
+
+const noChildToolCalls = new Set<string>();
+
+export function StandaloneTranscriptChild({
+  child,
+  rowId,
+  chatFontSize,
+}: {
+  child: TranscriptChild;
+  rowId: string;
+  chatFontSize: number;
+}) {
+  return (
+    <TranscriptParts
+      transcript={{
+        blocks: [{ type: 'subagent', key: rowId, child }],
+        browserScope: null,
+        cardCallIds: noChildToolCalls,
+        shouldFold: false,
+      }}
+      contentParts={[]}
+      messageKey={rowId}
+      chatFontSize={chatFontSize}
+      showReasoning={false}
+      hasAnswerText={false}
+    />
+  );
 }
 
 function MessageContentComponent({

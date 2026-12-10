@@ -90,6 +90,7 @@ import {
 import { formatFormSubmission } from './formSubmission';
 import { IndexedTranscriptTurnRail } from './IndexedTranscriptTurnRail';
 import { MessageBubble, type MessageBubbleSession } from './MessageBubble';
+import { StandaloneTranscriptChild } from './message-bubble/MessageContent';
 import { PendingApprovalStrip } from './PendingApprovalStrip';
 import { QuoteSelectionToolbar } from './QuoteSelectionToolbar';
 import { ReasoningSection } from './ReasoningSection';
@@ -97,7 +98,6 @@ import { ScrollToBottomButton } from './ScrollToBottomButton';
 import { SessionSummaryCard } from './SessionSummaryCard';
 import { SmoothStreamingMessage } from './SmoothStreamingMessage';
 import { StreamingMessage } from './StreamingMessage';
-import { SubagentTranscriptCard } from './SubagentTranscriptCard';
 import { ModelChangeMarker } from './TranscriptChangeMarker';
 import { transcriptMarkerLabel } from './TranscriptMarker';
 import { renderTranscriptToolCall } from './TranscriptToolCall';
@@ -2896,7 +2896,11 @@ function ChatMessageListComponent({
           data-chat-message-key={row.id}
           data-chat-turn-id={row.child.spawn?.turnId}
         >
-          <SubagentTranscriptCard child={row.child} />
+          <StandaloneTranscriptChild
+            child={row.child}
+            rowId={row.id}
+            chatFontSize={fontSize}
+          />
         </div>
       );
     const messageId = (row.message as ChatMessage & { id?: string }).id;
