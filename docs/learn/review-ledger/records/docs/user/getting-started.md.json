@@ -174,8 +174,6 @@
 
     "src-ui/src/hooks/useRecentAgents.ts",
 
-    "src-ui/src/views/project-settings/AgentsSection.tsx",
-
     "src-server/services/projects/project-service.ts",
 
     "packages/contracts/src/project.ts",
@@ -346,7 +344,9 @@
 
     "src-ui/src/views/settings/AboutYouSettings.tsx",
 
-    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"
+    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx",
+
+    "src-ui/src/views/project-settings/ChatDefaultsSection.tsx"
   ],
 
   "checks": [

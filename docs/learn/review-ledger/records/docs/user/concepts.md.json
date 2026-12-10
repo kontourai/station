@@ -68,7 +68,7 @@
 
     "src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx",
 
-    "src-ui/src/views/project-settings/KnowledgeSection.tsx"
+    "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"
   ],
 
   "checks": [

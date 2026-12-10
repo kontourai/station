@@ -72,8 +72,6 @@
 
     "src-ui/src/views/page-layout.css",
 
-    "src-ui/src/views/project-settings/KnowledgeSection.tsx",
-
     "src-ui/src/views/settings/KnowledgeStoreSection.tsx",
 
     "src-server/tools/station-knowledge-tools.ts",
@@ -148,7 +146,9 @@
 
     "src-server/runtime/agents/pre-tool-policy.ts",
 
-    "scripts/memory-task-eval.ts"
+    "scripts/memory-task-eval.ts",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"
   ],
 
   "checks": [

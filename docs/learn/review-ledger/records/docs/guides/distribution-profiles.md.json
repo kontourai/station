@@ -22,13 +22,13 @@
 
     "src-server/services/plugins/distribution-profile-service.ts",
 
-    "src-ui/src/components/registry/ProjectLayoutCatalog.tsx",
-
     "src-ui/src/views/RegistryView.tsx",
 
-    "src-ui/src/views/project-settings/LayoutsSection.tsx",
+    "packages/sdk/src/query-domains/projectLayoutCatalog.ts",
 
-    "packages/sdk/src/query-domains/projectLayoutCatalog.ts"
+    "src-ui/src/components/app-views/AddViewMenu.tsx",
+
+    "src-ui/src/views/project-settings/ViewsSection.tsx"
   ],
 
   "checks": [
