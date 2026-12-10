@@ -1345,6 +1345,12 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // what Start will use. It is the one the dock's draft opens with,
     // asserted below. Home has no second "New chat" start.
     const homeComposer = page.getByRole('form', { name: 'Start work' });
+    await expect(
+      homeComposer.getByRole('button', {
+        name: 'Project: No project',
+        exact: true,
+      }),
+    ).toBeVisible();
     await expect(homeComposer).toHaveClass(/start-composer--compact/);
     const advertised = await runSetupControl(homeComposer, (panel) =>
       panel.getByRole('button', {
@@ -1353,15 +1359,20 @@ test.describe('Task-first Home (#332, mocked)', () => {
       }),
     );
     await expect(advertised).toBeVisible();
+    await closeRunSetup(homeComposer);
     await expect(page.getByText(/^Using /)).toHaveCount(0);
     await expect(
       page
         .locator('.home-view')
         .getByRole('button', { name: 'New chat', exact: true }),
     ).toHaveCount(0);
-    await expect(
-      page.getByRole('button', { name: /Open local project/i }),
-    ).toBeVisible();
+    const newProject = page
+      .getByRole('region', { name: 'Work actions', exact: true })
+      .getByRole('button', {
+        name: 'Project New Project Repository, folder, documents or tools',
+        exact: true,
+      });
+    await expect(newProject).toBeVisible();
     await expect(page.getByText('Default Model')).toHaveCount(0);
 
     // A desktop continuation of project work opens the chat where it lives,
@@ -1417,10 +1428,20 @@ test.describe('Task-first Home (#332, mocked)', () => {
     ).toBeVisible();
     // Dismissing a draft the dock opened on its own folds the dock to its
     // toolbar: there is no chat behind it to return to.
-    await dialog.press('Escape');
+    await closeRunSetup(draft);
+    await expect(
+      page.getByRole('dialog', { name: 'Agent & model', exact: true }),
+    ).toHaveCount(0);
+    const draftInput = draft.getByRole('textbox', {
+      name: 'What would you like done?',
+      exact: true,
+    });
+    await draftInput.focus();
+    await expect(draftInput).toBeFocused();
+    await draftInput.press('Escape');
     await expect(dialog).toHaveCount(0);
-    // With the dock folded, Home's own composer is back and names the same
-    // selection the dock's draft opened with.
+    // #5478 gives Home its own Project selection. Reopening a Project chat
+    // binds the dock to Station without changing the Home draft's No project.
     const homeAgain = page.getByRole('form', { name: 'Start work' });
     await expect(homeAgain).toBeVisible();
     await expect(
@@ -1432,10 +1453,14 @@ test.describe('Task-first Home (#332, mocked)', () => {
       ),
     ).toBeVisible();
     await expect(
-      homeAgain.getByRole('button', { name: 'Project: Station', exact: true }),
+      homeAgain.getByRole('button', {
+        name: 'Project: No project',
+        exact: true,
+      }),
     ).toBeVisible();
 
-    await page.getByRole('button', { name: /Open local project/i }).click();
+    await closeRunSetup(homeAgain);
+    await newProject.click();
     await expect(
       page.getByRole('heading', { name: 'New Project' }),
     ).toBeVisible();
