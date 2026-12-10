@@ -287,7 +287,7 @@ test('the failure can minimize the dock its header would have collapsed', async 
     />,
   );
   await screen.findByRole('region', { name: 'Chat unavailable' });
-  const dock = screen.getByRole('region', { name: 'Dock', exact: true });
+  const dock = screen.getByRole('region', { name: /^Dock$/ });
   expect(dock.classList.contains('is-collapsed')).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Minimize' }));
   expect(dock.classList.contains('is-collapsed')).toBe(true);
