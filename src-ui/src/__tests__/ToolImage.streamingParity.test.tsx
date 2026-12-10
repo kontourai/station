@@ -12,7 +12,7 @@ import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ChatContentPart } from '../contexts/active-chats-state';
 
 const REF = `sha256-${'b'.repeat(64)}`;
@@ -81,9 +81,11 @@ function renderWithQueryClient(ui: ReactElement) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
-  );
+  return render(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
 }
 
 const baseSession = {
@@ -114,59 +116,51 @@ afterEach(() => {
   resetAttachmentObjectUrls();
 });
 
-describe('a tool-returned image renders on the streaming and the settled row', () => {
-  test.each([
-    [
-      'streaming',
-      { id: 'tool-image-streaming', status: 'sending' as const, messages: [] },
-    ],
-    [
-      'settled',
-      {
-        id: 'tool-image-settled',
-        status: 'idle' as const,
-        messages: [
-          {
-            role: 'assistant' as const,
-            content: '',
-            contentParts: TOOL_PARTS,
-            timestamp: 1,
-          },
-        ],
-      },
-    ],
-  ])(
-    '%s row: fetched by reference and opens the lightbox',
-    async (_label, session) => {
-      const { container } = renderWithQueryClient(
-        <ChatMessageList
-          activeSession={{ ...baseSession, title: 'Screenshot', ...session }}
-          fontSize={14}
-          showReasoning
-          showToolDetails
-        />,
-      );
+test('a tool image stays available as the reply settles and opens from its blob reference', async () => {
+  const session = { ...baseSession, id: 'tool-image', title: 'Screenshot' };
+  const list = (settled: boolean) => (
+    <ChatMessageList
+      activeSession={{
+        ...session,
+        status: settled ? 'idle' : 'sending',
+        messages: settled
+          ? [
+              {
+                role: 'assistant',
+                content: '',
+                contentParts: TOOL_PARTS,
+                timestamp: 1,
+              },
+            ]
+          : [],
+      }}
+      fontSize={14}
+      showReasoning
+      showToolDetails
+    />
+  );
+  const { container, rerender } = renderWithQueryClient(list(false));
+  const imageButton = () =>
+    within(container).getByRole('button', { name: 'Preview image-1.png' });
 
-      const preview = await waitFor(() =>
-        within(container).getByRole('button', { name: 'Preview image-1.png' }),
-      );
-      expect(authenticatedFetch).toHaveBeenCalledWith(
-        `http://station.test/api/attachments/${REF}`,
-        { requestScope: undefined, signal: expect.any(AbortSignal) },
-      );
-      expect(
-        within(preview).getByAltText('image-1.png').getAttribute('src'),
-      ).toBe('blob:tool-screenshot');
+  await waitFor(imageButton);
+  rerender(list(true));
+  const preview = await waitFor(imageButton);
+  expect(authenticatedFetch).toHaveBeenCalledWith(
+    `http://station.test/api/attachments/${REF}`,
+    { requestScope: undefined, signal: expect.any(AbortSignal) },
+  );
+  expect(within(preview).getByAltText('image-1.png').getAttribute('src')).toBe(
+    'blob:tool-screenshot',
+  );
 
-      fireEvent.click(preview);
-      expect(openPreview).toHaveBeenCalledWith(
-        {
-          url: 'blob:tool-screenshot',
-          mediaType: 'image/png',
-          name: 'image-1.png',
-        },
-        expect.any(Array),
-      );
+  fireEvent.click(preview);
+  expect(openPreview).toHaveBeenCalledWith(
+    {
+      url: 'blob:tool-screenshot',
+      mediaType: 'image/png',
+      name: 'image-1.png',
     },
+    expect.any(Array),
   );
 });
