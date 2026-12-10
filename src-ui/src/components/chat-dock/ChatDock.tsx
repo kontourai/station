@@ -3662,7 +3662,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       conversation: ConversationOpenRecovery['conversation'] | string,
       isCurrent?: () => boolean,
       keepReader = false,
-      { recoverOnAttachFailure, ...options }: Pick<
+      {
+        recoverOnAttachFailure,
+        ...options
+      }: Pick<
         OpenConversationOptions,
         'revealDock' | 'signal' | 'beforeFocus'
       > & { recoverOnAttachFailure?: boolean } = {},
