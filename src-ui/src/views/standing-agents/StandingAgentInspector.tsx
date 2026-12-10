@@ -6,7 +6,7 @@ import type {
 } from '@kontourai/station-contracts/standing-agents';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Field } from '@kontourai/ui/react';
+import { Field, Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -386,19 +386,19 @@ function StandingAgentRoutines({
               ) : null}
               {eventSources.data?.length ? (
                 <Field label="Trigger" htmlFor={`${id}-trigger`}>
-                  <select
+                  <Select
                     id={`${id}-trigger`}
                     value={trigger}
                     onChange={(event) => setTrigger(event.target.value)}
                   >
                     <option value="schedule">Schedule</option>
                     <option value="webhook">Signed webhook</option>
-                  </select>
+                  </Select>
                 </Field>
               ) : null}
               {trigger === 'webhook' ? (
                 <Field label="Webhook credential" htmlFor={`${id}-token`}>
-                  <select
+                  <Select
                     id={`${id}-token`}
                     value={tokenId}
                     required
@@ -410,7 +410,7 @@ function StandingAgentRoutines({
                         {name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </Field>
               ) : (
                 <Field label="Cron schedule (UTC)" htmlFor={`${id}-cron`}>
