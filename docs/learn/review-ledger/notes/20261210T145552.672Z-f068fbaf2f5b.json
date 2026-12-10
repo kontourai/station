@@ -1,0 +1,7 @@
+{
+  "revision": "7528e6b2e5ccd03061e38727c1d9af684874141f",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Lowered the affected component-style counts to reflect shared Select adoption and removed modal CSS. The gate continues to reject every new finding.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json"]}
+  ]
+}
