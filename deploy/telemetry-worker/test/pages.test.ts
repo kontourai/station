@@ -47,7 +47,7 @@ async function openPage(
   const html = await (await call(env, path)).text();
   const js = await (await call(env, script)).text();
   const dom = new JSDOM(html, {
-    url: 'https://telemetry.kontourai.io/',
+    url: new URL(path, 'https://telemetry.kontourai.io/').href,
     runScripts: 'outside-only',
   });
   const { window } = dom;
@@ -226,6 +226,33 @@ test('the opted-in explorer groups actual received marginals without inventing c
   ]);
   document.getElementById('explorer-copy')?.click();
   expect(window.location.hash).toContain('reports=');
+  const linked = await openPage(
+    env,
+    `/insights${window.location.hash}`,
+    '/insights/insights.js',
+    OPERATOR_KEY,
+  );
+  const linkedRoot = linked.document.getElementById(
+    'report-explorer',
+  ) as HTMLDetailsElement;
+  linkedRoot.open = true;
+  linkedRoot.dispatchEvent(new linked.window.Event('toggle'));
+  expect(linked.document.getElementById('explorer-from')).toHaveProperty(
+    'value',
+    '2026-11-02',
+  );
+  expect(
+    linked.document.querySelector('#explorer-results table')?.textContent,
+  ).toContain('66.7');
+  expect(linked.window.location.pathname).toBe('/insights');
+  input('explorer-period').value = 'month';
+  input('explorer-from').value = '2026-11-03';
+  document
+    .getElementById('explorer-form')
+    ?.dispatchEvent(new window.Event('submit', { cancelable: true }));
+  expect(cells()).toEqual([
+    ['2026-11', 'platform', 'linux', '1', '1', '100.0'],
+  ]);
   input('explorer-period').value = 'day';
   input('explorer-from').value = '2026-11-03';
   input('explorer-through').value = '2026-11-03';
