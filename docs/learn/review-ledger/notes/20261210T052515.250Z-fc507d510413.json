@@ -1,0 +1,23 @@
+{
+  "revision": "9b6fddd5e2d86cb41e71f581810c2d026d5aeff0",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The dock now hides New Task from this and Save to Project for a chat of a Task an automation rule started, only while the new item preview is on. Cited claims about the dock menu, placement and the chat composer still hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The dock now hides New Task from this and Save to Project for a chat of a Task an automation rule started, only while the new item preview is on. Cited claims about the dock menu, placement and the chat composer still hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The dock now hides New Task from this and Save to Project for a chat of a Task an automation rule started, only while the new item preview is on. Cited claims about the dock menu, placement and the chat composer still hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The dock now hides New Task from this and Save to Project for a chat of a Task an automation rule started, only while the new item preview is on. Cited claims about the dock menu, placement and the chat composer still hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The dock now hides New Task from this and Save to Project for a chat of a Task an automation rule started, only while the new item preview is on. Cited claims about the dock menu, placement and the chat composer still hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"The dock now hides New Task from this and Save to Project for a chat of a Task an automation rule started, only while the new item preview is on. Cited claims about the dock menu, placement and the chat composer still hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The dock now hides New Task from this and Save to Project for a chat of a Task an automation rule started, only while the new item preview is on. Cited claims about the dock menu, placement and the chat composer still hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The dock now hides New Task from this and Save to Project for a chat of a Task an automation rule started, only while the new item preview is on. Cited claims about the dock menu, placement and the chat composer still hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The dock now hides New Task from this and Save to Project for a chat of a Task an automation rule started, only while the new item preview is on. Cited claims about the dock menu, placement and the chat composer still hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}
