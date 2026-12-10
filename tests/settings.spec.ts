@@ -572,26 +572,47 @@ test.describe('Settings', () => {
   test('reset shows a confirm modal that states what it does and does not touch', async ({
     page,
   }) => {
+    const withStoredInstruction = (envelope: {
+      data: Record<string, unknown>;
+      provenance: Record<string, unknown>;
+    }) => ({
+      ...envelope,
+      data: { ...envelope.data, systemPrompt: 'A saved Station instruction' },
+      provenance: {
+        ...envelope.provenance,
+        systemPrompt: { source: 'file', scope: 'defaults' },
+      },
+    });
     await page.route(/\/config\/app$/, async (route) => {
       if (route.request().method() !== 'GET') return route.fallback();
       const response = await route.fetch();
       expect(response.ok()).toBe(true);
-      const envelope = await response.json();
       await route.fulfill({
         response,
-        json: {
-          ...envelope,
-          data: {
-            ...envelope.data,
-            systemPrompt: 'A saved Station instruction',
-          },
-          provenance: {
-            ...envelope.provenance,
-            systemPrompt: { source: 'file', scope: 'defaults' },
-          },
-        },
+        json: withStoredInstruction(await response.json()),
       });
     });
+    await page.route(
+      (url) => url.pathname === '/api/boot',
+      async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const response = await route.fetch();
+        expect(response.ok()).toBe(true);
+        const envelope = await response.json();
+        const config = envelope.sections.config;
+        if (!config?.data?.success) return route.fulfill({ response });
+        await route.fulfill({
+          response,
+          json: {
+            ...envelope,
+            sections: {
+              ...envelope.sections,
+              config: { ...config, data: withStoredInstruction(config.data) },
+            },
+          },
+        });
+      },
+    );
     await page.goto('/settings?view=advanced');
     await page.getByRole('button', { name: 'Reset Station settings' }).click();
     const dialog = page.getByRole('alertdialog', {
