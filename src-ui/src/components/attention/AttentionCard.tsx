@@ -1,10 +1,7 @@
 import {
   approvalRefusalRemedy,
   defaultKeptScope,
-  elevatedLabels,
   keptScopeForApproval,
-  RequestedScopeChecklist,
-  requestedScopeTokens,
 } from '@kontourai/station-connect';
 import type {
   AttentionPeerRequestReference,
@@ -27,11 +24,8 @@ import type {
 } from '@kontourai/station-sdk';
 import {
   acceptFlowException,
-  DevicePairingRequestActionError,
   evaluateFlowGate,
   useAcknowledgeAttentionItemMutation,
-  useConfirmDevicePairingRequestMutation,
-  useDenyDevicePairingRequestMutation,
   useDismissNotificationMutation,
   useNotificationActionMutation,
   useQueryClient,
@@ -85,11 +79,11 @@ import {
 import { NoticeAction } from '../notifications/NoticeAction';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { SkeletonList } from '../state';
+import { AccessRequestReview } from './AccessRequestReview';
 import { ExactRequestInline } from './ExactRequestInline';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
 import './AttentionCard.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
-import { consentReviewUrl } from '../../utils/consentReviewUrl';
 import { useProposedChangeDecision } from '../review/proposedChangeDecision';
 import {
   ACKNOWLEDGE_ATTENTION_ACTION,
@@ -112,12 +106,14 @@ const loadNeedsInputReply = () =>
 export function AttentionCard({
   item,
   focused = false,
+  pendingPairingCount = 1,
   context = [],
   menuItems,
   onMarkDone,
 }: {
   item: AttentionItem;
   focused?: boolean;
+  pendingPairingCount?: number;
   /** Station · Project · Chat · Agent · Engine, from `useInboxContext`. */
   context?: readonly InboxContextPart[];
   /**
@@ -213,7 +209,11 @@ export function AttentionCard({
         </div>
       </header>
       <div className="attention-item__footer">
-        <AttentionAction item={item} dismissInMenu={menuMode} />
+        <AttentionAction
+          item={item}
+          dismissInMenu={menuMode}
+          pendingPairingCount={pendingPairingCount}
+        />
         {/* #1536 D8: a standing notice is not dismissible — acknowledging the
           only row that says why chat cannot start would leave the inbox
           claiming nothing needs you while it still does. One predicate, shared
@@ -287,8 +287,10 @@ const loadToolRequestPanel = () =>
 function AttentionAction({
   item,
   dismissInMenu,
+  pendingPairingCount,
 }: {
   item: AttentionItem;
+  pendingPairingCount: number;
   /** The card's dismiss lives in its ⋯ menu; render none here. */
   dismissInMenu: boolean;
 }) {
@@ -345,7 +347,9 @@ function AttentionAction({
     case 'gate-exception':
       return <GateExceptionAction item={item} />;
     case 'device-pairing':
-      return <DevicePairingActions item={item} />;
+      return (
+        <DevicePairingActions item={item} pendingCount={pendingPairingCount} />
+      );
     // #2064 D4: the two kinds that moved in from Review.
     case 'proposed-change':
       return <ProposedChangeActions item={item} />;
@@ -537,85 +541,20 @@ function ExactRequestAction({
  * Needs attention; refusals render the honest remedy (mirrors
  * `HostDevicePairingPanel`'s copy for the same statuses).
  */
-function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
+function DevicePairingActions({
+  item,
+  pendingCount,
+}: {
+  item: DevicePairingAttentionItem;
+  pendingCount: number;
+}) {
   useDecisionSurface('device-pairing-review');
-  const confirmMutation = useConfirmDevicePairingRequestMutation();
-  const denyMutation = useDenyDevicePairingRequestMutation();
-  const busy = confirmMutation.isPending || denyMutation.isPending;
-  // The approve command names this Station's own CLI, read from its build.
   const { apiBase } = useApiBase();
   const operatorCli = operatorCliCommand(
     useSystemStatusForApiBaseQuery(apiBase).data?.build?.channel,
   );
-  // What the approver keeps of what the device asked for; all of it unless
-  // limited. An older Station sends no requested scope: no list, and
-  // Approve keeps whatever the request carries.
-  const requestedScope = item.requestedScope ?? '';
-  // A delegation's scope is only described: it is approved exactly as asked,
-  // so it is never sent back and never offered as boxes to untick.
-  const shownScope = requestedScope || (item.delegationScope ?? '');
-  const [kept, setKept] = useState<ReadonlySet<PairingScope>>(() =>
-    defaultKeptScope(shownScope),
-  );
-  // The card only says a device is asking; the details and the decision
-  // open in a dialog.
-  const [reviewing, setReviewing] = useState(false);
-  // An operator session can be established after this attention item was read.
-  // The approval endpoint remains the authority for the submitted decision.
-  const error = confirmMutation.error as
-    | (Error & {
-        status?: number;
-        signInUrl?: string;
-        transaction?: { reviewUrl?: string };
-      })
-    | null;
-  const safeConsentUrl = (value: string | undefined) =>
-    consentReviewUrl(apiBase, value);
-  const signInUrl = safeConsentUrl(error?.signInUrl);
-  const reviewUrl =
-    error?.status === 202
-      ? safeConsentUrl(error.transaction?.reviewUrl)
-      : undefined;
-  const decision = (
-    <div className="notice-actions">
-      {item.viewerCanApprove !== false && (
-        <NoticeAction
-          type="button"
-          className="notice-action--primary"
-          disabled={busy}
-          onClick={() => {
-            const scope = requestedScope
-              ? keptScopeForApproval(requestedScope, kept)
-              : undefined;
-            confirmMutation.mutate(
-              scope === undefined
-                ? item.source.requestId
-                : { requestId: item.source.requestId, scope },
-              // Decided: close rather than offer the same decision again
-              // until the item refreshes away.
-              { onSuccess: () => setReviewing(false) },
-            );
-          }}
-        >
-          Approve
-        </NoticeAction>
-      )}
-      {item.viewerCanDeny !== false && (
-        <NoticeAction
-          type="button"
-          className="notice-action--danger"
-          disabled={busy}
-          onClick={() =>
-            denyMutation.mutate(item.source.requestId, {
-              onSuccess: () => setReviewing(false),
-            })
-          }
-        >
-          Deny
-        </NoticeAction>
-      )}
-    </div>
-  );
+  const reviewTarget = apiBase + ':' + item.source.requestId;
+  const [reviewing, setReviewing] = useState<string | null>(null);
   return (
     <>
       <div className="notice-actions">
@@ -624,8 +563,11 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
           className="notice-action--primary"
           onClick={() => {
             if (item.requiresAccountBinding)
-              openConnectionsModal({ mode: 'pair-host' });
-            else setReviewing(true);
+              openConnectionsModal({
+                mode: 'pair-host',
+                focusRequestId: item.source.requestId,
+              });
+            else setReviewing(reviewTarget);
           }}
         >
           Review
@@ -636,69 +578,21 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
           className="attention-item__detail"
           data-testid="attention-pairing-remedy"
         >
-          {pairingApprovalRemedy(item, operatorCli, kept)}
+          {pairingApprovalRemedy(
+            item,
+            operatorCli,
+            defaultKeptScope(item.requestedScope ?? ''),
+          )}
         </div>
       )}
-      {reviewing && (
-        <Dialog
-          title={`${item.deviceName} is asking to connect`}
-          closeLabel="Close pairing request"
-          // Not closable while a decision is in flight, so its outcome shows.
-          dismissible={!busy}
-          hideClose={busy}
-          onClose={() => setReviewing(false)}
-          footer={decision}
-        >
-          {shownScope ? (
-            <RequestedScopeChecklist
-              deviceName={item.deviceName}
-              requestedScope={shownScope}
-              kept={kept}
-              onChange={setKept}
-              disabled={busy}
-              // A delegation is approved exactly as asked.
-              allowLimit={item.requestKind !== 'delegation'}
-            />
-          ) : (
-            <p className="attention-item__detail">{item.body}</p>
-          )}
-          {reviewUrl && (
-            <p>
-              Approval is pending.{' '}
-              <a href={reviewUrl} target="_blank" rel="noopener noreferrer">
-                Review and confirm with passkey
-              </a>
-              .
-            </p>
-          )}
-          {signInUrl && (
-            <p>
-              <a href={signInUrl} target="_blank" rel="noopener noreferrer">
-                Sign in as operator
-              </a>
-              , then return and approve again.
-            </p>
-          )}
-          <MutationError
-            safeDescription={describePairingActionError(
-              reviewUrl ? null : confirmMutation.error,
-              item,
-              'approve',
-              operatorCli,
-              // What the refused approval sent, not the boxes as they are now.
-              submittedKept(confirmMutation.variables, requestedScope) ?? kept,
-            )}
-          />
-          <MutationError
-            safeDescription={describePairingActionError(
-              denyMutation.error,
-              item,
-              'deny',
-              operatorCli,
-              kept,
-            )}
-          />
-        </Dialog>
+      {reviewing === reviewTarget && (
+        <AccessRequestReview
+          key={reviewTarget}
+          request={item}
+          pendingCount={pendingCount}
+          operatorCli={operatorCli}
+          onClose={() => setReviewing(null)}
+        />
       )}
     </>
   );
@@ -726,50 +620,6 @@ function pairingApprovalRemedy(
       : undefined,
     keptElevated,
   });
-}
-
-/** The scope an approval mutation sent: all requested for a bodyless one. */
-function submittedKept(
-  variables: string | { requestId: string; scope?: string } | undefined,
-  requestedScope: string,
-): ReadonlySet<PairingScope> | undefined {
-  if (variables === undefined || !requestedScope) return undefined;
-  return new Set(
-    requestedScopeTokens(
-      typeof variables === 'string'
-        ? requestedScope
-        : (variables.scope ?? requestedScope),
-    ),
-  );
-}
-
-/**
- * Same status → copy mapping `HostDevicePairingPanel.actOnRequest` renders,
- * so the two approve surfaces describe a refusal identically. 403 on approve
- * is the pairing service's "a request cannot approve itself" refusal
- * (`approval_requires_operator`): the remedy is a credentialed session, so
- * the message names the one that always exists on the host.
- */
-function describePairingActionError(
-  error: unknown,
-  item: DevicePairingAttentionItem,
-  action: 'approve' | 'deny',
-  operatorCli: string,
-  kept: ReadonlySet<PairingScope>,
-): string | null {
-  if (error == null) return null;
-  if (!(error instanceof DevicePairingRequestActionError))
-    return describeStationFailure(error).body;
-  if (error.status === 401) {
-    return "This device's access to this Station needs review. Reconnect it, then try again.";
-  }
-  if (error.status === 403 && action === 'approve') {
-    return pairingApprovalRemedy(item, operatorCli, kept, elevatedLabels(kept));
-  }
-  if (error.status === 404 || error.status === 410) {
-    return 'That access request has already expired or been removed.';
-  }
-  return `This Station could not ${action} that access request. Try again.`;
 }
 
 /**

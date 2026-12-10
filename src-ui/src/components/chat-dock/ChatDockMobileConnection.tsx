@@ -7,6 +7,7 @@ import {
   useConnections,
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
+import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import {
@@ -103,6 +104,11 @@ export function ChatDockMobileConnection({
       ? 'Manage Stations — Connected'
       : connectionIndicatorLabel(state),
     stationIdentity,
+    pendingApproval
+      ? pairingStateCopy('waiting-for-approval', undefined, {
+          matchNumber: pendingApproval.matchNumber,
+        }).matchNumberDescription
+      : undefined,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -118,6 +124,7 @@ export function ChatDockMobileConnection({
       }${showLabel ? ' chat-dock__mobile-conn--details' : ''}`}
       data-testid="chat-dock-mobile-connection"
       data-connection-state={state}
+      title={accessibleName}
       aria-label={accessibleName}
       data-dock-drag-passthrough=""
       onClick={() => {

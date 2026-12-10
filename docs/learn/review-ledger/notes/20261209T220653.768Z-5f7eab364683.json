@@ -1,0 +1,7 @@
+{
+  "revision": "fe3e74781607b189a25893711281d51c7cfe41b8",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Next due time is computed at read time from the last look and current interval, exactly as the poll decides; the stored column and migration are gone.","inputs":["docs/design/automations.md","packages/contracts/src/automation.ts","src-server/services/automation/__tests__/github-poll.test.ts","src-server/services/automation/automation-ledger.ts","src-server/services/automation/github-poll.ts"]}
+  ]
+}

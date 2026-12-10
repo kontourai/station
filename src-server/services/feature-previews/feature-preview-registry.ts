@@ -74,6 +74,9 @@ function stateProblems(value: unknown): string[] {
 export class FeaturePreviewRegistry {
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
+  private readonly listeners = new Set<
+    (id: string, enabled: boolean) => void
+  >();
   private readonly state: GrantsFileStore<FeaturePreviewState>;
 
   constructor(
@@ -233,6 +236,11 @@ export class FeaturePreviewRegistry {
     }));
   }
 
+  subscribe(listener: (id: string, enabled: boolean) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
   async setEnabled(id: string, enabled: boolean): Promise<FeaturePreview> {
     const definition = this.consumers.get(id);
     if (!definition) throw new FeaturePreviewNotOfferedError(id);
@@ -241,6 +249,7 @@ export class FeaturePreviewRegistry {
       return current;
     });
     this.generations.set(id, this.generation(id) + 1);
+    for (const listener of this.listeners) listener(id, enabled);
     this.logger.info('Feature preview updated', { id, enabled });
     return { ...definition, enabled };
   }

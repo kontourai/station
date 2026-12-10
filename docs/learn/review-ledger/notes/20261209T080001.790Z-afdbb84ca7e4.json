@@ -1,0 +1,7 @@
+{
+  "revision": "18cbb8b7ce612ef7e1bdca393619342eb2e58b10",
+
+  "notes": [
+    {"path":"docs/design/remote-execution-preparation.md","note":"Verified all eighteen current live receiver cases. The fixture supplies a stable turn identifier for retries, promotes the disposable peer only for the directory control, waits for both control turns to settle, and checks the exact identity refusal before dispatch.","inputs":["docs/design/remote-execution-preparation.md","tests/portable-receiver-live-proof.spec.ts"]}
+  ]
+}
