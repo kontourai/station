@@ -475,7 +475,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
             await row
               .locator('.linked-pr-mark__glyph:visible')
               .evaluate((glyph) => getComputedStyle(glyph).color),
-          ).toBe('rgb(130, 80, 223)');
+          ).toBe(theme === 'dark' ? 'rgb(164, 117, 249)' : 'rgb(130, 80, 223)');
           if (phone) {
             const measured = await row
               .locator('.inbox-row__title-text')
