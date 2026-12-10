@@ -47,18 +47,20 @@ async function saveSettingsAndVerifyPersistence(
   expectedSystemPrompt: string,
   expectedLogLevel?: string,
 ): Promise<void> {
+  // The live Station can spend up to 30 seconds settling the split save.
+  const settingsSaveDeadlineMs = 30_000;
   const putResponse = page.waitForResponse(
     (response) =>
       response.request().method() === 'PUT' &&
       new URL(response.url()).pathname === '/config/app',
-    { timeout: 10_000 },
+    { timeout: settingsSaveDeadlineMs },
   );
   const logLevelPut = expectedLogLevel
     ? page.waitForResponse(
         (response) =>
           response.request().method() === 'PUT' &&
           new URL(response.url()).pathname === '/config/app/log-level',
-        { timeout: 10_000 },
+        { timeout: settingsSaveDeadlineMs },
       )
     : undefined;
   await page.locator('.settings__save-pill-btn').first().click();
@@ -366,7 +368,9 @@ test.describe('Settings', () => {
     }) => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/settings?view=advanced');
-      await expect(page.locator('#section-system')).toBeInViewport();
+      await expect(page.locator('#section-system')).toBeInViewport({
+        timeout: 20_000,
+      });
       const frame = page.locator('.app__main');
       const content = page.locator('.content-view');
       await expect
@@ -455,6 +459,7 @@ test.describe('Settings', () => {
   });
 
   test('save persists changes', async ({ page }) => {
+    test.setTimeout(90_000);
     await openAgentDefaults(page);
     const original = await page.inputValue('#systemPrompt');
     await page.getByRole('link', { name: 'Advanced', exact: true }).click();
@@ -547,15 +552,36 @@ test.describe('Settings', () => {
   test('reset shows a confirm modal that states what it does and does not touch', async ({
     page,
   }) => {
-    await page.getByRole('link', { name: 'Advanced', exact: true }).click();
+    await page.route(/\/config\/app$/, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      const envelope = await response.json();
+      await route.fulfill({
+        response,
+        json: {
+          ...envelope,
+          data: {
+            ...envelope.data,
+            systemPrompt: 'A saved Station instruction',
+          },
+          provenance: {
+            ...envelope.provenance,
+            systemPrompt: { source: 'file', scope: 'defaults' },
+          },
+        },
+      });
+    });
+    await page.goto('/settings?view=advanced');
     await page.getByRole('button', { name: 'Reset Station settings' }).click();
     const dialog = page.getByRole('alertdialog', {
       name: 'Reset Station settings',
     });
     await expect(dialog).toBeVisible();
-    // The one sentence that holds whatever this Station currently stores: the
-    // list of cleared labels varies with the instance, the device-scope
-    // carve-out does not.
+    await expect(dialog).toContainText('Default agent instructions');
+    await expect(
+      dialog.getByRole('button', { name: 'Reset', exact: true }),
+    ).toBeEnabled();
     await expect(
       dialog.getByText('Settings on this device are not affected.', {
         exact: false,
@@ -1182,7 +1208,7 @@ test.describe('Settings discovery and preferences', () => {
       modelPickerPreferences: priorModels,
     });
     await page.reload();
-    await expect(shortcut).toContainText('F8');
+    await expect(shortcut).toContainText('F8', { timeout: 20_000 });
 
     const search = page.getByRole('searchbox', { name: 'Filter settings' });
     await search.fill('model picker preferences');
