@@ -707,35 +707,37 @@ test.describe('Schedule Page', () => {
     await expect(weekly).toBeVisible();
 
     await menu('Weekly brief', 'Edit');
-    await page
-      .getByLabel('What should it do?')
-      .fill('Summarize weekly work and risks');
-    await expect(
-      page
-        .getByRole('dialog', { name: 'Edit Weekly brief' })
-        .getByText(/^Mondays at/),
-    ).toBeVisible();
-    // archive#947: an Enter-submit landing during the cron editor's debounce
-    // re-render was dropped about 2 runs in 20, so the keystroke is retried;
-    // the dialog must still close, and a repeat Enter after a save is a no-op.
     const editDialog = page.getByRole('dialog', {
       name: 'Edit Weekly brief',
+      exact: true,
     });
-    const saveChanges = page.getByRole('button', { name: 'Save changes' });
-    await expect(async () => {
-      await saveChanges.press('Enter');
-      await expect(editDialog).toBeHidden({ timeout: 2_000 });
-    }).toPass({ timeout: 15_000 });
-    await expect(editDialog).toBeHidden();
+    const instructions = 'Summarize weekly work and risks';
+    await editDialog.getByLabel('What should it do?').fill(instructions);
+    await expect(editDialog.getByText(/^Mondays at/)).toBeVisible();
+    const saveChanges = editDialog.getByRole('button', {
+      name: 'Save changes',
+      exact: true,
+    });
+    await expect(saveChanges).toBeEnabled();
+    const saveResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        new URL(response.url()).pathname === '/scheduler/jobs/weekly-brief',
+    );
+    await saveChanges.press('Enter');
+    const saved = await saveResponse;
+    expect(saved.ok()).toBe(true);
+    expect(saved.request().postDataJSON()).toMatchObject({
+      prompt: instructions,
+    });
+    await expect(editDialog).toBeHidden({ timeout: 15_000 });
     // The name opens the automation's own page, which shows the edited
     // instructions; the back link returns to the list.
     await weekly
       .getByRole('link', { name: 'Weekly brief', exact: true })
       .click();
     await expect(page).toHaveURL(/\/automations\/weekly-brief$/);
-    await expect(
-      page.getByText('Summarize weekly work and risks'),
-    ).toBeVisible();
+    await expect(page.getByText(instructions)).toBeVisible();
     await page
       .locator('#station-main')
       .getByRole('link', { name: 'Automations', exact: true })

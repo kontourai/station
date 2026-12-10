@@ -258,9 +258,11 @@ const acpFixtureRoot = new URL(
 /** Register a process through Station so readiness comes from its real ACP handshake. */
 export const testWithReadyEngine = authenticatedTest.extend<{
   readyEngine: AgentConnectionRecord;
+  readyEngineArguments: string[];
 }>({
+  readyEngineArguments: [[], { option: true }],
   readyEngine: [
-    async ({ authenticatedRequest }, use) => {
+    async ({ authenticatedRequest, readyEngineArguments }, use) => {
       const suffix = randomUUID();
       const id = `e2e-agent-engine-${suffix}`;
       const name = `E2E fixture engine ${suffix.slice(0, 8)}`;
@@ -276,6 +278,7 @@ export const testWithReadyEngine = authenticatedTest.extend<{
               fileURLToPath(
                 new URL('acp-engine-profiles/kiro.json', acpFixtureRoot),
               ),
+              ...readyEngineArguments,
             ],
           },
         });

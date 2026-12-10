@@ -121,18 +121,13 @@ test.describe('Project layout render storm', () => {
       await stubOrchestrationCommands(page);
       await page.goto('/projects/dev/layouts/code?chat=conv-1');
 
-      // A phone lands on the Chat page, which is its maximized dock; the
-      // detector samples a drilled-in pane, as the desktop case does. Collapse
-      // is the dock header's own control since #3144 (Chat actions keeps only
-      // Full screen / Exit full screen); it rides the same collapsed snap.
-      const dock = page.locator('#chat-dock');
-      await expect(dock).toHaveClass(/is-maximized/, { timeout: 20_000 });
-      await page
-        .getByTestId('chat-dock-mobile-header')
-        .getByRole('button', { name: 'Collapse chat' })
-        .click();
-      await expect(dock).not.toHaveClass(/is-maximized/);
+      // The phone Coding workspace opens on Chat, then drills into Files.
+      const chat = page
+        .getByRole('main')
+        .getByRole('region', { name: 'Chat dock', exact: true });
+      await expect(chat).toBeVisible({ timeout: 20_000 });
       await selectCodingPane(page, 'Files');
+      await expect(chat).toBeHidden();
       await expect(
         page.locator('.file-tree-panel__search-input'),
       ).toBeVisible();

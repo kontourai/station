@@ -1,0 +1,9 @@
+{
+  "revision": "6cc9df4246ebd3c45a5f9df55e5372bea94acf1b",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked Home continuation, mobile focus and composer coverage. The current Home project ownership, current model controls and exact keyboard focus targets are exercised.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked Home continuation, mobile focus and composer coverage. The current Home project ownership, current model controls and exact keyboard focus targets are exercised.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

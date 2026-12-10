@@ -424,7 +424,7 @@ describe('mobile conversation focus', () => {
     }
   });
 
-  test('the sheet carries the panel toggles the composer menu no longer holds', async () => {
+  test('the sheet passes its persistent opener to active work panels', async () => {
     const onFiles = vi.fn();
     renderHeader({
       panelActions: [
@@ -452,8 +452,10 @@ describe('mobile conversation focus', () => {
         .getByRole('menuitemcheckbox', { name: 'Task context' })
         .getAttribute('aria-checked'),
     ).toBe('false');
+    const opener = screen.getByRole('button', { name: 'Chat actions' });
     fireEvent.click(files);
     expect(onFiles).toHaveBeenCalledOnce();
+    expect(onFiles).toHaveBeenCalledWith(opener);
   });
 
   test('keeps New chat callable from the actions sheet', async () => {

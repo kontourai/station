@@ -200,6 +200,11 @@ test.describe('Skills (via Registry + API)', () => {
     await expect(
       page.getByRole('button', { name: 'Edit', exact: true }),
     ).toHaveCount(0);
+    await expect(
+      page
+        .getByRole('region', { name: 'Skill overview' })
+        .getByText('Registry managed body', { exact: true }),
+    ).toBeVisible();
   });
 });
 
@@ -421,10 +426,15 @@ test.describe('Command skills', () => {
     // the LIVE `useAgents()` this spec does not mock. Wait for that read before
     // typing, or the fill is discarded a frame later.
     await expect(runDialog.getByLabel('Agent')).not.toHaveValue('');
-    await runDialog.getByPlaceholder('ticket').fill('ABC-1');
+    await runDialog.getByLabel('ticket', { exact: true }).fill('ABC-1');
     // The preview substitutes what was typed, so what is sent is visible first.
-    await expect(page.locator('.skill-run__preview')).toHaveText('Ship ABC-1');
-    await page.getByRole('button', { name: 'Start chat' }).click();
+    await runDialog.getByText('Preview instructions', { exact: true }).click();
+    await expect(runDialog.locator('.skill-run__preview')).toHaveText(
+      'Ship ABC-1',
+    );
+    await runDialog
+      .getByRole('button', { name: 'Start chat', exact: true })
+      .click();
 
     // The resolved body — not the template — is what the turn carries.
     await expect
@@ -502,7 +512,7 @@ test.describe('Command skills', () => {
     await installVisualViewportFixture(page);
     await seedCommandSkillRoutes(page);
 
-    // `SkillRunModal` opens from "▶ Test" INSIDE the skill detail — the
+    // `SkillRunModal` opens from "Use in a new chat" INSIDE the skill detail — the
     // exact content `SplitPaneLayout` portals into `PageFrame`'s
     // mobile-detail slot once a skill is selected on a phone, so this dialog
     // opens with the ancestor already `inert`.
@@ -548,7 +558,7 @@ test.describe('Command skills', () => {
     await expect(importDialog).toBeHidden();
   });
 
-  test('a read-only skill is told what would make it a command', async ({
+  test('a read-only skill explains how to author a workspace skill', async ({
     page,
   }) => {
     const seeded = await seedCommandSkillRoutes(page);
@@ -563,7 +573,11 @@ test.describe('Command skills', () => {
     await page.goto('/skills/packaged-skill');
     await page.waitForSelector('.skill-detail', { timeout: 15_000 });
 
-    await expect(page.getByText(/This skill is read-only here/)).toBeVisible();
+    await expect(
+      page.getByText(
+        /This skill is read-only here.*create a new workspace skill/,
+      ),
+    ).toBeVisible();
     await expect(
       page.getByRole('switch', { name: 'Runnable as a slash command' }),
     ).toHaveCount(0);

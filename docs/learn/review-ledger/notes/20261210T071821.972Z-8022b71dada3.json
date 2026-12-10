@@ -1,0 +1,9 @@
+{
+  "revision": "36754828dd7b6e719b54326f8e0c7509ceded640",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Rechecked the current Settings and Monitoring entries against the repaired Chromium cases. The Settings checks observe the actual persisted writes and readback, test a reset with an explicit saved value, verify the saved shortcut after reload, and retain the phone frame geometry. Monitoring still compares toolbar positions across a real time-range action after the route controls mount.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/monitoring.spec.ts","tests/settings.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the missing-module Safe mode journey against the shell and the documented operator route. It waits for the actual recovery heading, proves the Home chunk request was aborted and that there are no plugin bundle requests, then uses Leave Safe mode and the explicit entry to verify both paths.","inputs":["docs/guides/plugins.md","tests/shell-safe-mode.spec.ts"]}
+  ]
+}

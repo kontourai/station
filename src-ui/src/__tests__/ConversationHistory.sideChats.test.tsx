@@ -164,11 +164,7 @@ describe('History with the Side chats preview on', () => {
     expect(sideChats.querySelectorAll('li')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Side question' }));
     expect(onOpenConversation).toHaveBeenCalledWith(
-      'side',
-      'claude',
-      undefined,
-      undefined,
-      undefined,
+      initialConversations.find((conversation) => conversation.id === 'side'),
     );
     // The ordinary fork stays where forks are listed, and the side chat is
     // not repeated there.
@@ -306,11 +302,12 @@ describe('side chats under a Project scope', () => {
       ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Same Project' }));
     expect(onOpenConversation).toHaveBeenCalledWith(
-      'side',
-      'claude',
-      'alpha',
-      undefined,
-      undefined,
+      expect.objectContaining({
+        id: 'side',
+        agentSlug: 'claude',
+        projectSlug: 'alpha',
+        title: 'Same Project',
+      }),
     );
   });
 });

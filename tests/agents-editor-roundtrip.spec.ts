@@ -6,43 +6,87 @@ import {
   readAgent,
   seedAgent,
   seedAgentEditorProvider,
+  waitForAgentRemoved,
   waitForSeededAgent,
 } from './helpers/agents-journey';
 import {
   type AuthenticatedE2ERequest,
-  test,
+  test as authenticatedTest,
 } from './helpers/authenticated-request';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const SLUG = 'e2e-editor-cli';
 const NAME = 'E2E Editor CLI';
+const ENGINE_ID = 'codex';
+const ENGINE_NAME = 'Codex';
 
-async function seedCliAgent(request: AuthenticatedE2ERequest): Promise<void> {
-  await deleteAgent(request, SLUG);
-  await seedAgent(request, {
-    slug: SLUG,
-    name: NAME,
-    prompt: 'You are the editor round-trip fixture.',
-    description: 'Seeded description.',
-    execution: { agentConnectionId: 'codex' },
-  });
+async function listsFixtureEngine(request: AuthenticatedE2ERequest) {
+  const response = await request.get('/api/connections/agents');
+  expect(response.ok()).toBe(true);
+  const { data } = (await response.json()) as { data: Array<{ id: string }> };
+  return data.some(({ id }) => id === ENGINE_ID);
 }
 
-test.describe('Agent editor', () => {
-  test.afterEach(async ({ authenticatedRequest }) => {
-    await deleteAgent(authenticatedRequest, SLUG);
-  });
+const test = authenticatedTest.extend<{ cliAgent: string }>({
+  cliAgent: async ({ authenticatedRequest }, use) => {
+    const connection = `/api/connections/${ENGINE_ID}`;
+    const alreadyListed = await listsFixtureEngine(authenticatedRequest);
+    try {
+      if (!alreadyListed) {
+        const saved = await authenticatedRequest.put(connection, {
+          data: {
+            id: ENGINE_ID,
+            kind: 'agent',
+            type: 'codex',
+            name: ENGINE_NAME,
+            enabled: true,
+            capabilities: ['agent-runtime'],
+            config: {},
+          },
+        });
+        expect(
+          saved.ok(),
+          `Registering Codex returned HTTP ${saved.status()}`,
+        ).toBe(true);
+        await expect
+          .poll(() => listsFixtureEngine(authenticatedRequest))
+          .toBe(true);
+      }
+      await seedAgent(authenticatedRequest, {
+        slug: SLUG,
+        name: NAME,
+        prompt: 'You are the editor round-trip fixture.',
+        description: 'Seeded description.',
+        execution: { agentConnectionId: ENGINE_ID },
+      });
+      await waitForSeededAgent(authenticatedRequest, SLUG);
+      await use(SLUG);
+    } finally {
+      await deleteAgent(authenticatedRequest, SLUG);
+      await waitForAgentRemoved(authenticatedRequest, SLUG);
+      if (!alreadyListed && (await listsFixtureEngine(authenticatedRequest))) {
+        const removed = await authenticatedRequest.delete(connection);
+        expect(
+          removed.ok(),
+          `Removing Codex returned HTTP ${removed.status()}`,
+        ).toBe(true);
+        await expect
+          .poll(() => listsFixtureEngine(authenticatedRequest))
+          .toBe(false);
+      }
+    }
+  },
+});
 
+test.describe('Agent editor', () => {
   test('a CLI agent has no model-connection surface anywhere on its page', async ({
     page,
-    authenticatedRequest,
+    cliAgent,
   }) => {
-    await seedCliAgent(authenticatedRequest);
-
-    await page.goto(`/agents/${SLUG}/runs-on`);
+    await page.goto(`/agents/${cliAgent}/runs-on`);
     const engine = page.getByLabel('Engine', { exact: true });
     await expect(engine).toBeVisible({ timeout: 20_000 });
-    await expect(engine).toHaveValue('codex');
+    await expect(engine).toHaveValue(ENGINE_ID);
     await expect(page.getByLabel('Provider', { exact: true })).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Add provider' }),
@@ -52,15 +96,15 @@ test.describe('Agent editor', () => {
   test('a description edit round-trips through Save', async ({
     page,
     authenticatedRequest,
+    cliAgent,
   }) => {
-    await seedCliAgent(authenticatedRequest);
     const home = process.env.STATION_E2E_HOME;
     if (process.env.STATION_E2E_RUNNER !== '1' || !home || !isAbsolute(home)) {
       throw new Error(
         'Legacy Agent fixture requires the managed runner-owned Station home.',
       );
     }
-    const agentPath = join(home, 'agents', SLUG, 'agent.json');
+    const agentPath = join(home, 'agents', cliAgent, 'agent.json');
     const old = JSON.parse(readFileSync(agentPath, 'utf8'));
     const ui = { component: 'writer-pane', workflowShortcuts: ['review'] };
     const legacy = JSON.stringify(
@@ -78,7 +122,7 @@ test.describe('Agent editor', () => {
     writeFileSync(agentPath, legacy, 'utf8');
     const edited = `Edited by the editor round-trip at ${Date.now()}.`;
 
-    await page.goto(`/agents/${SLUG}/advanced`);
+    await page.goto(`/agents/${cliAgent}/advanced`);
     const save = page.getByRole('button', { name: 'Save' });
     await expect(page.locator('#ae-description')).toBeVisible({
       timeout: 20_000,
@@ -90,7 +134,7 @@ test.describe('Agent editor', () => {
     const put = page.waitForResponse(
       (response) =>
         response.request().method() === 'PUT' &&
-        new URL(response.url()).pathname === `/agents/${SLUG}`,
+        new URL(response.url()).pathname === `/agents/${cliAgent}`,
       { timeout: 20_000 },
     );
     await save.click();
@@ -104,7 +148,7 @@ test.describe('Agent editor', () => {
     await expect(page.locator('#ae-description')).toHaveValue(edited, {
       timeout: 20_000,
     });
-    expect((await readAgent(authenticatedRequest, SLUG)).description).toBe(
+    expect((await readAgent(authenticatedRequest, cliAgent)).description).toBe(
       edited,
     );
     const persisted = JSON.parse(readFileSync(agentPath, 'utf8'));
@@ -117,6 +161,7 @@ test.describe('Agent editor', () => {
 });
 
 test.describe('Agent editor at 390x844', () => {
+  const slug = 'e2e-editor-phone';
   test.use({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -128,9 +173,13 @@ test.describe('Agent editor at 390x844', () => {
     | undefined;
 
   test.afterEach(async ({ authenticatedRequest }) => {
-    await deleteAgent(authenticatedRequest, SLUG);
-    await fixtureProvider?.close();
-    fixtureProvider = undefined;
+    try {
+      await deleteAgent(authenticatedRequest, slug);
+      await waitForAgentRemoved(authenticatedRequest, slug);
+    } finally {
+      await fixtureProvider?.close();
+      fixtureProvider = undefined;
+    }
   });
 
   test("on a phone the agent's sections are rows that push a page, with Duplicate and Chat pinned", async ({
@@ -139,7 +188,7 @@ test.describe('Agent editor at 390x844', () => {
   }) => {
     fixtureProvider = await seedAgentEditorProvider(authenticatedRequest);
     await seedAgent(authenticatedRequest, {
-      slug: SLUG,
+      slug,
       name: NAME,
       description: 'Seeded description.',
       execution: {
@@ -147,8 +196,8 @@ test.describe('Agent editor at 390x844', () => {
         modelId: fixtureProvider.modelId,
       },
     });
-    await waitForSeededAgent(authenticatedRequest, SLUG);
-    await page.goto(`/agents/${SLUG}`);
+    await waitForSeededAgent(authenticatedRequest, slug);
+    await page.goto(`/agents/${slug}`);
     const footer = page.locator('.detail-header__mobile-footer');
     const sections = page.locator('.agent-page .page-group__list');
     await expect(
@@ -159,21 +208,27 @@ test.describe('Agent editor at 390x844', () => {
     ).toBeVisible();
     await expect(footer.getByRole('button', { name: 'Chat' })).toBeVisible();
     await sections.getByRole('link', { name: 'Advanced' }).click();
-    await expect(page).toHaveURL(new RegExp(`/agents/${SLUG}/advanced$`));
+    await expect(page).toHaveURL(new RegExp(`/agents/${slug}/advanced$`));
     await expect(page.getByRole('link', { name: `‹ ${NAME}` })).toBeVisible();
-    await expect(page.getByLabel('Agent ID')).toHaveValue(SLUG);
+    const agentId = page.getByLabel('Agent ID');
+    await expect(agentId).toHaveValue(slug);
 
     const edited = 'Edited from the phone footer.';
     await page.getByLabel('Description').fill(edited);
+    await agentId.scrollIntoViewIfNeeded();
     const save = footer.getByRole('button', { name: /Save(?: changes)?$/ });
     await expect(save).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /Save(?: changes)?$/ }),
+    ).toHaveCount(1);
+    await expect(save).toBeInViewport({ ratio: 1 });
     const geometry = await save.boundingBox();
     expect(geometry).toBeTruthy();
     expect(geometry!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     await save.click();
     await expect
       .poll(
-        async () => (await readAgent(authenticatedRequest, SLUG)).description,
+        async () => (await readAgent(authenticatedRequest, slug)).description,
       )
       .toBe(edited);
   });

@@ -292,7 +292,7 @@ test.describe('Root route restore (#223, product, mocked)', () => {
     await expect(newProjectModalOverlay(page)).toHaveCount(0);
 
     await expect(
-      page.getByRole('heading', { name: "What's next?" }),
+      page.getByRole('heading', { name: 'Mission Control', exact: true }),
     ).toBeVisible({ timeout: 5000 });
     await expect(page).toHaveURL(/\/$/);
     await expect(
@@ -328,7 +328,7 @@ test.describe('Root route restore (#223, product, mocked)', () => {
     await expect(newProjectModalOverlay(page)).toHaveCount(0);
 
     await expect(
-      page.getByRole('heading', { name: "What's next?" }),
+      page.getByRole('heading', { name: 'Mission Control', exact: true }),
     ).toBeVisible({ timeout: 5000 });
     await expect(page).toHaveURL(/\/$/);
     // Priority 2: with nothing persisted, the continuation is the first
@@ -342,7 +342,10 @@ test.describe('Root route restore (#223, product, mocked)', () => {
 
     // Positive control for the negatives above: the same watcher, on the same
     // page, reports the modal once the user actually asks for it.
-    await page.getByRole('button', { name: /Open local project/i }).click();
+    await page
+      .getByRole('region', { name: 'Work actions' })
+      .getByRole('button', { name: /^Project New Project/ })
+      .click();
     await expect(newProjectModalOverlay(page)).toHaveCount(1);
     expect(await wasModalEverMounted(page)).toBe(true);
   });
@@ -372,7 +375,7 @@ test.describe('Root route restore (#223, product, mocked)', () => {
     // layout) rather than resolving to project-new — the stale slug is
     // never a match in the loaded `projects` list.
     await expect(
-      page.getByRole('heading', { name: "What's next?" }),
+      page.getByRole('heading', { name: 'Mission Control', exact: true }),
     ).toBeVisible({ timeout: 5000 });
     await expect(page).toHaveURL(/\/$/);
 

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { selectCodingPane } from './helpers/coding-stack';
+import { seedDeveloperPreview } from './helpers/developer-previews';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
 
 // Seed the sibling config-detection endpoints (Flow + Trust) as
@@ -111,6 +112,7 @@ const READINESS_SNAPSHOT = {
 test.describe('Veritas readiness panel in the coding layout', () => {
   test.beforeEach(async ({ page }) => {
     await seedOrchestrationRoutes(page);
+    await seedDeveloperPreview(page, 'experimentalReadinessEnabled');
     await seedSiblingConfig(page);
   });
 
