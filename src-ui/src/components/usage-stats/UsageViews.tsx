@@ -370,6 +370,7 @@ function UsageViewResults({
         providers.length > 0 &&
         scope.isCurrent(),
       staleTime: 30_000,
+      refetchInterval: 30_000,
       retry: false,
     },
   );
