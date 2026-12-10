@@ -471,6 +471,8 @@ export type ChatUIState = {
   peerChatTranscript?: unknown;
   peerChatInvalid?: boolean;
   taskShaping?: boolean;
+  /** #5463: the app this chat was sent from, named in its header. */
+  sentFromApp?: string;
   skillExperienceDraft?: SkillExperienceDraft;
   skillExperienceDraftInvalid?: boolean;
   skillExperienceActive?: boolean;
@@ -968,6 +970,8 @@ export type PersistedActiveChat = {
   peerChatTranscript?: unknown;
   peerChatInvalid?: boolean;
   taskShaping?: boolean;
+  /** #5463: the app this chat was sent from, named in its header. */
+  sentFromApp?: string;
   skillExperienceDraft?: SkillExperienceDraft;
   skillExperienceDraftInvalid?: boolean;
   skillExperienceActive?: boolean;
@@ -1086,7 +1090,8 @@ export type BackendTimestampMessage = {
 
 export type ActiveChatsStoreOptions = {
   storageKey?: string;
-  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  storage?: Pick<Storage, 'getItem' | 'setItem'> &
+    Partial<Pick<Storage, 'removeItem'>>;
   getBackendMessages?: (
     agentSlug: string,
     conversationId: string,
@@ -1383,6 +1388,7 @@ export function hydrateActiveChats(
         session.defaultModelSource,
       ) as EffectiveModelSource,
       taskShaping: session.taskShaping === true || undefined,
+      sentFromApp: text(session.sentFromApp),
       projectSlug: text(session.projectSlug),
       projectName: text(session.projectName),
       executionMode: text(session.executionMode) as ExecutionMode,
@@ -1617,6 +1623,7 @@ export function serializeActiveChats(
       defaultModel: chat.defaultModel,
       defaultModelSource: chat.defaultModelSource,
       taskShaping: chat.taskShaping,
+      sentFromApp: chat.sentFromApp,
       projectSlug: chat.projectSlug,
       projectName: chat.projectName,
       executionMode: chat.executionMode,
@@ -1841,6 +1848,7 @@ export function mergeChatUpdates(
     'requestedModelSource' in nextUpdates ||
     'requestedProviderOptions' in nextUpdates ||
     'taskShaping' in nextUpdates ||
+    'sentFromApp' in nextUpdates ||
     'queuedApprovalMode' in nextUpdates ||
     'approvalPosture' in nextUpdates ||
     'defaultModel' in nextUpdates ||

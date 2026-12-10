@@ -19,3 +19,23 @@
 .project-kept-worktrees__row-actions .page-row__link {
   min-block-size: 44px;
 }
+
+.project-kept-worktrees__measure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--k-space-2);
+}
+
+.project-kept-worktrees__measure > .status-pill {
+  height: 1.5em;
+}
+
+.project-kept-worktrees__size {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-kept-worktrees__size-reason {
+  color: var(--k-text-muted);
+}

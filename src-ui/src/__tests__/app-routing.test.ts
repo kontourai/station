@@ -170,6 +170,7 @@ const CANONICAL_VIEWS = [
   { type: 'apps', tab: 'library' },
   { type: 'registry', tab: 'layouts' },
   { type: 'developer', tab: 'telemetry' },
+  { type: 'standing-agents' },
   { type: 'schedule' },
   { type: 'automation', name: 'daily digest/one' },
   { type: 'settings' },

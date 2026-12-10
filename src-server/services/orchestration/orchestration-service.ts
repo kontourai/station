@@ -218,6 +218,7 @@ import type { ConversationMessage } from '@kontourai/station-shared/conversation
 import {
   harnessAnswersToInputContent,
   inputRequestFromRequestEvent,
+  inputRequestUrlFromRequestEvent,
   validateInputRequestContent,
 } from '@kontourai/station-shared/input-request';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
@@ -548,6 +549,7 @@ import {
   ForegroundInvocationUnavailableError,
 } from './foreground-invocation-admission.js';
 import { HostImageTurnCapture } from './host-image-turn-capture.js';
+import { redactInputRequestLinkBody } from './input-request-link-redaction.js';
 import { InternalStopSuppression } from './internal-stop-suppression.js';
 import {
   type DurableTurnHandoff,
@@ -7982,6 +7984,7 @@ export class OrchestrationService {
   inspectInputReplyContext(
     reference: AttentionRequestReference,
     authority: SessionReadScope,
+    linkView?: { mayAnswer: boolean },
   ): AttentionInputReplyContext {
     this.initialize();
     const unavailable = (): AttentionInputReplyContext => ({
@@ -8005,15 +8008,16 @@ export class OrchestrationService {
       )
         return unavailable();
       const adapter = this.options.adapterRegistry.get(session.provider);
-      if (
-        !adapter ||
-        !readCurrentInputRequest(
-          this.options.eventStore,
-          reference,
-          adapter.provider,
-        )
-      )
-        return unavailable();
+      if (!adapter) return unavailable();
+      const inputRequest = readCurrentInputRequest(
+        this.options.eventStore,
+        reference,
+        adapter.provider,
+        { includeLink: linkView !== undefined },
+      );
+      if (!inputRequest) return unavailable();
+      const linkRequest =
+        linkView && inputRequestUrlFromRequestEvent(inputRequest);
       const summary = buildOrchestrationSessionSummary({
         readOwnedWork: this.readOwnedWork,
         readDurabilityProfile: this.durabilityProfileForProvider,
@@ -8072,6 +8076,17 @@ export class OrchestrationService {
                 summary.appliedModel ??
                 summary.reportedModel ??
                 summary.requestedModel,
+            }
+          : {}),
+        ...(linkRequest
+          ? {
+              linkRequest: {
+                ...linkRequest,
+                body: redactInputRequestLinkBody(
+                  linkRequest.body,
+                  linkView?.mayAnswer === true,
+                ),
+              },
             }
           : {}),
         capabilities: adapter.metadata.capabilities.filter(
@@ -18049,6 +18064,18 @@ export class OrchestrationService {
         threadId,
         this.readStartConfinementStamp(threadId),
       ) === 'host'
+    );
+  }
+
+  sessionMayUseFullAccess(threadId: string): boolean {
+    const mode = this.approvalPosture.decision(threadId)?.approvalMode;
+    if (mode === 'ask' || mode === 'auto') return false;
+    // The scheduler cannot resolve a Default pick asynchronously at claim time.
+    // Hold host-stamped chats until they have an explicit restricted mode.
+    return (
+      mode === 'never' ||
+      this.approvalPosture.appliedOf(threadId)?.mode === 'never' ||
+      this.sessionRunsHost(threadId)
     );
   }
 

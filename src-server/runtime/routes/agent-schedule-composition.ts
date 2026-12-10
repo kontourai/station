@@ -152,6 +152,7 @@ export interface AutomationProposalCompositionDeps {
   operator(request: Request): Promise<AutomationProposalOperator | undefined>;
   /** #5869: whether the `automation-steps` preview is on; absent means off. */
   stepsEnabled?(): boolean;
+  newItemsPreview?: AutomationProposalRoutesDeps['newItemsPreview'];
   /** #5869: whether a rule's Agent runs on an engine that may run steps. */
   steppedEngine?: SteppedEngineCheck;
 }
@@ -555,6 +556,7 @@ export function composeAgentSchedule(
       (await proposals?.untrustedContent(conversationId)) ?? true,
     projectName: (projectId) => proposals?.projectName(projectId),
     stepsEnabled: () => proposals?.stepsEnabled?.() === true,
+    newItemsPreview: proposals?.newItemsPreview,
     ...(proposals?.steppedEngine
       ? { steppedEngine: proposals.steppedEngine }
       : {}),

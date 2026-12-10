@@ -8,6 +8,7 @@ import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
 import { SkeletonBlock } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
+import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
   isManagedLock,
@@ -20,6 +21,12 @@ import {
  * local address visible to devices on the same network; it grants nothing, and
  * connecting still needs approval. It is a different thing from "Find nearby"
  * on Stations you can open, which looks for other Stations from this browser.
+ *
+ * A Station that accepts only local connections (the desktop app) says so
+ * whether or not the setting is on: nearby devices can find it only through
+ * its one HTTPS app address, and otherwise Connect a device is the way in.
+ * Because that address is its tailnet name, its consent wording says the
+ * setting may share it with the local network on any Wi-Fi the computer joins.
  */
 export function NearbyDiscovery({ stationName }: { stationName: string }) {
   const query = useConfigQuery({ refetchInterval: 2000 });
@@ -28,7 +35,18 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
   const enabled = query.data?.lanDiscoveryEnabled === true;
   // #4517: the managed policy may lock this setting.
   const managed = useConfigProvenanceQuery().data?.lanDiscoveryEnabled;
+  // Settings and the phone call it "Let nearby devices find this Station".
   const label = `Let nearby devices find ${stationName}`;
+  const pointedTo =
+    status?.state === 'published-app-origin' ? status.appOrigin : undefined;
+  // Off, or On with nothing to advertise: the listener is the whole story.
+  const localOnly =
+    status?.localOnly === true &&
+    (!enabled || status.state === 'loopback-only');
+  const description =
+    status?.localOnly === true
+      ? 'It may share this computer’s tailnet address with the local network, on any Wi-Fi it joins.'
+      : 'Phones and laptops on the same Wi-Fi see it in their list of nearby Stations.';
   return (
     <div className="station-nearby">
       <PageRow
@@ -36,7 +54,7 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
         className="page-row--control-inline"
         data-catalog-id="lan-discovery"
         title={label}
-        description="Phones and laptops on the same Wi-Fi see it in their list of nearby Stations."
+        description={description}
         status={<ManagedSettingBadge provenance={managed} />}
         control={
           <Toggle
@@ -55,13 +73,35 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
       />
       {query.isPending ? (
         <SkeletonBlock count={1} label="Reading discovery status" />
-      ) : query.isError || (enabled && status?.state !== 'published') ? (
-        // Said only when something is worth saying: it is On but not yet found
-        // by neighbours, or it could not be read. Off, and found, say nothing.
+      ) : query.isError ? (
         <p className="station-devices__note" role="status">
-          {query.isError
-            ? 'Discovery status could not be refreshed.'
-            : (status?.message ?? 'Discovery status is unavailable.')}
+          Discovery status could not be refreshed.
+        </p>
+      ) : localOnly ? (
+        // Said On or Off: turning the setting on alone changes nothing here.
+        <>
+          <p className="station-devices__note" role="status">
+            This computer only accepts local connections, so nearby devices
+            can’t reach it directly.
+          </p>
+          <Button
+            size="sm"
+            className="station-nearby__action"
+            onClick={() => openConnectionsModal({ mode: 'pair-host' })}
+          >
+            Connect a device
+          </Button>
+        </>
+      ) : pointedTo ? (
+        <p className="station-devices__note" role="status">
+          Nearby devices are pointed to {pointedTo} (they must be on your
+          tailnet).
+        </p>
+      ) : enabled && status?.state !== 'published' ? (
+        // Said only when something is worth saying: it is On but not yet found
+        // by neighbours. Off, and found, say nothing.
+        <p className="station-devices__note" role="status">
+          {status?.message ?? 'Discovery status is unavailable.'}
         </p>
       ) : null}
       {update.isError ? (

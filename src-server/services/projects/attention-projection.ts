@@ -359,7 +359,11 @@ export class AttentionProjectionService {
         kind: 'device' | 'delegation';
         scope: string;
         requireAccountBinding?: boolean;
-      }) => { approve: boolean; deny: boolean };
+      }) => {
+        approve: boolean;
+        deny: boolean;
+        numberEntry?: 'here' | 'passkey-page';
+      };
       /**
        * #2323 S5 review M6: whether the caller is the Station operator.
        * Plugin lifecycle proposals are addressed to the operator alone;
@@ -1431,7 +1435,11 @@ export class AttentionProjectionService {
       kind: 'device' | 'delegation';
       scope: string;
       requireAccountBinding?: boolean;
-    }) => { approve: boolean; deny: boolean },
+    }) => {
+      approve: boolean;
+      deny: boolean;
+      numberEntry?: 'here' | 'passkey-page';
+    },
   ): DevicePairingAttentionItem[] {
     if (isHostedSessionReadAuthority(authority)) return [];
     const pairing = this.resolvePairingRequests?.();
@@ -1478,7 +1486,7 @@ export class AttentionProjectionService {
             kind: 'device-pairing' as const,
             title: request.requireAccountBinding
               ? 'A browser is asking for access'
-              : 'A device is asking to pair',
+              : 'A device is asking to connect',
             body: request.requireAccountBinding
               ? 'A browser is waiting for approval on this Station.'
               : decidable
@@ -1512,6 +1520,11 @@ export class AttentionProjectionService {
             // instead of dead buttons.
             viewerCanDecide: decidable,
             viewerCanApprove: decision.approve,
+            ...(decision.approve &&
+            'numberEntry' in decision &&
+            decision.numberEntry
+              ? { numberEntry: decision.numberEntry }
+              : {}),
             viewerCanDeny: decision.deny,
             openHref: `/notifications?pairing=${encodeURIComponent(request.requestId)}`,
             source: {

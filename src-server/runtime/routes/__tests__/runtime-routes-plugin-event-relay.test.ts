@@ -76,9 +76,14 @@ describe('configureRuntimeRoutes: /events relays plugin frames through the visib
       proof: offer.challenge,
       deviceName: 'collaborator fixture',
     });
-    pairing.confirmRequest(pairingRequest.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      pairingRequest.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: pairingRequest.matchNumber, mayDeny: true },
+    );
     const device = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

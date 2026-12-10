@@ -910,6 +910,7 @@ export class StationRuntime {
   private kitLifecycleReady: Promise<void> = Promise.resolve();
   private notificationService?: NotificationService;
   private projectTaskRoomRuntime?: ProjectTaskRoomRuntime;
+  private stopWorktreeSizes?: () => void;
   /** #90 Browser pane (personal hosts only); its Chromium processes stop with us. */
   private browserService?: BrowserService;
   private taskRecordings?: TaskBrowserRecording;
@@ -1454,6 +1455,8 @@ export class StationRuntime {
   private memberPasskeysPreview!: FeaturePreviewSelector;
   /** #4305: gates the Settings control, not deployment configuration. */
   private accountSharingSettingPreview!: FeaturePreviewSelector;
+  /** #6048: absent in a hosted runtime, which never binds it. */
+  private hostReachabilityPreview?: FeaturePreviewSelector;
   private codexBoundToolsPreview?: FeaturePreviewSelector;
   private codexToolFamiliesPreview?: FeaturePreviewSelector;
   /** The `codex-tool-families` preview's current choice. */
@@ -2194,12 +2197,17 @@ export class StationRuntime {
             (await this.configLoader.loadAppConfig()).trustedConsentOrigin,
           legacyOrigin: this.consentChannel.trustedOrigin,
         });
-        lanDiscoveryFor(this.configLoader).setAppOriginResolver(async () => {
-          const publication = await this.routePublications!.resolve();
-          return publication.status !== 'disabled' &&
-            publication.appOrigins.length === 1
-            ? publication.appOrigins[0]
-            : undefined;
+        const routePublications = this.routePublications;
+        lanDiscoveryFor(this.configLoader).setAppOriginResolver(() =>
+          routePublications.nearbyAppOrigin(),
+        );
+        // #6048: Connect a device sets up Tailscale Serve for this Station
+        // on request. A hosted runtime has no host tailnet to publish on.
+        this.hostReachabilityPreview = this.featurePreviews.bind({
+          id: 'host-reachability',
+          label: 'Reachable from Connect a device',
+          description:
+            'When a phone cannot reach this Station, Connect a device says why and can make it reachable on your tailnet with Tailscale Serve on a free HTTPS port.',
         });
         this.reviewedTariffsPreview = this.featurePreviews.bind({
           id: 'reviewed-usage-tariffs',
@@ -6005,6 +6013,7 @@ export class StationRuntime {
       kitLifecycleReady,
       projectTaskRoomRuntime,
       projectRoomRuntime,
+      stopWorktreeSizes,
       browserService,
       taskRecordings,
       deviceToolchainService,
@@ -6041,6 +6050,9 @@ export class StationRuntime {
       localAccounts: this.localAccounts,
       accountSharing: () => this.accountSharingState(),
       accountSharingPreview: this.accountSharingSettingPreview,
+      ...(this.hostReachabilityPreview
+        ? { hostReachabilityPreview: this.hostReachabilityPreview }
+        : {}),
       applicationSessions: this.applicationSessions,
       nativeRelayEnrollment: this.nativeRelayEnrollment,
       nativeSurfaceRegistry: this.nativeSurfaceRegistry,
@@ -6183,6 +6195,7 @@ export class StationRuntime {
     this.notificationService = notificationService;
     this.kitLifecycleReady = kitLifecycleReady;
     this.projectTaskRoomRuntime = projectTaskRoomRuntime;
+    this.stopWorktreeSizes = stopWorktreeSizes;
     this.projectRoomRuntime = projectRoomRuntime;
     this.browserService = browserService;
     this.taskRecordings = taskRecordings;
@@ -6888,6 +6901,8 @@ export class StationRuntime {
   }
 
   private async runShutdown(): Promise<void> {
+    this.stopWorktreeSizes?.();
+    this.stopWorktreeSizes = undefined;
     this.stopConversationTitleGeneration?.();
     this.stopConversationTitleGeneration = undefined;
     if (this.taskRecordings && !this.taskRecordingsShutdown) {

@@ -7,6 +7,7 @@ import {
   ResponsiveSurfaceActions,
 } from '../../components/ResponsiveDialogSurface';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import type { AppPlacement } from './appPlacement';
 import { InstallPluginModal } from './InstallPluginModal';
 import { InstallPreviewExtensionAccess } from './InstallPreviewExtensionAccess';
 import { InstallPreviewModal } from './InstallPreviewModal';
@@ -96,9 +97,10 @@ export function PluginModalStack({
   onConfirmInstall: (
     dataPolicy?: 'preserve' | 'retain-and-reset',
     agentEngines?: Record<string, string | null>,
+    placement?: AppPlacement,
   ) => void;
   onCancelRemove: () => void;
-  onConfirmRemove: (name: string) => void;
+  onConfirmRemove: (name: string, appSlugs: string[]) => void;
   onCloseLayoutAssignment: () => void;
   onToggleProject: (slug: string, checked: boolean) => void;
   onCreateProject: () => Promise<void>;
@@ -197,10 +199,11 @@ export function PluginModalStack({
       {removeConfirm && (
         <RemovePluginModal
           name={removeConfirm}
+          pluginName={removeConfirm}
           retainsData={removalRetainsData}
           proposal={proposal}
           onCancel={onCancelRemove}
-          onConfirm={() => onConfirmRemove(removeConfirm)}
+          onConfirm={(appSlugs) => onConfirmRemove(removeConfirm, appSlugs)}
         />
       )}
 

@@ -122,6 +122,14 @@ newer contents. Apply or dismiss a pending proposal before moving; unpublished
 content cannot travel into a Project. Saved dashboard sections and existing
 Layout tabs render in Main, a docked region, and the destination Project.
 
+With the **Plugin apps** preview on, the menu is an app's menu instead:
+**Open**, **Open beside chat**, **Move up** and **Move down**, **Rename** and
+**Remove…**. Your own Board keeps **Move to project…**; an installed app offers
+**Add to a project as a view…** and **About** instead. Station keeps the order
+you choose for you alone, across devices. **Remove…** asks first and offers
+**Undo** like **Delete**; removing an installed app's Board leaves the app
+installed.
+
 After you confirm **Delete**, or choose a Project in **Move to project…**, the
 Board leaves the sidebar and a notice offers **Undo**. **⌘Z** on macOS or
 **Ctrl+Z** on Windows and Linux also undoes the latest one. Station deletes or
@@ -137,7 +145,8 @@ dashboard. A plugin pane you added with **Add to my apps** (the **Plugin apps**
 preview; see [plugins](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md#let-a-pane-be-an-app-of-its-own))
 is a Board with one tab that renders the pane and no Project. It is listed
 under **Apps** like any Board and offers no **Build dashboard**, because the
-screen is the plugin's. Arbitrary plugin-pane composition still follows the existing Layout
+screen is the plugin's. Removing that plugin also removes the app, unless you
+renamed it or added tabs. Arbitrary plugin-pane composition still follows the existing Layout
 and Workspace Pane contracts; the dashboard editor offers the bounded built-in
 sections above. Instance-wide shared Boards are not part of this feature.
 

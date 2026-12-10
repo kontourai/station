@@ -1,6 +1,17 @@
 import type { DeviceSettings } from '@kontourai/station-contracts/device-settings';
 import { isComposingKeyEvent } from './isComposingKeyEvent';
 
+export const CHAT_RETURN_OPTIONS = [
+  { value: 'auto', label: 'Automatic (desktop sends, touch adds a line)' },
+  { value: 'send', label: 'Return sends' },
+  { value: 'newline', label: 'Return inserts a new line' },
+] as const satisfies ReadonlyArray<{
+  value: DeviceSettings['chatReturnBehavior'];
+  label: string;
+}>;
+export const CHAT_RETURN_HINT =
+  'Shift+Return adds a line. Ctrl/Cmd+Return sends.';
+
 /**
  * One submit-key policy for every chat composer (#4387).
  *

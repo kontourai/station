@@ -1,4 +1,4 @@
-import { hostname } from 'node:os';
+import { hostname, networkInterfaces } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
 import {
   type EngineConnectionId,
@@ -18,6 +18,10 @@ import {
   type HtmlReplyReference,
   isHtmlReplyPublication,
 } from '@kontourai/station-contracts/html-reply';
+import {
+  pairingApprovalCopy,
+  pairingUpgradeCopy,
+} from '@kontourai/station-contracts/pairing-copy';
 import { isPersonalTokenScope } from '@kontourai/station-contracts/personal-tokens';
 import { humanPrincipal as deploymentHumanPrincipal } from '@kontourai/station-contracts/principal';
 import { resolveProjectCheckoutStaleThresholds } from '@kontourai/station-contracts/project-checkout-freshness';
@@ -139,6 +143,7 @@ import {
 } from '../../security/station-control-request-authority.js';
 import { proposingTurnId } from '../../services/automation/automation-proposals.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
+import { bindGitHubNewItemsPreview } from '../../services/automation/github-poll.js';
 import {
   type BrowserProjectAuthorizer,
   createBrowserOperatorAuthorizer,
@@ -404,7 +409,10 @@ import {
   STATION_PROOF_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
 import type { ConfinementPreflight } from '@kontourai/station-contracts/execution-confinement';
-import type { EnvironmentRef } from '@kontourai/station-contracts/execution-target';
+import {
+  type EnvironmentRef,
+  environmentId,
+} from '@kontourai/station-contracts/execution-target';
 import type { IEmbeddingProvider } from '@kontourai/station-contracts/knowledge-index';
 import {
   MANAGED_POLICY_REMOTE_CLIENTS_CODE,
@@ -646,6 +654,7 @@ import {
   personSessionScope,
 } from '../../routes/orchestration/session-project-activity.js';
 import { createSessionWorkClaimRoutes } from '../../routes/orchestration/session-work-claims.js';
+import { createStandingAgentRoutes } from '../../routes/orchestration/standing-agents.js';
 import { createTaskBriefRoutes } from '../../routes/orchestration/task-brief.js';
 import { createTaskLearningRoutes } from '../../routes/orchestration/task-learning.js';
 import { createTaskMemoryRoutes } from '../../routes/orchestration/task-memory.js';
@@ -759,11 +768,7 @@ import {
   PairingFailureLimiter,
   type PairingFailureState,
 } from '../../security/pairing-failure-limiter.js';
-import {
-  grantedPairingScope,
-  type PairingScopeContextStore,
-  refusedOnWebSocket,
-} from '../../security/pairing-route-scopes.js';
+import { refusedOnWebSocket } from '../../security/pairing-route-scopes.js';
 import { runtimeRemoteStationReadAuthority } from '../../security/remote-station-read-authority.js';
 import {
   attestedBrowserVisibleHost,
@@ -836,7 +841,10 @@ import {
 } from '../../services/checkpoints/turn-checkpoint-capture.js';
 import { appHomeActive } from '../../services/connections/connection-env.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
+import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
+import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
+import { createTailscaleRunner } from '../../services/connections/tailscale-serve-exposure.js';
 import type { ConsentChannelService } from '../../services/consent/consent-channel.js';
 import type { DiscordGatewayService } from '../../services/discord/discord-gateway-service.js';
 import { engineHostAuth } from '../../services/engine-host-auth/service.js';
@@ -989,6 +997,13 @@ import {
 } from '../../services/orchestration/session-sender-identity.js';
 import { createSessionWorkItemModule } from '../../services/orchestration/session-work-item-module.js';
 import {
+  StandingAgentError,
+  StandingAgentsService,
+  standingAgentRoutineTurnKey,
+  standingAgentSetupMessage,
+} from '../../services/orchestration/standing-agents-service.js';
+import { STATION_FRAMED_TURN_CLIENT_ORIGIN } from '../../services/orchestration/station-turn-handoff.js';
+import {
   createTaskLeadReader,
   TaskQuestionWake,
   type TaskQuestionWakePorts,
@@ -1035,6 +1050,7 @@ import {
 } from '../../services/projects/project-s3-sources.js';
 import type { ProjectService } from '../../services/projects/project-service.js';
 import { resolveProjectWorkspacePath } from '../../services/projects/project-workspace-path.js';
+import { createProjectWorktreeSizer } from '../../services/projects/project-worktree-sizes.js';
 import type { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
 import { orchestrationSessionWorkspaceDirectory } from '../../services/projects/session-workspace-directory.js';
 import { createTaskBasisAppReadModule } from '../../services/projects/task-basis-app-read-module.js';
@@ -1208,6 +1224,7 @@ import {
   sanitizedTransportError,
 } from '../../utils/outward-error.js';
 import { expandTilde, safeHomeDirectory } from '../../utils/paths.js';
+import { createWorktreeFilesystemBudget } from '../../utils/worktree-fs-budget.js';
 import {
   createRequestDelegationResolver,
   type RequestDelegationSources,
@@ -1296,6 +1313,10 @@ import {
 } from './conversation-start-ports.js';
 import { createFullAccessRefusalIdentity } from './full-access-refusal-identity.js';
 import {
+  configurePairingEndpointCheckRoute,
+  type PairingEndpointCheckOptions,
+} from './pairing-endpoint-check-route.js';
+import {
   composeProjectLifecycle,
   composeScheduledProjectRuns,
 } from './project-lifecycle-composition.js';
@@ -1306,6 +1327,7 @@ import {
 import {
   mayAnswerDelegatedRequest,
   runtimeAttentionRouteOptions,
+  runtimePairingDecisionFor,
 } from './runtime-attention-route-options.js';
 import { composeProjectLibraryDeps } from './runtime-project-library.js';
 import {
@@ -1320,6 +1342,10 @@ import {
   readExecutionTargetAgent,
 } from './runtime-route-support.js';
 import { createSetupBundleRoutes } from './setup-bundle-routes.js';
+import {
+  configureStationReachabilityRoutes,
+  type StationReachabilityRouteOptions,
+} from './station-reachability-routes.js';
 import { composeSteppedEngine } from './stepped-engine-composition.js';
 import { createTaskBasisMcpInitialRead } from './task-basis-mcp-initial-read.js';
 import {
@@ -1334,6 +1360,50 @@ import {
 } from './workspace-pane-host-actions.js';
 
 type HonoApp = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
+
+/**
+ * #6048: what the reachability routes read about this Station. The routes
+ * answer is composed the same way as `GET /api/system/routes`
+ * (`runtime-route-support.ts`), whether or not that read is mounted here.
+ */
+function hostReachabilityRouteOptions(
+  context: ConfigureRuntimeRoutesContext,
+  preview: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector,
+  localClientsOnly: boolean,
+): StationReachabilityRouteOptions {
+  const ingress = publicIngressOriginResolver(context.port);
+  const environmentId = async () =>
+    (await context.environmentSecurityService.getPublicHandshake())
+      .environmentId;
+  const boundAddress = () =>
+    lanDiscoveryFor(context.configLoader).boundAddress();
+  const resolveRoutes = createStationRoutesResolver({
+    publication: () => context.consentChannel?.publication,
+    boundAddress,
+    networkInterfaces,
+    servedOrigins: () =>
+      context.consentChannel?.publication
+        ? Promise.resolve(context.consentChannel.publication.appOrigins)
+        : ingress.resolveOwned(),
+    magicDnsHost: () => ingress.magicDnsHost(),
+    environmentId,
+  });
+  return {
+    preview,
+    localClientsOnly: () => localClientsOnly,
+    apiPort: context.port,
+    routes: async () => (await resolveRoutes()).routes,
+    loopbackOnly: () => {
+      const address = boundAddress()?.address;
+      return (
+        address === undefined || address === '::1' || address.startsWith('127.')
+      );
+    },
+    environmentId,
+    runner: createTailscaleRunner(),
+    invalidate: () => ingress.invalidate(),
+  };
+}
 
 /**
  * The display name of the Station owner acting in person, for routes whose
@@ -1420,6 +1490,8 @@ export interface ConfigureRuntimeRoutesContext {
   accountSharing?: () => import('../../routes/system/account-sharing-routes.js').AccountSharingRuntimeState;
   /** #4305: the Feature Preview that offers that route. */
   accountSharingPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** #6048: the Feature Preview behind Connect a device's reachability fix. */
+  hostReachabilityPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   applicationSessions?: ApplicationSessionService;
   nativeRelayEnrollment?: NativeRelayEnrollmentService;
   nativeSurfaceRegistry?: NativeSurfaceRegistry;
@@ -1638,6 +1710,7 @@ interface ConfigureRuntimeRoutesResult {
   kitLifecycleReady: Promise<void>;
   projectTaskRoomRuntime?: ProjectTaskRoomRuntime;
   projectRoomRuntime: { close(): Promise<void> };
+  stopWorktreeSizes?: () => void;
   /**
    * Where live-surface producers register (#90). Undefined on hosted or
    * multi-tenant deployments, where the routes are not mounted at all.
@@ -1962,6 +2035,10 @@ export function configureRuntimeRoutes(
     description:
       'Group a Project’s Tasks by what they need next, and choose per Project when Station notifies you. Checks each open pull request’s merge queue on GitHub.',
   });
+  const automationNewItemsPreview = bindGitHubNewItemsPreview(
+    context.featurePreviews,
+    isHostedTenantExecutionRequired(),
+  );
   const connectedClientPresence = new ClientConnectionPresence({
     record: (op) => connectedClientPresenceOps.add(1, { op }),
   });
@@ -3093,6 +3170,7 @@ export function configureRuntimeRoutes(
     '/api/orchestration/sessions/:threadId/goal',
     '/api/orchestration/sessions/:threadId/worktree-settlement',
     '/api/projects/:slug/worktrees',
+    '/api/projects/:slug/worktrees/sizes',
     '/integrations/:serverId/ui/:toolName/initial-result',
     '/tool-approval/:approvalId',
     '/api/shares',
@@ -3460,7 +3538,9 @@ export function configureRuntimeRoutes(
     context.logger.warn(
       record.event === 'station.pairing.approved'
         ? 'Device pairing approved'
-        : 'Device pairing approval refused',
+        : record.event === 'station.pairing.match_mismatch'
+          ? 'Device pairing number mismatch'
+          : 'Device pairing approval refused',
       { ...record },
     );
   const pairingAuthFailureAudit = (record: PairingAuthFailureAuditRecord) =>
@@ -3922,8 +4002,23 @@ export function configureRuntimeRoutes(
     {
       operatorCli: () =>
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
-      resolvePublicIngressOrigin: publicIngressOriginResolver(context.port)
-        .resolve,
+      resolveOwnedIngressOrigins: publicIngressOriginResolver(context.port)
+        .resolveOwned,
+      endpointCheck: {
+        environmentId: async () =>
+          (await context.environmentSecurityService.getPublicHandshake())
+            .environmentId,
+        runner: createTailscaleRunner(),
+      },
+      ...(context.hostReachabilityPreview
+        ? {
+            reachability: hostReachabilityRouteOptions(
+              context,
+              context.hostReachabilityPreview,
+              localClientsOnly,
+            ),
+          }
+        : {}),
       groups: {
         groupOf: (principalId) =>
           context.environmentSecurityService.groupOf(principalId),
@@ -3960,6 +4055,21 @@ export function configureRuntimeRoutes(
         isRuntimeRequestPrincipalCurrent(
           request,
           context.environmentSecurityService,
+        ),
+      pairingDecisionFor: (request, pending) =>
+        runtimePairingDecisionFor(
+          request,
+          pending,
+          context.environmentSecurityService,
+        ),
+      mayDenyPairingRequest: (request, requestId) =>
+        runtimeRequestPrincipalMayAccessHttpRoute(
+          request,
+          context.environmentSecurityService,
+          {
+            method: 'DELETE',
+            path: `/api/pairing/requests/${encodeURIComponent(requestId)}`,
+          },
         ),
       connectedClientPresence,
       clientPresenceAvailable: hostedTenantRegistry === undefined,
@@ -4514,6 +4624,15 @@ export function configureRuntimeRoutes(
             canonicalTaskSourceMayRead(request, task.id),
           () => isRequestPrincipalCurrent(request),
         );
+      },
+      {
+        preview: context.featurePreviews.bind({
+          id: 'usage-by-agent',
+          label: 'Usage by agent',
+          description:
+            'Group recorded usage on this Station by the Agent that ran each turn.',
+        }),
+        listAgents: () => context.agentService.listAgents(),
       },
     ),
   );
@@ -7658,6 +7777,87 @@ export function configureRuntimeRoutes(
     }
   }
 
+  const standingAgentsPreview = context.featurePreviews.bind({
+    id: 'standing-agents',
+    label: 'Standing Agents',
+    description:
+      'Set up named agents with home chats, memory notes and routines. Starting a chat or running a routine can use model credits.',
+  });
+  const standingAgents = new StandingAgentsService({
+    homeDir: context.configLoader.getProjectHomeDir(),
+    scheduler: () => threadInbox && projectScheduler,
+    chatHasFullAccess: (conversationId) =>
+      context.orchestrationService.sessionMayUseFullAccess(
+        context.orchestrationService.currentConversationSessionId(
+          conversationId,
+        ),
+      ),
+    enabled: () =>
+      standingAgentsPreview.select({
+        enabled: () => true,
+        disabled: () => false,
+      }),
+    peers: () =>
+      peerCredentialStore.list().map((peer) => ({
+        id: peer.environmentId,
+        name: peer.label ?? peer.environmentId,
+      })),
+    start: stationServerEntry(async (agent, { userId, recheck }) => {
+      const conversationId = agent.home.conversationId;
+      let forwarder: typeof remoteStations | undefined;
+      if (agent.host.kind === 'peer') {
+        if (
+          agent.host.stationId ===
+          context.environmentSecurityService.devicePairing.environmentId()
+        )
+          throw new StandingAgentError(
+            409,
+            'The saved Station points to this Station.',
+          );
+        const peer = await remoteStations.resolve(agent.host.stationId);
+        if (peer.kind !== 'peer')
+          throw new StandingAgentError(
+            409,
+            'Choose a Station saved as a peer.',
+          );
+        if (!peerCredentialStore.get(agent.host.stationId))
+          throw new StandingAgentError(404, 'Saved Station not found.');
+        forwarder = { resolve: async () => peer };
+      }
+      recheck();
+      const handle = await executeExecutionTargetMessage(
+        {
+          target: {
+            environment:
+              agent.host.kind === 'local'
+                ? { kind: 'current' }
+                : { kind: 'saved', id: environmentId(agent.host.stationId) },
+            agent: agentId(agent.agentSlug),
+          },
+          conversationId,
+          clientTurnId: `standing-agent-setup:${agent.id}`,
+          clientOrigin: STATION_FRAMED_TURN_CLIENT_ORIGIN,
+          ownerAttribution: 'verified-bound',
+          message: standingAgentSetupMessage(agent),
+          startTitle: agent.name,
+          userId,
+          fullAccessGrant: null,
+          setApprovalMode: 'ask',
+          setApprovalModeBasedOn: null,
+          readAuthority: readAuthorityForExecution(userId),
+        },
+        context.orchestrationService,
+        undefined,
+        forwarder,
+      );
+      if (handle.conversationId !== conversationId)
+        throw new StandingAgentError(
+          409,
+          'The Station did not confirm the reserved home chat.',
+        );
+    }),
+  });
+
   /** The fold, ownership and bus ports both durable deliveries read. */
   function conversationDeliveryPorts(eventStore: EventStore) {
     return {
@@ -7719,6 +7919,10 @@ export function configureRuntimeRoutes(
   ): ScheduledConversationRuns {
     return new ScheduledConversationRuns({
       submit: (input) => inbox.submit(input),
+      prepareRoutine: (input, key) => ({
+        key: standingAgentRoutineTurnKey(input.jobName, key),
+        prompt: standingAgents.routinePrompt(input.jobName, input.prompt),
+      }),
       conversationExists: (conversationId) =>
         eventStore.conversationSessions(conversationId).length > 0,
       entry: (conversationId, clientTurnId) =>
@@ -7765,6 +7969,11 @@ export function configureRuntimeRoutes(
       },
       store: eventStore.threadInboxStore(),
       placementRefusal: (input) =>
+        standingAgents.placementRefusal(
+          input.conversationId,
+          input.clientTurnId,
+          input.payload.actor.userId,
+        ) ??
         coordinatorPlacement?.placementRefusal({
           conversationId: input.conversationId,
           clientTurnId: input.clientTurnId,
@@ -8283,6 +8492,7 @@ export function configureRuntimeRoutes(
               context.projectService,
             ),
             // #5869: read at each proposal and each confirmation.
+            newItemsPreview: automationNewItemsPreview,
             stepsEnabled: () =>
               bindAutomationStepsPreview(context.featurePreviews).select({
                 enabled: () => true,
@@ -8677,6 +8887,12 @@ export function configureRuntimeRoutes(
       resolveAgentDispatchActor,
       stationControlDispatchScope,
       isRequestPrincipalCurrent,
+      mayRespondToInputRequest: (request) =>
+        runtimeRequestPrincipalMayAccessHttpRoute(
+          request,
+          context.environmentSecurityService,
+          { method: 'POST', path: '/api/orchestration/commands' },
+        ),
       mayRequestMemoryContinuation: (request, id) =>
         runtimeRequestPrincipalMayAccessHttpRoute(
           request,
@@ -11355,7 +11571,8 @@ export function configureRuntimeRoutes(
   );
   const personalLayoutResolver =
     buildProjectResolutionRouteDeps(context).resolver;
-  // #6000: adding an installed plugin's pane as a person's own app.
+  // #6000: adding an installed plugin's pane as a person's own app, and
+  // #5462 its layout.
   const paneAppsPreview = context.featurePreviews.bind({
     id: 'pane-apps',
     label: 'Plugin apps',
@@ -11432,6 +11649,23 @@ export function configureRuntimeRoutes(
         layoutCatalog.listPluginWorkspacePaneContributions(),
       paneAppsEnabled: () =>
         paneAppsPreview.select({ enabled: () => true, disabled: () => false }),
+      // #5462: an installed, enabled plugin layout, for adding it as an app.
+      resolvePluginLayout: (plugin, layoutSlug) => {
+        const item = layoutCatalog
+          .listLayouts()
+          .find(
+            (candidate) =>
+              candidate.source === 'plugin' &&
+              candidate.plugin === plugin &&
+              (layoutSlug === undefined || candidate.slug === layoutSlug),
+          );
+        if (!item) return undefined;
+        try {
+          return layoutCatalog.resolveForApply(item.id);
+        } catch {
+          return undefined;
+        }
+      },
     }),
   );
   // #3276: `GET /api/projects` and `/api/boot`'s `projects` section answer
@@ -12600,7 +12834,43 @@ export function configureRuntimeRoutes(
     '.review-evidence-workspaces',
   );
   const projectWorktreeSettlements = context.worktreeOutputSettlements?.();
+  let stopWorktreeSizes: (() => void) | undefined;
   if (context.orchestrationEventStore && projectWorktreeSettlements) {
+    const filesystemBudget = createWorktreeFilesystemBudget();
+    const sessionId = (conversationId: string) =>
+      context.orchestrationService.currentConversationSessionId(conversationId);
+    const worktreeSizes = createProjectWorktreeSizer(filesystemBudget, (id) =>
+      context.orchestrationService.hasActiveTurn(sessionId(id)),
+    );
+    const keptWorktreeSizesPreview = context.featurePreviews.bind({
+      id: 'kept-worktree-sizes',
+      label: 'Kept worktree sizes',
+      description:
+        'Show how much disk each kept chat worktree uses. Station reads each folder to measure it.',
+    });
+    const unsubscribePreview = context.featurePreviews.subscribe(
+      (id, enabled) => {
+        if (id === 'kept-worktree-sizes' && !enabled) worktreeSizes.clear();
+      },
+    );
+    const unsubscribeTurns = context.eventBus.subscribe((frame) => {
+      if (frame.event !== SERVER_EVENTS.ORCHESTRATION_EVENT) return;
+      const event = frame.data?.event as
+        | { method?: unknown; threadId?: unknown }
+        | undefined;
+      if (
+        event?.method === 'turn.started' &&
+        typeof event.threadId === 'string'
+      ) {
+        worktreeSizes.cancelActiveTurn(event.threadId, sessionId);
+      }
+    });
+    stopWorktreeSizes = () => {
+      unsubscribePreview();
+      unsubscribeTurns();
+      worktreeSizes.stop();
+    };
+    context.orchestrationEventStore.onClosing(stopWorktreeSizes);
     context.app.route(
       '/api/projects',
       createProjectWorktreeRoutes({
@@ -12622,6 +12892,8 @@ export function configureRuntimeRoutes(
         authority: conversationReadAuthorityForRequest,
         current: isRequestPrincipalCurrent,
         canReachDiscard: (request) => !isAdmittedAccountBoundRequest(request),
+        sizesPreview: keptWorktreeSizesPreview,
+        worktreeSizes,
         canReadUnrecorded: (request) =>
           isPersonalHost &&
           conversationReadAuthorityForRequest(request).mode === 'personal' &&
@@ -12629,6 +12901,7 @@ export function configureRuntimeRoutes(
             getRuntimeAuthenticatedRequestPrincipal(request),
           ),
         readWorktrees: createProjectKeptWorktreeReader({
+          filesystemBudget,
           orchestrationService: context.orchestrationService,
           eventStore: context.orchestrationEventStore,
           settlements: projectWorktreeSettlements,
@@ -13914,6 +14187,7 @@ export function configureRuntimeRoutes(
     '/api/coding',
     createCodingRoutes(context.fileTreeService, {
       resolveProjectFolder: resolveWorkspacePath,
+      memberCaller: memberCallerForRequest,
       visibility: { resolvePrincipal: resolveOrchestrationRequestPrincipal },
     }),
   );
@@ -14650,9 +14924,11 @@ export function configureRuntimeRoutes(
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
     projectOverviewPreview,
+    automationNewItemsPreview,
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),
+    jobRefusal: (job) => standingAgents.routineRefusal(job),
     ...(scheduledProjectRuns ? { projectRuns: scheduledProjectRuns } : {}),
     projectHold: projectLifecycle.projectHold,
     // #2064 (D4): the same aggregate `/api/survey-flow-reviews` serves, over
@@ -15040,6 +15316,17 @@ export function configureRuntimeRoutes(
     }),
   );
   context.app.route(
+    '/api/orchestration/standing-agents',
+    createStandingAgentRoutes({
+      preview: standingAgentsPreview,
+      service: isHostedTenantExecutionRequired() ? undefined : standingAgents,
+      person: (c) =>
+        isCurrentConversationPerson(c) ? agentSchedule.person(c) : undefined,
+      operator: isOperatorInPersonNotAgent,
+      logger: context.logger,
+    }),
+  );
+  context.app.route(
     '/scheduler',
     createSchedulerRoutes(schedulerService, context.logger, {
       // Mode only: the scheduler is hidden when hosted, whoever asks.
@@ -15136,6 +15423,7 @@ export function configureRuntimeRoutes(
               },
               actionsUnavailable: () => automationActions?.unavailable(),
               stepsPreview: bindAutomationStepsPreview(context.featurePreviews),
+              newItemsPreview: automationNewItemsPreview,
               steppedEngine: composeSteppedEngine(context).check,
               // No action runtime (no event store): steps are unavailable.
               answerStep: async (input) =>
@@ -15462,6 +15750,7 @@ export function configureRuntimeRoutes(
     kitLifecycleReady,
     projectTaskRoomRuntime,
     projectRoomRuntime,
+    stopWorktreeSizes,
     liveSurfaceRegistry,
     taskRecordings,
     browserService,
@@ -15766,9 +16055,12 @@ async function readPairingOfferJson(
   }
 }
 
-function pairingErrorStatus(error: unknown): 400 | 403 | 404 | 409 | 410 | 429 {
+function pairingErrorStatus(
+  error: unknown,
+): 400 | 403 | 404 | 409 | 410 | 429 | 503 {
   if (!(error instanceof DevicePairingError)) return 400;
   if (error.code === 'offer_capacity_reached') return 429;
+  if (error.code === 'match_number_unavailable') return 503;
   // 403, not 401: the caller may well have presented nothing, but the fix is
   // not "authenticate this same request" — an approval this request is not
   // permitted to make has to happen somewhere else (the host CLI, or a session
@@ -15788,6 +16080,8 @@ function pairingErrorStatus(error: unknown): 400 | 403 | 404 | 409 | 410 | 429 {
   if (error.code === 'offer_expired') return 410;
   if (
     error.code === 'offer_unavailable' ||
+    error.code === 'match_number_mismatch' ||
+    error.code === 'request_decided' ||
     error.code === 'request_not_confirmed' ||
     error.code === 'device_active' ||
     // station#3816: a conflict, not a bad request — the caller's edit was
@@ -15800,6 +16094,15 @@ function pairingErrorStatus(error: unknown): 400 | 403 | 404 | 409 | 410 | 429 {
   }
   return 400;
 }
+
+const PAIRING_MATCH_UPDATE_REQUIRED = {
+  error: 'update_required',
+  message: pairingUpgradeCopy.update_required,
+} as const;
+
+const MATCH_NUMBER_ON_PASSKEY_PAGE = {
+  error: 'match_number_on_passkey_page',
+} as const;
 
 function pairingErrorCode(error: unknown): string {
   return error instanceof DevicePairingError ? error.code : 'invalid_request';
@@ -16194,6 +16497,16 @@ export function configureDevicePairingPublicRoutes(
       return c.json({ error: 'invalid_request' }, 400);
     if (!timingSafeSecretEqual(body.secret, localGrantSecret))
       return c.json({ error: 'local_grant_forbidden' }, 403);
+    if (body.action === 'approve') {
+      return c.json(
+        {
+          error: 'review_in_station',
+          message:
+            'Review this request in Station › Devices with access. Approving there needs the number the device shows.',
+        },
+        400,
+      );
+    }
     try {
       if (body.action === 'list') {
         try {
@@ -16205,9 +16518,7 @@ export function configureDevicePairingPublicRoutes(
       }
       const requestId = body.requestId as string;
       let result: DevicePairingRequest;
-      if (body.action === 'approve') {
-        result = pairing.confirmRequest(requestId, { kind: 'local-grant' });
-      } else if (pairing.isRelayEnrollmentRequest(requestId)) {
+      if (pairing.isRelayEnrollmentRequest(requestId)) {
         if (!options.relayEnrollment)
           return c.json({ error: 'person_binding_unavailable' }, 409);
         const request = pairing
@@ -16221,10 +16532,7 @@ export function configureDevicePairingPublicRoutes(
         result = pairing.denyRequest(requestId);
       }
       options.audit?.({
-        event:
-          body.action === 'approve'
-            ? 'station.pairing.approved'
-            : 'station.pairing.refused',
+        event: 'station.pairing.refused',
         approver: 'local-grant',
         source: result.source,
         timestamp: Date.now(),
@@ -16300,41 +16608,18 @@ export function configureDevicePairingPublicRoutes(
       return c.json({ error: 'local_grant_forbidden' }, 403);
     }
     try {
-      const offer = pairing.createOffer({
+      const { replacement, ...result } = pairing.mintDeviceSession({
         endpoint: new URL(c.req.url).origin,
-        // Exchanged below with home possession (#4519).
-        homePossession: true,
-      });
-      const request = pairing.requestPairing({
-        offerId: offer.offerId,
-        proof: offer.challenge,
         deviceName: body.deviceName,
         clientInstanceId: body.clientInstanceId as string | undefined,
-        source: 'same-origin',
-        // Not 'off-box': this request never left the machine. `local-grant`
-        // approval below does not consult this value at all (see
-        // `PairingApproval`'s doc) — it is recorded honestly rather than
-        // spoofed to fit the unauthenticated-approval path.
-        requesterPosition: 'unproven',
+        locality: 'home-possession',
+        mintKind: 'local-grant',
       });
-      const approval: PairingApproval = { kind: 'local-grant' };
-      pairing.confirmRequest(request.requestId, approval);
       options.audit?.({
         event: 'station.pairing.approved',
         approver: 'local-grant',
-        source: request.source,
+        source: 'same-origin',
         timestamp: Date.now(),
-      });
-      const { replacement, ...result } = pairing.exchange({
-        offerId: offer.offerId,
-        proof: offer.challenge,
-        requestId: request.requestId,
-        clientInstanceId: body.clientInstanceId as string | undefined,
-        locality: 'home-possession',
-        // The one mint path that proves the caller read the owner-only
-        // per-boot secret FILE — the discriminator the native consent
-        // broker requires (station#3677 PR 3).
-        mintKind: 'local-grant',
       });
       deviceSessionExchanges.add(1, { outcome: 'issued', replacement });
       return c.json(result, 200);
@@ -16486,46 +16771,13 @@ export function configureDevicePairingPublicRoutes(
     // phone and a desktop could not both stay signed in. A browser that
     // already holds a session took the branch above and keeps its device.
     const uiBootstrapClientInstanceId = randomUUID();
-    let bootstrapOfferId: string | undefined;
     try {
-      const offer = pairing.createOffer({
+      const { replacement, ...result } = pairing.mintDeviceSession({
         endpoint: new URL(c.req.url).origin,
-        // Exchanged below with home possession only for a caller on this
-        // machine; any other is refused under the #4519 limit.
-        ...(isSameMachineBrowserCaller(c) ? { homePossession: true } : {}),
-      });
-      bootstrapOfferId = offer.offerId;
-      const request = pairing.requestPairing({
-        offerId: offer.offerId,
-        proof: offer.challenge,
         deviceName: browserName,
         clientInstanceId: uiBootstrapClientInstanceId,
-        source: 'same-origin',
-        requesterPosition: 'unproven',
-      });
-      pairing.confirmRequest(request.requestId, { kind: 'ui-bootstrap' });
-      const { replacement, ...result } = pairing.exchange({
-        offerId: offer.offerId,
-        proof: offer.challenge,
-        requestId: request.requestId,
-        clientInstanceId: uiBootstrapClientInstanceId,
-        // Bind locality at mint. The launcher token was printed on this
-        // machine's terminal and `isSameMachineBrowserCaller` proves the
-        // browser presenting it is on this machine too — whether it reached
-        // the server socket directly or through Station's own UI proxy, which
-        // is what the printed `http://127.0.0.1:<uiPort>/#…` URL does
-        // (station#3876). A phone through that same proxy, a Serve hop, and
-        // an unattested header all still mint a session that is not the local
-        // operator.
         ...(isSameMachineBrowserCaller(c)
-          ? {
-              locality: 'home-possession',
-              // Same possession proof, DIFFERENT custody: this credential is
-              // handed to browser JS on the host, so it must never satisfy
-              // the native broker's local-grant requirement (station#3677
-              // PR 3 — same-origin plugin code runs where this token lives).
-              mintKind: 'ui-bootstrap',
-            }
+          ? { locality: 'home-possession', mintKind: 'ui-bootstrap' }
           : {}),
       });
       // Keep a valid capability retryable when the exchange refuses (for
@@ -16537,7 +16789,7 @@ export function configureDevicePairingPublicRoutes(
       options.audit?.({
         event: 'station.pairing.approved',
         approver: 'ui-bootstrap',
-        source: request.source,
+        source: 'same-origin',
         timestamp: Date.now(),
       });
       deviceSessionExchanges.add(1, { outcome: 'issued', replacement });
@@ -16563,10 +16815,6 @@ export function configureDevicePairingPublicRoutes(
         delivery: DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
       });
     } catch (error) {
-      // A refused exchange leaves a confirmed bootstrap request behind. It is
-      // never useful without the launcher-owned offer, so cancel it before
-      // returning: repeated quota retries must not consume offer capacity.
-      if (bootstrapOfferId) pairing.discardOffer(bootstrapOfferId);
       return c.json(
         { error: pairingErrorCode(error) },
         pairingErrorStatus(error),
@@ -16668,6 +16916,8 @@ export function configureDevicePairingPublicRoutes(
       });
       return c.json({ error: 'invalid_request' }, 400);
     }
+    if (body.showsMatchNumber !== true)
+      return c.json(PAIRING_MATCH_UPDATE_REQUIRED, 400);
     const account = options.accountAuthentication?.current(c.req.raw);
     if (
       body.requireAccountBinding === true &&
@@ -16775,7 +17025,7 @@ export function configureDevicePairingPublicRoutes(
         source: requestSource,
         outcome: 'requested',
       });
-      // The requester shows the operator what to run to approve it.
+      c.header('Cache-Control', 'no-store');
       return c.json(
         { ...result, operatorCli: options.operatorCli?.() ?? 'station' },
         202,
@@ -16855,32 +17105,36 @@ export function configureDevicePairingPublicRoutes(
       return c.json({ error: 'invalid_request' }, 400);
     }
     try {
-      const request = pairing.requestPairing({
-        deviceName: body.deviceName,
-        offerId: body.offerId,
-        proof: body.proof,
-        clientInstanceId: body.clientInstanceId as string | undefined,
-        source: 'pairing-code',
-        requesterPosition: pairingRequesterPosition(c),
-        ...(() => {
-          const account = options.accountAuthentication?.current(c.req.raw);
-          return account?.kind === 'authenticated'
-            ? {
-                accountCandidate: {
-                  issuer: options.accountAuthentication!.describe().issuer,
-                  subject: account.session.subject,
-                  displayName: account.session.displayName,
-                },
-                accountCandidateSessionId: account.session.sessionId,
-              }
-            : {};
-        })(),
-      });
+      const request = pairing.requestPairing(
+        {
+          deviceName: body.deviceName,
+          offerId: body.offerId,
+          proof: body.proof,
+          clientInstanceId: body.clientInstanceId as string | undefined,
+          source: 'pairing-code',
+          requesterPosition: pairingRequesterPosition(c),
+          ...(() => {
+            const account = options.accountAuthentication?.current(c.req.raw);
+            return account?.kind === 'authenticated'
+              ? {
+                  accountCandidate: {
+                    issuer: options.accountAuthentication!.describe().issuer,
+                    subject: account.session.subject,
+                    displayName: account.session.displayName,
+                  },
+                  accountCandidateSessionId: account.session.sessionId,
+                }
+              : {};
+          })(),
+        },
+        body.showsMatchNumber === true,
+      );
       devicePairingRequests.add(1, {
         source: request.source,
         outcome: 'requested',
       });
       failureLimiter.finalize(admission.admission, 'success');
+      if (request.status === 'pending') c.header('Cache-Control', 'no-store');
       return c.json(request, 202);
     } catch (error) {
       if (isPairingAuthenticationFailure(error)) {
@@ -16898,6 +17152,11 @@ export function configureDevicePairingPublicRoutes(
       } else {
         failureLimiter.finalize(admission.admission, 'pending');
       }
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'update_required'
+      )
+        return c.json(PAIRING_MATCH_UPDATE_REQUIRED, 400);
       return c.json(
         { error: pairingErrorCode(error) },
         pairingErrorStatus(error),
@@ -17101,6 +17360,12 @@ export function configureDevicePairingPublicRoutes(
           reason: pairingErrorCode(error),
         });
       }
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'request_denied' &&
+        error.reason
+      )
+        return c.json({ error: 'request_denied', reason: error.reason }, 403);
       return c.json(
         { error: pairingErrorCode(error) },
         pairingErrorStatus(error),
@@ -17216,7 +17481,10 @@ export interface PairingApprovalAuditRecord {
    * name for approvals must not also be handed every refusal (station#1490
    * delta review L2).
    */
-  readonly event: 'station.pairing.approved' | 'station.pairing.refused';
+  readonly event:
+    | 'station.pairing.approved'
+    | 'station.pairing.refused'
+    | 'station.pairing.match_mismatch';
   readonly approver: PairingApproval['kind'];
   readonly source: DevicePairingRequest['source'];
   readonly timestamp: number;
@@ -17284,8 +17552,25 @@ export function configureDevicePairingHostRoutes(
      * #3557: Station groups for people. Omitted, the people routes answer
      * 404 (a harness that does not exercise them).
      */
-    /** Daemon-validated HTTPS Serve origins for this Station, never client headers. */
-    resolvePublicIngressOrigin?: () => Promise<readonly string[] | undefined>;
+    /**
+     * Daemon-validated HTTPS Serve origins this Station owns, never client
+     * headers: what the endpoint suggestions offer and the allowed-address
+     * list reports as Station's own. A shared Serve origin is neither, so an
+     * operator can still allow it explicitly (#6048).
+     */
+    resolveOwnedIngressOrigins?: () => Promise<readonly string[] | undefined>;
+    /**
+     * #6048: why a phone cannot reach this Station, and making it reachable
+     * on the operator's tailnet. Omitted (a hosted runtime, a harness), the
+     * reachability routes answer 404.
+     */
+    reachability?: StationReachabilityRouteOptions;
+    /**
+     * #6048: checking that a typed address answers as this Station before a
+     * pairing code carries it. Omitted (a harness), the check answers 404 and
+     * Connect a device makes the code unchecked, as before.
+     */
+    endpointCheck?: PairingEndpointCheckOptions;
     groups?: {
       groupOf(principalId: string): StationGroup;
       assignments(): StationGroupAssignment[];
@@ -17299,6 +17584,11 @@ export function configureDevicePairingHostRoutes(
     audit?: (record: PairingApprovalAuditRecord) => void;
     verifyOperatorCredential?: (credential: string) => boolean;
     isApprovalCurrent?: (request: Request) => boolean;
+    pairingDecisionFor?: (
+      request: Request,
+      pending: Parameters<typeof runtimePairingDecisionFor>[1],
+    ) => ReturnType<typeof runtimePairingDecisionFor>;
+    mayDenyPairingRequest?: (request: Request, requestId: string) => boolean;
     connectedClientPresence?: ClientConnectionPresence;
     /** Hosted tenants cannot safely share this process-local aggregate. */
     clientPresenceAvailable?: boolean;
@@ -17353,6 +17643,17 @@ export function configureDevicePairingHostRoutes(
   },
 ): void {
   const audit = options.audit;
+  const recordMismatch =
+    (approver: PairingApproval['kind']) =>
+    (source: DevicePairingRequest['source']) => {
+      devicePairingRequests.add(1, { source, outcome: 'mismatch', approver });
+      audit?.({
+        event: 'station.pairing.match_mismatch',
+        approver,
+        source,
+        timestamp: Date.now(),
+      });
+    };
   // A refused approval names the command that approves it on this host.
   const approvalRequiresOperator = (c: Context) =>
     c.json(
@@ -17552,11 +17853,13 @@ export function configureDevicePairingHostRoutes(
       passkeyId: string,
       sessionId: string,
       assertCurrent: () => void,
+      matchNumber?: string,
     ) => Promise<ConsentEffect | ConsentSecretEffect>,
     forbiddenPasskeyId?: string,
     items: readonly { label: string; detail: string }[] = [],
     warning?: string,
     details?: readonly { label: string; detail: string }[],
+    matchNumberDeviceName?: string,
   ) => {
     const session = operatorSession(c.req.raw);
     const channel = options.consentChannel;
@@ -17575,44 +17878,54 @@ export function configureDevicePairingHostRoutes(
       tenantId: channel.tenantId,
       target,
       ceremony: 'webauthn',
+      ...(matchNumberDeviceName ? { entry: 'match-number' as const } : {}),
       operatorSessionId: session.sessionId,
       rateKey: session.sessionId,
       requester: { kind: 'operator-session', id: session.sessionId },
       description: {
-        title: 'Review access change',
+        title: matchNumberDeviceName ? summary : 'Review access change',
         summary,
+        ...(matchNumberDeviceName ? { matchNumberDeviceName } : {}),
         items,
         ...(details ? { details } : {}),
         ...(warning ? { warning } : {}),
-        approveLabel: 'Confirm with passkey',
+        approveLabel: matchNumberDeviceName
+          ? 'Approve'
+          : 'Confirm with passkey',
         denyLabel: 'Cancel',
       },
       revalidateTarget: async () => {
         assertSessionCurrent();
         return currentTarget();
       },
-      commitApproval: async (passkeyId) => {
-        // Recheck synchronously at the mutation seam, after the store's await.
-        assertSessionCurrent();
-        if (!passkeyId || currentTarget()?.fingerprint !== target.fingerprint)
+      commitApproval: async (passkeyId, matchNumber) => {
+        const assertTargetCurrent = () => {
+          assertSessionCurrent();
+          const liveTarget = currentTarget();
+          if (liveTarget?.fingerprint !== target.fingerprint)
+            throw new ConsentCommitRefusedError(
+              'This changed since you asked. Nothing was applied; open a new request.',
+              false,
+              matchNumberDeviceName && !liveTarget
+                ? 'not_pending'
+                : 'target_changed',
+            );
+        };
+        assertTargetCurrent();
+        if (!passkeyId)
           throw new ConsentCommitRefusedError(
-            'This changed since you asked. Nothing was applied; open a new request.',
-            false,
-            'target_changed',
+            'A fresh passkey assertion is required.',
           );
         if (passkeyId === forbiddenPasskeyId)
           throw new ConsentCommitRefusedError(
             'Use a different passkey to revoke this one.',
           );
-        return commit(passkeyId, session.sessionId, () => {
-          assertSessionCurrent();
-          if (currentTarget()?.fingerprint !== target.fingerprint)
-            throw new ConsentCommitRefusedError(
-              'This changed since you asked. Nothing was applied; open a new request.',
-              false,
-              'target_changed',
-            );
-        });
+        return commit(
+          passkeyId,
+          session.sessionId,
+          assertTargetCurrent,
+          matchNumber,
+        );
       },
     });
     if (!created.ok) return c.json({ error: created.reason }, 429);
@@ -17930,7 +18243,7 @@ export function configureDevicePairingHostRoutes(
     if (!current()) return c.json({ error: 'unauthorized' }, 401);
     let endpoints: readonly string[] | undefined;
     try {
-      endpoints = await options.resolvePublicIngressOrigin?.();
+      endpoints = await options.resolveOwnedIngressOrigins?.();
     } catch {
       endpoints = undefined;
     }
@@ -17939,6 +18252,54 @@ export function configureDevicePairingHostRoutes(
       endpoints: endpoints?.slice(0, 8) ?? [],
       source: 'tailscale-serve',
     });
+  });
+  configureStationReachabilityRoutes(app, {
+    reachability: options.reachability,
+    isPrincipalCurrent: (request) => {
+      try {
+        return isRequestPrincipalCurrent(request) === true;
+      } catch {
+        return false;
+      }
+    },
+    // The operator on this computer: the host's operator credential, or a
+    // Device minted here by home possession (the desktop app's own grant, or
+    // a browser opened from a `station open` link on this machine) holding
+    // device-access management. A paired phone or another computer, even an
+    // owner device, is refused: this changes the host's own Tailscale
+    // configuration. Agents never may.
+    mayChangeReachability: (c) => {
+      const request = c.req.raw;
+      if (options.isApprovalCurrent?.(request) !== true) return false;
+      if (isAgentOriginatedRequest(request)) return false;
+      if (currentOperator(c, request)) return true;
+      const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+      if (principal?.authority !== 'device-credential') return false;
+      try {
+        // `access:manage` is already required at ingress for every
+        // `/api/pairing` leaf and rechecked by `isApprovalCurrent` above.
+        return (
+          pairing.credentialLocality(principal.credential) === 'home-possession'
+        );
+      } catch {
+        return false;
+      }
+    },
+    approvalRequiresOperator,
+  });
+  configurePairingEndpointCheckRoute(app, {
+    options: options.endpointCheck,
+    isPrincipalCurrent: (request) => {
+      try {
+        return isRequestPrincipalCurrent(request) === true;
+      } catch {
+        return false;
+      }
+    },
+    // The offer route's own rule: whoever may make the code may check the
+    // address it will carry.
+    mayCreateOffer: (request) => options.isApprovalCurrent?.(request) === true,
+    approvalRequiresOperator,
   });
   app.post('/api/pairing/offers', async (c) => {
     const body = await readPairingOfferJson(c.req.raw);
@@ -18005,20 +18366,88 @@ export function configureDevicePairingHostRoutes(
       );
     }
   });
+  const approveWithPasskey = (
+    requestId: string,
+    passkeyId: string,
+    sessionId: string,
+    scope: string,
+    matchNumber: string | undefined,
+    binding?: { principalId: string; kind: 'account' },
+  ) => {
+    if (!options.operatorSessions?.isStepUpPasskeyCurrent(passkeyId))
+      throw new ConsentCommitRefusedError(
+        'Your operator session ended; sign in again.',
+        false,
+        'session_ended',
+      );
+    try {
+      return pairing.confirmRequest(
+        requestId,
+        { kind: 'operator-passkey', passkeyId, sessionId },
+        binding,
+        {
+          scope,
+          matchNumber,
+          mayDeny: true,
+          onMismatch: recordMismatch('operator-passkey'),
+        },
+      );
+    } catch (error) {
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'match_number_mismatch'
+      )
+        throw new ConsentCommitRefusedError(
+          pairingApprovalCopy.mismatchTitle,
+          false,
+          error.code,
+        );
+      if (
+        error instanceof DevicePairingError &&
+        (error.code === 'request_decided' || error.code === 'request_not_found')
+      )
+        throw new ConsentCommitRefusedError(
+          pairingApprovalCopy.decided,
+          false,
+          'not_pending',
+        );
+      throw error;
+    }
+  };
   app.get('/api/pairing/requests', async (c) => {
     try {
       await options.relayEnrollment?.cleanupExpired();
     } catch {
       return c.json({ error: 'pairing_unavailable' }, 503);
     }
-    return c.json({ requests: pairing.listRequests() });
+    return c.json({
+      requests: pairing.listRequests().map((request) => {
+        if (
+          request.status !== 'pending' ||
+          pairing.isRelayEnrollmentRequest(request.requestId)
+        )
+          return request;
+        const decision = options.pairingDecisionFor?.(c.req.raw, {
+          kind: request.kind ?? 'device',
+          scope: request.scope,
+          requireAccountBinding: request.requireAccountBinding,
+        });
+        return decision?.numberEntry
+          ? { ...request, numberEntry: decision.numberEntry }
+          : request;
+      }),
+    });
   });
   app.post('/api/pairing/requests/:requestId/account-consent', async (c) => {
     if (isAgentOriginatedRequest(c.req.raw))
       return c.json({ error: 'authentication_required' }, 403);
-    const body = await readPairingOfferJson(c.req.raw, new Set(['']));
-    if (!body || Object.keys(body).length !== 0)
-      return c.json({ error: 'invalid_request' }, 400);
+    const body = await readPairingOfferJson(
+      c.req.raw,
+      new Set(['', 'matchNumber']),
+    );
+    if (!body) return c.json({ error: 'invalid_request' }, 400);
+    if (Object.hasOwn(body, 'matchNumber'))
+      return c.json(MATCH_NUMBER_ON_PASSKEY_PAGE, 400);
     const requestId = c.req.param('requestId');
     const accountAuthentication = options.accountAuthentication;
     const snapshot = (): ConsentTargetSnapshot | null => {
@@ -18062,7 +18491,7 @@ export function configureDevicePairingHostRoutes(
       target,
       `Approve access for “${request.deviceName}” and link it to this account.`,
       snapshot,
-      async (_passkeyId, _sessionId, assertCurrent) => {
+      async (passkeyId, sessionId, assertCurrent, matchNumber) => {
         const verified = await accountAuthentication.verifySessionReference(
           account.sessionId,
           new AbortController().signal,
@@ -18080,11 +18509,13 @@ export function configureDevicePairingHostRoutes(
             'target_changed',
           );
         }
-        const confirmation = pairing.confirmRequest(
+        const confirmation = approveWithPasskey(
           requestId,
-          { kind: 'presented-credential' },
+          passkeyId,
+          sessionId,
+          PAIRING_SCOPE_ORCHESTRATION_READ,
+          matchNumber,
           { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'account' },
-          { scope: PAIRING_SCOPE_ORCHESTRATION_READ },
         );
         return { ...confirmation, personBindingApproved: true };
       },
@@ -18103,15 +18534,28 @@ export function configureDevicePairingHostRoutes(
         { label: 'Account provider', detail: account.candidate.issuer },
         { label: 'Account ID', detail: account.candidate.subject },
       ],
+      request.deviceName,
     );
   });
   app.post('/api/pairing/requests/:requestId/confirm', async (c) => {
     const requestId = c.req.param('requestId');
+    const actor = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
+    if (
+      isAgentOriginatedRequest(c.req.raw) ||
+      (actor?.kind === 'internal' && actor.credential !== 'internal-token') ||
+      actor?.deviceKind === 'delegation'
+    )
+      return approvalRequiresOperator(c);
     if (operatorSession(c.req.raw)) {
       const body =
         c.req.raw.body === null
           ? {}
-          : await readPairingOfferJson(c.req.raw, new Set(['', 'scope']));
+          : await readPairingOfferJson(
+              c.req.raw,
+              new Set(['', 'scope', 'matchNumber', 'matchNumber,scope']),
+            );
+      if (body && Object.hasOwn(body, 'matchNumber'))
+        return c.json(MATCH_NUMBER_ON_PASSKEY_PAGE, 400);
       if (
         !body ||
         Object.keys(body).some((key) => key !== 'scope') ||
@@ -18149,7 +18593,7 @@ export function configureDevicePairingHostRoutes(
       return stepUp(
         c,
         targetFor(pending),
-        `Approve pairing for “${pending.deviceName}”.`,
+        `Approve access for “${pending.deviceName}”.`,
         () => {
           const current = pairing
             .listRequests()
@@ -18159,14 +18603,15 @@ export function configureDevicePairingHostRoutes(
             );
           return current ? targetFor(current) : null;
         },
-        async (_passkeyId, _sessionId, assertCurrent) => {
+        async (passkeyId, sessionId, assertCurrent, matchNumber) => {
           assertCurrent();
           return {
-            ...pairing.confirmRequest(
+            ...approveWithPasskey(
               requestId,
-              { kind: 'presented-credential' },
-              undefined,
-              { scope },
+              passkeyId,
+              sessionId,
+              scope,
+              matchNumber,
             ),
           };
         },
@@ -18182,21 +18627,16 @@ export function configureDevicePairingHostRoutes(
         deviceRequestedExtraScopes(scope).length
           ? 'This device can run commands or skip approval prompts.'
           : undefined,
+        undefined,
+        pending.deviceName,
       );
     }
-    // station#1490: the ONLY caller-identity signal this handler has. The
-    // granted-scope var is published by `runtime-http.ts` exclusively on the
-    // branch where a presented credential was verified AND satisfied the
-    // route's tier. Absence therefore means the request passed only through
-    // Station's exact internal-token attestation; it is never a bare
-    // loopback/SSH request, which runtime authentication rejects first.
-    // `DevicePairingService.confirmRequest` retains the downstream
-    // classification for this internal path.
     const approval: PairingApproval =
-      grantedPairingScope(c as unknown as PairingScopeContextStore) ===
-      undefined
-        ? { kind: 'unauthenticated' }
+      actor?.kind === 'internal'
+        ? { kind: 'unauthenticated', stationAttested: true }
         : { kind: 'presented-credential' };
+    if (!actor || options.isApprovalCurrent?.(c.req.raw) !== true)
+      return approvalRequiresOperator(c);
     try {
       // Existing bodyless approvals remain device-only. Identity binding is an
       // explicit operator action, never inferred from requester provenance.
@@ -18210,6 +18650,7 @@ export function configureDevicePairingHostRoutes(
       // What the approver keeps of the requested scope (the approval
       // surfaces' Limit access list); omitted keeps all of it.
       let grantedScope: string | undefined;
+      let matchNumber: unknown;
       if (c.req.raw.body !== null) {
         const body = await readPairingOfferJson(
           c.req.raw,
@@ -18219,6 +18660,13 @@ export function configureDevicePairingHostRoutes(
             'bindAccountIdentity',
             'scope',
             'bindVerifiedIdentity,scope',
+            'bindAccountIdentity,scope',
+            'matchNumber',
+            'matchNumber,scope',
+            'bindVerifiedIdentity,matchNumber',
+            'bindVerifiedIdentity,matchNumber,scope',
+            'bindAccountIdentity,matchNumber',
+            'bindAccountIdentity,matchNumber,scope',
           ]),
         );
         if (
@@ -18227,7 +18675,8 @@ export function configureDevicePairingHostRoutes(
             (key) =>
               key !== 'bindVerifiedIdentity' &&
               key !== 'bindAccountIdentity' &&
-              key !== 'scope',
+              key !== 'scope' &&
+              key !== 'matchNumber',
           ) ||
           (body.scope !== undefined && typeof body.scope !== 'string') ||
           (body.bindVerifiedIdentity !== undefined &&
@@ -18244,6 +18693,7 @@ export function configureDevicePairingHostRoutes(
         if (options.isApprovalCurrent?.(c.req.raw) !== true) {
           return approvalRequiresOperator(c);
         }
+        matchNumber = body.matchNumber;
         if (typeof body.scope === 'string') grantedScope = body.scope;
         if (body.bindVerifiedIdentity === true) {
           const actor = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
@@ -18401,12 +18851,13 @@ export function configureDevicePairingHostRoutes(
       }
       const request =
         relayConfirmation ??
-        pairing.confirmRequest(
-          requestId,
-          approval,
-          bindingApproval,
-          grantedScope === undefined ? undefined : { scope: grantedScope },
-        );
+        pairing.confirmRequest(requestId, approval, bindingApproval, {
+          scope: grantedScope,
+          matchNumber,
+          mayDeny:
+            options.mayDenyPairingRequest?.(c.req.raw, requestId) === true,
+          onMismatch: recordMismatch(approval.kind),
+        });
       devicePairingRequests.add(1, {
         source: request.source,
         outcome: 'approved',
@@ -18463,6 +18914,27 @@ export function configureDevicePairingHostRoutes(
         error.code === 'approval_requires_operator'
       )
         return approvalRequiresOperator(c);
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'match_number_required'
+      ) {
+        return c.json(
+          {
+            error: error.code,
+            message: pairingUpgradeCopy.match_number_required,
+          },
+          400,
+        );
+      }
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'match_number_invalid'
+      ) {
+        return c.json(
+          { error: error.code, message: pairingApprovalCopy.incomplete },
+          400,
+        );
+      }
       return c.json(
         { error: pairingErrorCode(error) },
         pairingErrorStatus(error),
@@ -19254,7 +19726,7 @@ export function configureDevicePairingHostRoutes(
   };
   const fixedAllowedAddresses = async () => {
     const fixed = allowedAddresses!.fixed();
-    const served = await options.resolvePublicIngressOrigin?.().catch(() => []);
+    const served = await options.resolveOwnedIngressOrigins?.().catch(() => []);
     return {
       own: [...new Set([...fixed.own, ...(served ?? [])])],
       startup: fixed.startup,

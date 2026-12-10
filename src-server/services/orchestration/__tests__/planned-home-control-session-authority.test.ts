@@ -98,9 +98,14 @@ async function fixture() {
       proof: offer.challenge,
       deviceName: name,
     });
-    security.devicePairing.confirmRequest(request.requestId, {
-      kind: 'presented-credential',
-    });
+    security.devicePairing.confirmRequest(
+      request.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     const exchanged = security.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

@@ -1,5 +1,9 @@
 import type { PullRequestLinkIdentity } from './conversation-pull-request-links.js';
-import type { AllowedApprovalDecision } from './input-request.js';
+import type {
+  AllowedApprovalDecision,
+  InputRequestUrl,
+  InputRequestUrlBody,
+} from './input-request.js';
 import type { NotificationAction } from './notification.js';
 import type { RequestAnswerability } from './orchestration.js';
 import type { RequestOpenedEvent } from './runtime-events.js';
@@ -442,6 +446,8 @@ export interface DevicePairingAttentionItem extends AttentionItemBase {
    * `viewerCanDecide` then.
    */
   viewerCanApprove?: boolean;
+  /** Where the viewer can enter the number, exposed only when they can approve. */
+  numberEntry?: 'here' | 'passkey-page';
   /** The same for Deny, with the deny route's own caller and kind rules. */
   viewerCanDeny?: boolean;
   /** Review must continue in pairing management when account binding is required. */
@@ -835,5 +841,9 @@ export type AttentionInputReplyContext =
       engineId: string;
       modelId?: string;
       capabilities: Array<'image-input' | 'file-input'>;
+      /** URL request details. The link is present only for a caller who may answer. */
+      linkRequest?: Omit<InputRequestUrl, 'body'> & {
+        body: Omit<InputRequestUrlBody, 'url'> & { url?: string };
+      };
     }
   | { state: 'unavailable'; reference: AttentionRequestReference };

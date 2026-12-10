@@ -2095,8 +2095,22 @@ function ChatMessageListComponent({
       performance.now() - echo.at <= PROGRAMMATIC_SCROLL_ECHO_MS &&
       Math.abs(target.scrollTop - echo.top) <= PROGRAMMATIC_SCROLL_ECHO_PX
     ) {
-      if (!readerActing()) lastKnownScrollTopRef.current = target.scrollTop;
-      else if (readerPositionKey && isUserScrolledUpRef.current) {
+      if (!readerActing()) {
+        // A virtualizer correction can land after the resize observer pins the
+        // tail. Reconcile the resulting offset before treating it as settled.
+        if (
+          virtualized &&
+          !isUserScrolledUpRef.current &&
+          !readerHoldRef.current &&
+          !messageRevealPending.current &&
+          !approvalRevealRowId &&
+          target.scrollHeight - target.scrollTop - target.clientHeight > 1
+        ) {
+          writeProgrammaticScroll(target, target.scrollHeight);
+        } else {
+          lastKnownScrollTopRef.current = target.scrollTop;
+        }
+      } else if (readerPositionKey && isUserScrolledUpRef.current) {
         const anchor = captureChatScrollAnchor(target);
         if (anchor) visibleAnchorRef.current = anchor;
       }

@@ -148,6 +148,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useUpdatePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   useDeletePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
+  usePersonalAppOrderCapability: () => ({ data: undefined }),
+  useReorderPersonalLayoutsMutation: () => ({ mutate: () => {} }),
+  usePluginsQuery: () => ({ data: [] }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
   usePromotePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   // The Customize dot's reads, in the shapes the server returns
   // (`useCustomizeGroups` over `useConnectionSectionSignals`).

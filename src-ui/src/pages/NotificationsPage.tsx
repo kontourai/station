@@ -428,6 +428,12 @@ export function NotificationsPage() {
               items={attentionItems}
               pendingTotal={Math.max(0, inbox.pendingCount - markingDoneCount)}
               pendingVisible={countPendingAttention(attentionItems)}
+              pendingPairingCount={
+                inbox.items.filter(
+                  (item) =>
+                    item.kind === 'device-pairing' && item.viewerCanDecide,
+                ).length
+              }
               filtered={filtersActive}
               focusedApprovalId={approvalTarget || undefined}
               focusedPairingRequestId={pairingTarget || undefined}

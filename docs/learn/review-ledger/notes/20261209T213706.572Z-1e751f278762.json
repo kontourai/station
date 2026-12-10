@@ -1,0 +1,7 @@
+{
+  "revision": "21c481459fbad2391034c1fd4481278a6e68c48b",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Added clock_behind for items beyond the skew, each stream's stored next due time and the incomplete-stream backlog, and that the overall outcome still counts a disarmed workflow stream; corrected the successor paragraph: a successor of a rule-started Task inherits its binding and every turn there is refused.","inputs":["docs/design/automations.md","packages/contracts/src/automation.ts","src-server/services/automation/__tests__/automation-actions-runtime.test.ts","src-server/services/automation/__tests__/github-poll.test.ts","src-server/services/automation/automation-ledger.ts","src-server/services/automation/github-poll.ts"]}
+  ]
+}

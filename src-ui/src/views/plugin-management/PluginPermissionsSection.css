@@ -120,3 +120,25 @@
   color: var(--text-primary);
   padding: 8px 10px;
 }
+
+/* #5462: each tier shown, with what it means. */
+.plugin-permissions__meanings {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0 0 var(--k-space-3);
+}
+
+.plugin-permissions__meaning {
+  align-items: baseline;
+  display: flex;
+  gap: var(--k-space-2);
+}
+
+.plugin-permissions__meaning dt {
+  align-self: flex-start;
+}
+
+.plugin-permissions__meaning dd {
+  color: var(--k-text-muted);
+  margin: 0;
+}

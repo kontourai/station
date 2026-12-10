@@ -488,6 +488,9 @@ const VERBS: Record<string, VerbSpec> = {
       // users to run. `offer` above had the same usage-but-not-actions gap.
       'peers',
     ],
+    detail: [
+      'Approving asks for the six-digit number the device shows. Scripts pass --number with --force.',
+    ],
   },
   'media-tools': {
     summary: 'Inspect or download pinned local media and speech tools',

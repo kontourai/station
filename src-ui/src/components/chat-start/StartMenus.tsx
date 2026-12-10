@@ -495,8 +495,8 @@ export function StartModelPicker({
     source?: EffectiveModelSource;
   };
   onSelect: (model: SelectableModel) => void;
-  onReset: () => void;
-  onRuntimeOptionChange: (key: string, value: unknown) => void;
+  onReset?: () => void;
+  onRuntimeOptionChange?: (key: string, value: unknown) => void;
   onClose: () => void;
 }) {
   const anchorRef: RefObject<HTMLElement | null> = useRef(anchor);
@@ -561,10 +561,13 @@ export function StartModelPicker({
               onSelect(model);
               onClose();
             }}
-            onReset={() => {
-              onReset();
-              onClose();
-            }}
+            onReset={
+              onReset &&
+              (() => {
+                onReset();
+                onClose();
+              })
+            }
             onRuntimeOptionChange={onRuntimeOptionChange}
             onClose={onClose}
           />
@@ -688,10 +691,13 @@ function StationScopedModelPicker(
             props.onSelect(model);
             props.onClose();
           }}
-          onReset={() => {
-            props.onReset();
-            props.onClose();
-          }}
+          onReset={
+            props.onReset &&
+            (() => {
+              props.onReset?.();
+              props.onClose();
+            })
+          }
           onRuntimeOptionChange={props.onRuntimeOptionChange}
           onClose={props.onClose}
         />

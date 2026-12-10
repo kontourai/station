@@ -1,0 +1,37 @@
+{
+  "revision": "002a6f5a0ea3490f82ec928bcaba331e4af79f52",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reachability section updated for the review fixes: pre-write Serve re-read (port_taken), confirm retry, probe via the node's Tailscale IP under the MagicDNS name, invalidate dropping a running lookup, serve_unverified/remove_failed with the manual command, removal kept with operator authority after the preview is off, and the plain-language serve-elsewhere copy. Checked against tailscale-serve-exposure.ts, public-ingress-origin.ts and station-reachability-routes.ts.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/reference/api.md","note":"Reachability leaves now list port_taken, serve_unverified and remove_failed with origin/teardown, the probe's address pinning and removal outside the preview; checked against station-reachability-routes.ts ERROR_STATUS and failureBody. The DevicePairingPanel layout change does not affect any API claim.","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Connect a device paragraph now describes the full-width chooser for several routes, the address line for one, and the stranded-address state; checked against DevicePairingPanel.tsx and StationReachabilityFix.tsx.","inputs":["docs/reference/connect.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/design/station-routes.md","note":"packages/contracts/src/station-routes.ts gained the publish failure codes and parseStationTailnetPublishFailure only; the routes discovery contract this page describes is unchanged.","inputs":["docs/design/station-routes.md","packages/contracts/src/station-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Only the quick-pair route layout (chooser only for 2+ routes, address under the QR for one) and the stranded-address handling changed; checked each citing page and no operator, passkey, approval or API claim depends on them.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Only the quick-pair route layout (chooser only for 2+ routes, address under the QR for one) and the stranded-address handling changed; checked each citing page and no operator, passkey, approval or API claim depends on them.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Only the quick-pair route layout (chooser only for 2+ routes, address under the QR for one) and the stranded-address handling changed; checked each citing page and no operator, passkey, approval or API claim depends on them.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Only the quick-pair route layout (chooser only for 2+ routes, address under the QR for one) and the stranded-address handling changed; checked each citing page and no operator, passkey, approval or API claim depends on them.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"invalidate() now also drops a running admission lookup and both cache writes are generation-guarded; the 30-second sweep, Serve parsing and 1-second admission bound the citing pages describe are unchanged.","inputs":["src-server/services/tailscale/public-ingress-origin.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"invalidate() now also drops a running admission lookup and both cache writes are generation-guarded; the 30-second sweep, Serve parsing and 1-second admission bound the citing pages describe are unchanged.","inputs":["src-server/services/tailscale/public-ingress-origin.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Adds resolver tests for invalidate racing a running lookup; the cited Serve-check evidence is unchanged.","inputs":["src-server/services/tailscale/__tests__/public-ingress-origin.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Adds resolver tests for invalidate racing a running lookup; the cited Serve-check evidence is unchanged.","inputs":["src-server/services/tailscale/__tests__/public-ingress-origin.test.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the reachability leaves paragraph changed (new refusal codes); the sections the citing pages reference are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the reachability leaves paragraph changed (new refusal codes); the sections the citing pages reference are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Only the reachability section changed; anchors and claims the citing pages use are unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/glossary.md","note":"Only the Connect a device layout and stranded-address sentences changed; the glossary's reference is unchanged.","inputs":["docs/reference/connect.md"]}
+  ]
+}

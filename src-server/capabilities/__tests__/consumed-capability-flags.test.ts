@@ -1292,6 +1292,142 @@ const CONSUMED_FLAGS: Record<
     });
     return response.status === 201;
   },
+  // POST /api/me/layouts/from-plugin-layout adds an installed plugin's
+  // layout that needs no project as the caller's own app, with its preview on.
+  pluginLayoutApps: async () => {
+    const home = makeTempDir('layout-apps-flag-');
+    const pluginDir = join(home, 'plugins', 'desk');
+    mkdirSync(pluginDir, { recursive: true });
+    writeFileSync(
+      join(pluginDir, 'plugin.json'),
+      JSON.stringify({
+        name: 'desk',
+        displayName: 'Desk',
+        version: '0.1.0',
+        layout: { slug: 'desk', source: './layout.json' },
+      }),
+    );
+    writeFileSync(
+      join(pluginDir, 'layout.json'),
+      JSON.stringify({
+        name: 'Desk',
+        slug: 'desk',
+        tabs: [{ id: 'main', label: 'Main', component: 'desk-main' }],
+      }),
+    );
+    const catalog = new DistributionProfileService(home, undefined, undefined);
+    const routes = createPersonalLayoutRoutes(
+      ownedLayoutStore(new FileStorageAdapter(home)),
+      {
+        resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
+        listAgents: async () => [],
+        paneAppsEnabled: () => true,
+        resolvePluginLayout: (plugin) => {
+          const item = catalog
+            .listLayouts()
+            .find(
+              (candidate) =>
+                candidate.source === 'plugin' && candidate.plugin === plugin,
+            );
+          return item ? catalog.resolveForApply(item.id) : undefined;
+        },
+      },
+    );
+    const response = await routes.request('/layouts/from-plugin-layout', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plugin: 'desk' }),
+    });
+    return response.status === 201;
+  },
+  // POST /api/me/layouts/reorder stores the caller's app order, with the
+  // Plugin apps preview on, and the list answers in it.
+  personalAppOrder: async () => {
+    const home = makeTempDir('app-order-flag-');
+    const routes = createPersonalLayoutRoutes(
+      ownedLayoutStore(new FileStorageAdapter(home)),
+      {
+        resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
+        listAgents: async () => [],
+        paneAppsEnabled: () => true,
+      },
+    );
+    const post = (path: string, body: unknown) =>
+      routes.request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    await post('/layouts', { slug: 'alpha', name: 'Alpha' });
+    await post('/layouts', { slug: 'bravo', name: 'Bravo' });
+    const response = await post('/layouts/reorder', {
+      slugs: ['bravo', 'alpha'],
+    });
+    const listed = (await (await routes.request('/layouts')).json()) as {
+      data: Array<{ slug: string }>;
+    };
+    return (
+      response.status === 200 &&
+      listed.data.map((item) => item.slug).join() === 'bravo,alpha'
+    );
+  },
+  // GET /api/me/layouts/from-plugin-pane/boards names an app Add to my apps
+  // made, and POST /api/me/layouts/from-plugin-pane/remove takes it away.
+  pluginPaneAppRemoval: async () => {
+    const home = makeTempDir('pane-app-removal-flag-');
+    const routes = createPersonalLayoutRoutes(
+      ownedLayoutStore(new FileStorageAdapter(home)),
+      {
+        resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
+        listAgents: async () => [],
+        paneAppsEnabled: () => true,
+      },
+    );
+    await routes.request('/layouts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'drops',
+        name: 'Drops',
+        config: {
+          plugin: 'drops',
+          paneApp: {
+            plugin: 'drops',
+            paneId: 'drops-workspace',
+            component: 'drops-workspace',
+            name: 'Drops',
+          },
+          tabs: [
+            {
+              id: 'main',
+              label: 'Drops',
+              component: { kind: 'plugin-component', name: 'drops-workspace' },
+            },
+          ],
+        },
+      }),
+    });
+    const listed = await routes.request(
+      '/layouts/from-plugin-pane/boards?plugin=drops',
+    );
+    const named = (await listed.json()) as {
+      data?: { remove?: { slug: string }[] };
+    };
+    const removal = await routes.request('/layouts/from-plugin-pane/remove', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        plugin: 'drops',
+        slugs: (named.data?.remove ?? []).map((board) => board.slug),
+      }),
+    });
+    const removed = (await removal.json()) as { data?: { removed?: string[] } };
+    return (
+      listed.status === 200 &&
+      removal.status === 200 &&
+      removed.data?.removed?.[0] === 'drops'
+    );
+  },
   // POST /api/diagnostics/troubleshoot/prepare writes a run and answers the
   // seed wherever the runtime mounts it with a troubleshoot service.
   troubleshootPrepare: async () => {
@@ -1428,6 +1564,9 @@ describe('consumed capability flags match what their routes serve', () => {
     pluginAgentEngines: { personal: true, hosted: true },
     pluginRegistryAgentEngines: { personal: true, hosted: true },
     pluginPaneApps: { personal: true, hosted: true },
+    personalAppOrder: { personal: true, hosted: true },
+    pluginLayoutApps: { personal: true, hosted: true },
+    pluginPaneAppRemoval: { personal: true, hosted: true },
   };
 
   test('every flag a deployment withdraws has a row', () => {

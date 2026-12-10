@@ -1,0 +1,7 @@
+{
+  "revision": "178ec51f77c3811b7d94a35ced2924938fa3348d",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Verified phone Connections across both Station notice states. The journey follows camera fallback, external machine documentation, provider and tool writes, engine autosave, confirmed smoke check, and cancel or confirm on removal. The four cases passed, failed with the legacy controls, and passed with the current controls restored.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}

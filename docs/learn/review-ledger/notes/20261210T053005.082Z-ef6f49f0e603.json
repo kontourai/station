@@ -1,0 +1,21 @@
+{
+  "revision": "c720cbe3efb496be170ccf495383ec327388dc91",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the work-status rung through Home lane grouping and the shared Inbox row. The rung still owns placement and status wording. The row and hover card consume the same observed duration facts.","inputs":["docs/architecture/module-map.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the watchdog silence marker into the row and hover card. Both use compact elapsed and quiet durations. The in-chat silence banner still uses its separate engine wording and makes no claim about retries.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed Live lanes against the shared rung and row and card consumers. The status words still apply. The duration examples with seconds are stale once a turn has run a minute. Open PR 6131 edits the nearby Activity definition within the reserved hunk distance. The Responsive UI guide documents the compact row and card display.","inputs":["docs/glossary.md","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the phone summary and desktop row into their time slots. Both share the compact renderer with the hover card. The isolated Ollama run showed matching card and row values for running and quiet turns in both themes. The mobile summary leaves time blank for sub-agent work without a recorded start.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked that owned-work cleanup still reaches Stopping, Waiting on another Station process and Unknown. The watchdog still supplies the No progress status. Formatting the quiet durations on Home and in the hover card leaves that status and its source intact.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the owned-work cleanup and watchdog entries against the status projection. The row distinguishes a reported sub-agent count from pending cleanup and reads the same recorded turn-start and silence fields. There is no wire shape change.","inputs":["docs/reference/contracts.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the one-status rule through the shared work-status rung and row. The card repeats the same timing facts, and unavailable observations still clear live duration timestamps.","inputs":["docs/user/concepts.md","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the chat timer and quiet notice as separate from row timing. Home and Inbox continue to use the common row. The card now uses the row durations. The in-chat elapsed example and the condition for surfacing silence still apply.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "21c481459fbad2391034c1fd4481278a6e68c48b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The automation services row still holds: the poller change adds stored stream schedules and a clock reason inside github-poll.ts, with no new module or boundary.","inputs":["docs/architecture/module-map.md","src-server/services/automation/github-poll.ts"]}
+  ]
+}

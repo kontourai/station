@@ -16,11 +16,12 @@
  */
 
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
-import type {
-  SessionWorktreeFacts,
-  WorktreeDiscardInspection,
-  WorktreeOutputSettlementRefusal,
-  WorktreeOutputSettlementRequest,
+import {
+  type SessionWorktreeFacts,
+  WORKTREE_DISCARD_REFUSAL_DETAIL,
+  type WorktreeDiscardInspection,
+  type WorktreeOutputSettlementRefusal,
+  type WorktreeOutputSettlementRequest,
 } from '@kontourai/station-contracts/workspace-isolation';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
@@ -79,15 +80,64 @@ const REMOVAL_FAILED: Record<WorktreeRemovalFailure, string> = {
   locked:
     'This worktree is locked in Git. Unlock it with git worktree unlock, then discard again.',
   incomplete:
-    'Git removed part of this worktree and stopped, because a file is in use or a folder is read-only. Delete what is left of the folder, then discard again.',
+    'Git could not finish removing this worktree. If the folder is still there, check that it is writable and close any programs using it.',
+  signaled:
+    'Git was interrupted while removing this worktree. Open Discard again to see what remains.',
   refused:
     'Git refused to remove this worktree. Run git worktree remove on it yourself to see why.',
 };
+
+const FOLDER_AT_PATH =
+  'A folder is still at this worktree’s path. Unless you use it for something else, delete it, then discard again.';
+const DISCARD_REFUSAL_COPY: Partial<
+  Record<WorktreeOutputSettlementRefusal, string>
+> = {
+  'folder-left-behind': FOLDER_AT_PATH,
+  'worktree-replaced': FOLDER_AT_PATH,
+  'worktree-other-branch':
+    "Git lists a different branch name here. Rename the branch back or switch to the chat's branch, then open Discard.",
+  'worktree-detached':
+    "Git lists this folder with no branch checked out. Finish any rebase or bisect, then switch back to the chat's branch.",
+  'worktree-path-not-a-directory':
+    'Something other than a folder is at this worktree’s path. Move it, then discard again.',
+  'settlement-pending':
+    'Another discard of this worktree is still running. Wait a moment, then discard again.',
+  'session-running': 'A turn is running here. Wait for it to finish.',
+  'uncommitted-changes':
+    'The folder has uncommitted changes. Close this and open Discard again to review them.',
+  'worktree-has-submodules':
+    'Git keeps submodule repositories for this worktree, and Station does not remove those. Remove it with Git yourself, then discard again.',
+  'branch-moved':
+    'The branch changed since you opened Discard. Close this and open Discard again to review it.',
+  'branch-checked-out-elsewhere':
+    'Its branch is checked out in another folder. Switch that folder to another branch first.',
+};
+
+function discardBlocker(
+  inspection: WorktreeDiscardInspection,
+): WorktreeOutputSettlementRefusal | undefined {
+  if (inspection.state === 'left-behind') return 'folder-left-behind';
+  if (inspection.state === 'different-checkout')
+    return inspection.checkout === 'other-branch'
+      ? 'worktree-other-branch'
+      : 'worktree-detached';
+  if (inspection.state !== 'present' && inspection.state !== 'missing')
+    return undefined;
+  if (inspection.state === 'missing' && inspection.nothingLeftToDiscard)
+    return undefined;
+  if (inspection.containsSubmodules) return 'worktree-has-submodules';
+  if (inspection.turnRunning) return 'session-running';
+  if (inspection.branchCheckedOutElsewhere)
+    return 'branch-checked-out-elsewhere';
+  return undefined;
+}
 
 const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
   'authority-changed': 404,
   'session-running': 409,
   'branch-checked-out-elsewhere': 409,
+  'worktree-other-branch': 409,
+  'worktree-detached': 409,
   'worktree-path-not-a-directory': 409,
   'worktree-replaced': 409,
   'repository-missing': 409,
@@ -101,7 +151,9 @@ const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
   'worktree-missing': 409,
   'unsafe-repository-config': 409,
   'uncommitted-changes': 409,
+  'worktree-has-submodules': 409,
   'branch-moved': 409,
+  'branch-unreadable': 409,
   'removal-failed': 409,
   'folder-left-behind': 409,
   'no-new-commits': 409,
@@ -187,10 +239,26 @@ export function createWorktreeOutputSettlementRoutes(deps: {
       person(c.req.raw)
         ? await settlements.inspectForDiscard({ sessionId: owner, metadata })
         : undefined;
+    const blocker = inspection && discardBlocker(inspection);
+    const blockedDetail =
+      (inspection?.state === 'missing' || inspection?.state === 'present') &&
+      inspection.locked
+        ? REMOVAL_FAILED.locked
+        : blocker && DISCARD_REFUSAL_COPY[blocker];
     return c.json(
       {
         success: true,
-        data: { settlement, worktree, ...(inspection ? { inspection } : {}) },
+        data: {
+          settlement,
+          worktree,
+          ...(inspection
+            ? {
+                inspection: blockedDetail
+                  ? { ...inspection, blockedDetail }
+                  : inspection,
+              }
+            : {}),
+        },
       },
       200,
       NO_STORE,
@@ -228,7 +296,7 @@ export function createWorktreeOutputSettlementRoutes(deps: {
           ? "This Session runs in its Task's worktree, which is settled with the Task."
           : 'This Session did not start in a worktree of its own.',
       );
-    const result = await settlements
+    let result = await settlements
       .settle({
         sessionId: id,
         metadata: worktree.metadata,
@@ -243,9 +311,35 @@ export function createWorktreeOutputSettlementRoutes(deps: {
         throw error;
       });
     if (result instanceof WorktreeRemovalError)
-      return refusal(c, 'removal-failed', REMOVAL_FAILED[result.failure]);
-    if (result.kind === 'refused')
-      return refusal(c, result.reason, result.detail, result.settlement);
+      return refusal(
+        c,
+        'removal-failed',
+        REMOVAL_FAILED[result.failure],
+        undefined,
+        true,
+      );
+    const discarding = parsed.request.outcome === 'discarded';
+    if (result.kind === 'refused') {
+      if (
+        discarding &&
+        result.reason === 'already-settled' &&
+        result.settlement?.state === 'settled' &&
+        result.settlement.outcome === 'discarded'
+      ) {
+        result = { kind: 'existing', settlement: result.settlement };
+      } else {
+        const copy = discarding
+          ? DISCARD_REFUSAL_COPY[result.reason]
+          : undefined;
+        return refusal(
+          c,
+          result.reason,
+          copy ?? result.detail ?? 'Station could not settle this worktree.',
+          result.settlement,
+          copy !== undefined,
+        );
+      }
+    }
     return c.json(
       {
         success: true,
@@ -266,12 +360,16 @@ function refusal(
   code: WorktreeOutputSettlementRefusal,
   error: string,
   settlement?: unknown,
+  discardCopy = false,
 ) {
   return c.json(
     {
       success: false,
       code,
       error,
+      ...(discardCopy
+        ? { details: { kind: WORKTREE_DISCARD_REFUSAL_DETAIL } }
+        : {}),
       ...(settlement ? { data: { settlement } } : {}),
     },
     REFUSAL_STATUS[code],

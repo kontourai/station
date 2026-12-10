@@ -1,0 +1,9 @@
+{
+  "revision": "7bfc40aaaa2ed86c02fad9e9fc14f2b98da98484",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked mobile Home’s Task-to-Chat journey against the current Chats pane and its focus handoff. The test opens the real conversation, returns through the live Chats action, and checks focus on the Chats region. It passed, failed with the pane’s focus handoff removed, and passed again after restoration. The performance cohorts and their scope are unchanged.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked mobile Home’s Task-to-Chat journey against the current Chats pane and its focus handoff. The test opens the real conversation, returns through the live Chats action, and checks focus on the Chats region. It passed, failed with the pane’s focus handoff removed, and passed again after restoration. The performance cohorts and their scope are unchanged.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

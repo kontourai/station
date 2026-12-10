@@ -77,6 +77,9 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
 }));
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set(),
+}));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useThisStationName: () => state.name,
 }));

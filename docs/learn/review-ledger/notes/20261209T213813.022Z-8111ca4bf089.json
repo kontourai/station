@@ -1,0 +1,7 @@
+{
+  "revision": "21c481459fbad2391034c1fd4481278a6e68c48b",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"The Automation entry now names the new issue and pull request triggers preview beside workflow runs; the contracts reference changes need no other glossary term.","inputs":["docs/glossary.md","docs/reference/contracts.md"]}
+  ]
+}

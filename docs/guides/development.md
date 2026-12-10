@@ -1163,6 +1163,9 @@ gh api repos/kontourai/station/rules/branches/main
 
   Never poll the queue; a red or conflicted dequeue shows only on the PR
   itself. A red entry is removed and the entries behind it rebuild.
+- **Check source-size messages in the Windows portable floor.** The static
+  ratchets step reports growth for the merged candidate. See the
+  [source size ratchet](testing.md#source-size-ratchet) for rollout and fixes.
 - **Done means `MERGED`.** Arming and queueing are not completion: work that
   opens a pull request is done only when that PR's state reads `MERGED`
   (`gh pr view <n> --repo kontourai/station --json state`). Watch it with the
@@ -1255,9 +1258,10 @@ merge base when the two refs have diverged and passes an ancestor such as an
 explicit base SHA through unchanged. When invoking Veritas directly, pass
 `--changed-from "$(git merge-base origin/main HEAD)"`.
 
-Veritas 1.12.3 skips deleted paths during content scans. This fixes the
-`ENOENT` crash that Veritas 1.12.2 could encounter on deleted files, including
-files Git lists as deleted when comparing against newer `main`.
+Veritas 1.12.4 handles deleted paths during readiness even when a directory
+replaces a deleted file or a file replaces the parent directory of a deleted
+child. Readiness keeps those deletions in scope for boundary checks and
+continues scanning new or modified files for content rules.
 
 `npm run ci:fast` runs affected tests
 against `STATION_CI_FAST_BASE` first, then fixed runtime, lockfile, workflow,

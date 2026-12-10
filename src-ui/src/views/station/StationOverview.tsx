@@ -3,17 +3,25 @@ import {
   describeDeviceScope,
 } from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { Tag } from '../../components/Tag';
 import { useThisStationName } from '../../hooks/useActiveStationName';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { StationNameControl } from '../settings/StationNameControl';
 import { PendingAccessRequests } from './PendingAccessRequests';
 import { StationDetails } from './StationDetails';
 import { stationSectionCount } from './StationNav';
-import { STATION_SECTIONS, stationSectionPath } from './station-sections';
+import {
+  STATION_FLEET_LABEL,
+  STATION_FLEET_PATH,
+  STATION_FLEET_PREVIEW,
+  STATION_SECTIONS,
+  stationSectionPath,
+} from './station-sections';
 import { useDevicesWithAccess, useStationCounts } from './useStationData';
 import { useThisDeviceId } from './useThisDevice';
 
@@ -46,7 +54,7 @@ function sectionDescription(
   switch (section) {
     case 'devices':
       return counts.devices === null
-        ? 'Connect a phone or computer, and it appears here once you approve it.'
+        ? 'Choose Connect a device to add a phone or computer.'
         : `${counts.devices} with access`;
     case 'people':
       return 'A person’s role caps what their devices can do.';
@@ -78,6 +86,7 @@ export function StationOverview({
 }) {
   const name = useThisStationName() ?? 'This Station';
   const counts = useStationCounts();
+  const flags = useSurfaceVisibilityFlags();
   const { devices } = useDevicesWithAccess();
   const thisDeviceId = useThisDeviceId();
   return (
@@ -90,11 +99,16 @@ export function StationOverview({
         />
       ) : null}
       <PageCreateAction
-        label="Connect a device"
+        label={PAIRING_LABELS.connectDevice}
         phone="inline"
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
       <PendingAccessRequests />
+      {flags.has(STATION_FLEET_PREVIEW) ? (
+        <PageGroupList>
+          <PageRow label={STATION_FLEET_LABEL} to={STATION_FLEET_PATH} />
+        </PageGroupList>
+      ) : null}
       {phone ? (
         <>
           {(['station', 'device'] as const).map((scope) => (
@@ -154,7 +168,7 @@ export function StationOverview({
                 ) : (
                   <PageRow
                     label="Devices with access"
-                    description="Connect a phone or computer, and it appears here once you approve it."
+                    description="Choose Connect a device to add a phone or computer."
                     to={stationSectionPath('devices')}
                   />
                 )}

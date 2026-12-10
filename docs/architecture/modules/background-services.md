@@ -522,7 +522,11 @@ the next cursor from Telltale's `githubPollStep`, and records each run through t
 [normalizer](../../../src-server/services/automation/github-workflow-run.ts) (over
 Telltale's `normalizeGitHubWorkflowRun`) and
 [intake](../../../src-server/services/automation/automation-intake.ts) as matched,
-no-match, refused or duplicate, opening and closing episodes. Observation alone starts nothing. Each rule has a mode: `off`, `observe` or `live`.
+no-match, refused or duplicate, opening and closing episodes. With the GitHub
+new issue and pull request preview on, the same poll also reads each armed new
+item stream through Telltale's listers and keeps that stream's cursor in the
+ledger ([new issues and pull requests](../../design/automations.md#new-issues-and-pull-requests)).
+Observation alone starts nothing. Each rule has a mode: `off`, `observe` or `live`.
 Only a `live` rule opens an episode or retains an intent. For every matched rule,
 intake also records a per-rule decision with a bounded action snapshot. An
 `observe` rule's `would-start` or `suppressed` decision is evaluated without

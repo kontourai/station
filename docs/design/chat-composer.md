@@ -102,9 +102,9 @@ composer could send, and otherwise says why in a toast
 
 Message action rows reserve their layout space. Hover and keyboard focus may
 reveal controls, but must not change bubble size or the position of later messages.
-The desktop chat header's **Inventory** button opens the full Chat inventory
-directly; on a phone it is the **Chat inventory** row of the header's **⋯**
-sheet, because a third trailing control wrapped the one-row header (#4192).
+Choose **Chat inventory** from the chat header's **⋯** menu on desktop and
+phone. On desktop, the **This chat** card's footer opens the compact inventory
+beside the transcript. On phones, the menu keeps the header on one row (#4192).
 Select **View details** on an item to read its authored
 message, attachment metadata or safe tool result; the cue then reads **Hide
 details** and a second press closes it. Recorded decisions and other
@@ -208,7 +208,19 @@ source and workspace controls, with specialist management still in Settings.
 Home and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
 control beside Start inside the message box, and a Station/location line below
-it. First-run Home uses **Start your first conversation**. Station's one-sentence
+it. The **Start on several models** preview adds **Add model** so one request
+can start up to four chats in order. The offer uses this Station's worktree
+status. It is available when the branch has a commit or Git could not be
+checked. Each accepted start must return a worktree receipt before Station
+sends the next. Station
+waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
+the chat pane ends the sequence. Collapsing the dock keeps the sequence running.
+Station links to a chat when its request has no confirmed result. The notice
+reports a late receipt if it arrives before the request settles. The linked chat
+shows later delivery updates. A definite refusal after the first worktree leaves its draft open
+and lets the remaining starts continue. Added models must support any explicit
+permissions pick. First-run Home uses
+**Start your first conversation**. Station's one-sentence
 note on what it found on this computer sits under that heading, and the Project
 picker is in the message box's own bar, beside the Agent & model control and
 Start (stacked, each 44 px high, at phone width). The location line is left out
@@ -1380,7 +1392,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    caution ink when on, and its menu (a popover on desktop, a bottom sheet on a
    phone) arms the chat tree for a chosen duration or stops it, stating the scope
    and end time. Opening it never arms anything; it hides when managed policy
-   blocks arming and no grant is active.
+   blocks arming and no grant is active. The reply controls wrap when space is tight
+   so each button stays reachable.
 
 ### 3.1 Provider and model picker
 

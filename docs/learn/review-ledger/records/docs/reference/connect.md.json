@@ -182,8 +182,6 @@
 
     "src-ui/src/platform/native/connectionDiscovery.ts",
 
-    "src-ui/src/components/PairingEndpointSuggestions.tsx",
-
     "src-server/services/consent/consent-transactions.ts",
 
     "src-server/runtime/consent/consent-listener.ts",
@@ -192,7 +190,9 @@
 
     "src-server/services/terminal/terminal-gateway.ts",
 
-    "packages/connect/src/core/pairingAddressCheck.ts"
+    "packages/connect/src/core/pairingAddressCheck.ts",
+
+    "packages/connect/src/core/pairingFailureCopy.ts"
   ],
 
   "checks": [

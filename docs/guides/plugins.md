@@ -368,6 +368,34 @@ pane again opens the Board it already made. A pane whose every mode needs a
 project is refused, and a plugin the person cannot see answers as not
 installed. The person can rename or delete the Board like any other.
 
+Apps › Discover reads the same rule: a plugin's **Opens as** facet says
+**Screen** for a pane exactly when Library would offer **Add to my apps** for
+it. Any other pane placed in `primary` or `standalone` opens inside a project.
+
+A plugin layout is an app the same way. With the preview on, its row under
+**What it adds** also shows **Add to my apps**
+(`POST /api/me/layouts/from-plugin-layout`, gated on the `pluginLayoutApps`
+capability), and the install review asks **Where it goes**: your sidebar,
+checked by default, and optionally a project as a view. The Board keeps the
+layout's tabs and agents. A layout that needs a repository is offered only as a
+project view.
+
+An installed app's detail in **Apps › Library** reads the same facts Apps ›
+Discover shows, from your manifest and layouts (`GET /api/plugins` row `app`):
+its tab names, what it brings (agents, the distinct prompts its actions send,
+knowledge, required tool servers), the `capabilities` it declares in plain
+words, where its screen runs and where it can open. Station lists only what the
+manifest declares; it cannot see which SDK hooks your code calls.
+
+With the preview on, an app's row in the sidebar has the app's menu: **Open**,
+**Open beside chat**, **Add to a project as a view…** for a plugin that brings
+a layout, **Move up** and **Move down**, **Rename**, **About** (the plugin in
+**Apps › Library**) and **Remove…**, which removes the person's Board and
+leaves the plugin installed. The app's screen names the app before its tabs,
+and a chat its code opens with `useSendToChat` or `useLaunchChat` is labelled
+**Sent from** the app. That screen has no project, so it shows no layout
+prompt actions.
+
 ### Legacy root manifest
 
 Station still loads a manifest without `$schema`, with its fields at the root.
@@ -748,6 +776,16 @@ preserved so a reinstall restores the same project choice; until then, opening
 one renders Station's explicit unavailable-component recovery state rather than
 silently substituting another layout. Reinstall the same registry item, refresh
 the project, and open the preserved layout again.
+
+With the **Plugin apps** preview on, the same question also names your apps
+that **Add to my apps** made from the plugin's panes. The ones you have not
+changed are removed from your sidebar once the plugin is. One you renamed or
+gave more tabs is yours: it stays, shows the unavailable state, and the
+question says so. Only your own apps are affected; another person's stay until
+they delete them. A copy of an app, or a Board you built yourself, is never
+removed this way. If the apps cannot be removed, Station says so and they stay
+in your sidebar. Reinstall the plugin and choose **Add to my apps** again to
+get an app back.
 
 If installed files remain but `plugin.json` is missing or rejected, Apps › Library
 keeps the folder visible with a **Rejected** badge, the validation reason, and

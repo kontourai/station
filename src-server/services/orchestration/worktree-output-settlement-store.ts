@@ -1,5 +1,6 @@
 import { type OwnerIdentity, parseOwnerIdentity } from '@kontourai/monument';
 import type {
+  WorktreeCleanupPreservedReason,
   WorktreeOutputSettlement,
   WorktreeOutputSettlementEvidence,
 } from '@kontourai/station-contracts/workspace-isolation';
@@ -32,6 +33,13 @@ export type WorktreeOutputSettlementInsert =
  */
 export interface WorktreeOutputSettlementStore {
   read(sessionId: string): StoredWorktreeOutputSettlement | undefined;
+  readCleanupPreservation(
+    sessionId: string,
+  ): WorktreeCleanupPreservedReason | undefined;
+  recordCleanupPreservation(
+    sessionId: string,
+    reason: WorktreeCleanupPreservedReason,
+  ): void;
   /** Inserts `stored` unless the Session already has a row. */
   insert(
     stored: StoredWorktreeOutputSettlement,
@@ -131,6 +139,19 @@ export function createSqliteWorktreeOutputSettlementStore(
   };
   return {
     read,
+    readCleanupPreservation: (sessionId) => {
+      const row = db
+        .prepare(
+          'SELECT reason FROM worktree_cleanup_preservations WHERE session_id = ?',
+        )
+        .get(sessionId) as { reason: unknown } | undefined;
+      return row?.reason === 'submodules' ? row.reason : undefined;
+    },
+    recordCleanupPreservation: (sessionId, reason) => {
+      db.prepare(
+        'INSERT OR IGNORE INTO worktree_cleanup_preservations (session_id, reason) VALUES (?, ?)',
+      ).run(sessionId, reason);
+    },
     insert: (stored) =>
       transaction(() => {
         const existing = read(stored.record.sessionId);

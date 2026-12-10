@@ -1395,12 +1395,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-server/runtime/routes/runtime-routes.ts",
-      "rule": "as-unknown",
-      "fingerprint": "4ddc02ffb15c72f020c43e58b7127c483fc176e6f15fcb34e1cdb24ce0545a8b",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-server/runtime/streaming/handlers/ToolCallHandler.ts",
       "rule": "as-unknown",
       "fingerprint": "38968e6d6b355c5ebd6ad2294f8cf6671d2014f979af24d53f1c1b85dae6b901",

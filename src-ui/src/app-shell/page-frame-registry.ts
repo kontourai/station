@@ -39,6 +39,7 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   },
   'agent-new': { width: 'full', body: 'flow' },
   'agent-edit': { width: 'full', body: 'flow' },
+  'standing-agents': SPLIT_PANE,
 
   // archive#4463: a top-level nav page gets
   // NO eyebrow — the prior pattern of an eyebrow restating the title in caps

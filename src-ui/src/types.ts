@@ -415,6 +415,8 @@ export interface ChatSession {
   peerChat?: PeerChatBinding;
   peerChatInvalid?: boolean;
   taskShaping?: boolean;
+  /** #5463: the app this chat was sent from, named in its header. */
+  sentFromApp?: string;
   skillExperienceDraft?: import('./lib/skill-experience-draft').SkillExperienceDraft;
   skillExperienceDraftInvalid?: boolean;
   skillExperienceActive?: boolean;
@@ -621,6 +623,7 @@ export type AppConfig = Partial<
 /** The Station page's sections; their paths and words live in `views/station/station-sections.ts`. */
 export type StationSection =
   | 'overview'
+  | 'fleet'
   | 'devices'
   | 'people'
   | 'stations'
@@ -663,6 +666,7 @@ export type NavigationView =
   | { type: 'registry'; tab?: RegistryCatalogTab }
   | { type: 'developer'; tab?: DeveloperTab }
   | { type: 'schedule' }
+  | { type: 'standing-agents' }
   /** One automation's own page: `/automations/<name>`, `name` its slug. */
   | { type: 'automation'; name: string }
   | { type: 'settings' }

@@ -1,21 +1,31 @@
 import type { GitStatusResult } from '@kontourai/station-sdk';
+import type { SessionWorktreeSettlementRead } from '@kontourai/station-sdk/worktree-settlement';
 import {
   type CSSProperties,
   memo,
   type ReactNode,
+  type Ref,
+  useId,
   useLayoutEffect,
 } from 'react';
+import {
+  useDeviceSettings,
+  useDeviceSettingsActions,
+} from '../../contexts/DeviceSettingsContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import {
   formatDateTime,
   relativeTimeAgoFromIso,
 } from '../../utils/relativeTime';
 import type { WorkStatusTone } from '../../views/home/work-status';
+import { Button } from '../Button';
+import { SessionGoalControl } from '../chat/SessionGoalControl';
+import { DisclosureToggle } from '../DisclosureToggle';
 import { BranchGlyph, DiffGlyph, FolderGlyph } from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
+import { Empty } from '../state';
 import { SessionScheduledSection } from './SessionScheduledSection';
 import { SESSION_CONTEXT_CARD_WIDTH } from './sessionContextCardModel';
-import { useSessionWorktreeFacts } from './useSessionWorktree';
 import { WorktreeDiscardControl } from './WorktreeDiscardControl';
 import './SessionContextCard.css';
 
@@ -55,6 +65,7 @@ export interface SessionContextCardProps {
   pendingMessages: number;
   conversationId: string | null;
   chatAgent?: { name: string; engine?: string };
+  worktreeFacts?: SessionWorktreeSettlementRead;
   /** Chat details, where the linked pull requests are managed. */
   onOpenChatDetails?: () => void;
   /**
@@ -86,6 +97,11 @@ export interface SessionContextCardProps {
     startedAt?: string;
     usage?: ReactNode;
     runningWork?: ReactNode;
+    goalSessionId?: string;
+    switchAgent?: { onSelect: () => void; disabledReason?: string };
+    reasoning?: { shown: boolean; onToggle: () => void };
+    toolDetails?: { shown: boolean; onToggle: () => void };
+    onOpenSettings?: () => void;
   };
 }
 
@@ -203,7 +219,6 @@ function PullRequestsRow({
 
 /** What became of a chat's worktree, in the row's own words. */
 const WORKTREE_OUTCOME = {
-  discarded: 'Discarded',
   kept: 'Merged into its base',
   released: 'In a pull request',
   'cleaned-up-without-decision': 'Removed when its Session ended',
@@ -214,17 +229,18 @@ const WORKTREE_OUTCOME = {
  * discards it, here. Shown only for a chat that holds one. The dialog is not
  * run through the rows' `wrap`: it opens over the sheet, which stays.
  */
-function WorktreeRow({ conversationId }: { conversationId: string }) {
-  const facts = useSessionWorktreeFacts(conversationId);
-  const now = useCoarseNow(undefined, {
-    enabled: Boolean(facts.data?.settlement?.settledAt),
-  });
-  const worktree = facts.data?.worktree;
-  if (!worktree) return null;
-  const settlement = facts.data?.settlement;
-  // Only a settled record is a decision. A pending one is a discard that
-  // did not finish (a file in the folder was open elsewhere): still open.
+function WorktreeRow({
+  conversationId,
+  facts,
+  now,
+}: {
+  conversationId: string;
+  facts: SessionWorktreeSettlementRead;
+  now: number;
+}) {
+  const { worktree, settlement } = facts;
   const settled = settlement?.state === 'settled' ? settlement : undefined;
+  if (!worktree || settled?.outcome === 'discarded') return null;
   const unfinished = settlement?.state === 'pending';
   const settledAgo = relativeTimeAgoFromIso(settled?.settledAt, now);
   return (
@@ -242,7 +258,6 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
           <WorktreeDiscardControl
             conversationId={conversationId}
             path={worktree.path}
-            unfinished={unfinished}
           />
         </span>
       )}
@@ -255,6 +270,52 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
  * row's action: the sheet closes itself first, so the surface the row opens
  * is not under a scrim.
  */
+const detailSectionLabels = {
+  setup: 'Setup',
+  usage: 'Usage',
+  work: 'Work',
+} as const;
+
+function DetailsSection({
+  section,
+  children,
+}: {
+  section: keyof typeof detailSectionLabels;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const { chatDetailsCollapsed } = useDeviceSettings();
+  const { setDeviceSetting } = useDeviceSettingsActions();
+  const expanded = !chatDetailsCollapsed[section];
+
+  return (
+    <section
+      aria-labelledby={`${id}-toggle`}
+      data-chat-details-section={section}
+    >
+      <h3 className="session-context-card__section">
+        <DisclosureToggle
+          id={`${id}-toggle`}
+          className="session-context-card__section-toggle"
+          expanded={expanded}
+          controls={id}
+          onToggle={() =>
+            setDeviceSetting('chatDetailsCollapsed', {
+              ...chatDetailsCollapsed,
+              [section]: expanded,
+            })
+          }
+        >
+          {detailSectionLabels[section]}
+        </DisclosureToggle>
+      </h3>
+      <div id={id} hidden={!expanded}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
 export function SessionContextRows({
   workspace,
   gitStatus,
@@ -266,12 +327,14 @@ export function SessionContextRows({
   pendingMessages,
   conversationId,
   chatAgent,
+  worktreeFacts,
   onOpenChatDetails,
   inventory,
   origin,
   copyActions,
   wrap = (action) => action(),
   inventoryTrigger,
+  inventoryButtonRef,
   details,
 }: SessionContextCardProps & {
   wrap?: (action: () => void) => void;
@@ -280,183 +343,240 @@ export function SessionContextRows({
    * unmounts as the sheet closes, so the sheet names its chip instead.
    */
   inventoryTrigger?: HTMLElement | null;
+  inventoryButtonRef?: Ref<HTMLButtonElement>;
 }) {
+  const switchReasonId = useId();
   const changed = gitStatus?.isRepo ? gitStatus.changes.length : 0;
   const startedAt = details?.startedAt;
-  const now = useCoarseNow(undefined, { enabled: Boolean(startedAt) });
+  const settlement = worktreeFacts?.settlement;
+  const discarded =
+    settlement?.state === 'settled' && settlement.outcome === 'discarded';
+  const discardedAt = discarded ? settlement.settledAt : undefined;
+  const now = useCoarseNow(undefined, {
+    enabled: Boolean(startedAt || settlement?.settledAt),
+  });
+  const discardedAgo = relativeTimeAgoFromIso(discardedAt, now);
   const relativeStart = relativeTimeAgoFromIso(startedAt, now);
   const run = (action?: () => void) =>
     action ? () => wrap(action) : undefined;
-  return (
+  const setupRows = (
     <>
-      {details && (
-        <div className="session-context-card__summary">
-          {status && (
+      {discarded ? (
+        <Row
+          label="Workspace"
+          icon={<FolderGlyph className="session-context-card__glyph" />}
+        >
+          <span className="session-context-card__primary">
+            Worktree discarded
+          </span>
+          {discardedAt && discardedAgo ? (
+            <time
+              className="session-context-card__secondary"
+              dateTime={discardedAt}
+              title={formatDateTime(discardedAt)}
+            >
+              {discardedAgo}
+            </time>
+          ) : null}
+        </Row>
+      ) : workspace && (workspace.projectName || workspace.directory) ? (
+        <Row
+          label="Workspace"
+          icon={<FolderGlyph className="session-context-card__glyph" />}
+          onSelect={run(workspace.action?.onSelect)}
+          actionHint={workspace.action?.label}
+        >
+          <span
+            className="session-context-card__primary"
+            title={
+              workspace.managed && !workspace.projectName
+                ? (workspace.directory ?? undefined)
+                : undefined
+            }
+          >
+            {workspace.projectName ??
+              (workspace.managed
+                ? MANAGED_WORKSPACE_LABEL
+                : directoryName(workspace.directory as string))}
+          </span>
+          {workspace.directory && workspace.managed ? (
+            workspace.projectName ? (
+              <span
+                className="session-context-card__secondary"
+                title={workspace.directory}
+              >
+                {MANAGED_WORKSPACE_LABEL}
+              </span>
+            ) : null
+          ) : workspace.directory ? (
+            <span
+              className="session-context-card__secondary session-context-card__path"
+              title={workspace.directory}
+            >
+              <bdi dir="ltr">{workspace.directory}</bdi>
+            </span>
+          ) : null}
+          {workspace.action ? (
+            <span className="session-context-card__hint" aria-hidden="true">
+              {workspace.action.label}
+            </span>
+          ) : null}
+        </Row>
+      ) : null}
+      {gitStatus?.isRepo ? (
+        <Row
+          label="Branch"
+          icon={<BranchGlyph className="session-context-card__glyph" />}
+          onSelect={details ? undefined : run(onOpenChanges)}
+          actionHint={details ? undefined : 'Open changed files'}
+        >
+          <span className="session-context-card__primary">
+            {gitStatus.branch}
+          </span>
+          <span className="session-context-card__secondary">
+            {!details &&
+              (changed === 0
+                ? 'Working tree is clean'
+                : `${changed} changed file${changed === 1 ? '' : 's'}`)}
+            {gitStatus.ahead > 0 ? ` · ${gitStatus.ahead} ahead` : ''}
+            {gitStatus.behind > 0 ? ` · ${gitStatus.behind} behind` : ''}
+          </span>
+        </Row>
+      ) : null}
+      {conversationId && worktreeFacts && !discarded ? (
+        <WorktreeRow
+          conversationId={conversationId}
+          facts={worktreeFacts}
+          now={now}
+        />
+      ) : null}
+      {details?.agentModel && (
+        <Row label="Agent and model">
+          <span className="session-context-card__primary">
+            {details.agentModel}
+          </span>
+        </Row>
+      )}
+      {details?.approvals && <Row label="Approvals">{details.approvals}</Row>}
+      {details?.switchAgent && (
+        <li>
+          <Button
+            variant="ghost"
+            aria-haspopup="dialog"
+            disabled={Boolean(details.switchAgent.disabledReason)}
+            aria-describedby={
+              details.switchAgent.disabledReason ? switchReasonId : undefined
+            }
+            onClick={run(details.switchAgent.onSelect)}
+          >
+            Switch agent…
+          </Button>
+          {details.switchAgent.disabledReason && (
+            <p id={switchReasonId} className="session-context-card__secondary">
+              {details.switchAgent.disabledReason}
+            </p>
+          )}
+        </li>
+      )}
+      {details?.goalSessionId && (
+        <li>
+          <SessionGoalControl sessionId={details.goalSessionId} />
+        </li>
+      )}
+      {details?.reasoning && (
+        <li>
+          <Button
+            variant="ghost"
+            aria-pressed={details.reasoning.shown}
+            onClick={details.reasoning.onToggle}
+          >
+            Show reasoning
+          </Button>
+        </li>
+      )}
+      {details?.toolDetails && (
+        <li>
+          <Button
+            variant="ghost"
+            aria-pressed={details.toolDetails.shown}
+            onClick={details.toolDetails.onToggle}
+          >
+            Show tool details
+          </Button>
+        </li>
+      )}
+      {details?.onOpenSettings && (
+        <li>
+          <Button variant="ghost" onClick={run(details.onOpenSettings)}>
+            More in Settings
+          </Button>
+        </li>
+      )}
+    </>
+  );
+  const workRows = (
+    <>
+      {details && changed > 0 && (
+        <li>
+          <button
+            type="button"
+            className="session-context-card__link"
+            onClick={run(onOpenChanges)}
+          >
+            <DiffGlyph className="session-context-card__glyph" /> {changed}{' '}
+            changed {changed === 1 ? 'file' : 'files'}
+          </button>
+        </li>
+      )}
+      {(
+        details
+          ? backgroundTasksRunning > 0 || pendingMessages > 0
+          : status || onOpenBackgroundTasks
+      ) ? (
+        <Row
+          label="Activity"
+          onSelect={run(onOpenBackgroundTasks)}
+          actionHint="Open background tasks"
+        >
+          {status && !details ? (
             <span
               className="session-context-card__status"
               data-tone={status.tone}
             >
               {status.text}
             </span>
-          )}
-          {relativeStart && (
-            <>
-              {status && <span aria-hidden="true">·</span>}
-              <time dateTime={startedAt} title={formatDateTime(startedAt)}>
-                {relativeStart}
-              </time>
-            </>
-          )}
-        </div>
-      )}
-      <ul className="session-context-card__rows">
-        {details && <li className="session-context-card__section">Setup</li>}
-        {workspace && (workspace.projectName || workspace.directory) ? (
-          <Row
-            label="Workspace"
-            icon={<FolderGlyph className="session-context-card__glyph" />}
-            onSelect={run(workspace.action?.onSelect)}
-            actionHint={workspace.action?.label}
-          >
-            <span
-              className="session-context-card__primary"
-              title={
-                workspace.managed && !workspace.projectName
-                  ? (workspace.directory ?? undefined)
-                  : undefined
-              }
-            >
-              {workspace.projectName ??
-                (workspace.managed
-                  ? MANAGED_WORKSPACE_LABEL
-                  : directoryName(workspace.directory as string))}
-            </span>
-            {workspace.directory && workspace.managed ? (
-              workspace.projectName ? (
-                <span
-                  className="session-context-card__secondary"
-                  title={workspace.directory}
-                >
-                  {MANAGED_WORKSPACE_LABEL}
-                </span>
-              ) : null
-            ) : workspace.directory ? (
-              <span
-                className="session-context-card__secondary session-context-card__path"
-                title={workspace.directory}
-              >
-                <bdi dir="ltr">{workspace.directory}</bdi>
-              </span>
-            ) : null}
-            {workspace.action ? (
-              <span className="session-context-card__hint" aria-hidden="true">
-                {workspace.action.label}
-              </span>
-            ) : null}
-          </Row>
-        ) : null}
-        {gitStatus?.isRepo ? (
-          <Row
-            label="Branch"
-            icon={<BranchGlyph className="session-context-card__glyph" />}
-            onSelect={details ? undefined : run(onOpenChanges)}
-            actionHint={details ? undefined : 'Open changed files'}
-          >
-            <span className="session-context-card__primary">
-              {gitStatus.branch}
-            </span>
+          ) : null}
+          {(!details || backgroundTasksRunning > 0) && (
             <span className="session-context-card__secondary">
-              {!details &&
-                (changed === 0
-                  ? 'Working tree is clean'
-                  : `${changed} changed file${changed === 1 ? '' : 's'}`)}
-              {gitStatus.ahead > 0 ? ` · ${gitStatus.ahead} ahead` : ''}
-              {gitStatus.behind > 0 ? ` · ${gitStatus.behind} behind` : ''}
+              {backgroundTasksRunning > 0
+                ? `Background tasks — ${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`
+                : 'No background tasks running'}
             </span>
-          </Row>
-        ) : null}
-        {conversationId ? (
-          <WorktreeRow conversationId={conversationId} />
-        ) : null}
-        {details?.agentModel && (
-          <Row label="Agent and model">
-            <span className="session-context-card__primary">
-              {details.agentModel}
-            </span>
-          </Row>
-        )}
-        {details?.approvals && <Row label="Approvals">{details.approvals}</Row>}
-        {details &&
-          (changed > 0 ||
-            backgroundTasksRunning > 0 ||
-            pendingMessages > 0 ||
-            details.runningWork) && (
-            <li className="session-context-card__section">Work</li>
           )}
-        {details && changed > 0 && (
-          <li>
-            <button
-              type="button"
-              className="session-context-card__link"
-              onClick={run(onOpenChanges)}
-            >
-              <DiffGlyph className="session-context-card__glyph" /> {changed}{' '}
-              changed {changed === 1 ? 'file' : 'files'}
-            </button>
-          </li>
-        )}
-        {(
-          details
-            ? backgroundTasksRunning > 0 || pendingMessages > 0
-            : status || onOpenBackgroundTasks
-        ) ? (
-          <Row
-            label="Activity"
-            onSelect={run(onOpenBackgroundTasks)}
-            actionHint="Open background tasks"
-          >
-            {status && !details ? (
-              <span
-                className="session-context-card__status"
-                data-tone={status.tone}
-              >
-                {status.text}
-              </span>
-            ) : null}
-            {(!details || backgroundTasksRunning > 0) && (
-              <span className="session-context-card__secondary">
-                {backgroundTasksRunning > 0
-                  ? `Background tasks — ${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`
-                  : 'No background tasks running'}
-              </span>
-            )}
-            {pendingMessages > 0 ? (
-              <span className="session-context-card__secondary">
-                {pendingMessages} pending message
-                {pendingMessages === 1 ? '' : 's'}
-              </span>
-            ) : null}
-          </Row>
-        ) : null}
-        {details?.runningWork && <li>{details.runningWork}</li>}
-        {origin ? (
-          <Row label="From">
-            <span className="session-context-card__primary">{origin}</span>
-          </Row>
-        ) : null}
-        {conversationId ? (
-          <PullRequestsRow
-            conversationId={conversationId}
-            onOpenChatDetails={run(onOpenChatDetails)}
-          />
-        ) : null}
-        {details?.usage && (
-          <>
-            <li className="session-context-card__section">Usage</li>
-            <li className="session-context-card__usage">{details.usage}</li>
-          </>
-        )}
-      </ul>
+          {pendingMessages > 0 ? (
+            <span className="session-context-card__secondary">
+              {pendingMessages} pending message
+              {pendingMessages === 1 ? '' : 's'}
+            </span>
+          ) : null}
+        </Row>
+      ) : null}
+      {details?.runningWork && <li>{details.runningWork}</li>}
+      {origin ? (
+        <Row label="From">
+          <span className="session-context-card__primary">{origin}</span>
+        </Row>
+      ) : null}
+      {conversationId ? (
+        <PullRequestsRow
+          conversationId={conversationId}
+          onOpenChatDetails={run(onOpenChatDetails)}
+        />
+      ) : null}
+    </>
+  );
+  const workFooter = (
+    <>
       {conversationId ? (
         <SessionScheduledSection
           conversationId={conversationId}
@@ -471,6 +591,7 @@ export function SessionContextRows({
               type="button"
               className="session-context-card__link"
               aria-haspopup="dialog"
+              ref={inventoryButtonRef}
               data-kind={details ? 'copy' : undefined}
               onClick={(event) => {
                 const trigger = inventoryTrigger ?? event.currentTarget;
@@ -498,6 +619,55 @@ export function SessionContextRows({
       ) : null}
     </>
   );
+
+  if (!details) {
+    return (
+      <>
+        <ul className="session-context-card__rows">
+          {setupRows}
+          {workRows}
+        </ul>
+        {workFooter}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="session-context-card__summary">
+        {status && (
+          <span
+            className="session-context-card__status"
+            data-tone={status.tone}
+          >
+            {status.text}
+          </span>
+        )}
+        {relativeStart && (
+          <>
+            {status && <span aria-hidden="true">·</span>}
+            <time dateTime={startedAt} title={formatDateTime(startedAt)}>
+              {relativeStart}
+            </time>
+          </>
+        )}
+      </div>
+      <DetailsSection section="setup">
+        <ul className="session-context-card__rows">{setupRows}</ul>
+      </DetailsSection>
+      <DetailsSection section="usage">
+        {details.usage ? (
+          <div className="session-context-card__usage">{details.usage}</div>
+        ) : (
+          <Empty variant="compact" label="Usage unavailable" />
+        )}
+      </DetailsSection>
+      <DetailsSection section="work">
+        <ul className="session-context-card__rows">{workRows}</ul>
+        {workFooter}
+      </DetailsSection>
+    </>
+  );
 }
 
 /**
@@ -512,6 +682,7 @@ function SessionContextCardImpl({
   ...props
 }: SessionContextCardProps & {
   onPresentChange?: (present: boolean) => void;
+  inventoryButtonRef?: Ref<HTMLButtonElement>;
   /**
    * Leaving: kept mounted for one motion beat (`SESSION_CONTEXT_EXIT_MS`)
    * while it fades in place, so it does not vanish mid-sentence; inert

@@ -8,7 +8,7 @@ import { useRef } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { projectWorktreesQueryKey } from '../../utils/projectWorktreesQueryKey';
 
-function useWorktreeRequest(conversationId: string) {
+function useWorktreeRequest(conversationId: string | undefined) {
   const scope = useHostRequestAuthorityScope();
   return {
     scope,
@@ -22,17 +22,18 @@ function useWorktreeRequest(conversationId: string) {
   };
 }
 
-export function useSessionWorktreeFacts(conversationId: string) {
+export function useSessionWorktreeFacts(conversationId: string | undefined) {
   const { scope, key, enabled } = useWorktreeRequest(conversationId);
   return useQuery({
     queryKey: key,
     queryFn: ({ signal }) =>
-      getSessionWorktreeSettlement(scope!.apiBase, conversationId, {
+      getSessionWorktreeSettlement(scope!.apiBase, conversationId!, {
         signal,
         requestScope: scope!,
       }),
     enabled,
     retry: false,
+    retryOnMount: false,
   });
 }
 

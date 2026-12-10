@@ -124,6 +124,27 @@ describe('the one chat action list', () => {
     expect(order(phone)).toEqual(order(desktop));
   });
 
+  test('workspace More names the project actions and limits Task shaping to a Project', () => {
+    const project = fullInput({ workspacePreview: true, projectSlug: 'demo' });
+    const projectRows = desktopNames(buildChatActions(project));
+    expect(projectRows).toContain('Turn into Task');
+    expect(projectRows).not.toContain('Move to a project…');
+    expect(projectRows).not.toContain('Chat settings');
+    expect(projectRows).not.toContain('History');
+    const shapingRows = desktopNames(
+      buildChatActions({
+        ...project,
+        turnIntoTask: { shaping: true, onSelect: vi.fn() },
+      }),
+    );
+    expect(shapingRows).toContain('Stop shaping');
+    const projectlessRows = phoneNames(
+      buildChatActions({ ...project, projectSlug: undefined }),
+    );
+    expect(projectlessRows).toContain('Move to a project…');
+    expect(projectlessRows).not.toContain('Turn into Task');
+  });
+
   test('a phone-only row never reaches the desktop menu, and the reverse', () => {
     const actions = buildChatActions(fullInput());
     const desktop = desktopNames(actions);

@@ -20,14 +20,38 @@ describe('@kontourai/station-contracts/automation', () => {
     expect(subpath.AUTOMATION_SCHEMA_VERSION).toBe(1);
   });
 
-  it('starts the GitHub allow-list at completed workflow runs only', () => {
+  it('publishes item poll events while keeping the GitHub webhook allow-list workflow-only', () => {
+    const eventTypes = [
+      'github.workflow_run.completed',
+      'github.issue.opened',
+      'github.pull_request.opened',
+    ] as const;
     expect(subpath.GITHUB_AUTOMATION_EVENT_ALLOWLIST).toEqual({
       workflow_run: ['completed'],
     });
-    expect(Object.keys(subpath.AUTOMATION_EVENT_FIELDS)).toEqual([
-      'github.workflow_run.completed',
+    expect(subpath.AUTOMATION_EVENT_TYPES).toEqual(eventTypes);
+    expect(Object.keys(subpath.AUTOMATION_EVENT_FIELDS)).toEqual(eventTypes);
+    expectTypeOf<AutomationEventType>().toEqualTypeOf<
+      (typeof eventTypes)[number]
+    >();
+  });
+
+  it('derives the poll streams from the new item table, after workflow runs', () => {
+    const resources = Object.values(subpath.GITHUB_NEW_ITEM_EVENTS).map(
+      ({ resource }) => resource,
+    );
+    expect(subpath.AUTOMATION_POLL_STREAMS).toEqual([
+      'workflow_run',
+      ...resources,
     ]);
-    expectTypeOf<AutomationEventType>().toEqualTypeOf<'github.workflow_run.completed'>();
+    // Every new item type has its stream, and no stream is listed twice.
+    expect(new Set(subpath.AUTOMATION_POLL_STREAMS).size).toBe(
+      subpath.AUTOMATION_POLL_STREAMS.length,
+    );
+    expect(resources).toEqual(['issue', 'pull_request']);
+    expectTypeOf<
+      (typeof subpath.AUTOMATION_POLL_STREAMS)[number]
+    >().toEqualTypeOf<'workflow_run' | 'issue' | 'pull_request'>();
   });
 
   it('keeps the delivery outcome union closed', () => {

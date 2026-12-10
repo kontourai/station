@@ -452,6 +452,13 @@
   font-size: var(--st-prose);
   color: var(--text-secondary);
 }
+.plugins__confirm-error {
+  margin-bottom: var(--k-space-4);
+}
+.plugins__confirm-delete:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 .plugins__confirm-actions {
   display: flex;
   gap: 0.5rem;
@@ -1049,4 +1056,29 @@
 .plugins__reinstall-permissions {
   margin: 0 0 6px;
   padding-left: 1.25rem;
+}
+
+/* ── Install review: where it goes and permissions (#5462) ── */
+.plugins__preview-placement,
+.plugins__preview-permissions {
+  display: grid;
+  gap: var(--k-space-2);
+  margin-top: var(--k-space-3);
+}
+.plugins__preview-heading {
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  font-weight: 600;
+  margin: 0;
+}
+.plugins__preview-note {
+  color: var(--k-text-muted);
+  margin: 0;
+}
+.plugins__preview-permission-list {
+  display: grid;
+  gap: var(--k-space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }

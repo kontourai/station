@@ -1,0 +1,7 @@
+{
+  "revision": "a676571118193d400a8fd79691af1e5acd3330e6",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"StationDevices.tsx changed only the remove control's label (PAIRING_LABELS.removeDevice, 'Remove', with accessible name 'Remove <device>') and the confirm label; the module's access, revoke and remove ownership claims are unchanged.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]}
+  ]
+}

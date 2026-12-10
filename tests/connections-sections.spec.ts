@@ -1,5 +1,6 @@
 import type { ConnectionReadinessEvidence } from '@kontourai/station-contracts/tool';
 import { expect, type Page, test } from '@playwright/test';
+import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
@@ -360,7 +361,7 @@ async function seedRoutes(
         return;
       }
 
-      await route.fulfill(json({ success: true, data: [] }));
+      await route.fallback();
     },
   );
 
@@ -568,8 +569,10 @@ test.describe('Customize page', () => {
       .click();
 
     // The check is the first thing sent, and a save follows only its pass.
-    await page.getByLabel('Address').fill('http://127.0.0.1:8317/v1');
-    await page.getByLabel('API key').fill('not-a-real-key');
+    await page
+      .getByRole('textbox', { name: 'Address', exact: true })
+      .fill('http://127.0.0.1:8317/v1');
+    await page.getByLabel('Key', { exact: true }).fill('not-a-real-key');
     expect(served.checks).toHaveLength(0);
     await page.getByRole('button', { name: 'Check and add' }).click();
     await expect(page.getByText(/Connected\. .* answered/)).toBeVisible();
@@ -700,6 +703,10 @@ const RETIRED_HUB_WORDS = [
   'Developer services',
 ];
 
+function installedEngineGroup(page: Page) {
+  return page.getByRole('region', { name: /^Installed, sign-in not checked/ });
+}
+
 test.describe('Customize — Engines item', () => {
   test.beforeEach(async ({ page }) => {
     await seedRoutes(page, { engines: [...ENGINES] });
@@ -713,7 +720,7 @@ test.describe('Customize — Engines item', () => {
       page.getByRole('heading', { name: 'Engines', level: 1, exact: true }),
     ).toBeVisible();
 
-    const rows = page.locator('.split-pane__item');
+    const rows = installedEngineGroup(page).locator('.page-row');
     await expect(rows).toHaveCount(ENGINES.length);
 
     for (const engine of ENGINES) {
@@ -733,7 +740,9 @@ test.describe('Customize — Engines item', () => {
     await expect(
       page.getByRole('heading', { name: 'Engines', level: 1, exact: true }),
     ).toBeVisible();
-    await expect(page.locator('.split-pane__item').first()).toBeVisible();
+    await expect(
+      installedEngineGroup(page).locator('.page-row').first(),
+    ).toBeVisible();
 
     // The item's page only: the Customize list beside it names its siblings
     // (Providers among them), which is the first-release design's word.
@@ -786,10 +795,11 @@ test.describe('Customize items at 390x844', () => {
         .locator('.page__label')
         .getByRole('link', { name: 'Customize', exact: true });
       await expect(back).toBeVisible();
-      const backBox = (await back.boundingBox())!;
-      expect(backBox.height, `${label} way back`).toBeGreaterThanOrEqual(
-        MIN_TOUCH_TARGET_PX - 0.001,
-      );
+      await expect
+        .poll(async () => (await back.boundingBox())?.height ?? 0, {
+          message: `${label} way back`,
+        })
+        .toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX - 0.001);
       await back.tap();
       await expect(page).toHaveURL((url) => address(url) === '/customize');
     }
@@ -948,7 +958,7 @@ test.describe('Customize items at 390x844', () => {
       page.getByRole('heading', { name: 'Engines', level: 1, exact: true }),
     ).toBeVisible();
 
-    const rows = page.locator('.split-pane__item');
+    const rows = installedEngineGroup(page).locator('.page-row');
     await expect(rows).toHaveCount(ENGINES.length);
 
     const noHorizontalScroll = await page.evaluate(
@@ -976,7 +986,7 @@ test.describe('Customize items at 390x844', () => {
  * catalog" was `runtimeCatalogSourceLabel('none')` read out loud.
  */
 test.describe('Engines vocabulary', () => {
-  test('an engine is named, and its catalogue reads as a sentence', async ({
+  test('engine rows name an engine once and report known model counts', async ({
     page,
   }) => {
     await seedRoutes(page);
@@ -986,44 +996,43 @@ test.describe('Engines vocabulary', () => {
         json({
           success: true,
           data: [
-            {
+            agentConnectionFixture({
               id: 'muse',
-              kind: 'agent',
               type: 'muse',
               name: 'Muse Code',
-              enabled: true,
-              status: 'ready',
-              capabilities: ['agent-runtime'],
-              config: { engineId: 'muse' },
-              prerequisites: [],
-              runtimeCatalog: { source: 'none' },
-            },
-            {
+              runtimeCatalog: { source: 'none', models: [], builtInModels: [] },
+            }),
+            agentConnectionFixture({
               id: 'claude',
-              kind: 'agent',
               type: 'claude',
               name: 'Claude Code',
-              enabled: true,
-              status: 'ready',
-              capabilities: ['agent-runtime'],
-              config: { engineId: 'claude' },
-              prerequisites: [],
-              runtimeCatalog: { source: 'live' },
-            },
+              runtimeCatalog: {
+                source: 'live',
+                models: [
+                  { id: 'opus', name: 'Opus', originalId: 'opus' },
+                  { id: 'sonnet', name: 'Sonnet', originalId: 'sonnet' },
+                ],
+                builtInModels: [],
+              },
+            }),
           ],
         }),
       );
     });
 
     await page.goto('/customize/engines');
-    const list = page.locator('.split-pane__list');
-    await expect(list.getByText('Muse Code').first()).toBeVisible({
-      timeout: 15_000,
-    });
+    const list = installedEngineGroup(page);
+    const muse = list.locator('.page-row').filter({ hasText: 'Muse Code' });
+    const claude = list.locator('.page-row').filter({ hasText: 'Claude Code' });
+    await expect(
+      muse.getByRole('link', { name: 'Muse Code', exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(claude).toContainText('2 models');
+    await expect(muse).not.toContainText(/\d+ models?/);
     const listing = await list.innerText();
-    expect(listing).toContain('No model catalog');
-    expect(listing).toContain('Live model catalog');
     expect(listing).not.toContain('muse');
+    expect(listing).not.toContain('No model catalog');
+    expect(listing).not.toContain('Live model catalog');
     expect(listing).not.toContain('None catalog');
     // The row is already named; the subtitle must not repeat it.
     expect(listing.match(/Claude Code/g)?.length).toBe(1);

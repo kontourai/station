@@ -4,6 +4,7 @@ import {
   deleteAgent,
   readAgentCatalog,
   seedAgent,
+  testWithReadyEngine,
   waitForAgentRemoved,
   waitForAgentsRail,
   waitForSeededAgent,
@@ -53,11 +54,102 @@ test('the authored row shows why the agent cannot start and opens its page', asy
   ).toBeVisible();
 });
 
+testWithReadyEngine(
+  "a Ready row's Chat action opens a chat with that agent",
+  async ({ page, authenticatedRequest, readyEngine }) => {
+    await waitForSeededAgent(authenticatedRequest, readyEngine.id);
+    const runnable = (await readAgentCatalog(authenticatedRequest)).find(
+      (agent) => agent.slug === readyEngine.id,
+    );
+    if (!runnable) throw new Error('Fixture engine Agent is missing');
+    expect(runnable.available).not.toBe(false);
+
+    await page.goto('/agents');
+    await waitForAgentsRail(page);
+
+    await expect(agentRowStatus(page, runnable.name)).toHaveText('Ready');
+    await agentRow(page, runnable.name)
+      .getByRole('link', {
+        name: runnable.name,
+        exact: true,
+      })
+      .click();
+    await page.getByRole('button', { name: 'Chat', exact: true }).click();
+
+    const draft = page.getByRole('region', { name: 'New chat', exact: true });
+    const composer = draft.getByRole('form', { name: 'Start work' });
+    await expect(
+      composer.getByRole('textbox', {
+        name: 'What would you like done?',
+        exact: true,
+      }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(
+      composer.getByRole('button', {
+        name: `${runnable.name}; Default`,
+        exact: true,
+      }),
+    ).toBeVisible();
+  },
+);
+
 test.describe('Agents list at 390px', () => {
   test.use({
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
+  });
+
+  test('the authored Agent link remains reachable above an open empty chat dock', async ({
+    page,
+  }) => {
+    await page.goto('/agents?dock=open');
+    await waitForAgentsRail(page);
+    await expect(
+      page.getByRole('dialog', { name: 'Starting Station', exact: true }),
+    ).toBeHidden();
+    const dock = page.locator('#chat-dock');
+    await expect(dock).toBeVisible();
+    const expanded = await dock.boundingBox();
+    expect(expanded!.height).toBeGreaterThan(200);
+    const action = agentRow(page, name).getByRole('link', {
+      name,
+      exact: true,
+    });
+    // Exercise the reader's scroll path, rather than CDP's nearest-edge
+    // alignment, which can leave a fractional border at the clipping edge.
+    const list = await page.locator('.agents-list').first().boundingBox();
+    await page.mouse.move(
+      list!.x + list!.width / 2,
+      list!.y + list!.height / 2,
+    );
+    await page.mouse.wheel(0, 2000);
+    await expect
+      .poll(async () => {
+        const row = await action.boundingBox();
+        const dock = await page.locator('#chat-dock').boundingBox();
+        return row!.y + row!.height <= dock!.y;
+      })
+      .toBe(true);
+    const box = await action.boundingBox();
+    const dockBox = await dock.boundingBox();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(dockBox!.y);
+    expect(
+      await action.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          box.x + box.width / 2,
+          box.y + box.height / 2,
+        );
+        return hit === element || element.contains(hit);
+      }),
+    ).toBe(true);
+    await page
+      .getByRole('button', { name: 'Collapse chat', exact: true })
+      .click();
+    await expect
+      .poll(async () => (await dock.boundingBox())!.height)
+      .toBeLessThan(expanded!.height / 2);
   });
 
   test('on a phone the list shows Customize back, New beside the title and one Runs on line', async ({

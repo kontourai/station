@@ -52,14 +52,15 @@ Its answer arrives in the same room with the Task brief attached, and the
 
 ### 6. Answer from your phone
 
-Open the Station name at the top of the computer’s window and choose
-**Connect a device**. If the dialog offers a pairing code, scan it with the
-phone app. Otherwise open the Station’s address in the phone’s browser, choose
-**Other ways to connect**, then **Enter Station address** and **Request
-access**. Under **Notifications** on the computer, choose **Review** and
-approve the phone. Open the Task on the phone, write a reply and send it; the
-room on the computer shows it. [Connect your phone](#connect-your-phone) has
-the address options and the approval steps.
+Open the Station menu (the Station name at the top of the computer’s window)
+and choose **Connect a device**. It shows a QR code, the app it opens (for
+example **Opens Station Nightly**), and a pairing code. Scan the QR code with
+the phone’s Camera app: the Station app opens and asks you to confirm. Without
+the app, open the address shown under the code in the phone’s browser and type
+the code there. When the computer has no address a phone can reach, the dialog
+says so instead of showing a code; [Connect your phone](#connect-your-phone)
+has the address options. Open the Task on the phone, write a reply and send
+it; the room on the computer shows it.
 
 ### How a turn works
 
@@ -195,28 +196,53 @@ Your computer runs Station and the agents. Your phone connects to it to read
 replies, continue chats, and review work. Start on your computer:
 
 1. Install and launch Station there using the options below.
-2. Open the Station name at the top of the computer’s window and choose
-   **Connect a device**. Station opens straight to a pairing code on a reachable
-   HTTPS address, and lists any other HTTPS addresses to switch to.
-   **Connect a device** on the Station page (open it from **Settings →
-   Devices**) opens the same screen. Any of your own
-   paired devices with full access can do this, not only the computer. If your
-   organization's policy allows only this computer to connect, these are
-   turned off and say so.
-3. On a new phone, open Station and choose **Scan pairing QR code**. Scan the
-   invitation from the computer. **Enter a pairing code** is available if the
-   camera cannot be used. Keep the computer running.
+2. Open the Station menu (the Station name at the top of the computer’s
+   window) and choose **Connect a device**. Station opens straight to a QR
+   code and a pairing code on a reachable HTTPS address, and lists any other
+   HTTPS addresses to switch to. Under the QR code it says which phone app the
+   code opens (**Opens Station** or **Opens Station Nightly**); **Change**
+   picks the other one. A Nightly computer, and a browser on a Nightly
+   Station, start on Station Nightly. **Connect a device** on the Station page
+   (**Station menu → Manage Station → Devices with access**) opens the same
+   screen. Any of your own paired devices with full access can do this, not
+   only the computer. If your organization's policy allows only this computer
+   to connect, these are turned off and say so.
+3. On the phone, scan the QR code with the **Camera** app and tap the Station
+   link it shows. The Station app opens and asks you to confirm. A new phone's
+   welcome screen explains these steps first, then offers **Enter a pairing
+   code**: type the code and the Station address shown under the QR code.
+   Station's own scanner (**Scan a QR code**) and **Find nearby Stations** are
+   below it. Keep the computer running.
+4. The phone says what it may do on the Station. It is listed under **Devices
+   with access** on the computer (and in the desktop tray), where **Remove**
+   ends its access.
 
 Scanning a pairing code on the phone needs a reachable HTTPS address, such as
 the computer's Tailscale HTTPS address, which Station lists first when it is
-configured. Both devices still need access to that address.
+configured. Both devices still need access to that address. With the
+**Reachable from Connect a device** preview on (**Settings → Advanced →
+Feature previews**), a computer without such an address says why instead of
+asking you to type one. When Tailscale is installed and signed in on the
+computer and the phone, choose **Make reachable on my tailnet**: Station shares
+itself on your tailnet on a free HTTPS port, checks the address, and shows the
+code. **More options → Stop sharing on my tailnet** undoes it. See
+[Connections](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#make-this-station-reachable-from-connect-a-device).
 
-For local network access, enable **Settings → Pairing → Discover this Station
-nearby** on the computer, then choose **Find nearby Stations** on the native phone
+For local network access, turn on **Let nearby devices find this Station** on
+the computer (the Station page, under **Devices with access**), then choose
+**Find nearby Stations** on the native phone
 app (on the welcome screen it is under **More ways to connect**). Discovery is
 off by default and shows names and local addresses without
-granting access. Select the intended computer, confirm the exact address and any
-unencrypted HTTP warning, request access, and approve on the computer. Android
+granting access. The desktop app accepts only local connections, so it can
+appear nearby only when it has one HTTPS Tailscale address and the **Dynamic
+HTTPS routes** preview is on; the phone then connects to that address and must
+be on your tailnet. Otherwise the computer says it can't be reached directly:
+scan its QR code or enter a pairing code instead. If nothing is found, the phone
+lists why: the computer isn't advertising, it only accepts local connections,
+the phone is on a different or guest Wi-Fi, or you reach it only over Tailscale,
+which local discovery can't see. Select the intended computer, confirm the exact
+address and any unencrypted HTTP warning and request access. On the computer,
+review the request and type the six digits shown on the phone. Android
 versions before Android 14 offer QR and manual address entry instead. Browser
 clients do not browse the local network. Choose **Enter Station address** to
 type an address when discovery is unavailable or finds nothing.
@@ -246,18 +272,22 @@ TestFlight testers. Without one of those, open the Station's reachable address
 or choose **No code? Ask for access** to ask someone at the computer to approve
 this browser.
 
-A browser opened with the host's one-time sign-in link can create invitations
-and manage paired devices. Choose Read-only, Standard or Full device access
-before creating the invitation;
-anyone holding it can pair once before it expires, without another approval.
-Cancel an unused invitation to prevent it being redeemed. Revoking a paired
-device removes access it already received.
+A browser opened with the computer's one-time sign-in link can create
+invitations and manage the devices with access. Choose Read-only, Standard or
+Full device access under **More options** before creating the invitation. When
+the phone requests access, review the device and type the six digits shown on
+the phone. The same approval applies when you make the Station reachable on
+your tailnet. Cancel an unused invitation to prevent it being redeemed.
+Removing a device ends access it already received.
 
-For a terminal-only host, run `station-nightly environment offer` on the
-computer running your Nightly install (or `./station environment offer` from a
-source checkout). This prints a single-use invitation with Standard access.
-Use `--scope=orchestration:read` for read-only access or `--require-approval`
-to review the recipient before granting access.
+From a terminal, run `station-nightly environment offer` on the computer
+running Station Nightly, whether the desktop app or `station-nightly start`
+started it (or `./station environment offer` from a source checkout). This
+prints a single-use invitation with Standard access. Add `--tailscale` to
+publish this Station privately on your tailnet so a phone there can reach it;
+if another app already uses HTTPS port 443, it picks another port and says
+which. Use `--scope=orchestration:read` for read-only access or
+`--require-approval` to review the recipient before granting access.
 
 A browser that arrives without an invitation can choose **No code? Ask for
 access** (a web page asks only from the Station's own address; from another
@@ -276,8 +306,8 @@ see [Connections](https://github.com/kontourai/station/blob/main/docs/guides/con
 for remote access. A pairing code grants access; it does not create a network route.
 
 If you have no Station yet, install and open it on your computer using the
-options below. The phone's connection manager offers QR scanning, pairing-code
-entry and **Connect a Station** for a host address. Broker route setup is a
+options below. The phone's connection manager offers **Scan a QR code**,
+**Enter a pairing code** and **Connect a Station** for a Station’s address. Broker route setup is a
 separate advanced option. You can start with an ordinary chat; custom Agents,
 remote tasks, and layouts are optional.
 
@@ -631,6 +661,16 @@ show what **Start** will use:
   [**Prompt links**](settings.md#feature-previews) is on; with both off there
   is no **⋯**.
 
+With [**Start on several models**](settings.md#feature-previews) enabled, open
+**Agent & model** in the chat dock and choose **Add model** next to **Model**.
+In a worktree Project on this Station, you can pick up to four models for
+the same request. If the current branch has no commit, make a first commit
+to use **Add model**.
+Station starts them in order. Each accepted chat must confirm its own
+worktree before Station starts another. Each chat bills separately. If you
+pick permissions, Add model only offers engines that can use them. Reloading
+the page drops any starts Station has yet to send and shows no notice.
+
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;
 **Runs on <Station>** sits below the message box.
@@ -830,6 +870,26 @@ phone, **Edit and resend** is in the message's sheet and **Regenerate** is a row
 of the answer's sheet. For the message that started a chat, both start a new
 chat with the same Agent and Project. When earlier messages have no completed
 answer to fork from, neither is offered; **New chat from this message** remains.
+
+### Use the Chat workspace preview
+
+Turn on **Chat workspace** in **Settings → Advanced → Feature previews**.
+In the chat header, **More** offers **Jump to a turn…** and **New chat from here**
+once the chat has an answer. Project chats can offer **Turn into Task**.
+With **Open and Settled inbox** enabled, **Mark done** moves the chat to
+Settled and **Reopen** brings it back.
+
+Open **Details** to expand or collapse **Setup**, **Usage**, or **Work**.
+**Setup** holds the chat's goal where supported, plus quick controls for reasoning
+and tool details. Use **More in Settings** there to reach **Settings → Chat**
+for display and device preferences.
+
+To change engines, open the composer's model picker and choose a model under
+**Switches agent**. **Switch agent** shows what carries over and what starts
+fresh. With **Stage chat Agent changes** enabled,
+confirm the change and send your next message when you are ready. With that
+preview off, confirming starts the switch right away. Use **/model** to pick
+a model on the current engine.
 
 ### Open a side chat
 
@@ -1760,7 +1820,13 @@ and its branch until you discard them. Open the chat's details and choose
 changes that are not committed, commits that are not on the branch the
 worktree started from, and files Git ignores, such as build output and local
 settings. Discarding removes the folder and the branch, and the chat cannot
-continue afterwards. Station does not discard while a turn is running in the
+continue afterwards. If you already deleted the folder, **Discard** can clear
+Git's record of it and remove the branch. Station cannot tell whether the
+missing folder held uncommitted changes. If you already removed the folder,
+Git's record, and the branch, Discard says there is nothing left to remove.
+Once Station records a discard, the Workspace row shows **Worktree discarded**
+and the composer says the chat cannot continue. The removed folder's path is
+no longer available to copy. Station does not discard while a turn is running in the
 worktree or while another folder has its branch checked out. If a discard
 cannot finish, for example because a file in the folder is open in another
 program, Station says what to check and the row reads **Discard did not
@@ -1768,8 +1834,56 @@ finish**. If part of the folder is left behind, Station shows you its path:
 delete that folder yourself, then discard again. Station does not delete a
 folder it can no longer check with Git.
 
+Git can keep submodule repositories for a worktree even after you
+deinitialize the submodules or delete the worktree folder. Station keeps
+those repositories and blocks the discard until you remove the worktree
+with Git. Before doing so, check the submodules for uncommitted changes,
+local branches, unpushed commits, and stashes. Save anything you need outside the worktree.
+When you are ready to remove the folder and its submodule repositories, run
+the following from a terminal, using your repository and worktree paths.
+
+```bash
+git -C "/path/to/repository" worktree remove --force "/path/to/worktree"
+```
+
+Open **Discard** again to remove the chat's branch and record the discard.
+
+While the folder is present, **Kept worktrees** labels a worktree
+**Kept for submodules** if cleanup preserved its submodule repositories.
+
+Task dispatch can refuse when the previous folder is gone but Git still has
+its submodule repositories or the worktree is locked. **Project Tasks → List
+→ Details** shows the previous worktree path after a refused dispatch. If Git
+holds submodule data, save it before using the removal command above. If the
+worktree is locked, reconnect its drive. Otherwise, if you are ready to remove
+its Git record, unlock it with `git worktree unlock` using the shown path.
+Then dispatch the Task again.
+
+A complete checkout can still be used while it is locked in Git. Discard
+shows the lock and any reason Git recorded. Unlock with
+`git worktree unlock` before discarding the checkout.
+
+If Git did not finish creating the Task's worktree, Station leaves it in place.
+Check the folder for anything you want to keep. When you are ready, remove it
+with Git and dispatch again. Use the worktree path shown in Details.
+
+```bash
+git -C "/path/to/repository" worktree remove --force --force "/path/to/worktree"
+```
+
 You can also open **Project settings → Chat workspace → Kept worktrees** to
-open a chat or discard its worktree. Other linked checkouts leave out Project
+see which chats have kept folders. Turn on **Kept worktree sizes** in
+**Settings → Advanced → Feature previews** to see the size of each folder
+Station can check. Station measures one folder in the background at a time.
+It rotates across Projects and starts with the least recently active chat in
+each. Sizes are estimates. Shared storage can change how much space removal
+frees. **At least** shows the amount Station counted before reaching a limit or
+after skipping entries. **Size unknown** means Station could not read the
+folder. Use **Retry worktree sizes** to recheck an unknown or unmeasured folder.
+A running turn pauses measurement, and the open list checks again after the
+turn ends.
+From the list you can open a chat or discard its worktree. Other linked
+checkouts leave out Project
 folders and checkouts where chats run directly. For paths with
 [safe command characters](https://github.com/kontourai/station/blob/main/docs/reference/api.md#kept-project-worktrees), the
 personal Station's owner can copy a Git command to run on the Station computer.

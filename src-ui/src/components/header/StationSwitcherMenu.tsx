@@ -4,6 +4,7 @@ import {
   ConnectionStatusDot,
   type SavedConnection,
 } from '@kontourai/station-connect';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import {
   type KeyboardEvent,
   useEffect,
@@ -482,7 +483,7 @@ function StationMenuSurface({
                   onConnectDevice();
                 }}
               >
-                Connect a device
+                {PAIRING_LABELS.connectDevice}
               </button>
             )}
             <button

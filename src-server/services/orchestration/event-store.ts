@@ -239,6 +239,7 @@ import {
   isSqliteContentionError,
 } from '../../utils/sqlite-wal.js';
 import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
+import { publicAgentIdFromRuntimeKey } from '../agents/runtime-agent-identity.js';
 import {
   type AutomationProposalStore,
   createSqliteAutomationProposalStore,
@@ -890,6 +891,40 @@ const USAGE_RECEIPT_EPOCH = `COALESCE((SELECT MAX(epoch.sequence) FROM orchestra
                     WHERE epoch.thread_id = e.thread_id AND epoch.method = 'session.started'
                       AND epoch.sequence <= e.sequence), 0)`;
 
+const USAGE_RECEIPT_AGENT_ID = `CASE WHEN json_valid(config.payload) THEN COALESCE(
+  CASE WHEN json_type(config.payload, '$.metadata.assignedAgentSlug') = 'text'
+    THEN NULLIF(json_extract(config.payload, '$.metadata.assignedAgentSlug'), '') END,
+  CASE WHEN json_type(config.payload, '$.metadata.agentSlug') = 'text'
+    THEN NULLIF(json_extract(config.payload, '$.metadata.agentSlug'), '') END
+) END`;
+
+const USAGE_RECEIPT_AGENT_NAME = `CASE WHEN json_valid(config.payload) THEN
+  CASE WHEN json_type(config.payload, '$.metadata.agentName') = 'text'
+    THEN NULLIF(json_extract(config.payload, '$.metadata.agentName'), '') END
+END`;
+
+// Use the assignment at turn start, or at observation for imports without a turn
+// start. A Session start without an assignment ends the previous run's attribution.
+const USAGE_RECEIPT_AGENT_COLUMN = `,
+                (SELECT json_object('id', ${USAGE_RECEIPT_AGENT_ID},
+                                    'name', ${USAGE_RECEIPT_AGENT_NAME},
+                                    'sequence', config.global_sequence)
+                   FROM orchestration_events config INDEXED BY idx_events_history_projection
+                  WHERE config.thread_id = e.thread_id
+                    AND config.method IN ('session.started', 'session.configured')
+                    AND config.sequence <= COALESCE(
+                      (SELECT started.sequence
+                         FROM orchestration_events started INDEXED BY idx_events_thread_turn_sequence
+                        WHERE started.thread_id = e.thread_id
+                          AND started.turn_id = e.turn_id
+                          AND started.method = 'turn.started'
+                          AND started.sequence <= e.sequence
+                        ORDER BY started.sequence ASC LIMIT 1),
+                      e.sequence)
+                    AND (config.method = 'session.started' OR ${USAGE_RECEIPT_AGENT_ID} IS NOT NULL)
+                  ORDER BY config.sequence DESC LIMIT 1) AS agent_attribution
+`;
+
 /**
  * A launch plan `extractModelLaunchPlan` (orchestration-session-state.ts)
  * recognizes: an accepted Station-resolved plan or a declared engine choice.
@@ -993,7 +1028,10 @@ export function usageReceiptEventsSql(
       ? ['model_connection_id = ?']
       : []),
   ];
-  return `SELECT * FROM (${USAGE_RECEIPT_EVENT_SELECT}${USAGE_RECEIPT_CONNECTION_COLUMNS}
+  const agentColumn = filter.includeAgentAttribution
+    ? USAGE_RECEIPT_AGENT_COLUMN
+    : '';
+  return `SELECT * FROM (${USAGE_RECEIPT_EVENT_SELECT}${USAGE_RECEIPT_CONNECTION_COLUMNS}${agentColumn}
            FROM orchestration_events e
            INNER JOIN orchestration_conversation_history h ON h.thread_id = e.thread_id
            LEFT JOIN orchestration_conversation_sessions cs ON cs.session_id = e.thread_id
@@ -1072,6 +1110,7 @@ export interface UsageReceiptFilter {
   provider?: string;
   connectionId?: string;
   modelConnectionId?: string;
+  includeAgentAttribution?: boolean;
 }
 
 /** One `token-usage.updated` row with the receipt facts joined onto it. */
@@ -1079,6 +1118,9 @@ export interface UsageReceiptEventRow {
   event: PersistedRuntimeEvent;
   conversationId: string;
   taskId?: string;
+  agentId?: string;
+  agentName?: string;
+  agentNameSourceSequence?: number;
   /** The Project the Session's start recorded (#5068). */
   projectSlug?: string;
   model?: string;
@@ -9235,10 +9277,30 @@ export class EventStore {
       typeof row.credential_profile_json === 'string'
         ? JSON.parse(row.credential_profile_json)
         : undefined;
+    const assignment: {
+      id: string | null;
+      name: string | null;
+      sequence: number;
+    } | null = row.agent_attribution ? JSON.parse(row.agent_attribution) : null;
+    let agentId = assignment?.id;
+    if (agentId) {
+      try {
+        agentId = publicAgentIdFromRuntimeKey(agentId);
+      } catch {
+        // Legacy IDs outside the public grammar still identify their usage.
+      }
+    }
     return {
       event: this.mapEventRow(row),
       conversationId: row.conversation_id,
       ...(typeof row.task_id === 'string' ? { taskId: row.task_id } : {}),
+      ...(agentId ? { agentId } : {}),
+      ...(agentId && assignment?.name
+        ? {
+            agentName: assignment.name,
+            agentNameSourceSequence: assignment.sequence,
+          }
+        : {}),
       ...(typeof row.project_slug === 'string' && row.project_slug
         ? { projectSlug: row.project_slug }
         : {}),

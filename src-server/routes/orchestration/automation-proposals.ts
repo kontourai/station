@@ -49,7 +49,13 @@ import {
   type AutomationStore,
   AutomationValidationError,
 } from '../../services/automation/automation-store.js';
+import {
+  assertGitHubNewItemsPreview,
+  GITHUB_NEW_ITEMS_PREVIEW_REFUSAL,
+  GitHubNewItemsPreviewDisabled,
+} from '../../services/automation/github-poll.js';
 import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   type StationControlPolicyCaller,
   stationControlRefusal,
@@ -132,6 +138,7 @@ export interface AutomationProposalRoutesDeps {
   projectName?(projectId: string): string | undefined;
   /** #5869: whether the `automation-steps` preview is on; absent means off. */
   stepsEnabled?(): boolean;
+  newItemsPreview?: FeaturePreviewSelector | undefined;
   /**
    * #5869: whether a rule's Agent runs on an engine that may run a rule in
    * steps. Absent, no stepped rule is proposed or created.
@@ -206,6 +213,17 @@ export function createAutomationProposalRoutes(
       NO_STORE,
     );
 
+  const newItemsRefusal = (c: Context, type: unknown): Response | undefined => {
+    try {
+      assertGitHubNewItemsPreview(type, deps.newItemsPreview);
+    } catch (error) {
+      if (error instanceof GitHubNewItemsPreviewDisabled)
+        return c.json(GITHUB_NEW_ITEMS_PREVIEW_REFUSAL, 404, NO_STORE);
+      throw error;
+    }
+    return undefined;
+  };
+
   /** The verified caller's own conversation, or the response refusing it. */
   const callerOf = (
     c: Context,
@@ -279,7 +297,15 @@ export function createAutomationProposalRoutes(
         // Unknown is labelled: the person sees the warning rather than not.
         untrusted = true;
       }
-      const result = await plan(await readJson(c.req.raw), {
+      const raw = await readJson(c.req.raw);
+      if (plan === planRuleProposal) {
+        const matcher = z
+          .object({ match: z.object({ type: z.string() }) })
+          .safeParse(raw);
+        const refusal = newItemsRefusal(c, matcher.data?.match.type);
+        if (refusal) return refusal;
+      }
+      const result = await plan(raw, {
         conversationId: caller.conversationId,
         authority: {
           bind: (projectId, agentId) =>
@@ -300,6 +326,10 @@ export function createAutomationProposalRoutes(
       if (result.kind === 'rule' && result.rule.action.steps?.length) {
         const refused = await steppedEngineRefused(result.rule.action);
         if (refused) return refusal(c, 'automation_proposal_invalid', refused);
+      }
+      if (result.kind === 'rule') {
+        const refusal = newItemsRefusal(c, result.rule.match.type);
+        if (refusal) return refusal;
       }
       const inserted = store.insert({
         conversationId: caller.conversationId,
@@ -489,6 +519,10 @@ export function createAutomationProposalRoutes(
       const enable = parsed.data.enable === true;
       if (proposal.state !== 'open')
         return settled(c, store.storedState(proposal.id));
+      const eventType =
+        proposal.kind === 'rule' ? proposal.rule.match.type : undefined;
+      const disabled = newItemsRefusal(c, eventType);
+      if (disabled) return disabled;
       // #5869: a stepped rule proposed while its preview was on is not
       // created once the preview is off.
       if (
@@ -573,6 +607,7 @@ export function createAutomationProposalRoutes(
           if (!sameAutomationTargetBinding(binding, current))
             throw new BindingChangedError(binding);
         }
+        assertGitHubNewItemsPreview(eventType, deps.newItemsPreview);
       };
       const withBoundAgentIdentity = <T>(operation: () => Promise<T>) =>
         recorded.bindings.length > 0
@@ -581,6 +616,8 @@ export function createAutomationProposalRoutes(
       try {
         await withBoundAgentIdentity(recheck);
       } catch (error) {
+        if (error instanceof GitHubNewItemsPreviewDisabled)
+          return c.json(GITHUB_NEW_ITEMS_PREVIEW_REFUSAL, 404, NO_STORE);
         if (error instanceof BindingChangedError)
           return bindingChanged(c, error.message);
         throw error;
@@ -632,6 +669,8 @@ export function createAutomationProposalRoutes(
         }
       } catch (error) {
         store.transition(proposal.id, 'confirming', 'open', null, now());
+        if (error instanceof GitHubNewItemsPreviewDisabled)
+          return c.json(GITHUB_NEW_ITEMS_PREVIEW_REFUSAL, 404, NO_STORE);
         if (error instanceof BindingChangedError)
           return bindingChanged(c, error.message);
         if (error instanceof AutomationValidationError)

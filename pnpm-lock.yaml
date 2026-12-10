@@ -213,8 +213,8 @@ importers:
         specifier: ^1.19.0
         version: 1.20.1(react@19.3.1)
       '@kontourai/veritas':
-        specifier: 1.12.3
-        version: 1.12.3(@kontourai/survey@9.0.0(supports-color@7.2.0)(typescript@7.0.2))(supports-color@7.2.0)(zod@4.6.7)
+        specifier: 1.12.4
+        version: 1.12.4(@kontourai/survey@9.0.0(supports-color@7.2.0)(typescript@7.0.2))(supports-color@7.2.0)(zod@4.6.7)
       '@modelcontextprotocol/client':
         specifier: 2.4.0
         version: 2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)
@@ -2513,8 +2513,8 @@ packages:
     peerDependencies:
       react: ^19.0.0
 
-  '@kontourai/veritas@1.12.3':
-    resolution: {integrity: sha512-FwGqnR0xso3M4JG3JpvPw1wAhb6uLl9BEHh4OkpDHcMOn8VgAPTt7DvoL0wgaIzbAVEIsXlZZ2ohSgzNqZEcwA==}
+  '@kontourai/veritas@1.12.4':
+    resolution: {integrity: sha512-jXWSThbmpNysEaojT4KaJ7PUOhSTPuHQ7bacXmL+C9wNfm2QzKIBx8EvbsY6cSEqyF8uGu5Zel7yyvush2f7Vg==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -10579,7 +10579,7 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@kontourai/veritas@1.12.3(@kontourai/survey@9.0.0(supports-color@7.2.0)(typescript@7.0.2))(supports-color@7.2.0)(zod@4.6.7)':
+  '@kontourai/veritas@1.12.4(@kontourai/survey@9.0.0(supports-color@7.2.0)(typescript@7.0.2))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
       '@kontourai/plumb': 0.2.0
       '@kontourai/surface': 6.3.0(supports-color@7.2.0)
