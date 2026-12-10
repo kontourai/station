@@ -1,0 +1,7 @@
+{
+  "revision": "80cb28c249178e958980831aa1bdb873bbf09da5",
+
+  "notes": [
+    {"path":"docs/user/personal-boards.md","note":"Checked the added removal sentence against pluginPaneAppBoardState (rename, tab changes, dashboard keep the app) and the clone path that drops config.paneApp.","inputs":["docs/user/personal-boards.md","src-server/routes/me/personal-layouts.ts","src-server/services/layouts/personal-layout-service.ts"]}
+  ]
+}

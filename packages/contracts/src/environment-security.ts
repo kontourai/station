@@ -1323,6 +1323,13 @@ export interface StationCapabilityFlags {
    */
   pluginPaneApps?: boolean;
   /**
+   * #6086: `GET /api/me/layouts/from-plugin-pane/boards` names the caller's
+   * apps made from a plugin's panes, and
+   * `POST /api/me/layouts/from-plugin-pane/remove` removes the unchanged ones
+   * once the plugin is removed.
+   */
+  pluginPaneAppRemoval?: boolean;
+  /**
    * #5462: `POST /api/me/layouts/from-plugin-layout` adds an installed
    * plugin's layout that needs no project as the caller's own app.
    */
