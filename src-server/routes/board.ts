@@ -524,6 +524,7 @@ export function createBoardRoutes(
               type: 'card',
               title: 'MCP App preview',
               body: 'Saved from a conversation.',
+              fields: [{ label: 'Completion', value: source.eventId }],
             },
             [{ kind: 'toolCallId', toolCallId }],
             undefined,

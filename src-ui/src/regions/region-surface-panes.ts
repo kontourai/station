@@ -337,8 +337,8 @@ export const REGION_SURFACE_SOURCE_FILES: Readonly<Record<string, string>> = {
  * dropped from the build), where it cost every user one there (#90 D9).
  */
 export const INSTANCE_SURFACE_SOURCE_FILES: Readonly<Record<string, string>> = {
-  'mcp-app-preview:': 'src-ui/src/workspace-panes/VisualReplyPane.tsx',
   'visual-reply:': 'src-ui/src/workspace-panes/VisualReplyPane.tsx',
+  'mcp-app-preview:': 'src-ui/src/workspace-panes/VisualReplyPane.tsx',
   'pr:': 'src-ui/src/components/coding-layout/PullRequestReviewPanel.tsx',
   'file-preview:': 'src-ui/src/workspace-panes/FilePreviewPane.tsx',
   'browser-preview:':
