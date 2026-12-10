@@ -173,10 +173,9 @@ test.describe('Survey Review Workbench plugin', () => {
     );
 
     // Server-side state agrees: one session with at least one event.
+    const sessionsPath = `/api/plugins/${PLUGIN_NAME}/projects/${PROJECT_SLUG}/review-sessions`;
     const sessions = await (
-      await authenticatedE2EFetch(
-        `${API}/api/plugins/${PLUGIN_NAME}/projects/${PROJECT_SLUG}/review-sessions`,
-      )
+      await authenticatedE2EFetch(`${API}${sessionsPath}`)
     ).json();
     expect(sessions.success).toBe(true);
     expect(sessions.sessions).toHaveLength(1);
@@ -184,7 +183,16 @@ test.describe('Survey Review Workbench plugin', () => {
     const sessionName: string = sessions.sessions[0].name;
 
     // Reload: the session survives and the decision is replayed.
-    await page.reload();
+    const [reloadedSessions] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname === sessionsPath,
+        { timeout: 40_000 },
+      ),
+      page.reload(),
+    ]);
+    expect(reloadedSessions.ok()).toBe(true);
     await expect(page.getByTestId('srw-session-select')).toHaveValue(
       sessionName,
       { timeout: 20_000 },
