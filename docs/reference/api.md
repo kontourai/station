@@ -1892,6 +1892,8 @@ Task cannot make returns 409 with `task_status_transition_refused`, the two stat
 labels and `persisted: false`. While dispatch is establishing its execution, the
 Task graph projects `statusLocked: true` and the write returns 409 with
 `task_status_locked` and `persisted: false`. Both refusals leave the Task unchanged.
+An unknown Task returns 404. An unexpected status write failure returns 500.
+Both responses use fixed text.
 
 `PUT /api/tasks/:taskId/close-on-merge` accepts `{enabled}` and sets or clears the
 Task's `closeOnMerge` flag. It is a person's opt-in: no Station Control tool

@@ -198,9 +198,7 @@ function installSharedTaskTransport() {
       if (url.pathname.endsWith('/access'))
         return Response.json(
           {
-            success: false,
-            error: 'Sharing is off.',
-            code: 'project_access_forbidden',
+            error: { code: 'project_access_forbidden' },
             details: { sharing: 'off', canEnable: true },
           },
           { status: 403 },
