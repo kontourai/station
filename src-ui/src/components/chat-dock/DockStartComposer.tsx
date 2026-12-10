@@ -70,6 +70,11 @@ export function DockStartComposer({
         throw new Error(
           'Start with Autopilot on its original Station. Your message is kept.',
         );
+      const project = props.projects.find(({ slug }) => slug === args[1]);
+      if (args[15] !== true && project?.defaultEnvironment?.kind === 'saved')
+        throw new Error(
+          'Choose this Station to start this chat with Autopilot.',
+        );
       args[19] = autopilot;
     }
     return props.onSelect(...args);

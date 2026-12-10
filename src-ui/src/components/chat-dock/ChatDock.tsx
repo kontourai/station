@@ -24,7 +24,6 @@ import {
   readStartChatSelection,
   type SeveralModelStart,
   type StartChatSelection,
-  startChatPermissions,
 } from '../chat-start/startChatSelection';
 import type { ChatInspectorTab } from '../coding-layout/ChatCodingInspectorPanel';
 import { ConversationHeaderActionSlot } from '../conversation/ConversationHeaderActionSlot';
@@ -3456,8 +3455,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       executionOnCurrentStation,
       options,
     );
-    if (sessionId && (selection.approvalMode || selection.autopilot))
-      updateChat(sessionId, startChatPermissions(selection));
+    if (sessionId && selection.permissions)
+      updateChat(sessionId, selection.permissions);
     return {
       sessionId,
       agentSlug: agent.slug,

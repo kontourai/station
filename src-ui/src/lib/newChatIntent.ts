@@ -1,16 +1,13 @@
 import {
+  AUTOPILOT_MAX_DURATION_SECONDS,
+  AUTOPILOT_MIN_DURATION_SECONDS,
+} from '@kontourai/station-contracts/autopilot';
+import {
   type ApprovalMode,
   isApprovalMode,
 } from '@kontourai/station-contracts/provider';
 import { isRecord } from '../utils/isRecord';
 import type { NewChatModelChoice } from '../utils/modelCapabilities';
-
-export const START_AUTOPILOT_DURATIONS = [
-  { seconds: 3600, label: '1 hour' },
-  { seconds: 14_400, label: '4 hours' },
-  { seconds: 21_600, label: '6 hours' },
-  { seconds: 86_400, label: '24 hours' },
-] as const;
 
 export interface StartAutopilot {
   stationKey: string;
@@ -347,9 +344,9 @@ function readSelection(value: unknown): NewChatStartSelection | undefined {
       typeof autopilot.stationKey !== 'string' ||
       !autopilot.stationKey ||
       typeof autopilot.seconds !== 'number' ||
-      !START_AUTOPILOT_DURATIONS.some(
-        ({ seconds }) => seconds === autopilot.seconds,
-      )
+      !Number.isInteger(autopilot.seconds) ||
+      autopilot.seconds < AUTOPILOT_MIN_DURATION_SECONDS ||
+      autopilot.seconds > AUTOPILOT_MAX_DURATION_SECONDS
     )
       return undefined;
     startAutopilot = {

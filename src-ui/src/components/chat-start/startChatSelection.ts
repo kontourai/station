@@ -73,19 +73,14 @@ export function readStartChatSelection([
     executionOnCurrentStation,
     initialFiles,
     ambientContext,
-    approvalMode,
-    autopilot,
+    permissions:
+      approvalMode || autopilot
+        ? { queuedApprovalMode: approvalMode, startAutopilot: autopilot }
+        : undefined,
   };
 }
 
 export type StartChatSelection = ReturnType<typeof readStartChatSelection>;
-
-export function startChatPermissions({
-  approvalMode,
-  autopilot,
-}: StartChatSelection) {
-  return { queuedApprovalMode: approvalMode, startAutopilot: autopilot };
-}
 
 export type SeveralModelStart = {
   selection: StartChatSelection;
