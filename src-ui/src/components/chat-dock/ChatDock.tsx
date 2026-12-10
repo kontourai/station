@@ -155,7 +155,6 @@ import { useACPConnections } from '../../hooks/useACPConnections';
 import { useSendMessage } from '../../hooks/useActiveChatSessionMessaging';
 import { useRehydrateSessions } from '../../hooks/useActiveChatSessions';
 import { useActiveProject } from '../../hooks/useActiveProject';
-import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import {
   useChatBackgroundTasksLimited,
   useChatBackgroundTasksRunningCount,
@@ -225,7 +224,6 @@ import {
   isSessionWorkActive,
   isTurnStreamLive,
 } from '../../utils/execution';
-import { effortLabel } from '../../utils/modelCapabilities';
 import { displayProvider, sessionTitle } from '../../utils/sessionDisplay';
 import { COMPUTERS_PATH } from '../../views/connections-hub/connection-sections';
 import { withConversationInventory } from '../../views/home/conversation-inventory-facts';
@@ -7681,3 +7679,5 @@ export function ChatDock({
 }
 
 import { useConnections } from '@kontourai/station-connect';
+import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
+import { effortLabel } from '../../utils/modelCapabilities';

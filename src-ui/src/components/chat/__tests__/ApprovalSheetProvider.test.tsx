@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -248,11 +249,17 @@ describe('the conversation approval sheet', () => {
         </ApprovalSheetProvider>,
       );
       fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
-      fireEvent.click(
-        screen.getByRole('button', { name: '1 of 3 · Review all' }),
-      );
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole('button', { name: '1 of 3 · Review all' }),
+        );
+      });
       const sheet = within(await screen.findByRole('dialog'));
-      await waitFor(() => expect(transport.inspect).toHaveBeenCalledTimes(3));
+      expect(transport.inspect).toHaveBeenCalledWith(
+        apiBase,
+        expect.objectContaining({ requestId: 'denied-inline' }),
+        expect.anything(),
+      );
       fireEvent.click(sheet.getByRole('button', { name: 'Allow all 2 once' }));
       await waitFor(() =>
         expect(approve.mock.calls).toEqual([
