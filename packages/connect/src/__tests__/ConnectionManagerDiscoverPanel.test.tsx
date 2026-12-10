@@ -137,6 +137,31 @@ describe('connection candidate panel', () => {
     },
   );
 
+  test('names the platform remedy for denied local network access', () => {
+    render(
+      <ConnectionManagerDiscoverPanel
+        discovering={false}
+        candidates={[]}
+        providers={[
+          {
+            providerId: 'native.lan',
+            status: 'permission-denied',
+            remedy:
+              'Turn on Station in System Settings › Privacy & Security › Local Network, then choose Check again.',
+          },
+        ]}
+        providerCount={1}
+        existingUrls={new Set()}
+        onRefresh={vi.fn()}
+        onSelect={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).toBe(
+      'Local network permission is denied. Turn on Station in System Settings › Privacy & Security › Local Network, then choose Check again.',
+    );
+  });
+
   test.each([
     ['a new network address', 'http://studio.local:3141', false, true],
     ['numeric loopback', 'http://127.0.0.1:3141', false, false],

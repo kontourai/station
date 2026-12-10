@@ -1,0 +1,7 @@
+{
+  "revision": "8f45dce70a0fd9e824d6c6fd830d05f68c02a616",
+
+  "notes": [
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the Project row filter at its call site. The owner start’s Project ID is used when recorded, with the activity slug as a fallback. The agent activity and digest use the original path and branch projection.","inputs":["docs/reference/outside-agent-oauth.md","src-server/services/orchestration/session-activity-reader.ts"]}
+  ]
+}

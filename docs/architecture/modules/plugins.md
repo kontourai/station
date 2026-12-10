@@ -210,8 +210,13 @@ metadata. No second persisted selection or cross-request resolution cache is
 created. The [UI host](../../../src-ui/src/workspace-panes/RequiredSlotHost.tsx)
 serves Home and the shared Inbox/Chat pane. Default render errors reach the
 pane recovery frame; selection refusal and repeated default boundary catches have
-non-authoritative renderer diagnostics. Slice f must use a kernel-owned
-channel for safe-mode authority. Default mutation protection is
+non-authoritative renderer diagnostics. The [shell boot boundary](../../../src-ui/src/app-shell/ShellBootBoundary.tsx)
+checks the built-in modules and observes the authenticated server boot option
+before opening [registry admission](../../../src-ui/src/core/PluginRegistry.ts).
+A recovery document mounts the operator's installed-plugin view without
+mounting plugin hosts. The [recovery routes](../../../src-server/routes/plugins/plugin-safe-mode-routes.ts)
+reuse the instance operator check for mutations. Browser disablement survives
+process restart and is observed by the inventory and asset routes. Default mutation protection is
 shared by the installer, lifecycle/configuration routes and distribution
 lifecycle service. See [the guide](../../guides/plugins.md#required-home-and-inboxchat-slots)
 for consent and extraction limits and the route/component evidence owners.

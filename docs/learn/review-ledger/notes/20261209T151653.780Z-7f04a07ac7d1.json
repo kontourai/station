@@ -1,0 +1,7 @@
+{
+  "revision": "91cc0880bff3e4b07878cd880fc8c5fe86d8b135",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"#6087: mcpServers note now says a listed built-in station-browser is not refused by Project tool policy and that the id is reserved; checked against tool-library-service assertAgent and config-loader-storage.","inputs":["docs/guides/agent-configuration.md","src-server/runtime/mcp/mcp-manager.ts","src-server/services/plugins/tool-library-service.ts"]}
+  ]
+}

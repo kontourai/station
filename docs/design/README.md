@@ -54,6 +54,7 @@ category.
 - [entity-hierarchy.md](entity-hierarchy.md) — Design: Entity Hierarchy & Navigation Restructure
 - [event-content-spill.md](event-content-spill.md) — Event content spill: keep runtime events small, store large values once
 - [event-store-ledger-migration.md](event-store-ledger-migration.md) — EventStore ledger migration order
+- [extensibility-audit.md](extensibility-audit.md) — Station extensibility audit
 - [first-release-agents-skills-tools.md](first-release-agents-skills-tools.md) — First-release design: Agents, Skills and Tools
 - [first-release-apps.md](first-release-apps.md) — First-release design: Apps
 - [first-release-automations-inbox.md](first-release-automations-inbox.md) — First-release design: Automations and inbox
@@ -74,6 +75,7 @@ category.
 - [knowledge-recall-ui.md](knowledge-recall-ui.md) — Knowledge recall UI boundary
 - [live-work-session.md](live-work-session.md) — Live-work session contract
 - [local-bootstrap-token.md](local-bootstrap-token.md) — Local-bootstrap token (archive#1991)
+- [local-host-trust.md](local-host-trust.md) — How the desktop app trusts a local Station
 - [local-model-tool-calling.md](local-model-tool-calling.md) — Local-model (Ollama) tool calling — how to do it best
 - [mcp-subregistry-curation.md](mcp-subregistry-curation.md) — MCP subregistries, Station curation and untrusted content
 - [mcp-ui-host.md](mcp-ui-host.md) — MCP Apps in Station

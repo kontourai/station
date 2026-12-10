@@ -4,19 +4,41 @@
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
+import {
+  STATION_ENVELOPE_HEADER,
+  STATION_ENVELOPE_HEADER_VALUE,
+} from '@kontourai/station-contracts/http';
 import type {
   ProjectConfig,
   ProjectIconCandidate,
 } from '@kontourai/station-contracts/project';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import type { ProjectCheckoutFreshness } from '@kontourai/station-contracts/project-checkout-freshness';
+import { WORKTREE_DISCARD_REFUSAL_DETAIL } from '@kontourai/station-contracts/workspace-isolation';
 import type {
   useIntegrationsQuery,
   useKnowledgeRootsQuery,
 } from '@kontourai/station-sdk';
-import { StationHttpError } from '@kontourai/station-sdk/client';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  StationHttpError,
+  setClientCredentialResolver,
+} from '@kontourai/station-sdk/client';
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { stationQueryDefaults } from '../lib/queryDefaults';
+import { projectWorktreesQueryKey } from '../utils/projectWorktreesQueryKey';
 
 const sdkMocks = vi.hoisted(() => ({
   project: undefined as ProjectConfig | undefined,
@@ -466,14 +488,35 @@ const CATALOGLESS_MODEL_CONNECTION = {
   config: {},
 };
 
-function renderProjectSettings(section?: string) {
+function renderProjectSettings(section?: string, readWorktrees = false) {
   if (section)
     window.history.replaceState(
       {},
       '',
       `/projects/demo/settings?section=${section}`,
     );
-  return render(<ProjectSettingsView slug="demo" />);
+  const client = new QueryClient({
+    defaultOptions: { queries: { ...stationQueryDefaults(), retry: false } },
+  });
+  if (!readWorktrees) {
+    const key = projectWorktreesQueryKey(
+      'http://localhost:3141',
+      'project-settings-test-authority',
+      'demo',
+    );
+    client.setQueryDefaults(key, { staleTime: Infinity });
+    client.setQueryData(key, {
+      kept: [],
+      unrecorded: [],
+      repositories: [],
+      inventoryLimited: false,
+    });
+  }
+  return render(<ProjectSettingsView slug="demo" />, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
 }
 
 function inputValue(input: Element | null) {
@@ -2070,5 +2113,388 @@ describe('Pull requests section (#5066)', () => {
       maxFixAttempts: 5,
     });
     expect(sdkMocks.refetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Kept worktrees in Chat workspace', () => {
+  beforeEach(() => {
+    sdkMocks.project = projectFixture;
+    sdkMocks.isLoading = false;
+    sdkMocks.isError = false;
+    navigationMocks.navigate.mockClear();
+    setClientCredentialResolver(() => ({
+      origin: 'http://localhost:3141',
+      requestAuthority: {
+        apiBase: 'http://localhost:3141',
+        authorityKey: 'project-settings-test-authority',
+        isCurrent: () => true,
+      },
+    }));
+  });
+  afterEach(() => {
+    setClientCredentialResolver(undefined);
+    vi.unstubAllGlobals();
+  });
+
+  test('shows chat activity and the read-only checkout and removes a discarded chat from the list', async () => {
+    const row = {
+      conversationId: 'kept-chat',
+      title: 'Plan the release',
+      branch: 'chat/release-plan',
+      path: '/workspace/release-plan',
+      lastActivityAt: new Date().toISOString(),
+      turnRunning: true,
+      folderState: 'present',
+      canDiscard: true,
+      discardPending: false,
+    };
+    let kept = [row];
+    let folderRemovedByPerson = false;
+    const discards: Array<{ requestKey: string }> = [];
+    const worktree = { ...row, baseRef: 'main', createdAt: row.lastActivityAt };
+    const removalError =
+      'Git could not finish removing this worktree. If the folder is still there, check that it is writable and close any programs using it.';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        const path = new URL(input).pathname;
+        if (path === '/api/projects/demo/worktrees') {
+          return Response.json({
+            success: true,
+            data: {
+              kept,
+              repositories: [],
+              inventoryLimited: false,
+              unrecorded: [
+                {
+                  branch: 'external',
+                  path: '/workspace/other checkout',
+                  folderName: 'other checkout',
+                  removeCommand:
+                    "git -C '/workspace' worktree remove -- '/workspace/other checkout'",
+                },
+              ],
+            },
+          });
+        }
+        if (
+          path === '/api/orchestration/sessions/kept-chat/worktree-settlement'
+        ) {
+          if (init?.method === 'POST') {
+            discards.push(JSON.parse(String(init.body)));
+            if (discards.length === 1) {
+              kept = [
+                {
+                  ...row,
+                  turnRunning: false,
+                  folderState: 'missing',
+                  discardPending: true,
+                },
+              ];
+              return Response.json(
+                {
+                  success: false,
+                  code: 'removal-failed',
+                  error: removalError,
+                  details: { kind: WORKTREE_DISCARD_REFUSAL_DETAIL },
+                },
+                {
+                  status: 409,
+                  headers: {
+                    [STATION_ENVELOPE_HEADER]: STATION_ENVELOPE_HEADER_VALUE,
+                  },
+                },
+              );
+            }
+            kept = [];
+            return Response.json({
+              success: true,
+              data: { settlement: { state: 'settled' } },
+            });
+          }
+          return Response.json({
+            success: true,
+            data: {
+              worktree,
+              settlement: discards.length ? { state: 'pending' } : null,
+              inspection: discards.length
+                ? folderRemovedByPerson
+                  ? {
+                      state: 'missing',
+                      folderMissing: true,
+                      head: 'a'.repeat(40),
+                    }
+                  : { state: 'left-behind' }
+                : {
+                    state: 'present',
+                    head: 'a'.repeat(40),
+                    uncommittedChanges: false,
+                    ignoredFiles: 0,
+                    commitsNotOnBase: false,
+                    baseBranch: 'main',
+                    turnRunning: false,
+                    branchCheckedOutElsewhere: false,
+                  },
+            },
+          });
+        }
+        throw new Error('Unexpected request ' + path);
+      }),
+    );
+    renderProjectSettings('thread-execution', true);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Kept worktrees 1' }),
+    ).toBeTruthy();
+    expect(screen.getByText('chat/release-plan')).toBeTruthy();
+    expect(screen.getByText('Running')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Plan the release' }));
+    expect(navigationMocks.navigate).toHaveBeenCalledWith(expect.any(String), {
+      chat: 'kept-chat',
+      dock: 'open',
+    });
+    const unrecorded = screen.getByRole('region', {
+      name: 'Other linked checkouts',
+    });
+    expect(
+      within(unrecorded).getByText('/workspace/other checkout'),
+    ).toBeTruthy();
+    expect(
+      within(unrecorded).getByText(
+        'Check that nothing uses a checkout before removing it on the Station computer.',
+      ),
+    ).toBeTruthy();
+    expect(within(unrecorded).queryByText(/git -C/)).toBeNull();
+    expect(
+      within(unrecorded).queryByRole('button', { name: /Discard/i }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Discard worktree of Plan the release',
+      }),
+    );
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Discard this chat’s worktree?',
+    });
+    const confirm = await within(dialog).findByRole('button', {
+      name: 'Discard worktree',
+    });
+    await waitFor(() => expect(confirm).toHaveProperty('disabled', false));
+    confirm.focus();
+    fireEvent.click(confirm);
+
+    expect(await screen.findByText('Discard did not finish')).toBeTruthy();
+    await within(dialog).findByText(removalError);
+    await within(dialog).findByText(
+      'Part of the folder is still on disk, and Git no longer lists it as this chat’s worktree.',
+    );
+    await within(dialog).findByText(
+      'Unless you use that folder for something else, delete it, then discard again.',
+    );
+    expect(within(dialog).getByText(row.path)).toBeTruthy();
+    expect(confirm).toHaveProperty('disabled', true);
+    expect(document.activeElement).toBe(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    );
+    fireEvent.click(confirm);
+    expect(discards).toHaveLength(1);
+
+    folderRemovedByPerson = true;
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Discard worktree of Plan the release',
+      }),
+    );
+    const retryDialog = await screen.findByRole('alertdialog');
+    await within(retryDialog).findByText(
+      'The folder is already gone. Station cannot tell whether it held uncommitted changes.',
+    );
+    fireEvent.click(
+      within(retryDialog).getByRole('button', { name: 'Discard worktree' }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Kept worktrees 0' }),
+    ).toBeTruthy();
+    expect(discards).toHaveLength(2);
+    expect(discards[1]).toHaveProperty('expectedHead', 'a'.repeat(40));
+    expect(discards[1]).not.toHaveProperty('acceptUncommittedLoss');
+    expect(discards[1]?.requestKey).not.toBe(discards[0]?.requestKey);
+    expect(screen.queryByText('Plan the release')).toBeNull();
+    expect(
+      screen.getByText('This Project has no kept worktrees.'),
+    ).toBeTruthy();
+  });
+
+  test.each([
+    [true, false, 'Station could not check every worktree.'],
+    [false, true, 'Station could not check other linked checkouts.'],
+  ])(
+    'shows the inventory limit without checkout suggestions (%s, %s)',
+    async (inventoryLimited, unrecordedLimited, notice) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          Response.json({
+            success: true,
+            data: {
+              kept: [],
+              unrecorded: [],
+              repositories: [],
+              inventoryLimited,
+              unrecordedLimited,
+            },
+          }),
+        ),
+      );
+      renderProjectSettings('thread-execution', true);
+      expect(await screen.findByText(notice)).toBeTruthy();
+      expect(!!screen.queryByText('This Project has no kept worktrees.')).toBe(
+        !inventoryLimited,
+      );
+      expect(
+        screen.queryByRole('heading', { name: 'Other linked checkouts' }),
+      ).toBeNull();
+    },
+  );
+
+  test('names each action and keeps discard decisions and request keys with their chat', async () => {
+    const heads = { alpha: 'a'.repeat(40), beta: 'b'.repeat(40) };
+    let chats = ['alpha', 'beta', 'read-only'];
+    const posts: Array<{
+      chat: string;
+      expectedHead: string;
+      requestKey: string;
+    }> = [];
+    const inspections: string[] = [];
+    let listUnavailable = false;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const clipboard = vi.spyOn(window, 'navigator', 'get');
+    const navigator = window.navigator;
+    clipboard.mockReturnValue(
+      Object.assign(Object.create(navigator), { clipboard: { writeText } }),
+    );
+    try {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string, init?: RequestInit) => {
+          const url = new URL(input);
+          if (url.pathname === '/api/projects/demo/worktrees') {
+            if (listUnavailable)
+              return Response.json(
+                { success: false, error: 'Unavailable' },
+                { status: 503 },
+              );
+            return Response.json({
+              success: true,
+              data: {
+                kept: chats.map((chat) => ({
+                  conversationId: chat,
+                  title: chat.toUpperCase(),
+                  branch: `branch-${chat}`,
+                  path: `/repo/${chat}`,
+                  lastActivityAt: new Date().toISOString(),
+                  turnRunning: false,
+                  canDiscard: chat !== 'read-only',
+                  discardPending: false,
+                  folderState: chat === 'read-only' ? 'not-checked' : 'present',
+                })),
+                unrecorded: ['one', 'two'].map((folderName) => ({
+                  path: `/repo/${folderName}`,
+                  branch: `branch-${folderName}`,
+                  folderName,
+                  removeCommand: `git -C '/repo' worktree remove -- '/repo/${folderName}'`,
+                })),
+                repositories: [
+                  { path: '/repo', unread: false, truncated: true },
+                ],
+                inventoryLimited: false,
+              },
+            });
+          }
+          const chat = /\/sessions\/(alpha|beta)\/worktree-settlement$/.exec(
+            url.pathname,
+          )?.[1];
+          if (chat !== 'alpha' && chat !== 'beta')
+            throw new Error('Unexpected request ' + url.pathname);
+          if (init?.method === 'POST') {
+            posts.push({ chat, ...JSON.parse(String(init.body)) });
+            chats = chats.filter((id) => id !== chat);
+            return Response.json({
+              success: true,
+              data: { settlement: { state: 'settled' } },
+            });
+          }
+          inspections.push(chat);
+          return Response.json({
+            success: true,
+            data: {
+              inspection: {
+                state: 'present',
+                head: heads[chat],
+                uncommittedChanges: false,
+                ignoredFiles: 0,
+                commitsNotOnBase: false,
+                baseBranch: 'main',
+                turnRunning: false,
+                branchCheckedOutElsewhere: false,
+              },
+            },
+          });
+        }),
+      );
+      renderProjectSettings('thread-execution', true);
+      expect(
+        await screen.findByText(
+          'Station checks up to 256 worktrees per repository.',
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText('Folder unchecked')).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Discard worktree of READ-ONLY' }),
+      ).toBeNull();
+      for (const folder of ['one', 'two']) {
+        fireEvent.click(
+          screen.getByRole('button', { name: `Copy command for ${folder}` }),
+        );
+        expect(writeText).toHaveBeenLastCalledWith(
+          `git -C '/repo' worktree remove -- '/repo/${folder}'`,
+        );
+      }
+      for (const chat of ['alpha', 'beta']) {
+        const trigger = screen.getByRole('button', {
+          name: `Discard worktree of ${chat.toUpperCase()}`,
+        });
+        fireEvent.click(trigger);
+        const dialog = await screen.findByRole('alertdialog');
+        const button = within(dialog).getByRole('button', {
+          name: 'Discard worktree',
+        });
+        await waitFor(() => expect(button).toHaveProperty('disabled', false));
+        fireEvent.click(button);
+        await waitFor(() => expect(trigger.isConnected).toBe(false));
+      }
+      listUnavailable = true;
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      expect(
+        await screen.findByText('Worktree list may be out of date'),
+      ).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'READ-ONLY' })).toBeTruthy();
+      expect(inspections).toEqual(expect.arrayContaining(['alpha', 'beta']));
+      expect(
+        posts.map(({ chat, expectedHead }) => ({ chat, expectedHead })),
+      ).toEqual([
+        { chat: 'alpha', expectedHead: heads.alpha },
+        { chat: 'beta', expectedHead: heads.beta },
+      ]);
+      expect(new Set(posts.map((post) => post.requestKey)).size).toBe(2);
+    } finally {
+      focusManager.setFocused(undefined);
+      clipboard.mockRestore();
+    }
   });
 });

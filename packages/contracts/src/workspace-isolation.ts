@@ -132,6 +132,8 @@ export interface WorktreeOutputSettlementEvidence {
   pullRequest?: WorktreeOutputPullRequestEvidence;
   /** `discarded`: the worktree had uncommitted or untracked changes. */
   hadUncommittedChanges?: boolean;
+  /** `discarded`: the folder was already absent when Station checked it for this decision. */
+  folderAlreadyMissing?: true;
   /** `discarded`: the request accepted losing those changes. */
   acceptedUncommittedLoss?: boolean;
   /**
@@ -199,6 +201,12 @@ export type WorktreeOutputSettlementRequest =
       outcome: 'discarded';
       /** Required to discard a worktree with uncommitted or untracked changes. */
       acceptUncommittedLoss?: boolean;
+      /**
+       * The branch head the person was shown (`WorktreeDiscardInspection`).
+       * A branch that has gained a commit since is refused (`branch-moved`),
+       * so a commit made while the confirmation was open is not lost.
+       */
+      expectedHead?: string;
     }
   | { requestKey: string; outcome: 'kept' }
   | {
@@ -210,6 +218,92 @@ export type WorktreeOutputSettlementRequest =
         repository: { owner: string; name: string };
         ref: string;
       };
+    };
+
+/** The worktree a conversation holds, as the Session that owns it recorded it. */
+export interface SessionWorktreeFacts {
+  path: string;
+  branch: string;
+  baseRef: string;
+  createdAt: string;
+}
+
+/** Open chat worktrees and other linked checkouts found for this Project. */
+export interface ProjectWorktreesRead {
+  kept: Array<{
+    conversationId: string;
+    title: string;
+    path: string;
+    branch: string;
+    lastActivityAt: string;
+    turnRunning: boolean;
+    folderState: 'present' | 'missing' | 'unread' | 'not-checked';
+    discardPending: boolean;
+    canDiscard: boolean;
+  }>;
+  unrecorded: Array<{
+    path: string;
+    branch: string | null;
+    folderName: string;
+    removeCommand: string | null;
+  }>;
+  repositories: Array<{ path: string; truncated: boolean; unread: boolean }>;
+  inventoryLimited: boolean;
+  unrecordedLimited?: boolean;
+}
+
+export const WORKTREE_DISCARD_REFUSAL_DETAIL = 'worktree-discard-refusal';
+
+/**
+ * What discarding a Session's worktree would lose, read now. It records and
+ * removes nothing; a discard is judged again when it is asked for.
+ */
+export type WorktreeDiscardInspection =
+  | {
+      state: 'missing';
+      /** The folder itself is absent, including when Git still lists it. */
+      folderMissing?: true;
+      /** The folder, its Git record, and the branch are gone. */
+      nothingLeftToDiscard?: true;
+      /** The branch head (or pending discard's recorded head); send as `expectedHead`. */
+      head?: string;
+      containsSubmodules?: boolean;
+      blockedDetail?: string;
+      turnRunning?: boolean;
+      branchCheckedOutElsewhere?: boolean;
+    }
+  /**
+   * A discard began and its folder is still on disk, no longer listed by Git
+   * as this Session's worktree. A discard is refused
+   * (`folder-left-behind`) until a person deletes the folder.
+   */
+  | { state: 'left-behind' }
+  | { state: 'unreadable'; detail: string }
+  | {
+      state: 'present';
+      /** The branch head; send it back as `expectedHead`. */
+      head: string;
+      uncommittedChanges: boolean;
+      /**
+       * Paths the repository ignores (build output, local settings). A
+       * discard removes them with the folder and asks for no acceptance.
+       */
+      ignoredFiles: number;
+      /** Git still holds submodule data for this worktree. */
+      containsSubmodules?: boolean;
+      /** Host-authored explanation for a blocked discard. */
+      blockedDetail?: string;
+      /**
+       * `false` when every commit is on the base branch, or the branch has
+       * none of its own. `null` when it has commits and the base names no
+       * branch Station can compare with.
+       */
+      commitsNotOnBase: boolean | null;
+      baseBranch: string | null;
+      /** A discard is refused (`session-running`) while this is true. */
+      turnRunning: boolean;
+      /** A discard is refused (`branch-checked-out-elsewhere`) while this is true. */
+      branchCheckedOutElsewhere: boolean;
     };
 
 /**
@@ -243,7 +337,21 @@ export type WorktreeOutputSettlementRefusal =
   | 'worktree-missing'
   | 'unsafe-repository-config'
   | 'uncommitted-changes'
+  | 'worktree-has-submodules'
   | 'branch-moved'
+  /**
+   * Git did not remove the worktree, and the answer's sentence says which
+   * way: it is locked, Git refused, Git could not finish, or Git was
+   * interrupted by a signal. The discard stays pending.
+   */
+  | 'removal-failed'
+  /**
+   * A discard was asked for a folder that is on disk but that Git does not
+   * list as this Session's worktree: what an interrupted removal leaves.
+   * Station deletes no folder Git will not vouch for. A person deletes it,
+   * and a later discard then finishes.
+   */
+  | 'folder-left-behind'
   | 'no-new-commits'
   | 'base-unresolvable'
   | 'base-does-not-contain-head'

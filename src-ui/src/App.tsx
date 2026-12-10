@@ -15,8 +15,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppViewContent } from './app-shell/AppViewContent';
 import { LayoutChatPlacementContext } from './app-shell/chat-placement';
 import {
+  type ChatWorkspacePreview,
   ChatWorkspacePreviewContext,
-  useChatWorkspaceGeometry,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
 } from './app-shell/chat-workspace-preview';
 import { HomeRoutePendingSkeleton } from './app-shell/HomeRoutePendingSkeleton';
 import { PromptLinkHost } from './app-shell/PromptLinkHost';
@@ -42,11 +43,13 @@ import { Header } from './components/header/Header';
 import { LazyBoundary } from './components/LazyBoundary';
 import { NativeContextMenuGuard } from './components/NativeContextMenuGuard';
 import { ConnectionBannerSource } from './components/notifications/ConnectionBannerSource';
+import { HomeRecoveryBannerSource } from './components/notifications/HomeRecoveryBannerSource';
 import {
   SetupReturnNotice,
   StationDetailsHost,
   WorkspaceStationState,
 } from './components/notifications/StationConditions';
+import { ChatSidebarSlotsProvider } from './components/project-sidebar/chat-sidebar-slots';
 import { ProjectSidebar } from './components/project-sidebar/ProjectSidebar';
 import { Empty, ErrorState, useRetainedReadFailure } from './components/state';
 import { StationConnectionsProvider } from './connections/StationConnectionsContext';
@@ -69,7 +72,7 @@ import { useToast } from './contexts/ToastContext';
 import { useShowSurface } from './contexts/useShowSurface';
 import { useDeveloperFeatures } from './hooks/useDeveloperFeatures';
 import { useDockSlotPlacement } from './hooks/useIsMobile';
-import { useSurfaceVisibilityFlags } from './hooks/useSurfaceVisibilityFlags';
+import { useSurfaceVisibility } from './hooks/useSurfaceVisibilityFlags';
 import { isMainDesktopWindow } from './platform/native/mainWindow';
 import { foldedDockRegion } from './regions/region-model';
 
@@ -104,6 +107,9 @@ const loadShortcutsCheatsheet = () =>
  */
 const loadDeferredAppOverlays = () =>
   import('./components/DeferredAppOverlays');
+
+const loadChatWorkspaceGeometry = () =>
+  import('./app-shell/ChatWorkspaceGeometrySource');
 
 // Update availability is asynchronous chrome: it never contributes to the
 // first painted shell, and only presents a banner after its status request
@@ -240,10 +246,14 @@ function App({
   } = useNavigation();
   const isMobileViewport = useIsMobile();
   const workspaceRoot = useRef<HTMLDivElement>(null);
-  const chatWorkspace = useChatWorkspaceGeometry(
-    useSurfaceVisibilityFlags().has('chat-workspace'),
-    workspaceRoot,
-  );
+  const visibility = useSurfaceVisibility();
+  const chatWorkspaceEnabled = visibility.flags.has('chat-workspace');
+  const measureChatWorkspace = chatWorkspaceEnabled && !isMobileViewport;
+  const [geometry, setGeometry] = useState<ChatWorkspacePreview>();
+  const chatWorkspace = (measureChatWorkspace && geometry) || {
+    ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+    enabled: chatWorkspaceEnabled,
+  };
   const {
     available: availableDockSlotPlacements,
     effective: effectiveDockSlotPlacement,
@@ -485,8 +495,16 @@ function App({
   }
   const homeSurfaceSettled = homeSurfaceSettledFor === homeSurfaceIdentity;
 
+  const chatsPreviewPending =
+    currentView.type === 'chats' && visibility.previewsLoading;
   const displayCurrentView: NavigationView =
-    window.location.pathname === '/' ? { type: 'home' } : currentView;
+    window.location.pathname === '/'
+      ? { type: 'home' }
+      : currentView.type === 'chats' &&
+          !chatWorkspace.enabled &&
+          !chatsPreviewPending
+        ? { type: 'not-found', path: window.location.pathname }
+        : currentView;
   const isPanePopOut =
     isSecondaryWindow && displayCurrentView.type === 'workspace-pane';
   const selectedLayoutProjectSlug =
@@ -526,15 +544,18 @@ function App({
   // renders its own tabs and keeps the ambient regions (#1446), and one typed
   // 'coding' keeps Chat in the dock.
   const layoutChatPlacement =
-    displayCurrentView.type === 'layout' && !selectedLayoutUnknown
-      ? resolveLayoutChatPlacement(selectedLayout)
-      : 'none';
+    displayCurrentView.type === 'chats'
+      ? 'center'
+      : displayCurrentView.type === 'layout' && !selectedLayoutUnknown
+        ? resolveLayoutChatPlacement(selectedLayout)
+        : 'none';
   const isChatWorkspaceLayout = layoutChatPlacement === 'viewport';
   // A layout route waits for its type before mounting the ambient controller.
   // This prevents even a loading frame from owning both the dock and the
   // full-screen Chat layout's event listeners/state machine.
   const showAmbientChatDock =
     !isPanePopOut &&
+    displayCurrentView.type !== 'chats' &&
     (displayCurrentView.type !== 'layout' ||
       (!selectedLayoutUnknown && !isChatWorkspaceLayout));
   /**
@@ -678,7 +699,9 @@ function App({
   // removed rather than that it was closed (#2414): the Home branches below
   // swap this view for other states of the same URL, and a dialog taken down
   // by that swap must not travel history on its way out.
-  const routedView = (
+  const routedView = chatsPreviewPending ? (
+    <HomeRoutePendingSkeleton />
+  ) : (
     <DialogHistoryHostBoundary>
       <AppViewContent
         currentView={displayCurrentView}
@@ -799,6 +822,7 @@ function App({
                     />
                   )}
                   <ConnectionBannerSource />
+                  <HomeRecoveryBannerSource />
                   {stationRoutes && (
                     <LazyBoundary
                       load={loadStationRouteLearning}
@@ -900,6 +924,17 @@ function App({
                 </div>
               </ChatWorkspacePreviewContext.Provider>
             </div>
+            {measureChatWorkspace && (
+              <LazyBoundary
+                load={loadChatWorkspaceGeometry}
+                shareAcrossMounts
+                pending={null}
+                componentProps={{
+                  root: workspaceRoot,
+                  onGeometry: setGeometry,
+                }}
+              />
+            )}
           </ChatAuthRecoveryProvider>
         </LayoutChatPlacementContext.Provider>
       </ProjectsProvider>
@@ -1012,7 +1047,9 @@ function HomeRouteError({
 function AppWithStationConnections(props: Parameters<typeof App>[0]) {
   return (
     <StationConnectionsProvider>
-      <App {...props} />
+      <ChatSidebarSlotsProvider>
+        <App {...props} />
+      </ChatSidebarSlotsProvider>
     </StationConnectionsProvider>
   );
 }

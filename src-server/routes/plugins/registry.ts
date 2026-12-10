@@ -18,6 +18,10 @@ import {
 import type { RegistryTrustPolicyAuthority } from '../../services/plugins/registry-trust-policy.js';
 import { isRecord } from '../../utils/is-record.js';
 import { capturePluginConfigurationMutation } from './plugin-configuration-activation.js';
+import {
+  installAgentEngineChoice,
+  type PluginAgentEngineChoiceDeps,
+} from './plugin-install-routes.js';
 /**
  * Registry Routes — browse, install, and uninstall agents and tools
  * from pluggable registry providers.
@@ -127,6 +131,11 @@ interface RegistryRouteDeps {
   layoutCatalog?: DistributionProfileService;
   logger: Logger;
   settleProviderAdapterRetirements?: () => Promise<void>;
+  /**
+   * #6085: the engine a registry install gives each contributed Agent that
+   * names none, as `POST /api/plugins/install` does (#5995).
+   */
+  agentEngineChoice?: PluginAgentEngineChoiceDeps;
 }
 
 const CATALOG_REFUSAL_MESSAGES: Record<RegistryCatalogRefusal['code'], string> =
@@ -1398,6 +1407,7 @@ export function createRegistryRoutes(
       dataPolicy?: 'preserve' | 'retain-and-reset';
       expectedInstallation?: PluginInstallationRevision | null;
       skip?: string[];
+      agentEngines?: Record<string, string | null>;
       consent?: {
         grantRevision?: string;
         registryTrustRevision?: string;
@@ -1426,6 +1436,7 @@ export function createRegistryRoutes(
       consent: consentBody,
       dataPolicy,
       expectedInstallation,
+      agentEngines,
     } = body;
     if (!pluginInstallDeps) {
       return c.json(
@@ -1464,6 +1475,14 @@ export function createRegistryRoutes(
           404,
         );
       }
+      // #6085: the same engine choice as the direct install (#5995): the
+      // preview's pick, else the engine Station's own Agent uses.
+      const engineChoice = await installAgentEngineChoice(
+        deps?.agentEngineChoice,
+        agentEngines,
+      );
+      if (engineChoice.refused)
+        return c.json({ success: false, message: engineChoice.refused }, 400);
       const mutation = await capturePluginConfigurationMutation(
         deps?.applyConfigurationMutation,
         async (beginMutation, _activation, activationSession) => {
@@ -1479,6 +1498,9 @@ export function createRegistryRoutes(
               consent,
               dataPolicy,
               expectedInstallation,
+              ...(engineChoice.engineFor
+                ? { agentEngineFor: engineChoice.engineFor }
+                : {}),
             },
           );
           await deps?.settleProviderAdapterRetirements?.();

@@ -1,0 +1,9 @@
+{
+  "revision": "51b56c2e6385a0be3a3f96742670e19a9d2efaf0",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked the relocated Chat workspace paragraph against ChatWorkspaceLists and the Inbox controller. The sidebar and palette share scope and status filtering. The palette waits for stored conversation activation to succeed before closing.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the generated OutboundDispatchModule topic against the split orchestration map. Its chat workspace paragraph and source links come from the same canonical Markdown after regeneration.","inputs":["docs/reference/station-docs.md"]}
+  ]
+}

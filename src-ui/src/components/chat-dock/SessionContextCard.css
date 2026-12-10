@@ -338,10 +338,22 @@
   color: var(--k-text-muted);
 }
 
+.session-context-card__usage {
+  padding-inline: var(--k-space-2);
+}
+
 .session-context-card__section {
   list-style: none;
-  padding: var(--k-space-2) var(--k-space-3);
+  padding: var(--k-space-2);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   font-weight: 600;
+}
+
+/* The worktree's state and its one action, on one line. */
+.session-context-card__worktree {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
 }

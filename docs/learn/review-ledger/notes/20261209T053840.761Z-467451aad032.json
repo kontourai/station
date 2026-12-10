@@ -1,0 +1,33 @@
+{
+  "revision": "7b85336104e8eba6cd507aba60b43362c5b1a0bc",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced active-chat hydration and SDK Session imports back to the eager owners. Chat persistence, routing, and lifecycle responsibilities match the module map.","inputs":["docs/architecture/module-map.md","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Compared the restored approval migration helper and active-chat callers with main. Stored picks, provider option cleanup, and the path to existing approval posture are preserved. The historical tool-delivery evidence remains scoped to its documented probes.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/utils/approvalMode.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Followed Home's visible Start work form, the paint signal, and the header's idle scheduler. Added the Home timing detail. Opening Help still loads it immediately, retries a closed rejection once, and keeps the same launcher and prompt authority.","inputs":["docs/design/chat-composer.md","packages/sdk/src/query-domains/chatRuntimeOrchestration.ts","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/HelpMenuController.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/contexts/active-chats-state.ts","src-ui/src/app-shell/after-home-paint.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked that Session inventory, activity, usage, and rewind use the same placement and query owners after restoring the original eager SDK module. Home and the Project composer keep their existing placement.","inputs":["docs/design/placement.md","packages/sdk/src/query-domains/chatRuntimeOrchestration.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the restored stored-chat hydration helpers against replay identity and persistability. They preserve the same synthetic key and lifecycle rules.","inputs":["docs/design/session-tape-replay.md","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced header Station selection and management beside the Help changes. Connection, sign-in, and Station Details still load through the original owners and entry points.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the active chat's restored legacy-approval normalization against the documented approval envelope. The API request and response fields and authority rules are unchanged.","inputs":["docs/reference/api.md","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the restored eager orchestration inventory and Session tools with the original exports, query keys, cancellation and refusal behavior. Traced historical Monitoring events, statistics and fleet receipts to their existing request and poll implementations in their new modules. Return shapes, failures, filter scope and polling rules still match the reference.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/publicBarrel.test.ts","packages/sdk/src/query-domains/chatRuntimeOrchestration.ts","packages/sdk/src/query-domains/chatRuntimeSessionTools.ts","packages/sdk/src/query-domains/systemRuntime.ts","packages/sdk/src/query-domains/systemRuntimeRequests.ts","packages/sdk/src/query-domains/monitoring.ts","packages/sdk/src/monitoring-queries.ts","packages/sdk/src/system-request-helpers.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the referenced Session inventory and usage reads against the restored SDK owner. The public reference, topic IDs, and server-owned read behavior remain accurate.","inputs":["docs/reference/station-docs.md","packages/sdk/src/query-domains/chatRuntimeOrchestration.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked the header now waits for Home to paint before closed Help warm-up. The existing keyboard-open, retry focus and toolbar portal behavior retain the bounds of this historical review.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Start work form and restored hydration against the documented Home and Project journeys. Controls, copy, and starting-work actions are the same. The render change only schedules the closed Help warm-up after the form paints.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Checked that the existing fetchBranding export stays in systemRuntimeRequests and still maps the route's data.name and theme. Only independent Monitoring requests moved out of that file.","inputs":["examples/custom-branding/README.md","packages/sdk/src/query-domains/systemRuntimeRequests.ts"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the Project composer render and existing image against the same labels and layout. The added scheduling effect exits in a Project context, so the capture still illustrates the current before state.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed the Project composer render and existing image against the same labels and layout. The added scheduling effect exits in a Project context; the captured after state and action sequence remain accurate.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

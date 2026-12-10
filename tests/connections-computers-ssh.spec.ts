@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 /**
  * Coverage for the Computers section's "Add a computer" -> SSH branch (D7,
@@ -244,6 +245,7 @@ async function seedRoutes(page: Page) {
 
     await route.fulfill(json({ success: true, data: [] }));
   });
+  await mockShellRecoveryStatus(page);
 
   await page.route('**/integrations**', async (route) => {
     await route.fulfill(json({ success: true, data: [] }));
