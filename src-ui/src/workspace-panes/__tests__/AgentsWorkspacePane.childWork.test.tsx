@@ -20,6 +20,10 @@ import {
 } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../../app-shell/chat-workspace-preview';
 import { conversationConnection } from '../../components/conversation/__tests__/fixtures';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { stationPartitionKey } from '../../connections/station-state';
@@ -402,17 +406,32 @@ test('per chat, delegates are the background-tasks store’s cards — live, as 
   });
   expect(screen.queryByText('Last week’s audit')).toBeNull();
 
-  cleanup();
-  showSurface.mockClear();
-  render(<AgentsWorkspacePane runningFor={CHAT} />);
-  const panelCard = screen.getByTestId('subagent-card');
-  expect(within(panelCard).getByText('Audit the dependencies')).toBeTruthy();
-  fireEvent.click(within(panelCard).getByRole('button', { name: 'Open chat' }));
-  expect(showSurface).toHaveBeenCalledWith('chat', {
-    session: CHAT,
-    childSessionId: 'del-1',
-    childTitle: 'Audit the dependencies',
-  });
+  for (const enabled of [false, true]) {
+    cleanup();
+    showSurface.mockClear();
+    render(
+      <ChatWorkspacePreviewContext.Provider
+        value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled }}
+      >
+        <AgentsWorkspacePane runningFor={CHAT} />
+      </ChatWorkspacePreviewContext.Provider>,
+    );
+    const panel = within(
+      screen.getByRole('list', { name: 'Running background tasks' }),
+    );
+    expect(panel.getByText('Audit the dependencies')).toBeTruthy();
+    expect(panel.queryByText('Last week’s audit')).toBeNull();
+    fireEvent.click(
+      panel.getByRole('button', {
+        name: enabled ? 'Open chat' : 'Open Audit the dependencies',
+      }),
+    );
+    expect(showSurface).toHaveBeenCalledWith('chat', {
+      session: CHAT,
+      childSessionId: 'del-1',
+      childTitle: 'Audit the dependencies',
+    });
+  }
 
   cleanup();
   backgroundTasksStore.ingest(

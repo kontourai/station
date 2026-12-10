@@ -4,6 +4,10 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { ToolCallBatch } from '../components/chat/ToolCallBatch';
 import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
 import {
@@ -52,6 +56,18 @@ const childRows = () =>
 afterEach(() => {
   vi.useRealTimers();
 });
+
+function renderOpenedBatch(parts: ToolCallLike[], inline: boolean) {
+  const { container } = render(
+    <ChatWorkspacePreviewContext.Provider
+      value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: inline }}
+    >
+      <ToolCallBatch run={runFor(parts)} renderCall={renderCall} />
+    </ChatWorkspacePreviewContext.Provider>,
+  );
+  fireEvent.click(summaryButton());
+  return inline ? container : screen.getByRole('dialog');
+}
 
 describe('ToolCallBatch — live child rows', () => {
   test('a running batch is a stable summary plus one highlighted row per running call', () => {
@@ -306,63 +322,77 @@ describe('ToolCallBatch — live child rows', () => {
     ).toBe('true');
   });
 
-  test('every running call is highlighted in the opened list too', () => {
-    render(
-      <ToolCallBatch
-        run={runFor([
+  test.each([true, false])(
+    'every running call is highlighted in the opened list (inline: %s)',
+    (inline) => {
+      const list = renderOpenedBatch(
+        [
           command('a', 'completed'),
           command('b', 'running'),
           command('c', 'running'),
-        ])}
-        renderCall={renderCall}
-      />,
-    );
-    fireEvent.click(summaryButton());
-    const active = document.querySelectorAll('.tool-call__label--active');
-    expect([...active].map((label) => label.textContent)).toEqual([
-      'Running step b',
-      'Running step c',
-    ]);
-  });
+        ],
+        inline,
+      );
+      const active = list.querySelectorAll('.tool-call__label--active');
+      expect([...active].map((label) => label.textContent)).toEqual([
+        'Running step b',
+        'Running step c',
+      ]);
+    },
+  );
 
-  test('an expanded running group keeps the live call last when earlier calls are revealed', () => {
-    const { container } = render(
-      <ToolCallBatch
-        run={runFor([
+  test.each([true, false])(
+    'opening a running group shows the calls for its detail surface (inline: %s)',
+    (inline) => {
+      const list = renderOpenedBatch(
+        [
           command('a', 'completed'),
           command('live', 'running'),
           command('b', 'completed'),
           command('c', 'completed'),
           command('d', 'completed'),
-        ])}
-        renderCall={renderCall}
-      />,
-    );
-    const summary = screen.getByRole('button', {
-      name: /5 commands · 4 done · 1 running/,
-    });
-    fireEvent.click(summary);
-    const labels = () =>
-      [...container.querySelectorAll('.tool-call__label')].map(
-        (label) => label.textContent,
+        ],
+        inline,
       );
+      const labels = () =>
+        [...list.querySelectorAll('.tool-call__label')].map(
+          (label) => label.textContent,
+        );
 
-    expect(labels()).toEqual(['Ran step c', 'Ran step d', 'Running step live']);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Show 2 earlier calls' }),
-    );
-    expect(labels()).toEqual([
-      'Ran step a',
-      'Ran step b',
-      'Ran step c',
-      'Ran step d',
-      'Running step live',
-    ]);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Hide 2 earlier calls' }),
-    );
-    expect(screen.queryByText('Ran step a')).toBeNull();
-  });
+      if (!inline) {
+        expect(labels()).toEqual([
+          'Ran step a',
+          'Running step live',
+          'Ran step b',
+          'Ran step c',
+          'Ran step d',
+        ]);
+        expect(
+          screen.queryByRole('button', { name: /Show.*earlier/ }),
+        ).toBeNull();
+        return;
+      }
+      expect(labels()).toEqual([
+        'Ran step c',
+        'Ran step d',
+        'Running step live',
+      ]);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Show 2 earlier calls' }),
+      );
+      expect(labels()).toEqual([
+        'Ran step a',
+        'Ran step b',
+        'Ran step c',
+        'Ran step d',
+        'Running step live',
+      ]);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Hide 2 earlier calls' }),
+      );
+      expect(screen.queryByText('Ran step a')).toBeNull();
+    },
+  );
 
   test('a running row shows its elapsed time only after ten seconds', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
