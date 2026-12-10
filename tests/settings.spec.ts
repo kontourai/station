@@ -613,23 +613,29 @@ test.describe('Settings', () => {
         });
       },
     );
-    await page.goto('/settings?view=advanced');
-    await page.getByRole('button', { name: 'Reset Station settings' }).click();
-    const dialog = page.getByRole('alertdialog', {
-      name: 'Reset Station settings',
-    });
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText('Default agent instructions');
-    await expect(
-      dialog.getByRole('button', { name: 'Reset', exact: true }),
-    ).toBeEnabled();
-    await expect(
-      dialog.getByText('Settings on this device are not affected.', {
-        exact: false,
-      }),
-    ).toBeVisible();
-    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(dialog).not.toBeVisible();
+    try {
+      await page.goto('/settings?view=advanced');
+      await page
+        .getByRole('button', { name: 'Reset Station settings' })
+        .click();
+      const dialog = page.getByRole('alertdialog', {
+        name: 'Reset Station settings',
+      });
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText('Default agent instructions');
+      await expect(
+        dialog.getByRole('button', { name: 'Reset', exact: true }),
+      ).toBeEnabled();
+      await expect(
+        dialog.getByText('Settings on this device are not affected.', {
+          exact: false,
+        }),
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(dialog).not.toBeVisible();
+    } finally {
+      await page.unrouteAll({ behavior: 'wait' });
+    }
   });
 
   test('Agent runs shows the generic region field', async ({ page }) => {
