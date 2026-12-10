@@ -80,6 +80,48 @@ test('runtime visual reply actions follow the current preview, Session and Task 
     height: 400,
     choices: [{ id: 'chart', label: 'Chart' }],
   });
+  const mcpAppPreview = {
+    version: 1,
+    sessionId: 'publisher',
+    eventId: 'chart-result',
+  };
+  const chartResource = 'ui://demo/chart';
+  let currentChartResource = chartResource;
+  store.setMcpAppResourceResolver((tool) =>
+    tool === 'demo/chart' ? chartResource : undefined,
+  );
+  const chartEvent = {
+    provider: 'codex' as const,
+    threadId: 'publisher',
+    turnId: 'chart-turn',
+    createdAt: new Date().toISOString(),
+    itemId: 'chart-item',
+    toolCallId: 'chart-call',
+    toolName: 'demo/chart',
+  };
+  const chartResult = { content: [{ type: 'text', text: 'Recorded chart' }] };
+  store.appendEvent({
+    ...chartEvent,
+    eventId: 'chart-start',
+    method: 'tool.started',
+    arguments: { range: 'week' },
+  });
+  store.appendEvent({
+    ...chartEvent,
+    eventId: mcpAppPreview.eventId,
+    method: 'tool.completed',
+    status: 'success',
+    output: chartResult,
+  });
+  store.appendEvent({
+    ...chartEvent,
+    eventId: 'forged-chart',
+    method: 'tool.completed',
+    status: 'success',
+    toolName: 'demo/ordinary',
+    output: chartResult,
+    mcpAppResourceUri: chartResource,
+  });
   const app = new Hono();
   let allow = true;
   const canRead = vi.fn(
@@ -103,6 +145,10 @@ test('runtime visual reply actions follow the current preview, Session and Task 
   );
   const context = deepStub({
     featurePreviews,
+    mcpService: deepStub({
+      getOpenMCPAppResourceUri: (tool: string) =>
+        tool === 'demo/chart' ? currentChartResource : undefined,
+    }),
     getMcpUiFrameOrigin: () => frameOrigin,
     projectMembership: undefined,
     projectSharedTasks: undefined,
@@ -281,6 +327,26 @@ test('runtime visual reply actions follow the current preview, Session and Task 
       request('/api/board/pin', { reference: board, htmlReply: reference });
     const keep = () =>
       request('/api/tasks/review/outputs', { htmlReply: reference });
+    const appPin = (requestHeaders = headers) =>
+      request(
+        '/api/board/pin',
+        { reference: board, mcpAppPreview },
+        requestHeaders,
+      );
+    const appRead =
+      '/api/board/mcp-app-preview?sessionId=publisher&eventId=chart-result';
+    const taskBoard = '/api/board?kind=task&id=review&projectId=charts';
+    const appOff = await appPin();
+    expect(appOff.status).toBe(404);
+    expect(await appOff.json()).toMatchObject({
+      code: 'feature_preview_disabled',
+    });
+    expect(await (await request(taskBoard)).json()).toMatchObject({
+      data: { widgets: [] },
+    });
+    const appReadOff = await request(appRead);
+    expect(appReadOff.status).toBe(200);
+    expect(await appReadOff.json()).not.toHaveProperty('data.actions');
     const offPin = await pin();
     expect(offPin.status).toBe(404);
     expect(await offPin.json()).toMatchObject({
@@ -340,6 +406,57 @@ test('runtime visual reply actions follow the current preview, Session and Task 
     expect(agentPin.status).toBe(404);
     expect(await agentPin.json()).toMatchObject({
       code: 'board_widget_not_found',
+    });
+    for (const requestHeaders of [
+      agentHeaders,
+      { ...headers, ...agentCaller },
+    ]) {
+      const forbidden = await appPin(requestHeaders);
+      expect(forbidden.status).toBe(404);
+      expect(await forbidden.json()).toMatchObject({
+        code: 'board_widget_not_found',
+      });
+    }
+    for (const refused of [
+      {
+        reference: board,
+        mcpAppPreview: { ...mcpAppPreview, sessionId: 'other-session' },
+      },
+      {
+        reference: board,
+        mcpAppPreview: { ...mcpAppPreview, eventId: 'forged-chart' },
+      },
+      { reference: { kind: 'session', id: 'other-session' }, mcpAppPreview },
+    ]) {
+      const denied = await request('/api/board/pin', refused);
+      expect(denied.status).toBe(404);
+      expect(await denied.json()).toMatchObject({
+        code: 'board_widget_not_found',
+      });
+    }
+    expect(
+      (
+        await request('/api/board/pin', {
+          reference: board,
+          name: 'mcp-app-preview:forged',
+          block: { type: 'card', body: 'Forged widget' },
+        })
+      ).status,
+    ).toBe(400);
+    expect(await (await request(taskBoard)).json()).toMatchObject({
+      data: { widgets: [] },
+    });
+    const recordedApp = await request(appRead);
+    expect(recordedApp.status).toBe(200);
+    expect(await recordedApp.json()).toMatchObject({
+      data: {
+        reference: mcpAppPreview,
+        resourceUri: chartResource,
+        toolRef: 'demo/chart',
+        args: { range: 'week' },
+        result: chartResult,
+        actions: { board },
+      },
     });
     const keepWithoutOperator = await request(
       '/api/tasks/review/outputs',
@@ -412,9 +529,43 @@ test('runtime visual reply actions follow the current preview, Session and Task 
     expect(await (await keep()).json()).toMatchObject({
       data: { id: keptBody.data.id },
     });
+    const acceptedApp = await appPin();
+    expect(acceptedApp.status).toBe(200);
+    const appWidget = expect.objectContaining({
+      mcpAppPreview,
+      name: expect.stringMatching(/^mcp-app-preview:/),
+      block: expect.objectContaining({
+        derivedFrom: [{ kind: 'toolCallId', toolCallId: 'chart-call' }],
+      }),
+    });
+    expect(await acceptedApp.json()).toMatchObject({
+      data: { widgets: [expect.anything(), appWidget] },
+    });
+    expect(await (await appPin()).json()).toMatchObject({
+      data: { widgets: [expect.anything(), appWidget] },
+    });
+    expect(
+      (
+        await request('/api/board/pin', {
+          reference: { kind: 'session', id: 'publisher' },
+          mcpAppPreview,
+        })
+      ).status,
+    ).toBe(200);
+    currentChartResource = 'ui://demo/replaced';
+    expect((await request(appRead)).status).toBe(404);
+    expect((await appPin()).status).toBe(404);
+    currentChartResource = chartResource;
     allow = false;
     expect((await pin()).status).toBe(404);
     expect((await keep()).status).toBe(404);
+    expect((await appPin()).status).toBe(404);
+    expect((await request(appRead)).status).toBe(404);
+    const filtered = await request(taskBoard);
+    expect(filtered.status).toBe(200);
+    expect(await filtered.json()).toMatchObject({
+      data: { widgets: [{ htmlReply: reference }] },
+    });
     expect(
       (
         await app.request(
