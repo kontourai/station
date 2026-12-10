@@ -441,8 +441,8 @@ class NavigationStore {
             ...(window.history.state ?? {}),
             [NAVIGATION_INDEX_KEY]: this.historyIndex,
           },
+          // No URL: stamping the index keeps the entry's own URL.
           '',
-          window.location.href,
         );
       }
       // The first commit above ran before the index was known.
@@ -1318,17 +1318,16 @@ class NavigationStore {
     if (entering?.dockProject)
       deviceSettingsStore.set('chatDockProjectSlug', entering.dockProject);
     else deviceSettingsStore.reset('chatDockProjectSlug');
-    const url = new URL(window.location.href);
-    url.pathname = entering?.pathname ?? '/';
-    url.search = entering?.search ?? '';
-    url.hash = '';
+    // A path, not an absolute URL: the place belongs to this document, so it
+    // never carries an origin that could differ from the document's own.
+    const place = `${entering?.pathname ?? '/'}${entering?.search ?? ''}`;
     const state = withoutDialogStamps(window.history.state ?? {});
     state[NAVIGATION_INDEX_KEY] = this.historyIndex;
     delete state[TRANSCRIPT_CHAT_LINK_KEY];
     delete state[TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY];
     delete state[MAIN_PAGE_HISTORY_KEY];
     delete state[DIALOG_HISTORY_KEY];
-    window.history.replaceState(state, '', url.toString());
+    window.history.replaceState(state, '', place);
     noteLocationCommitted();
     this.commitState(this.parseUrl(), true);
     this.notify();
