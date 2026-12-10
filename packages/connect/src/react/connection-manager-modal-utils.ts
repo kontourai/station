@@ -155,13 +155,17 @@ export interface ConnectionCardMeta {
 export function connectionCardMeta(
   connection: SavedConnection,
   isPendingConnection: boolean,
+  matchNumber?: string,
 ): ConnectionCardMeta | null {
   // Host-injected connections narrate their own lifecycle in place of the
   // URL (`injectedConnectionStateLabel`) and never carry a pairing/access
   // story — the store's mutations no-op on them.
   if (connection.injected) return null;
   if (isPendingConnection) {
-    return { line: pairingStateCopy('waiting-for-approval').title };
+    const copy = pairingStateCopy('waiting-for-approval', undefined, {
+      matchNumber,
+    });
+    return { line: copy.shortMessage ?? copy.title };
   }
   if (connection.lastError?.reason === 'identity-mismatch') {
     return {

@@ -145,8 +145,10 @@ On a phone: The "Found Studio Mac…" sentence wraps as one sentence.
 
 ### `first-run-13` Request access, waiting
 
-1. **A matching number on both screens.** It guards against spoofing when the host approves in one tap. This is new server data plus UI. _(server work, new screen state; slice 2.7)_
-2. **The screen says where the host will see the request: notifications, and the top of Station › Devices with access.** The Devices list already shows pending requests. Notifications need a backend check. _(copy, backend check first; slice 2.7)_
+1. **Whoever approves types the device’s number.** A wrong number turns the request down. The Station chooses the number, and live requests never share one. _(server work, new screen state; slice 2.7)_
+2. **The screen says where the host will see the request.** Requests reach Notifications and the top of Station › Devices with access. _(copy; slice 2.7)_
+
+Post-pairing requests for more access are tracked in [#1939](https://github.com/kontourai/station/issues/1939).
 
 ## Feature calls
 
@@ -164,7 +166,7 @@ On a phone: The "Found Studio Mac…" sentence wraps as one sentence.
 | Import existing setup | Simplify | Moves to Skills and is renamed to what it does: Codex prompts only. |
 | Unpaired sample workspace | Hide for the first release | Only in the native phone app, without its tour. The App Store reason is real, but it is useless in a desktop browser. |
 | Pair with a code | Simplify | Code plus address with a pre-check. Camera only where supported. |
-| Request access | Keep | Secondary. It works once the address is allowed, and now explains itself. |
+| Request access | Keep | Secondary. It shows a number that whoever approves types on the Station. |
 | "Open in the Station app", "Other ways to connect" and broker invitation | Hide for the first release | Behind the Station page on the host. SSH and broker routes are hidden for v1. They are not first-run decisions. |
 | Pair a Device dialog | Simplify | Same capability, relaid out so it is readable. |
 

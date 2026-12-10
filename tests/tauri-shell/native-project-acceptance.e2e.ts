@@ -28,6 +28,7 @@ import {
   startTauriShellFixture,
   type TauriShellFixture,
 } from './direct-webdriver.js';
+import type { readNativePairingRefusal } from './native-project-acceptance-webview.js';
 import { startNativeProjectRuntimeFixture } from './native-project-runtime-fixture.js';
 
 const APP_IDENTIFIER = 'io.kontourai.station.webdriver.relaygrant';
@@ -761,17 +762,29 @@ async function runNativeProjectAcceptance() {
     assert.equal(pairingWebView.tauriInvokeReady, true);
     assert.equal(pairingWebView.runnerReady, true);
     assert.equal(pairingWebView.runnerState, 'ready');
+    phase = 'inspect_proof_bound_native_pairing_refusal';
+    type NativeRefusal = Awaited<ReturnType<typeof readNativePairingRefusal>>;
+    const refusal = await callInMainWebView<
+      typeof pairing.denied,
+      NativeRefusal
+    >(fixture, webViewBundle, 'readNativePairingRefusal', pairing.denied);
+    assert.deepEqual(refusal, {
+      status: 403,
+      code: 'request_denied',
+      reason: 'match_mismatch',
+    });
+    const unrelatedProof = await callInMainWebView<
+      typeof pairing.denied,
+      NativeRefusal
+    >(fixture, webViewBundle, 'readNativePairingRefusal', {
+      ...pairing.denied,
+      proof: 'different-fixture-pairing-proof',
+    });
+    assert.deepEqual(unrelatedProof, { status: 400, code: 'invalid_request' });
+
     phase = 'exchange_native_device_pairing';
     const paired = await callInMainWebView<
-      {
-        endpoint: string;
-        profileName: string;
-        clientInstanceId: string;
-        expectedStationId: string;
-        offerId: string;
-        proof: string;
-        requestId: string;
-      },
+      typeof pairing.approved & { profileName: string },
       {
         connectionId: string;
         stationId: string;
@@ -784,9 +797,8 @@ async function runNativeProjectAcceptance() {
       webViewBundle,
       'pairCurrentTauriDevice',
       {
-        ...pairing,
+        ...pairing.approved,
         profileName: deviceProfileName,
-        clientInstanceId,
       },
       (nextPhase) => {
         phase = nextPhase;

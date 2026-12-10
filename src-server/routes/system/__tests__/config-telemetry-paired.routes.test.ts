@@ -89,7 +89,12 @@ test.each([
       proof: offer.challenge,
       deviceName: 'Regression phone',
     });
-    pairing.confirmRequest(pending.requestId, { kind: 'presented-credential' });
+    pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const paired = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -241,9 +246,14 @@ async function authorAdmissionFixture(capability = true) {
       proof: offer.challenge,
       deviceName: 'Admission test device',
     });
-    security.devicePairing.confirmRequest(pending.requestId, {
-      kind: 'presented-credential',
-    });
+    security.devicePairing.confirmRequest(
+      pending.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     return security.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -551,9 +561,14 @@ test.each([
       proof: offer.challenge,
       deviceName: 'Capability test device',
     });
-    security.devicePairing.confirmRequest(pending.requestId, {
-      kind: 'presented-credential',
-    });
+    security.devicePairing.confirmRequest(
+      pending.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const device = security.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -736,9 +751,14 @@ test.each([
       proof: offer.challenge,
       deviceName: 'DNT baseline device',
     });
-    security.devicePairing.confirmRequest(pending.requestId, {
-      kind: 'presented-credential',
-    });
+    security.devicePairing.confirmRequest(
+      pending.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const device = security.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

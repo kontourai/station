@@ -20,6 +20,7 @@ import { test } from './helpers/fixture-audit';
 import {
   allocateLiveStation,
   type LiveStation,
+  requestGuestBrowserAccess,
   startStation,
   stationRootForLiveHome,
   stopStation,
@@ -402,7 +403,7 @@ test.describe
         await guest
           .getByRole('button', { name: 'Request access for this browser' })
           .click();
-        await guest.getByRole('button', { name: 'Request access' }).click();
+        const pairingRequest = await requestGuestBrowserAccess(guest);
         let requestId = '';
         const deadline = Date.now() + 15_000;
         while (!requestId && Date.now() < deadline) {
@@ -416,10 +417,16 @@ test.describe
             '';
           if (!requestId) await new Promise((done) => setTimeout(done, 100));
         }
-        expect(requestId).not.toBe('');
+        expect(requestId).toBe(pairingRequest.requestId);
         const confirmed = await operatorJson(
           `/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
-          { method: 'POST', body: { bindAccountIdentity: true } },
+          {
+            method: 'POST',
+            body: {
+              bindAccountIdentity: true,
+              matchNumber: pairingRequest.matchNumber,
+            },
+          },
         );
         expect(confirmed.status).toBe(200);
         await expect(
