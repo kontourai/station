@@ -5,11 +5,7 @@ import {
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
 import type { TaskPullRequestFactsEntry } from '@kontourai/station-contracts/task-lane';
-import { Button } from '../../components/Button';
-import { RowMenu } from '../../components/notifications/RowMenu';
 import { StatusChip } from '../../components/StatusChip';
-import { toastStore } from '../../contexts/ToastContext';
-import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
 
 function linkedTaskRequests(entry: TaskPullRequestFactsEntry) {
   const observations = new Map<
@@ -159,52 +155,5 @@ export function ProjectPullRequestRollup({
     <StatusChip tone={tone(counts)}>
       {rollupLabel(counts, requests.length)}
     </StatusChip>
-  );
-}
-
-export function TaskPullRequestRollup({
-  entry,
-  projectId,
-}: {
-  entry?: TaskPullRequestFactsEntry;
-  projectId?: string;
-}) {
-  const openPullRequest = useOpenPullRequestInRegion();
-  if (!entry || entry.linkedPullRequests === undefined) return null;
-  const requests = linkedTaskRequests(entry);
-  if (!requests.length) return null;
-  const counts = tally(requests);
-  const text = rollupLabel(counts, requests.length);
-  const open = ({ identity }: (typeof requests)[number]) => {
-    const result = openPullRequest?.(
-      {
-        host: identity.host,
-        owner: identity.repository.owner,
-        repository: identity.repository.name,
-        ref: identity.ref,
-      },
-      projectId ?? null,
-    );
-    if (!result?.ok) toastStore.show('This pull request can’t be opened here.');
-  };
-  const label = <StatusChip tone={tone(counts)}>{text}</StatusChip>;
-  return requests.length === 1 ? (
-    <Button variant="ghost" size="sm" onClick={() => open(requests[0]!)}>
-      {label}
-    </Button>
-  ) : (
-    <RowMenu
-      label="Open a Task pull request"
-      triggerClassName="choice-trigger"
-      triggerContent={label}
-      items={requests.map((request) => ({
-        id: pullRequestFeedbackKey(request.identity),
-        label:
-          request.status.state === 'current'
-            ? `#${request.identity.ref} ${request.status.title}`
-            : `${request.identity.repository.name} #${request.identity.ref}`,
-        onSelect: () => open(request),
-      }))}
-    />
   );
 }

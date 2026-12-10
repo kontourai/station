@@ -8,6 +8,7 @@ import {
   type TaskLaneInput,
   type TaskPullRequestFact,
   type TaskPullRequestFeedbackFact,
+  taskBoardPlacement,
 } from '../task-lane.js';
 
 const OBSERVED = '2026-11-15T12:00:00.000Z';
@@ -17,27 +18,27 @@ test.each(['reviewing', 'review-needed'] as const)(
   (state) => {
     const fact = pr('42', { readiness: 'clean', headSha: 'a'.repeat(40) });
     fact.feedback = { state, headSha: 'a'.repeat(40), reviewEachHead: true };
-    expect(derive({ pullRequests: [fact] }).placement).toEqual({
+    expect(derive({ pullRequests: [fact] }).activity).toEqual({
       kind: 'lane',
       lane: 'in_review',
     });
     fact.feedback.headSha = 'b'.repeat(40);
-    expect(derive({ pullRequests: [fact] }).placement).toEqual({
+    expect(derive({ pullRequests: [fact] }).activity).toEqual({
       kind: 'lane',
       lane: 'in_review',
     });
     delete fact.feedback.headSha;
-    expect(derive({ pullRequests: [fact] }).placement).toEqual({
+    expect(derive({ pullRequests: [fact] }).activity).toEqual({
       kind: 'lane',
       lane: 'in_review',
     });
     if (fact.status.state === 'current') delete fact.status.headSha;
-    expect(derive({ pullRequests: [fact] }).placement).toEqual({
+    expect(derive({ pullRequests: [fact] }).activity).toEqual({
       kind: 'lane',
       lane: 'in_review',
     });
     delete fact.feedback.reviewEachHead;
-    expect(derive({ pullRequests: [fact] }).placement).toEqual({
+    expect(derive({ pullRequests: [fact] }).activity).toEqual({
       kind: 'lane',
       lane: 'ready_to_merge',
     });
@@ -129,9 +130,9 @@ function derive(
 }
 
 const placed = (d: TaskLaneDerivation) =>
-  d.placement.kind === 'lane'
-    ? `lane:${d.placement.lane}`
-    : `shelf:${d.placement.shelf}`;
+  d.activity.kind === 'lane'
+    ? `lane:${d.activity.lane}`
+    : `shelf:${d.activity.shelf}`;
 
 describe('the lane table, one row at a time', () => {
   test.each<
@@ -479,7 +480,7 @@ describe('a recorded decision and an unread run are never outranked by a PR', ()
       task: task({ status: 'blocked' }),
       pullRequests: [pr('7', { readiness: 'clean' })],
     });
-    expect([derived.placement, derived.rung]).toEqual([
+    expect([derived.activity, derived.rung]).toEqual([
       { kind: 'lane', lane: 'needs_you' },
       'markedBlocked',
     ]);
@@ -505,7 +506,7 @@ describe('a recorded decision and an unread run are never outranked by a PR', ()
         pullRequests: [...pullRequests],
       });
       expect([
-        derived.placement,
+        derived.activity,
         derived.rung,
         derived.word,
         derived.detail,
@@ -529,7 +530,7 @@ describe('a recorded decision and an unread run are never outranked by a PR', ()
         pr('7', { pullRequestState: 'LOCKED', readiness: 'clean' }),
       ],
     });
-    expect([derived.rung, derived.placement]).toEqual([
+    expect([derived.rung, derived.activity]).toEqual([
       'prUnknown',
       { kind: 'lane', lane: 'in_review' },
     ]);
@@ -554,7 +555,7 @@ describe('pull request facts that were not observed claim nothing', () => {
       const derived = derive({
         pullRequests: [pr('7', readiness ? { readiness } : {})],
       });
-      expect(derived.placement).toEqual({ kind: 'lane', lane: 'in_review' });
+      expect(derived.activity).toEqual({ kind: 'lane', lane: 'in_review' });
       expect(derived.rung).toBe('prOpen');
     },
   );
@@ -646,6 +647,23 @@ describe('pull request facts that were not observed claim nothing', () => {
   });
 });
 
+test.each([
+  ['todo', { kind: 'lane', lane: 'todo' }],
+  ['ready', { kind: 'lane', lane: 'todo' }],
+  ['in_progress', { kind: 'lane', lane: 'in_progress' }],
+  ['review', { kind: 'lane', lane: 'in_review' }],
+  ['verification', { kind: 'lane', lane: 'in_review' }],
+  ['done', { kind: 'lane', lane: 'done' }],
+  ['blocked', { kind: 'shelf', shelf: 'blocked' }],
+  ['triage', { kind: 'shelf', shelf: 'backlog' }],
+  ['canceled', { kind: 'shelf', shelf: 'canceled' }],
+] as const)(
+  'taskBoardPlacement puts %s in exactly one lane or shelf',
+  (status, expected) => {
+    expect(taskBoardPlacement(status)).toEqual(expected);
+  },
+);
+
 describe('stable lane order', () => {
   const at = (
     id: string,
@@ -665,7 +683,7 @@ describe('stable lane order', () => {
       at('c', '2026-11-05T00:00:00.000Z'),
       at('u', '2026-10-01T00:00:00.000Z', 'urgent'),
     ]);
-    expect(lanes.find((lane) => lane.id === 'idle')?.taskIds).toEqual([
+    expect(lanes.find((lane) => lane.id === 'todo')?.taskIds).toEqual([
       'u',
       'c',
       'a',
@@ -689,7 +707,7 @@ describe('stable lane order', () => {
       ],
       previous,
     );
-    expect(next.lanes.find((lane) => lane.id === 'idle')?.taskIds).toEqual([
+    expect(next.lanes.find((lane) => lane.id === 'todo')?.taskIds).toEqual([
       'n',
       'a',
       'b',
@@ -698,15 +716,14 @@ describe('stable lane order', () => {
 
   test('every lane is returned, empty or not, in reading order', () => {
     expect(partitionTaskLanes([]).lanes.map((lane) => lane.label)).toEqual([
-      'Needs you',
-      'Running',
+      'To do',
+      'In progress',
       'In review',
-      'Ready to merge',
-      'Idle',
+      'Done',
     ]);
   });
 
-  test('the Done shelf keeps the 20 most recent and counts them all', () => {
+  test('the Done lane orders by most recent and retains every Task for Show all', () => {
     const done = Array.from({ length: 23 }, (_, index) =>
       deriveTaskLane({
         task: task({
@@ -718,10 +735,10 @@ describe('stable lane order', () => {
         pullRequests: undefined,
       }),
     );
-    const { shelves, shelfTotals } = partitionTaskLanes(done);
-    expect(shelves.done).toHaveLength(20);
-    expect(shelves.done[0]).toBe('d22');
-    expect(shelfTotals.done).toBe(23);
+    const { lanes } = partitionTaskLanes(done);
+    const lane = lanes.find((entry) => entry.id === 'done');
+    expect(lane?.taskIds).toHaveLength(23);
+    expect(lane?.taskIds[0]).toBe('d22');
   });
 });
 

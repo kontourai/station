@@ -26,6 +26,19 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => authorityState.current,
 }));
 
+const sharingReads = vi.hoisted(() => ({
+  refusal: undefined as unknown,
+  enablement: { enable: 'direct' } as unknown,
+}));
+vi.mock('@kontourai/station-sdk/project-access', () => ({
+  useProjectAccess: () => ({ query: { refetch: vi.fn() } }),
+  useProjectSharingEnablement: () => ({
+    data: sharingReads.enablement,
+    refetch: vi.fn(),
+  }),
+  projectAccessRefusal: () => sharingReads.refusal,
+}));
+
 import { ProjectTaskSharingControl } from '../ProjectTaskSharingControl';
 
 const project = {
@@ -52,6 +65,8 @@ describe('ProjectTaskSharingControl', () => {
     share.mockReset();
     unshare.mockReset();
     authorityState.current = authority;
+    sharingReads.refusal = undefined;
+    sharingReads.enablement = { enable: 'direct' };
   });
 
   test('reviews and publishes the exact Task through the captured authority', async () => {
@@ -91,6 +106,7 @@ describe('ProjectTaskSharingControl', () => {
   });
 
   test('does not expose management when the operator-only read is denied', async () => {
+    sharingReads.refusal = { sharing: 'undisclosed', canEnable: false };
     getPublication.mockRejectedValue(new StationHttpError(404, 'not found'));
     render(
       <ProjectTaskSharingControl
@@ -104,8 +120,9 @@ describe('ProjectTaskSharingControl', () => {
     expect(screen.queryByRole('button', { name: /Share|Revoke/ })).toBeNull();
   });
 
-  test('the room Share control stays disabled with a reason when sharing is off', async () => {
-    getPublication.mockRejectedValue(new StationHttpError(404, 'not found'));
+  test('a disabled Share opens the reason and fix by click or keyboard focus', async () => {
+    sharingReads.refusal = { sharing: 'off', canEnable: true };
+    getPublication.mockRejectedValue(new StationHttpError(404, 'fixture'));
     render(
       <ProjectTaskSharingControl
         slug="example"
@@ -113,19 +130,26 @@ describe('ProjectTaskSharingControl', () => {
         task={task}
         compact
       />,
-      { wrapper: wrapper() },
-    );
-    await waitFor(() =>
-      expect(
-        screen
-          .getByRole('button', { name: 'Share' })
-          .getAttribute('aria-description'),
-      ).toBe('Task sharing is unavailable here'),
+      {
+        wrapper: wrapper(),
+      },
     );
     const control = screen.getByRole('button', { name: 'Share' });
-    expect(control.hasAttribute('disabled')).toBe(true);
+    expect(control.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.focus(control);
+    expect(
+      (
+        await screen.findByRole('link', { name: 'Project settings › People' })
+      ).getAttribute('href'),
+    ).toBe('/projects/example/settings?section=people');
+    fireEvent.keyDown(control, { key: 'Escape' });
+    expect(
+      screen.queryByRole('link', { name: 'Project settings › People' }),
+    ).toBeNull();
     fireEvent.click(control);
-    expect(screen.queryByText('Not shared with Project viewers')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Project settings › People' }),
+    ).toBeTruthy();
     expect(share).not.toHaveBeenCalled();
   });
 
@@ -146,21 +170,16 @@ describe('ProjectTaskSharingControl', () => {
         />,
         { wrapper: wrapper() },
       );
-      if (compact)
-        fireEvent.click(
-          await screen.findByText('Sharing unavailable', {
-            selector: 'summary',
-          }),
-        );
+      fireEvent.click(
+        screen.getByRole('button', { name: compact ? 'Share' : 'Share Task' }),
+      );
       expect(
-        await screen.findByText('Unable to check Task sharing'),
+        await screen.findByText("Station couldn't check sharing."),
       ).toBeTruthy();
-      expect(screen.queryByText('Task sharing is unavailable here')).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Share Task' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       if (compact)
         fireEvent.click(
-          await screen.findByText('Share · Private', { selector: 'summary' }),
+          await screen.findByText('Share', { selector: 'summary' }),
         );
       expect(
         await screen.findByRole('button', { name: 'Share Task' }),
@@ -216,11 +235,7 @@ describe('ProjectTaskSharingControl', () => {
     );
   });
 
-  // #2708 A-2: the revoke's refusal as the REAL shared-task fetcher throws it
-  // for the route's validation body (`validate()` on DELETE
-  // /:slug/shared-work/:taskId): the notice shows the server's reason, not
-  // "Validation failed: shareId …".
-  test('a refused revoke shows the server reason, not the field key', async () => {
+  test('a refused revoke shows a fixed reason', async () => {
     const actual = await vi.importActual<
       typeof import('@kontourai/station-sdk/project-shared-tasks')
     >('@kontourai/station-sdk/project-shared-tasks');
@@ -238,6 +253,7 @@ describe('ProjectTaskSharingControl', () => {
         JSON.stringify({
           success: false,
           error: 'Validation failed',
+          persisted: false,
           details: {
             formErrors: [],
             fieldErrors: { shareId: ['Invalid uuid'] },
@@ -261,10 +277,8 @@ describe('ProjectTaskSharingControl', () => {
       fireEvent.click(
         await screen.findByRole('button', { name: 'Revoke sharing' }),
       );
-      await waitFor(() =>
-        expect(screen.getByText(/Invalid uuid/)).toBeTruthy(),
-      );
-      expect(screen.queryByText(/Validation failed/)).toBeNull();
+      await waitFor(() => expect(screen.getByText('Not saved')).toBeTruthy());
+      expect(screen.queryByText(/Validation failed|Invalid uuid/)).toBeNull();
     } finally {
       globalThis.fetch = previous;
     }
@@ -291,8 +305,8 @@ describe('ProjectTaskSharingControl', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Revoke sharing' }),
     );
-    await waitFor(() => expect(getPublication).toHaveBeenCalledTimes(2));
-    expect(screen.getByText(/Sharing state changed/)).toBeTruthy();
+    expect(await screen.findByText("Couldn't confirm")).toBeTruthy();
+    expect(getPublication.mock.calls.length).toBeGreaterThan(1);
   });
 
   test('same-slug Project replacement cannot reuse the old review for mutation', async () => {
@@ -344,7 +358,8 @@ describe('ProjectTaskSharingControl', () => {
       />,
       { wrapper: wrapper() },
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Share Task' }));
+    await screen.findByText('Not shared with Project viewers');
+    fireEvent.click(screen.getByRole('button', { name: 'Share Task' }));
     await waitFor(() => expect(share).toHaveBeenCalledOnce());
     authorityState.current = {
       ...authority,

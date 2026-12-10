@@ -66,18 +66,6 @@ export function taskOverviewAutoResolveDays(
     : TASK_OVERVIEW_AUTO_RESOLVE_DEFAULT_DAYS;
 }
 
-/** Rungs where the run or the Task itself waits on a person. */
-const WAITING_RUNGS: ReadonlySet<TaskLaneRung> = new Set<TaskLaneRung>([
-  'approval',
-  'answer',
-  'interrupted',
-  'blocked',
-  'waiting',
-  'taskQuestion',
-  'failed',
-  'markedBlocked',
-]);
-
 /** Rungs whose open pull requests are where the Task stands. */
 const OPEN_PULL_REQUEST_RUNGS: ReadonlySet<TaskLaneRung> =
   new Set<TaskLaneRung>([
@@ -183,13 +171,13 @@ export function deriveTaskOverviewPlacement(
     word: derivation.word,
     ...(lastActivityAt ? { lastActivityAt } : {}),
   };
-  const { rung, placement } = derivation;
+  const { rung, activity, waitingOnYou } = derivation;
 
-  if (placement.kind === 'shelf') {
-    if (placement.shelf === 'backlog') return { ...base, group: undefined };
+  if (activity.kind === 'shelf') {
+    if (activity.shelf === 'backlog') return { ...base, group: undefined };
     return { ...base, group: 'resolved' };
   }
-  if (WAITING_RUNGS.has(rung)) return { ...base, group: 'waiting_on_you' };
+  if (waitingOnYou) return { ...base, group: 'waiting_on_you' };
   if (rung === 'running') return { ...base, group: 'working' };
   if (rung === 'merged') return { ...base, group: 'resolved' };
 
@@ -221,7 +209,7 @@ export function deriveTaskOverviewPlacement(
       ...(notQueued ? { note: 'not-queued' as const } : {}),
     };
   }
-  if (placement.lane === 'in_review' || rung === 'markedReview')
+  if (activity.lane === 'in_review' || rung === 'markedReview')
     return { ...base, group: 'ready_for_review' };
 
   // Idle: finished, stopped, a draft, elsewhere, unread run, not started.

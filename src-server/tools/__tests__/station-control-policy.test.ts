@@ -923,6 +923,24 @@ describe('station-control authority table: declare_pull_request and Task close-o
       ]).toEqual([name, false]);
   });
 
+  test.each([
+    ['PATCH', '/api/tasks/t/status'],
+    ['PATCH', '/api/tasks/t/title'],
+    ['POST', '/api/tasks'],
+    ['POST', '/api/tasks/t/dispatch'],
+  ])('no tool reaches a Task write: %s %s', (method, path) => {
+    expect(matchStationControlRoute(method, path)).toBeUndefined();
+    for (const [name, caller] of Object.entries(CALLERS)) {
+      expect(
+        authorizeStationControlRequest(method, path, {
+          caller,
+          isOperatorPrincipal,
+        })?.code,
+        name,
+      ).toBe('station_control_route_unmapped');
+    }
+  });
+
   test('no tool reaches the route a person reopens a Task on the Overview with (#5064)', () => {
     const route = '/api/tasks/task-1/overview-reopen';
     expect(matchStationControlRoute('POST', route)).toBeUndefined();

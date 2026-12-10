@@ -1,10 +1,9 @@
 import type { StartTaskStarterLaunchResult } from '@kontourai/station-contracts/starter-work';
 import type {
-  TaskLaneDerivation,
+  TaskBoardLane,
   TaskNextAction,
 } from '@kontourai/station-contracts/task-lane';
 import { workItemRefKey } from '@kontourai/station-contracts/work-item-provider';
-import { resolveWorkflowTaskMatch } from '@kontourai/station-contracts/workflow';
 import {
   type GitStatusResult,
   type ProviderWorkItem,
@@ -17,66 +16,57 @@ import {
   useQueryClient,
   useStartTaskFromWorkItemMutation,
   useTaskClaimQuery,
-  useTaskGraphQuery,
   useTasksQuery,
   useUpdateTaskStatusMutation,
-  useWorkflowTasksQuery,
   useWorkItemClaimQuery,
   useWorkItemsQuery,
 } from '@kontourai/station-sdk';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { Count } from '../../components/Count';
+import { PlusGlyph } from '../../components/icons/Glyph';
 import { PageSection } from '../../components/PageSection';
 import { ProjectTaskBoard } from '../../components/ProjectTaskBoard';
 import {
-  ListRefreshActions,
-  ListRefreshPull,
-  ListRefreshStatus,
-  refreshListQueries,
-  useListRefresh,
-} from '../../components/refresh/ListRefresh';
-import {
   describeReadFailure,
-  Empty,
   ErrorState,
-  HeldReadNote,
+  ReadFailure,
   readFailureRetryable,
   SkeletonBlock,
   SkeletonList,
 } from '../../components/state';
-import { TaskPlanProgressForTask } from '../../components/TaskPlanProgress';
+import { Tag } from '../../components/Tag';
 import { useAgents } from '../../contexts/AgentsContext';
-import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { toastStore } from '../../contexts/ToastContext';
-import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
 import { useShowSurface } from '../../contexts/useShowSurface';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isStationReadAccessRefusal } from '../../lib/queryDefaults';
 import { browserStarterWorkOperationStore } from '../../lib/starter-work-operation-store';
 import { requestTaskShaping } from '../../lib/task-shaping';
-import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
-import {
-  LocalTaskDetail,
-  ProviderItemDetail,
-  TaskDetailPane,
-} from './ProjectTaskDetail';
-import {
-  ProjectPullRequestRollup,
-  TaskPullRequestRollup,
-} from './TaskPullRequestRollup';
+import { useConfirmTerminalStatus } from '../task-workspace/useConfirmTerminalStatus';
+import { ProviderItemDetail, TaskDetailPane } from './ProjectTaskDetail';
+import { TaskBoardControl } from './TaskBoardControls';
+import { ProjectPullRequestRollup } from './TaskPullRequestRollup';
 import { dispatchTarget } from './taskDispatch';
-import {
-  TASK_TONE,
-  type TaskStatusPresentation,
-} from './taskStatusPresentation';
 import { useTaskBoardModel } from './useTaskBoardModel';
+import { useTaskPullRequestOpen } from './useTaskPullRequestOpen';
 import '../ProjectPage.css';
 import './ProjectTasksSection.css';
-import { StatusChip } from '../../components/StatusChip';
+
+const TASK_LANE_PARAMS = new Map<string | null, TaskBoardLane>([
+  ['todo', 'todo'],
+  ['in-progress', 'in_progress'],
+  ['in-review', 'in_review'],
+  ['done', 'done'],
+]);
+const TASK_FILTER_PARAMS = new Map<string | null, boolean>([
+  ['needs-you', true],
+]);
 
 function sortTasks(tasks: TaskListRecord[]): TaskListRecord[] {
   return [...tasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -142,7 +132,9 @@ export function ProjectTasksSection({
   gitStatus,
   agents,
   presentation = 'list',
+  search = '',
   onPresentationChange,
+  onFilterChange,
 }: {
   slug: string;
   active?: boolean;
@@ -151,13 +143,19 @@ export function ProjectTasksSection({
   gitStatus?: GitStatusResult | null;
   agents?: string[];
   presentation?: 'list' | 'board';
-  /** Offers the list/board toggle; the Project page owns the choice. */
+  search?: string;
+  onFilterChange?: (enabled: boolean) => void;
   onPresentationChange?: (presentation: 'list' | 'board') => void;
 }) {
   const { navigate } = useNavigation();
   const showSurface = useShowSurface();
-  const openPullRequest = useOpenPullRequestInRegion();
+  const openPullRequest = useTaskPullRequestOpen(projectId);
+  const phone = useIsMobile();
+  const params = new URLSearchParams(search);
+  const needsYou = TASK_FILTER_PARAMS.get(params.get('filter')) ?? false;
+  const selectedLane = TASK_LANE_PARAMS.get(params.get('lane'));
   const agentSummaries = useAgents();
+  const terminal = useConfirmTerminalStatus();
   const starterId =
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('starter')
@@ -184,14 +182,10 @@ export function ProjectTasksSection({
     refetch: refetchTasks,
     isLoading: tasksLoading,
     isFetching: tasksFetching,
-    dataUpdatedAt: tasksUpdatedAt = 0,
-  } = useTasksQuery(slug);
+  } = useTasksQuery(slug, { refetchOnWindowFocus: true, staleTime: 0 });
   const tasksAccessRefused = isStationReadAccessRefusal(tasksError);
   const tasks = tasksAccessRefused ? [] : (tasksData ?? []);
-  const taskReadFailed = Boolean(
-    tasksError &&
-      (!tasksData?.length || presentation === 'board' || tasksAccessRefused),
-  );
+  const taskReadFailed = Boolean(tasksError);
   const sortedTasks = sortTasks(tasks);
   const showPullRequestRollup = useSurfaceVisibilityFlags().has(
     'pull-request-agent-feedback',
@@ -201,33 +195,16 @@ export function ProjectTasksSection({
     tasks,
     tasksSettled: tasksData !== undefined && !taskReadFailed,
     agents: agentSummaries,
-    // Only the board reads the forge; the list claims nothing about PRs.
-    readPullRequests: presentation === 'board',
+    readPullRequests: true,
+    needsYou,
+    live: active,
   });
   const tasksById = new Map(sortedTasks.map((task) => [task.id, task]));
   const [pendingTaskIds, setPendingTaskIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const [collection, setCollection] = useState<'now' | 'backlog' | 'history'>(
-    'now',
-  );
-  const collections = {
-    now: sortedTasks.filter((task) =>
-      ['ready', 'in_progress', 'blocked', 'review', 'verification'].includes(
-        task.status,
-      ),
-    ),
-    backlog: sortedTasks.filter((task) =>
-      ['todo', 'triage'].includes(task.status),
-    ),
-    history: sortedTasks.filter((task) =>
-      ['done', 'canceled'].includes(task.status),
-    ),
-  };
-  const visibleTasks = collections[collection];
   const [title, setTitle] = useState('');
   const [selectedTaskId, setSelectedTaskId] = useState('');
-  const [showRecordDetails, setShowRecordDetails] = useState(false);
   const [selectedProviderItemId, setSelectedProviderItemId] = useState('');
   const createTaskMutation = useCreateTaskMutation();
   const dispatchTaskMutation = useDispatchTaskMutation();
@@ -237,48 +214,13 @@ export function ProjectTasksSection({
   const [startFromWorkItemError, setStartFromWorkItemError] = useState('');
   const starterOperationId = useRef<string | null>(null);
   const selectedTask = sortedTasks.find((task) => task.id === selectedTaskId);
-  const { data: taskGraph } = useTaskGraphQuery(selectedTaskId, {
-    enabled: selectedTaskId.length > 0,
-  });
-
-  // archive#582: resolve the selected task's flow-agents sidecar — durable
-  // workItemRef join first, then a collision-guarded title-slug heuristic
-  // (suppressed entirely when 2+ project tasks normalize to the same slug).
-  // Renders nothing when neither path yields a match.
-  // A project can intentionally have no local workspace binding. These
-  // sidecars resolve files from that binding, so do not ask their
-  // workspace-only endpoints until one exists (archive#1501).
   const hasLocalWorkspace = Boolean(projectWorkingDirectory);
-  const { data: workflowTasks = [] } = useWorkflowTasksQuery(slug, {
-    enabled: hasLocalWorkspace,
-  });
-  const workflowMatch = selectedTask
-    ? resolveWorkflowTaskMatch(selectedTask, sortedTasks, workflowTasks)
-    : undefined;
-
-  // archive#583: provider seam — local backend items render as the task list above
-  // (unchanged); provider-backed items from other backends (e.g. the
-  // flow-agents-contract GitHub backend) render as additional, visually
-  // distinguished rows below them.
   const {
     data: workItemsData,
     error: workItemsError,
     isLoading: workItemsLoading,
-    isFetching: workItemsFetching,
     refetch: refetchWorkItems,
   } = useWorkItemsQuery(slug, { enabled: active && hasLocalWorkspace });
-  const { namespace } = useAuthorityPersistence();
-  const tasksListRef = useRef<HTMLDivElement>(null);
-  const taskListRefresh = useListRefresh({
-    scope: JSON.stringify([namespace, projectId, slug]),
-    enabled: active && presentation === 'list',
-    refresh: () =>
-      refreshListQueries(
-        refetchTasks,
-        board.sessions.refetch,
-        ...(hasLocalWorkspace ? [refetchWorkItems] : []),
-      ),
-  });
   const providerItems = externalProviderItems(
     isStationReadAccessRefusal(workItemsError)
       ? []
@@ -461,42 +403,34 @@ export function ProjectTasksSection({
   }
 
   /** Dispatch for a Task, or null: the one eligibility decision. */
-  function dispatchable(task: TaskRecord) {
-    return dispatchTarget(
-      task,
-      // The claim is read for the selected Task only; the server decides the rest.
-      task.id === selectedTaskId ? taskClaim : undefined,
-      dispatchTaskMutation.isPending || pendingTaskIds.has(task.id),
-    );
-  }
-
-  // The claim is read for the selected Task only. Where it is known and the
-  // one decision refuses, the card's Start is shown blocked, not offered and
-  // then refused by the handler.
-  const startBlockedTaskIds: ReadonlySet<string> = new Set(
-    selectedTask && taskClaim && !dispatchable(selectedTask)
+  const startBlockedTaskIds = new Set(
+    selectedTask &&
+      taskClaim &&
+      !dispatchTarget(
+        selectedTask,
+        taskClaim,
+        dispatchTaskMutation.isPending || pendingTaskIds.has(selectedTask.id),
+      )
       ? [selectedTask.id]
       : [],
   );
-
-  async function dispatchSelectedTask() {
-    const target = selectedTask && dispatchable(selectedTask);
-    if (!target) return;
-    const result = await dispatchTaskMutation.mutateAsync(
-      dispatchInput(target),
-    );
-    selectLocalTask(result.task.id);
-    await invalidateTasks(result.task.id);
-  }
 
   function openTask(taskId: string) {
     navigate(`/tasks/${encodeURIComponent(taskId)}`);
   }
 
   /** A card's one next action (derived Task lanes). */
-  async function runTaskAction(taskId: string, action: TaskNextAction) {
+  async function runTaskAction(
+    taskId: string,
+    action: TaskNextAction,
+    confirmed = false,
+  ) {
     const task = tasksById.get(taskId);
     if (!task) return;
+    if (action.kind === 'mark-done' && !confirmed) {
+      terminal.confirm('done', () => void runTaskAction(taskId, action, true));
+      return;
+    }
     switch (action.kind) {
       case 'open-task':
         openTask(taskId);
@@ -507,22 +441,9 @@ export function ProjectTasksSection({
         else openTask(taskId);
         return;
       }
-      case 'open-pull-request': {
-        const { pullRequest, url } = action;
-        const opened = openPullRequest?.(
-          {
-            host: pullRequest.host,
-            owner: pullRequest.repository.owner,
-            repository: pullRequest.repository.name,
-            ref: pullRequest.ref,
-          },
-          projectId ?? null,
-        );
-        if (opened?.ok) return;
-        if (url) window.open(url, '_blank', 'noopener,noreferrer');
-        else toastStore.show('This pull request can’t be opened here.');
+      case 'open-pull-request':
+        openPullRequest(action.pullRequest, action.url);
         return;
-      }
       case 'mark-done':
       case 'dispatch': {
         setPendingTaskIds((ids) => new Set(ids).add(taskId));
@@ -619,99 +540,55 @@ export function ProjectTasksSection({
     setSelectedProviderItemId(itemId);
   }
 
-  const links = taskGraph?.links ?? [];
-
   return (
     <PageSection
-      className={
-        presentation === 'list'
-          ? 'project-tasks-section project-tasks-section--list'
-          : 'project-tasks-section'
-      }
-      title="Tasks"
-      description="Goals you and your agents are working through in this Project."
+      className="project-tasks-section"
       actions={
-        <>
-          {onPresentationChange ? (
-            <fieldset
-              className="project-tasks-section__view-toggle"
-              aria-label="Show Tasks as"
-            >
-              {(['board', 'list'] as const).map((view) => (
-                <Button
-                  key={view}
-                  size="sm"
-                  active={presentation === view}
-                  aria-pressed={presentation === view}
-                  onClick={() => onPresentationChange(view)}
-                >
-                  {view === 'board' ? 'Board' : 'List'}
-                </Button>
-              ))}
-            </fieldset>
-          ) : null}
-          {presentation === 'list' ? (
-            <>
-              <ListRefreshStatus
-                compact="phone"
-                activity="Refreshing tasks…"
-                phase={taskListRefresh.phase}
-                updating={
-                  !tasksLoading &&
-                  (tasksFetching ||
-                    board.sessions.fetching ||
-                    workItemsFetching)
-                }
-              />
-              <ListRefreshActions
-                label="Task list actions"
-                refreshLabel="Refresh tasks"
-                refresh={taskListRefresh}
-              />
-            </>
-          ) : (
-            <Button onClick={() => void refetchTasks()}>Refresh Tasks</Button>
+        <div
+          className="project-tasks-section__controls"
+          data-phone={phone || undefined}
+        >
+          {onPresentationChange && (
+            <TaskBoardControl
+              label="Show Tasks as"
+              selected={presentation}
+              options={[
+                { id: 'board', label: 'Board' },
+                { id: 'list', label: 'List' },
+              ]}
+              onChange={onPresentationChange}
+            />
           )}
-          {/* The starter form replaces New Task, except when its own record is
-              unreadable: then New Task is the way forward the message names. */}
+          {onFilterChange && (board.waitingCount > 0 || needsYou) && (
+            <Button
+              size="sm"
+              active={needsYou}
+              className="project-tasks-section__needs-you"
+              aria-label="Show only Tasks waiting on you"
+              aria-pressed={needsYou}
+              onClick={() => onFilterChange(!needsYou)}
+            >
+              <Tag>
+                Needs you <Count value={board.waitingCount} quiet />
+              </Tag>
+            </Button>
+          )}
           {(starterId !== 'start-task' ||
             starterLaunchProblem === 'retry-state-corrupt') && (
             <Button
-              // The starter's own Add task is the primary while its form is
-              // open; New Task is the way forward only when that record is
-              // unreadable.
+              className="project-tasks-section__new"
               variant={starterId === 'start-task' ? 'secondary' : 'primary'}
+              aria-label={phone ? 'New task' : undefined}
               onClick={() => requestTaskShaping({ projectSlug: slug })}
             >
-              New Task
+              {phone ? <PlusGlyph /> : 'New task'}
             </Button>
           )}
-        </>
+        </div>
       }
     >
-      {presentation === 'board' && showPullRequestRollup && (
+      {showPullRequestRollup && (
         <ProjectPullRequestRollup entries={board.pullRequests.entries} />
-      )}
-      {presentation === 'list' && (
-        <nav
-          className="project-tasks-section__collections"
-          aria-label="Task collection"
-        >
-          {(['now', 'backlog', 'history'] as const).map((id) => (
-            <Button
-              key={id}
-              active={collection === id}
-              aria-pressed={collection === id}
-              onClick={() => {
-                setCollection(id);
-                setShowRecordDetails(false);
-              }}
-            >
-              {{ now: 'Now', backlog: 'Backlog', history: 'History' }[id]} ·{' '}
-              {collections[id].length}
-            </Button>
-          ))}
-        </nav>
       )}
 
       {starterId === 'start-task' && (
@@ -789,332 +666,107 @@ export function ProjectTasksSection({
           </p>
         )}
 
-      <div
-        className={`project-page__task-grid${presentation === 'board' ? ' project-page__task-grid--board' : ' project-tasks-section__list-layout'}`}
-      >
-        <div
-          ref={tasksListRef}
-          className={
-            taskReadFailed ||
-            (sortedTasks.length === 0 && providerItems.length === 0)
-              ? 'project-page__task-list project-page__task-list--state'
-              : presentation === 'board'
-                ? 'project-page__task-list project-page__task-list--board'
-                : 'project-page__task-list'
-          }
-        >
-          <ListRefreshPull
-            surfaceRef={tasksListRef}
-            refresh={presentation === 'list' ? taskListRefresh : undefined}
-          >
-            {/* Rows held from an earlier answer say how old they are: the
-                shared note ("From {time} · Refresh"), or "Offline · from
-                {time}" with no action while there is no network. */}
-            {presentation === 'list' && !taskReadFailed && (
-              <HeldReadNote
-                since={tasksUpdatedAt}
-                failed={Boolean(tasksError)}
-                retrying={tasksFetching}
-                onRefresh={
-                  readFailureRetryable(tasksError)
-                    ? () => void taskListRefresh.run(true)
-                    : undefined
-                }
-              />
-            )}
-            {presentation === 'list' && workItemsError && (
+      <div className="project-tasks-section__body">
+        {taskReadFailed ? (
+          <ReadFailure
+            thing="Tasks"
+            failure={{
+              detail: describeReadFailure(tasksError),
+              retryable: readFailureRetryable(tasksError),
+              retrying: tasksFetching,
+            }}
+            onRetry={() => void refetchTasks()}
+          />
+        ) : tasksLoading || board.status === 'loading' ? (
+          <SkeletonBlock count={3} label="Loading Tasks" />
+        ) : (
+          <>
+            {board.sessions.failed && (
               <ErrorState
                 variant="compact"
-                title="Couldn’t refresh linked work"
-                action={
-                  <Button size="sm" onClick={() => taskListRefresh.run()}>
-                    Retry
-                  </Button>
-                }
+                title="Couldn't read agent runs"
+                onRetry={() => void board.sessions.refetch()}
               />
             )}
-            {taskReadFailed ? (
+            {board.pullRequests.failed && (
               <ErrorState
                 variant="compact"
-                title="Couldn't load tasks"
-                description={describeReadFailure(tasksError)}
-                action={
-                  <Button
-                    size="sm"
-                    onClick={() =>
-                      void (presentation === 'list'
-                        ? taskListRefresh.run(true)
-                        : refetchTasks())
-                    }
-                  >
-                    Retry
-                  </Button>
+                title="Couldn't refresh pull requests"
+                description={
+                  board.pullRequests.asOf
+                    ? `Showing pull requests as of ${absoluteTime(Date.parse(board.pullRequests.asOf))}.`
+                    : 'Pull request states are unavailable.'
                 }
+                onRetry={board.pullRequests.refetch}
               />
-            ) : (tasksLoading || workItemsLoading) &&
-              sortedTasks.length === 0 &&
-              providerItems.length === 0 ? (
-              <SkeletonList count={3} label="Loading tasks" />
-            ) : sortedTasks.length === 0 && providerItems.length === 0 ? (
-              /* empty-state action: New Task sits in the section header */
-              presentation === 'list' && workItemsError ? null : (
-                <Empty
-                  variant="compact"
-                  label="Start a Task"
-                  description="Describe a goal and work through it here."
-                />
-              )
-            ) : (
-              <>
-                {presentation === 'board' ? (
-                  board.status === 'loading' ? (
-                    <SkeletonBlock count={3} label="Loading the Task board" />
-                  ) : (
-                    <>
-                      {board.sessions.failed ? (
-                        <ErrorState
-                          variant="compact"
-                          title="Couldn’t read agent runs."
-                          description="Lanes may be out of date."
-                          action={
-                            <Button
-                              size="sm"
-                              onClick={() => void board.sessions.refetch()}
-                            >
-                              Retry
-                            </Button>
-                          }
-                        />
-                      ) : null}
-                      {board.pullRequests.failed ? (
-                        <ErrorState
-                          variant="compact"
-                          title="Couldn’t refresh pull requests"
-                          description={
-                            board.pullRequests.asOf
-                              ? `Showing pull requests as of ${absoluteTime(Date.parse(board.pullRequests.asOf))}.`
-                              : 'Pull request states are not shown.'
-                          }
-                          action={
-                            <Button
-                              size="sm"
-                              onClick={board.pullRequests.refetch}
-                            >
-                              Retry
-                            </Button>
-                          }
-                        />
-                      ) : null}
-                      <ProjectTaskBoard
-                        partition={board.partition}
-                        derivations={board.derivations}
-                        presentations={board.presentations}
-                        tasks={tasksById}
-                        settled={board.pullRequests.settled}
-                        projectBranch={
-                          gitStatus?.isRepo ? gitStatus.branch : undefined
-                        }
-                        pendingTaskIds={pendingTaskIds}
-                        startBlockedTaskIds={startBlockedTaskIds}
-                        notice={
-                          board.pullRequests.checking ? (
-                            <SkeletonBlock
-                              count={1}
-                              label="Checking pull requests"
-                              className="project-task-board__checking"
-                            />
-                          ) : undefined
-                        }
-                        onOpenTask={openTask}
-                        onAction={(taskId, action) =>
-                          void runTaskAction(taskId, action)
-                        }
-                      />
-                    </>
-                  )
-                ) : (
-                  visibleTasks.map((task) => (
-                    <div
-                      className="project-tasks-section__outcome"
-                      key={task.id}
-                    >
-                      <a
-                        className="project-tasks-section__open"
-                        href={`/tasks/${encodeURIComponent(task.id)}`}
-                        onClick={(event) => {
-                          if (!isPlainLeftClick(event)) return;
-                          event.preventDefault();
-                          navigate(`/tasks/${encodeURIComponent(task.id)}`);
-                        }}
-                      >
-                        <span className="project-tasks-section__title">
-                          {task.title}
-                        </span>
-                        <span className="project-page__task-row-meta">
-                          <TaskDerivedBadge
-                            presentation={
-                              board.status === 'ready'
-                                ? board.presentations.get(task.id)
-                                : undefined
-                            }
-                          />
-                          {task.agentId?.trim() && (
-                            <span>Agent: {task.agentId}</span>
-                          )}
-                          {task.priority !== 'normal' && (
-                            <span>{task.priority}</span>
-                          )}
-                        </span>
-                        <TaskPlanProgressForTask
-                          sessionId={
-                            board.derivations.get(task.id)?.evidence.sessionId
-                          }
-                          running={isRunning(board.derivations.get(task.id))}
-                        />
-                        <span className="project-tasks-section__next">
-                          Open Task
-                        </span>
-                      </a>
-                      {board.pullRequests.entries?.[task.id]
-                        ?.linkedPullRequests !== undefined && (
-                        <TaskPullRequestRollup
-                          entry={board.pullRequests.entries[task.id]}
-                          projectId={projectId}
-                        />
-                      )}
-                      <Button
-                        size="sm"
-                        aria-label={`Details for ${task.title}`}
-                        aria-expanded={
-                          showRecordDetails && selectedTaskId === task.id
-                        }
-                        onClick={() => {
-                          selectLocalTask(task.id);
-                          setShowRecordDetails(true);
-                        }}
-                      >
-                        Details
-                      </Button>
-                    </div>
-                  ))
-                )}
-                {presentation === 'list' && visibleTasks.length === 0 && (
-                  <p className="project-tasks-section__collection-empty">
-                    {
-                      {
-                        now: 'Nothing active right now.',
-                        backlog: 'The backlog is clear.',
-                        history: 'Completed and canceled Tasks appear here.',
-                      }[collection]
-                    }
-                  </p>
-                )}
-              </>
             )}
-            {(presentation === 'list' || !taskReadFailed) &&
-              providerItems.map((item) => (
-                <button
-                  className={`project-page__task-row ${
-                    item.id === selectedProviderItemId
-                      ? 'project-page__task-row--active'
-                      : ''
-                  }`}
-                  key={item.id}
-                  type="button"
-                  onClick={() => selectProviderItem(item.id)}
-                >
-                  <span className="project-page__task-row-title">
-                    {item.title}
-                  </span>
-                  <span className="project-page__task-row-meta">
-                    <span
-                      className="project-page__task-row-chip"
-                      data-testid="provider-chip"
-                    >
-                      {item.provider.label}
-                    </span>{' '}
-                    {item.status}
-                  </span>
-                </button>
-              ))}
-          </ListRefreshPull>
-        </div>
-
-        <div
-          className="project-page__task-detail"
-          hidden={
-            presentation === 'board'
-              ? !selectedProviderItem
-              : !showRecordDetails && !selectedProviderItem
-          }
-        >
+            <ProjectTaskBoard
+              partition={board.partition}
+              derivations={board.derivations}
+              presentations={board.presentations}
+              tasks={tasksById}
+              settled={board.pullRequests.settled}
+              delivery={board.delivery}
+              selectedLane={selectedLane}
+              list={presentation === 'list'}
+              projectBranch={gitStatus?.isRepo ? gitStatus.branch : undefined}
+              pendingTaskIds={pendingTaskIds}
+              startBlockedTaskIds={startBlockedTaskIds}
+              notice={
+                board.pullRequests.checking ? (
+                  <SkeletonBlock count={1} label="Checking pull requests" />
+                ) : undefined
+              }
+              onOpenTask={openTask}
+              onOpenPullRequest={(fact) => openPullRequest(fact, fact.url)}
+              onAction={(taskId, action) => void runTaskAction(taskId, action)}
+            />
+          </>
+        )}
+        {workItemsError ? (
+          <ErrorState
+            variant="compact"
+            title="Couldn't load linked work"
+            onRetry={() => void refetchWorkItems()}
+          />
+        ) : workItemsLoading && providerItems.length === 0 ? (
+          <SkeletonList count={2} label="Loading linked work" />
+        ) : null}
+        {!needsYou &&
+          providerItems.map((item) => (
+            <button
+              className={`project-page__task-row${item.id === selectedProviderItemId ? ' project-page__task-row--active' : ''}`}
+              key={item.id}
+              type="button"
+              onClick={() => selectProviderItem(item.id)}
+            >
+              <span className="project-page__task-row-title">{item.title}</span>
+              <span className="project-page__task-row-meta">
+                <span data-testid="provider-chip">
+                  <Tag className="project-page__task-row-chip">
+                    {item.provider.label}
+                  </Tag>
+                </span>{' '}
+                {item.status}
+              </span>
+            </button>
+          ))}
+        {selectedProviderItem && !needsYou && (
           <TaskDetailPane>
-            {selectedProviderItem ? (
-              <ProviderItemDetail
-                item={selectedProviderItem}
-                claimed={providerItemClaim?.state === 'claimed'}
-                claimActor={
-                  providerItemClaim?.state === 'claimed'
-                    ? (providerItemClaim.actor ?? undefined)
-                    : undefined
-                }
-                startPending={startFromWorkItemMutation.isPending}
-                startError={startFromWorkItemError}
-                onStart={() =>
-                  void startTaskFromProviderItem(selectedProviderItem)
-                }
-              />
-            ) : selectedTask ? (
-              <LocalTaskDetail
-                task={selectedTask}
-                slug={slug}
-                projectId={projectId}
-                claim={taskClaim}
-                claimActor={
-                  taskClaim?.state === 'claimed-by-other'
-                    ? (taskClaim.actor ?? undefined)
-                    : undefined
-                }
-                workflowMatch={workflowMatch}
-                links={links}
-                dispatchPending={dispatchTaskMutation.isPending}
-                onDispatch={dispatchSelectedTask}
-                onCloseDetails={
-                  presentation === 'list' && showRecordDetails
-                    ? () => setShowRecordDetails(false)
-                    : undefined
-                }
-              />
-            ) : (
-              /* empty-state action: task selection list is adjacent */
-              <Empty variant="compact" label="Nothing selected" />
-            )}
+            <ProviderItemDetail
+              item={selectedProviderItem}
+              claimed={providerItemClaim?.state === 'claimed'}
+              claimActor={providerItemClaim?.actor ?? undefined}
+              startPending={startFromWorkItemMutation.isPending}
+              startError={startFromWorkItemError}
+              onStart={() =>
+                void startTaskFromProviderItem(selectedProviderItem)
+              }
+            />
           </TaskDetailPane>
-        </div>
+        )}
       </div>
+      {terminal.modal}
     </PageSection>
-  );
-}
-
-function isRunning(derivation: TaskLaneDerivation | undefined) {
-  return (
-    derivation?.placement.kind === 'lane' &&
-    derivation.placement.lane === 'running'
-  );
-}
-
-/** A list row's one status: the same presentation the board card prints. */
-function TaskDerivedBadge({
-  presentation,
-}: {
-  presentation: TaskStatusPresentation | undefined;
-}) {
-  if (!presentation) return null;
-  return (
-    <StatusChip tone={TASK_TONE[presentation.tone].badge}>
-      {presentation.detail
-        ? `${presentation.word} · ${presentation.detail}`
-        : presentation.word}
-    </StatusChip>
   );
 }

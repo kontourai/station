@@ -43,6 +43,7 @@ import type { TaskWorkChatPresentation } from '@kontourai/station-contracts/task
 import {
   readTaskProposal,
   taskProposalBrief,
+  taskStatusLabel,
 } from '@kontourai/station-contracts/task-graph';
 import type {
   TaskPullRequestFactsProjection,
@@ -99,6 +100,8 @@ import {
   TaskReferenceAuthorizationError,
   type TaskReferenceCommitAuthorization,
   TaskReferenceRejectedError,
+  TaskStatusLockedError,
+  TaskStatusTransitionRefusedError,
   TaskWorkItemTakenError,
 } from '../../services/projects/task-graph-service.js';
 import { readTaskPullRequestFacts } from '../../services/projects/task-pull-request-facts.js';
@@ -2704,7 +2707,30 @@ export function createTaskRoutes(
       }
       return c.json({ success: true, data });
     } catch (error) {
-      return c.json({ success: false, error: errorMessage(error) }, 400);
+      if (error instanceof TaskStatusLockedError)
+        return c.json(
+          {
+            success: false,
+            code: 'task_status_locked',
+            persisted: false,
+            error: "Status can't change while this Task starts.",
+          },
+          409,
+        );
+      if (error instanceof TaskStatusTransitionRefusedError)
+        return c.json(
+          {
+            success: false,
+            code: 'task_status_transition_refused',
+            persisted: false,
+            error: `This Task can't move from ${taskStatusLabel(error.from)} to ${taskStatusLabel(error.to)}.`,
+          },
+          409,
+        );
+      return c.json(
+        { success: false, error: 'Task status is unavailable.' },
+        400,
+      );
     }
   });
 

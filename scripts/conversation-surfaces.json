@@ -84,6 +84,11 @@
       "reason": "Shared transcript approval answering."
     },
     {
+      "file": "src-ui/src/views/task-workspace/TaskPendingApproval.tsx",
+      "requires": ["approval"],
+      "reason": "The operator Task page answers requests on its current execution through the shared chat handler."
+    },
+    {
       "file": "src-ui/src/components/chat/MessageBubble.tsx",
       "requires": ["delivery"],
       "reason": "User bubble owns the shared delivery note."

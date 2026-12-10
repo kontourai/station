@@ -10,12 +10,12 @@ import {
   isFirstSendFailure,
   SESSION_STATUS_WORDS,
 } from '@kontourai/station-contracts/session-attention';
+import { taskStatusLabel } from '@kontourai/station-contracts/task-graph';
 import { taskAwaitsAnswer } from '@kontourai/station-contracts/task-memory';
 import type {
   OrchestrationSessionSummary,
   SessionControlMode,
   TaskListRecord,
-  TaskRecord,
 } from '@kontourai/station-sdk';
 import {
   chatBelongsToStation,
@@ -64,7 +64,7 @@ export interface HomeWorkItem {
   kind: 'task' | 'chat' | 'orchestration' | 'remote-session';
   kindLabel:
     | 'Durable Task'
-    | `Task · ${(typeof TASK_STATUS_LABELS)[TaskRecord['status']]}`
+    | `Task · ${ReturnType<typeof taskStatusLabel>}`
     | typeof TASK_AWAITS_ANSWER_LABEL
     | 'Direct chat'
     | 'Session'
@@ -909,18 +909,6 @@ function isPersistedTaskCorrelation(
   );
 }
 
-const TASK_STATUS_LABELS = {
-  todo: 'To do',
-  ready: 'To do',
-  triage: 'To do',
-  in_progress: 'In progress',
-  blocked: 'Blocked',
-  review: 'In review',
-  verification: 'In review',
-  done: SESSION_STATUS_WORDS.done,
-  canceled: 'Canceled',
-} as const satisfies Record<TaskRecord['status'], string>;
-
 /**
  * #4003: a live Task with an open Task-memory question. Its word is the
  * question's, whatever its status says, because the answer is what a person
@@ -935,7 +923,7 @@ function buildDurableTaskItem(task: TaskListRecord): HomeWorkItem {
     kind: 'task',
     kindLabel: taskAwaitsAnswer(task)
       ? TASK_AWAITS_ANSWER_LABEL
-      : `Task · ${TASK_STATUS_LABELS[task.status]}`,
+      : `Task · ${taskStatusLabel(task.status)}`,
     title: task.title,
     projectLabel: task.projectId || 'Project unavailable',
     projectSlug: task.projectId || undefined,

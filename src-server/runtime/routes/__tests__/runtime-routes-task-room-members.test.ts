@@ -431,6 +431,44 @@ test('member layout reads expose a synthesized Tasks view without a host path', 
   expect(denied.status).toBe(403);
 });
 
+test('member Task status writes refuse admitted, other and unknown ids with identical responses', async () => {
+  const f = await fixture();
+  const outside = await f.projects.createProject({
+    name: 'Outside Project',
+    slug: 'outside-project',
+  });
+  const other = await f.graph.createTask({
+    projectId: outside.id,
+    title: 'Private fixture Task',
+  });
+  const member = f.people[0]!;
+  expect(
+    (await f.request(member, `/api/projects/${f.project.slug}`)).status,
+  ).toBe(200);
+  expect(
+    (await f.request(member, `/api/projects/${outside.slug}`)).status,
+  ).toBe(404);
+  const responses = await Promise.all(
+    [f.task.id, other.id, '6a7db0b8-a155-462b-a91a-e9d8617e19ad'].map((id) =>
+      f.request(member, `/api/tasks/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'in_progress' }),
+      }),
+    ),
+  );
+  const headers = [...responses[0]!.headers];
+  for (const response of responses) {
+    expect.soft(response.status).toBe(403);
+    expect.soft([...response.headers]).toEqual(headers);
+    expect
+      .soft(await response.text())
+      .toBe('{"error":{"code":"account_bound_device_route_forbidden"}}');
+  }
+  expect(f.graph.readTask(f.task.id)?.status).toBe(f.task.status);
+  expect(f.graph.readTask(other.id)?.status).toBe(other.status);
+});
+
 test('an admitted member cannot read a stored coding layout working directory', async () => {
   const f = await fixture();
   const path = `/api/projects/${f.project.slug}/layouts`;

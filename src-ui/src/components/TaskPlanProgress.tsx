@@ -48,23 +48,7 @@ function usePlanProgress(
  * and `running` is its derived lane. Any other Task makes no read at all, so
  * a board of idle and finished Tasks costs no activity reads.
  */
-export function useTaskPlanProgress(
-  sessionId: string | undefined,
-  { running }: { running: boolean },
-): TaskPlanProgress | null {
-  return usePlanProgress(sessionId?.trim() ?? '', {
-    enabled: running,
-    live: running,
-  });
-}
-
-const HALT_TEXT = { stopped: 'Stopped', waiting: 'Waiting' } as const;
-
-/**
- * One fixed-height line: "Agent plan 3/5" and a thin bar. The fraction and
- * any halt word carry the meaning in text; the bar's tone only repeats it.
- */
-export function TaskPlanProgressLine({
+function TaskPlanProgressLine({
   progress,
   className,
   announce = 'img',
@@ -112,18 +96,6 @@ export function TaskPlanProgressLine({
       </span>
     </span>
   );
-}
-
-/** For a surface whose accessible name comes from its content (a link). */
-export function TaskPlanProgressForTask({
-  sessionId,
-  running,
-}: {
-  sessionId: string | undefined;
-  running: boolean;
-}) {
-  const progress = useTaskPlanProgress(sessionId, { running });
-  return progress ? <TaskPlanProgressLine progress={progress} /> : null;
 }
 
 /**

@@ -1,15 +1,14 @@
 import {
-  TASK_SHELF_LABELS,
-  TASK_SHELVES,
+  TASK_BOARD_SHELVES,
+  TASK_DONE_SHELF_LIMIT,
+  type TaskBoardLane,
   type TaskLaneDerivation,
-  type TaskLaneId,
-  type TaskLanePartition,
   type TaskNextAction,
-  type TaskShelfId,
+  type TaskPullRequestFact,
+  taskBoardGroupLabel,
 } from '@kontourai/station-contracts/task-lane';
 import type { TaskListRecord } from '@kontourai/station-sdk';
 import {
-  type CSSProperties,
   type FocusEvent,
   type ReactNode,
   useEffect,
@@ -18,34 +17,23 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { isPlainLeftClick } from '../utils/attentionOpen';
 import { parseEpochMs } from '../utils/parseEpochMs';
 import { relativeTime } from '../utils/relativeTime';
-import {
-  TASK_LANE_TONE,
-  TASK_TONE,
-  type TaskStatusPresentation,
-} from '../views/project-page/taskStatusPresentation';
+import type { WorkFacts } from '../views/home/work-facts';
+import { TaskAgentLine } from '../views/project-page/TaskAgentLine';
+import { TaskBoardControl } from '../views/project-page/TaskBoardControls';
+import { TaskPullRequestChip } from '../views/project-page/TaskPullRequestChip';
+import type { TaskStatusPresentation } from '../views/project-page/taskStatusPresentation';
+import type { TaskBoardModel } from '../views/project-page/useTaskBoardModel';
 import { Button } from './Button';
+import { Count } from './Count';
 import { DisclosureToggle } from './DisclosureToggle';
-import {
-  BranchGlyph,
-  PullRequestClosedGlyph,
-  PullRequestDraftGlyph,
-  PullRequestGlyph,
-  PullRequestMergedGlyph,
-} from './icons/Glyph';
+import { UnconfirmedDeliveryFlag } from './inbox-row/UnconfirmedDeliveryFlag';
 import { Empty } from './state';
-import { LiveStatusGlyph } from './status/LiveStatusGlyph';
-import { TaskPlanProgressLine, useTaskPlanProgress } from './TaskPlanProgress';
+import { Tag } from './Tag';
 import './ProjectTaskBoard.css';
-
-/** Moves into these lanes are announced: they ask something of the reader. */
-const ANNOUNCED_LANES: ReadonlySet<TaskLaneId> = new Set([
-  'needs_you',
-  'ready_to_merge',
-]);
-const ANNOUNCE_INTERVAL_MS = 5_000;
 
 /** A focused element's place on a card, so focus returns to the same one. */
 type CardFocus = {
@@ -58,60 +46,78 @@ const ROLE_SELECTOR = {
   action: '.task-card__action button',
 } as const;
 
-/** The colour of a tone, as a custom property the stylesheet reads. */
-const toneStyle = (tone: keyof typeof TASK_TONE) =>
-  ({ '--task-tone': TASK_TONE[tone].color }) as CSSProperties;
-
-export interface ProjectTaskBoardProps {
-  partition: TaskLanePartition;
-  derivations: ReadonlyMap<string, TaskLaneDerivation>;
-  /** Each Task's one status (`taskStatusPresentation`), shared with the list. */
-  presentations: ReadonlyMap<string, TaskStatusPresentation>;
+export interface ProjectTaskBoardProps
+  extends Pick<TaskBoardModel, 'partition' | 'derivations' | 'presentations'> {
   tasks: ReadonlyMap<string, TaskListRecord>;
-  /**
-   * The facts the lanes depend on have answered. Before then nothing is
-   * announced: facts arriving move cards, but no card arrived anywhere.
-   */
   settled: boolean;
-  /** The checkout branch of the Project, which a Task's branch chip omits. */
+  delivery?: TaskBoardModel['delivery'];
+  selectedLane?: TaskBoardLane;
+  list?: boolean;
   projectBranch?: string;
-  /** Tasks whose action is in flight; their button shows it. */
   pendingTaskIds?: ReadonlySet<string>;
-  /**
-   * Tasks the one dispatch decision refuses (a known claim by someone else, no
-   * agent): their Start is shown blocked rather than offered and then refused.
-   */
   startBlockedTaskIds?: ReadonlySet<string>;
-  /** Shown above the lanes, such as the pull request wait. */
   notice?: ReactNode;
   onOpenTask(taskId: string): void;
+  onOpenPullRequest?(fact: TaskPullRequestFact): void;
   onAction(taskId: string, action: TaskNextAction): void;
 }
 
-/**
- * The Project Tasks board (derived Task lanes): five live lanes, always all
- * shown, and the intent shelves under them. Every word, lane and action on
- * it comes from the contract's derivation; this component only lays it out,
- * keeps focus on a card that moves, and announces arrivals that ask for the
- * reader.
- */
 export function ProjectTaskBoard({
   partition,
   derivations,
   presentations,
   tasks,
   settled,
+  delivery,
+  selectedLane,
+  list = false,
   projectBranch,
   pendingTaskIds,
   startBlockedTaskIds,
   notice,
   onOpenTask,
+  onOpenPullRequest,
   onAction,
 }: ProjectTaskBoardProps) {
+  const phone = useIsMobile();
+  const swipe = phone && !list;
+  const laneStrip = useRef<HTMLDivElement>(null);
+  const laneElements = useRef(new Map<TaskBoardLane, HTMLElement>());
+  const [activeLane, setActiveLane] = useState<TaskBoardLane>(
+    selectedLane ?? 'todo',
+  );
+  const [showDone, setShowDone] = useState(false);
+  const announcement = useWaitingAnnouncement(derivations, tasks, settled);
+
+  useEffect(() => {
+    if (!selectedLane) return;
+    setActiveLane(selectedLane);
+    const target = laneElements.current.get(selectedLane);
+    target?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    if (!swipe) target?.focus({ preventScroll: true });
+  }, [selectedLane, swipe]);
+
+  useEffect(() => {
+    if (!swipe || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.find(
+          (entry) => entry.isIntersecting && entry.intersectionRatio >= 0.6,
+        );
+        if (!visible) return;
+        for (const [id, element] of laneElements.current) {
+          if (element === visible.target) setActiveLane(id);
+        }
+      },
+      { root: laneStrip.current, threshold: 0.6 },
+    );
+    for (const section of laneElements.current.values())
+      observer.observe(section);
+    return () => observer.disconnect();
+  }, [swipe]);
+
   const boardRef = useRef<HTMLDivElement>(null);
   const focused = useRef<CardFocus | null>(null);
-  const announcement = useLaneAnnouncement(partition, tasks, settled);
-
   // A card that changes lanes is a new element in another list, so the
   // browser drops its focus to the body. Put it back on the same control of
   // the same card, and only then: if the reader has moved focus anywhere
@@ -166,21 +172,20 @@ export function ProjectTaskBoard({
     const derivation = derivations.get(taskId);
     const task = tasks.get(taskId);
     if (!derivation || !task) return null;
+    const runId = derivation.evidence.sessionId;
     return (
       <li key={taskId}>
         <TaskCard
           task={task}
           derivation={derivation}
-          presentation={
-            presentations.get(taskId) ?? {
-              word: derivation.word,
-              tone: derivation.tone,
-            }
-          }
+          presentation={presentations.get(taskId)}
+          turns={runId ? delivery?.get(runId) : undefined}
           projectBranch={projectBranch}
-          pending={pendingTaskIds?.has(taskId) ?? false}
-          startBlocked={startBlockedTaskIds?.has(taskId) ?? false}
+          list={list}
+          pending={pendingTaskIds?.has(taskId)}
+          startBlocked={startBlockedTaskIds?.has(taskId)}
           onOpenTask={onOpenTask}
+          onOpenPullRequest={onOpenPullRequest}
           onAction={onAction}
         />
       </li>
@@ -189,59 +194,95 @@ export function ProjectTaskBoard({
 
   return (
     <div
-      className="project-task-board"
       ref={boardRef}
       onFocusCapture={rememberFocus}
       onBlurCapture={forgetFocus}
+      className="project-task-board"
+      data-layout={list ? 'list' : swipe ? 'swipe' : 'board'}
     >
       {notice}
-      <div className="project-task-board__lanes">
-        {partition.lanes.map((lane) => {
-          const headingId = `project-task-lane-${lane.id}`;
+      {swipe && (
+        <TaskBoardControl
+          label="Task lanes"
+          selected={activeLane}
+          options={partition.lanes.map(({ id, label, taskIds }) => ({
+            id,
+            label: (
+              <>
+                {label} <Count value={taskIds.length} quiet />
+              </>
+            ),
+          }))}
+          onChange={(id) => {
+            setActiveLane(id);
+            laneElements.current
+              .get(id)
+              ?.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+          }}
+        />
+      )}
+      <div className="project-task-board__lanes" ref={laneStrip}>
+        {partition.lanes.map(({ id, label, taskIds }) => {
+          const limited =
+            id === 'done' && taskIds.length > TASK_DONE_SHELF_LIMIT;
+          const shown =
+            limited && !showDone
+              ? taskIds.slice(0, TASK_DONE_SHELF_LIMIT)
+              : taskIds;
           return (
             <section
-              key={lane.id}
+              key={id}
+              ref={(node) => {
+                if (node) laneElements.current.set(id, node);
+                else laneElements.current.delete(id);
+              }}
               className="project-task-board__lane"
-              data-lane={lane.id}
-              data-empty={lane.taskIds.length === 0 ? 'true' : undefined}
-              aria-labelledby={headingId}
+              data-lane={id}
+              tabIndex={-1}
+              inert={swipe && activeLane !== id}
+              aria-label={label}
             >
-              <h3 className="project-task-board__lane-header" id={headingId}>
-                <span
-                  className="project-task-board__lane-dot"
-                  style={toneStyle(TASK_LANE_TONE[lane.id])}
-                  aria-hidden="true"
-                />
-                <span>{lane.label}</span>
-                <span className="project-task-board__count">
-                  {lane.taskIds.length}
-                </span>
+              <h3 className="project-task-board__lane-header">
+                {label} <Count value={taskIds.length} />
               </h3>
-              {lane.taskIds.length ? (
-                <ul className="project-task-board__cards">
-                  {lane.taskIds.map(card)}
-                </ul>
+              {shown.length ? (
+                <ul className="project-task-board__cards">{shown.map(card)}</ul>
               ) : (
-                <Empty
-                  label="Nothing here"
-                  className="project-task-board__nothing"
-                />
+                <Empty label="Nothing here" />
+              )}
+              {limited && (
+                <Button
+                  size="sm"
+                  aria-expanded={showDone}
+                  onClick={() => setShowDone(!showDone)}
+                >
+                  {showDone ? 'Show fewer' : `Show all ${taskIds.length}`}
+                </Button>
               )}
             </section>
           );
         })}
       </div>
       <div className="project-task-board__shelves">
-        {TASK_SHELVES.map((shelf) => (
-          <TaskShelf
-            key={shelf}
-            shelf={shelf}
-            taskIds={partition.shelves[shelf]}
-            total={partition.shelfTotals[shelf]}
-          >
-            {partition.shelves[shelf].map(card)}
-          </TaskShelf>
-        ))}
+        {TASK_BOARD_SHELVES.map((shelf) => {
+          const ids = partition.shelves[shelf];
+          return (
+            <TaskShelf
+              key={shelf}
+              label={taskBoardGroupLabel(shelf)}
+              count={ids.length}
+              waiting={
+                ids.filter((id) => derivations.get(id)?.waitingOnYou).length
+              }
+            >
+              {ids.length ? (
+                <ul className="project-task-board__cards">{ids.map(card)}</ul>
+              ) : (
+                <Empty label="Nothing here" />
+              )}
+            </TaskShelf>
+          );
+        })}
       </div>
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
@@ -251,56 +292,36 @@ export function ProjectTaskBoard({
 }
 
 function TaskShelf({
-  shelf,
-  taskIds,
-  total,
+  label,
+  count,
+  waiting,
   children,
 }: {
-  shelf: TaskShelfId;
-  taskIds: readonly string[];
-  total: number;
+  label: string;
+  count: number;
+  waiting: number;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const regionId = `project-task-shelf-${shelf}`;
-  if (!total) return null;
-  const count =
-    total > taskIds.length ? `${taskIds.length} of ${total}` : String(total);
+  const id = useId();
   return (
-    <section className="project-task-board__shelf" data-shelf={shelf}>
+    <section className="project-task-board__shelf">
       <DisclosureToggle
         expanded={open}
-        onToggle={() => setOpen((value) => !value)}
-        controls={regionId}
+        onToggle={() => setOpen(!open)}
+        controls={id}
       >
-        {TASK_SHELF_LABELS[shelf]}{' '}
-        <span className="project-task-board__count">{count}</span>
+        {label} · <Count value={count} quiet />
+        {waiting > 0 && (
+          <span role="status" aria-label={`${waiting} waiting on you`}>
+            <Count value={waiting} attention />
+          </span>
+        )}
       </DisclosureToggle>
-      <ul className="project-task-board__cards" id={regionId} hidden={!open}>
-        {open ? children : null}
-      </ul>
+      <div id={id} hidden={!open}>
+        {open && children}
+      </div>
     </section>
-  );
-}
-
-function StatusSlot({ derivation }: { derivation: TaskLaneDerivation }) {
-  const glyph = derivation.statusGlyph;
-  return (
-    <span className="task-card__status" data-glyph={glyph} aria-hidden="true">
-      {glyph === 'spinner' ? (
-        <LiveStatusGlyph kind="working" />
-      ) : glyph === 'pr-open' ? (
-        <PullRequestGlyph />
-      ) : glyph === 'pr-draft' ? (
-        <PullRequestDraftGlyph />
-      ) : glyph === 'pr-merged' ? (
-        <PullRequestMergedGlyph />
-      ) : glyph === 'pr-closed' ? (
-        <PullRequestClosedGlyph />
-      ) : (
-        <span className="task-card__dot" />
-      )}
-    </span>
   );
 }
 
@@ -308,202 +329,138 @@ function TaskCard({
   task,
   derivation,
   presentation,
+  turns,
   projectBranch,
+  list,
   pending,
   startBlocked,
   onOpenTask,
+  onOpenPullRequest,
   onAction,
 }: {
   task: TaskListRecord;
   derivation: TaskLaneDerivation;
-  presentation: TaskStatusPresentation;
+  presentation?: TaskStatusPresentation;
+  turns?: NonNullable<WorkFacts['unconfirmedDelivery']>;
   projectBranch?: string;
-  pending: boolean;
-  startBlocked: boolean;
-  onOpenTask(taskId: string): void;
-  onAction(taskId: string, action: TaskNextAction): void;
+  list: boolean;
+  pending?: boolean;
+  startBlocked?: boolean;
+  onOpenTask: ProjectTaskBoardProps['onOpenTask'];
+  onOpenPullRequest: ProjectTaskBoardProps['onOpenPullRequest'];
+  onAction: ProjectTaskBoardProps['onAction'];
 }) {
-  const running =
-    derivation.placement.kind === 'lane' &&
-    derivation.placement.lane === 'running';
-  const plan = useTaskPlanProgress(derivation.evidence.sessionId, {
-    running,
-  });
-  const reasonId = useId();
-  const now = Date.now();
-  const { word, detail, tone, reason } = presentation;
+  const id = useId();
   const href = `/tasks/${encodeURIComponent(task.id)}`;
-  const pullRequests = derivation.evidence.pullRequests;
-  const shownPullRequest = pullRequests[0];
-  const repositories = new Set(
-    pullRequests.map(
-      (fact) => `${fact.repository.owner}/${fact.repository.name}`,
-    ),
-  );
   const branch = task.taskWorktree?.branch;
-  const showBranch =
-    !pullRequests.length && branch !== undefined && branch !== projectBranch;
   const factTime = parseEpochMs(derivation.factTime);
-  const feedbackNote = derivation.feedbackNote;
-  const feedbackAt = parseEpochMs(feedbackNote?.at);
-  // State each fact once: the status line already names a lone PR.
-  const detailNamesPullRequest =
-    shownPullRequest !== undefined &&
-    pullRequests.length === 1 &&
-    detail === `#${shownPullRequest.ref}`;
   const action = derivation.nextAction;
+  const open = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!isPlainLeftClick(event)) return;
+    event.preventDefault();
+    onOpenTask(task.id);
+  };
 
   return (
     <article
       className="task-card"
       data-task-id={task.id}
       data-rung={derivation.rung}
-      data-tone={tone}
-      data-colors-word={TASK_TONE[tone].colorsWord ? 'true' : undefined}
-      style={toneStyle(tone)}
     >
-      <div className="task-card__header">
-        <StatusSlot derivation={{ ...derivation, tone }} />
+      {list ? (
+        <span className="task-card__title">{task.title}</span>
+      ) : (
         <a
           className="task-card__title"
           href={href}
-          aria-describedby={reason ? reasonId : undefined}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return;
-            event.preventDefault();
-            onOpenTask(task.id);
-          }}
+          onClick={open}
+          aria-describedby={turns?.length ? id : undefined}
         >
           {task.title}
         </a>
-      </div>
-      <p className="task-card__status-line">
-        <span className="task-card__word">{word}</span>
-        {detail ? <span className="task-card__detail"> · {detail}</span> : null}
-        {feedbackNote ? (
-          // What agent feedback is doing for this pull request; never a lane.
-          <span className="task-card__detail">
-            {' · '}
-            {feedbackNote.text}
-            {feedbackAt !== undefined
-              ? ` ${relativeTime(feedbackAt, now)}`
-              : null}
-          </span>
-        ) : null}
-        {derivation.certainty === 'partial' ? (
-          <span className="sr-only">, some facts could not be read</span>
-        ) : null}
-      </p>
-      {reason ? (
-        // Why: the PR's title, a failure's cause, why it could not be read.
-        // Real text, one muted line, above the card's stretched link.
-        <p className="task-card__reason" id={reasonId} title={reason}>
-          {reason}
-        </p>
-      ) : null}
-      {plan && running ? <TaskPlanProgressLine progress={plan} /> : null}
-      <div className="task-card__footer">
-        <p className="task-card__meta">
-          {shownPullRequest && !detailNamesPullRequest ? (
-            <span
-              className="task-card__evidence"
-              title={
-                shownPullRequest.status.state === 'current'
-                  ? shownPullRequest.status.title
-                  : shownPullRequest.status.reason
-              }
-            >
-              {repositories.size > 1
-                ? `${shownPullRequest.repository.owner}/${shownPullRequest.repository.name}`
-                : null}
-              #{shownPullRequest.ref}
-              {pullRequests.length > 1 ? ` +${pullRequests.length - 1}` : null}
-            </span>
-          ) : null}
-          {showBranch ? (
-            <span className="task-card__chip">
-              <BranchGlyph />
-              {branch}
-            </span>
-          ) : null}
-          {task.taskWorktreeUnknown ? (
-            <span className="task-card__chip">Worktree unknown</span>
-          ) : null}
-          {task.taskWorktree?.kept ? (
-            <span
-              className="task-card__chip"
-              title={
-                task.taskWorktree.kept.detail ?? task.taskWorktree.kept.reason
-              }
-            >
-              Worktree kept
-            </span>
-          ) : null}
-          {factTime !== undefined ? (
-            <span>{relativeTime(factTime, now)}</span>
-          ) : null}
-          {task.agentId?.trim() ? <span>{task.agentId}</span> : null}
-          {task.priority !== 'normal' ? (
-            <span className="task-card__priority" data-priority={task.priority}>
-              {task.priority}
-            </span>
-          ) : null}
-        </p>
-        <span className="task-card__action">
-          <Button
-            size="sm"
-            pending={pending}
-            disabled={startBlocked && action.kind === 'dispatch'}
-            aria-label={`${action.label.replace('…', '')} ${task.title}`}
-            onClick={() => onAction(task.id, action)}
-          >
-            {action.label}
-          </Button>
+      )}
+      <TaskAgentLine derivation={derivation} presentation={presentation} />
+      {derivation.feedbackNote && (
+        <span className="task-card__feedback">
+          {derivation.feedbackNote.text}
         </span>
-      </div>
+      )}
+      {onOpenPullRequest && (
+        <TaskPullRequestChip
+          facts={derivation.evidence.pullRequests}
+          onOpen={onOpenPullRequest}
+        />
+      )}
+      {turns?.length ? (
+        <UnconfirmedDeliveryFlag
+          turns={turns}
+          checkable
+          title={task.title}
+          id={id}
+        />
+      ) : null}
+      {list ? (
+        <a href={href} onClick={open} aria-label={`Open Task: ${task.title}`}>
+          Open Task
+        </a>
+      ) : (
+        <div className="task-card__footer">
+          <p className="task-card__meta">
+            {branch && branch !== projectBranch && <Tag>{branch}</Tag>}
+            {task.taskWorktreeUnknown && <Tag>Worktree unknown</Tag>}
+            {task.taskWorktree?.kept && <Tag>Worktree kept</Tag>}
+            {task.agentId && <span>{task.agentId}</span>}
+            {factTime !== undefined && (
+              <span>{relativeTime(factTime, Date.now())}</span>
+            )}
+          </p>
+          {action.kind !== 'open-task' || action.label !== 'Open Task' ? (
+            <span className="task-card__action">
+              <Button
+                size="sm"
+                pending={pending}
+                disabled={startBlocked && action.kind === 'dispatch'}
+                aria-label={`${action.label.replace('…', '')} ${task.title}`}
+                onClick={() => onAction(task.id, action)}
+              >
+                {action.label}
+              </Button>
+            </span>
+          ) : null}
+        </div>
+      )}
     </article>
   );
 }
 
-/**
- * One polite announcement when a Task moves INTO Needs you or Ready to
- * merge, at most once every five seconds. Other moves are silent: the board
- * is read, not narrated.
- */
-function useLaneAnnouncement(
-  partition: TaskLanePartition,
-  tasks: ReadonlyMap<string, TaskListRecord>,
+function useWaitingAnnouncement(
+  derivations: ProjectTaskBoardProps['derivations'],
+  tasks: ProjectTaskBoardProps['tasks'],
   settled: boolean,
 ) {
   const [message, setMessage] = useState('');
-  const previous = useRef<Map<string, TaskLaneId> | null>(null);
-  const lastAt = useRef(0);
+  const seen = useRef<Set<string> | undefined>(undefined);
   useEffect(() => {
-    // Until the facts answer, there is no baseline: the first settled
-    // partition is the board as it is, not a set of arrivals.
-    if (!settled) {
-      previous.current = null;
+    if (!settled) return;
+    const waiting = [...derivations.values()].filter(
+      (item) => item.waitingOnYou,
+    );
+    if (!seen.current) {
+      seen.current = new Set(waiting.map((item) => item.taskId));
       return;
     }
-    const current = new Map<string, TaskLaneId>();
-    for (const lane of partition.lanes)
-      for (const taskId of lane.taskIds) current.set(taskId, lane.id);
-    const before = previous.current;
-    previous.current = current;
-    if (!before) return;
-    const arrival = partition.lanes
-      .filter((lane) => ANNOUNCED_LANES.has(lane.id))
-      .flatMap((lane) =>
-        lane.taskIds
-          .filter((taskId) => before.get(taskId) !== lane.id)
-          .map((taskId) => ({ taskId, label: lane.label })),
-      )[0];
-    if (!arrival) return;
-    const at = Date.now();
-    if (at - lastAt.current < ANNOUNCE_INTERVAL_MS) return;
-    lastAt.current = at;
-    const title = tasks.get(arrival.taskId)?.title ?? 'A Task';
-    setMessage(`${title}: ${arrival.label}`);
-  }, [partition, tasks, settled]);
+    const announced = seen.current;
+    const arrivals = waiting.filter((item) => !announced.has(item.taskId));
+    for (const { taskId } of arrivals) announced.add(taskId);
+    if (arrivals.length)
+      setMessage(
+        arrivals
+          .map(
+            ({ taskId }) =>
+              `${tasks.get(taskId)?.title ?? 'A Task'} is waiting on you`,
+          )
+          .join('. '),
+      );
+  }, [derivations, tasks, settled]);
   return message;
 }

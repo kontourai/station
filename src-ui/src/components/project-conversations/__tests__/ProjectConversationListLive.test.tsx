@@ -141,8 +141,6 @@ test('every channel rides one connection; a working Agent and a mention of the r
         requestScope={{ apiBase: API, authorityKey: 'one' }}
         variant="sidebar"
         onOpenChannel={() => {}}
-        onOpenTask={() => {}}
-        onMoreTasks={() => {}}
         onNewChannel={() => {}}
       />
     </QueryClientProvider>,
@@ -204,8 +202,6 @@ test('a message that lands while the stream is connecting still marks its row', 
         requestScope={{ apiBase: API, authorityKey: 'one' }}
         variant="sidebar"
         onOpenChannel={() => {}}
-        onOpenTask={() => {}}
-        onMoreTasks={() => {}}
         onNewChannel={() => {}}
       />
     </QueryClientProvider>,
@@ -266,8 +262,6 @@ test('a member lists only shared Tasks whose room the member can read', async ()
         }}
         variant="page"
         onOpenChannel={() => {}}
-        onOpenTask={() => {}}
-        onMoreTasks={() => {}}
       />
     </QueryClientProvider>,
   );

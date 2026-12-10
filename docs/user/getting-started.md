@@ -707,7 +707,7 @@ to the channel. With the **Coordinator in #general** preview on, the Agent you
 ask in `#general` answers, proposes Tasks you start from a card, or passes your
 message to a running Task, and posts each Task's result back
 ([Coordinator in #general](settings.md#coordinator-in-general)). Direct Agent conversations stay in the chat
-dock. **Tasks** shows a board of what each Task needs now, or a list of current work, backlog and history; **Files**
+dock. **Tasks** groups work by status in Board and List; **Files**
 holds the Project's context. To change where new Agent work starts, open the
 workspace controls under Project settings. A local folder is execution
 configuration rather than the Project's identity.
@@ -715,11 +715,24 @@ configuration rather than the Project's identity.
 With the **Pull request agent feedback** preview on, Chats shows a chip
 for known linked pull requests. Select it to open a pull request beside Chat.
 Use the pull request status picker to find chats with failing checks, awaiting
-review, ready to land or merged pull requests. Task headers and the Project's
-Tasks section summarize their linked and kept pull requests. The
+review, ready to land or merged pull requests. The Task page and Tasks view show the state of kept pull requests on their own chips. The
 [Linked pull requests preview](settings.md#developer-tools) shows that chip as a
 state icon and number, and lets the Chats search and Search find a chat by its
 pull request's number, URL or title.
+
+In **Tasks**, use **Board** or **List** to see To do, In progress, In review
+and Done. Open a shelf for Blocked, Backlog or Canceled. On a phone, swipe or
+choose a lane. **Needs you** filters either view to Tasks waiting on you.
+The view refreshes when Task-bound sessions change and when you return to the
+window.
+
+Open a Task to see its current status and the Agent’s activity. The status menu
+offers the moves available from that status. Marking a Task done or canceling it
+asks for confirmation. **Overview** puts a pending execution approval first and
+shows the plan’s goal, checklist, recent Activity and Linked chats. **Chat**
+opens the Task discussion. Use **Edit plan** to change the shared Plan and
+**Details** to see workspace and run information. On the operator page, select
+**Share** to see how to share the Task or what setup is needed.
 
 Expand the Project in the sidebar to see its views and channels. A Task's
 room opens from that Task. Use **Chats** for conversations grouped by Project.
@@ -1064,10 +1077,8 @@ shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
 
-On a phone, pull down from the top of Chats, Home’s **Recent work**, or the
-Project **Tasks** list. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. The list's header says only that it is refreshing, then that it is updated. In
-the dock that status is an icon with a tooltip, and on a phone Home’s and
-Project tasks’ headers show the icon too. The header never says a failure. When
+On a phone, pull down from the top of Chats or Home’s **Recent work**. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. The list's header says only that it is refreshing, then that it is updated. In
+the dock that status is an icon with a tooltip, and Home’s header shows it on a phone. The header never says a failure. When
 a refresh fails, the rows stay under a note with their age and **Refresh** (**From 4:52 PM · Refresh**);
 while the device is offline the note reads **Offline · from 4:52 PM**.
 
@@ -1623,7 +1634,7 @@ shows the setup reason without creating a Task. If a start has an uncertain
 outcome, inspect that Task rather than creating another to retry it.
 
 When a Session reports a plan (ACP engines do), its row in the inbox and on
-Home, and the Tasks board card and Project task row of a Task it runs, show
+Home shows
 **Agent plan 3/5** and a thin bar. It is the agent's newest plan in that
 Session's latest turn, refreshed every few seconds while the Session is
 running or needs you, or while the Task is in progress or blocked.

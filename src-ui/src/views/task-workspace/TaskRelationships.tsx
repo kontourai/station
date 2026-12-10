@@ -7,7 +7,10 @@ import {
   MAX_TASK_TITLE_LENGTH,
   taskStatusLabel,
 } from '@kontourai/station-contracts/task-graph';
-import { fetchConversationInventory } from '@kontourai/station-sdk';
+import {
+  fetchConversationInventory,
+  type OrchestrationSessionSummary,
+} from '@kontourai/station-sdk';
 import { fetchTaskWorkChat } from '@kontourai/station-sdk/client/task-relationships';
 import {
   type TaskRelationshipScope,
@@ -21,11 +24,15 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Button } from '../../components/Button';
+import { PageSection } from '../../components/PageSection';
+import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { openChatsStore } from '../../contexts/open-chats-store';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import type { AgentSummary } from '../../types';
+import { sessionWorkStatus } from '../sessions/sessions-lane-model';
 import {
   chatIntent,
   childIntent,
@@ -35,9 +42,15 @@ import {
 export function TaskRelationships({
   task,
   kind,
+  existingOnly = false,
+  sessions,
+  agents,
 }: {
   task: TaskRecord;
   kind: 'children' | 'work-chats';
+  existingOnly?: boolean;
+  sessions?: ReadonlyMap<string, OrchestrationSessionSummary>;
+  agents?: AgentSummary[];
 }) {
   const scope = useHostRequestAuthorityScope();
   const recoveryKey = JSON.stringify([
@@ -70,9 +83,22 @@ export function TaskRelationships({
   }, [recoveryKey]);
   if (!scope) return <p>Task relationships unavailable.</p>;
   return kind === 'children' ? (
-    <Subtasks key={key} task={task} scope={scope} scopeKey={recoveryKey} />
+    <Subtasks
+      key={key}
+      task={task}
+      scope={scope}
+      scopeKey={recoveryKey}
+      existingOnly={existingOnly}
+    />
   ) : (
-    <WorkChats key={key} task={task} scope={scope} scopeKey={recoveryKey} />
+    <WorkChats
+      key={key}
+      task={task}
+      scope={scope}
+      scopeKey={recoveryKey}
+      sessions={sessions}
+      agents={agents}
+    />
   );
 }
 const identity = (task: TaskRecord) => ({
@@ -84,10 +110,12 @@ function Subtasks({
   task,
   scope,
   scopeKey,
+  existingOnly,
 }: {
   task: TaskRecord;
   scope: TaskRelationshipScope;
   scopeKey: string;
+  existingOnly: boolean;
 }) {
   const { navigate } = useNavigation();
   const children = useTaskChildrenQuery(identity(task), scope);
@@ -125,6 +153,7 @@ function Subtasks({
       },
     });
   }
+  if (existingOnly && children.data?.children.length === 0) return null;
   return (
     <section className="task-relationships" aria-label="Subtasks">
       <h2>Subtasks</h2>
@@ -215,10 +244,14 @@ function WorkChats({
   task,
   scope,
   scopeKey,
+  sessions,
+  agents = [],
 }: {
   task: TaskRecord;
   scope: TaskRelationshipScope;
   scopeKey: string;
+  sessions?: ReadonlyMap<string, OrchestrationSessionSummary>;
+  agents?: AgentSummary[];
 }) {
   const client = useQueryClient();
   const chats = useTaskWorkChatsQuery(identity(task), scope);
@@ -337,9 +370,17 @@ function WorkChats({
     )
       setNotice('Chat could not be opened.');
   }
+  const currentSessions = new Map(
+    [...(sessions?.values() ?? [])]
+      .filter(
+        (session) =>
+          !session.currentSessionId ||
+          session.currentSessionId === session.threadId,
+      )
+      .map((session) => [session.conversationId ?? session.threadId, session]),
+  );
   return (
-    <section className="task-relationships" aria-label="Work chats">
-      <h2>Work chats</h2>
+    <PageSection className="task-relationships" title="Linked chats" region>
       {chats.isLoading && <SkeletonList count={2} label="Loading work chats" />}
       {chats.error && (
         <p role="alert">
@@ -349,34 +390,40 @@ function WorkChats({
       )}
       <ul>
         {chatsReadable &&
-          chats.data.chats.map((chat) => (
-            <li key={chat.conversationId}>
-              <Button onClick={() => void open(chat.conversationId)}>
-                {(inventoryReadable &&
-                  inventory.data.items.find(
-                    (item) => item.id === chat.conversationId,
-                  )?.title) ||
-                  'Open chat'}
-              </Button>
-              <Button
-                disabled={!readsReady || !!request || preparing}
-                onClick={() =>
-                  send({
-                    operationId: randomCorrelationId(),
-                    task: identity(task),
-                    conversationId: chat.conversationId,
-                    expectedRevision: chat.revision,
-                    linked: false,
-                  })
-                }
-              >
-                Unlink
-              </Button>
-            </li>
-          ))}
+          chats.data.chats.map((chat) => {
+            const session = currentSessions.get(chat.conversationId);
+            const status =
+              session && sessionWorkStatus(session, agents, Date.now());
+            return (
+              <li key={chat.conversationId}>
+                <Button onClick={() => void open(chat.conversationId)}>
+                  {(inventoryReadable &&
+                    inventory.data.items.find(
+                      (item) => item.id === chat.conversationId,
+                    )?.title) ||
+                    'Open chat'}
+                </Button>
+                {status && <StatusChip>{status.word}</StatusChip>}
+                <Button
+                  disabled={!readsReady || !!request || preparing}
+                  onClick={() =>
+                    send({
+                      operationId: randomCorrelationId(),
+                      task: identity(task),
+                      conversationId: chat.conversationId,
+                      expectedRevision: chat.revision,
+                      linked: false,
+                    })
+                  }
+                >
+                  Unlink
+                </Button>
+              </li>
+            );
+          })}
       </ul>
       {chatsReadable && chats.data.chats.length === 0 && (
-        <Empty label="Nothing linked yet" />
+        <Empty label="No chats yet." />
       )}
       <label>
         Link a chat{' '}
@@ -440,6 +487,6 @@ function WorkChats({
         </p>
       )}
       {notice && <p role="alert">{notice}</p>}
-    </section>
+    </PageSection>
   );
 }

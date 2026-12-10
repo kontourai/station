@@ -1,39 +1,6 @@
-/* The Tasks detail pane's own layout. Its card (`.project-page__task-detail`)
-   already pads the pane, so the header, the reason, the chips and the folded
-   sections share that one left edge. */
 .task-detail__body {
   display: flex;
   flex-direction: column;
   gap: var(--k-space-3);
   min-width: 0;
-}
-
-.task-detail__reason {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-space-2);
-  color: var(--st-text-muted);
-  font-size: var(--st-body);
-}
-
-.task-detail__fold {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
-}
-
-.task-detail__fold-toggle {
-  font-size: var(--st-body);
-  font-weight: 500;
-}
-
-.task-detail__fold-body[hidden] {
-  display: none;
-}
-
-/* The close control keeps its 30px desktop size and takes the touch floor on a
-   phone, as the Home card's close does. */
-.task-detail__close {
-  --icon-button-size: max(30px, var(--touch-target-min, 0px));
 }

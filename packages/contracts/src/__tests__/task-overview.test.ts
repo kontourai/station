@@ -99,6 +99,24 @@ function place(
   });
 }
 
+test('a failed run drives the board waiting flag and Overview group alike', () => {
+  const record = task();
+  const derivation = deriveTaskLane({
+    task: record,
+    session: session({ lifecycleState: 'failed' }),
+    pullRequests: [],
+  });
+  expect(derivation.waitingOnYou).toBe(true);
+  expect(
+    deriveTaskOverviewPlacement({
+      task: record,
+      derivation,
+      autoResolveDays: 0,
+      now: Date.parse(record.updatedAt),
+    }).group,
+  ).toBe('waiting_on_you');
+});
+
 describe('deriveTaskOverviewPlacement', () => {
   test.each([
     [

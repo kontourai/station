@@ -1,35 +1,33 @@
 /** @vitest-environment jsdom */
+
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { PageFrame } from '../components/page-frame';
 
 const mocks = vi.hoisted(() => ({
   rename: vi.fn(),
   status: vi.fn(),
-  get: vi.fn(),
-  answers: [] as unknown[],
-  outputs: [] as unknown[],
+  plan: vi.fn(),
+  commit: vi.fn(),
+  refresh: vi.fn(),
   brief:
     '# Goal\nShip a calm chat room.\n\n## Done when\n- [x] Chat comes first\n- [ ] Answers return here',
 }));
-vi.mock('@kontourai/station-sdk', () => ({
-  getJson: mocks.get,
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<object>()),
   mutateJson: mocks.rename,
-  useTaskTurnReferencesQuery: () => ({ data: mocks.answers }),
   useUpdateTaskStatusMutation: () => ({
     mutateAsync: mocks.status,
     isPending: false,
   }),
 }));
 vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
+  refetchAuthoritativeProjectTaskRoomDocument: mocks.refresh,
+  usePlanProjectTaskRoomEditMutation: () => ({ mutateAsync: mocks.plan }),
+  useSubmitProjectTaskRoomBatchMutation: () => ({ mutateAsync: mocks.commit }),
   useProjectTaskRoomDocumentQuery: () => ({
     data: {
       kind: 'snapshot',
@@ -37,9 +35,6 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
       revision: 'r1',
     },
   }),
-}));
-vi.mock('@kontourai/station-sdk/task-outputs', () => ({
-  useTaskOutputsQuery: () => ({ data: mocks.outputs }),
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
@@ -59,16 +54,10 @@ vi.mock('../views/project-page/ProjectTaskSharingControl', () => ({
 vi.mock('../components/chat/LazyMarkdown', () => ({
   LazyMarkdown: ({ children }: { children: string }) => <div>{children}</div>,
 }));
-vi.mock('../views/task-workspace/TaskOutputsSection', () => ({
-  TaskOutputRow: ({ output }: { output: { title: string } }) => (
-    <li>{output.title}</li>
-  ),
-}));
 
 import {
   TaskRoomHeader,
   TaskRoomRail,
-  TaskRoomResults,
 } from '../views/task-workspace/TaskRoomPage';
 
 const task: TaskRecord = {
@@ -102,19 +91,15 @@ function mount(children: React.ReactNode) {
 beforeEach(() => {
   mocks.brief =
     '# Goal\nShip a calm chat room.\n\n## Done when\n- [x] Chat comes first\n- [ ] Answers return here';
-  mocks.answers = [];
-  mocks.outputs = [];
   mocks.rename
     .mockReset()
     .mockResolvedValue(
       new Response(JSON.stringify({ success: true, data: task })),
     );
   mocks.status.mockReset().mockResolvedValue(task);
-  mocks.get
-    .mockReset()
-    .mockResolvedValue(
-      new Response(JSON.stringify({ success: true, data: [] })),
-    );
+  mocks.plan.mockReset();
+  mocks.commit.mockReset();
+  mocks.refresh.mockReset();
 });
 test('header edits the title and offers only permitted status transitions, sharing and details', async () => {
   const details = vi.fn();
@@ -131,17 +116,24 @@ test('header edits the title and offers only permitted status transitions, shari
     task.title,
   );
   fireEvent.click(
-    screen.getByRole('button', { name: 'In progress · Task status' }),
+    screen.getByRole('button', { name: 'Status: In progress. Change status' }),
   );
   expect(
-    screen.getAllByRole('menuitemradio').map((item) => item.textContent),
-  ).toEqual(['In progress', 'Blocked', 'In review', 'Done', 'Canceled']);
-  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Done' }));
+    screen.getAllByRole('menuitem').map((item) => item.textContent),
+  ).toEqual(['In review', 'Done', 'Blocked', 'Canceled']);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Done' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+  expect(mocks.status).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Status: In progress. Change status' }),
+  );
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Done' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
   await waitFor(() =>
     expect(mocks.status).toHaveBeenCalledWith({
       taskId: task.id,
       status: 'done',
-      apiBase: 'http://station',
+      requestScope: expect.objectContaining({ apiBase: 'http://station' }),
     }),
   );
   fireEvent.click(
@@ -189,153 +181,94 @@ test('header edits the title and offers only permitted status transitions, shari
   fireEvent.click(screen.getByRole('menuitem', { name: 'Task details' }));
   expect(details).toHaveBeenCalledOnce();
 });
-test('rail derives the goal and completion checklist from the saved shared document', () => {
+test('Goal and Done when come from the plan and checking an item writes the exact plan', async () => {
   const brief = vi.fn();
+  mocks.refresh.mockResolvedValue({
+    kind: 'snapshot',
+    revision: 'r1',
+    text: mocks.brief,
+  });
+  mocks.plan.mockResolvedValue({
+    kind: 'planned',
+    intentId: 'checklist-fixture',
+    digest: 'edit-digest',
+  });
+  mocks.commit.mockResolvedValue({ kind: 'committed' });
   mount(<TaskRoomRail task={task} onBrief={brief} />);
   expect(screen.getByText('Ship a calm chat room.')).toBeTruthy();
-  expect(screen.getByText('Chat comes first')).toBeTruthy();
-  expect(screen.getByLabelText('Checked')).toBeTruthy();
-  expect(screen.getByText('Answers return here')).toBeTruthy();
+  expect(
+    (
+      screen.getByRole('checkbox', {
+        name: 'Chat comes first',
+      }) as HTMLInputElement
+    ).checked,
+  ).toBe(true);
+  const unchecked = screen.getByRole('checkbox', {
+    name: 'Answers return here',
+  });
+  expect((unchecked as HTMLInputElement).checked).toBe(false);
+  fireEvent.click(unchecked);
+  await waitFor(() =>
+    expect(mocks.commit).toHaveBeenCalledWith({
+      intentId: 'checklist-fixture',
+      intentDigest: 'edit-digest',
+    }),
+  );
+  expect(mocks.plan).toHaveBeenCalledWith(
+    expect.objectContaining({
+      desiredText: mocks.brief.replace(
+        '[ ] Answers return here',
+        '[x] Answers return here',
+      ),
+    }),
+  );
+  expect(screen.queryByRole('heading', { name: 'Blockers' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }));
   expect(brief).toHaveBeenCalledOnce();
 });
-test('results presents kept answers, file outputs and pull requests in a single list', async () => {
-  mocks.answers = [
-    {
-      id: 'answer',
-      state: 'available',
-      sessionId: 'session',
-      turnId: 'turn',
-      answer: { content: 'Kept investigation' },
-    },
-  ];
-  mocks.outputs = [{ id: 'output', title: 'Design.md' }];
-  mocks.get.mockResolvedValue(
-    new Response(
-      JSON.stringify({
-        success: true,
-        data: [
-          {
-            provider: 'github',
-            host: 'github.com',
-            nativeId: '41',
-            repository: { owner: 'team', name: 'app' },
-            ref: '41',
-            provenance: { sessionId: 'session' },
-          },
-        ],
-      }),
-    ),
+
+test('Done is a static chip and a reservation locks the menu', () => {
+  const header = (overrides: Partial<TaskRecord>) => (
+    <TaskRoomHeader
+      task={{ ...task, ...overrides }}
+      projectId="project-1"
+      projectSlug="project"
+      onDetails={vi.fn()}
+    />
   );
-  mount(<TaskRoomResults task={task} />);
-  const list = screen.getByRole('list', { name: 'Kept results' });
-  await waitFor(() =>
-    expect(within(list).getAllByRole('listitem')).toHaveLength(3),
-  );
-  expect(within(list).getByText('Kept investigation')).toBeTruthy();
-  expect(within(list).getByText('Design.md')).toBeTruthy();
-  expect(within(list).getByText('team/app #41')).toBeTruthy();
+  const done = mount(header({ status: 'done' }));
+  expect(screen.getByText('Done')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Status:/ })).toBeNull();
+  done.unmount();
+  mount(header({ statusLocked: true }));
+  expect(
+    (screen.getByRole('button', { name: 'Starting…' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
 });
 
-test.each([
-  [
-    '## Goal\nSeeded goal.\n\n## Done when\n- Plain criterion\n+ Another criterion\n3. Numbered criterion\n\n## Suggested first step\nDo not show this step.',
-    'Seeded goal.',
-  ],
-  [
-    'Prose goal.\n\n## Done when\n- Plain criterion\n+ Another criterion\n3. Numbered criterion\n\n## Notes\nDo not show these notes.',
-    'Prose goal.',
-  ],
-])(
-  'rail projects only the saved goal and neutral completion bullets (%s)',
-  (source, goal) => {
-    mocks.brief = source;
-    mount(
-      <TaskRoomRail
-        task={{ ...task, description: 'Stale description' }}
-        onBrief={vi.fn()}
-      />,
-    );
-    const goalSection = screen
-      .getByRole('heading', { name: 'Goal' })
-      .closest('section')!;
-    expect(within(goalSection).getByText(goal)).toBeTruthy();
-    expect(goalSection.textContent).not.toContain('Done when');
-    expect(goalSection.textContent).not.toContain('Suggested first step');
-    expect(screen.queryByText('Stale description')).toBeNull();
-    const completion = screen
-      .getByRole('heading', { name: 'Done when' })
-      .closest('section')!;
-    expect(within(completion).getAllByRole('listitem')).toHaveLength(3);
-    expect(within(completion).getByText('Plain criterion')).toBeTruthy();
-    expect(within(completion).getByText('Another criterion')).toBeTruthy();
-    expect(within(completion).getByText('Numbered criterion')).toBeTruthy();
-    expect(within(completion).queryByRole('img')).toBeNull();
-  },
-);
-
-test('rail parses the description only when the document is empty, with mixed checked and unchecked markers', () => {
-  mocks.brief = '';
+test('a non-persisted transition refusal reports Not saved and keeps the status', async () => {
+  mocks.status.mockRejectedValue(
+    new StationHttpError(409, 'opaque transport detail', {
+      code: 'task_status_transition_refused',
+      persisted: false,
+    }),
+  );
   mount(
-    <TaskRoomRail
-      task={{
-        ...task,
-        description:
-          '## Goal\nDescription goal.\n## Done when\n1. [X] Complete\n+ [ ] Pending\n* Neutral\n## Suggested first step\nExcluded step',
-      }}
-      onBrief={vi.fn()}
+    <TaskRoomHeader
+      task={task}
+      projectId="project-1"
+      projectSlug="project"
+      onDetails={vi.fn()}
     />,
   );
-  expect(screen.getByText('Description goal.')).toBeTruthy();
-  expect(screen.getByLabelText('Checked')).toBeTruthy();
-  expect(screen.getByLabelText('Unchecked')).toBeTruthy();
-  expect(screen.getByText('Neutral')).toBeTruthy();
-  expect(screen.queryByText('Excluded step')).toBeNull();
-});
-
-test('a heading-only document does not substitute the description or later sections for a goal', () => {
-  mocks.brief = '## Notes\nNot the goal\n## Done when\n- [x] Complete';
-  mount(
-    <TaskRoomRail
-      task={{ ...task, description: 'Stale description' }}
-      onBrief={vi.fn()}
-    />,
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Status: In progress. Change status' }),
   );
-  const goal = screen
-    .getByRole('heading', { name: 'Goal' })
-    .closest('section')!;
-  expect(goal.textContent).toContain('Add the goal');
-  expect(goal.textContent).not.toContain('Stale description');
-  expect(goal.textContent).not.toContain('Not the goal');
-});
-
-test('Results retries a failed read in place and preserves the kept content', async () => {
-  mocks.get
-    .mockReset()
-    .mockRejectedValueOnce(new Error('Results offline'))
-    .mockResolvedValue(
-      new Response(JSON.stringify({ success: true, data: [] })),
-    );
-  mocks.answers = [
-    {
-      id: 'answer',
-      state: 'available',
-      sessionId: 'session',
-      turnId: 'turn',
-      answer: { content: 'Kept investigation' },
-    },
-  ];
-  mount(<TaskRoomResults task={task} />);
-  await screen.findByText(/Couldn't load some results/);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Blocked' }));
+  expect(await screen.findByText('Not saved')).toBeTruthy();
   expect(
-    screen.getByRole('button', { name: 'Kept investigation' }),
+    screen.getByRole('button', { name: 'Status: In progress. Change status' }),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Retry results' }));
-  await waitFor(() =>
-    expect(screen.queryByText(/Couldn't load some results/)).toBeNull(),
-  );
-  expect(mocks.get).toHaveBeenCalledTimes(2);
-  expect(
-    screen.getByRole('button', { name: 'Kept investigation' }),
-  ).toBeTruthy();
+  expect(screen.queryByText('opaque transport detail')).toBeNull();
 });

@@ -126,6 +126,16 @@ export interface WorkFacts {
   cutOff?: true;
 }
 
+export function taskSessionDeliveryTurns(
+  chatSessionId: string,
+  chat: ChatUIState,
+) {
+  return unconfirmedOutboundTurns(chat).map((turn) => ({
+    chatSessionId,
+    ...turn,
+  }));
+}
+
 export type WorkFactsById = ReadonlyMap<string, WorkFacts>;
 
 /**
@@ -265,7 +275,7 @@ export function buildWorkFacts({
   // "Queued to send", like its Needs attention label (`buildActiveChatTaskItems`).
   const queuedRows = new Set<string>();
   for (const [chatSessionId, chat] of Object.entries(chats)) {
-    const turns = unconfirmedOutboundTurns(chat);
+    const turns = taskSessionDeliveryTurns(chatSessionId, chat);
     const queued = chatQueuedToSend(chat);
     if (turns.length === 0 && !queued) continue;
     const rowIds = new Set([
@@ -279,7 +289,7 @@ export function buildWorkFacts({
       if (queued) queuedRows.add(rowId);
       if (turns.length === 0) continue;
       const held = unconfirmedByRow.get(rowId) ?? [];
-      held.push(...turns.map((turn) => ({ chatSessionId, ...turn })));
+      held.push(...turns);
       unconfirmedByRow.set(rowId, held);
     }
   }

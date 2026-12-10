@@ -2,24 +2,28 @@ import type {
   ProjectSharedTaskPublication,
   ProjectSharedTaskPublicationExpectation,
 } from '@kontourai/station-contracts/project-shared-task';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
-  StationHttpError,
-  StationRequestAuthorityError,
-} from '@kontourai/station-sdk/client';
+  projectAccessRefusal,
+  useProjectAccess,
+  useProjectSharingEnablement,
+} from '@kontourai/station-sdk/project-access';
 import {
   getProjectSharedTaskPublication,
   shareProjectTask,
   unshareProjectTask,
 } from '@kontourai/station-sdk/project-shared-tasks';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { ErrorState } from '../../components/state';
+import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
-import { userFacingErrorMessage } from '../../utils/errorText';
 import { AccessSection } from '../project-settings/AccessSection';
+import { stationSectionPath } from '../station/station-sections';
+import { shareAvailability } from './taskShareAvailability';
 
 export function ProjectTaskSharingControl({
   slug,
@@ -69,7 +73,10 @@ function ProjectTaskSharingControlInner({
   useDecisionSurface('task-sharing');
   const client = useQueryClient();
   const [invitingShare, setInvitingShare] = useState<string>();
-  const [notice, setNotice] = useState<string>();
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const reasonId = useId();
+  const access = useProjectAccess(slug, authority).query;
+  const enablement = useProjectSharingEnablement(slug, authority);
   const key = [
     'project-shared-task-publication',
     authority?.apiBase ?? 'unavailable',
@@ -92,124 +99,134 @@ function ProjectTaskSharingControlInner({
       });
     },
   });
-  const mutation = useMutation({
-    mutationFn: async (input: {
-      authority: NonNullable<typeof authority>;
-      slug: string;
-      queryKey: typeof key;
-      expected: ProjectSharedTaskPublicationExpectation;
-      shareId?: string;
-    }) =>
-      input.shareId
-        ? unshareProjectTask(
-            input.authority.apiBase,
-            input.slug,
-            input.shareId,
-            input.expected,
-            { requestScope: input.authority },
-          )
-        : shareProjectTask(
-            input.authority.apiBase,
-            input.slug,
-            input.expected,
-            {
-              requestScope: input.authority,
-            },
-          ),
-    onSettled: async (_data, _error, input) => {
-      await client.invalidateQueries({ queryKey: input.queryKey });
-    },
-  });
   const publication = currentPublication(
     query.data,
     projectId ?? '',
     slug,
     task,
   );
-  const readDenied =
-    query.error instanceof StationRequestAuthorityError ||
-    (query.error instanceof StationHttpError &&
-      [401, 403, 404].includes(query.error.status));
-  if (authority && projectId && query.isError && !readDenied) {
-    const failure = (
-      <ErrorState
-        variant="compact"
-        title="Unable to check Task sharing"
-        description={userFacingErrorMessage(query.error)}
-        action={
-          <Button
-            pending={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            Retry
-          </Button>
-        }
-      />
-    );
-    return compact ? (
-      <details className="task-room-share">
-        <summary>Sharing unavailable</summary>
-        {failure}
-      </details>
-    ) : (
-      failure
-    );
-  }
-  if (
-    !authority ||
-    !projectId ||
-    query.isPending ||
-    query.isError ||
-    !publication
-  )
-    return compact ? (
-      <span
-        title={
-          query.isPending
-            ? 'Checking sharing…'
-            : 'Task sharing is unavailable here'
-        }
+  const shared = publication?.kind === 'shared';
+  const change = useConfirmedWrite<ProjectSharedTaskPublication>({
+    async write(input) {
+      if (!authority?.isCurrent())
+        throw new Error('The Station connection changed.');
+      const expected = expectation(input);
+      const options = { requestScope: authority };
+      try {
+        return await (input.kind === 'shared'
+          ? unshareProjectTask(
+              authority.apiBase,
+              slug,
+              input.publication.shareId,
+              expected,
+              options,
+            )
+          : shareProjectTask(authority.apiBase, slug, expected, options));
+      } finally {
+        void client.invalidateQueries({ queryKey: key });
+      }
+    },
+    async readBack(input) {
+      if (!authority?.isCurrent() || !projectId) return 'unknown';
+      const read = await getProjectSharedTaskPublication(
+        authority.apiBase,
+        slug,
+        task.id,
+        { requestScope: authority },
+      );
+      const current = currentPublication(read, projectId, slug, task);
+      return !current
+        ? 'unknown'
+        : current.kind !== input.kind
+          ? 'applied'
+          : 'absent';
+    },
+    refusal(error) {
+      return error instanceof StationHttpError && error.persisted === false
+        ? { said: 'Station refused the sharing change.', retryable: false }
+        : undefined;
+    },
+  });
+  const availability = shareAvailability({
+    pending: Boolean(
+      authority &&
+        projectId &&
+        (query.isPending || access.isPending || enablement.isPending),
+    ),
+    enablement: enablement.data,
+    enablementStatus:
+      enablement.error instanceof StationHttpError
+        ? enablement.error.status
+        : undefined,
+    access: projectAccessRefusal(access.error),
+    publication:
+      publication && !query.isError
+        ? 'loaded'
+        : query.error instanceof StationHttpError && query.error.status === 404
+          ? 'missing'
+          : 'unavailable',
+  });
+  if (!authority || !projectId || availability.kind === 'hidden') return null;
+  if (availability.kind === 'disabled' || !publication) {
+    if (availability.kind !== 'disabled') return null;
+    const { reason, fix } = availability;
+    return (
+      <div
+        className="task-room-share"
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget))
+            setReasonOpen(false);
+        }}
       >
         <Button
-          disabled
-          aria-label="Share"
-          aria-description={
-            query.isPending
-              ? 'Checking sharing'
-              : 'Task sharing is unavailable here'
-          }
+          aria-disabled="true"
+          aria-describedby={reasonId}
+          aria-expanded={reasonOpen}
+          onFocus={() => setReasonOpen(true)}
+          onClick={() => setReasonOpen(true)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setReasonOpen(false);
+          }}
         >
-          Share
+          {compact ? 'Share' : 'Share Task'}
         </Button>
-      </span>
-    ) : null;
-  const expected = expectation(publication);
-  const shared = publication.kind === 'shared';
-  const capturedAuthority = authority;
-  const capturedPublication = publication;
-
-  async function change() {
-    setNotice(undefined);
-    try {
-      await mutation.mutateAsync({
-        authority: { ...capturedAuthority },
-        slug,
-        queryKey: key,
-        expected: structuredClone(expected),
-        ...(capturedPublication.kind === 'shared'
-          ? { shareId: capturedPublication.publication.shareId }
-          : {}),
-      });
-      setNotice(
-        shared ? 'Task sharing revoked.' : 'Task shared with Project viewers.',
-      );
-    } catch (cause) {
-      setNotice(
-        `Sharing state changed or could not be updated. ${userFacingErrorMessage(cause)}`,
-      );
-    }
+        <div
+          className="task-room-share__popover"
+          aria-label="Why sharing is unavailable"
+          hidden={!reasonOpen}
+        >
+          <p id={reasonId}>{reason}</p>
+          {fix === 'station-people' && (
+            <a href={stationSectionPath('people')}>Station › People</a>
+          )}
+          {fix === 'project-people' && (
+            <a
+              href={`/projects/${encodeURIComponent(slug)}/settings?section=people`}
+            >
+              Project settings › People
+            </a>
+          )}
+          {fix === 'retry' && (
+            <Button
+              size="sm"
+              onClick={() => {
+                void query.refetch();
+                void access.refetch();
+                void enablement.refetch();
+              }}
+            >
+              Retry
+            </Button>
+          )}
+          {typeof fix === 'object' && (
+            <a href={fix.signInUrl} target="_blank" rel="noopener noreferrer">
+              Sign in
+            </a>
+          )}
+        </div>
+      </div>
+    );
   }
-
   const content = (
     <div className="project-page__task-sharing" aria-live="polite">
       <strong>
@@ -223,7 +240,10 @@ function ProjectTaskSharingControlInner({
         secrets, and other private text first. Structured tool events and
         attachment metadata are not included.
       </p>
-      <Button pending={mutation.isPending} onClick={() => void change()}>
+      <Button
+        pending={change.pending}
+        onClick={() => void change.run(publication)}
+      >
         {shared ? 'Revoke sharing' : 'Share Task'}
       </Button>
       {publication.kind === 'shared' && (
@@ -250,12 +270,16 @@ function ProjectTaskSharingControlInner({
           )}
         </>
       )}
-      {notice ? <p>{notice}</p> : null}
+      <WriteOutcome
+        state={change.state}
+        onCheck={() => void change.check()}
+        onRetry={() => void change.retry()}
+      />
     </div>
   );
   return compact ? (
     <details className="task-room-share">
-      <summary>{shared ? 'Shared with Project' : 'Share · Private'}</summary>
+      <summary>Share</summary>
       {content}
     </details>
   ) : (

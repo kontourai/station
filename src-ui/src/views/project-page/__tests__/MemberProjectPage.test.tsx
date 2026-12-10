@@ -414,6 +414,24 @@ test('reads publication, human history and document through the captured member 
     });
     expect(args[3]).toHaveProperty('signal');
   }
+  expect(
+    screen.queryByRole('button', { name: /^Share(?: Task)?$/ }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole('region', { name: 'Approvals waiting on you' }),
+  ).toBeNull();
+  expect(
+    apiReads.filter(
+      (path) =>
+        path.startsWith('/api/orchestration') ||
+        path.endsWith('/room/agent-requests') ||
+        /\/access(?:\/enablement)?$/.test(path),
+    ),
+  ).toEqual([]);
+  // The existing member reader still needs its one publication read.
+  expect(
+    sharedDetails.calls.filter((call) => call.kind === 'publication'),
+  ).toHaveLength(1);
   expect(sdk.operatorHook).not.toHaveBeenCalled();
 });
 

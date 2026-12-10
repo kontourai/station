@@ -1,8 +1,8 @@
 import {
   deriveTaskLane,
   partitionTaskLanes,
+  type TaskBoardLane,
   type TaskLaneDerivation,
-  type TaskLaneId,
   type TaskLaneInput,
   type TaskLanePartition,
   type TaskPullRequestFactsProjection,
@@ -10,11 +10,16 @@ import {
 import {
   type OrchestrationSessionSummary,
   type TaskListRecord,
+  taskQueries,
   useOrchestrationSessionsQuery,
+  useQueryClient,
   useTaskPullRequestFactsQuery,
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { chatBelongsToStation } from '../../connections/station-state';
+import { useOpenChatStatus } from '../../contexts/open-chat-status';
 import type { AgentSummary } from '../../types';
+import { taskSessionDeliveryTurns, type WorkFacts } from '../home/work-facts';
 import {
   type TaskStatusPresentation,
   taskStatusPresentation,
@@ -30,6 +35,8 @@ export interface TaskBoardModel {
   /** Each Task's one status, as both the board and the list print it. */
   presentations: ReadonlyMap<string, TaskStatusPresentation>;
   partition: TaskLanePartition;
+  waitingCount: number;
+  delivery: ReadonlyMap<string, NonNullable<WorkFacts['unconfirmedDelivery']>>;
   sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>;
   sessions: {
     failed: boolean;
@@ -69,16 +76,23 @@ export function useTaskBoardModel({
   tasksSettled,
   agents,
   readPullRequests,
+  needsYou = false,
+  live = false,
+  taskId,
 }: {
   projectSlug: string;
   tasks: readonly TaskListRecord[];
   tasksSettled: boolean;
   agents: AgentSummary[];
   readPullRequests: boolean;
+  needsYou?: boolean;
+  live?: boolean;
+  taskId?: string;
 }): TaskBoardModel {
   const sessionsQuery = useOrchestrationSessionsQuery();
   const factsQuery = useTaskPullRequestFactsQuery(projectSlug, {
     enabled: tasksSettled && readPullRequests,
+    taskId,
   });
   // The short wait for first facts starts when the board is first shown,
   // not when the section mounts: opening the list and then the board still
@@ -139,23 +153,76 @@ export function useTaskBoardModel({
     return byId;
   }, [tasks, sessionsById, sessionsKnown, sessionsFailed, facts, factsFailed]);
 
-  // Stable order: the previous partition's order, per lane, is the input to
-  // the next, so live data moves a card only when it changes lanes.
-  const previousOrder = useRef<ReadonlyMap<TaskLaneId, readonly string[]>>(
+  const queryClient = useQueryClient();
+  const boundSessions = useMemo(() => {
+    const selected = new Map<string, OrchestrationSessionSummary>();
+    for (const task of tasks) {
+      const id = task.sessionId;
+      if (!id) continue;
+      const session = currentExecution(sessionsById, id);
+      if (session !== 'unreadable') selected.set(id, session);
+    }
+    return selected;
+  }, [tasks, sessionsById]);
+  const lastSessions = useRef<
+    { projectSlug: string; sessions: typeof boundSessions } | undefined
+  >(undefined);
+  useEffect(() => {
+    if (!live || !sessionsKnown) return;
+    const previous = lastSessions.current;
+    lastSessions.current = { projectSlug, sessions: boundSessions };
+    if (
+      previous?.projectSlug === projectSlug &&
+      [...boundSessions].some(
+        ([id, session]) => previous.sessions.get(id) !== session,
+      )
+    ) {
+      void queryClient.invalidateQueries({
+        queryKey: taskQueries.list(projectSlug).queryKey,
+      });
+    }
+  }, [boundSessions, live, projectSlug, queryClient, sessionsKnown]);
+
+  const chats = useOpenChatStatus();
+  const delivery = useMemo(() => {
+    const bySession = new Map<
+      string,
+      NonNullable<WorkFacts['unconfirmedDelivery']>
+    >();
+    if (!live) return bySession;
+    const executionIds = new Set(
+      [...boundSessions.values()].map((session) => session.threadId),
+    );
+    for (const [chatId, chat] of Object.entries(chats)) {
+      if (!chatBelongsToStation(chat)) continue;
+      const id = chat.currentSessionId ?? chat.conversationId ?? chatId;
+      if (!executionIds.has(id)) continue;
+      const turns = taskSessionDeliveryTurns(chatId, chat);
+      if (turns.length)
+        bySession.set(id, [...(bySession.get(id) ?? []), ...turns]);
+    }
+    return bySession;
+  }, [chats, live, boundSessions]);
+
+  const all = useMemo(() => [...derivations.values()], [derivations]);
+  const waiting = useMemo(() => all.filter((item) => item.waitingOnYou), [all]);
+  const previousOrder = useRef<ReadonlyMap<TaskBoardLane, readonly string[]>>(
     new Map(),
   );
-  const partition = useMemo(
-    () => partitionTaskLanes([...derivations.values()], previousOrder.current),
-    [derivations],
+  const allGroups = useMemo(
+    () => partitionTaskLanes(all, previousOrder.current),
+    [all],
   );
   useEffect(() => {
-    // Until the facts answer, every partition seeds afresh: their arrival
-    // moves cards into PR lanes, and none of them is "new" there.
-    if (!factsSettled) return;
     previousOrder.current = new Map(
-      partition.lanes.map((lane) => [lane.id, lane.taskIds]),
+      allGroups.lanes.map((lane) => [lane.id, lane.taskIds]),
     );
-  }, [partition, factsSettled]);
+  }, [allGroups]);
+  const partition = useMemo(
+    () =>
+      needsYou ? partitionTaskLanes(waiting, previousOrder.current) : allGroups,
+    [allGroups, needsYou, waiting],
+  );
 
   const now = Date.now();
   // `now` only feeds a duration the presentation does not print.
@@ -186,6 +253,8 @@ export function useTaskBoardModel({
     derivations,
     presentations,
     partition,
+    waitingCount: waiting.length,
+    delivery,
     sessionsById,
     sessions: {
       failed: sessionsQuery.isError,

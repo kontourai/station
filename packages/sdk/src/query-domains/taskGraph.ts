@@ -221,10 +221,14 @@ export function useTaskPullRequestFactsQuery(
 export async function fetchTask(
   taskId: string,
   apiBase?: string,
+  requestScope?: ApiRequestScope,
 ): Promise<TaskRecord> {
-  const resolvedApiBase = await resolveApiBase(apiBase);
+  const resolvedApiBase = await resolveApiBase(
+    requestScope?.apiBase ?? apiBase,
+  );
   const response = await authenticatedFetch(
     `${resolvedApiBase}/api/tasks/${encodeURIComponent(taskId)}`,
+    { requestScope },
   );
   return readApiResult<TaskRecord>(response);
 }
@@ -277,12 +281,16 @@ export async function updateTaskStatus(input: {
   taskId: string;
   status: TaskStatus;
   apiBase?: string;
+  requestScope?: ApiRequestScope;
 }): Promise<TaskRecord> {
-  const resolvedApiBase = await resolveApiBase(input.apiBase);
+  const resolvedApiBase = await resolveApiBase(
+    input.requestScope?.apiBase ?? input.apiBase,
+  );
   const response = await authenticatedFetch(
     `${resolvedApiBase}/api/tasks/${encodeURIComponent(input.taskId)}/status`,
     {
       method: 'PATCH',
+      requestScope: input.requestScope,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: input.status }),
     },
@@ -460,6 +468,7 @@ export function useTasksQuery(
           .staleTime,
       gcTime: config?.gcTime,
       refetchInterval: config?.refetchInterval,
+      refetchOnWindowFocus: config?.refetchOnWindowFocus,
       enabled: config?.requestScope
         ? scoped && (config.enabled ?? true)
         : config?.enabled,

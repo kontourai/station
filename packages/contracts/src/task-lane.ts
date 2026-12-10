@@ -13,32 +13,15 @@ import {
   SESSION_STATUS_WORDS,
   sessionAttentionKind,
 } from './session-attention.js';
-import type { TaskPriority, TaskRecord } from './task-graph.js';
+import {
+  type TaskPriority,
+  type TaskRecord,
+  type TaskStatus,
+  taskStatusLabel,
+} from './task-graph.js';
 import { type TaskMemoryAttention, taskAwaitsAnswer } from './task-memory.js';
 
-/**
- * WHERE A TASK STANDS (derived Task lanes). A Task's lane is never stored:
- * it is computed at read time from durable facts, so it cannot go stale the
- * way a stored "in progress" does. The stored `TaskRecord.status` stays what a
- * person or agent intended (backlog, done, canceled, "marked blocked"); the
- * facts that move a Task between lanes are its run and the pull requests kept
- * on it, as their provider reports them. The run is `TaskRecord.sessionId`'s
- * summary, or the later execution its conversation has moved on to
- * (`currentSessionId`); the caller resolves which.
- *
- * Two rules hold the derivation honest:
- *
- * - A fact that was not observed never yields a lane that claims it. A pull
- *   request whose readiness is absent or unknown is never "Ready to merge";
- *   one whose state could not be read keeps every pull request rung that
- *   needs it ("Ready to merge", "PR merged") out of reach.
- * - A run that cannot be read is "Run status unavailable", never "Stopped",
- *   and it keeps a Task out of "Ready to merge" and "PR merged": the run may
- *   still be changing the pull request.
- *
- * Session words are the status ladder's own (`SESSION_STATUS_WORDS`); this
- * module defines no synonym for them.
- */
+/** Task activity comes from the run and provider facts. Board placement comes from stored status. */
 export const TASK_LANES = [
   'needs_you',
   'running',
@@ -65,7 +48,45 @@ export const TASK_SHELF_LABELS: Record<TaskShelfId, string> = {
   canceled: 'Canceled',
 };
 
-/** The Done shelf lists this many of the most recently updated Tasks. */
+export const TASK_BOARD_LANES = [
+  'todo',
+  'in_progress',
+  'in_review',
+  'done',
+] as const;
+export const TASK_BOARD_SHELVES = ['blocked', 'backlog', 'canceled'] as const;
+export type TaskBoardLane = (typeof TASK_BOARD_LANES)[number];
+export type TaskBoardShelf = (typeof TASK_BOARD_SHELVES)[number];
+
+type TaskBoardPlacement =
+  | { kind: 'lane'; lane: TaskBoardLane }
+  | { kind: 'shelf'; shelf: TaskBoardShelf };
+
+const BOARD_PLACEMENTS: Record<TaskStatus, TaskBoardPlacement> = {
+  todo: { kind: 'lane', lane: 'todo' },
+  ready: { kind: 'lane', lane: 'todo' },
+  in_progress: { kind: 'lane', lane: 'in_progress' },
+  review: { kind: 'lane', lane: 'in_review' },
+  verification: { kind: 'lane', lane: 'in_review' },
+  done: { kind: 'lane', lane: 'done' },
+  blocked: { kind: 'shelf', shelf: 'blocked' },
+  triage: { kind: 'shelf', shelf: 'backlog' },
+  canceled: { kind: 'shelf', shelf: 'canceled' },
+};
+
+export function taskBoardPlacement(status: TaskStatus): TaskBoardPlacement {
+  return BOARD_PLACEMENTS[status];
+}
+
+export function taskBoardGroupLabel(
+  group: TaskBoardLane | TaskBoardShelf,
+): string {
+  return taskStatusLabel(
+    group === 'in_review' ? 'review' : group === 'backlog' ? 'triage' : group,
+  );
+}
+
+/** The Done lane lists this many of the most recently updated Tasks. */
 export const TASK_DONE_SHELF_LIMIT = 20;
 
 /**
@@ -219,7 +240,9 @@ export type TaskStatusGlyph =
 
 export interface TaskLaneDerivation {
   taskId: string;
-  placement:
+  board: TaskBoardPlacement;
+  waitingOnYou: boolean;
+  activity:
     | { kind: 'lane'; lane: TaskLaneId }
     | { kind: 'shelf'; shelf: TaskShelfId };
   rung: TaskLaneRung;
@@ -467,7 +490,47 @@ const SESSION_NEEDS_LABEL = {
  * One Task's lane, rung, words and next action. First match wins, in the
  * numbered order below. Pure, and reads no clock: nothing here ages.
  */
+export const WAITING_ON_YOU_RUNGS: ReadonlySet<TaskLaneRung> =
+  new Set<TaskLaneRung>([
+    'approval',
+    'answer',
+    'interrupted',
+    'blocked',
+    'waiting',
+    'taskQuestion',
+    'failed',
+    'markedBlocked',
+  ]);
+
+export function describeTaskPullRequest(fact: TaskPullRequestFact): {
+  word: string;
+  tone: TaskLaneTone;
+} {
+  if (isCurrent(fact)) {
+    if (isOpen(fact)) {
+      const rung = openPullRequestRung(fact);
+      return { word: OPEN_RUNG_WORDS[rung], tone: OPEN_RUNG_TONES[rung] };
+    }
+    if (fact.status.pullRequestState === MERGED)
+      return { word: 'Merged', tone: 'neutral' };
+    if (fact.status.pullRequestState === CLOSED)
+      return { word: 'Closed', tone: 'neutral' };
+  }
+  return { word: 'Status unavailable', tone: 'caution' };
+}
+
 export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
+  const activity = deriveTaskActivity(input);
+  return {
+    ...activity,
+    board: taskBoardPlacement(input.task.status),
+    waitingOnYou: WAITING_ON_YOU_RUNGS.has(activity.rung),
+  };
+}
+
+function deriveTaskActivity(
+  input: TaskLaneInput,
+): Omit<TaskLaneDerivation, 'board' | 'waitingOnYou'> {
   const { task } = input;
   const facts = Array.isArray(input.pullRequests)
     ? evidenceOrder(input.pullRequests as readonly TaskPullRequestFact[])
@@ -503,7 +566,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
   if (task.status === 'canceled')
     return {
       ...base,
-      placement: shelf('canceled'),
+      activity: shelf('canceled'),
       rung: 'canceled',
       tone: 'neutral',
       word: 'Canceled',
@@ -515,7 +578,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
   if (task.status === 'done')
     return {
       ...base,
-      placement: shelf('done'),
+      activity: shelf('done'),
       rung: 'done',
       tone: 'neutral',
       word: SESSION_STATUS_WORDS.done,
@@ -538,7 +601,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
     const kind = sessionAttentionKind(ownRun);
     return {
       ...base,
-      placement: lane('needs_you'),
+      activity: lane('needs_you'),
       rung: kind,
       tone: 'attention',
       word: SESSION_STATUS_WORDS[kind],
@@ -556,7 +619,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
   if (taskAwaitsAnswer(task))
     return {
       ...base,
-      placement: lane('needs_you'),
+      activity: lane('needs_you'),
       rung: 'taskQuestion',
       tone: 'attention',
       word: SESSION_STATUS_WORDS.answer,
@@ -570,7 +633,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
   if (ownRun && label === 'Failed')
     return {
       ...base,
-      placement: lane('needs_you'),
+      activity: lane('needs_you'),
       rung: 'failed',
       tone: 'broken',
       word: SESSION_STATUS_WORDS.failed,
@@ -585,7 +648,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
     const feedbackNote = runningFeedbackNote(facts);
     return {
       ...base,
-      placement: lane('running'),
+      activity: lane('running'),
       rung: 'running',
       tone: 'active',
       word: SESSION_STATUS_WORDS.running,
@@ -602,7 +665,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
   if (task.status === 'blocked' && task.pullRequestWatchHold)
     return {
       ...base,
-      placement: lane('needs_you'),
+      activity: lane('needs_you'),
       rung: 'fixAttemptsUsed',
       tone: 'attention',
       word: 'Fix attempts used',
@@ -618,7 +681,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
   if (task.status === 'blocked')
     return {
       ...base,
-      placement: lane('needs_you'),
+      activity: lane('needs_you'),
       rung: 'markedBlocked',
       tone: 'attention',
       word: 'Marked blocked',
@@ -639,7 +702,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
   // on: with the run unread, a clean or merged PR is not a next step yet.
   const runUnknownInReview = (fact: TaskPullRequestFact) => ({
     ...base,
-    placement: lane('in_review'),
+    activity: lane('in_review'),
     rung: 'runUnknown' as const,
     tone: 'caution' as const,
     word: 'Run status unavailable',
@@ -667,7 +730,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
     if (runMissing) return runUnknownInReview(first);
     return {
       ...base,
-      placement: lane('needs_you'),
+      activity: lane('needs_you'),
       rung: 'merged',
       tone: 'neutral',
       word: 'PR merged',
@@ -696,7 +759,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
       const feedbackNote = ready ? undefined : inReviewFeedbackNote(worst.fact);
       return {
         ...base,
-        placement: lane(ready ? 'ready_to_merge' : 'in_review'),
+        activity: lane(ready ? 'ready_to_merge' : 'in_review'),
         rung: worst.rung,
         tone: OPEN_RUNG_TONES[worst.rung],
         word: OPEN_RUNG_WORDS[worst.rung],
@@ -723,7 +786,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
     const unread = unreadPullRequests[0] as TaskPullRequestFact;
     return {
       ...base,
-      placement: lane('in_review'),
+      activity: lane('in_review'),
       rung: 'prUnknown',
       tone: 'caution',
       word: 'PR status unavailable',
@@ -749,7 +812,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
   if (task.status === 'review' || task.status === 'verification')
     return {
       ...base,
-      placement: lane('needs_you'),
+      activity: lane('needs_you'),
       rung: 'markedReview',
       tone: 'attention',
       word: 'Marked for review',
@@ -763,7 +826,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
   if (runMissing)
     return {
       ...base,
-      placement: lane('idle'),
+      activity: lane('idle'),
       rung: 'runUnknown',
       tone: 'caution',
       word: 'Run status unavailable',
@@ -779,7 +842,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
   )
     return {
       ...base,
-      placement: lane('idle'),
+      activity: lane('idle'),
       rung: 'elsewhere',
       tone: 'neutral',
       word: SESSION_STATUS_WORDS.elsewhere,
@@ -793,7 +856,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
     if (label === 'Draft')
       return {
         ...base,
-        placement: lane('idle'),
+        activity: lane('idle'),
         rung: 'runDraft',
         tone: 'neutral',
         word: SESSION_STATUS_WORDS.draft,
@@ -805,7 +868,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
     const stopped = label === 'Stopped';
     return {
       ...base,
-      placement: lane('idle'),
+      activity: lane('idle'),
       rung: stopped ? 'stopped' : 'finished',
       tone: 'neutral',
       word: stopped ? SESSION_STATUS_WORDS.stopped : 'Agent finished',
@@ -825,7 +888,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
   )
     return {
       ...base,
-      placement: shelf('backlog'),
+      activity: shelf('backlog'),
       rung: 'backlog',
       tone: 'neutral',
       word: 'To do',
@@ -838,7 +901,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
   // 22. Everything else is waiting to start.
   return {
     ...base,
-    placement: lane('idle'),
+    activity: lane('idle'),
     rung: 'notStarted',
     tone: 'neutral',
     word: 'Not started',
@@ -869,59 +932,51 @@ const byRecency = (a: TaskLaneDerivation, b: TaskLaneDerivation) =>
   a.taskId.localeCompare(b.taskId);
 
 export interface TaskLanePartition {
-  lanes: { id: TaskLaneId; label: string; taskIds: string[] }[];
-  shelves: Record<TaskShelfId, string[]>;
-  /** Every Task on each shelf, including those the Done limit leaves out. */
-  shelfTotals: Record<TaskShelfId, number>;
+  lanes: { id: TaskBoardLane; label: string; taskIds: string[] }[];
+  shelves: Record<TaskBoardShelf, string[]>;
 }
 
 /**
- * Cards in lanes, in a stable order: a card keeps its place while it stays
- * in its lane, a card entering a lane goes to its top, and a lane with no
- * previous order seeds by priority (urgent first), then most recently
- * updated, then id. Live data therefore never reorders a lane by itself;
- * only a move between lanes does. Every lane is returned, empty or not.
+ * A card keeps its place until it changes lanes. Arrivals go to the top in
+ * priority and recency order. Done always shows the newest Tasks first.
  */
 export function partitionTaskLanes(
   derivations: readonly TaskLaneDerivation[],
-  previousOrder: ReadonlyMap<TaskLaneId, readonly string[]> = new Map(),
+  previousOrder: ReadonlyMap<TaskBoardLane, readonly string[]> = new Map(),
 ): TaskLanePartition {
-  const lanes = TASK_LANES.map((id) => {
+  const lanes = TASK_BOARD_LANES.map((id) => {
     const members = derivations.filter(
-      (item) => item.placement.kind === 'lane' && item.placement.lane === id,
+      (item) => item.board.kind === 'lane' && item.board.lane === id,
     );
+    const label = taskBoardGroupLabel(id);
+    if (id === 'done')
+      return {
+        id,
+        label,
+        taskIds: members.sort(byRecency).map((item) => item.taskId),
+      };
     const memberIds = new Set(members.map((item) => item.taskId));
-    const previous = previousOrder.get(id) ?? [];
-    const kept = previous.filter((taskId) => memberIds.has(taskId));
+    const kept = (previousOrder.get(id) ?? []).filter((taskId) =>
+      memberIds.has(taskId),
+    );
     const keptIds = new Set(kept);
     const arrivals = members
       .filter((item) => !keptIds.has(item.taskId))
       .sort(seedOrder)
       .map((item) => item.taskId);
-    return {
-      id,
-      label: TASK_LANE_LABELS[id],
-      taskIds: [...arrivals, ...kept],
-    };
+    return { id, label, taskIds: [...arrivals, ...kept] };
   });
-  const onShelf = (id: TaskShelfId) =>
-    derivations.filter(
-      (item) => item.placement.kind === 'shelf' && item.placement.shelf === id,
-    );
-  const backlog = onShelf('backlog').sort(seedOrder);
-  const done = onShelf('done').sort(byRecency);
-  const canceled = onShelf('canceled').sort(byRecency);
+  const shelf = (id: TaskBoardShelf) =>
+    derivations
+      .filter((item) => item.board.kind === 'shelf' && item.board.shelf === id)
+      .sort(id === 'canceled' ? byRecency : seedOrder)
+      .map((item) => item.taskId);
   return {
     lanes,
     shelves: {
-      backlog: backlog.map((item) => item.taskId),
-      done: done.slice(0, TASK_DONE_SHELF_LIMIT).map((item) => item.taskId),
-      canceled: canceled.map((item) => item.taskId),
-    },
-    shelfTotals: {
-      backlog: backlog.length,
-      done: done.length,
-      canceled: canceled.length,
+      blocked: shelf('blocked'),
+      backlog: shelf('backlog'),
+      canceled: shelf('canceled'),
     },
   };
 }

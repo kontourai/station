@@ -1,68 +1,48 @@
-.project-tasks-section--list.page-section {
-  overflow: clip;
+.project-tasks-section .page-section__heading:empty {
+  display: none;
 }
 
-.project-tasks-section--list .project-page__task-list {
-  display: flex;
-  flex-direction: column;
-  overflow: clip;
-}
-
-.project-tasks-section .project-tasks-section__list-layout {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.project-tasks-section__outcome {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-3);
-  padding-inline: var(--k-space-3);
-  border-bottom: 1px solid var(--k-line);
-}
-
-.project-tasks-section__open {
-  display: grid;
+.project-tasks-section .page-section__actions {
   flex: 1;
   min-width: 0;
-  gap: var(--k-space-2);
-  padding-block: var(--k-space-4);
-  color: var(--k-text);
-  text-decoration: none;
-  overflow-wrap: anywhere;
 }
 
-.project-tasks-section__title {
-  font-size: var(--k-text-md);
-  font-weight: 600;
-}
-
-.project-tasks-section__open .project-page__task-row-meta {
+.project-tasks-section__controls {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: var(--k-space-2);
-  color: var(--k-text-muted);
+  min-width: 0;
 }
 
-.project-tasks-section__next {
-  color: var(--k-action);
-  font-size: var(--k-text-sm);
-}
-
-.project-tasks-section__open:focus-visible {
-  outline: 2px solid var(--k-focus);
-  outline-offset: 2px;
-}
-
-.project-tasks-section__outcome > button {
+.project-tasks-section__controls[data-phone] button,
+.task-board-control button {
   min-height: 44px;
 }
 
-/* The list/board toggle: two adjacent buttons, one pressed. */
-.project-tasks-section__view-toggle {
-  display: inline-flex;
+.project-tasks-section__new {
+  margin-inline-start: auto;
+}
+
+.project-tasks-section__body {
+  display: grid;
+  gap: var(--k-space-3);
+  min-width: 0;
+}
+
+.task-board-control {
+  display: flex;
   gap: var(--k-space-1);
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
+  overflow-x: auto;
+}
+
+.task-board-control button {
+  flex-shrink: 0;
+}
+
+.project-tasks-section__controls[data-phone] .project-tasks-section__needs-you {
+  order: -1;
 }

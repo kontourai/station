@@ -45,56 +45,44 @@ export function taskStatusPresentation(
       : undefined;
   const running = derivation.rung === 'running';
   const reason = ladder?.reason ?? derivation.reason;
-  const detail = ladder ? ladder.detail : derivation.detail;
+  const activityOnly =
+    derivation.rung === 'markedReview' ||
+    derivation.rung === 'backlog' ||
+    derivation.rung === 'done' ||
+    derivation.rung === 'canceled' ||
+    (derivation.statusGlyph.startsWith('pr-') &&
+      derivation.nextAction.kind !== 'open-task');
+  const agent =
+    activityOnly && session
+      ? sessionWorkStatus(session, agents, now)
+      : undefined;
+  const detail = ladder
+    ? ladder.detail
+    : activityOnly
+      ? agent?.detail
+      : derivation.detail;
   return {
-    word: ladder?.word ?? derivation.word,
+    word:
+      ladder?.word ??
+      agent?.word ??
+      (activityOnly ? 'Not started' : derivation.word),
     ...(detail ? { detail } : {}),
     // A quiet run is the ladder's caution; the lane's own tone otherwise.
-    tone: ladder && running ? ladder.tone : derivation.tone,
+    tone:
+      ladder && running
+        ? ladder.tone
+        : activityOnly
+          ? (agent?.tone ?? 'neutral')
+          : derivation.tone,
     ...(reason ? { reason } : {}),
   };
 }
 
-/**
- * THE one tone map for the Tasks section: the colour a status draws in on a
- * board card and lane dot, and the badge tone a list row wears. Needs-you
- * colours only its glyph and dot, with the inbox's attention accent; its
- * word stays in the text colour, as an inbox row's does, so its badge is
- * neutral (a badge has no accent tone).
- */
-export const TASK_TONE: Record<
-  TaskLaneTone,
-  {
-    color: string;
-    colorsWord: boolean;
-    badge: 'positive' | 'caution' | 'negative' | 'active' | 'neutral';
-  }
-> = {
-  attention: {
-    color: 'var(--accent-primary)',
-    colorsWord: false,
-    badge: 'neutral',
-  },
-  caution: { color: 'var(--k-caution)', colorsWord: true, badge: 'caution' },
-  active: { color: 'var(--k-active)', colorsWord: true, badge: 'active' },
-  positive: {
-    color: 'var(--k-positive)',
-    colorsWord: true,
-    badge: 'positive',
-  },
-  broken: { color: 'var(--k-negative)', colorsWord: true, badge: 'negative' },
-  neutral: {
-    color: 'var(--k-text-muted)',
-    colorsWord: false,
-    badge: 'neutral',
-  },
-};
-
-/** Each lane's dot: the tone of what the lane holds. */
-export const TASK_LANE_TONE = {
-  needs_you: 'attention',
-  running: 'active',
-  in_review: 'neutral',
-  ready_to_merge: 'positive',
-  idle: 'neutral',
-} as const satisfies Record<string, TaskLaneTone>;
+export const TASK_TONE = {
+  attention: { badge: 'caution' },
+  caution: { badge: 'caution' },
+  active: { badge: 'active' },
+  positive: { badge: 'positive' },
+  broken: { badge: 'negative' },
+  neutral: { badge: 'neutral' },
+} as const satisfies Record<TaskLaneTone, { badge: string }>;

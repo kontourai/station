@@ -136,11 +136,11 @@ On a phone: Chat is full width. Panes become a chip strip (Chat, Files, Changes,
 
 On a phone: A segmented lane picker with counts, one lane at a time (swipe). The card flags are unchanged.
 
-1. **The lanes are task status: To do, In progress, In review, Done. Blocked, Canceled and Backlog sit on a shelf.** These are the real statuses. Today's lanes (Needs you, Running, In review, Ready to merge, Idle) mix agent activity with task status, which is how one item ended up in two places. _(layout; slice 3.7)_
+1. **The lanes are task status: To do, In progress, In review, Done. Blocked, Canceled and Backlog sit on a shelf.** Placement comes from stored status through `taskBoardPlacement`. Stored `triage` reads Backlog. Agent activity and pull request state appear on the card, so a pull request update cannot contradict the Task’s status button. _(layout; slice 3.7)_
 2. **"Waiting on you" is a flag on a card, not a lane.** It comes from session attention, so a card is in one lane only. _(layout; slice 3.7)_
 3. **"Last message may not have arrived · Check" is the old "Delivery unconfirmed" as a quiet flag.** It no longer competes with status. _(layout; slice 3.7)_
-4. **The PR chip ("PR #12 · Checks passed") is kept from the overview preview.** _(layout; slice 3.7)_
-5. **The Board and List switch is kept, and a "Needs you" filter chip is added. Refresh Tasks is removed.** The data is live. _(layout; slice 3.7)_
+4. **The PR chip reads "PR #12 · Ready to merge" using the provider-derived rung words. It replaces the reference in the footer and is available without a preview.** _(layout; slice 3.7)_
+5. **The Board and List switch is kept, and a "Needs you" filter chip is added. Refresh Tasks is removed.** The board refreshes on changes to a Task-bound session and when the window regains focus. _(layout; slice 3.7)_
 6. **One Tasks view replaces the Tasks section and the Tasks layout.** Today the same thing exists twice. _(layout; slice 3.7)_
 
 ### `projects-11` Add view menu
@@ -153,12 +153,25 @@ On a phone: The view tabs scroll. "+" is hidden on phone, and adding views is a 
 
 On a phone: The status button goes full width (44px), with Share and ⋯ beside it. Tabs scroll. The approval card stays first.
 
-1. **One status button ("● In progress ▾") offers only allowed transitions. The line under the title adds the agent state ("Waiting on you") separately.** Task status and agent state never contradict each other. _(layout; slice 3.8)_
-2. **A disabled Share always explains itself, with a fix link.** The text reads "Sharing needs people added to this Station first. Station › People". Today the only text is a generic tooltip, "Task sharing is unavailable here". Specific reasons are new copy and need the server's refusal causes mapped. _(copy, backend check first; slice 3.8)_
+1. **One status button ("● In progress ▾") offers only allowed transitions. The line under the title adds the agent state ("Waiting on you") separately.** Done and Canceled have static status chips. Mark done and Cancel ask first. _(layout; slice 3.8)_
+2. **On the operator Task page, a disabled Share explains why and offers the available fix.** The reason uses the sharing enablement, access refusal and publication reads. Member Tasks have no Share control. _(copy; slice 3.8)_
+
+   | Sharing read | What Share offers |
+   | --- | --- |
+   | Checking | Wait for the reads |
+   | Enablement unsupported | Update Station |
+   | Enablement unavailable | Station › People |
+   | Sharing off, direct enablement | Project settings › People |
+   | Sharing off, operator sign-in | Sign in through a verified HTTP or HTTPS link |
+   | Sharing off, passkey required | Project settings › People |
+   | Task publication missing | This Task can't be shared |
+   | Publication unavailable | Retry |
+   | Publication loaded | Share or revoke sharing |
+
 3. **The pending approval comes first, with Deny, Allow once and the "Allow for this session" menu, as in `chat-14`.** The thing waiting on you is the first thing you should see on the task. _(layout; slice 3.8)_
 4. **Goal and Done when come from the Plan. The editable checklist is kept, and "Edit plan" goes to Plan.** _(layout; slice 3.8)_
 5. **Activity replaces the empty slots "Blockers: None recorded" and "Ready to review: Nothing kept yet".** Today the task page gives its space to slots that are usually empty. _(layout; slice 3.8)_
-6. **Tabs are Overview, Chat, Plan and Details. "Work chats" folds into a "Linked chats" card. "Conversation" is renamed "Chat".** Chat is the glossary word. Today's Work chats tab is an empty select. _(layout, copy; slice 3.8)_
+6. **Tabs are Overview, Chat, Plan and Details. "Work chats" folds into a "Linked chats" card. "Conversation" is renamed "Chat".** Capability path, supervision, automation runs and preview-gated verification live in Details. _(layout, copy; slice 3.8)_
 
 ### `projects-13` Project settings: Chat defaults
 

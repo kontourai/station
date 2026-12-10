@@ -1,60 +1,83 @@
 import {
   canTransitionTaskStatus,
-  TASK_STATUSES,
-  type TaskKeptDeclaredPullRequest,
   type TaskRecord,
   type TaskStatus,
   taskStatusLabel,
 } from '@kontourai/station-contracts/task-graph';
+import type { TaskLaneDerivation } from '@kontourai/station-contracts/task-lane';
+import { mutateJson, readEnvelopeOrThrow } from '@kontourai/station-sdk';
 import {
-  getJson,
-  mutateJson,
-  useTaskTurnReferencesQuery,
-  useUpdateTaskStatusMutation,
-} from '@kontourai/station-sdk';
-import { useProjectTaskRoomDocumentQuery } from '@kontourai/station-sdk/project-task-rooms';
-import { useTaskOutputsQuery } from '@kontourai/station-sdk/task-outputs';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+  refetchAuthoritativeProjectTaskRoomDocument,
+  usePlanProjectTaskRoomEditMutation,
+  useProjectTaskRoomDocumentQuery,
+  useSubmitProjectTaskRoomBatchMutation,
+} from '@kontourai/station-sdk/project-task-rooms';
+import { randomCorrelationId } from '@kontourai/station-shared/random-id';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import { Button } from '../../components/Button';
 import { LazyMarkdown } from '../../components/chat/LazyMarkdown';
-import {
-  ArrowDownGlyph,
-  CheckGlyph,
-  glyph,
-} from '../../components/icons/Glyph';
+import { ArrowDownGlyph, ChecklistGlyph } from '../../components/icons/Glyph';
+import { PageSection } from '../../components/PageSection';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
-import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
+import { StatusChip } from '../../components/StatusChip';
+import { SkeletonBlock } from '../../components/state';
+import { Tag } from '../../components/Tag';
+import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { openChatsStore } from '../../contexts/open-chats-store';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { copyToClipboard } from '../../lib/clipboard';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ProjectTaskRoomPresence } from '../../workspace-panes/ProjectTaskRoomPresence';
+import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import { ProjectTaskSharingControl } from '../project-page/ProjectTaskSharingControl';
-import { TaskOutputRow } from './TaskOutputsSection';
+import { TaskAgentLine } from '../project-page/TaskAgentLine';
+import { TaskPullRequestChip } from '../project-page/TaskPullRequestChip';
+import type { TaskStatusPresentation } from '../project-page/taskStatusPresentation';
+import { useTaskPullRequestOpen } from '../project-page/useTaskPullRequestOpen';
+import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
+import { useTaskStatusWrite } from './useTaskStatusWrite';
 
-const ChecklistBoxGlyph = glyph('M3 3h10v10H3Z');
-const ChecklistBulletGlyph = glyph('M7 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0');
+const statusGroups: readonly (readonly TaskStatus[])[] = [
+  ['todo', 'ready'],
+  ['in_progress'],
+  ['review', 'verification'],
+  ['done'],
+  ['blocked'],
+  ['triage'],
+  ['canceled'],
+];
 
-async function readResult<T>(response: Response): Promise<T> {
-  const body = await response.json();
-  if (!response.ok || !body.success)
-    throw new Error(body.error || 'Task update unavailable.');
-  return body.data;
-}
+const statusTone = {
+  todo: 'neutral',
+  ready: 'neutral',
+  triage: 'neutral',
+  in_progress: 'active',
+  blocked: 'caution',
+  review: 'neutral',
+  verification: 'neutral',
+  done: 'positive',
+  canceled: 'neutral',
+} as const;
 
 export function TaskRoomHeader({
   task,
   projectSlug,
   projectId,
   collaborationEnabled,
+  derivation,
+  presentation,
+  engine,
   onDetails,
 }: {
   task: TaskRecord;
   projectSlug: string;
   projectId: string;
   collaborationEnabled?: boolean;
+  derivation?: TaskLaneDerivation;
+  presentation?: TaskStatusPresentation;
+  engine?: string;
   onDetails(): void;
 }) {
   const scope = useHostRequestAuthorityScope();
@@ -72,7 +95,8 @@ export function TaskRoomHeader({
       restoreTitleFocus.current = false;
     }
   }, []);
-  const status = useUpdateTaskStatusMutation();
+  const phone = useIsMobile();
+  const openPr = useTaskPullRequestOpen(projectId);
   const [notice, setNotice] = useState('');
   useEffect(() => {
     if (!notice) return;
@@ -85,7 +109,7 @@ export function TaskRoomHeader({
   const rename = useMutation({
     mutationFn: async () => {
       if (!scope?.isCurrent()) throw new Error('Task connection changed.');
-      return readResult<TaskRecord>(
+      return readEnvelopeOrThrow<TaskRecord>(
         await mutateJson(
           `${scope.apiBase}/api/tasks/${encodeURIComponent(task.id)}/title`,
           'PATCH',
@@ -153,7 +177,10 @@ export function TaskRoomHeader({
                 onClick={() => setEditing(true)}
                 aria-label={`Edit title: ${task.title}`}
               >
-                {task.title}
+                <CustomizeDetailTitle
+                  icon={<ChecklistGlyph />}
+                  name={task.title}
+                />
               </button>
             </span>
           )}
@@ -172,228 +199,129 @@ export function TaskRoomHeader({
   );
   usePageHeader(header);
   return (
-    <PageFrameActions>
-      <span className="task-room-status">
-        <ActionOverflowMenu
-          label={`${taskStatusLabel(task.status)} · Task status`}
-          triggerText={taskStatusLabel(task.status)}
-          triggerGlyph={<ArrowDownGlyph className="choice-caret" />}
-          triggerClassName="choice-trigger task-room-status-pill"
-          actions={TASK_STATUSES.filter(
-            (candidate, index, statuses) =>
-              canTransitionTaskStatus(task.status, candidate) &&
-              statuses.findIndex(
-                (item) =>
-                  taskStatusLabel(item) === taskStatusLabel(candidate) &&
-                  canTransitionTaskStatus(task.status, item),
-              ) === index,
-          ).map((candidate) => ({
-            key: candidate,
-            label: taskStatusLabel(candidate),
-            checked:
-              taskStatusLabel(candidate) === taskStatusLabel(task.status),
-            exclusive: true,
-            disabled: status.isPending,
-            onSelect: () => {
-              void status
-                .mutateAsync({
-                  taskId: task.id,
-                  status: candidate as TaskStatus,
-                  apiBase: scope?.apiBase,
-                })
-                .then(() =>
-                  cache.invalidateQueries({
-                    queryKey: ['task-graph', task.id],
-                  }),
-                )
-                .catch((error: Error) =>
-                  setNotice(describeStationFailure(error).body),
-                );
-            },
-          }))}
-        />
-      </span>
-      <ProjectTaskRoomPresence
-        taskId={task.id}
-        compact
-        showMembers={collaborationEnabled}
-      />
-      <ProjectTaskSharingControl
-        slug={projectSlug}
-        projectId={projectId}
-        task={task}
-        compact
-      />
-      <ActionOverflowMenu
-        label="Task actions"
-        actions={[
-          { key: 'details', label: 'Task details', onSelect: onDetails },
-          {
-            key: 'copy',
-            label: 'Copy link',
-            onSelect: () => {
-              void copyToClipboard(window.location.href).then((copied) =>
-                setNotice(
-                  copied
-                    ? 'Task link copied.'
-                    : 'The Task link could not be copied.',
-                ),
-              );
-            },
-          },
-        ]}
-      />
-      {notice && (
-        <p className="task-room-inline-status" role="alert">
-          {notice}
-        </p>
-      )}
-    </PageFrameActions>
-  );
-}
-
-function useKeptPullRequests(task: TaskRecord) {
-  const scope = useHostRequestAuthorityScope();
-  return useQuery({
-    queryKey: [
-      'task-kept-pull-requests',
-      task.id,
-      task.createdAt,
-      scope?.apiBase,
-      scope?.authorityKey,
-    ],
-    enabled: !!scope,
-    retry: false,
-    queryFn: async ({ signal }) => {
-      if (!scope?.isCurrent()) throw new Error('Task connection changed.');
-      const result = await readResult<TaskKeptDeclaredPullRequest[]>(
-        await getJson(
-          `${scope.apiBase}/api/tasks/${encodeURIComponent(task.id)}/kept-pull-requests`,
-          { requestScope: scope, signal },
-        ),
-      );
-      if (!scope.isCurrent()) throw new Error('Task connection changed.');
-      return result;
-    },
-  });
-}
-
-function useResults(task: TaskRecord) {
-  const scope = useHostRequestAuthorityScope();
-  const answers = useTaskTurnReferencesQuery(task.id);
-  const outputs = useTaskOutputsQuery(task.id, {
-    requestScope: scope,
-    taskCreatedAt: task.createdAt,
-  });
-  const prs = useKeptPullRequests(task);
-  return {
-    answers,
-    outputs,
-    prs,
-    unavailable: !!(answers.error || outputs.error || prs.error),
-  };
-}
-
-export function TaskRoomResults({ task }: { task: TaskRecord }) {
-  const { answers, outputs, prs, unavailable } = useResults(task);
-  const [selected, setSelected] = useState<string>();
-  const [runNotice, setRunNotice] = useState('');
-  const openRun = async (sessionId: string) => {
-    setRunNotice('');
-    if (!(await openChatsStore.openConversation(sessionId)))
-      setRunNotice(
-        'This run could not be opened. Try again when the chat dock is ready.',
-      );
-  };
-  return (
-    <section aria-label="Task results" className="task-room-results">
-      <h2>Ready to review</h2>
-      {runNotice && <p role="alert">{runNotice}</p>}
-      {unavailable && (
-        <p role="alert">
-          Couldn't load some results.{' '}
-          <Button
-            size="sm"
-            aria-label="Retry results"
-            disabled={
-              answers.isFetching || outputs.isFetching || prs.isFetching
-            }
-            onClick={() => {
-              if (answers.error) void answers.refetch();
-              if (outputs.error) void outputs.refetch();
-              if (prs.error) void prs.refetch();
-            }}
-          >
-            Retry
-          </Button>
-        </p>
-      )}
-      {(answers.isLoading || outputs.isLoading || prs.isLoading) && (
-        <SkeletonList count={2} label="Loading results" />
-      )}
-      <ul aria-label="Kept results">
-        {answers.data?.map((answer, index) =>
-          answer.state === 'available' ? (
-            <li key={answer.id}>
-              <span className="task-room-result-kind">Answer</span>
-              <Button
-                onClick={() =>
-                  setSelected(selected === answer.id ? undefined : answer.id)
-                }
-              >
-                {answer.answer.content
-                  .split('\n')
-                  .find((line) => line.trim())
-                  ?.replace(/^#+\s*/, '')
-                  .slice(0, 120) || 'Kept answer'}
-              </Button>
-              <Button onClick={() => void openRun(answer.sessionId)}>
-                Open full run
-              </Button>
-              {selected === answer.id && (
-                <div className="task-room-result-content">
-                  <LazyMarkdown>{answer.answer.content}</LazyMarkdown>
-                </div>
-              )}
-            </li>
-          ) : (
-            <li key={`unavailable-${index}`}>Kept answer unavailable</li>
-          ),
-        )}
-        {outputs.data?.map((output) => (
-          <TaskOutputRow
-            key={output.id}
+    <>
+      <PageFrameActions>
+        <div
+          className="task-room-header-controls"
+          data-phone={phone || undefined}
+        >
+          <TaskStatusControl task={task} />
+          <ProjectTaskRoomPresence
             taskId={task.id}
-            taskCreatedAt={task.createdAt}
-            output={output}
+            compact
+            showMembers={collaborationEnabled}
+          />
+          <ProjectTaskSharingControl
+            slug={projectSlug}
+            projectId={projectId}
+            task={task}
             compact
           />
-        ))}
-        {prs.data?.map((pr) => (
-          <li key={`${pr.provider}:${pr.host}:${pr.nativeId}`}>
-            <span className="task-room-result-kind">Pull request</span>
-            <strong>
-              {pr.repository.owner}/{pr.repository.name} #{pr.ref}
-            </strong>
-            <span>
-              {task.closeOnMerge
-                ? 'Closes Task when all kept PRs merge'
-                : 'Kept on this Task'}
-            </span>
-            <Button onClick={() => void openRun(pr.provenance.sessionId)}>
-              Open full run
-            </Button>
-          </li>
-        ))}
-      </ul>
-      {!unavailable &&
-        !answers.isLoading &&
-        !outputs.isLoading &&
-        !prs.isLoading &&
-        !(answers.data?.length || outputs.data?.length || prs.data?.length) && (
-          <Empty label="Nothing kept yet" />
-        )}
-    </section>
+          <ActionOverflowMenu
+            label="Task actions"
+            actions={[
+              { key: 'details', label: 'Task details', onSelect: onDetails },
+              {
+                key: 'copy',
+                label: 'Copy link',
+                onSelect: () => {
+                  void copyToClipboard(window.location.href).then((copied) =>
+                    setNotice(
+                      copied
+                        ? 'Task link copied.'
+                        : 'The Task link could not be copied.',
+                    ),
+                  );
+                },
+              },
+            ]}
+          />
+          {notice && (
+            <p className="task-room-inline-status" role="alert">
+              {notice}
+            </p>
+          )}
+        </div>
+      </PageFrameActions>
+      {derivation && (
+        <div className="task-room-attention">
+          <TaskAgentLine derivation={derivation} presentation={presentation} />
+          {engine && <span>{engine}</span>}
+          {(task.taskWorktree?.branch ?? task.workspaceBinding?.branch) && (
+            <Tag>
+              {task.taskWorktree?.branch ?? task.workspaceBinding?.branch}
+            </Tag>
+          )}
+          <TaskPullRequestChip
+            facts={derivation.evidence.pullRequests}
+            onOpen={(fact) => openPr(fact, fact.url)}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+function TaskStatusControl({ task }: { task: TaskRecord }) {
+  const status = useTaskStatusWrite(task);
+  const terminal = useConfirmTerminalStatus();
+  const label = taskStatusLabel(task.status);
+  const ended = task.status === 'done' || task.status === 'canceled';
+  const moves = statusGroups.flatMap((group) => {
+    const target = group.find((candidate) =>
+      canTransitionTaskStatus(task.status, candidate),
+    );
+    if (!target || taskStatusLabel(target) === label) return [];
+    return [
+      {
+        key: target,
+        label: taskStatusLabel(target),
+        onSelect: () => {
+          const apply = () =>
+            void status.run({ from: task.status, to: target });
+          if (target === 'done' || target === 'canceled')
+            terminal.confirm(target, apply);
+          else apply();
+        },
+      },
+    ];
+  });
+  return (
+    <span
+      className="task-room-status"
+      data-status-tone={statusTone[task.status]}
+    >
+      {task.statusLocked ? (
+        <span title="Status can't change while this Task starts.">
+          <Button disabled>Starting…</Button>
+        </span>
+      ) : ended ? (
+        <span
+          title={
+            task.status === 'done'
+              ? "A done Task can't be moved back."
+              : "A canceled Task can't be moved back."
+          }
+        >
+          <StatusChip tone={statusTone[task.status]}>{label}</StatusChip>
+        </span>
+      ) : (
+        <ActionOverflowMenu
+          label={`Status: ${label}. Change status`}
+          menuLabel="Move to"
+          triggerText={label}
+          triggerGlyph={<ArrowDownGlyph className="choice-caret" />}
+          triggerClassName="choice-trigger task-room-status-pill"
+          actions={moves}
+          disabled={status.pending || status.state.kind === 'unconfirmed'}
+        />
+      )}
+      <WriteOutcome
+        state={status.state}
+        onCheck={() => void status.check()}
+        onRetry={() => void status.retry()}
+      />
+      {terminal.modal}
+    </span>
   );
 }
 
@@ -405,48 +333,118 @@ export function TaskRoomRail({
   onBrief(): void;
 }) {
   const document = useProjectTaskRoomDocumentQuery(task.id);
-  const text =
-    document.data?.kind === 'snapshot' || document.data?.kind === 'delta'
-      ? document.data.text
-      : '';
-  const source = (text || task.description || '').trim();
-  const lines = source.split('\n');
-  const section = (name: string) => {
-    const start = lines.findIndex((line) =>
-      new RegExp(`^#{1,6}\\s+${name}\\s*#*\\s*$`, 'i').test(line),
-    );
+  const plan = usePlanProjectTaskRoomEditMutation(task.id);
+  const commit = useSubmitProjectTaskRoomBatchMutation(task.id);
+  const cache = useQueryClient();
+  const [editingChecklist, setEditingChecklist] = useState(false);
+  const [checklistNotice, setChecklistNotice] = useState('');
+  const current = document.data;
+  const planDocument =
+    current?.kind === 'snapshot' || current?.kind === 'delta'
+      ? current
+      : undefined;
+  const source = planDocument?.text || task.description || '';
+  const newline = source.includes('\r\n') ? '\r\n' : '\n';
+  const lines = source.split(newline);
+  const section = (heading: RegExp) => {
+    const start = lines.findIndex((line) => heading.test(line));
     if (start < 0) return undefined;
-    const following = lines.slice(start + 1);
-    const end = following.findIndex((line) => /^#{1,6}\s/.test(line));
-    return following
-      .slice(0, end < 0 ? undefined : end)
-      .join('\n')
-      .trim();
+    const end = lines.findIndex(
+      (line, index) => index > start && /^#{1,6}\s/.test(line),
+    );
+    return {
+      start: start + 1,
+      lines: lines.slice(start + 1, end < 0 ? undefined : end),
+    };
   };
-  const goalSection = section('Goal');
-  const doneSection = section('Done when') ?? section('Checklist');
+  const goalSection = section(/^#{1,6}\s+Goal\s*#*\s*$/i);
+  const doneSection =
+    section(/^#{1,6}\s+Done when\s*#*\s*$/i) ??
+    section(/^#{1,6}\s+Checklist\s*#*\s*$/i);
   const firstHeading = lines.findIndex((line) => /^#{1,6}\s/.test(line));
   const prose = lines
     .slice(0, firstHeading < 0 ? undefined : firstHeading)
     .join('\n')
     .trim();
-  const goal = (goalSection ?? prose).split(/\n\s*\n/)[0];
-  const checklist = (doneSection ?? '').split('\n').flatMap((line) => {
-    const match = /^\s*(?:[-*+]|\d+\.)\s+(?:\[([ xX])\]\s+)?(.+)$/.exec(line);
-    return match
-      ? [
-          {
-            done:
-              match[1] === undefined ? null : match[1].toLowerCase() === 'x',
-            text: match[2],
-          },
-        ]
-      : [];
-  });
+  const goal = (goalSection?.lines.join('\n').trim() ?? prose).split(
+    /\n\s*\n/,
+  )[0];
+  const checklist =
+    doneSection?.lines.flatMap((line, index) => {
+      const match = /^(\s*(?:[-*+]|\d+\.)\s+)(?:\[([ xX])\]\s+)?(.+)$/.exec(
+        line,
+      );
+      return match
+        ? [
+            {
+              index: doneSection.start + index,
+              prefix: match[1] ?? '',
+              done:
+                match[2] === undefined ? null : match[2].toLowerCase() === 'x',
+              text: match[3],
+            },
+          ]
+        : [];
+    }) ?? [];
+
+  async function toggle(item: (typeof checklist)[number]) {
+    if (!planDocument || editingChecklist) return;
+    setEditingChecklist(true);
+    setChecklistNotice('');
+    try {
+      const fresh = await refetchAuthoritativeProjectTaskRoomDocument(
+        cache,
+        task.id,
+      );
+      if (
+        !fresh ||
+        !('revision' in fresh) ||
+        fresh.revision !== planDocument.revision
+      ) {
+        setChecklistNotice(
+          'The plan changed. Check the latest checklist and try again.',
+        );
+        return;
+      }
+      const next = [...lines];
+      next[item.index] =
+        `${item.prefix}[${item.done ? ' ' : 'x'}] ${item.text}`;
+      const desiredText = next.join(newline);
+      const planned = await plan.mutateAsync({
+        intentId: randomCorrelationId(),
+        desiredText,
+        selection: { anchor: 0, focus: 0 },
+      });
+      if (planned.kind === 'unchanged') return;
+      if (planned.kind !== 'planned') {
+        setChecklistNotice('Station refused the checklist edit.');
+        return;
+      }
+      const result = await commit.mutateAsync({
+        intentId: planned.intentId,
+        intentDigest: planned.digest,
+      });
+      if (result.kind !== 'committed' && result.kind !== 'duplicate')
+        setChecklistNotice('Station could not save the checklist.');
+    } catch {
+      setChecklistNotice(
+        "Couldn't confirm the checklist edit. Check the plan before trying again.",
+      );
+    } finally {
+      try {
+        await refetchAuthoritativeProjectTaskRoomDocument(cache, task.id);
+      } catch {
+        setChecklistNotice(
+          "Couldn't refresh the checklist. Open the plan to check it.",
+        );
+      } finally {
+        setEditingChecklist(false);
+      }
+    }
+  }
   return (
-    <div className="task-room-rail-content">
+    <PageSection className="task-room-rail-content">
       <section>
-        <h2>{taskStatusLabel(task.status)}</h2>
         <h3>Goal</h3>
         {goal ? (
           <div className="task-room-goal">
@@ -467,53 +465,38 @@ export function TaskRoomRail({
       </section>
       <section>
         <h3>Done when</h3>
+        {checklistNotice && <p role="status">{checklistNotice}</p>}
         {checklist.length ? (
           <ul className="task-room-checklist">
-            {checklist.map((item, index) => (
-              <li key={index}>
-                <span
-                  className="task-room-checklist-mark"
-                  role="img"
-                  aria-hidden={item.done === null || undefined}
-                  aria-label={
-                    item.done === null
-                      ? undefined
-                      : item.done
-                        ? 'Checked'
-                        : 'Unchecked'
-                  }
-                >
-                  {item.done === null ? (
-                    <ChecklistBulletGlyph />
-                  ) : (
-                    <ChecklistBoxGlyph />
-                  )}
-                  {item.done && <CheckGlyph />}
-                </span>
-                <LazyMarkdown>{item.text}</LazyMarkdown>
+            {checklist.map((item) => (
+              <li key={item.index}>
+                {item.done === null ? (
+                  <LazyMarkdown>{item.text}</LazyMarkdown>
+                ) : (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={item.done}
+                      disabled={!planDocument || editingChecklist}
+                      aria-label={item.text}
+                      onChange={() => void toggle(item)}
+                    />
+                    <span>{item.text}</span>
+                  </label>
+                )}
               </li>
             ))}
           </ul>
-        ) : doneSection ? (
+        ) : doneSection?.lines.length ? (
           <LazyMarkdown
             loadingProjection={<SkeletonBlock label="Loading brief" />}
           >
-            {doneSection}
+            {doneSection.lines.join('\n')}
           </LazyMarkdown>
         ) : (
           <p>Add a checklist in the plan.</p>
         )}
       </section>
-      {['Decisions', 'Blockers'].map((name) => (
-        <section key={name}>
-          <h3>{name}</h3>
-          {section(name) ? (
-            <LazyMarkdown>{section(name)!}</LazyMarkdown>
-          ) : (
-            <p>None recorded.</p>
-          )}
-        </section>
-      ))}
-    </div>
+    </PageSection>
   );
 }

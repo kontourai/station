@@ -8,9 +8,8 @@ import { Button } from '../Button';
 import { PlusGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import {
-  type ConversationEntry,
+  type ChannelEntry,
   type ConversationUnread,
-  TASK_ROOMS_SHOWN,
 } from './projectConversationIndex';
 import {
   type MemberConversationIndexSource,
@@ -42,19 +41,14 @@ export interface ProjectConversationListProps {
   current?: CurrentConversation;
   /** `undefined` opens the default channel. */
   onOpenChannel(channelId: string | undefined): void;
-  onOpenTask?(taskId: string): void;
-  onMoreTasks?(): void;
   onNewChannel?(): void;
   member?: MemberConversationIndexSource;
 }
-
-const noTaskOpen = () => {};
 
 interface Row {
   key: string;
   label: string;
   name: string;
-  kind: 'channel' | 'task';
   unread?: ConversationUnread;
   working?: boolean;
   current: boolean;
@@ -68,7 +62,7 @@ function suffix(row: Row) {
     : row.unread.count
       ? `, ${countText(row.unread.count)} unread`
       : ', unread';
-  return `${row.kind === 'task' ? ', Task room' : ''}${row.working ? ', agent working' : ''}${unread}${row.unread?.unread && row.unread.mentioned ? ', mentions you' : ''}`;
+  return `${row.working ? ', agent working' : ''}${unread}${row.unread?.unread && row.unread.mentioned ? ', mentions you' : ''}`;
 }
 
 /** The server caps room counts at 99, meaning "99 or more". */
@@ -89,8 +83,6 @@ export function ProjectConversationList({
   variant,
   current,
   onOpenChannel,
-  onOpenTask = noTaskOpen,
-  onMoreTasks,
   onNewChannel,
   member,
 }: ProjectConversationListProps) {
@@ -106,7 +98,7 @@ export function ProjectConversationList({
   const [focusKey, setFocusKey] = useState<string>();
 
   const channelRows: Row[] = index.channels.entries.map((entry) =>
-    rowFor(entry, current, onOpenChannel, onOpenTask),
+    rowFor(entry, current, onOpenChannel),
   );
   const placeholder =
     (isProjectShared(project) || coordinator) &&
@@ -119,21 +111,11 @@ export function ProjectConversationList({
       key: 'channel:default',
       label: PROJECT_ROOM_DEFAULT_CHANNEL_NAME,
       name: PROJECT_ROOM_DEFAULT_CHANNEL_NAME,
-      kind: 'channel',
       current: current?.kind === 'channel' && current.channelId === null,
       open: () => onOpenChannel(undefined),
     });
-  const taskRows = (variant === 'page' ? index.tasks.entries : [])
-    .slice(0, TASK_ROOMS_SHOWN)
-    .map((entry) => rowFor(entry, current, onOpenChannel, onOpenTask));
-  const moreTasks =
-    variant === 'page' && index.tasks.entries.length > TASK_ROOMS_SHOWN;
-  const rows = [...channelRows, ...taskRows];
-  const moreKey = 'more-tasks';
-  const order = [
-    ...rows.map((row) => row.key),
-    ...(moreTasks ? [moreKey] : []),
-  ];
+  const rows = channelRows;
+  const order = rows.map((row) => row.key);
   const stop =
     (focusKey && order.includes(focusKey) && focusKey) ||
     rows.find((row) => row.current)?.key ||
@@ -181,13 +163,13 @@ export function ProjectConversationList({
         onClick={row.open}
       >
         <span
-          className={`conversation-list__mark ${row.kind === 'channel' ? 'conversation-list__hash' : `conversation-list__task-mark${row.working ? ' conversation-list__task-mark--working' : ''}`}`}
+          className={`conversation-list__mark conversation-list__hash`}
           aria-hidden="true"
         />
         <span className="conversation-list__label" title={row.label}>
           {row.label}
         </span>
-        {row.kind === 'channel' && row.working ? (
+        {row.working ? (
           <span className="conversation-list__working" aria-hidden="true" />
         ) : null}
         {row.unread?.unread && row.unread.mentioned ? (
@@ -283,98 +265,28 @@ export function ProjectConversationList({
           </>
         )}
       </div>
-      {variant === 'page' && (
-        <div className="conversation-list__section">
-          <div className="conversation-list__heading">
-            <Heading id={headingId('tasks')}>Tasks</Heading>
-          </div>
-          {index.tasks.isPending ? (
-            <SkeletonBlock count={2} label="Loading Task rooms" />
-          ) : index.tasks.isError ? (
-            <ErrorState
-              variant="compact"
-              mark={failureMark}
-              title="Couldn't load task rooms"
-              onRetry={index.tasks.retry}
-            />
-          ) : taskRows.length === 0 ? (
-            <Empty
-              variant="compact"
-              label="A Task's room shows here once it is open."
-            />
-          ) : (
-            <ul
-              className="conversation-list__rows"
-              aria-labelledby={headingId('tasks')}
-            >
-              {taskRows.map(renderRow)}
-              {moreTasks && (
-                <li className="conversation-list__item">
-                  <button
-                    type="button"
-                    ref={(node) => {
-                      if (node) buttons.current.set(moreKey, node);
-                      else buttons.current.delete(moreKey);
-                    }}
-                    data-conversation-row={moreKey}
-                    tabIndex={moreKey === stop ? 0 : -1}
-                    className="conversation-list__row conversation-list__more"
-                    onFocus={() => setFocusKey(moreKey)}
-                    onClick={onMoreTasks}
-                  >
-                    <span className="conversation-list__label">More Tasks</span>
-                    {variant === 'page' && (
-                      <span
-                        className="conversation-list__chevron"
-                        aria-hidden="true"
-                      >
-                        ›
-                      </span>
-                    )}
-                  </button>
-                </li>
-              )}
-            </ul>
-          )}
-        </div>
-      )}
     </div>
   );
 }
 
 function rowFor(
-  entry: ConversationEntry,
+  entry: ChannelEntry,
   current: CurrentConversation | undefined,
   onOpenChannel: (channelId: string | undefined) => void,
-  onOpenTask: (taskId: string) => void,
 ): Row {
-  if (entry.kind === 'channel') {
-    const { channel } = entry;
-    return {
-      key: entry.key,
-      label: channel.name,
-      name: channel.name,
-      kind: 'channel',
-      unread: entry.unread,
-      working: entry.working,
-      current:
-        current?.kind === 'channel' &&
-        (current.channelId === null
-          ? channel.isDefault
-          : current.channelId === channel.channelId),
-      // The default channel is addressed without an id, as the room is.
-      open: () =>
-        onOpenChannel(channel.isDefault ? undefined : channel.channelId),
-    };
-  }
+  const { channel } = entry;
   return {
     key: entry.key,
-    label: entry.task.title,
-    name: entry.task.title,
-    kind: 'task',
+    label: channel.name,
+    name: channel.name,
     unread: entry.unread,
     working: entry.working,
-    current: current?.kind === 'task' && current.taskId === entry.task.id,
-    open: () => onOpenTask(entry.task.id),
+    current:
+      current?.kind === 'channel' &&
+      (current.channelId === null
+        ? channel.isDefault
+        : current.channelId === channel.channelId),
+    open: () =>
+      onOpenChannel(channel.isDefault ? undefined : channel.channelId),
   };
 }

@@ -2,9 +2,7 @@ import type { ProjectSharedTaskSummary } from '@kontourai/station-contracts/proj
 import {
   fetchReadMarkerSummary,
   readMarkerQueries,
-  useOrchestrationSessionsQuery,
   useReadMarkerSummaryQuery,
-  useTasksQuery,
 } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
@@ -14,18 +12,12 @@ import {
 } from '@kontourai/station-sdk/project-rooms';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useAgents } from '../../contexts/AgentsContext';
-import { projectLiveLanes } from '../../views/project-page/project-live-work-model';
 import {
   type ChannelEntry,
   channelEntries,
   channelTarget,
   listedChannels,
   readStates,
-  type TaskRoomEntry,
-  taskRoomCandidates,
-  taskRoomEntries,
-  taskRoomTarget,
 } from './projectConversationIndex';
 
 /**
@@ -55,12 +47,6 @@ export interface ProjectConversationIndex {
     unreadError: boolean;
     retryUnread(): void;
   };
-  tasks: {
-    entries: TaskRoomEntry[];
-    isPending: boolean;
-    isError: boolean;
-    retry(): void;
-  };
 }
 
 export interface MemberConversationIndexSource {
@@ -73,12 +59,7 @@ export interface MemberConversationIndexSource {
   isCurrent(): boolean;
 }
 
-/**
- * One Project's channels and Task rooms with server-kept unread state, for
- * the sidebar and the phone's channel list. One summary request covers both
- * (at most 50 channels + {@link TASK_ROOM_CANDIDATES} Tasks, under the
- * summary's 100-target bound).
- */
+/** The unread state and live work in a Project's channels. */
 export function useProjectConversationIndex(
   project: { slug: string; id: string },
   requestScope: ApiRequestScope | undefined,
@@ -93,15 +74,6 @@ export function useProjectConversationIndex(
     project.id,
     active,
   );
-  const operatorTasks = useTasksQuery(project.slug, {
-    enabled: active && !member,
-  });
-  const tasks = member?.tasks ?? operatorTasks;
-  const agents = useAgents();
-  const { data: sessions = [] } = useOrchestrationSessionsQuery(
-    member ? { enabled: false } : undefined,
-    member ? null : undefined,
-  );
   const listed = useMemo(
     () =>
       listedChannels(
@@ -111,34 +83,13 @@ export function useProjectConversationIndex(
       ),
     [active, channels.list.data, channels.list.isError, memberOnly],
   );
-  const memberTasks = member?.tasks.data;
-  const memberTaskError = member?.tasks.isError;
-  const candidates = useMemo(
-    () =>
-      taskRoomCandidates(
-        memberOnly
-          ? memberTaskError || !active
-            ? []
-            : memberTasks?.map(({ task, sharedAt }) => ({
-                ...task,
-                updatedAt: sharedAt,
-              }))
-          : operatorTasks.data,
-      ),
-    [active, memberOnly, memberTaskError, memberTasks, operatorTasks.data],
-  );
   const targets = useMemo(
-    () => [
-      ...listed.map((channel) => channelTarget(project.slug, channel)),
-      ...candidates.map(taskRoomTarget),
-    ],
-    [listed, candidates, project.slug],
+    () => listed.map((channel) => channelTarget(project.slug, channel)),
+    [listed, project.slug],
   );
-  // Ask once both lists have answered, so a Project costs one summary
-  // request rather than one per list as each arrives.
   const settled = !channels.list.isPending || channels.unsupported;
   const operatorSummary = useReadMarkerSummaryQuery(targets, {
-    enabled: !member && active && settled && !tasks.isPending,
+    enabled: !member && active && settled,
     refetchInterval: active ? CONVERSATION_SUMMARY_REFRESH_MS : false,
   });
   const summaryOptions = readMarkerQueries.summary(targets);
@@ -163,8 +114,7 @@ export function useProjectConversationIndex(
         throw new Error('The Station connection changed.');
       return result;
     },
-    enabled:
-      !!member && active && settled && !tasks.isPending && targets.length > 0,
+    enabled: !!member && active && settled && targets.length > 0,
     staleTime: summaryOptions.staleTime,
     refetchInterval: active ? CONVERSATION_SUMMARY_REFRESH_MS : false,
     retry: false,
@@ -205,23 +155,6 @@ export function useProjectConversationIndex(
       ),
     [live],
   );
-  const running = useMemo(() => {
-    const lanes = projectLiveLanes({
-      sessions,
-      agents,
-      projectSlug: project.slug,
-      now: Date.now(),
-    });
-    return new Set(
-      lanes
-        .filter((lane) => lane.id === 'running')
-        .flatMap((lane) => lane.sessions.map((session) => session.threadId)),
-    );
-  }, [sessions, agents, project.slug]);
-  const taskEntries = useMemo(
-    () => taskRoomEntries(candidates, states, running),
-    [candidates, states, running],
-  );
   return {
     channels: {
       entries: channelEntries(project.slug, listed, states, workingChannels),
@@ -235,18 +168,6 @@ export function useProjectConversationIndex(
       retry: () => void channels.list.refetch(),
       unreadError: listed.length > 0 && summary.isError,
       retryUnread: () => void summary.refetch(),
-    },
-    tasks: {
-      entries: taskEntries,
-      // No Tasks means no Task rooms: there is nothing to ask the summary.
-      isPending:
-        tasks.isPending ||
-        (candidates.length > 0 && summary.isPending && !summary.isError),
-      isError: tasks.isError || (candidates.length > 0 && summary.isError),
-      retry: () => {
-        void tasks.refetch();
-        void summary.refetch();
-      },
     },
   };
 }

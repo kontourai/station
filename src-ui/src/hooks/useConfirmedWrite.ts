@@ -81,7 +81,7 @@ interface Options<I, R> {
    */
   replayable?: boolean | ((input: I) => boolean);
   /** An error the route is known to raise before it stores anything. */
-  refusal?: (error: unknown) => Refusal | undefined;
+  refusal?: (error: unknown, input: I) => Refusal | undefined;
   /** Called once per attempt that ends saved, whether written or confirmed. */
   onSaved?: (result: R | undefined, input: I) => void;
   /** Waits between the reads after an unknown outcome. */
@@ -214,7 +214,7 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
       } catch (error) {
         if (!current(generation)) return { ok: false, state: IDLE };
         const known =
-          latest.current.refusal?.(error) ??
+          latest.current.refusal?.(error, input) ??
           (refusedBeforeWriting(error) ? { retryable: true } : undefined);
         if (known) {
           const next: WriteState = {
