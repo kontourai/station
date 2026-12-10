@@ -90,7 +90,12 @@ vi.mock('@kontourai/station-sdk/pull-request-feedback', () => ({
 
 const acknowledgeApiBases: Array<string | undefined> = [];
 
+vi.mock('../../../hooks/useActiveStationName', () => ({
+  useThisStationName: () => 'The Station',
+}));
+
 vi.mock('@kontourai/station-sdk', () => ({
+  StationStepUpRequiredError: class extends Error {},
   acceptFlowException: vi.fn(),
   DevicePairingRequestActionError:
     pairingMocks.MockDevicePairingRequestActionError,
@@ -394,7 +399,7 @@ function basePairing(
   return {
     id: 'device-pairing:pair-req-1',
     kind: 'device-pairing',
-    title: 'A device is asking to pair',
+    title: 'A device is asking to connect',
     body: 'Test Phone is waiting for approval on this Station.',
     createdAt: now,
     updatedAt: now,
@@ -419,13 +424,23 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
   const review = () =>
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
 
+  const approve = () => {
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Number shown on the device' }),
+      { target: { value: '482913' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  };
+
   test('account-bound review opens pairing management without submitting approval', () => {
     const opened = vi.fn();
     window.addEventListener('station:open-connections-modal', opened);
     renderCard(basePairing({ requiresAccountBinding: true }));
     review();
     expect(opened).toHaveBeenCalledWith(
-      expect.objectContaining({ detail: { mode: 'pair-host' } }),
+      expect.objectContaining({
+        detail: { mode: 'pair-host', focusRequestId: 'pair-req-1' },
+      }),
     );
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(pairingMocks.confirmPairing).not.toHaveBeenCalled();
@@ -442,9 +457,9 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     review();
     // Custom CSS is held off while this decision is on screen.
     expect(mountedDecisionSurfaces()).toContain('device-pairing-review');
-    screen.getByRole('button', { name: 'Approve' }).click();
+    approve();
     expect(pairingMocks.confirmPairing).toHaveBeenCalledWith(
-      'pair-req-1',
+      { requestId: 'pair-req-1', matchNumber: '482913', scope: undefined },
       expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
     expect(pairingMocks.denyPairing).not.toHaveBeenCalled();
@@ -458,10 +473,9 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     expect(
       screen.getByText('Read, Operate, Terminal, Skip approval prompts'),
     ).toBeTruthy();
-    // As asked: the bodyless approval.
-    screen.getByRole('button', { name: 'Approve' }).click();
+    approve();
     expect(pairingMocks.confirmPairing).toHaveBeenLastCalledWith(
-      'pair-req-1',
+      { requestId: 'pair-req-1', matchNumber: '482913', scope: undefined },
       expect.anything(),
     );
     first.unmount();
@@ -472,10 +486,11 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     fireEvent.click(
       screen.getByRole('checkbox', { name: /Skip approval prompts/ }),
     );
-    screen.getByRole('button', { name: 'Approve' }).click();
+    approve();
     expect(pairingMocks.confirmPairing).toHaveBeenLastCalledWith(
       {
         requestId: 'pair-req-1',
+        matchNumber: '482913',
         scope: 'orchestration:read orchestration:operate terminal:operate',
       },
       expect.anything(),
@@ -494,9 +509,9 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     expect(screen.getByText('Read, Operate')).toBeTruthy();
     expect(screen.queryByText('Limit access')).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
-    screen.getByRole('button', { name: 'Approve' }).click();
+    approve();
     expect(pairingMocks.confirmPairing).toHaveBeenLastCalledWith(
-      'pair-req-1',
+      { requestId: 'pair-req-1', matchNumber: '482913', scope: undefined },
       expect.anything(),
     );
   });
@@ -543,7 +558,7 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     fireEvent.click(
       screen.getByRole('checkbox', { name: /Skip approval prompts/ }),
     );
-    screen.getByRole('button', { name: 'Approve' }).click();
+    approve();
     const options = pairingMocks.confirmPairing.mock.calls.at(-1)?.[1] as {
       onSuccess: () => void;
     };
@@ -552,83 +567,30 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
   });
 
-  test('a refusal of a limited approval names only what it sent', () => {
-    pairingMocks.confirmPairingState.error =
-      new pairingMocks.MockDevicePairingRequestActionError(
-        403,
-        'approval_requires_operator',
-      );
-    pairingMocks.confirmPairingState.variables = {
-      requestId: 'pair-req-1',
-      scope: 'orchestration:read',
-    };
+  test('a refusal of a limited approval names the submitted scope in the terminal remedy', () => {
     renderCard(
       basePairing({
         requestedScope:
-          'orchestration:read orchestration:operate terminal:operate approval:full-access',
+          'orchestration:read orchestration:operate approval:full-access',
       }),
     );
     review();
-    expect(
-      screen.getByText(
-        'Approving “Test Phone” needs a trusted Station session. Run this on the Station: npx @kontourai/station-cli@latest environment access approve pair-req-1 --scope=orchestration:read --force',
+    fireEvent.click(screen.getByText('Limit access'));
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /Skip approval prompts/ }),
+    );
+    approve();
+    act(() =>
+      pairingMocks.confirmPairing.mock.lastCall?.[1].onError(
+        new pairingMocks.MockDevicePairingRequestActionError(
+          403,
+          'approval_requires_operator',
+        ),
       ),
-    ).toBeTruthy();
-  });
-
-  test('a refusal to keep an elevated grant says to limit it, and its command grants exactly what was sent', () => {
-    pairingMocks.confirmPairingState.error =
-      new pairingMocks.MockDevicePairingRequestActionError(
-        403,
-        'approval_requires_operator',
-      );
-    // The refused approval kept everything asked (a bodyless approve).
-    pairingMocks.confirmPairingState.variables = 'pair-req-1';
-    renderCard(
-      basePairing({
-        requestedScope:
-          'orchestration:read orchestration:operate terminal:operate approval:full-access',
-      }),
     );
-    review();
-    expect(
-      screen.getByText(
-        "Only this Station's operator can grant Skip approval prompts. Use Limit access to leave it out of “Test Phone”'s access, or run this on the Station: npx @kontourai/station-cli@latest environment access approve pair-req-1 --force",
-      ),
-    ).toBeTruthy();
-  });
-
-  test('a session that cannot decide is shown a command that grants what was asked', () => {
-    renderCard(
-      basePairing({
-        viewerCanDecide: false,
-        requestedScope:
-          'orchestration:read orchestration:operate terminal:operate approval:full-access',
-      }),
+    expect(screen.getByRole('alert').textContent).toContain(
+      'environment access approve pair-req-1 --scope=orchestration:read,orchestration:operate. It asks for the number',
     );
-    expect(
-      screen.getByText(/environment access approve pair-req-1 --force$/),
-    ).toBeTruthy();
-  });
-
-  test('offers the passkey review without reporting pairing as approved', () => {
-    pairingMocks.confirmPairingState.error = Object.assign(
-      new Error('review required'),
-      {
-        status: 202,
-        transaction: {
-          reviewUrl: 'https://station.test:8443/consent/review-1',
-        },
-      },
-    );
-    renderCard(basePairing());
-    review();
-    expect(
-      screen
-        .getByRole('link', { name: 'Review and confirm with passkey' })
-        .getAttribute('href'),
-    ).toBe('https://station.test:8443/consent/review-1');
-    expect(screen.getByText(/Approval is pending/)).toBeTruthy();
   });
 
   test('offers operator sign-in after the server refuses approval', () => {
@@ -636,7 +598,7 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
       new pairingMocks.MockDevicePairingRequestActionError(403),
       { signInUrl: 'https://station.test:8443/operator/sign-in' },
     );
-    renderCard(basePairing({ viewerCanDecide: false }));
+    renderCard(basePairing());
     review();
     expect(
       screen
@@ -668,33 +630,22 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     ).toBe(true);
   });
 
-  test("a 403 refusal renders the trusted-session remedy, naming this Station's own CLI", () => {
-    // A nightly Station has no `station` on its host's PATH.
+  test('a 403 refusal names the CLI for this Station’s build channel', () => {
     pairingMocks.statusChannel = 'nightly';
-    pairingMocks.confirmPairingState.error =
-      new pairingMocks.MockDevicePairingRequestActionError(
-        403,
-        'approval_requires_operator',
-      );
     renderCard(basePairing());
     review();
-    expect(
-      screen.getByText(
-        'Approving “Test Phone” needs a trusted Station session. Run this on the Station: npx @kontourai/station-cli@nightly environment access approve pair-req-1 --force',
+    approve();
+    act(() =>
+      pairingMocks.confirmPairing.mock.lastCall?.[1].onError(
+        new pairingMocks.MockDevicePairingRequestActionError(
+          403,
+          'approval_requires_operator',
+        ),
       ),
-    ).toBeTruthy();
-  });
-
-  test('an expired request says so instead of a generic failure', () => {
-    pairingMocks.denyPairingState.error =
-      new pairingMocks.MockDevicePairingRequestActionError(410);
-    renderCard(basePairing());
-    review();
-    expect(
-      screen.getByText(
-        'That access request has already expired or been removed.',
-      ),
-    ).toBeTruthy();
+    );
+    expect(screen.getByRole('alert').textContent).toContain(
+      'npx @kontourai/station-cli@nightly environment access approve pair-req-1. It asks for the number',
+    );
   });
 
   /*
@@ -711,7 +662,7 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
     expect(
       screen.getByText(
-        /needs a trusted Station session.*Run this on the Station: npx @kontourai\/station-cli@latest environment access approve pair-req-1 --force/,
+        /needs a trusted Station session.*Run this on the Station: npx @kontourai\/station-cli@latest environment access approve pair-req-1\. It asks for the number/,
       ),
     ).toBeTruthy();
     expect(pairingMocks.confirmPairing).not.toHaveBeenCalled();

@@ -328,6 +328,10 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useUpdatePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   useDeletePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   usePromotePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
+  usePersonalAppOrderCapability: () => ({ data: undefined }),
+  useReorderPersonalLayoutsMutation: () => ({ mutate: () => {} }),
+  usePluginsQuery: () => ({ data: [] }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
 }));
 
 import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';

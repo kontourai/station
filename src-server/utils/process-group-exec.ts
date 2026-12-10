@@ -2,7 +2,7 @@ import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { win32 } from 'node:path';
 
 /** SIGTERM first; SIGKILL the group if anything is still there after this. */
-const GROUP_KILL_GRACE_MS = 1000;
+export const GROUP_KILL_GRACE_MS = 1000;
 const DEFAULT_MAX_BUFFER = 1024 * 1024;
 
 /** A child started in its own process group (POSIX). */

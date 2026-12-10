@@ -339,10 +339,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       source: 'tailnet',
       requester: { provider: 'tailscale-serve', login: 'owner@github' },
     });
-    pairing.confirmRequest(
-      request.requestId,
-      homePossession ? { kind: 'local-grant' } : operatorApproval,
-    );
+    pairing.confirmRequest(request.requestId, operatorApproval, undefined, {
+      matchNumber: request.matchNumber,
+      mayDeny: true,
+    });
     const paired = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -1388,7 +1388,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
               Authorization: `Bearer ${OPERATOR_SECRET}`,
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ bindVerifiedIdentity: true }),
+            body: JSON.stringify({
+              bindVerifiedIdentity: true,
+              matchNumber: pending.matchNumber,
+            }),
           },
           REMOTE_TAILNET_ENV,
         );
@@ -1611,6 +1614,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       const pairingBody = {
         deviceName: 'Bound collaborator',
         requireAccountBinding: true,
+        showsMatchNumber: true,
       };
       const pairingRequest = await request(
         PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
@@ -1630,6 +1634,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         requestId: string;
         offerId: string;
         proof: string;
+        matchNumber: string;
         requireAccountBinding: true;
         accountCandidate: { issuer: string; subject: string };
       };
@@ -1642,7 +1647,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       });
       const confirmed = await request(
         `/api/pairing/requests/${pending.requestId}/confirm`,
-        { bindAccountIdentity: true },
+        { bindAccountIdentity: true, matchNumber: pending.matchNumber },
         operator,
       );
       expect(confirmed.status, await confirmed.clone().text()).toBe(200);
@@ -2763,7 +2768,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       source: 'tailnet',
       requester: { provider: 'tailscale-serve', login: 'visitor@github' },
     });
-    pairing.confirmRequest(request.requestId, operatorApproval);
+    pairing.confirmRequest(request.requestId, operatorApproval, undefined, {
+      matchNumber: request.matchNumber,
+      mayDeny: true,
+    });
     const visitor = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -3483,9 +3491,14 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         proof: peerOffer.challenge,
         deviceName: 'Peer Station',
       });
-      pairing.confirmRequest(peerRequest.requestId, {
-        kind: 'presented-credential',
-      });
+      pairing.confirmRequest(
+        peerRequest.requestId,
+        {
+          kind: 'presented-credential',
+        },
+        undefined,
+        { matchNumber: peerRequest.matchNumber, mayDeny: true },
+      );
       const peer = pairing.exchange({
         offerId: peerOffer.offerId,
         proof: peerOffer.challenge,
@@ -3575,7 +3588,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           {
             method: 'POST',
             headers: operatorHeaders,
-            body: JSON.stringify({ bindVerifiedIdentity: true }),
+            body: JSON.stringify({
+              bindVerifiedIdentity: true,
+              matchNumber: pending.matchNumber,
+            }),
           },
           REMOTE_TAILNET_ENV,
         );
@@ -4383,9 +4399,14 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         proof: offer.challenge,
         deviceName: 'Delegation peer',
       });
-      pairing.confirmRequest(request.requestId, {
-        kind: 'presented-credential',
-      });
+      pairing.confirmRequest(
+        request.requestId,
+        {
+          kind: 'presented-credential',
+        },
+        undefined,
+        { matchNumber: request.matchNumber, mayDeny: true },
+      );
       return pairing.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,

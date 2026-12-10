@@ -25,6 +25,7 @@ import type {
   getProjectS3Capabilities,
   KnowledgeAdapterSummary,
 } from '@kontourai/station-sdk/client';
+import type { SessionWorktreeSettlementRead } from '@kontourai/station-sdk/worktree-settlement';
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { PluginPublishInspection } from '../../src-ui/src/views/project-page/pluginPublishClient';
 import { createLongSessionEventWindowHandler } from '../fixtures/long-session';
@@ -94,6 +95,7 @@ export async function mockTaskFirstHome(
     historyRefresh?: HomeHistoryRefresh;
     commands?: Array<Record<string, unknown>>;
     workflowTasks?: Array<Record<string, unknown>>;
+    delegatedConversation?: boolean;
     nativeExecution?: { model: string };
     /**
      * The project's own default Model, a second model the Codex runtime
@@ -116,6 +118,13 @@ export async function mockTaskFirstHome(
     isLoaded: true,
     isPersisted: true,
     eventCount: options.sessionEvents?.length ?? 8,
+    ...(options.delegatedConversation
+      ? {
+          conversationId: 'task-first-home',
+          controlMode: 'station-owned',
+          answerability: { answerable: true },
+        }
+      : {}),
     delegation: {
       taskId: 'task:task-first-home',
       environmentId: 'environment-current',
@@ -666,6 +675,19 @@ export async function mockTaskFirstHome(
           error: 'Session inventory unavailable',
         }),
       });
+      return;
+    }
+    if (
+      path ===
+        '/api/orchestration/sessions/task-first-home/worktree-settlement' &&
+      route.request().method() === 'GET'
+    ) {
+      await route.fulfill(
+        json({
+          settlement: null,
+          worktree: null,
+        } satisfies SessionWorktreeSettlementRead),
+      );
       return;
     }
     if (path === '/api/orchestration/sessions/task-first-home') {

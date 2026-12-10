@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { workspaceConnectSource } from './helpers/workspace-connect-source';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 let script = '';
@@ -33,16 +34,17 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
       platform: 'browser',
       define: {
         'process.env.NODE_ENV': '"production"',
-        'import.meta.env.DEV': 'false',
+        'import.meta.env': '{"DEV":false}',
       },
       loader: { '.css': 'empty' },
+      plugins: [workspaceConnectSource],
     })
   ).outputFiles[0].text;
   stylesheet = (
     await build({
       stdin: {
         contents:
-          '@import "./src-ui/src/index.css";@import "./src-ui/src/components/chat/chat.css";main{margin-top:280px}',
+          '@import "./src-ui/src/index.css";@import "./src-ui/src/components/chat/chat.css";@import "./src-ui/src/components/control-surfaces.css";main{margin-top:280px}',
         resolveDir: ROOT,
         loader: 'css',
       },

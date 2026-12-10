@@ -1,0 +1,7 @@
+{
+  "revision": "5e5bd305b9625c3d1f98d8603e28a03c182b3b27",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Traced npm run source-size:ratchet and the static and pre-push entry points to the tracked-source scan. Checked parser-based function sizes, the Git-base comparison for ceiling edits, and the shrink-only update path. The real checkout passed and a staged 1,001-line TSX file with a 701-line function exited 1 with both diagnostics.","inputs":["docs/guides/testing.md","package.json#/scripts","scripts/__tests__/guardrail-execution-coverage.test.ts","scripts/source-size-ratchet.mjs"]}
+  ]
+}

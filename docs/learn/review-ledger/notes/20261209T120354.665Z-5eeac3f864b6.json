@@ -1,0 +1,7 @@
+{
+  "revision": "02b8948f572484551aa2c0fe719dbffeb073250c",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"api.md changed only in the pairing endpoint-check paragraph; terminal claims citing api.md are unaffected.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "6b66ee1cc44f338280536e2c3f0de231e9306841",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"After merging main, checked the GitHub new issue and pull request triggers row against the bound preview label and description: off by default, needs GitHub automation observations, Tasks need GitHub automation Tasks, and outside contributors start Tasks that require approval.","inputs":["docs/user/settings.md"]}
+  ]
+}

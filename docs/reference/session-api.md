@@ -1638,6 +1638,9 @@ skipping any record over the line limit (a pasted image can make the first
 prompt megabytes long), to reach the first one that names both the session
 and its working directory. The session's creation time is the earliest
 timestamp among those records, normally when its first prompt was queued.
+Station imports a Claude background task notice as a transcript marker
+followed by a promptless turn with `metadata.trigger: "provider"`. Claude's
+tool calls, reply and usage after the notice belong to that turn.
 Leading records that name different sessions, an identity past either bound,
 or a sidechain record in a session's place refuse the file. A file's result
 is reused until it is replaced, shrinks, or, for a refusal, changes size.

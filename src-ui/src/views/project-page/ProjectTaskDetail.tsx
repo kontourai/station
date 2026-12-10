@@ -178,6 +178,7 @@ export function LocalTaskDetail({
   dispatchPending,
   onDispatch,
   onCloseDetails,
+  dispatchError,
 }: {
   task: TaskRecord;
   slug: string;
@@ -190,6 +191,8 @@ export function LocalTaskDetail({
   onDispatch: () => void;
   /** Offered where the pane is a drill-in the reader can leave. */
   onCloseDetails?: () => void;
+  /** Why the last Dispatch of this Task was refused, shown with the Task. */
+  dispatchError?: ReactNode;
 }) {
   const { navigate } = useNavigation();
   const dispatchReasonId = useId();
@@ -293,6 +296,11 @@ export function LocalTaskDetail({
           }}
         />
       )}
+      {dispatchError ? (
+        <div className="project-page__task-dispatch-error" role="alert">
+          {dispatchError}
+        </div>
+      ) : null}
       <Fold label="Details">
         <dl className="project-page__task-binding">
           {task.sessionId && (

@@ -30,6 +30,7 @@ import {
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 /**
  * The phone chat's Chat Settings dialog keeps Done reachable, and a
@@ -190,6 +191,7 @@ async function seedChat(page: Page, several = false) {
       },
     }),
   );
+  await mockShellRecoveryStatus(page);
 }
 
 async function openChat(page: Page, viewport: { width: number }) {

@@ -343,11 +343,16 @@
 }
 
 .session-context-card__section {
-  list-style: none;
-  padding: var(--k-space-2);
+  margin: 0;
+  padding-inline: var(--k-space-2);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   font-weight: 600;
+}
+
+.session-context-card__section-toggle {
+  inline-size: 100%;
+  min-block-size: var(--touch-target-min, var(--k-space-6));
 }
 
 /* The worktree's state and its one action, on one line. */
@@ -356,4 +361,11 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--k-space-2);
+}
+
+.session-context-card
+  [data-chat-details-section="work"]:not(
+    :has(li, .session-scheduled, .session-context-card__footer)
+  ) {
+  display: none;
 }

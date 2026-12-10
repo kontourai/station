@@ -28,7 +28,7 @@ export type PendingPairingExchangeResult = Awaited<
 export type PendingPairingCompletion =
   | { status: 'paired'; result: PendingPairingExchangeResult }
   | { status: 'post-exchange-failed'; failure: unknown }
-  | { status: 'declined' }
+  | { status: 'declined'; reason?: 'match_mismatch' }
   | { status: 'expired' }
   | { status: 'unavailable' }
   | { status: 'identity-changed' }
@@ -424,7 +424,12 @@ export function createPendingPairingCompletion(
           } else if (isTransportFailure(error)) {
             return indeterminate();
           } else if (status === 403 && code === 'request_denied') {
-            return terminal({ status: 'declined' });
+            const reason = (error as { reason?: unknown } | null)?.reason;
+            return terminal(
+              reason === 'match_mismatch'
+                ? { status: 'declined', reason }
+                : { status: 'declined' },
+            );
           } else if (status === 410 || code === 'offer_expired') {
             return terminal({ status: 'expired' });
           } else {

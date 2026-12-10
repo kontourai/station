@@ -9,11 +9,15 @@ import { join } from 'node:path';
 import type { HttpBindings } from '@hono/node-server';
 import {
   DEFAULT_GRANT_PAIRING_SCOPE,
+  type DevicePairingCodeRequestResponse,
   type DevicePairingOffer,
-  type DevicePairingRequest,
+  PAIRING_SCOPE_ORCHESTRATION_READ,
+  PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
+  PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
 } from '@kontourai/station-contracts';
 import {
+  STATION_ENDPOINT_CHECK_PATH,
   STATION_REACHABILITY_PATH,
   STATION_TAILNET_PUBLISH_PATH,
   STATION_TAILNET_UNPUBLISH_PATH,
@@ -21,8 +25,14 @@ import {
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
-import type { TailscaleRunResult } from '../../services/connections/tailscale-serve-exposure.js';
+import {
+  getRuntimeAuthenticatedRequestPrincipal,
+  runtimeRequestPrincipalMayAccessHttpRoute,
+} from '../../security/runtime-request-security.js';
+import type {
+  StationEndpointProbe,
+  TailscaleRunResult,
+} from '../../services/connections/tailscale-serve-exposure.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import { DevicePairingService } from '../../services/ssh/device-pairing-service.js';
@@ -83,14 +93,14 @@ function preview(enabled: () => boolean): FeaturePreviewSelector {
   } as FeaturePreviewSelector;
 }
 
-function fakeTailscale(options: { offFails?: boolean } = {}) {
+function fakeTailscale(options: { offFails?: boolean; status?: string } = {}) {
   let serveJson = SERVE_JSON;
   const calls: string[][] = [];
   const runner = vi.fn(
     async (args: readonly string[]): Promise<TailscaleRunResult> => {
       calls.push([...args]);
       const ok = (stdout = '') => ({ stdout, stderr: '', exitCode: 0 });
-      if (args[0] === 'status') return ok(STATUS_JSON);
+      if (args[0] === 'status') return ok(options.status ?? STATUS_JSON);
       if (args[0] === 'serve' && args[1] === 'status') return ok(serveJson);
       if (args[0] === 'serve' && args[1] === '--bg') {
         const port = args[2]!.replace('--https=', '');
@@ -127,6 +137,9 @@ function createHarness(
       origin: string,
       environmentId: string,
     ) => Promise<'same-station' | 'different-station' | 'unreachable'>;
+    /** The typed-address check's probe; omitted, the check is not mounted. */
+    checkProbe?: StationEndpointProbe;
+    status?: string;
   } = {},
 ) {
   const homeDir = makeTempDir('station-reachability-routes-');
@@ -178,11 +191,16 @@ function createHarness(
       allowedOrigins: ['https://station.example.test'],
     },
   });
-  const tailscale = fakeTailscale({ offFails: options.offFails });
+  const tailscale = fakeTailscale({
+    offFails: options.offFails,
+    status: options.status,
+  });
   const invalidate = vi.fn();
   const security = {
     authorizeCredential: (credential: string) =>
       credential === MASTER_CREDENTIAL || pairing.verifyCredential(credential),
+    verifyOperatorCredential: (credential: string) =>
+      credential === MASTER_CREDENTIAL,
     resolveGrantedScope: (credential: string) =>
       credential === MASTER_CREDENTIAL
         ? DEFAULT_GRANT_PAIRING_SCOPE
@@ -192,6 +210,11 @@ function createHarness(
     verifyOperatorCredential: (credential) => credential === MASTER_CREDENTIAL,
     isApprovalCurrent: (request) =>
       isRuntimeRequestPrincipalCurrent(request, security),
+    mayDenyPairingRequest: (request, requestId) =>
+      runtimeRequestPrincipalMayAccessHttpRoute(request, security, {
+        method: 'DELETE',
+        path: `/api/pairing/requests/${encodeURIComponent(requestId)}`,
+      }),
     isRequestPrincipalCurrent: (request) => {
       const principal = getRuntimeAuthenticatedRequestPrincipal(request);
       return principal?.authority === 'operator-credential'
@@ -211,6 +234,15 @@ function createHarness(
       probeDeadlineMs: 0,
       probeIntervalMs: 0,
     },
+    ...(options.checkProbe
+      ? {
+          endpointCheck: {
+            environmentId: async () => ENVIRONMENT_ID,
+            runner: tailscale.runner,
+            probe: options.checkProbe,
+          },
+        }
+      : {}),
   });
   const request = (path: string, init: RequestInit = {}, peer = REMOTE_PEER) =>
     app.request(path, init, {
@@ -235,23 +267,26 @@ async function pairRemoteManager(h: ReturnType<typeof createHarness>) {
       endpoint: 'https://station.example.test',
     })
   ).json()) as DevicePairingOffer;
-  const pending = (await (
-    await h.post('/.well-known/station/v1/pairing/request', undefined, {
-      deviceName: 'Phone',
-      offerId: offer.offerId,
-      proof: offer.challenge,
-    })
-  ).json()) as DevicePairingRequest;
+  const claim = await h.post(PUBLIC_DEVICE_PAIRING_REQUEST_PATH, undefined, {
+    deviceName: 'Phone',
+    offerId: offer.offerId,
+    proof: offer.challenge,
+    showsMatchNumber: true,
+  });
+  expect(claim.status).toBe(202);
+  const pending = (await claim.json()) as DevicePairingCodeRequestResponse;
+  expect(pending.status).toBe('pending');
   expect(
     (
       await h.post(
         `/api/pairing/requests/${pending.requestId}/confirm`,
         MASTER_CREDENTIAL,
+        { matchNumber: pending.matchNumber },
       )
     ).status,
   ).toBe(200);
   const exchange = (await (
-    await h.post('/.well-known/station/v1/pairing/exchange', undefined, {
+    await h.post(PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH, undefined, {
       offerId: offer.offerId,
       proof: offer.challenge,
       requestId: pending.requestId,
@@ -291,6 +326,97 @@ const mutations = (calls: string[][]) =>
   calls.filter((args) => args[0] === 'serve' && args[1] !== 'status');
 
 describe('reachability routes', () => {
+  test('an invitation on the published address issues access only after the exact matching number', async () => {
+    const h = createHarness();
+    const published = await h.post(
+      STATION_TAILNET_PUBLISH_PATH,
+      MASTER_CREDENTIAL,
+    );
+    expect(published.status).toBe(201);
+    const { origin } = (await published.json()) as { origin: string };
+
+    const createOffer = async () => {
+      const response = await h.post('/api/pairing/offers', MASTER_CREDENTIAL, {
+        endpoint: origin,
+        scope: PAIRING_SCOPE_ORCHESTRATION_READ,
+        approval: 'on-request',
+      });
+      expect(response.status).toBe(201);
+      return (await response.json()) as DevicePairingOffer;
+    };
+    const claim = (offer: DevicePairingOffer, showsMatchNumber?: true) =>
+      h.post(`${origin}${PUBLIC_DEVICE_PAIRING_REQUEST_PATH}`, undefined, {
+        deviceName: 'Phone',
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        showsMatchNumber,
+      });
+    const pending = async (offer: DevicePairingOffer) => {
+      const response = await claim(offer, true);
+      expect(response.status).toBe(202);
+      const receipt =
+        (await response.json()) as DevicePairingCodeRequestResponse;
+      expect(receipt.status).toBe('pending');
+      expect(receipt.matchNumber).toMatch(/^[0-9]{6}$/);
+      return receipt;
+    };
+    const decide = (requestId: string, matchNumber?: string) =>
+      h.post(`/api/pairing/requests/${requestId}/confirm`, MASTER_CREDENTIAL, {
+        matchNumber,
+      });
+    const exchange = (offer: DevicePairingOffer, requestId: string) =>
+      h.post(`${origin}${PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH}`, undefined, {
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        requestId,
+      });
+
+    const offer = await createOffer();
+    const oldClient = await claim(offer);
+    expect(oldClient.status).toBe(400);
+    expect(await oldClient.json()).toMatchObject({ error: 'update_required' });
+    const first = await pending(offer);
+    const listed = await h.request('/api/pairing/requests', {
+      headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` },
+    });
+    expect(listed.status).toBe(200);
+    const listedBody = await listed.json();
+    expect(listedBody).toMatchObject({
+      requests: [{ requestId: first.requestId }],
+    });
+    expect(listedBody).not.toHaveProperty('requests.0.matchNumber');
+    const early = await exchange(offer, first.requestId);
+    expect(early.status).toBe(409);
+    expect(await early.json()).toEqual({ error: 'request_not_confirmed' });
+    const blank = await decide(first.requestId);
+    expect(blank.status).toBe(400);
+    expect(await blank.json()).toMatchObject({
+      error: 'match_number_required',
+    });
+    const wrong = first.matchNumber === '000000' ? '000001' : '000000';
+    const mismatch = await decide(first.requestId, wrong);
+    expect(mismatch.status).toBe(409);
+    expect(await mismatch.json()).toEqual({ error: 'match_number_mismatch' });
+    expect((await decide(first.requestId, first.matchNumber)).status).toBe(409);
+    const denied = await exchange(offer, first.requestId);
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toEqual({
+      error: 'request_denied',
+      reason: 'match_mismatch',
+    });
+
+    const nextOffer = await createOffer();
+    const second = await pending(nextOffer);
+    expect((await decide(second.requestId, second.matchNumber)).status).toBe(
+      200,
+    );
+    const paired = await exchange(nextOffer, second.requestId);
+    expect(paired.status).toBe(200);
+    expect(await paired.json()).toMatchObject({
+      device: { name: 'Phone', scope: PAIRING_SCOPE_ORCHESTRATION_READ },
+    });
+  });
+
   test('the operator credential publishes on the first free port and never touches the other apps', async () => {
     const h = createHarness();
     const reply = await h.post(STATION_TAILNET_PUBLISH_PATH, MASTER_CREDENTIAL);
@@ -468,5 +594,119 @@ describe('reachability routes', () => {
       ['serve', '--https=8444', 'off'],
     ]);
     expect(JSON.parse(h.tailscale.serveJson())).toEqual(JSON.parse(SERVE_JSON));
+  });
+});
+
+describe('the typed-address check (#6048)', () => {
+  const answering = (
+    answer: 'same-station' | 'different-station' | 'unreachable',
+  ) => vi.fn<StationEndpointProbe>(async () => answer);
+
+  test.each(['same-station', 'different-station', 'unreachable'] as const)(
+    'reports %s for the origin the operator typed',
+    async (answer) => {
+      const probe = answering(answer);
+      const h = createHarness({ checkProbe: probe });
+      const reply = await h.post(
+        STATION_ENDPOINT_CHECK_PATH,
+        MASTER_CREDENTIAL,
+        {
+          endpoint: 'https://station.example.com:8443/some/path',
+        },
+      );
+      expect(reply.status).toBe(200);
+      expect(reply.headers.get('cache-control')).toBe('no-store');
+      expect(await reply.json()).toEqual({
+        endpoint: 'https://station.example.com:8443',
+        result: answer,
+      });
+      // Only the origin is probed, against this Station's own id, and a
+      // name that is not this node's resolves normally.
+      expect(probe).toHaveBeenCalledWith(
+        'https://station.example.com:8443',
+        ENVIRONMENT_ID,
+        [],
+      );
+    },
+  );
+
+  test("dials this node's own MagicDNS name on its Tailscale address", async () => {
+    const probe = answering('same-station');
+    const h = createHarness({
+      checkProbe: probe,
+      status: JSON.stringify({
+        ...JSON.parse(STATUS_JSON),
+        Self: {
+          ...JSON.parse(STATUS_JSON).Self,
+          TailscaleIPs: ['fd7a:115c:a1e0::1', '100.101.102.103'],
+        },
+      }),
+    });
+    const reply = await h.post(STATION_ENDPOINT_CHECK_PATH, MASTER_CREDENTIAL, {
+      endpoint: `https://${HOST}:8444`,
+    });
+    expect(reply.status).toBe(200);
+    expect(probe).toHaveBeenCalledWith(`https://${HOST}:8444`, ENVIRONMENT_ID, [
+      'fd7a:115c:a1e0::1',
+      '100.101.102.103',
+    ]);
+  });
+
+  test.each([
+    ['plain HTTP', 'http://192.168.1.20:3141'],
+    ['a loopback address', 'https://127.0.0.1:3141'],
+    ['another 127/8 address', 'https://127.0.0.2'],
+    ['localhost', 'https://localhost'],
+    ['a *.localhost name', 'https://station.localhost'],
+    ['IPv6 loopback', 'https://[::1]:8443'],
+    ['the IPv4 unspecified address', 'https://0.0.0.0:3141'],
+    ['the IPv6 unspecified address', 'https://[::]'],
+    ['IPv4-mapped loopback', 'https://[::ffff:7f00:1]'],
+    ['IPv4-mapped unspecified', 'https://[::ffff:0.0.0.0]'],
+    ['credentials in the address', 'https://user:pw@station.example.com'],
+    ['not an address', 'station.example.com'],
+  ])('refuses %s without probing', async (_name, endpoint) => {
+    const probe = answering('same-station');
+    const h = createHarness({ checkProbe: probe });
+    const reply = await h.post(STATION_ENDPOINT_CHECK_PATH, MASTER_CREDENTIAL, {
+      endpoint,
+    });
+    expect(reply.status).toBe(400);
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  test('the browser a `station open` link signed in on this computer may check', async () => {
+    const probe = answering('same-station');
+    const h = createHarness({ checkProbe: probe });
+    const credential = await hostBrowser(h);
+    const reply = await h.request(STATION_ENDPOINT_CHECK_PATH, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://station.example.test',
+        Cookie: `station-device=${credential}`,
+      },
+      body: JSON.stringify({ endpoint: 'https://station.example.com' }),
+    });
+    expect(reply.status, await reply.clone().text()).toBe(200);
+    expect(probe).toHaveBeenCalledTimes(1);
+  });
+
+  test('an unauthenticated caller is refused and nothing is fetched', async () => {
+    const probe = answering('same-station');
+    const h = createHarness({ checkProbe: probe });
+    const reply = await h.post(STATION_ENDPOINT_CHECK_PATH, undefined, {
+      endpoint: 'https://station.example.com',
+    });
+    expect(reply.status).toBe(401);
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  test('a host without the check answers 404, which the panel reads as unchecked', async () => {
+    const h = createHarness();
+    const reply = await h.post(STATION_ENDPOINT_CHECK_PATH, MASTER_CREDENTIAL, {
+      endpoint: 'https://station.example.com',
+    });
+    expect(reply.status).toBe(404);
   });
 });

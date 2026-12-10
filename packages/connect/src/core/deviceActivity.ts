@@ -26,7 +26,7 @@ import {
   PAIRING_SCOPES,
   type PairedDevice,
   parsePairingScope,
-} from '@kontourai/station-contracts';
+} from '@kontourai/station-contracts/environment-security';
 
 /**
  * How recent `lastUsedAt` must be to read as current activity: comfortably

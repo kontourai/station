@@ -8,6 +8,7 @@ import {
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
 import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
+import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
 import { telemetry, useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -464,6 +465,9 @@ export function HeaderActions({
   const connAccessibleName = [
     connChipLabel,
     compactConn || isIdle ? undefined : connStateLabel,
+    pendingApproval?.matchNumber
+      ? pendingMatchNumberDescription(pendingApproval.matchNumber)
+      : undefined,
     'Station menu',
   ]
     .filter(Boolean)
@@ -538,17 +542,20 @@ export function HeaderActions({
         )}
         <span className="app-toolbar__conn-label">{connChipLabel}</span>
         {compactConn || isIdle ? null : (
-          <span
-            className={`app-toolbar__conn-state${
-              connState === 'needs-credential' || connState === 'needs-repair'
-                ? ' app-toolbar__conn-state--alert'
-                : connState === 'error'
-                  ? ' app-toolbar__conn-state--danger'
-                  : ''
-            }`}
-          >
-            {connStateLabel}
-          </span>
+          <>
+            {' '}
+            <span
+              className={`app-toolbar__conn-state${
+                connState === 'needs-credential' || connState === 'needs-repair'
+                  ? ' app-toolbar__conn-state--alert'
+                  : connState === 'error'
+                    ? ' app-toolbar__conn-state--danger'
+                    : ''
+              }`}
+            >
+              {connStateLabel}
+            </span>
+          </>
         )}
         <ArrowDownGlyph className="choice-caret" />
       </button>

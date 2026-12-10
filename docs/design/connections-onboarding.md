@@ -42,8 +42,10 @@ updates the notice to request attention. Decisions shown in Station details take
 over an existing loss notice and do not also raise a toast. Setup-return guidance is inline on the current page,
 and short action outcomes use toasts. No global banner stack is mounted.
 
-A fresh phone without a real saved Station instead shows the QR-first welcome
-before the protected workspace mounts. Its connection manager and pending
+A fresh phone without a real saved Station instead shows the welcome before
+the protected workspace mounts: the phone Camera app steps for the computer's
+QR code first, then an inline pairing-code card, then Station's own scanner,
+nearby Stations and the sample (#6048). Its connection manager and pending
 pairing owner retain their stable recovery lifetime. Once a saved Station exists,
 including an offline one, the normal Station control and details own recovery.
 Selected-Station changes fence live toast callbacks through the scoped provider;

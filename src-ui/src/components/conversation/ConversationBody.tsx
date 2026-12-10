@@ -153,6 +153,7 @@ import {
   resolveRetryAttachments,
   retryAttachmentsFromParts,
 } from '../chat-dock/retry-attachments';
+import { latestSideChatSource } from '../chat-dock/sideChat';
 import {
   TerminalRunNotes,
   terminalRunRefreshKey,
@@ -361,6 +362,9 @@ export interface ConversationTranscriptSnapshot {
 
 export interface ConversationBodyProps {
   transcriptSnapshotRef?: RefObject<ConversationTranscriptSnapshot | null>;
+  onLatestForkSource?: (
+    source: { chatId: string; turn: ForkTurnSource } | null,
+  ) => void;
   readerPositionProject?: string | null;
   owner?: OwnerAttribution | null;
   activeSession: ChatSession;
@@ -659,6 +663,7 @@ function LiveConversationBody({
   activeSession,
   readerPositionProject,
   transcriptSnapshotRef,
+  onLatestForkSource,
   workingDirectory,
   activeOrchestrationSession,
   activeOrchestrationSessionRead = 'present',
@@ -1150,6 +1155,39 @@ function LiveConversationBody({
         : activeSession,
     [activeSession, transcript.enabled, displayedTranscriptMessages],
   );
+  const latestFork = useMemo(
+    () => (onLatestForkSource ? latestSideChatSource(renderedSession) : null),
+    [onLatestForkSource, renderedSession],
+  );
+  const forkTurnId = latestFork?.turnId;
+  const forkSessionId = latestFork?.sessionId;
+  const forkAgentSlug = latestFork?.agentSlug;
+  const forkProvider = latestFork?.provider;
+  const forkModel = latestFork?.model;
+  useLayoutEffect(() => {
+    onLatestForkSource?.(
+      forkTurnId && forkAgentSlug
+        ? {
+            chatId: activeSession.id,
+            turn: {
+              turnId: forkTurnId,
+              sessionId: forkSessionId,
+              agentSlug: forkAgentSlug,
+              provider: forkProvider,
+              model: forkModel,
+            },
+          }
+        : null,
+    );
+  }, [
+    onLatestForkSource,
+    activeSession.id,
+    forkTurnId,
+    forkSessionId,
+    forkAgentSlug,
+    forkProvider,
+    forkModel,
+  ]);
   /**
    * station#3213. The dock's only failure rendering was `turnHandlers.ts`'s
    * append of a LIVE `runtime.error` into the streaming bubble, so arriving
@@ -1805,7 +1843,7 @@ function LiveConversationBody({
           executionAgentId: activeSession.executionAgentId,
           available: chatInput.canModelSelect && model.available !== false,
         })),
-        ...(executionModels?.filter(
+        ...(pickerModels?.filter(
           (model) => model.executionAgentId !== activeSession.executionAgentId,
         ) ?? []),
       ]
@@ -3569,12 +3607,6 @@ function LiveConversationBody({
               )
             }
             onModelOpenEngines={() => navigate('/customize/engines')}
-            onModelNewChat={
-              onNewChat &&
-              (() => {
-                void onNewChat();
-              })
-            }
             currentExecutionAgentId={
               stagedAgentChange ? undefined : activeSession.executionAgentId
             }
@@ -3709,7 +3741,10 @@ function LiveConversationBody({
                 return;
               }
               if (model.executionAgentId !== activeSession.executionAgentId) {
-                if (!chatWorkspace && onExecutionModelSelect) {
+                if (
+                  onExecutionModelSelect &&
+                  (!chatWorkspace || !engineChangeBlockedReason)
+                ) {
                   chatInput.handleModelClose();
                   onExecutionModelSelect(model);
                   return;

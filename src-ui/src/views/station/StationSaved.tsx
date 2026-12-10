@@ -5,7 +5,6 @@ import {
 } from '@kontourai/station-connect';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { ManagedRemoteClientsNote } from '../../components/managed/ManagedRemoteClientsNote';
-import { PairingEndpointSuggestions } from '../../components/PairingEndpointSuggestions';
 import { StationExtensionsAccess } from '../../components/registry/StationExtensionsAccess';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
@@ -109,9 +108,6 @@ export function StationSaved() {
         authenticatedRequest={
           profile.isDesktop ? authenticatedFetch : undefined
         }
-        renderPairingEndpointSuggestions={(input) => (
-          <PairingEndpointSuggestions {...input} />
-        )}
       />
     </div>
   );

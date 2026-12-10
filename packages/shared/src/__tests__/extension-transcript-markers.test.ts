@@ -358,6 +358,18 @@ describe('extension transcript markers (station#3415)', () => {
       ['grok-session', 'conversation-rewound', 'conversation-rewound'],
       ['station-workload', 'command-oom-killed', 'workload-command-oom-killed'],
       ['kiro-acp', 'context-compacted', 'context-compacted'],
+      [
+        'claude-transcript',
+        'background-task-finished',
+        'background-task-finished',
+      ],
+      ['claude-transcript', 'background-task-failed', 'background-task-failed'],
+      [
+        'claude-transcript',
+        'background-task-stopped',
+        'background-task-stopped',
+      ],
+      ['claude-transcript', 'background-task-update', 'background-task-update'],
     ]);
     expect(
       extensionTranscriptMarker('codex-rollout', 'Context-Compacted'),

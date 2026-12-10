@@ -38,6 +38,16 @@ engine sign-in permission.
 Opt-in DNS-SD publication exposes a service name, actual bound API port and
 private IPv4 address with TXT `v=1`, `transport=http`, plus an optional canonical
 HTTPS DNS `appOrigin` under the default-off dynamic publication preview.
+A loopback-only listener publishes only with that preview and exactly one owned
+HTTPS app origin: TXT `transport=https`, that origin's port, and the LAN address
+records of this computer. This reveals the node's tailnet MagicDNS name to the
+local network, on any Wi-Fi the computer joins (the setting's description says
+so); nothing listens at the advertised LAN address, and clients connect only to
+`appOrigin`. Withdrawal follows only an answered Tailscale lookup: one that
+fails, times out or finds Tailscale offline keeps the current advertisement, so
+the hint can outlive a removed mapping or Funnel turning on until Tailscale
+answers again. It stays a hint: Origin admission reads ownership on its own (an
+answer trusted for at most 1 second) and fails closed.
 Its local-operator setting does not widen the listener or firewall.
 DNS-SD names, address records and HTTPS app-origin hints are
 untrusted hints; a malicious LAN advertiser can supply a plausible name.
@@ -1106,9 +1116,11 @@ a preapproved bearer invitation bypasses the later decision where protected
 promotion would be reviewed. `coding:exec` and `approval:full-access` remain
 available as explicit Device-use grants. A leaked invitation can be redeemed by
 its first holder; use request-time approval when the operator needs to identify the recipient
-before granting access. Default API offers and unsolicited access requests
-retain request-time confirmation. Host CLI invitations and the pairing panel
-explicitly select approval at creation.
+before granting access. Default API offers, unsolicited access requests, and
+**Connect a device** use request-time confirmation. Publishing the Station on
+the tailnet or entering another address in that panel still requires the
+approver to type the device's matching number. The host CLI can explicitly
+approve at creation.
 
 Two other paths do not go through the preset selector at all, and both
 default to the historical four-token grant rather than Standard:
@@ -2436,6 +2448,43 @@ exists to prevent. Disclosed test coverage: the real-process test uses
 `pgrep`/`ps` and genuine POSIX process groups and proves only that path; the
 platform SELECTION is unit-tested with a mocked platform, and no run on a
 real Windows host backs the `taskkill` behaviour itself.
+
+### Matching numbers on access requests
+
+A requester controls its device label and can send a look-alike request while a
+person is connecting their own device. The receiving Station assigns six random
+decimal digits, including leading zeros, to each request that waits for human
+approval. The Station keeps values distinct across pending requests and recently
+decided requests until their original expiry, at most five minutes. Only the
+requester’s response carries the value. Approver lists, notifications, attention
+items and consent reads expose the request and its entry requirement.
+
+An approver types the digits displayed on the device. The Station establishes
+approval authority before comparing and requires deny authority before a
+mismatch can turn a request down. A complete entry gets one comparison against
+the pending request. A correct entry approves it and a wrong entry ends it.
+Missing or malformed input leaves the request pending. Operator sessions and
+account-bound reviews collect the digits on the separate consent origin. They
+verify the session, origin, nonce and fresh passkey assertion before comparing.
+At commit they recheck the session, target and the passkey used for the
+assertion. An account-bound review also revalidates the provider session
+before these final checks. A mismatch records a bounded audit outcome
+and is reported only to an exchange with the matching request and proof.
+
+Waiting delegation requests follow the same rule. Preapproved offers and
+provider-verified relay enrollment retain their distinct approval paths.
+A requester that cannot display a number is refused before a waiting request
+is created. Current clients check the Station’s capability before starting a
+new access request. An older requester can still redeem a preapproved code from a current Station.
+Older approvers receive a refusal when they attempt a human approval without
+entry. A requester with a saved numberless request can update and start again.
+
+The match depends on the approver taking the digits from the device in front
+of them. A trusted approver can still type digits supplied by an attacker.
+A transport attacker who can rewrite the requester’s response can also obtain
+its exchange proof. The number check does not establish transport integrity.
+See [pairing service](../../src-server/services/ssh/device-pairing-service.ts)
+and [operator device access](../design/operator-device-access.md).
 
 ### Historical pairing approval finding (pre-station#2051, station#1490)
 

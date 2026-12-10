@@ -2622,6 +2622,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         account
           ? { principalId: 'human:deployment:dana', kind: 'account' }
           : undefined,
+        { matchNumber: request.matchNumber, mayDeny: true },
       );
       return pairing.exchange({
         offerId: offer.offerId,

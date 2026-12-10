@@ -449,6 +449,8 @@ export interface DevicePairingAttentionItem extends AttentionItemBase {
    * `viewerCanDecide` then.
    */
   viewerCanApprove?: boolean;
+  /** Where the viewer can enter the number, exposed only when they can approve. */
+  numberEntry?: 'here' | 'passkey-page';
   /** The same for Deny, with the deny route's own caller and kind rules. */
   viewerCanDeny?: boolean;
   /** Review must continue in pairing management when account binding is required. */

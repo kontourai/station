@@ -14,7 +14,7 @@ export const DEVICE_PAIRING_NOTIFICATION_CATEGORY =
   BLOCKING_NOTIFICATION_CATEGORIES.devicePairing;
 
 interface PairingRequestSource {
-  listRequests(): DevicePairingRequest[];
+  listRequests(options?: { includeDenied?: boolean }): DevicePairingRequest[];
 }
 
 /**
@@ -73,7 +73,7 @@ export class DevicePairingNotificationProvider
         .filter((request) => request.expiresAt > now)
         .map((request) => ({
           category: DEVICE_PAIRING_NOTIFICATION_CATEGORY,
-          title: 'A device is asking to pair',
+          title: 'A device is asking to connect',
           body: `${request.deviceName} is waiting for approval on this Station.`,
           priority: 'high' as const,
           // The request window is short. Letting the notification outlive it
@@ -103,7 +103,7 @@ export class DevicePairingNotificationProvider
     const now = Date.now();
     const updates: NotificationStatusUpdate[] = [];
 
-    const requests = pairing.listRequests();
+    const requests = pairing.listRequests({ includeDenied: true });
     for (const request of requests) {
       const dedupeTag = `${DEVICE_PAIRING_NOTIFICATION_SOURCE}:${request.requestId}`;
 

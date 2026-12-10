@@ -1,0 +1,7 @@
+{
+  "revision": "80cb28c249178e958980831aa1bdb873bbf09da5",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the pane-apps preview row's removal sentence against RemovePluginModal gating on useSurfaceVisibilityFlags and the pluginPaneAppRemoval capability.","inputs":["docs/user/settings.md"]}
+  ]
+}

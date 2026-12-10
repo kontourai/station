@@ -40,7 +40,11 @@ export function createAttentionRoutes(
         scope: string;
         requireAccountBinding?: boolean;
       },
-    ) => { approve: boolean; deny: boolean };
+    ) => {
+      approve: boolean;
+      deny: boolean;
+      numberEntry?: 'here' | 'passkey-page';
+    };
     /**
      * #2323 S5: whether THIS request's caller is the Station operator, the
      * one person plugin lifecycle proposals are addressed to. Absent fails

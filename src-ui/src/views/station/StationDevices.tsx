@@ -14,16 +14,18 @@ import {
   type PairingScope,
   parsePairingScope,
 } from '@kontourai/station-contracts/environment-security';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import {
   STATION_GROUP_LABELS,
   type StationPerson,
 } from '@kontourai/station-contracts/station-groups';
 import { useStationPeopleQuery } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { navigationStore } from '../../contexts/navigation-store';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
@@ -202,8 +204,14 @@ function AccessEditor({
         </p>
       ) : null}
       <div className="station-access-editor__actions">
-        <Button size="sm" variant="danger" disabled={busy} onClick={onRemove}>
-          Remove device
+        <Button
+          size="sm"
+          variant="danger"
+          disabled={busy}
+          onClick={onRemove}
+          aria-label={`${PAIRING_LABELS.removeDevice} ${device.name}`}
+        >
+          {PAIRING_LABELS.removeDevice}
         </Button>
         <Button
           size="sm"
@@ -426,6 +434,11 @@ function DeviceEntry({
  * A refusal or a cancelled confirmation shows beside the device it concerns.
  */
 export function StationDevices() {
+  const request = useSyncExternalStore(
+    navigationStore.subscribe,
+    () => new URLSearchParams(window.location.search).get('request'),
+    () => null,
+  );
   const isMobile = useIsMobile();
   const { query, devices } = useDevicesWithAccess();
   const people = useStationPeopleQuery();
@@ -552,7 +565,7 @@ export function StationDevices() {
       <Empty
         variant="compact"
         label="Devices appear here once you approve them"
-        description="Connect a phone or computer, and it appears here once you approve it."
+        description="Choose Connect a device to add a phone or computer."
       />
     );
   else {
@@ -622,11 +635,11 @@ export function StationDevices() {
   return (
     <div className="station-section">
       <PageCreateAction
-        label="Connect a device"
+        label={PAIRING_LABELS.connectDevice}
         phone="inline"
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
-      <PendingAccessRequests />
+      <PendingAccessRequests focusRequest={request} />
       {body}
       {devices && devices.length > 0 ? (
         <p className="station-devices__footnote">
@@ -648,7 +661,7 @@ export function StationDevices() {
               : `${confirmRemove.name} loses access to ${stationName} immediately. It can connect again later.`
             : ''
         }
-        confirmLabel="Remove"
+        confirmLabel={PAIRING_LABELS.removeDevice}
         variant="danger"
         // The same bottom sheet "Confirm it's you" uses on a phone.
         overlayClassName="responsive-sheet"

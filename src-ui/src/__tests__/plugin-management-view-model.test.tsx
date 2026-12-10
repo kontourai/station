@@ -75,6 +75,7 @@ const mocks = vi.hoisted(() => ({
   proposalQueryIds: [] as Array<string | null | undefined>,
   updateMutate: vi.fn(),
   removeMutate: vi.fn(),
+  removeAppsMutate: vi.fn(),
   // #2323 S4: what `GET /api/plugin-sources` reported.
   localSources: [] as unknown[],
   // Absent unless a test mounts the toast surface.
@@ -153,6 +154,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     mutateAsync: async (...args: unknown[]) =>
       mocks.removeMutate(...args) ?? {},
   }),
+  useRemovePluginPaneAppsMutation: () => ({ mutate: mocks.removeAppsMutate }),
   usePluginLifecycleProposalQuery: (id: string | null | undefined) => {
     mocks.proposalQueryIds.push(id);
     return id
@@ -234,6 +236,7 @@ describe('usePluginManagementViewModel', () => {
     mocks.updateMutate.mockReset();
     mocks.toast = null;
     mocks.removeMutate.mockReset();
+    mocks.removeAppsMutate.mockReset();
     mocks.localSources = [];
     window.history.replaceState(null, '', '/plugins');
   });
@@ -1612,6 +1615,48 @@ describe('update and remove saved without being applied', () => {
       type: 'warning',
       text: 'network-kit was updated, but Station did not say whether it is active. If its row reads Needs recovery, choose Recover plugin there.',
     });
+  });
+
+  // #6086: the apps the remove question named go once the plugin has.
+  test('removes the named apps only after the plugin is removed, and says so when they could not be', async () => {
+    mocks.removeAppsMutate.mockReset();
+    let finish: (() => void) | undefined;
+    mocks.removeMutate.mockImplementation((_target, options) => {
+      finish = () => options.onSuccess({ success: true });
+    });
+    const { result } = renderHook(() => usePluginManagementViewModel());
+    act(() => result.current.remove('network-kit', ['network', 'network-2']));
+    expect(mocks.removeAppsMutate).not.toHaveBeenCalled();
+    mocks.removeAppsMutate.mockImplementation((_input, options) =>
+      options.onError(new Error('Board not found')),
+    );
+    await act(async () => finish?.());
+    expect(mocks.removeAppsMutate).toHaveBeenCalledWith(
+      { plugin: 'network-kit', slugs: ['network', 'network-2'] },
+      expect.anything(),
+    );
+    expect(result.current.message).toEqual({
+      type: 'error',
+      text: 'Removed network-kit. Its apps are still in your sidebar.',
+    });
+  });
+
+  test('a failed removal leaves the apps alone, and no named apps means no app removal', async () => {
+    mocks.removeAppsMutate.mockReset();
+    mocks.removeMutate.mockImplementationOnce((_target, options) =>
+      options.onError(new Error('Removal failed')),
+    );
+    const { result } = renderHook(() => usePluginManagementViewModel());
+    await act(async () => {
+      result.current.remove('network-kit', ['network']);
+    });
+    mocks.removeMutate.mockImplementationOnce((_target, options) =>
+      options.onSuccess({ success: true }),
+    );
+    await act(async () => {
+      result.current.remove('network-kit');
+    });
+    expect(mocks.removeAppsMutate).not.toHaveBeenCalled();
   });
 
   test('a removal is reported as a toast, which reads at phone width where the empty list hides the detail message', async () => {

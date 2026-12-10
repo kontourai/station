@@ -51,10 +51,17 @@ import {
   PersonalBoardAuthoringRequired,
   PersonalBoardMoveConflict,
   PersonalLayoutConflictError,
+  PersonalLayoutOrderError,
   PersonalLayoutService,
   ProjectLayoutRefusedError,
   personalLayoutOwner,
 } from '../../services/layouts/personal-layout-service.js';
+import {
+  PLUGIN_PANE_APP_CONFIG_KEY,
+  type PluginPaneAppProvenance,
+  pluginPaneAppBoardState,
+  pluginPaneAppBoards,
+} from '../../services/layouts/plugin-pane-app-boards.js';
 import type { InstalledPluginWorkspacePaneContribution } from '../../services/plugins/distribution-profile-service.js';
 import {
   personalBoardDismissSchema,
@@ -170,9 +177,14 @@ export interface PersonalLayoutRouteDeps {
   ) => ResolvedCatalogLayout | undefined;
 }
 
+/** #5463: the person's app order, first first; at most the list bound. */
+const layoutOrderSchema = z
+  .object({ slugs: z.array(z.string().min(1).max(200)).max(500) })
+  .strict();
+
 /**
- * The typed refusal `POST /layouts/from-plugin-pane` and
- * `POST /layouts/from-plugin-layout` answer while their preview is off.
+ * The typed refusal the Plugin apps routes (`from-plugin-pane`,
+ * `from-plugin-layout`, `reorder`) answer while the `pane-apps` preview is off.
  */
 const PANE_APPS_PREVIEW_DISABLED = {
   success: false,
@@ -184,6 +196,14 @@ const PANE_APPS_PREVIEW_DISABLED = {
 
 const paneAppSchema = z
   .object({ plugin: z.string().min(1), paneId: z.string().min(1) })
+  .strict();
+
+const paneAppRemovalSchema = z
+  .object({
+    plugin: z.string().min(1),
+    /** The Boards the remove question named; nothing else is removed. */
+    slugs: z.array(z.string().min(1)).max(200),
+  })
   .strict();
 
 const layoutAppSchema = z
@@ -454,6 +474,37 @@ export function createPersonalLayoutRoutes(
     }),
   );
 
+  // #5463: Move up / Move down on an Apps row stores the person's order.
+  // POST beside `/layouts`, whose other POSTs all carry a suffix after the
+  // slug, so a Board named "reorder" stays addressable.
+  app.post(
+    '/layouts/reorder',
+    validate(layoutOrderSchema),
+    withOwner(async (c, owner) => {
+      if (deps.paneAppsEnabled?.() !== true)
+        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
+      try {
+        const ordered = await service.reorder(owner, getBody(c).slugs);
+        return c.json({
+          success: true,
+          data: ordered.map((item) => item.slug),
+        });
+      } catch (error) {
+        if (!(error instanceof PersonalLayoutOrderError)) throw error;
+        return c.json(
+          {
+            success: false,
+            // A fixed sentence: the service's reason can name a slug the
+            // caller sent, and a route does not echo it back.
+            error: 'That order names an app twice, or one you do not have.',
+            code: 'invalid_order',
+          },
+          400,
+        );
+      }
+    }),
+  );
+
   app.post(
     '/layouts',
     validate(personalLayoutCreateSchema),
@@ -575,6 +626,12 @@ export function createPersonalLayoutRoutes(
               : {}),
             config: {
               plugin,
+              [PLUGIN_PANE_APP_CONFIG_KEY]: {
+                plugin,
+                paneId,
+                component: componentName,
+                name: descriptor.name,
+              } satisfies PluginPaneAppProvenance,
               tabs: [
                 {
                   id: 'main',
@@ -685,6 +742,63 @@ export function createPersonalLayoutRoutes(
         { success: false, error: 'Could not add this app. Try again.' },
         409,
       );
+    }),
+  );
+
+  /**
+   * The caller's Boards made from a plugin's panes (#6086), for the question
+   * Station asks before removing that plugin: `remove` lists the unchanged
+   * ones removing it also takes away, `keep` the ones the person changed.
+   * Reads only the caller's own records, by what they recorded when made, so
+   * it says nothing about whether the plugin is installed or visible.
+   */
+  app.get(
+    // Not `/layouts/from-plugin-pane`: `GET /layouts/:layoutSlug` owns every
+    // two-segment read, and a Board may be named that.
+    '/layouts/from-plugin-pane/boards',
+    withOwner((c, owner) => {
+      if (deps.paneAppsEnabled?.() !== true)
+        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
+      const plugin = c.req.query('plugin');
+      if (!plugin)
+        return c.json({ success: false, error: 'Name a plugin.' }, 400);
+      const boards = service
+        .list(owner)
+        .map((item) => service.get(owner, item.slug))
+        .filter((layout): layout is LayoutConfig => layout !== undefined);
+      return c.json({
+        success: true,
+        data: { plugin, ...pluginPaneAppBoards(boards, plugin) },
+      });
+    }),
+  );
+
+  /**
+   * Remove the caller's app Boards made from a plugin's panes, once the
+   * plugin is removed (#6086). Only the slugs the remove question named, and
+   * only those still unchanged when this runs: a Board renamed or given more
+   * tabs since is kept and answered in `kept`.
+   */
+  app.post(
+    '/layouts/from-plugin-pane/remove',
+    validate(paneAppRemovalSchema),
+    withOwner(async (c, owner) => {
+      if (deps.paneAppsEnabled?.() !== true)
+        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
+      const { plugin, slugs } = getBody(c);
+      const removed: string[] = [];
+      const kept: string[] = [];
+      for (const slug of new Set(slugs)) {
+        if (!isSafePathSegment(slug)) continue;
+        const board = service.get(owner, slug);
+        const state = board
+          ? pluginPaneAppBoardState(board, plugin)
+          : undefined;
+        if (state === 'changed') kept.push(slug);
+        if (state === 'unchanged' && (await service.remove(owner, slug)))
+          removed.push(slug);
+      }
+      return c.json({ success: true, data: { plugin, removed, kept } });
     }),
   );
 

@@ -7,8 +7,8 @@ An **Engine** is an agent app such as Codex or Claude Code that runs its own loo
 next action. Tools and Knowledge are Customize items too. Connections is no longer a page of
 its own; its old addresses open the matching Customize item. The **Station** page (`/station`) holds
 the devices with access, the people who use the Station, other Stations and the Stations this
-browser saved; it is opened from the Customize landing, from **Settings → Devices** and from the
-command palette. Computers is not listed in Customize, the palette or Settings (SSH computers and
+browser saved; it is opened from the Customize landing, from **Settings → Pairing → Open the
+Station page**, from the Station menu's **Manage Station** and from the command palette. Computers is not listed in Customize, the palette or Settings (SSH computers and
 broker routes are hidden for the first release), but two screens still link to its address,
 `/connections/computers`: the Project page's relay sign-in prompt and an open remote chat. The
 address also opens for the relay invites that name it. The Customize landing also links to Apps (`/apps`),
@@ -422,7 +422,9 @@ Choose either or both access requests:
 - **Let the current Station send work to the destination** requests a separate,
   server-held delegation grant.
 
-Each request needs its own receiver approval. Peer enrollment also requires an
+Each request has its own six-digit number. Give the receiver’s approver the
+number shown for the access they are reviewing. A different number turns that
+request down. Peer enrollment also requires an
 operator-authorized session on the controlling Station; ordinary paired-device
 access cannot manage peer credentials. If that authority is unavailable, the
 dialog explains the limitation instead of asking for an operator key. Existing
@@ -455,8 +457,9 @@ default picker.
 
 Once the sending Station confirms a peer request, **Check approval** completes
 that existing enrollment. Before confirmation, **Retry this same request** keeps
-its retained identity and destination. Each state offers cancellation separately;
-retry does not create a replacement automatically. If an exchange outcome is unknown, inspect or
+its retained identity and destination. The live request offers cancellation.
+If the number didn’t match, **Ask again** creates a new request for the same
+Station and shows its new number. If an exchange outcome is unknown, inspect or
 revoke the receiver's grant before starting again. Cancelling a local pending
 request does not revoke an already approved receiver grant. After confirmed
 cancellation, **Choose another Station** returns to destination selection.
@@ -493,7 +496,7 @@ previous one, so the shortcut and Enter flip back. With five or more saved
 Stations a filter (**Find a Station**) appears: type to filter, and Enter
 switches to the first match. Stations that do not match fold into one line,
 "n more don't match", with a link to the Station page. **Connect a device**
-opens the **Connect a phone or computer** step. **Manage Station** opens the
+opens the [Connect a device](#the-connect-a-device-screen) dialog. **Manage Station** opens the
 Station page. On a phone that is itself a paired device the header reads **This
 phone’s access: Standard** (its own level, as the Devices page words it) in
 place of how it is reached, or **Can't connect · This phone’s access:
@@ -507,6 +510,16 @@ phone's access line in the header; an unanswered check says nothing about the
 level. The same browser sees the same menu at any width. Holding the phone's
 chip shows the full name without opening the menu. Forgetting a Station and
 a Station's details live on the Station page, not in the menu.
+
+Each Station keeps its own place. Switching remembers where you were on the
+Station you leave (the page, the open chat, the last Project and the dock's
+Project) and returns you to where you left the Station you switch to, or to
+Home the first time. The chats open in the dock belong to the Station they
+were opened on: switching puts them away, not closed, with any text you had
+not sent, and they come back when you switch back. Each tab keeps its own. A
+notification that switches Station opens its own conversation instead of the
+remembered place. Pages you visited before a switch stay in the browser's
+history, so Back can return to one of them on the Station you switched to.
 
 For the current Station, one or two missed health checks show yellow
 **Reconnecting…**. A third consecutive timeout or unreachable check turns the
@@ -568,7 +581,7 @@ even when this device is already paired, so you can request fresh approval.
 It is not offered for an inactive Station or a connection managed by the
 native host. Completing reauthorization still requires Station approval.
 A row with an open access request reads **Waiting for approval** rather than
-**Can't connect**, shows the request's countdown, and offers **Stop waiting**;
+**Can't connect**, shows the request's number and countdown, and offers **Stop waiting**;
 the request keeps polling while the manager is open and connects on approval.
 The manager uses the current Station's live status; inactive rows show
 **Not checked** until checked there. Connections with valid saved access do
@@ -2949,14 +2962,13 @@ the Station host with `station environment access scope`; `access:manage` is
 never granted this way. A phone or browser that uses Station's **Request
 access** screen asks for full device access: Standard plus **Run commands**
 and **Skip approval prompts**. Whoever approves sees "asks for full device
-access" and approves it as asked, or opens **Limit access** to untick
-permissions first; only the operator (including one of the owner's own devices
+access" and enters the six digits from the device. **Limit access** lets them
+untick permissions before approving; only the operator (including one of the owner's own devices
 with [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02))
 can approve the two elevated ones. In
 **Needs attention** the request is one line with **Review**, which opens the
 details. A paired browser can sign in with an enrolled operator passkey and
-confirm an ordinary pairing request on the consent origin; the request remains
-pending until confirmation. See [operator passkeys](operator-passkeys.md) for
+enter the number and confirm an ordinary pairing request on the consent origin. See [operator passkeys](operator-passkeys.md) for
 setup and availability. (The share prompt's **Request pairing for this browser** still
 asks for the full default grant; it says so on screen.) The requesting
 screen says the same level, and a grant approved as asked is listed as
@@ -3078,23 +3090,52 @@ implicit service picker is not used while a foreground scan is owned; its
 Activity would pause Station and correctly cancel that scan. See Android's
 [local-network permission contract](https://developer.android.com/reference/android/net/nsd/NsdManager).
 
-On the host, open **Settings → Pairing → Discover this Station nearby**.
+On the host, open the Station page and, under **Devices with access**, turn on
+**Let nearby devices find this Station** (Settings → Pairing links there).
 This saved Station setting (`lanDiscoveryEnabled`) defaults to off. Only the
 Station's local operator may change it. Enabling it exposes the Station service
-name and local API address to nearby devices. The status below the switch is a
-runtime observation: a saved enabled choice does not prove publication. A
-loopback-only listener needs an explicitly configured LAN listener; discovery
-never changes the listener binding or firewall. Failed publication reports an
-unavailable state without stopping Station. Check network permissions and toggle
-off and on to retry. Private IPv4 LAN interfaces are supported; IPv6 listeners (including `::`, whose dual-stack reachability is not assumed)
+name and local API address to nearby devices. On a
+[loopback-only host](#loopback-only-hosts) it may instead share this computer's
+tailnet address (its MagicDNS name and HTTPS port) with the local network, on
+any Wi-Fi the computer joins, and the switch's description says so. The status below the switch is a
+runtime observation: a saved enabled choice does not prove publication.
+Discovery never changes the listener binding or firewall. Failed publication
+reports an unavailable state without stopping Station. Check network permissions
+and toggle off and on to retry. Private IPv4 LAN interfaces are supported; IPv6 listeners (including `::`, whose dual-stack reachability is not assumed)
 and public-only listeners report unavailable.
+
+<a id="loopback-only-hosts"></a>
+A Station whose API listens only on loopback (`127.x` or `::1`), as the desktop
+app does, cannot be reached from another device at a LAN address. Its Devices
+with access section says so whether the switch is on or off ("This computer only
+accepts local connections, so nearby devices can't reach it directly") and offers
+**Connect a device**. With the switch on, such a Station advertises only when the
+`dynamic-route-publications` preview finds exactly one HTTPS app address this
+Station owns: a Tailscale Serve mapping on this node's MagicDNS name whose every
+handler proxies to this Station's API or UI port, with Funnel off. It then
+publishes `_station._tcp` on every eligible private IPv4 interface with TXT
+`v=1`, `transport=https` and `appOrigin=<that address>`, and the status reads
+`published-app-origin` ("Nearby devices are pointed to https://… (they must be
+on your tailnet)"). The SRV port is that address's own port, and the address
+records are the LAN interfaces; neither is a listener, so clients connect only to
+`appOrigin`. Without such an address the state stays `loopback-only` and nothing
+is published. While advertised, the address is rechecked every five seconds;
+while there is none (no mapping, or no usable Tailscale), every 30 seconds. When
+Tailscale answers that the address changed, the advertisement is replaced, and
+when it answers that the address is gone (mapping removed, Funnel turned on,
+several addresses, or the preview turned off), the advertisement is withdrawn. A
+check that cannot answer (the CLI fails or times out, or Tailscale is offline,
+as just after waking) keeps the current advertisement until one can. The advertisement makes this node's MagicDNS name visible on the
+local network; devices that are not on the tailnet see it but cannot connect.
 
 The Node API publishes `_station._tcp.local` only after its listener binds,
 using that listener's actual port. TXT contains `v=1` and `transport=http`.
 The default-off `dynamic-route-publications` preview can also publish an
 `appOrigin` hint: an exact canonical HTTPS DNS origin for this Station's app.
 The native adapter still requires a resolved private LAN endpoint, prefers a
-valid HTTPS hint, and otherwise retains the legacy LAN URL.
+valid HTTPS hint, and otherwise retains the legacy LAN URL. A `transport=https`
+advertisement (a [loopback-only host](#loopback-only-hosts)) yields a candidate
+only with a valid `appOrigin` and never falls back to the LAN address and port.
 The adapter restricts address records and multicast sockets to private IPv4
 interfaces reachable through the actual listener binding. A specific bind does
 not advertise another interface. Disable, listener stop, port restart, and
@@ -3137,33 +3178,95 @@ or DNS record overrides are used. Interface changes are checked every five
 seconds; publication is rebuilt using the current eligible addresses.
 
 <a id="suggested-tailscale-endpoints"></a>
-When creating a pairing code, the host can suggest an existing HTTPS Tailscale
-Serve mapping. `GET /api/pairing/endpoint-suggestions` requires the existing
-pairing-management authority and revalidates the principal after lookup. It
-returns at most eight canonical endpoints, or an empty list if the daemon cannot
-establish a mapping. The existing resolver caches reads for 30 seconds and
-checks this node's MagicDNS name and Serve mappings to the Station's configured
-API or UI-proxy port. This proves daemon configuration, not reachability from a
-phone. `ALLOWED_ORIGINS` is not used as mapping evidence. Which Serve origin is
-trusted as this Station's own (see [Saved Station addresses](#saved-station-addresses))
-does not use this 30-second cache: that admission has its own single-flight
-daemon read, trusted for at most 1 second from when it started, and refused
-when a reply comes later than that, when the daemon fails, or when it
-takes more than 3 seconds. The selected address
-stays visible and an explicit edit takes precedence over a suggestion. No
-Tailscale configuration or listener binding is changed.
+Connect a device offers an existing HTTPS Tailscale Serve mapping as a route
+only when this Station owns it: every handler on that listener proxies to this
+Station's API or UI-proxy port, Funnel is off, and no raw TCP forward or
+foreground session can replace it. A listener shared with another app (for
+example `/` to Station and `/other/` to something else on port 443) is left
+out, because a page served there is refused as `Origin` and the offered
+address would then be turned away. The same rule decides what
+`GET /api/system/routes` reports as `tailscale-https`, what
+`GET /api/pairing/endpoint-suggestions` returns, and which addresses the
+**Allowed addresses** list shows as Station's own. A shared origin can still be
+allowed explicitly under **Station › Devices with access › Allowed
+addresses**. `GET /api/pairing/endpoint-suggestions` requires the existing
+pairing-management authority, revalidates the principal after lookup, and
+returns at most eight canonical endpoints, or an empty list if the daemon
+cannot establish one. The resolver caches reads for 30 seconds and checks this
+node's MagicDNS name and Serve mappings. This proves daemon configuration, not
+reachability from a phone. `ALLOWED_ORIGINS` is not used as mapping evidence.
+Which Serve origin is trusted as this Station's own (see
+[Saved Station addresses](#saved-station-addresses)) does not use this
+30-second cache: that admission has its own single-flight daemon read, trusted
+for at most 1 second from when it started, and refused when a reply comes
+later than that, when the daemon fails, or when it takes more than 3 seconds.
+No Tailscale configuration or listener binding is changed.
+
+<a id="check-a-typed-address"></a>
+An address typed into **Use another address** (or the address form) is checked
+before it goes into a code. **Create pairing code** first calls
+`POST /api/pairing/endpoint-check` with `{ "endpoint": "<https origin>" }`. The
+host, not the browser, reads `<address>/.well-known/station/v1` (no
+credentials, no redirects, 5 seconds for the whole read, 64 KiB) and compares
+the environment id with its own. A loopback or unspecified address (127/8,
+`localhost`, `0.0.0.0`, `::`, `::1` or an IPv4-mapped form) is refused before
+any check, by the same rule on both sides. An answer that arrives after the
+address was edited is dropped: nothing is shown and no code is made for it. For this node's own MagicDNS name it dials the node's Tailscale
+address, as publishing does. When a different Station answers, or nothing
+answers from this computer, the panel says so and offers **Create anyway**,
+because a phone can sometimes reach an address its host cannot. An address the
+Station already reported as a route is not checked again. A host without the
+check (an older Station's `404`) or any other refusal makes the code unchecked,
+as before. The route has the authority of creating the code and refuses agents
+([route](../../src-server/runtime/routes/pairing-endpoint-check-route.ts)).
+
+<a id="the-connect-a-device-screen"></a>
+## The Connect a device screen
+
+**Connect a device** (the Station menu, the Station page's **Devices with
+access**, the Overview, the Computers chooser and the command palette all open
+it) takes its pairing address from `GET /api/system/routes`, the addresses this
+Station reports it is reached on, and opens straight to a code on the best one
+([routes](../../packages/connect/src/core/pairingRoutes.ts)). The screen shows,
+top to bottom:
+
+- **Reach this Station through**, only when there are several HTTPS addresses,
+  each with a short hint. With one, its address is shown under the code.
+- The QR code. Under it, **Scan it with your phone’s Camera app. Opens
+  Station** (or **Station Nightly**), with **Change**, which opens **More
+  options** at the app choice. The QR code is a link for that app; a phone with
+  only the other one installed opens nothing. The desktop app starts on its own
+  channel. A browser page asks the Station it is connected to
+  (`build.channel` in `GET /api/system/status`) and starts on Station Nightly
+  for a Nightly Station, on Station otherwise
+  ([`pairingAppChannel`](../../src-ui/src/components/OnboardingGate.tsx)).
+- The pairing code, how long it lasts, **Copy link** and **Copy code**.
+- **More options**: the access the code grants, **Scan with** (**Phone’s
+  Camera app**, or **Station app: Scan a QR code**, which shows the raw payload
+  for Station's own scanner) and **Station app on your phone** (Station or
+  Station Nightly, with that channel's download links).
+
+On the phone, the Camera app opens the Station app, which shows the offer and
+asks to confirm. A phone already in Station chooses **Scan a QR code**; one
+without a camera chooses **Enter a pairing code** and types the code and the
+address under the QR code. A new phone's welcome leads with the Camera app
+steps, then the inline code card, then **Scan a QR code**, **Find nearby
+Stations** and the sample workspace
+([welcome](../../src-ui/src/components/MobileWelcomeBoundary.tsx)). The words
+come from `PAIRING_LABELS` in
+[`pairing-copy.ts`](../../packages/contracts/src/pairing-copy.ts).
 
 ## Make this Station reachable from Connect a device
 
-**Connect a device** takes its pairing address from `GET /api/system/routes`
-(the addresses this Station reports it is reached on). A pairing code carries a
-secret, so the panel offers only HTTPS addresses on a host other than this
+A pairing code needs an address a phone can reach. Because the code carries a
+secret, the panel offers only HTTPS addresses on a host other than this
 computer, best first; loopback is never offered. The desktop app's local
 Station listens on `127.0.0.1` only, so until something such as Tailscale Serve
 points at it there is no such address.
 
-With **Reachable from Connect a device** (`host-reachability`) on in
-**Settings → Advanced → Feature previews**, the panel then reads
+When there is none and **Reachable from Connect a device**
+(`host-reachability`) is on in **Settings → Advanced → Feature previews**, the
+panel reads
 `GET /api/pairing/reachability` and shows why, with the one action that fixes
 it, instead of a blank address field:
 
@@ -3177,7 +3280,8 @@ it, instead of a blank address field:
 
 When the Station listens only on this computer, the panel also says so, since
 that is why no local-network address appears. **Use another address** keeps the
-manual address field and the [suggested Tailscale endpoints](#suggested-tailscale-endpoints).
+manual address field, and [checks a typed address](#check-a-typed-address)
+before making the code.
 When several HTTPS addresses exist, **Reach this Station through** lists each
 with a short hint.
 
@@ -3203,7 +3307,9 @@ The Station:
    removes the new listener again and reports why.
 6. Clears its cached Serve lookups, including a lookup still running, so
    `/api/system/routes` and admission see the new address at once. The panel
-   then creates the code and shows the QR.
+   then creates the code and shows the QR. When the device requests access,
+   approve it by typing the six digits shown on that device. The code from
+   **Use another address** works the same way.
 
 A failure never hides a live mapping. When Station cannot confirm the new
 listener (`serve_unverified`) or cannot remove one it made (`remove_failed`),

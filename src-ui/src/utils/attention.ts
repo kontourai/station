@@ -1,5 +1,6 @@
 import {
   isAcknowledgeableAttentionKind,
+  isNeedsYouAttentionItem,
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
@@ -383,4 +384,12 @@ export function peerRequestDecision(
       requestEventId: reference.requestEventId as string,
     },
   };
+}
+
+export function isPendingPairingRequest(item: AttentionItem): boolean {
+  return (
+    item.kind === 'device-pairing' &&
+    item.viewerCanDecide &&
+    isNeedsYouAttentionItem(item)
+  );
 }

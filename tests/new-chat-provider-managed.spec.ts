@@ -1132,7 +1132,15 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
   await expect(rowModel).not.toContainText('runtime');
   await rowModel.click();
   const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
+  const savedModelPreference = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === '/api/me/preferences',
+  );
   await picker.getByRole('button', { name: /^GPT-5.5/ }).click();
+  const savedPreferences = await savedModelPreference;
+  expect(savedPreferences.ok()).toBe(true);
+  expect(await savedPreferences.json()).toMatchObject({ success: true });
   // Choosing the Model closes the picker; nothing is left to dismiss.
   await expect(picker).toBeHidden();
   const chip = await runSetupControl(startComposer(page), (panel) =>

@@ -1,0 +1,21 @@
+{
+  "revision": "d478cdd250f5a65634ffde0b4a1c0c7e01a46644",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the work-status projection and open-turn clock into the shared row. The same recorded state still owns lane placement and status words. Cleanup keeps its own status with no running duration.","inputs":["docs/architecture/module-map.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced watchdog silence through the shared work-status ladder and the separate in-chat banner. The row now puts compact timing beside its status. The transcript still reports the engine observation in its own wording.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/glossary.md","note":"The live-lane words and shared clock still apply. The examples with seconds and the promise of an identical display in Chat are stale for compact running rows, and the No progress status now has a separate time slot. The Responsive UI guide covers the current behavior. Glossary prose is inside the reserved hunk distance for the Automation change in PR 6100.","inputs":["docs/glossary.md","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Chats list timing explanation against the shared desktop, mobile and Home row consumers. A known turn start yields compact elapsed time and a spoken description. Quiet time comes from the watchdog, and a running row without a start leaves the time slot empty.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Verified that pending cleanup still reaches Stopping, Waiting on another Station process and Unknown through the owned-work rung. The row omits the Running for description during cleanup. The No progress word still follows the watchdog.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked that row timing reads the existing open-turn and watchdog fields. The owned-work state continues to drive cleanup wording and lane placement.","inputs":["docs/reference/contracts.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Last known path, which omits live timestamps on an unavailable observation. The moved row duration still uses that observed status and inherits its treatment of unavailable clocks.","inputs":["docs/user/concepts.md","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the existing Home and Inbox row entry points and action ownership. Status classification and row actions keep their original inputs. The adjacent slot now consistently renders compact run time.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]}
+  ]
+}

@@ -148,6 +148,7 @@ import {
 } from './task-worktree-store.js';
 import {
   defaultTaskWorktreePath,
+  WorktreePreparationError,
   WorktreeProvisioningService,
   type WorktreeTerminalState,
 } from './worktree-provisioning-service.js';
@@ -4908,6 +4909,12 @@ export class TaskGraphService {
           try {
             worktree = await this.provisionTaskWorktree(task.id, agentStart);
           } catch (error) {
+            if (error instanceof WorktreePreparationError)
+              return {
+                kind: 'refused' as const,
+                reason: error.taskMessage,
+                worktreeRefusal: error.refusal,
+              };
             return {
               kind: 'refused' as const,
               reason: `The Task's worktree could not be prepared: ${errorMessage(error)}`,
@@ -4949,7 +4956,15 @@ export class TaskGraphService {
                 metadata: { ...agentStart.metadata, worktree },
               };
             } catch (error) {
-              throw new TaskDispatchStartRefusedError(errorMessage(error));
+              throw new TaskDispatchStartRefusedError(
+                error instanceof WorktreePreparationError
+                  ? error.taskMessage
+                  : errorMessage(error),
+                undefined,
+                error instanceof WorktreePreparationError
+                  ? error.refusal
+                  : undefined,
+              );
             }
           }
           const taskSlug = this.resolveDispatchTaskSlug(
@@ -5014,7 +5029,13 @@ export class TaskGraphService {
                 worktree: agentStart.worktree,
               });
             } catch (error) {
-              throw new TaskDispatchStartRefusedError(errorMessage(error));
+              throw new TaskDispatchStartRefusedError(
+                errorMessage(error),
+                undefined,
+                error instanceof WorktreePreparationError
+                  ? error.refusal
+                  : undefined,
+              );
             }
           }
           await this.assertDispatchReservationProviderStarting(

@@ -437,9 +437,14 @@ describe('GET /presence/summary (station#4075 stage 3 slice 2)', () => {
           proof: offer.challenge,
           deviceName: kind,
         });
-        pairing.confirmRequest(request.requestId, {
-          kind: 'presented-credential',
-        });
+        pairing.confirmRequest(
+          request.requestId,
+          {
+            kind: 'presented-credential',
+          },
+          undefined,
+          { matchNumber: request.matchNumber, mayDeny: true },
+        );
         return `human:device:${
           pairing.exchange({
             offerId: offer.offerId,

@@ -81,6 +81,10 @@ vi.mock('../lib/startup-presentation', async (importOriginal) => ({
     };
   },
 }));
+vi.mock('../hooks/useActiveStationName', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../hooks/useActiveStationName')>()),
+  useThisStationName: () => 'Fixture Station',
+}));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({
@@ -425,6 +429,21 @@ test('the gear opens Settings › Notifications without a bulk dismissal control
   expect(screen.queryByRole('button', { name: /Dismiss eligible/ })).toBeNull();
 });
 
+function reviewPairing(surface: Pick<typeof screen, 'getByRole'>) {
+  fireEvent.click(surface.getByRole('button', { name: 'Review', exact: true }));
+  return within(screen.getByRole('dialog'));
+}
+
+function approvePairing(review: ReturnType<typeof reviewPairing>) {
+  fireEvent.change(
+    review.getByRole('textbox', { name: 'Number shown on the device' }),
+    {
+      target: { value: '482913' },
+    },
+  );
+  fireEvent.click(review.getByRole('button', { name: 'Approve' }));
+}
+
 test('a pairing row offers its decisions and suppresses the stored mirror', () => {
   attention.items = [
     {
@@ -450,9 +469,16 @@ test('a pairing row offers its decisions and suppresses the stored mirror', () =
   ];
   mount();
   expect(screen.getAllByText('A device is asking to pair')).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-  expect(confirmPairing).toHaveBeenCalledWith('pairing', expect.anything());
-  fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+  const review = reviewPairing(screen);
+  fireEvent.click(review.getByRole('button', { name: 'Approve' }));
+  expect(confirmPairing).not.toHaveBeenCalled();
+  expect(review.getByRole('alert').textContent).toBe('Type all six digits.');
+  approvePairing(review);
+  expect(confirmPairing).toHaveBeenCalledWith(
+    { requestId: 'pairing', scope: undefined, matchNumber: '482913' },
+    expect.anything(),
+  );
+  fireEvent.click(review.getByRole('button', { name: 'Deny' }));
   expect(denyPairing).toHaveBeenCalledWith('pairing', expect.anything());
 });
 
@@ -762,7 +788,7 @@ test('a pairing approval keeps both rows with receipts before either read change
   const bell = within(
     document.querySelector('.notification-history') as HTMLElement,
   );
-  fireEvent.click(page.getByRole('button', { name: 'Approve' }));
+  approvePairing(reviewPairing(page));
   await bell.findByText('Approved.');
   expect(page.getByText('Approved.')).toBeTruthy();
   expect(confirmPairing).toHaveBeenCalledOnce();
@@ -1066,8 +1092,9 @@ const decideControls: Record<
     },
   },
   'device pairing': {
-    button: 'Approve',
+    button: 'Review',
     path: '/api/pairing/requests/fixture-pair/confirm',
+    body: { matchNumber: '482913' },
   },
   'tool request': {
     button: 'Decline',
@@ -1239,7 +1266,7 @@ test.each(invariantCases)(
                 ?.textContent,
               controls: within(row)
                 .queryAllByRole('button', {
-                  name: /^(Allow once|Allow|Approve|Deny|Decline|Send answer|Reject|Dismiss|Accept exception…)$/,
+                  name: /^(Allow once|Allow|Review|Approve|Deny|Decline|Send answer|Reject|Dismiss|Accept exception…)$/,
                 })
                 .map((button) => button.textContent),
             })),
@@ -1328,7 +1355,8 @@ test.each(invariantCases)(
           name: decision.button,
         });
         await waitFor(() => expect(control.matches(':disabled')).toBe(false));
-        fireEvent.click(control);
+        if (label === 'device pairing') approvePairing(reviewPairing(row));
+        else fireEvent.click(control);
         if (label === 'gate exception') {
           fireEvent.change(screen.getByLabelText('Reason'), {
             target: { value: 'Reviewed' },
@@ -1568,26 +1596,26 @@ test('an accepted pairing decision reaches the bell after the page card unmounts
   const bell = within(
     document.querySelector('.notification-history') as HTMLElement,
   );
-  fireEvent.click(page.getByRole('button', { name: 'Approve' }));
+  approvePairing(reviewPairing(page));
   await waitFor(() =>
     expect(writes).toEqual([
       {
         path: '/api/pairing/requests/fixture-pair/confirm',
         method: 'POST',
-        body: undefined,
+        body: { matchNumber: '482913' },
       },
     ]),
   );
   fireEvent.click(page.getByRole('tab', { name: /^Snoozed/ }));
-  expect(page.queryByRole('button', { name: 'Approve' })).toBeNull();
-  expect(bell.getByRole('button', { name: 'Approve' })).toBeTruthy();
+  expect(page.queryByRole('button', { name: 'Review' })).toBeNull();
+  expect(bell.getByRole('button', { name: 'Review' })).toBeTruthy();
   await act(async () => accept());
   await waitFor(() =>
     expect(view.invalidate).toHaveBeenCalledWith({
       queryKey: ['attention'],
     }),
   );
-  expect(bell.queryByRole('button', { name: 'Approve' })).toBeNull();
+  expect(bell.queryByRole('button', { name: 'Review' })).toBeNull();
 });
 
 test.each([
@@ -1616,13 +1644,13 @@ test.each([
     };
     publishRead([item], 1);
     const view = render(tree(true));
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    approvePairing(reviewPairing(screen));
     await screen.findByText('Approved.');
     expect(writes).toEqual([
       {
         path: '/api/pairing/requests/fixture-pair/confirm',
         method: 'POST',
-        body: undefined,
+        body: { matchNumber: '482913' },
       },
     ]);
 
@@ -1632,7 +1660,7 @@ test.each([
     expect(screen.queryByText(item.title)).toBeNull();
     publishRead([item], 3);
     view.rerender(tree(true));
-    expect(await screen.findByRole('button', { name: 'Approve' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Review' })).toBeTruthy();
     expect(screen.queryByText('Approved.')).toBeNull();
   },
 );
@@ -1663,7 +1691,7 @@ test('a cached absence cannot retire a decision accepted after that attention re
     });
   };
 
-  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  approvePairing(reviewPairing(screen));
   await waitFor(() => expect(writes).toHaveLength(1));
   view.rerender(tree(false));
   publishRead([], 1);
@@ -1676,13 +1704,13 @@ test('a cached absence cannot retire a decision accepted after that attention re
   publishRead([item], 2);
   view.rerender(tree(true));
   expect(await screen.findByText('Approved.')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Review' })).toBeNull();
 
   publishRead([], 3);
   view.rerender(tree(true));
   publishRead([item], 4);
   view.rerender(tree(true));
-  expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
 });
 
 test('a cold live approval link focuses its visible row when startup releases focus', () => {

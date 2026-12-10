@@ -12,6 +12,7 @@ import {
 } from '../../hooks/useAttentionInbox';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
+import { isPendingPairingRequest } from '../../utils/attention';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { AttentionCard } from '../attention/AttentionCard';
 import { UnavailableAttentionSources } from '../attention/AttentionSection';
@@ -88,10 +89,13 @@ function NotificationHistoryPanel({
   const sheet = useIsMobile();
 
   useClickOutside(!sheet, dropdownRef, onClose);
-  useMenuFocus(!sheet, onClose, dropdownRef);
+  useMenuFocus(!sheet, onClose, dropdownRef, { retainFocus: isDialogTarget });
 
   const holdFocus = () => dropdownRef.current?.focus({ preventScroll: true });
   const needsYou = inbox.items.filter(isNeedsYouAttentionItem);
+  const pendingPairingCount = inbox.items.filter(
+    isPendingPairingRequest,
+  ).length;
   const selected = needsYou.slice(0, NEEDS_YOU_LIMIT);
   const current = inbox.authority?.isCurrent();
   const projected = new Map(
@@ -194,6 +198,7 @@ function NotificationHistoryPanel({
               <AttentionCard
                 key={key}
                 item={item}
+                pendingPairingCount={pendingPairingCount}
                 context={contextFor.forAttention(item)}
                 onOpen={onClose}
                 confirmedDecision={receipt}
@@ -306,6 +311,13 @@ function NotificationHistoryPanel({
   );
 }
 
+function isDialogTarget(target: Node): boolean {
+  return (
+    target instanceof Element &&
+    target.closest('.responsive-surface-overlay') !== null
+  );
+}
+
 function useClickOutside(
   isOpen: boolean,
   dropdownRef: RefObject<HTMLDivElement | null>,
@@ -318,7 +330,9 @@ function useClickOutside(
     const handleClickOutside = (event: MouseEvent) => {
       if (
         dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
+        event.target instanceof Node &&
+        !dropdownRef.current.contains(event.target) &&
+        !isDialogTarget(event.target)
       )
         onClose();
     };

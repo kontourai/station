@@ -1094,10 +1094,11 @@ The v1 usage export carries its existing receipt fields.
 
 Attached Claude transcripts retain a bounded record-to-turn ancestry map in the
 persisted cursor. Older aggregation cursors recover identities from a bounded
-look-behind when their active user boundary is still available. A late
+look-behind when their active turn boundary is still available. A late
 turn-duration record closes its known parent turn
 without clearing a newer turn's usage. Unknown or evicted ancestry does not
-close the current turn; the next user boundary can still flush its usage.
+close the current turn. The next person prompt or background task notice
+starts a separate turn and flushes any remaining usage for the previous turn.
 The bounded per-turn conversation window retains all Claude and Muse usage
 observations, including split observations already persisted before this fix.
 Codex session-cumulative observations still use the latest snapshot. This
@@ -1144,6 +1145,21 @@ billing reconciliation across every account and model. The scope declarations
 live in [the shared usage fold](../../packages/shared/src/usage-fold.ts); the
 [receipt fold](../../packages/shared/src/usage-rollup.ts) owns rollup grouping.
 The Muse serve fixture replay also exercises per-answer usage visibility.
+
+#### Usage by agent
+
+With the **Usage by agent** Feature Preview enabled, request
+`GET /api/analytics/usage-rollup?days=7&groupBy=agent` to group this Station's
+receipts by the Agent recorded at turn start. When an imported observation has
+no turn start, Station uses the assignment recorded by the time of observation.
+Station uses its current registry name when available. Otherwise it uses the
+latest Agent name recorded for included usage, then the Agent ID if no name
+was recorded. A Session that starts without an assignment has no Agent until
+one is recorded. Receipts without an assignment appear under **Unattributed**.
+For cumulative receipts, the retained observation determines the Agent bucket.
+Rows retain reported and estimated costs separately, including their currency
+and pricing snapshot buckets. The same observation window and coverage limits
+apply. This grouping reads this Station only.
 
 ### Task outcomes and reviewed retail value
 

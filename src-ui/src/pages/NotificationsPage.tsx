@@ -53,7 +53,10 @@ import {
   afterInitialStartup,
   initialStartupIsActive,
 } from '../lib/startup-presentation';
-import { attentionKindLabel } from '../utils/attention';
+import {
+  attentionKindLabel,
+  isPendingPairingRequest,
+} from '../utils/attention';
 import { notificationCategoryLabel } from '../utils/notificationLabels';
 import {
   EMPTY_NOTIFICATION_HISTORY_FILTERS,
@@ -394,6 +397,9 @@ export function NotificationsPage() {
                         items={pending}
                         pendingTotal={inbox.needsYouCount}
                         pendingVisible={pending.length}
+                        pendingPairingCount={
+                          inbox.items.filter(isPendingPairingRequest).length
+                        }
                         filtered={narrowed}
                         focusedInstanceKey={
                           focused && requestInstanceKey(focused)
