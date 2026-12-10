@@ -19,11 +19,13 @@ export function useAccountAllowances(
       engineAccountsQueryOptions(id, scope, enabled),
     ),
   });
-  const selected = accounts.map(({ data }, index) =>
-    data?.accounts.find(
-      ({ ref }) =>
-        ref === (connections[index].profileRef ?? data.activeProfileRef),
-    ),
+  const selected = accounts.map(({ data, isSuccess }, index) =>
+    isSuccess
+      ? data.accounts.find(
+          ({ ref }) =>
+            ref === (connections[index].profileRef ?? data.activeProfileRef),
+        )
+      : undefined,
   );
   const usage = useQueries({
     queries: connections.map(({ id, enabled }, index) =>
