@@ -199,12 +199,18 @@ describe('useSendMessage: durable before the request', () => {
       );
       sendExecutionMessageMock.mockRejectedValueOnce(error);
       const { result } = renderHook(() => useSendMessage('http://api.test'));
+      const onAdmission = vi.fn();
+      const onStationRefusal = vi.fn();
       await act(async () => {
         const sent = result.current(
           chat,
           'codex',
           undefined,
           'A message with a coded outcome',
+          undefined,
+          undefined,
+          undefined,
+          { onAdmission, onStationRefusal },
         );
         if (failurePhase === 'refused') await sent;
         else
@@ -216,6 +222,8 @@ describe('useSendMessage: durable before the request', () => {
       const message = state.messages?.find((entry) => entry.role === 'user');
       if (!message) throw new Error('Expected the submitted message');
       if (failurePhase === 'refused') {
+        expect(onStationRefusal).toHaveBeenCalledWith(error);
+        expect(onAdmission).toHaveBeenCalledWith('not-invoked', error);
         expect(message.deliveryNotice).toMatchObject({
           state: 'not-sent',
           code: 'model_provider_ambiguous',
