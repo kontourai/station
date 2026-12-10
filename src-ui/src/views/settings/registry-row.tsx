@@ -11,6 +11,7 @@
  * that module's completeness contract).
  */
 import type { SettingDefinition } from '@kontourai/station-contracts/settings-registry';
+import { Select } from '@kontourai/ui/react';
 import type { ReactNode } from 'react';
 import { Toggle } from '../../components/Toggle';
 import {
@@ -228,7 +229,7 @@ export function renderSettingRow({
           description={<SettingDescription definition={definition} />}
           status={badge}
           control={
-            <select
+            <Select
               className="editor-select"
               aria-label={definition.label}
               value={String(value ?? definition.defaultValue ?? '')}
@@ -242,7 +243,7 @@ export function renderSettingRow({
                   {descriptor.labels?.[option] ?? option}
                 </option>
               ))}
-            </select>
+            </Select>
           }
         />
       );

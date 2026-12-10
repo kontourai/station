@@ -32,7 +32,6 @@ import {
   PermissionExceptions,
 } from './PermissionExceptions';
 import { PermissionsPreview } from './PermissionsPreview';
-import { StationSettingFields } from './SettingsStationAccess';
 import { StationConfigSection } from './StationConfigSection';
 import './PermissionsSettings.css';
 
@@ -215,12 +214,11 @@ export function PermissionsSettings({
       </PageSection>
 
       <PageSection headingAs="h3" title="Change settings" region>
-        <StationSettingFields readOnly={readOnly} label="Station approval mode">
-          <StationConfigSection
-            {...settingProps}
-            settingKeys={['defaultApprovalMode']}
-          />
-        </StationSettingFields>
+        <StationConfigSection
+          {...settingProps}
+          settingKeys={['defaultApprovalMode']}
+          readOnly={readOnly}
+        />
         <dl className="permissions-settings__modes" aria-label="Approval modes">
           {APPROVAL_MODE_OPTIONS.map(({ value, label, description }) => (
             <div
