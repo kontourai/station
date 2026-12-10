@@ -2254,6 +2254,9 @@ tracks explicit retries of the built-ins. See
   mounted surface. A healthy commit clears the sequence. Close and an
   unmount end it. The shell replaces the document with `/safe-mode` when
   the second explicit retry fails.
+- The boot imports register the Home and Chat boundaries before the shell
+  opens the app. Registration closes before the first plugin runs, so a live
+  plugin cannot register its renderer as a required default.
 - Window events, renderer diagnostics, synthetic clicks and page-supplied
   click callbacks carry no recovery authority. The browser supplies trusted
   activation, and the shell supplies the protected subtree and attempt state.

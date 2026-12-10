@@ -2,6 +2,10 @@ import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link'
 import { requestCenterChatPage } from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { DEVELOPER_TOOLS_FLAG } from '../../app-shell/destination-registry';
+import {
+  RequiredSlotRenderBoundary,
+  registerBuiltinRecovery,
+} from '../../app-shell/RequiredSlotRenderRecovery';
 import { conversationAccessFor } from '../../connections/station-connection';
 import { chatBelongsToStation } from '../../connections/station-state';
 import {
@@ -702,11 +706,17 @@ type ChatWorkspacePaneProps = ChatWorkspacePaneSharedProps &
       }
   );
 
+const chatRecovery = registerBuiltinRecovery('Chat');
+
 export function ChatWorkspacePane(props: ChatWorkspacePaneProps) {
   return (
     <RequiredSlotHost
       slot="chat"
-      defaultContent={<BuiltinChatWorkspacePane {...props} />}
+      defaultContent={
+        <RequiredSlotRenderBoundary registration={chatRecovery}>
+          <BuiltinChatWorkspacePane {...props} />
+        </RequiredSlotRenderBoundary>
+      }
     />
   );
 }

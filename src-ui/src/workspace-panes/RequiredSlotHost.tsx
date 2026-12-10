@@ -5,7 +5,6 @@ import {
   resolveRequiredSlot,
 } from '@kontourai/station-contracts/required-slots';
 import { Component, type ReactNode, useEffect, useState } from 'react';
-import { RequiredSlotRenderBoundary } from '../app-shell/RequiredSlotRenderRecovery';
 import { ErrorState } from '../components/state';
 import {
   reportRequiredSlotFailure,
@@ -58,7 +57,7 @@ function FailedDefault({
   );
 }
 
-export function RequiredSlotDefault({
+function DefaultContent({
   slot,
   children,
 }: {
@@ -74,9 +73,7 @@ export function RequiredSlotDefault({
         throw error;
       }}
     >
-      <RequiredSlotRenderBoundary paneName={slot === 'home' ? 'Home' : 'Chat'}>
-        {children}
-      </RequiredSlotRenderBoundary>
+      {children}
     </FillerBoundary>
   );
 }
@@ -117,9 +114,7 @@ export function RequiredSlotHost({
     return <FailedDefault resolution={resolution} action={unavailableAction} />;
   if (resolution.source === 'default')
     return (
-      <RequiredSlotDefault slot={slot}>
-        {resolution.filler.value}
-      </RequiredSlotDefault>
+      <DefaultContent slot={slot}>{resolution.filler.value}</DefaultContent>
     );
   return (
     <FillerBoundary

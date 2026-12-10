@@ -18,6 +18,9 @@ import {
 const eventPath = Event.prototype.composedPath;
 const apply = Reflect.apply;
 const afterCommit = queueMicrotask;
+let acceptingBuiltinBoundaries = true;
+const builtinBoundaries = new WeakMap<object, 'Home' | 'Chat'>();
+const findBuiltinBoundary = builtinBoundaries.get.bind(builtinBoundaries);
 
 function createRecoveryControls() {
   const controls = new WeakMap<EventTarget, () => void>();
@@ -66,6 +69,7 @@ export function RequiredSlotRecoveryKernel({
   useLayoutEffect(() => {
     // Listen before plugin admission. A descendant cannot hide Retry by
     // stopping propagation or spoof it by calling a renderer handler.
+    acceptingBuiltinBoundaries = false;
     window.addEventListener('click', controls.onClick, true);
     return () => window.removeEventListener('click', controls.onClick, true);
   }, [controls]);
@@ -170,16 +174,27 @@ class BuiltinRenderBoundary extends Component<
   }
 }
 
+export function registerBuiltinRecovery(paneName: 'Home' | 'Chat'): object {
+  if (!acceptingBuiltinBoundaries)
+    throw new Error(
+      'Required surfaces register recovery before plugin admission.',
+    );
+  const registration = {};
+  builtinBoundaries.set(registration, paneName);
+  return registration;
+}
+
 export function RequiredSlotRenderBoundary({
-  paneName,
+  registration,
   children,
 }: {
-  paneName: string;
+  registration: object;
   children: ReactNode;
 }) {
   const kernel = useContext(KernelRecovery);
   const readFailureContext = useContext(RequiredSlotFailureContext);
-  if (!kernel) return children;
+  const paneName = findBuiltinBoundary(registration);
+  if (!kernel || !paneName) return children;
   return (
     <BuiltinRenderBoundary
       paneName={paneName}

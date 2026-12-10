@@ -246,3 +246,15 @@ test('renderer failure diagnostics have no authority over shell admission', asyn
   expect(screen.getByRole('textbox', { name: 'Draft' })).toBe(draft);
   expect(admission.shellAdmitsPluginBundles()).toBe(true);
 });
+
+test('required render recovery registration closes before plugin startup', async () => {
+  const { registerBuiltinRecovery } = await import(
+    '../RequiredSlotRenderRecovery'
+  );
+  renderShell();
+  await screen.findByText('Plugin discovery');
+
+  expect(() => registerBuiltinRecovery('Home')).toThrow(
+    /before plugin admission/,
+  );
+});

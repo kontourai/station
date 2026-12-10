@@ -229,8 +229,9 @@ panes and Home overrides keep their own recovery.
 
 In-page plugins share the renderer realm. The shell checks failure state
 inside the built-in boundary and counts browser-trusted activation of its
-Retry button. Window events, renderer diagnostics and scripted clicks cannot
-start, advance or reset that sequence. The clean recovery document is the
+Retry button. The required boundaries register during boot, before plugin
+admission. Window events, renderer diagnostics and scripted clicks cannot
+start, advance or reset the sequence. The clean recovery document is the
 isolation boundary.
 
 Boundary and read-through migration proof lives in

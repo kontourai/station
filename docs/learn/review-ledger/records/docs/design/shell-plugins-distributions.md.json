@@ -64,7 +64,13 @@
 
     "src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx",
 
-    "src-ui/src/__tests__/HomeView.test.tsx"
+    "src-ui/src/__tests__/HomeView.test.tsx",
+
+    "src-ui/src/app-shell/RequiredSlotRenderRecovery.tsx",
+
+    "src-ui/src/app-shell/ShellBootBoundary.tsx",
+
+    "tests/shell-safe-mode.spec.ts"
   ],
 
   "checks": [
