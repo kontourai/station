@@ -735,10 +735,10 @@ test.describe('Mobile request sheet (#3331)', () => {
         success: true,
         data: { state: 'open', reference, canRespond: true },
       });
-      await page.clock.resume();
       await expect(
         dialog.getByRole('button', { name: 'Allow once' }).first(),
       ).toBeEnabled();
+      await page.clock.resume();
       expect(answers(posted)).toHaveLength(1);
       expect(
         await page.evaluate(
