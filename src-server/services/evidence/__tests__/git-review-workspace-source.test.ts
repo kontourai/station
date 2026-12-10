@@ -494,6 +494,7 @@ exec "$STATION_TEST_REVIEW_GIT" "$@"
     }
     const capacity = source.open(target);
     await expect(capacity).rejects.toThrow(leftovers[0]);
+    await expect(capacity).rejects.toThrow(leftovers[7]);
     await expect(capacity).rejects.toThrow(/modified or untracked/i);
     for (const path of leftovers) {
       expect(await readFile(join(path, 'local-notes.txt'), 'utf8')).toBe(
