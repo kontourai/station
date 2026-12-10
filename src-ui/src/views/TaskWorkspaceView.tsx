@@ -35,11 +35,11 @@ import {
   useRef,
   useState,
 } from 'react';
+import { AutomationChatMarker } from '../components/AutomationChatMarker';
 import {
   AutomationStepList,
   WhenAutomationSteps,
 } from '../components/AutomationStepList';
-import { AutomationUntrustedMarker } from '../components/AutomationUntrustedMarker';
 import {
   useAutomationChatHold,
   useAutomationNewItemsEnabled,
@@ -1478,7 +1478,7 @@ function AutomationMandateSection({
   sessionId?: string;
 }) {
   const { mandate } = automation;
-  // #5869: the chat's own mark, read from its Station.
+  // #5869: whether the chat is held, read from its own Station.
   const { apiBase } = useApiBase();
   const requestScope = useHostRequestAuthorityScope();
   const { held } = useAutomationChatHold(sessionId, {
@@ -1513,7 +1513,7 @@ function AutomationMandateSection({
           A person took over this Task’s chat using their own permissions.
         </p>
       ) : null}
-      <AutomationUntrustedMarker held={held} />
+      <AutomationChatMarker held={held} />
       {automation.steps ? (
         <AutomationStepChoices steps={automation.steps} showQuestion />
       ) : null}

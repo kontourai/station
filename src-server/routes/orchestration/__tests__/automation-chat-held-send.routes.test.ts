@@ -24,7 +24,7 @@ const principal = {
   kind: 'human' as const,
   display: 'Operator',
 };
-/** `held` runs a rule's Task and was marked at start; `ordinary` was not. */
+/** `held` runs a rule's Task; `ordinary` runs a person's. */
 const SESSIONS: Record<string, string> = {
   'task-rule-task-1': 'held',
   'task-person-task-1': 'ordinary',
@@ -80,7 +80,6 @@ function app(authority: StationControlRequestAuthority | undefined) {
       readTask: (taskId) => ({
         createdBy: taskId === 'rule-task' ? 'automation-rule' : 'user',
       }),
-      isMarked: (...ids) => ids.includes('task-rule-task-1'),
     }),
   });
   const host = new Hono();

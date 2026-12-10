@@ -1,14 +1,13 @@
 import type { AutomationChatHold } from '@kontourai/station-contracts/automation';
 
 /**
- * #5869: whether a chat belongs to a Task an automation rule started, and
- * whether its content stays in it. A rule's approval and budget apply to the
- * one conversation it started; a rule that admits outside authors marks that
- * conversation at start, and while the mark stands nothing copies it into
- * another chat, Task or share link, and no other conversation's Agent reads
- * it. Read from server facts only (the Session's Task binding, the Task's
- * creator or the rule's own record of the start, and the conversation's
- * mark), never from a preview, so turning a preview off brings nothing back.
+ * #5869: whether a chat belongs to a Task an automation rule started. Such a
+ * chat is held: the rule's approval and budget apply to the one conversation
+ * it started, so nothing copies it into another chat, Task or share link,
+ * and no other conversation's Agent reads it or sends it work. Read from
+ * server facts only (the Session's Task binding, and the Task's creator or
+ * the rule's own record of the start), never from a preview, so turning a
+ * preview off brings nothing back.
  */
 export interface AutomationChatHoldPorts {
   conversationForSession(
@@ -29,8 +28,6 @@ export interface AutomationChatHoldPorts {
    * deleting the Task does not lift the hold.
    */
   startedByRule?: (taskId: string, sessionIds: readonly string[]) => boolean;
-  /** Absent when the mark store is not wired: a rule-started chat is held. */
-  isMarked?: (...conversationIds: string[]) => boolean;
 }
 
 /** The Station Control caller a held chat's content is kept from. */
@@ -89,13 +86,7 @@ export function createAutomationChatHold(
       const binding = ports.readProjectTaskRoomExecutionBinding(sessionId);
       if (!binding) continue;
       if (!ruleStarted(binding.taskId, sessionIds)) continue;
-      let held: boolean;
-      try {
-        held = ports.isMarked ? ports.isMarked(...sessionIds) : true;
-      } catch {
-        held = true;
-      }
-      return { ruleStarted: true, held, taskId: binding.taskId };
+      return { ruleStarted: true, held: true, taskId: binding.taskId };
     }
     return undefined;
   };

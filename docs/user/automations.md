@@ -511,18 +511,13 @@ repository start the rule. Such a rule:
   starts. If the mark can't be written, the Task is canceled and its delivery
   reads **Chat could not be marked untrusted**.
 
-A Task opened by an outside author shows **Untrusted content** under
-**Details → Started by automation**, with the item's repository, number, link
-and author, and for a pull request whether it is a draft and from a fork. The
-same marker shows on the chat's approval prompts, including the phone's
-approval sheet. It also shows where one of its approvals is answered away from
-the chat: the inbox row, the attention card, the notification list and the
-request details. It shows for as long as the chat is marked.
+**Details → Started by automation** shows the item's repository, number,
+link and author, and for a pull request whether it is a draft and from a fork.
 
 The card for a proposed item rule says, in its warning style, who outside the
 repository can start it, up to the rule's hourly limit. It says the Agent will
-read what they wrote, and that each run starts marked as having read untrusted
-content.
+read what they wrote, in a chat that cannot be copied or read by another
+chat's Agent.
 
 An Agent can propose an item rule, but the proposal must name the author
 association. A proposal without it is refused with the field to add. An
@@ -538,8 +533,8 @@ rule's approval and budget apply to that one conversation.
 - The Task's **Dispatch** button is disabled and says why. Its board card
   offers **Open Task** instead of **Start**.
 
-While the chat is marked as having read untrusted content, its content stays
-in it. These hold whether or not the preview is on:
+A chat started by an automation rule cannot be copied or read by another
+chat's Agent. These hold whether or not the preview is on:
 
 - Fork, edit and resend, and side chat are not offered. Station refuses them
   if asked directly.
@@ -551,12 +546,14 @@ in it. These hold whether or not the preview is on:
   send it work. The chat's own Agent still reads it.
 - The chat can't be handed off to another Station.
 
-You can still open and read the chat yourself.
+You can still open, read and keep working in the chat yourself. The chat
+shows **Automation chat** in its Details and on its approval prompts,
+including the phone's approval sheet. The same note shows where one of its
+approvals is answered away from the chat: the inbox row, the attention card,
+the notification list and the request details.
 
-This applies to a chat that Station marked when its rule started it. Station
-marks a chat at start only for a rule that lets authors from outside the
-repository start it. A chat started by a rule that admits only `OWNER`, `MEMBER` and
-`COLLABORATOR` is not marked at start, and keeps these actions.
+This applies to every chat an automation rule started, whoever the rule lets
+start it.
 
 ### Request cost
 

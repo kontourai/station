@@ -1,12 +1,13 @@
 /**
  * #5869: a chat an automation rule started is not copied into another chat,
  * Task or share link, through the REAL `configureRuntimeRoutes` composition:
- * the routes see the hold reader built from the orchestration event store,
- * the Task graph and the untrusted-content marks, whatever the
- * `github-automation-new-items` preview says. The runtime HTTP credential
- * pipeline and support services are stubbed for the same reason as
- * `runtime-routes-project-task-room-principal.test.ts`. The untrusted-content
- * marks are Station's real store, marked the way the runtime marks a start.
+ * the routes see the hold reader built from the orchestration event store
+ * and the Task graph, whatever the `github-automation-new-items` preview
+ * says. The runtime HTTP credential pipeline and support services are stubbed
+ * for the same reason as `runtime-routes-project-task-room-principal.test.ts`.
+ * Station's real untrusted-content mark store is attached, to show the hold
+ * does not depend on it: the rule's chat is not marked, and a marked chat no
+ * rule started is not held.
  */
 import { join } from 'node:path';
 import {
@@ -74,14 +75,13 @@ function deepStub<T extends object>(overrides: T): T {
 }
 
 // `rule-session` is the one Session of conversation `rule-conv`, bound to the
-// rule-started Task `rule-task`, and marked at start as the automation runtime
-// marks its reserved Session. `quiet-session` (conversation `quiet-conv`) is
-// bound to `quiet-task`, which another rule started without marking it (a
-// rule that admits only members). `person-session` is bound to
-// `person-task`, which a person started. The marks are Station's real store.
+// rule-started Task `rule-task`, and not marked. `quiet-session` (conversation
+// `quiet-conv`) is bound to `quiet-task`, which a person started, and is
+// marked in Station's real mark store. `person-session` is bound to
+// `person-task`, which a person started.
 const TASKS: Record<string, { id: string; createdBy: string }> = {
   'rule-task': { id: 'rule-task', createdBy: 'automation-rule' },
-  'quiet-task': { id: 'quiet-task', createdBy: 'automation-rule' },
+  'quiet-task': { id: 'quiet-task', createdBy: 'user' },
   'person-task': { id: 'person-task', createdBy: 'user' },
 };
 const BINDINGS: Record<string, string> = {
@@ -174,9 +174,9 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     );
     const marks = new UntrustedConversationMarks(directory);
     sharedUntrustedContentLedger.attachDurableMarks(marks);
-    // What the automation runtime does at start for a rule that admits
-    // outside authors: it marks the reserved Session.
-    marks.mark('rule-session');
+    // A chat no rule started, marked as having read untrusted content: this
+    // feature does not hold it. The rule's chat carries no mark.
+    marks.mark('quiet-session');
     const featurePreviews = new FeaturePreviewRegistry(directory, {
       info: () => undefined,
       error: () => undefined,
@@ -422,42 +422,38 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     });
   });
 
-  test("a chat a rule started without marking it still forks, and clearing a held chat's mark restores its fork", async () => {
+  test('a chat a rule started is held with no mark, and a marked chat no rule started is not', async () => {
     const { request, marks } = await compose(true);
-    const quiet = await request(
-      '/api/orchestration/sessions/quiet-session/automation-hold',
+    // The rule's chat carries no mark in Station's real store, and is held.
+    expect(marks.isMarked('rule-session', 'rule-conv')).toBe(false);
+    const rule = await request(
+      '/api/orchestration/sessions/rule-session/automation-hold',
     );
-    expect(await readJson(quiet)).toEqual({
+    expect(await readJson(rule)).toEqual({
       success: true,
-      data: { ruleStarted: true, held: false },
+      data: { ruleStarted: true, held: true },
     });
-    const quietFork = await request(
-      '/agents/station/conversations/quiet-conv/fork',
-      { targetAgent: 'codex' },
-    );
-    expect(await readJson(quietFork)).not.toMatchObject({
-      code: CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
-    });
-
     const held = await request('/agents/station/conversations/rule-conv/fork', {
       targetAgent: 'codex',
     });
     expect(await readJson(held)).toMatchObject({
       code: CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
     });
-    marks.clear('rule-session', 'human:test:person');
-    const cleared = await request(
-      '/api/orchestration/sessions/rule-session/automation-hold',
+
+    // A person's marked chat is not held by this feature, and forks.
+    expect(marks.isMarked('quiet-session')).toBe(true);
+    const quiet = await request(
+      '/api/orchestration/sessions/quiet-session/automation-hold',
     );
-    expect(await readJson(cleared)).toEqual({
+    expect(await readJson(quiet)).toEqual({
       success: true,
-      data: { ruleStarted: true, held: false },
+      data: { ruleStarted: false, held: false },
     });
-    const restored = await request(
-      '/agents/station/conversations/rule-conv/fork',
+    const quietFork = await request(
+      '/agents/station/conversations/quiet-conv/fork',
       { targetAgent: 'codex' },
     );
-    expect(await readJson(restored)).not.toMatchObject({
+    expect(await readJson(quietFork)).not.toMatchObject({
       code: CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
     });
   });

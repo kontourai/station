@@ -130,8 +130,7 @@ const TARGETS: Record<string, StationControlDispatchTarget> = {
     remote: true,
     ownerHoldsAction: true,
   },
-  // The owner's, in the caller's own Project: an automation rule started
-  // it and it was marked at start.
+  // The owner's, in the caller's own Project: an automation rule started it.
   held: {
     ownerId: OWNER,
     scope: OWN_PROJECT,
@@ -164,8 +163,7 @@ const message = (id: string): ConversationMessage => ({
 
 /**
  * The hold the runtime composes, over this file's conversations: `held` runs
- * a rule's Task and its Session was marked at start; `ordinary` runs a
- * person's Task.
+ * a rule's Task; `ordinary` runs a person's Task.
  */
 const automationChatHold = createAutomationChatHold({
   conversationForSession: (id) =>
@@ -181,7 +179,6 @@ const automationChatHold = createAutomationChatHold({
   readTask: (taskId) => ({
     createdBy: taskId === 'rule-task' ? 'automation-rule' : 'user',
   }),
-  isMarked: (...ids) => ids.includes('task-rule-task-1'),
 });
 
 function app(

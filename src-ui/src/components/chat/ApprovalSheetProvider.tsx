@@ -16,7 +16,7 @@ import { pendingRequestKind } from '../../hooks/orchestration/pendingRequestRows
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { attentionWord } from '../../views/home/work-status';
 import { ActionRow } from '../ActionRow';
-import { AutomationUntrustedMarker } from '../AutomationUntrustedMarker';
+import { AutomationChatMarker } from '../AutomationChatMarker';
 import { useAutomationChatHeld } from '../automationNewItems';
 import { Button } from '../Button';
 import {
@@ -303,7 +303,7 @@ export function ApprovalSheetProvider({
             actions={bulkActions}
           >
             {/* #5869: a held chat's approvals say so where they are answered. */}
-            <AutomationUntrustedMarker held={automationChatHeld} />
+            <AutomationChatMarker held={automationChatHeld} />
             <div className="approval-sheet__requests">
               {requests.map((request) => (
                 <ToolCallDisplay

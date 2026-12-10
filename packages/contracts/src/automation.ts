@@ -209,8 +209,7 @@ export function isOutsideGitHubAuthor(association: unknown): boolean {
 
 /**
  * Whether a new item rule's conditions admit an outside author: a run of
- * such a rule starts marked as having read untrusted content and asks
- * before every tool call. False for a workflow-run rule.
+ * such a rule asks before every tool call. False for a workflow-run rule.
  */
 export function admitsOutsideGitHubAuthors(
   type: unknown,
@@ -225,15 +224,18 @@ export function admitsOutsideGitHubAuthors(
 
 /**
  * #5869: what Station knows about a chat an automation rule started. A rule's
- * approval and budget apply to the one conversation it started, so while the
- * conversation is held (an automation rule started it and it is marked as
- * having read untrusted content), nothing copies it into another chat, Task
- * or share link, and no other chat's Agent reads it.
+ * approval and budget apply to the one conversation it started, so that
+ * conversation is held: nothing copies it into another chat, Task or share
+ * link, and no other chat's Agent reads it or sends it work.
  */
 export interface AutomationChatHold {
   /** The chat belongs to a Task an automation rule started. */
   ruleStarted: boolean;
-  /** Its content may not be copied into another chat, Task or share link. */
+  /**
+   * Its content may not be copied into another chat, Task or share link.
+   * True for every chat a rule started; clients read this field for the
+   * hold, so the rule for it can change in one place.
+   */
   held: boolean;
 }
 
@@ -1494,9 +1496,9 @@ export type AutomationProposalDescription = Readonly<{
   untrusted?: string;
   /**
    * #5869: for a new item rule whose conditions admit people outside the
-   * repository, who can start it, in words, and that each run starts marked
-   * as having read untrusted content. A surface shows it as a warning,
-   * whatever else the card shows.
+   * repository, who can start it, in words, and that the Agent reads what
+   * they wrote in a chat that stays its own. A surface shows it as a
+   * warning, whatever else the card shows.
    */
   outsideAuthors?: string;
 }>;

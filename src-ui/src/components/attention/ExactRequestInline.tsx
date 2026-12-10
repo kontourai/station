@@ -5,7 +5,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import { AutomationRequestMarker } from '../AutomationUntrustedMarker';
+import { AutomationRequestMarker } from '../AutomationChatMarker';
 import { Button } from '../Button';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { describeReadFailure, ErrorState, SkeletonBlock } from '../state';

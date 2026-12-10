@@ -116,14 +116,12 @@ describe('createAnswerShareRoutes', () => {
     );
   });
 
-  it('refuses to share an answer from a chat an automation rule started while its content stays in it (#5869)', async () => {
+  it('refuses to share an answer from a chat an automation rule started (#5869)', async () => {
     const mint = vi.fn(async () => ({ share: SUMMARY, token: 'the-token' }));
     const forSession = vi.fn((sessionId: string) =>
       sessionId === 'held'
         ? { ruleStarted: true, held: true, taskId: 'task-1' }
-        : sessionId === 'workflow-run'
-          ? { ruleStarted: true, held: false, taskId: 'task-2' }
-          : undefined,
+        : undefined,
     );
     const app = createAnswerShareRoutes(mockService({ mint }), {
       automationChatHold: { forSession },
@@ -136,7 +134,7 @@ describe('createAnswerShareRoutes', () => {
       error: AUTOMATION_CHAT_HELD_MESSAGE,
     });
     expect(mint).not.toHaveBeenCalled();
-    for (const sessionId of ['workflow-run', 'ordinary']) {
+    for (const sessionId of ['ordinary']) {
       const response = await post(app, { sessionId, turnId: 'turn-1' });
       expect(response.status).toBe(201);
     }

@@ -627,7 +627,7 @@ describe('the conversation approval sheet', () => {
   });
 });
 
-// #5869: on a phone, a chat an automation rule started, while marked, says so
+// #5869: on a phone, a chat an automation rule started says so
 // inside the sheet where its approvals are answered, once.
 describe('the approval sheet in a held chat', () => {
   const renderSheet = (held: boolean, ids: string[]) =>
@@ -648,18 +648,16 @@ describe('the approval sheet in a held chat', () => {
   ])('with %s, the sheet shows the marker once', async (_label, ids) => {
     renderSheet(true, ids);
     const sheet = await screen.findByRole('dialog');
-    const markers = within(sheet).getAllByTestId('automation-untrusted-marker');
+    const markers = within(sheet).getAllByTestId('automation-chat-marker');
     expect(markers).toHaveLength(1);
     expect(markers[0]?.textContent).toBe(
-      'Untrusted contentAn automation rule started this chat. It is marked as having read untrusted content.',
+      'Automation chatAn automation rule started this chat, so its work stays here. Keep working in this chat.',
     );
   });
 
   test('a chat that is not held shows none in the sheet', async () => {
     renderSheet(false, ['plain-first', 'plain-second']);
     const sheet = await screen.findByRole('dialog');
-    expect(
-      within(sheet).queryByTestId('automation-untrusted-marker'),
-    ).toBeNull();
+    expect(within(sheet).queryByTestId('automation-chat-marker')).toBeNull();
   });
 });

@@ -5137,17 +5137,16 @@ describe('pre-fix failed-turn marker is never served verbatim', () => {
 });
 
 /**
- * #5869: a chat an automation rule started, from a rule that admits outside
- * authors, is never forked: not as a fork, a side chat or an edit and
- * resend, by a person or by an Agent's fork tool. The rule's approval and
- * budget apply to that one conversation. The decision reads the chat's Task
- * and mark, never a preview.
+ * #5869: a chat an automation rule started is never forked: not as a fork,
+ * a side chat or an edit and resend, by a person or by an Agent's fork tool.
+ * The rule's approval and budget apply to that one conversation. The decision
+ * reads the chat's Task, never a preview.
  */
 describe('a chat an automation rule started (#5869)', () => {
   const chats = {
-    held: { createdBy: 'automation-rule', marked: true },
-    'workflow-run': { createdBy: 'automation-rule', marked: false },
-    'person-task': { createdBy: 'user', marked: true },
+    held: { createdBy: 'automation-rule' },
+    'workflow-run': { createdBy: 'automation-rule' },
+    'person-task': { createdBy: 'user' },
   } as const;
   function forkApp(conversationId: string) {
     const source = createMockAdapter();
@@ -5169,7 +5168,6 @@ describe('a chat an automation rule started (#5869)', () => {
       readProjectTaskRoomExecutionBinding: (sessionId) =>
         sessionId in chats ? { taskId: `task-${sessionId}` } : undefined,
       readTask: () => (chat ? { createdBy: chat.createdBy } : null),
-      isMarked: () => chat?.marked ?? false,
     });
     const createTargetConversation = vi.fn(ensureChatConversation);
     const app = createForkConversationRoutes(
@@ -5256,11 +5254,17 @@ describe('a chat an automation rule started (#5869)', () => {
     expect(createTargetConversation).not.toHaveBeenCalled();
   });
 
+  test("a workflow-run rule's chat, which no outside author can start, is held too", async () => {
+    const { app, eventStore } = forkApp('workflow-run');
+    const response = await fork(app, 'workflow-run');
+    expect(response.status).toBe(403);
+    expect(await json(response)).toMatchObject({
+      code: CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
+    });
+    expect(eventStore.appendConversationFork).not.toHaveBeenCalled();
+  });
+
   test.each([
-    [
-      "a workflow-run rule's chat, which admits no outside author",
-      'workflow-run',
-    ],
     ['a chat of a Task a person started', 'person-task'],
     ['an ordinary chat', 'ordinary'],
   ])('%s still forks', async (_name, id) => {

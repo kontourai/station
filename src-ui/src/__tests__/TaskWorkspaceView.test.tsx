@@ -1429,19 +1429,15 @@ describe('TaskWorkspaceView', () => {
     expect(
       within(block).queryByText('Workflow', { selector: 'dt' }),
     ).toBeNull();
-    const marker = await within(block).findByTestId(
-      'automation-untrusted-marker',
-    );
-    expect(within(marker).getByText('Untrusted content')).toBeTruthy();
-    expect(marker.textContent).toContain(
-      'It is marked as having read untrusted content.',
-    );
+    const marker = await within(block).findByTestId('automation-chat-marker');
+    expect(within(marker).getByText('Automation chat')).toBeTruthy();
+    expect(marker.textContent).toContain('Keep working in this chat.');
     expect(marker.textContent).not.toContain('approve');
     // A rule that states no approval mode asks, as the runtime reads it.
     expect(detail(block, 'Approval')).toBe('Asks before acting');
   });
 
-  test('a Task whose chat is not marked carries no marker, whoever opened the item (#5869)', async () => {
+  test('a Task whose chat Station says is not held carries no marker, whoever opened the item (#5869)', async () => {
     featurePreviews = [{ id: 'github-automation-new-items', enabled: true }];
     queryResult.data = pullRequestTask('NONE');
     render(<TaskWorkspaceView taskId="task-alpha" />);
@@ -1449,19 +1445,17 @@ describe('TaskWorkspaceView', () => {
     expect(detail(block, 'Author')).toBe('No association (outside)');
     await waitFor(() => expect(chatHold.reads.length).toBeGreaterThan(0));
     await act(async () => {});
-    expect(
-      within(block).queryByTestId('automation-untrusted-marker'),
-    ).toBeNull();
+    expect(within(block).queryByTestId('automation-chat-marker')).toBeNull();
   });
 
-  test('a Task whose chat is marked shows the marker with the preview off too (#5869)', async () => {
+  test('a Task whose chat is held shows the marker with the preview off too (#5869)', async () => {
     featurePreviews = [];
     chatHold.held = true;
     queryResult.data = pullRequestTask('MEMBER');
     render(<TaskWorkspaceView taskId="task-alpha" />);
     const block = screen.getByRole('region', { name: 'Started by automation' });
     expect(
-      await within(block).findByTestId('automation-untrusted-marker'),
+      await within(block).findByTestId('automation-chat-marker'),
     ).toBeTruthy();
   });
 
@@ -1470,9 +1464,7 @@ describe('TaskWorkspaceView', () => {
     queryResult.data = pullRequestTask('NONE');
     render(<TaskWorkspaceView taskId="task-alpha" />);
     const block = screen.getByRole('region', { name: 'Started by automation' });
-    expect(
-      within(block).queryByTestId('automation-untrusted-marker'),
-    ).toBeNull();
+    expect(within(block).queryByTestId('automation-chat-marker')).toBeNull();
     expect(
       within(block).queryByText('Pull request', { selector: 'dt' }),
     ).toBeNull();

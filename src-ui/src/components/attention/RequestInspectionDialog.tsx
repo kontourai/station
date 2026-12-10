@@ -4,7 +4,7 @@ import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import { AutomationRequestMarker } from '../AutomationUntrustedMarker';
+import { AutomationRequestMarker } from '../AutomationChatMarker';
 import { Button } from '../Button';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';

@@ -1,28 +1,24 @@
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useAutomationChatHold } from './automationNewItems';
 import { StatusChip } from './StatusChip';
-import './AutomationUntrustedMarker.css';
+import './AutomationChatMarker.css';
 
 /**
- * #5869: the one marker for a chat an automation rule started while its
- * conversation is marked as having read untrusted content: in the Task's
+ * #5869: the one note for a chat an automation rule started: in the Task's
  * details, on the chat's approval prompt and inside the phone's approval
  * sheets, and wherever an approval is answered away from its chat (its inbox
  * row, the attention card, the notification list, the request inspection).
- * Driven by the chat's own mark (`AutomationChatHold.held`), never by the
- * item's author, and it says only what the mark means.
+ * Driven by the server's hold read (`AutomationChatHold.held`). It is an
+ * ordinary state, not a warning, and says what the person can still do.
  */
-export function AutomationUntrustedMarker({ held }: { held: boolean }) {
+export function AutomationChatMarker({ held }: { held: boolean }) {
   if (!held) return null;
   return (
-    <p
-      className="automation-untrusted-marker"
-      data-testid="automation-untrusted-marker"
-    >
-      <StatusChip tone="caution">Untrusted content</StatusChip>
+    <p className="automation-chat-marker" data-testid="automation-chat-marker">
+      <StatusChip tone="neutral">Automation chat</StatusChip>
       <span>
-        An automation rule started this chat. It is marked as having read
-        untrusted content.
+        An automation rule started this chat, so its work stays here. Keep
+        working in this chat.
       </span>
     </p>
   );
@@ -46,5 +42,5 @@ export function AutomationRequestMarker({
     authority?.isCurrent() ? threadId : undefined,
     authority ? { apiBase: authority.apiBase, requestScope: authority } : {},
   );
-  return <AutomationUntrustedMarker held={held} />;
+  return <AutomationChatMarker held={held} />;
 }

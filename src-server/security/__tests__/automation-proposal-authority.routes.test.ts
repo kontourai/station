@@ -1804,7 +1804,7 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     // Its own warning, with the associations in words, not inside the
     // authority sentence a rule in steps replaces.
     expect(proposal.description.outsideAuthors).toBe(
-      'People outside the repository can start this, up to its limit of 2 runs an hour: people with no tie to the repository. The Agent will read what they wrote, and each run starts marked as having read untrusted content.',
+      'People outside the repository can start this, up to its limit of 2 runs an hour: people with no tie to the repository. The Agent will read what they wrote, in a chat that cannot be copied or read by another chat’s Agent.',
     );
     expect(proposal.description.authority).not.toContain(
       'outside the repository',
@@ -1830,7 +1830,7 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     expect(stepped.status, JSON.stringify(stepped.body)).toBe(200);
     expect(stepped.body.data.description.authoritySteps).toBeDefined();
     expect(stepped.body.data.description.outsideAuthors).toBe(
-      'People outside the repository can start this, up to its limit of 2 runs an hour: past contributors and first-time contributors. The Agent will read what they wrote, and each run starts marked as having read untrusted content.',
+      'People outside the repository can start this, up to its limit of 2 runs an hour: past contributors and first-time contributors. The Agent will read what they wrote, in a chat that cannot be copied or read by another chat’s Agent.',
     );
 
     // A value GitHub does not define is named as an unknown association,
@@ -1873,7 +1873,7 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     const card = (await stored(fresh.sessionId, unknown.body.data.id))
       .description;
     expect(card.outsideAuthors).toBe(
-      'People outside the repository can start this, up to its limit of 2 runs an hour: Unknown association. The Agent will read what they wrote, and each run starts marked as having read untrusted content.',
+      'People outside the repository can start this, up to its limit of 2 runs an hour: Unknown association. The Agent will read what they wrote, in a chat that cannot be copied or read by another chat’s Agent.',
     );
     expect(JSON.stringify(card)).not.toContain('SUPERUSER');
   });

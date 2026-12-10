@@ -54,7 +54,7 @@ const matcherSchema = z.object({
   where: z
     .record(z.string(), z.union([z.string(), z.array(z.string())]))
     .describe(
-      'Exact-match conditions on the type\'s fields; repository ignores ASCII case. For example, {"workflow.path": ".github/workflows/ci.yml", "run.conclusion": ["failure", "timed_out"]}. Only same-repository runs can have run.head_branch. An opened type must name its author_association, e.g. ["OWNER","MEMBER","COLLABORATOR"]; other values admit outside authors, whose runs start marked untrusted.',
+      'Exact-match conditions on the type\'s fields; repository ignores ASCII case. For example, {"workflow.path": ".github/workflows/ci.yml", "run.conclusion": ["failure", "timed_out"]}. Only same-repository runs can have run.head_branch. An opened type must name its author_association, e.g. ["OWNER","MEMBER","COLLABORATOR"]; other values admit outside authors.',
     ),
 });
 

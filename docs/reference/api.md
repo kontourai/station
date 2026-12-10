@@ -1138,10 +1138,10 @@ refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Se
 
 ### A chat an automation rule started
 
-A chat started by an automation rule is held while it is marked as having
-read untrusted content. The rule's approval and budget apply to that one
-conversation, so its content stays in it. Station refuses these for a held
-chat, whatever the Feature Preview state:
+A chat started by an automation rule is held: it cannot be copied, and
+another chat's Agent cannot read it. The rule's approval and budget apply to
+that one conversation, so its content stays in it. Station refuses these for
+a held chat, whatever the Feature Preview state:
 
 - `shapingSource` naming the chat, a Task reference to it on any Task but the
   rule's own, and a share link for one of its answers. Each answers 403
@@ -1172,14 +1172,13 @@ chat, whatever the Feature Preview state:
 
 The chat's own Agent, a person in the app and Station itself are not refused.
 A request from an Agent with no caller identity is refused, because it cannot
-show the chat is its own. A chat from a rule that admits only inside authors
-is not marked at start, so it is not held.
+show the chat is its own.
 
 `GET /api/orchestration/sessions/:threadId/automation-hold` returns
 `{ ruleStarted, held }` for a Session the caller can read. Otherwise it
 returns 404.
 `ruleStarted` says an automation rule started the Session's Task; `held` says
-the copies above are refused.
+the copies above are refused. Both are true for every chat a rule started.
 
 ## A Task's worktree
 
@@ -3463,7 +3462,7 @@ for every caller. A source that is itself a side chat is refused 409
 `conversation_fork_side_chat_of_side_chat`, after the source has been read as the
 caller; a conversation with 50 side chats refuses the next 409
 `conversation_fork_side_chat_limit`. A held source, one an automation rule
-started that is marked as having read untrusted content, is refused 403
+started, is refused 403
 `conversation_fork_automation_held` after the source has been read as the
 caller. That covers a fork, a side chat and an edit and resend alike, whatever
 the preview state. Fork provenance carries the marker on the

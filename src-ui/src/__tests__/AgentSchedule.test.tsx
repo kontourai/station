@@ -578,7 +578,7 @@ describe('an Automation proposal waits for the person (#4830)', () => {
     'with the steps preview %s, a rule outside authors can start says who, as a warning (#5869)',
     async (_label, flags) => {
       const OUTSIDE =
-        'People outside the repository can start this: past contributors and first-time contributors. Each run starts marked as having read untrusted content.';
+        'People outside the repository can start this: past contributors and first-time contributors. The Agent will read what they wrote, in a chat that cannot be copied or read by another chat’s Agent.';
       previewFlags.on = new Set(flags);
       try {
         schedule = {

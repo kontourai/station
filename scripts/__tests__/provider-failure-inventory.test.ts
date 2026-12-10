@@ -12,7 +12,7 @@ const exclusions = {
   ],
   'packages/contracts/src/automation.ts:AUTOMATION_CHAT_HELD_CODE': [
     'automation_chat_held',
-    'Authorization refusal: Task shaping, a Task reference and a share link for a chat an automation rule started, while it is marked, answer 403 with this code; no turn, start or engine failure.',
+    'Authorization refusal: Task shaping, a Task reference and a share link for a chat an automation rule started answer 403 with this code; no turn, start or engine failure.',
   ],
   'packages/contracts/src/provider.ts:ACP_SESSION_REWOUND_CODE': [
     'acp.session-rewound',

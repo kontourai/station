@@ -187,11 +187,12 @@ conversation. So the chat surfaces withhold what would continue the Task's
 work in another conversation. That is another Agent, a context reset, an
 engine change, and the Task's Dispatch and board Start.
 
-A chat started by an automation rule is held while it is marked as having
-read untrusted content: its content stays in that conversation. A rule that
-admits only inside authors starts unmarked chats, which are not held, and a
-person who clears the mark lifts the hold. Station decides it from the
-conversation's own record: its Session's Task binding and that Task's
+A chat started by an automation rule is held: it cannot be copied, and
+another chat's Agent cannot read it, so its content stays in that
+conversation. This holds for every chat a rule started, whoever the rule
+admits. It is deliberately strict while the new item triggers are a preview;
+there is no way yet for the person to release a chat. Station decides it from
+the conversation's own record: its Session's Task binding and that Task's
 `createdBy`. If the Task is deleted, the rule's own record of the start keeps
 the chat held. Station refuses each copy itself, whatever the preview state
 and whatever the client:

@@ -400,7 +400,7 @@ describe('an approval answered away from a chat an automation rule started (#586
         const path = String(url);
         if (path.endsWith('/automation-hold')) {
           holdReads.push(path);
-          return ok({ ruleStarted: true, held });
+          return ok({ ruleStarted: held, held });
         }
         return ok({ ...open, reference: answered });
       }),
@@ -434,26 +434,24 @@ describe('an approval answered away from a chat an automation rule started (#586
         onDismiss={vi.fn()}
       />,
     );
-    const marker = await screen.findByTestId('automation-untrusted-marker');
-    expect(marker.textContent).toContain('Untrusted content');
+    const marker = await screen.findByTestId('automation-chat-marker');
+    expect(marker.textContent).toContain('Automation chat');
     expect(holdReads[0]).toContain(
       '/api/orchestration/sessions/task-rule-task-1/automation-hold',
     );
     cleanup();
     stubStation(true);
     wrap(<ExactRequestInline reference={ruleReference} conversationRow />);
-    expect(
-      await screen.findByTestId('automation-untrusted-marker'),
-    ).toBeTruthy();
+    expect(await screen.findByTestId('automation-chat-marker')).toBeTruthy();
   });
 
-  test('a rule-started chat that is not marked shows none', async () => {
+  test('a chat Station says is not held shows none', async () => {
     const holdReads = stubStation(false);
     wrap(<ExactRequestInline reference={ruleReference} conversationRow />);
     await screen.findByRole('button', { name: 'Approve once' });
     await waitFor(() => expect(holdReads).toHaveLength(1));
     await act(async () => {});
-    expect(screen.queryByTestId('automation-untrusted-marker')).toBeNull();
+    expect(screen.queryByTestId('automation-chat-marker')).toBeNull();
   });
 
   test('a chat with no Task is never asked about a hold', async () => {
@@ -462,6 +460,6 @@ describe('an approval answered away from a chat an automation rule started (#586
     await screen.findByRole('button', { name: 'Approve once' });
     await act(async () => {});
     expect(holdReads).toEqual([]);
-    expect(screen.queryByTestId('automation-untrusted-marker')).toBeNull();
+    expect(screen.queryByTestId('automation-chat-marker')).toBeNull();
   });
 });

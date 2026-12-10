@@ -3164,10 +3164,9 @@ test('a saved Task status still succeeds and logs when its room publication fail
 });
 
 describe('a chat an automation rule started (#5869)', () => {
-  // Sessions: `held` belongs to a Task an automation rule started and that
-  // rule marked it; `workflow-run` belongs to a rule-started Task with no
-  // mark; `person` belongs to a Task a person started and is marked;
-  // `ordinary` belongs to no Task.
+  // Sessions: `held` and `workflow-run` belong to Tasks automation rules
+  // started; `person` belongs to a Task a person started; `ordinary`
+  // belongs to no Task.
   async function fixture() {
     const service = createRouteService();
     const ruleTask = await service.createTask({
@@ -3193,14 +3192,12 @@ describe('a chat an automation rule started (#5869)', () => {
       'workflow-run': workflowTask.id,
       person: personTask.id,
     };
-    const marked = new Set(['held', 'person']);
     const hold = createAutomationChatHold({
       conversationForSession: () => undefined,
       conversationSessions: () => [],
       readProjectTaskRoomExecutionBinding: (sessionId) =>
         bindings[sessionId] ? { taskId: bindings[sessionId] } : undefined,
       readTask: (taskId) => service.readTask(taskId),
-      isMarked: (...ids) => ids.some((id) => marked.has(id)),
     });
     const readUserInput = vi.fn(async ({ sessionId, eventId }) => ({
       status: 'found' as const,
@@ -3290,7 +3287,19 @@ describe('a chat an automation rule started (#5869)', () => {
     expect(service.readTaskTurnReferenceLinks(other.id)).toEqual([]);
   });
 
-  test.each(['workflow-run', 'person', 'ordinary'])(
+  test("Add to Task refuses a message from a workflow-run rule's chat too", async () => {
+    const { post, other, readUserInput } = await fixture();
+    const refused = await post(`/${other.id}/references`, {
+      kind: 'user-input',
+      sessionId: 'workflow-run',
+      eventId: 'input-1',
+    });
+    expect(refused.status).toBe(403);
+    expect(await readJson(refused)).toEqual(heldRefusal);
+    expect(readUserInput).not.toHaveBeenCalled();
+  });
+
+  test.each(['person', 'ordinary'])(
     'Add to Task still takes a message from a %s chat',
     async (sessionId) => {
       const { post, other, readUserInput } = await fixture();
@@ -3338,7 +3347,7 @@ test('a chat reads whether an automation rule started it and whether its content
     sessionId === 'held'
       ? { ruleStarted: true, held: true, taskId: 'task-1' }
       : sessionId === 'workflow-run'
-        ? { ruleStarted: true, held: false, taskId: 'task-2' }
+        ? { ruleStarted: true, held: true, taskId: 'task-2' }
         : undefined,
   );
   const app = createOrchestrationRoutes(
@@ -3367,7 +3376,7 @@ test('a chat reads whether an automation rule started it and whether its content
   });
   expect(await read('workflow-run')).toEqual({
     status: 200,
-    body: { success: true, data: { ruleStarted: true, held: false } },
+    body: { success: true, data: { ruleStarted: true, held: true } },
   });
   expect(await read('ordinary')).toEqual({
     status: 200,

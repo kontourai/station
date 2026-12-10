@@ -40,7 +40,7 @@ import { useRevealOnce } from '../../hooks/useRevealOnce';
 import { formatBytes } from '../../utils/formatBytes';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { attentionWord } from '../../views/home/work-status';
-import { AutomationUntrustedMarker } from '../AutomationUntrustedMarker';
+import { AutomationChatMarker } from '../AutomationChatMarker';
 import { useAutomationChatHeld } from '../automationNewItems';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
@@ -916,7 +916,7 @@ function ToolApprovalControls({
   const check = approvalSheet ? () => approvalSheet.check(request) : undefined;
   // #5869: a held chat's approval says so where it is answered.
   const automationChatHeld = useAutomationChatHeld();
-  const marker = <AutomationUntrustedMarker held={automationChatHeld} />;
+  const marker = <AutomationChatMarker held={automationChatHeld} />;
   if (approvalSheet?.insideSheet)
     return (
       <ToolApprovalSheet

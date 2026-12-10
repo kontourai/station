@@ -2044,10 +2044,6 @@ export function configureRuntimeRoutes(
               ledger?.intentForTask(taskId, sessionId) !== undefined,
           );
         },
-        isMarked: (...ids) => {
-          const marks = sharedUntrustedContentLedger.durableMarks;
-          return marks ? marks.isMarked(...ids) : true;
-        },
       })
     : undefined;
   // Shared by the operator grant routes and diagnostics admission.

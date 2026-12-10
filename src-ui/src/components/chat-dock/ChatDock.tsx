@@ -1590,8 +1590,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     ? projects.find((project) => project.slug === inventoryProjectSlug)?.id
     : undefined;
   // #5869: a Task an automation rule started keeps its work in this chat
-  // (`ruleStarted`), and while the rule's mark stands nothing copies the
-  // chat elsewhere (`held`). Read from this chat's own Station.
+  // (`ruleStarted`), and nothing copies the chat elsewhere (`held`). Read
+  // from this chat's own Station.
   const automationHold = useAutomationChatHold(
     hostConversation && activeSession && !activeSession.replay
       ? (activeOrchestrationSession?.threadId ??

@@ -549,13 +549,13 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     expect(onApprove).toHaveBeenCalledWith('once');
   });
 
-  // #5869: a chat an automation rule started, while marked, says so where
+  // #5869: a chat an automation rule started says so where
   // its approval is answered.
   test.each([
     [true, 1],
     [false, 0],
   ])(
-    'in a chat whose held flag is %s, the approval shows %i untrusted-content marker',
+    'in a chat whose held flag is %s, the approval shows %i automation chat note',
     (held, count) => {
       render(
         <AutomationChatHeldContext.Provider value={held}>
@@ -574,11 +574,11 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
         </AutomationChatHeldContext.Provider>,
       );
       expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
-      const markers = screen.queryAllByTestId('automation-untrusted-marker');
+      const markers = screen.queryAllByTestId('automation-chat-marker');
       expect(markers).toHaveLength(count);
       if (count)
         expect(markers[0]?.textContent).toBe(
-          'Untrusted contentAn automation rule started this chat. It is marked as having read untrusted content.',
+          'Automation chatAn automation rule started this chat, so its work stays here. Keep working in this chat.',
         );
     },
   );
