@@ -667,16 +667,16 @@ function TaskWorkspaceContent({
   );
   const agents = useAgents();
   const task = graph.task;
-  const dispatchSessionId = [...graph.links]
-    .reverse()
-    .find(
-      (link) =>
-        link.source === 'dispatch' &&
-        link.relationType === 'spawned_session' &&
-        link.sourceType === 'task' &&
-        link.sourceId === task.id &&
-        link.targetType === 'session',
-    )?.targetId;
+  const dispatchSessionIds = graph.links.flatMap((link) =>
+    link.source === 'dispatch' &&
+    link.relationType === 'spawned_session' &&
+    link.sourceType === 'task' &&
+    link.sourceId === task.id &&
+    link.targetType === 'session'
+      ? [link.targetId]
+      : [],
+  );
+  const dispatchSessionId = dispatchSessionIds.at(-1);
   const effectiveTask = useMemo(
     () =>
       task.sessionId || !dispatchSessionId
@@ -813,6 +813,7 @@ function TaskWorkspaceContent({
           projectSlug={projectSlug}
           taskCreatedAt={graph.task.createdAt}
           threadAddress={threadAddress}
+          active={tab === 'Chat'}
         />
       </div>
       <div
@@ -852,9 +853,13 @@ function TaskWorkspaceContent({
         id="task-panel-Overview"
         aria-labelledby="task-tab-Overview"
       >
-        {tab === 'Overview' && execution && execution !== 'unreadable' && (
-          <TaskPendingApproval session={execution} />
-        )}
+        {tab === 'Overview' &&
+          execution &&
+          execution !== 'unreadable' &&
+          (execution.threadId === task.sessionId ||
+            dispatchSessionIds.includes(execution.threadId)) && (
+            <TaskPendingApproval session={execution} />
+          )}
         {/* #5869: a Needs you row opens here, so a stepped automation's
             open question is answerable first. */}
         {graph.task.automation?.steps?.question ? (

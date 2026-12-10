@@ -126,10 +126,12 @@ export function ProjectTaskRoomConversation({
   projectSlug,
   taskCreatedAt,
   threadAddress,
+  active = true,
 }: {
   taskId: string;
   projectSlug?: string;
   taskCreatedAt?: string;
+  active?: boolean;
   threadAddress?: {
     id: string | undefined;
     open(id: string | undefined): void;
@@ -159,7 +161,7 @@ export function ProjectTaskRoomConversation({
     taskId,
     taskCreatedAt ?? '',
     scope,
-    capabilities?.historyRead,
+    active && capabilities?.historyRead === true,
   );
   const [localThread, setLocalThread] = useState<string>();
   const addressedThread = threadAddress?.id;

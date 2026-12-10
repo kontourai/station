@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   plan: vi.fn(),
   commit: vi.fn(),
   refresh: vi.fn(),
+  scopeCurrent: vi.fn(() => true),
   brief:
     '# Goal\nShip a calm chat room.\n\n## Done when\n- [x] Chat comes first\n- [ ] Answers return here',
 }));
@@ -40,7 +41,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station',
     authorityKey: 'owner',
-    isCurrent: () => true,
+    isCurrent: mocks.scopeCurrent,
   }),
 }));
 vi.mock('../workspace-panes/ProjectTaskRoomPresence', () => ({
@@ -100,6 +101,7 @@ beforeEach(() => {
   mocks.plan.mockReset();
   mocks.commit.mockReset();
   mocks.refresh.mockReset();
+  mocks.scopeCurrent.mockReset().mockReturnValue(true);
 });
 test('header edits the title and offers only permitted status transitions, sharing and details', async () => {
   const details = vi.fn();
@@ -212,6 +214,7 @@ test('Goal and Done when come from the plan and checking an item writes the exac
     expect(mocks.commit).toHaveBeenCalledWith({
       intentId: 'checklist-fixture',
       intentDigest: 'edit-digest',
+      requestScope: expect.objectContaining({ authorityKey: 'owner' }),
     }),
   );
   expect(mocks.plan).toHaveBeenCalledWith(
@@ -236,7 +239,7 @@ test('a checklist edit is discarded when the Plan changes during planning', asyn
   mocks.refresh.mockResolvedValue({
     kind: 'snapshot',
     revision: 'r2',
-    text: mocks.brief + '\n- [ ] A second editor added this',
+    text: `${mocks.brief}\n- [ ] A second editor added this`,
   });
   mount(<TaskRoomRail task={task} onBrief={() => {}} />);
   fireEvent.click(
@@ -246,6 +249,29 @@ test('a checklist edit is discarded when the Plan changes during planning', asyn
     'The plan changed. Check the latest checklist and try again.',
   );
   expect(mocks.plan).toHaveBeenCalledOnce();
+  expect(mocks.commit).not.toHaveBeenCalled();
+});
+
+test('a checklist edit cannot settle after its Station connection changes', async () => {
+  mocks.refresh.mockResolvedValue({
+    kind: 'snapshot',
+    revision: 'r1',
+    text: mocks.brief,
+  });
+  mocks.plan.mockImplementation(async () => {
+    mocks.scopeCurrent.mockReturnValue(false);
+    return {
+      kind: 'planned',
+      intentId: 'checklist-fixture',
+      digest: 'edit-digest',
+    };
+  });
+  mount(<TaskRoomRail task={task} onBrief={() => {}} />);
+  const item = screen.getByRole('checkbox', { name: 'Answers return here' });
+  fireEvent.click(item);
+  await waitFor(() => expect((item as HTMLInputElement).disabled).toBe(false));
+  expect(mocks.plan).toHaveBeenCalledOnce();
+  expect(mocks.refresh).not.toHaveBeenCalled();
   expect(mocks.commit).not.toHaveBeenCalled();
 });
 

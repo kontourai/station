@@ -2094,12 +2094,8 @@
 }
 
 .page__header:has(.task-room-header-controls[data-phone]) {
-  flex-wrap: wrap;
-}
-
-.page__header:has(.task-room-header-controls[data-phone]) > .page__header-text,
-.page__actions:has(.task-room-header-controls[data-phone]) {
-  flex-basis: 100%;
+  flex-direction: column;
+  align-items: stretch;
 }
 
 .task-room-header-controls[data-phone] {

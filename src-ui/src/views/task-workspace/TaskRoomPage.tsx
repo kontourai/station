@@ -332,6 +332,7 @@ export function TaskRoomRail({
   task: TaskRecord;
   onBrief(): void;
 }) {
+  const scope = useHostRequestAuthorityScope();
   const document = useProjectTaskRoomDocumentQuery(task.id);
   const plan = usePlanProjectTaskRoomEditMutation(task.id);
   const commit = useSubmitProjectTaskRoomBatchMutation(task.id);
@@ -388,7 +389,7 @@ export function TaskRoomRail({
     }) ?? [];
 
   async function toggle(item: (typeof checklist)[number]) {
-    if (!planDocument || editingChecklist) return;
+    if (!scope?.isCurrent() || !planDocument || editingChecklist) return;
     setEditingChecklist(true);
     setChecklistNotice('');
     try {
@@ -400,7 +401,9 @@ export function TaskRoomRail({
         intentId: randomCorrelationId(),
         desiredText,
         selection: { anchor: 0, focus: 0 },
+        requestScope: scope,
       });
+      if (!scope.isCurrent()) return;
       if (planned.kind === 'unchanged') return;
       if (planned.kind !== 'planned') {
         setChecklistNotice('Station refused the checklist edit.');
@@ -409,7 +412,9 @@ export function TaskRoomRail({
       const fresh = await refetchAuthoritativeProjectTaskRoomDocument(
         cache,
         task.id,
+        scope,
       );
+      if (!scope.isCurrent()) return;
       if (
         !fresh ||
         !('revision' in fresh) ||
@@ -423,7 +428,9 @@ export function TaskRoomRail({
       const result = await commit.mutateAsync({
         intentId: planned.intentId,
         intentDigest: planned.digest,
+        requestScope: scope,
       });
+      if (!scope.isCurrent()) return;
       if (result.kind !== 'committed' && result.kind !== 'duplicate')
         setChecklistNotice('Station could not save the checklist.');
     } catch {
@@ -432,7 +439,12 @@ export function TaskRoomRail({
       );
     } finally {
       try {
-        await refetchAuthoritativeProjectTaskRoomDocument(cache, task.id);
+        if (scope.isCurrent())
+          await refetchAuthoritativeProjectTaskRoomDocument(
+            cache,
+            task.id,
+            scope,
+          );
       } catch {
         setChecklistNotice(
           "Couldn't refresh the checklist. Open the plan to check it.",
@@ -477,7 +489,7 @@ export function TaskRoomRail({
                     <input
                       type="checkbox"
                       checked={item.done}
-                      disabled={!planDocument || editingChecklist}
+                      disabled={!scope || !planDocument || editingChecklist}
                       aria-label={item.text}
                       onChange={() => void toggle(item)}
                     />

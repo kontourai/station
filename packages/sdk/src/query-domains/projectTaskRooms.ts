@@ -15,6 +15,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { _getApiBase } from '../api';
+import type { ApiRequestScope } from '../client/http';
 import {
   appendProjectTaskRoomHumanMessage,
   appendProjectTaskRoomOutputFeedback,
@@ -299,17 +300,39 @@ export function useAppendProjectTaskRoomOutputFeedbackMutation(
 
 export function usePlanProjectTaskRoomEditMutation(taskId: string) {
   return useMutation({
-    mutationFn: async (input: {
+    mutationFn: async ({
+      requestScope,
+      ...input
+    }: {
       intentId: string;
       desiredText: string;
       selection: { anchor: number; focus: number };
-    }) => planProjectTaskRoomEdit(await _getApiBase(), taskId, input),
+      requestScope?: ApiRequestScope;
+    }) =>
+      planProjectTaskRoomEdit(
+        requestScope?.apiBase ?? (await _getApiBase()),
+        taskId,
+        input,
+        { requestScope },
+      ),
   });
 }
 export function useSubmitProjectTaskRoomBatchMutation(taskId: string) {
   return useMutation({
-    mutationFn: async (input: { intentId: string; intentDigest: string }) =>
-      submitProjectTaskRoomBatch(await _getApiBase(), taskId, input),
+    mutationFn: async ({
+      requestScope,
+      ...input
+    }: {
+      intentId: string;
+      intentDigest: string;
+      requestScope?: ApiRequestScope;
+    }) =>
+      submitProjectTaskRoomBatch(
+        requestScope?.apiBase ?? (await _getApiBase()),
+        taskId,
+        input,
+        { requestScope },
+      ),
   });
 }
 export function useCommandProjectTaskRoomLiveMutation(taskId: string) {
@@ -332,6 +355,7 @@ function cancelProjectTaskRoomDocumentQuery(
 export async function refetchAuthoritativeProjectTaskRoomDocument(
   client: ReturnType<typeof useQueryClient>,
   taskId: string,
+  requestScope?: ApiRequestScope,
 ) {
   const queryKey = projectTaskRoomQueries.document(taskId).queryKey;
   const observed = client.getQueryData(queryKey);
@@ -345,10 +369,12 @@ export async function refetchAuthoritativeProjectTaskRoomDocument(
       queryKey,
       staleTime: 0,
       queryFn: async ({ signal }) =>
-        fetchProjectTaskRoomDocument(await _getApiBase(), taskId, undefined, {
-          headers: { 'Cache-Control': 'no-cache' },
-          signal,
-        }),
+        fetchProjectTaskRoomDocument(
+          requestScope?.apiBase ?? (await _getApiBase()),
+          taskId,
+          undefined,
+          { headers: { 'Cache-Control': 'no-cache' }, signal, requestScope },
+        ),
     });
   } catch (error) {
     // An accepted stream document cancels the older GET. Its replacement also
