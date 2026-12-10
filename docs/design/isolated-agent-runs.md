@@ -133,7 +133,7 @@ or at the forge.
 
 | Outcome | Recorded when | Git effect |
 | --- | --- | --- |
-| `discarded` | A person asks. | Station removes the worktree and branch it created for that Session, and nothing else. It is refused while the branch has moved on or is checked out elsewhere; only completing an earlier discard whose worktree is already gone keeps the branch then. |
+| `discarded` | A person asks. | Station may remove its own worktree and branch, discard only the branch while leaving the path alone, or clear an empty record without changing Git. |
 | `kept` | The base ref's current tip contains the branch head commit. | None. Station does not merge. |
 | `released` | The forge reports an `OPEN` or `MERGED` pull request whose head branch and head commit equal the worktree branch's. | None. |
 | `cleaned-up-without-decision` | The Session-exit cleanup policy removed the worktree and no settlement existed. | The cleanup policy's own removal. |
@@ -175,11 +175,12 @@ pull request read, or what the discard removed and whether it accepted losing
 uncommitted changes. A recorded outcome does not change when the base moves
 later; it states what was true when it was made.
 
-**Once only.** A second settlement is refused (`already-settled`) and the first
-record is unchanged. The same request key with the same request returns the
-original record; the same key with a different request is refused
-(`request-key-mismatch`). The table's triggers refuse any update or delete of
-a settled row.
+**Once only.** The same request key with the same request returns the original
+record. Reusing the key with a different request is refused
+(`request-key-mismatch`). A different discard request can return an existing
+discard when its expected head is absent or equals the recorded head. Other
+settlements are refused (`already-settled`). The table's triggers refuse any
+update or delete of a settled row.
 
 **Discard and crashes.** No outcome is recorded while a turn runs in the
 Session's worktree (`session-running`), the rule Task finalization follows.
@@ -211,6 +212,16 @@ requester). A new discard can also start with the folder already missing.
 It clears any matching worktree entry with the same Git command and deletes
 the branch at the recorded head. Its evidence has `folderAlreadyMissing: true`
 because Station could not observe the folder's last uncommitted state.
+
+When the path holds something other than the chat's worktree, `leaveFolder`
+allows discarding only its branch at the head shown. The contents and Git's
+worktree record stay. This includes a checkout on another branch or a
+detached checkout. A branch used by a rebase is kept. If another worktree
+checks out the branch during deletion, Station restores it at the recorded
+head while the ref is still absent. `expectedAbsent` clears an empty record
+after Station rechecks that the folder, Git's record, branch and a pending
+discard are all absent. Clearing the empty record writes no Git state.
+
 When Git holds submodule repositories under its worktree record, Station
 refuses the discard before writing an intent, including when the worktree
 folder has already been deleted. The check also applies when an older discard
