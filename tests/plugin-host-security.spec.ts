@@ -491,19 +491,18 @@ test.describe('isolated remote plugin host security', () => {
     await expect
       .poll(() => observedExports)
       .toContainEqual(['undeclared-export']);
-    // Several alerts can be live (connection/compat chrome); assert the
-    // extension-load failure specifically rather than whichever renders first.
+    const failure = page.getByTestId('toast-card').filter({
+      has: page.getByText(
+        `Warning: Station could not load extensions: ${PLUGIN_NAME}.`,
+        {
+          exact: true,
+        },
+      ),
+    });
+    await expect(failure).toBeVisible({ timeout: 20_000 });
     await expect(
-      page
-        .getByRole('alert')
-        .filter({ hasText: 'could not load the extension bundle' }),
-    ).toContainText(
-      `Station could not load the extension bundle for ${PLUGIN_NAME}`,
-      // The gate suppresses capability banners for one cycle after a
-      // connection settles (`justReconnected`), and connection status polls
-      // every 10s - so this must outlast a poll cycle, not race it.
-      { timeout: 20_000 },
-    );
+      failure.getByRole('button', { name: 'Open Apps', exact: true }),
+    ).toBeVisible();
   });
 });
 
