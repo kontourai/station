@@ -133,7 +133,7 @@ or at the forge.
 
 | Outcome | Recorded when | Git effect |
 | --- | --- | --- |
-| `discarded` | A person asks. | Station may remove its own worktree and branch, discard only the branch while leaving the path alone, or clear an empty record without changing Git. |
+| `discarded` | A person asks. | Station can remove its worktree and branch or leave the path and remove the branch. It can also clear an empty record. |
 | `kept` | The base ref's current tip contains the branch head commit. | None. Station does not merge. |
 | `released` | The forge reports an `OPEN` or `MERGED` pull request whose head branch and head commit equal the worktree branch's. | None. |
 | `cleaned-up-without-decision` | The Session-exit cleanup policy removed the worktree and no settlement existed. | The cleanup policy's own removal. |

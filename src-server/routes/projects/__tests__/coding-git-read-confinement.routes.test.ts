@@ -1818,18 +1818,26 @@ describe.skipIf(process.platform === 'win32')(
             else linkSync(external, pointer);
           }
         };
-        await expect(
-          new GitReviewWorkspaceSource(
-            { workspace: () => project },
-            join(root, 'review-workspaces'),
-          ).open({
-            kind: 'git-range',
-            projectSlug: 'acme',
-            baseRevision: base,
-            headRevision: head,
-          }),
-        ).rejects.toThrow('metadata could not be settled');
+        const source = new GitReviewWorkspaceSource(
+          { workspace: () => project },
+          join(root, 'review-workspaces'),
+          { maxWorkspaces: 1 },
+        );
+        const target = {
+          kind: 'git-range' as const,
+          projectSlug: 'acme',
+          baseRevision: base,
+          headRevision: head,
+        };
+        await expect(source.open(target)).rejects.toThrow(
+          'metadata could not be settled',
+        );
         expect(created).not.toBe('');
+        const capacity = source.open(target);
+        await expect(capacity).rejects.toThrow(created);
+        await expect(capacity).rejects.toThrow(
+          'Station could not verify the new review worktree’s Git record.',
+        );
         expect(existsSync(created)).toBe(true);
         expect(readFileSync(external, 'utf8')).toBe(original);
       },

@@ -112,6 +112,7 @@ export interface TaskWorktreeView {
    * it (`policy`), removing it would lose work (`uncommitted`, `unpushed`),
    * a Session in it had a running turn (`session-running`, retried when the
    * turn ends), another checkout needs its branch (`checked-out-elsewhere`),
+   * its branch was recreated during cleanup (`branch-recreated`),
    * the repository's own config names a program git would run
    * (`unsafe-config`), or finalization failed (`failed`).
    */
@@ -120,6 +121,7 @@ export interface TaskWorktreeView {
       | 'policy'
       | 'uncommitted'
       | 'unpushed'
+      | 'branch-recreated'
       | 'session-running'
       | 'checked-out-elsewhere'
       | 'unsafe-config'

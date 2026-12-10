@@ -69,6 +69,7 @@ const KEPT_REASONS: readonly TaskWorktreeKeptReason[] = [
   'policy',
   'uncommitted',
   'unpushed',
+  'branch-recreated',
   'session-running',
   'checked-out-elsewhere',
   'unsafe-config',

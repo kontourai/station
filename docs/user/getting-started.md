@@ -1868,9 +1868,11 @@ not check for changes.
 
 Task dispatch can refuse when the previous folder is gone but Git still has
 its submodule repositories, the worktree is locked, or its parent folder
-is unavailable. Reconnect an offline drive or recreate a parent folder that
-you deleted before dispatching again. **Project Tasks → List
-→ Details** shows the previous worktree path after a refused dispatch. If Git
+is unavailable. **Project Tasks → List → Details** shows the previous
+worktree path after a refused dispatch. If the parent is unavailable, Details
+also shows its path. If this folder is on a drive or network share, reconnect it.
+Create it again only if you deleted it, since Station will then forget the
+previous Task worktree. Then dispatch again. If Git
 holds submodule data, save it before using the removal command above. If the
 worktree is locked, reconnect its drive. Otherwise, if you are ready to remove
 its Git record, unlock it with `git worktree unlock` using the shown path.

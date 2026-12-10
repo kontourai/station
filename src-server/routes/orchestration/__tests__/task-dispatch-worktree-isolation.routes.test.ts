@@ -18,6 +18,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -691,6 +692,42 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     });
     expect(claude.startSession).not.toHaveBeenCalled();
     expect(existsSync(subGitDir)).toBe(true);
+  });
+
+  test('Task dispatch names the unavailable parent and gives distinct advice for an offline drive', async () => {
+    installCurrentStation(workspace, 'worktree');
+    const { app, claude } = compose();
+    const taskId = await createTask(app, 'Task on a disconnected drive');
+    const drive = realpathSync(makeTempDir('task-worktree-drive-'));
+    const parent = join(drive, 'worktrees');
+    const { metadata } =
+      await new WorktreeProvisioningService().provisionForTask({
+        repoPath: workspace,
+        taskId,
+        providerKind: 'claude',
+        isolation: { mode: 'worktree', policy: { worktreeBaseDir: parent } },
+      });
+    renameSync(parent, join(drive, 'disconnected'));
+
+    const response = await app.request(`/${taskId}/dispatch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        agentId: 'task-lead',
+        sourceSurface: 'project-page',
+      }),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'task-worktree-parent-unavailable',
+      error:
+        'If this folder is on a drive or network share, reconnect it. Create it again only if you deleted it, since Station will then forget the previous Task worktree.',
+      details: { worktreeParentPath: parent, worktreePath: metadata.path },
+    });
+    expect(git(workspace, 'worktree', 'list', '--porcelain')).toContain(
+      metadata.path,
+    );
+    expect(claude.startSession).not.toHaveBeenCalled();
   });
 
   test('Task dispatch reports a locked previous checkout and never starts the agent', async () => {

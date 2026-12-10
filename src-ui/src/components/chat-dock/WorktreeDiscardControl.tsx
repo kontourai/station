@@ -9,6 +9,31 @@ import { ConfirmModal } from '../modals/ConfirmModal';
 import { useSessionWorktree } from './useSessionWorktree';
 import './WorktreeDiscardControl.css';
 
+type LeaveFolderInspection = Extract<
+  WorktreeDiscardInspection,
+  { state: 'folder-not-worktree' }
+>;
+
+function describePath(inspection: LeaveFolderInspection): string {
+  if (inspection.checkout === 'other-branch')
+    return 'This chat’s folder is on another branch.';
+  if (inspection.checkout === 'detached')
+    return 'This chat’s folder has no branch checked out.';
+  if (inspection.pathKind === 'file-or-link')
+    return 'A file or link is at this chat’s worktree path.';
+  if (inspection.leftByDiscard) return 'Part of the folder is still on disk.';
+  return 'Something else is at this chat’s worktree path.';
+}
+
+function describeLeaveFolder(inspection: LeaveFolderInspection): string {
+  const path =
+    inspection.pathKind === 'file-or-link' ? 'the file or link' : 'the folder';
+  const record = inspection.pathListed ? ' and Git’s worktree record' : '';
+  return inspection.head
+    ? `Station removes this chat’s branch and leaves ${path}${record}. The chat cannot continue afterwards.`
+    : `The branch is already gone. Station leaves ${path}${record} and finishes the discard.`;
+}
+
 /**
  * What a discard loses, and whether it can go ahead.
  */
@@ -119,26 +144,13 @@ export function WorktreeDiscardControl({
     setDeciding(false);
     forget();
   };
-  const folderDetail = otherFolder
-    ? !otherFolder.head
-      ? otherFolder.leftByDiscard
-        ? 'Part of the folder is still on disk, and its branch is gone. Station can leave it there and finish.'
-        : "Something other than this chat's worktree is at its path, and its branch is gone. Station can leave it there and finish."
-      : otherFolder.pathKind === 'file-or-link'
-        ? "Something that is not a folder is at this worktree's path. Station can leave it there and discard only the branch."
-        : otherFolder.leftByDiscard
-          ? 'Part of the folder is still on disk. Delete it and discard again, or leave it there and discard only the branch.'
-          : "Something other than this chat's worktree is at its path. Station can leave it there and discard only the branch."
-    : undefined;
   const dialogMessage =
     blockedDetail ??
     (read?.state === 'missing' && read.nothingLeftToDiscard
       ? 'The folder and its branch are already gone. There is nothing left to discard.'
       : (genericBlocked ??
         (otherFolder
-          ? otherFolder.head
-            ? "Station removes only this chat's branch and leaves the folder and Git's record of it. The chat cannot continue afterwards."
-            : 'Station leaves what is at the path and preserves any Git record of it. The chat cannot continue afterwards.'
+          ? describeLeaveFolder(otherFolder)
           : missing
             ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
             : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')));
@@ -174,7 +186,9 @@ export function WorktreeDiscardControl({
             </p>
           ) : (
             <>
-              {folderDetail && <p>{folderDetail}</p>}
+              {otherFolder && !losses.blocked && !mustReopen && (
+                <p>{describePath(otherFolder)}</p>
+              )}
               {otherFolder || read?.state === 'left-behind' ? (
                 <p className="worktree-discard__left-behind">
                   <bdi dir="ltr">{path}</bdi>

@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import {
+  lstat,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rm,
@@ -268,17 +270,24 @@ exec "$STATION_TEST_REVIEW_GIT" "$@"
       const source = new GitReviewWorkspaceSource(
         { workspace: () => repo.root },
         coordination,
+        { maxWorkspaces: 1 },
       );
       try {
-        await expect(
-          source.open({
-            kind: 'git-range',
-            projectSlug: 'station',
-            baseRevision: repo.base,
-            headRevision: repo.head,
-          }),
-        ).rejects.toThrow(/already exists|not an empty directory/);
+        const target = {
+          kind: 'git-range' as const,
+          projectSlug: 'station',
+          baseRevision: repo.base,
+          headRevision: repo.head,
+        };
+        await expect(source.open(target)).rejects.toThrow(
+          /already exists|not an empty directory/,
+        );
         const path = await readFile(marker, 'utf8');
+        const capacity = source.open(target);
+        await expect(capacity).rejects.toThrow(path);
+        await expect(capacity).rejects.toThrow(
+          'Git did not finish creating the review worktree.',
+        );
         await expect(
           readFile(join(path, 'sentinel.txt'), 'utf8'),
         ).resolves.toBe('keep this folder');
@@ -305,7 +314,7 @@ exec "$STATION_TEST_REVIEW_GIT" "$@"
     ).rejects.toThrow('no revision change');
   }, 15_000);
 
-  it('bounds retained protected workspaces without pruning a possibly live reviewer', async () => {
+  it('excludes live reviews from capacity and ignores a stale closed record for an open root', async () => {
     const repo = await repository();
     const coordination = join(repo.root, '..', `review-capacity-${Date.now()}`);
     roots.push(coordination);
@@ -320,19 +329,142 @@ exec "$STATION_TEST_REVIEW_GIT" "$@"
       baseRevision: repo.base,
       headRevision: repo.head,
     };
-    const retained = await source.open(target);
-
-    await expect(source.open(target)).rejects.toThrow(
-      'capacity is exhausted by protected workspaces',
+    const active = await source.open(target);
+    const sibling = new GitReviewWorkspaceSource(
+      { workspace: () => repo.root },
+      coordination,
+      { maxWorkspaces: 1 },
     );
-    expect(await readFile(join(retained.root, 'module.ts'), 'utf8')).toContain(
-      'value = 2',
-    );
+    const closed = await sibling.open(target);
+    try {
+      await writeFile(join(closed.root, 'keep.txt'), 'retain');
+      await expect(closed.close()).rejects.toThrow(
+        'Git kept the review worktree.',
+      );
+      const ledger = join(coordination, '.closed-review-worktrees.json');
+      const records = JSON.parse(await readFile(ledger, 'utf8')) as Record<
+        string,
+        Record<string, string>
+      >;
+      const gitDir = (
+        await execGit(['-C', active.root, 'rev-parse', '--absolute-git-dir'])
+      ).stdout.trim();
+      const info = await lstat(gitDir, { bigint: true });
+      records[basename(active.root)] = {
+        ...records[basename(closed.root)],
+        gitDir,
+        recordStamp: `${info.dev}:${info.ino}:${info.birthtimeNs}`,
+      };
+      await writeFile(ledger, JSON.stringify(records));
 
-    await retained.close();
-    const reopened = await source.open(target);
-    await reopened.close();
+      const capacity = sibling.open(target);
+      await expect(capacity).rejects.toThrow(closed.root);
+      await expect(capacity).rejects.not.toThrow(active.root);
+      expect(await readFile(join(active.root, 'module.ts'), 'utf8')).toContain(
+        'value = 2',
+      );
+    } finally {
+      await active.close();
+    }
   }, 20_000);
+
+  it.each([
+    'replaced checkout',
+    'edited head',
+    'corrupt ledger',
+    'oversized ledger',
+  ] as const)(
+    'keeps a closed review on capacity retry after a %s',
+    async (change) => {
+      const repo = await repository();
+      const coordination = join(
+        repo.root,
+        '..',
+        `review-retry-check-${Date.now()}`,
+      );
+      roots.push(coordination);
+      const source = new GitReviewWorkspaceSource(
+        { workspace: () => repo.root },
+        coordination,
+        { maxWorkspaces: 1 },
+      );
+      const target = {
+        kind: 'git-range' as const,
+        projectSlug: 'station',
+        baseRevision: repo.base,
+        headRevision: repo.head,
+      };
+      const review = await source.open(target);
+      const note = join(review.root, 'local-notes.txt');
+      await writeFile(note, 'my notes');
+      await expect(review.close()).rejects.toThrow(
+        'Git kept the review worktree.',
+      );
+      await rm(note);
+      const ledger = join(coordination, '.closed-review-worktrees.json');
+      const original = await readFile(ledger, 'utf8');
+      const records = JSON.parse(original) as Record<string, { head: string }>;
+      let unreadable: string | undefined;
+      if (change === 'replaced checkout') {
+        await execGit(['-C', repo.root, 'worktree', 'remove', review.root]);
+        await execGit([
+          '-C',
+          repo.root,
+          'worktree',
+          'add',
+          '--detach',
+          review.root,
+          repo.head,
+        ]);
+      } else if (change === 'edited head') {
+        records[basename(review.root)].head = repo.base;
+        await writeFile(ledger, JSON.stringify(records));
+      } else {
+        unreadable =
+          change === 'corrupt ledger'
+            ? '{ malformed'
+            : ' '.repeat(2 * 1024 * 1024 + 1);
+        await writeFile(ledger, unreadable);
+        await writeFile(`${ledger}.previous`, original);
+      }
+
+      const failure = await source.open(target).then(
+        async (opened) => {
+          await opened.close();
+          return undefined;
+        },
+        (error: unknown) => error,
+      );
+      expect(await readFile(join(review.root, 'module.ts'), 'utf8')).toContain(
+        'value = 2',
+      );
+      expect(failure).toMatchObject({
+        name: 'ReviewWorkspaceCapacityError',
+        message: expect.stringContaining(review.root),
+      });
+      if (unreadable !== undefined) {
+        expect(failure).toMatchObject({
+          message: expect.stringContaining(
+            'saved unreadable review worktree records under timestamped names',
+          ),
+        });
+        const archives = (await readdir(coordination)).filter((name) =>
+          name.startsWith('.closed-review-worktrees.json.unreadable-'),
+        );
+        const archived = await Promise.all(
+          archives.map((name) => readFile(join(coordination, name), 'utf8')),
+        );
+        expect(archived).toEqual(
+          expect.arrayContaining([original, unreadable]),
+        );
+      } else {
+        expect(failure).toMatchObject({
+          message: expect.stringContaining('The review worktree changed.'),
+        });
+      }
+    },
+    20_000,
+  );
 
   it('retries eight closed review worktrees after their local edits are removed', async () => {
     const repo = await repository();

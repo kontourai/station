@@ -253,6 +253,7 @@ export type SessionWorktreeInspection =
       kind: 'folder-not-worktree';
       head?: string;
       pathKind: 'folder' | 'file-or-link';
+      pathListed: boolean;
       possibleLeftover: boolean;
       refusal:
         | DifferentCheckout
@@ -470,7 +471,7 @@ const UNCOMMITTED_REFUSAL = {
 
 const TASK_WORKTREE_REFUSALS = {
   'task-worktree-parent-unavailable':
-    "Station cannot reach the folder that held this Task's worktree. Reconnect its drive or create the folder again, then dispatch again.",
+    'If this folder is on a drive or network share, reconnect it. Create it again only if you deleted it, since Station will then forget the previous Task worktree.',
   'task-worktree-locked':
     'Git has the previous Task worktree locked. Reconnect its drive or unlock it with git worktree unlock, then dispatch again.',
   'task-worktree-create-unfinished':
@@ -492,6 +493,7 @@ const TASK_WORKTREE_REFUSALS = {
 export interface TaskWorktreeRefusal {
   code: keyof typeof TASK_WORKTREE_REFUSALS;
   worktreePath?: string;
+  worktreeParentPath?: string;
   changedPaths?: readonly string[];
   remainingChangedPathCount?: number;
 }
@@ -516,7 +518,13 @@ class TaskPreviousWorktreeError extends WorktreePreparationError {
       | 'task-worktree-has-submodules',
     readonly worktreePath: string,
   ) {
-    super({ code, worktreePath });
+    super({
+      code,
+      worktreePath,
+      ...(code === 'task-worktree-parent-unavailable'
+        ? { worktreeParentPath: dirname(worktreePath) }
+        : {}),
+    });
   }
 }
 
@@ -557,6 +565,7 @@ export type TaskWorktreeFinalization =
         | 'policy'
         | 'uncommitted'
         | 'unpushed'
+        | 'branch-recreated'
         | 'session-running'
         | 'checked-out-elsewhere'
         | 'unsafe-config'
@@ -1484,9 +1493,11 @@ export class WorktreeProvisioningService {
         return {
           outcome: 'kept',
           reason:
-            branch.kept === 'moved' || branch.kept === 'recreated'
-              ? 'unpushed'
-              : 'checked-out-elsewhere',
+            branch.kept === 'recreated'
+              ? 'branch-recreated'
+              : branch.kept === 'moved'
+                ? 'unpushed'
+                : 'checked-out-elsewhere',
           detail:
             branch.kept === 'moved'
               ? 'The worktree was removed. Its branch changed during cleanup and was kept.'
@@ -1578,6 +1589,7 @@ export class WorktreeProvisioningService {
             kind: 'folder-not-worktree',
             ...branch,
             pathKind: shape === 'not-a-directory' ? 'file-or-link' : 'folder',
+            pathListed: checkouts.atPath !== undefined,
             possibleLeftover: shape === 'replaced',
             refusal:
               shape === 'not-a-directory'
@@ -2234,8 +2246,8 @@ export class WorktreeProvisioningService {
     ref: string,
   ): Promise<'checked-out-elsewhere' | WorktreeBranchOperation | undefined> {
     const checkouts = await this.branchCheckouts(metadata, true);
-    // Git can list a foreign checkout as live when its .git file occupies
-    // an old path. Verify the owned pointer independently of the classifier.
+    // Git can list a foreign checkout as live at an old worktree path.
+    // Ask Git which repository it sees there independently of the classifier.
     if (
       checkouts.elsewhere ||
       (await this.ownCheckoutUsesBranch(repository, metadata, checkouts))
@@ -2250,11 +2262,27 @@ export class WorktreeProvisioningService {
     checkouts: { registered: boolean; atPath?: WorktreeListEntry },
   ): Promise<boolean> {
     if (!checkouts.registered || checkouts.atPath?.prunable) return false;
-    const link = await linkedWorktreeLocation(
-      metadata.path,
-      repository.commonDir,
+    if (!lstatOrMissing(metadata.path)?.isDirectory()) return false;
+    // This discovery command reads no refs or checkout content. The runner
+    // still applies the no-hooks, no-network and config hardening.
+    const common = await this.git.run(
+      [
+        '-C',
+        metadata.path,
+        'rev-parse',
+        '--path-format=absolute',
+        '--git-common-dir',
+      ],
+      {
+        allowCodes: [0, 128],
+        env: { GIT_CEILING_DIRECTORIES: dirname(metadata.path) },
+      },
     );
-    return link.shape === 'directory' || link.ownedPointer === true;
+    return (
+      common.code === 0 &&
+      canonicalizePath(common.stdout.trimEnd()) ===
+        canonicalizePath(repository.commonDir)
+    );
   }
 
   private async readOwnedBranch(metadata: WorktreeSessionMetadata) {

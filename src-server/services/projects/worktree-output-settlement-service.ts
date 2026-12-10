@@ -363,6 +363,12 @@ export class WorktreeOutputSettlementService {
             leftByDiscard:
               inspection.possibleLeftover && pending?.state === 'pending',
             pathKind: inspection.pathKind,
+            pathListed: inspection.pathListed,
+            ...(inspection.refusal === 'worktree-other-branch'
+              ? { checkout: 'other-branch' as const }
+              : inspection.refusal === 'worktree-detached'
+                ? { checkout: 'detached' as const }
+                : {}),
           }
         : {
             state: 'present',

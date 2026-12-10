@@ -3145,6 +3145,8 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
       expect(await route.inspect()).toMatchObject({
         state: 'folder-not-worktree',
         head: a.head,
+        checkout: checkout === 'detached' ? 'detached' : 'other-branch',
+        pathListed: true,
       });
       const response = await route.discard(
         'leave-checkout',
@@ -3181,6 +3183,49 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
     expect(service.read('session-a')).toBeUndefined();
     expect(git(a.metadata.path, 'rev-parse', 'HEAD')).toBe(a.head);
   });
+
+  test.each(['classifier output', 'shared pointer parser'] as const)(
+    'branch-only discard independently refuses the real checkout when the %s says foreign',
+    async (fault) => {
+      const worktrees = new WorktreeProvisioningService();
+      const { repo, service } = fixture({ worktrees });
+      const a = await sessionWorktree(repo, 'session-a');
+      const pointerParser = await import('../git-directory-confinement.js');
+      const shape = { shape: 'foreign' } as const;
+      const stub =
+        fault === 'shared pointer parser'
+          ? vi
+              .spyOn(pointerParser, 'linkedWorktreeLocation')
+              .mockResolvedValue(shape)
+          : vi.fn().mockResolvedValue(shape);
+      if (fault === 'classifier output')
+        Object.defineProperty(worktrees, 'sessionWorktreeLocation', {
+          value: stub,
+        });
+
+      try {
+        const route = settlementRoute(service, a.metadata);
+        expect(await route.inspect()).toMatchObject({
+          state: 'folder-not-worktree',
+        });
+        const response = await route.discard(
+          'foreign-classification',
+          a.head,
+          undefined,
+          { leaveFolder: true },
+        );
+        expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({
+          code: 'folder-is-worktree',
+        });
+        expect(stub).toHaveBeenCalled();
+        expect(service.read('session-a')?.state).not.toBe('settled');
+      } finally {
+        vi.restoreAllMocks();
+      }
+    },
+  );
 
   test.each(['moved', 'checked-out-elsewhere'] as const)(
     'branch-only discard refuses when the branch is %s',

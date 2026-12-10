@@ -325,6 +325,8 @@ export type WorktreeDiscardInspection =
       branchCheckedOutElsewhere: boolean;
       leftByDiscard: boolean;
       pathKind: 'folder' | 'file-or-link';
+      pathListed?: boolean;
+      checkout?: 'other-branch' | 'detached';
       blockedDetail?: string;
       branchOperation?: WorktreeBranchOperation;
     }

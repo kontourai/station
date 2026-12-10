@@ -201,6 +201,37 @@ describe('Task worktree removal races (#4507)', () => {
     expect(git(repo, 'branch', '--list', metadata.branch).trim()).toBe('');
   });
 
+  test('a ref recreated after deletion has its own kept reason and retains the new tip', async () => {
+    const { repo, metadata } = await taskWorktree();
+    const ref = `refs/heads/${metadata.branch}`;
+    const tip = git(repo, 'rev-parse', 'HEAD').trim();
+    const real = new SpawnGitCommandRunner();
+    const service = new WorktreeProvisioningService({
+      run: async (args, options) => {
+        const result = await real.run(args, options);
+        if (
+          args.includes('update-ref') &&
+          args.includes('-d') &&
+          args.includes(ref)
+        )
+          git(repo, 'update-ref', ref, tip);
+        return result;
+      },
+    });
+
+    const outcome = await service.finalizeForTask({
+      metadata,
+      taskId: 'task-race',
+      terminalState: 'completed',
+    });
+    expect(outcome).toMatchObject({
+      outcome: 'kept',
+      reason: 'branch-recreated',
+    });
+    expect(git(repo, 'rev-parse', ref).trim()).toBe(tip);
+    expect(existsSync(metadata.path)).toBe(false);
+  });
+
   // #2411 for finalization: `status` and a non-forced `worktree remove` run
   // clean filters, and the repository's config is member-writable. A filter
   // planted after the worktree was made must not run as the operator.

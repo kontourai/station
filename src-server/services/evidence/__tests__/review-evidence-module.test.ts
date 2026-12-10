@@ -481,7 +481,7 @@ describe('ReviewEvidenceModule', () => {
   it('records why a workspace capacity rejection occurred before opening a reviewer', async () => {
     const { module, open, execute, workspace } = await harness();
     const capacity = new ReviewWorkspaceCapacityError([
-      `${workspace.root}: Git has the worktree locked.`,
+      { path: workspace.root, reason: 'Git has the worktree locked.' },
     ]);
     open.mockRejectedValueOnce(capacity);
     const context = { requestedBy: { actorId: 'user:operator' } };

@@ -164,6 +164,11 @@ function taskWorktreeDispatchFailure(error: unknown) {
       : 0;
   return {
     path,
+    parentPath:
+      'worktreeParentPath' in details &&
+      typeof details.worktreeParentPath === 'string'
+        ? details.worktreeParentPath
+        : undefined,
     message: error.message,
     changedPaths,
     remainingChangedPathCount,
@@ -1146,8 +1151,21 @@ export function ProjectTasksSection({
                           worktreeFailure,
                         )}
                       </div>
-                      {worktreeFailure?.path && (
-                        <code dir="ltr">{worktreeFailure.path}</code>
+                      {worktreeFailure?.parentPath && (
+                        <div>
+                          <div>Worktree parent folder</div>
+                          <code dir="ltr">{worktreeFailure.parentPath}</code>
+                        </div>
+                      )}
+                      {worktreeFailure?.path && worktreeFailure.parentPath ? (
+                        <div>
+                          <div>Previous worktree</div>
+                          <code dir="ltr">{worktreeFailure.path}</code>
+                        </div>
+                      ) : (
+                        worktreeFailure?.path && (
+                          <code dir="ltr">{worktreeFailure.path}</code>
+                        )
                       )}
                       {worktreeFailure &&
                         worktreeFailure.changedPaths.length > 0 && (

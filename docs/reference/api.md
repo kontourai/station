@@ -255,6 +255,8 @@ Station can restore it, Station keeps that ref and does not overwrite it.
 
 Send `leaveFolder: true` with `expectedHead` from a `folder-not-worktree`
 inspection. Omit `expectedHead` if that inspection has `head: null`.
+`checkout` identifies the chat's checkout on another branch or in detached HEAD.
+`pathListed` says whether Git still lists a worktree at the path.
 Station leaves the path and its Git record. A chat's original live worktree
 is refused with `folder-is-worktree`. The settlement records `leftFolder`,
 `leftFolderBy`, and `registrationLeft` when applicable.
@@ -1171,12 +1173,14 @@ Project checkout. `kept: {reason, at, detail?}` explains why Station kept the
 worktree or its branch after the Task finished. Reasons include `policy`,
 `uncommitted`, `unpushed`, `session-running`, `unsafe-config`, and `failed`.
 `checked-out-elsewhere` means another checkout still needs the branch.
+`branch-recreated` means the branch was recreated during cleanup and kept.
 See [Task dispatch](../design/task-dispatcher.md#workspace-isolation) (#4507).
 
 The Task dispatch and board-intent routes return 409 for a Task worktree
 refusal. `task-worktree-locked`, `task-worktree-has-submodules`,
 `task-worktree-parent-unavailable` and
 `task-worktree-create-unfinished` carry `details.worktreePath`.
+`task-worktree-parent-unavailable` also carries `details.worktreeParentPath`.
 `task-worktree-project-dirty` carries up to three filenames in
 `details.changedPaths` and a `details.remainingChangedPathCount`.
 Station can also report `task-worktree-path-occupied`,
