@@ -42,14 +42,6 @@
   margin-top: auto;
 }
 
-.task-room-agent-badge {
-  font-size: var(--k-text-sm);
-  color: var(--k-text-muted);
-  border: 1px solid var(--k-line);
-  padding: 0 var(--k-space-1);
-  border-radius: var(--k-radius-control);
-}
-
 .task-room-mention {
   display: inline-block;
   /* Body text on the brand wash: brand-on-brand missed 4.5:1 in light. */

@@ -568,7 +568,7 @@ describe('the log and the strip', () => {
     const first = within(
       screen.getByRole('list', { name: 'Runs' }),
     ).getAllByRole('listitem')[0]!;
-    expect(within(first).getByText('Running')).toBeTruthy();
+    expect(within(first).getByText('Working')).toBeTruthy();
   });
 
   test('a link to a run focuses its row, by its run id or by the log id a toast carries', async () => {
@@ -689,7 +689,7 @@ describe('the log and the strip', () => {
       screen.getByRole('list', { name: 'Runs' }),
     ).getAllByRole('listitem');
     expect(items).toHaveLength(1);
-    expect(within(items[0]!).getByText('Running')).toBeTruthy();
+    expect(within(items[0]!).getByText('Working')).toBeTruthy();
   });
 
   test('the ids of an older occurrence’s attempts still find it when it falls past the window', async () => {
@@ -2091,28 +2091,15 @@ describe('the page’s status pill and next runs', () => {
     'utf8',
   );
 
-  test('the status pill wears the list’s dot, so a status looks the same on both pages', () => {
-    for (const status of ['Active', 'Paused', 'Missed'] as const) {
-      const view = render(<AutomationStatusPill status={status} />);
-      const pill = view.container.querySelector(
-        '.automation-pill',
-      ) as HTMLElement;
-      const tone = status.toLowerCase();
-      // The list's modifier carries the dot; the pill's own modifier carries
-      // its colour (Active is green).
-      expect(pill.classList.contains(`automations-row__status--${tone}`)).toBe(
-        true,
-      );
-      expect(pill.classList.contains(`automation-pill--${tone}`)).toBe(true);
-      // Not the list's row class: its phone padding and grid area are the
-      // row's, not the pill's.
-      expect(pill.classList.contains('automations-row__status')).toBe(false);
-      expect(pill.querySelector('.automations-row__status-dot')).toBeTruthy();
-      view.unmount();
-    }
-    // What the browser draws for these classes (layout, the Active green, the
-    // even padding, the dashed and solid dots) is measured in
-    // AutomationStatusPill.geometry.test.tsx.
+  test.each([
+    ['Active', 'Active'],
+    ['Paused', 'Paused'],
+    ['Running', 'Working'],
+    ['Done', 'Done'],
+    ['Missed', 'Missed'],
+  ] as const)('the page status %s reads %s', (status, label) => {
+    render(<AutomationStatusPill status={status} />);
+    expect(screen.getByText(label)).toBeTruthy();
   });
 
   test('the next runs lay out as one row of equal columns, with no breakpoint', () => {

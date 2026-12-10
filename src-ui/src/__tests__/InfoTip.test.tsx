@@ -33,7 +33,7 @@ describe('InfoTip', () => {
     }
   });
 
-  test('opens accessible help in a portal and keeps it inside the viewport', () => {
+  test('keeps the expanded description inside the viewport', () => {
     render(
       <InfoTip label="Approval guardian">Extra screening details</InfoTip>,
     );
@@ -54,20 +54,16 @@ describe('InfoTip', () => {
 
     const tooltip = screen.getByRole('tooltip');
     expect(tooltip.textContent).toContain('Extra screening details');
-    expect(tooltip.parentElement).toBe(document.body);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(trigger.getAttribute('aria-describedby')).toBe(tooltip.id);
     const top = Number.parseFloat(tooltip.style.top);
-    const below = tooltip.classList.contains('info-tip__content--below');
-    expect(below ? top + 305 : top).toBeLessThanOrEqual(
-      window.innerHeight - 12,
-    );
-    expect(below ? top : top - 305).toBeGreaterThanOrEqual(12);
+    expect(top + 305).toBeLessThanOrEqual(window.innerHeight - 8);
+    expect(top).toBeGreaterThanOrEqual(8);
     height.mockRestore();
     bounds.mockRestore();
   });
 
-  test('dismisses with Escape and restores trigger focus', () => {
+  test('arrows scroll the help while Escape closes it with trigger focus', () => {
     render(
       <InfoTip label="Approval guardian">Extra screening details</InfoTip>,
     );
@@ -75,6 +71,9 @@ describe('InfoTip', () => {
       name: 'More about Approval guardian',
     });
     fireEvent.click(trigger);
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    expect(screen.getByRole('tooltip').scrollTop).toBe(40);
     const outerDismiss = vi.fn();
     document.addEventListener('keydown', outerDismiss);
     fireEvent.keyDown(trigger, { key: 'Escape' });

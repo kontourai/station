@@ -170,7 +170,14 @@ describe.skipIf(!chromiumAvailable)(
           ]}
         />,
       );
-      const css = `${resolveCssImports(resolve(HERE, '../index.css'))}\n${resolveCssImports(resolve(HERE, '../components/ActionRow.css'))}\n${resolveCssImports(resolve(HERE, '../components/ActionOverflowMenu.css'))}`;
+      const css = [
+        '../index.css',
+        '../components/AnchoredMenu.css',
+        '../components/ActionRow.css',
+        '../components/ActionOverflowMenu.css',
+      ]
+        .map((path) => resolveCssImports(resolve(HERE, path)))
+        .join('\n');
       const closed = page(document.body.innerHTML, css);
       fireEvent.click(
         screen.getByRole('button', { name: 'More skill actions' }),

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import type { EngineAccountUsage } from '@kontourai/station-contracts/engine-accounts';
+import { defaultNotificationPreferences } from '@kontourai/station-contracts/notification-preferences';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -11,6 +13,8 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import NotificationDeliverySettings from '../views/settings/NotificationDeliverySettings';
 
 const scope = {
   apiBase: 'https://accounts.example.test',
@@ -619,10 +623,27 @@ test.each([
 );
 
 /** An account page that has opted into the provider's allowance reading. */
-async function renderOptedInAccount(engineOn: boolean) {
+async function renderOptedInAccount(
+  engineOn: boolean,
+  warningScenario?: {
+    readUsage: () => EngineAccountUsage | Response;
+    providerAllowanceEnabled?: boolean;
+  },
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  if (warningScenario) {
+    client.setQueryData(
+      ['feature-previews', 'default'],
+      [{ id: 'hidden-warnings', enabled: false }],
+    );
+    client.setQueryData(
+      ['notification-preferences', 'default'],
+      defaultNotificationPreferences(),
+    );
+    client.setQueryData(['paired-devices', 'default'], []);
+  }
   const requests: string[] = [];
   const reply = (data: unknown) =>
     new Response(JSON.stringify(data), {
@@ -658,7 +679,7 @@ async function renderOptedInAccount(engineOn: boolean) {
                   accountKey: 'b'.repeat(64),
                   notice: 'Station reads this from an undocumented endpoint.',
                   noticeRevision: '1',
-                  enabled: true,
+                  enabled: warningScenario?.providerAllowanceEnabled ?? true,
                 },
               },
               {
@@ -670,15 +691,18 @@ async function renderOptedInAccount(engineOn: boolean) {
             ],
           },
         });
-      if (u.pathname.endsWith('/account-usage'))
+      if (u.pathname.endsWith('/account-usage')) {
+        const reading = warningScenario?.readUsage();
+        if (reading instanceof Response) return reading;
         return reply({
           success: true,
-          data: {
+          data: reading ?? {
             status: 'unknown',
             fetchedAt: '2026-10-01T12:00:00Z',
             reason: 'Station has no official reading for these limits.',
           },
         });
+      }
       if (u.pathname.endsWith('/account-login'))
         return reply({ success: true, data: { login: null } });
       return new Response('{}', { status: 404 });
@@ -686,11 +710,20 @@ async function renderOptedInAccount(engineOn: boolean) {
   }));
   const tree = (
     <QueryClientProvider client={client}>
-      <EngineAccountOverview
-        connectionId="codex"
-        engine="codex"
-        engineOn={engineOn}
-      />
+      <AuthorityPersistenceContext.Provider
+        value={{
+          namespace: warningScenario ? 'warning-scenario-operator' : null,
+          status: warningScenario ? 'verified' : 'unavailable',
+          observation: null,
+        }}
+      >
+        <EngineAccountOverview
+          connectionId="codex"
+          engine="codex"
+          engineOn={engineOn}
+        />
+        {warningScenario && <NotificationDeliverySettings />}
+      </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>
   );
   const mounted = render(tree);
@@ -707,6 +740,186 @@ async function renderOptedInAccount(engineOn: boolean) {
 
 const allowanceReads = (requests: string[]) =>
   requests.filter((path) => path.includes('account-usage'));
+
+test('a hidden allowance warning survives the same fact and remount, then returns on change or Show again', async () => {
+  const oldReading = {
+    fetchedAt: '2026-12-01T08:00:00Z',
+    status: 'ok' as const,
+    windows: [{ id: 'weekly', label: 'Weekly limit', usedPercent: 73 }],
+  };
+  let reason = 'The provider is temporarily unavailable.';
+  let checkedAt = Date.parse('2026-12-01T09:00:00Z');
+  const page = await renderOptedInAccount(true, {
+    readUsage: () => {
+      checkedAt += 1000;
+      return {
+        status: 'unknown',
+        fetchedAt: new Date(checkedAt).toISOString(),
+        reason,
+        history: {
+          status: 'ok',
+          retentionDays: 30,
+          observations: [oldReading],
+        },
+      };
+    },
+  });
+  const warning = 'Couldn’t refresh the allowance.';
+  const hide = 'Hide until it changes';
+  const showAgain =
+    "Show again: Couldn't refresh the allowance for Codex · Default account";
+  const refreshAllowance = () =>
+    act(async () => {
+      await page.client.refetchQueries({
+        predicate: (query) => query.queryKey.includes('limits'),
+      });
+    });
+
+  try {
+    expect(await screen.findByText(warning)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: hide })).toBeNull();
+    act(() => {
+      page.client.setQueryData(
+        ['feature-previews', 'default'],
+        [{ id: 'hidden-warnings', enabled: true }],
+      );
+    });
+    fireEvent.click(await screen.findByRole('button', { name: hide }));
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(screen.getByText(/Last reading/)).toBeTruthy();
+    expect(screen.getByText('27% left')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Hidden warnings' }),
+    ).toBeTruthy();
+
+    page.remount();
+    await screen.findByText('27% left');
+    await refreshAllowance();
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(screen.getByRole('button', { name: showAgain })).toBeTruthy();
+
+    reason = 'The provider asked Station to slow down.';
+    await refreshAllowance();
+    expect(await screen.findByText(warning)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: showAgain })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: hide }));
+    fireEvent.click(screen.getByRole('button', { name: showAgain }));
+    expect(screen.getByText(warning)).toBeTruthy();
+    expect(screen.getByText('No hidden warnings')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('heading', { name: 'Hidden warnings' })
+        .contains(document.activeElement),
+    ).toBe(true);
+  } finally {
+    cleanup();
+    page.client.clear();
+    window.localStorage.clear();
+  }
+});
+
+test('a failed or empty refresh preserves a hidden exhausted allowance until a changed reading', async () => {
+  let reading: 'exhausted' | 'failed' | 'empty' | 'changed' = 'exhausted';
+  const page = await renderOptedInAccount(true, {
+    readUsage: () => {
+      if (reading === 'failed') return new Response('{}', { status: 503 });
+      return {
+        status: 'ok',
+        fetchedAt: '2026-12-01T09:00:00Z',
+        exhausted: reading !== 'empty',
+        windows:
+          reading === 'empty'
+            ? []
+            : [
+                {
+                  id: 'weekly',
+                  label: 'Weekly limit',
+                  usedPercent: 100,
+                  limitReached: true,
+                  resetsAt:
+                    reading === 'changed'
+                      ? '2026-12-09T09:00:00Z'
+                      : '2026-12-08T09:00:00Z',
+                },
+              ],
+      };
+    },
+  });
+  const warning = /Allowance reached\. Wait/;
+  const showAgain = {
+    name: 'Show again: Allowance reached for Codex · Default account',
+  };
+  const refresh = (next: typeof reading) => {
+    reading = next;
+    return act(async () => {
+      await page.client.refetchQueries({
+        predicate: (query) => query.queryKey.includes('limits'),
+      });
+    });
+  };
+
+  try {
+    await screen.findByText(warning);
+    act(() => {
+      page.client.setQueryData(
+        ['feature-previews', 'default'],
+        [{ id: 'hidden-warnings', enabled: true }],
+      );
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Hide until it changes' }),
+    );
+
+    await refresh('failed');
+    await screen.findByText('Couldn’t refresh the allowance.');
+    expect(screen.getByRole('button', showAgain)).toBeTruthy();
+    await refresh('empty');
+    await screen.findByText('Not visible to Station.');
+    expect(screen.getByRole('button', showAgain)).toBeTruthy();
+    await refresh('exhausted');
+    await screen.findByRole('meter', { name: 'Weekly limit: 0% left' });
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(screen.getByRole('button', showAgain)).toBeTruthy();
+    await refresh('changed');
+    await screen.findByText(warning);
+    expect(screen.queryByRole('button', showAgain)).toBeNull();
+  } finally {
+    cleanup();
+    page.client.clear();
+    window.localStorage.clear();
+  }
+});
+
+test('an account with private allowance off does not substitute unclassified history', async () => {
+  const page = await renderOptedInAccount(true, {
+    providerAllowanceEnabled: false,
+    readUsage: () => ({
+      status: 'unknown',
+      fetchedAt: '2026-12-01T09:00:00Z',
+      reason: 'The engine did not report its allowance.',
+      history: {
+        status: 'ok',
+        retentionDays: 30,
+        observations: [
+          {
+            fetchedAt: '2026-12-01T08:00:00Z',
+            status: 'ok',
+            windows: [{ id: 'weekly', label: 'Weekly limit', usedPercent: 73 }],
+          },
+        ],
+      },
+    }),
+  });
+  try {
+    expect(await screen.findByText('Not visible to Station.')).toBeTruthy();
+    expect(screen.queryByText('27% left')).toBeNull();
+    expect(screen.queryByText(/Last reading/)).toBeNull();
+  } finally {
+    cleanup();
+    page.client.clear();
+  }
+});
 
 test('an off engine that opted into its provider allowance is not asked for it on mount, on a re-read or coming back', async () => {
   const page = await renderOptedInAccount(false);

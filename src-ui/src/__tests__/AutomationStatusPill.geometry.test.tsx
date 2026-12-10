@@ -1,15 +1,9 @@
 /**
  * @vitest-environment jsdom
  *
- * The automation page's status pill, measured in a real render.
- *
- * jsdom computes no layout and no cascade, so this renders the real
- * component to markup, puts it into Chromium with the page's and the list's
- * stylesheets resolved exactly as the app loads them (the list's last, which
- * is the order that once let its phone rule reach the pill), and asserts what
- * the browser computes: the pill's layout, its Active colour, its even
- * padding, and the dot each status draws. A later rule that overrode any of
- * these fails here, whatever spelling it used.
+ * Render the automation page's real status chip and styles in Chromium.
+ * The list stylesheet also loads here because its phone grid rules must
+ * leave the title's status readable at either viewport.
  */
 
 import { resolve } from 'node:path';
@@ -28,6 +22,7 @@ import type { AutomationStatus } from '../views/schedule/automationRow';
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
   '../index.css',
+  '../components/StatusChip.css',
   '../views/schedule/automation-page.css',
   '../views/schedule/automations-list.css',
 ]
@@ -40,15 +35,18 @@ function page(theme: 'light' | 'dark', status: AutomationStatus): string {
   return `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1" /><style>${css}</style></head><body>
     <h1>Daily repo digest${pill}</h1>
     <i id="space-2" style="display:block;width:var(--k-space-2)"></i>
-    <i id="space-3" style="display:block;width:var(--k-space-3)"></i>
-    <i id="positive" style="color:var(--k-positive)">x</i>
+    <i id="gap" style="display:block;width:calc(var(--k-space-1) * 1.5)"></i>
+    <i id="positive" style="color:var(--st-success)">x</i>
+    <i id="positive-ink" style="color:var(--st-success-ink)">x</i>
   </body></html>`;
 }
 
 async function measure(pg: Page) {
   return pg.evaluate(() => {
-    const pill = document.querySelector('.automation-pill') as HTMLElement;
-    const dot = pill.querySelector('.automations-row__status-dot') as Element;
+    const pill = document.querySelector(
+      '.automation-page__state',
+    ) as HTMLElement;
+    const dot = pill.querySelector('[aria-hidden=true]') as Element;
     const style = getComputedStyle(pill);
     const dotStyle = getComputedStyle(dot);
     const px = (id: string) =>
@@ -60,9 +58,11 @@ async function measure(pg: Page) {
       color: style.color,
       paddingLeft: style.paddingLeft,
       paddingRight: style.paddingRight,
-      width: pill.getBoundingClientRect().width,
+      fontSize: Number.parseFloat(style.fontSize),
       space2: px('space-2'),
-      space3: px('space-3'),
+      expectedGap: px('gap'),
+      positiveInk: getComputedStyle(document.getElementById('positive-ink')!)
+        .color,
       positive: getComputedStyle(document.getElementById('positive')!).color,
       dotBorderStyle: dotStyle.borderTopStyle,
       dotBackground: dotStyle.backgroundColor,
@@ -106,12 +106,13 @@ describe.skipIf(!chromiumAvailable)(
           const m = await measured(theme, 'Active', width);
           expect(m.display).toBe('inline-flex');
           expect(m.alignItems).toBe('center');
-          expect(m.gap).toBe(m.space2);
-          expect(m.color).toBe(m.positive);
+          expect(m.gap).toBe(m.expectedGap);
+          expect(m.color).toBe(m.positiveInk);
+          expect(m.fontSize).toBeGreaterThanOrEqual(11);
           // The list's phone rule must not reach the pill: both sides match.
-          expect(m.paddingLeft).toBe(m.space3);
-          expect(m.paddingRight).toBe(m.space3);
-          // The dot is the list's filled green dot.
+          expect(m.paddingLeft).toBe(m.space2);
+          expect(m.paddingRight).toBe(m.space2);
+          // Active draws the filled success dot.
           expect(m.dotBorderStyle).toBe('none');
           expect(m.dotBackground).toBe(m.positive);
         });
@@ -127,8 +128,8 @@ describe.skipIf(!chromiumAvailable)(
             expect(m.dotBackground).not.toBe(m.positive);
           }
           // Neither is green: only Active takes the colour.
-          expect(paused.color).not.toBe(paused.positive);
-          expect(missed.color).not.toBe(missed.positive);
+          expect(paused.color).not.toBe(paused.positiveInk);
+          expect(missed.color).not.toBe(missed.positiveInk);
           // The pill keeps the same side padding at every width and status.
           expect(paused.paddingLeft).toBe(paused.paddingRight);
           expect(missed.paddingLeft).toBe(missed.paddingRight);

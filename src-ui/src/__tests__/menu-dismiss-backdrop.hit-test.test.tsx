@@ -330,6 +330,7 @@ const REPO_ROOT = resolve(HERE, '../../../');
 const INDEX_CSS_PATH = resolve(HERE, '../index.css');
 const CONTROL_CSS_PATH = resolve(HERE, '../components/control-surfaces.css');
 const CHAT_CSS_PATH = resolve(HERE, '../components/chat/chat.css');
+const ANCHORED_MENU_CSS_PATH = resolve(HERE, '../components/AnchoredMenu.css');
 const HEADER_MENU_CSS_PATH = resolve(
   HERE,
   '../components/header/HeaderMenu.css',
@@ -504,6 +505,7 @@ const SHAPES: readonly Shape[] = [
 
 function buildFixtureCss(): string {
   const css = [
+    resolveCssImports(ANCHORED_MENU_CSS_PATH),
     resolveCssImports(INDEX_CSS_PATH),
     resolveCssImports(CONTROL_CSS_PATH),
     resolveCssImports(CHAT_CSS_PATH),
@@ -651,13 +653,12 @@ async function renderShellMarkup(
       </div>
       {/* Mounted after the app, as `main.tsx` mounts it. */}
       {shape.pendingApproval && (
-        <NavigationProvider>
-          <ToastProvider>
-            <NotificationContainer />
-          </ToastProvider>
-        </NavigationProvider>
+        <ToastProvider>
+          <NotificationContainer />
+        </ToastProvider>
       )}
     </div>,
+    { wrapper: NavigationProvider },
   );
 
   if (geometry) {
@@ -855,6 +856,93 @@ describe.skipIf(!chromiumAvailable)(
         await page.close();
       }
     }
+
+    test.each(SHAPES.filter(({ menu }) => menu === 'overflow'))(
+      'keeps the header navigation menu above the fixed mobile chrome',
+      async (shape) => {
+        const geometry = await measureTrigger(shape);
+        const markup = await renderShellMarkup(shape, geometry);
+        const page = await browser.newPage({ viewport: shape.viewport });
+        try {
+          await page.setContent(fixtureHtml(markup));
+          await applyViewportVars(page, shape.viewport);
+          await page.evaluate(() => {
+            document.documentElement.style.setProperty('--safe-top', '24px');
+          });
+          const layers = await page
+            .getByRole('group', { name: 'More actions' })
+            .evaluate((panel, backdropLabel) => {
+              const backdrop = document.querySelector(
+                `button[aria-label="${backdropLabel}"]`,
+              )!;
+              const dock = document.querySelector('.chat-dock')!;
+              const toolbar = document.querySelector('.app-toolbar')!;
+              const tokens = getComputedStyle(document.documentElement);
+              return {
+                panel: Number(getComputedStyle(panel).zIndex),
+                backdrop: Number(getComputedStyle(backdrop).zIndex),
+                dock: Number(getComputedStyle(dock).zIndex),
+                toolbarMenu: Number(
+                  tokens.getPropertyValue('--layer-toolbar-menu'),
+                ),
+                navigation: Number(
+                  tokens.getPropertyValue('--layer-navigation'),
+                ),
+                menuTop: panel.getBoundingClientRect().top,
+                toolbarBottom: toolbar.getBoundingClientRect().bottom,
+              };
+            }, shape.backdropLabel);
+          expect(layers.backdrop).toBeGreaterThan(layers.dock);
+          expect(layers.panel).toBeGreaterThan(layers.backdrop);
+          expect(layers.panel).toBe(layers.toolbarMenu);
+          expect(layers.backdrop).toBe(layers.navigation - 1);
+          expect(layers.menuTop).toBeGreaterThanOrEqual(layers.toolbarBottom);
+          // The panel wins the browser hit test too, even with the backdrop open.
+          await page
+            .getByRole('button', { name: 'Connections' })
+            .click({ trial: true });
+        } finally {
+          await page.close();
+        }
+      },
+    );
+
+    test.each(
+      SHAPES.filter(({ menu }) => menu === 'dock-more' || menu === 'bar-move'),
+    )(
+      '$name keeps its viewport position when the document is scrolled',
+      async (shape) => {
+        const geometry = await measureTrigger(shape);
+        const markup = await renderShellMarkup(shape, geometry);
+        const page = await browser.newPage({ viewport: shape.viewport });
+        try {
+          await page.setContent(fixtureHtml(markup));
+          await applyViewportVars(page, shape.viewport);
+          const position = await page
+            .locator('.anchored-menu__panel.dock-placement-menu')
+            .evaluate((panel) => {
+              document.documentElement.style.overflow = 'auto';
+              document.body.style.overflow = 'visible';
+              document.body.style.minHeight = '200vh';
+              const initialTop = panel.getBoundingClientRect().top;
+              window.scrollTo(0, 120);
+              return {
+                cssPosition: getComputedStyle(panel).position,
+                scrollY: window.scrollY,
+                initialTop,
+                scrolledTop: panel.getBoundingClientRect().top,
+              };
+            });
+          expect(position.cssPosition).toBe('fixed');
+          expect(position.scrollY).toBe(120);
+          expect(position.initialTop).toBeGreaterThanOrEqual(0);
+          expect(position.initialTop).toBeLessThan(shape.viewport.height);
+          expect(position.scrolledTop).toBeCloseTo(position.initialTop);
+        } finally {
+          await page.close();
+        }
+      },
+    );
 
     /** Pass 2: the same shell with the shape's menu open, hit-tested. */
     async function measure(shape: Shape): Promise<Measured> {

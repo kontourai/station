@@ -19,6 +19,7 @@ import {
 } from '../../components/state';
 import { useRunsQuery } from '../../hooks/useScheduler';
 import { durationText } from '../../utils/runTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { runMoment } from './AutomationFacts';
 import {
   type AutomationRun,
@@ -39,7 +40,7 @@ const OUTCOME_WORDS: Record<AutomationRun['outcome'], string> = {
   failed: 'Failed',
   skipped: 'Skipped',
   unknown: 'Outcome unknown',
-  running: 'Running',
+  running: WORK_STATUS_WORDS.working,
 };
 
 function RunOutcomeGlyph({ outcome }: { outcome: AutomationRun['outcome'] }) {
