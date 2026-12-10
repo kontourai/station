@@ -238,7 +238,10 @@ import {
 } from '../../views/home/useInboxWorkItems';
 import { useOptionalObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
 import { useWorkFacts } from '../../views/home/useWorkFacts';
-import type { ConversationOpenResult } from '../../views/home/work-item-open-policy';
+import type {
+  ConversationOpenResult,
+  WorkItemOpenHandlers,
+} from '../../views/home/work-item-open-policy';
 import { workStatusText } from '../../views/home/work-status';
 import {
   threadInChat,
@@ -2879,10 +2882,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         }
       : undefined;
 
-  // The chat this one is a side chat of, as the header link names it. It is
-  // opened by id through the ordinary open path, so the parent need not be in
-  // any loaded page: its own point read supplies what the open needs when no
-  // tab or inventory row does.
+  // The point read names a parent outside the loaded inventory or open tabs.
   const activeSideChatParentId =
     sideChatRelation.state === 'side-chat'
       ? sideChatRelation.parentId
@@ -2906,9 +2906,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     return {
       conversationId: activeSideChatParentId,
       title: tab?.title || row?.title || read?.title || 'Chat',
-      agentSlug,
-      projectSlug: tab?.projectSlug ?? row?.projectSlug ?? read?.projectSlug,
-      model: row?.model ?? read?.model,
       tabId: tab?.id,
     };
   }, [
@@ -3657,19 +3654,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     [beginReaderOpen, openReaderConversation],
   );
-  const openUserSelectedConversationInScopedPane = useCallback(
-    async (...args: Parameters<typeof openConversationInScopedPane>) =>
-      (await openSelectedConversationInScopedPane(...args)) === true,
-    [openSelectedConversationInScopedPane],
-  );
   const openConversationForDock = useCallback(
     async (
       conversation: ConversationOpenRecovery['conversation'] | string,
       isCurrent?: () => boolean,
       keepReader = false,
-      options?: { revealDock?: boolean },
+      options?: Pick<
+        OpenConversationOptions,
+        'revealDock' | 'signal' | 'beforeFocus'
+      >,
     ) => {
-      const request = beginReaderOpen(isCurrent);
+      const request = beginReaderOpen(
+        () => !options?.signal?.aborted && isCurrent?.() !== false,
+      );
       try {
         const controller = await loadConversationOpenController();
         if (!request.current()) return false;
@@ -3695,7 +3692,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 model,
                 updated,
                 accepted,
-                { ...execution, ...options },
+                {
+                  ...execution,
+                  ...options,
+                  beforeFocus: () =>
+                    execution?.beforeFocus?.() !== false &&
+                    options?.beforeFocus?.() !== false,
+                },
               ],
               request,
               !keepReader,
@@ -3736,6 +3739,33 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       updateChat,
       agents,
     ],
+  );
+  const openSavedInboxConversation = useCallback<
+    WorkItemOpenHandlers['onOpenConversation']
+  >(
+    async (
+      id,
+      agentSlug,
+      _project,
+      _name,
+      _model,
+      _updated,
+      _accepted,
+      activation,
+    ) => {
+      if (activation?.signal?.aborted || activation?.isCurrent?.() === false)
+        return 'cancelled';
+      if (!agentsLoaded || !agents.some((agent) => agent.slug === agentSlug))
+        return false;
+      const opened = await openConversationForDock(
+        id,
+        activation?.isCurrent,
+        false,
+        activation,
+      );
+      return opened ? true : 'unavailable';
+    },
+    [agents, agentsLoaded, openConversationForDock],
   );
   const retryActiveConversationOpen = useCallback(async () => {
     if (!activeSession?.conversationId) return;
@@ -5500,13 +5530,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       focusSessionInPane(open);
       return;
     }
-    const opened = await openUserSelectedConversationInScopedPane(
-      sideChatParent.conversationId,
-      sideChatParent.agentSlug,
-      sideChatParent.projectSlug,
-      undefined,
-      sideChatParent.model,
-    );
+    const opened = await openConversationForDock(sideChatParent.conversationId);
     if (!opened) showToast('That chat could not be opened.', 'error');
   };
 
@@ -5822,7 +5846,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : (importedSessionId ?? activeSessionId),
     openChatSessionIds: openInboxChatSessionIds,
     onFocusChat: focusSessionInPane,
-    onOpenConversation: openSelectedConversationInScopedPane,
+    onOpenConversation: openSavedInboxConversation,
     onOpenSession: openImportedSessionInPane,
     onCloseChat: removeSession,
     onAcknowledgeConversation: acknowledgeTaskConversation,
@@ -6529,8 +6553,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             onClose: closeMobileInbox,
                             onOpenHistory: openMobileInboxHistory,
                             onFocusChat: focusSessionInPane,
-                            onOpenConversation:
-                              openSelectedConversationInScopedPane,
+                            onOpenConversation: openSavedInboxConversation,
                             onCloseChat: removeSession,
                             onAcknowledgeConversation:
                               acknowledgeTaskConversation,

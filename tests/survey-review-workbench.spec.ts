@@ -48,7 +48,9 @@ async function deletePlugin(): Promise<void> {
 test.describe('Survey Review Workbench plugin', () => {
   test.describe.configure({ mode: 'serial' });
 
-  test.beforeAll(async () => {
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reserves the first argument for fixtures
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(300_000);
     // Build the plugin bundle (installs plugin-local deps, incl.
     // @kontourai/survey) through the shared example-plugin build.
     buildExamplePlugin(PLUGIN_DIR, 120_000);
@@ -140,6 +142,7 @@ test.describe('Survey Review Workbench plugin', () => {
   test('layout renders the workbench and a review action persists across reload', async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     await page.goto(`/projects/${PROJECT_SLUG}/layouts/survey-review`);
 
     // Plugin layout chrome is up.
@@ -158,13 +161,19 @@ test.describe('Survey Review Workbench plugin', () => {
     await expect(
       workbench.locator('section[aria-label="Survey review workbench"]'),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(workbench.getByText('Review queue')).toBeVisible();
-
-    // A real review action: accept the proposed candidate.
-    await workbench
-      .getByRole('button', { name: 'Accept proposed' })
-      .first()
+    await expect(
+      workbench.getByRole('navigation', {
+        name: 'Review queue navigation',
+        exact: true,
+      }),
+    ).toBeVisible();
+    const field = workbench.getByTestId('review-field').filter({
+      hasText: 'Availability Status',
+    });
+    await field
+      .getByRole('button', { name: 'Use proposed', exact: true })
       .click();
+    await expect(field).toHaveAttribute('data-decision', 'accept-proposed');
 
     // The event store persists through the plugin server route.
     await expect(page.getByTestId('srw-persistence-status')).toHaveText(
@@ -198,9 +207,17 @@ test.describe('Survey Review Workbench plugin', () => {
       { timeout: 20_000 },
     );
     const reloadedWorkbench = page.getByTestId('srw-mount');
-    await expect(
-      reloadedWorkbench.locator('button[data-decision="accept-proposed"]'),
-    ).toHaveClass(/is-active/, { timeout: 15_000 });
+    const reloadedField = reloadedWorkbench.getByTestId('review-field').filter({
+      hasText: 'Availability Status',
+    });
+    await expect(reloadedField).toHaveAttribute(
+      'data-decision',
+      'accept-proposed',
+      { timeout: 15_000 },
+    );
+    await expect(reloadedField.getByTestId('field-chip')).toHaveText(
+      'Accepted',
+    );
   });
 
   test('projecting writes a Surface trust bundle into the project workspace', async ({

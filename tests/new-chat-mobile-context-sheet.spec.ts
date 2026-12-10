@@ -156,19 +156,32 @@ async function seedRoutes(page: Page) {
   ]);
 }
 
+async function seedUnavailableAgents(page: Page, count = 1) {
+  const [station] = AGENTS;
+  await page.route('**/api/agents', (route) =>
+    route.fulfill(
+      json({
+        success: true,
+        data: Array.from({ length: count }, (_, index) => ({
+          ...station,
+          ...(index > 0
+            ? { slug: `agent-${index}`, name: `Agent ${index}` }
+            : {}),
+          available: false,
+          unavailableReason: 'The selected engine is not connected.',
+        })),
+      }),
+    ),
+  );
+}
+
 async function openNewChat(page: Page) {
   await page.goto('/?dock=open');
-  await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
-  await expect(
-    page.getByRole('menuitem', { name: 'New chat', exact: true }),
-  ).toBeVisible();
-  await page.keyboard.press('Escape');
-  // The single-runtime fixture takes the direct chat path from New chat.
-  // Open the explicit chooser event to exercise workspace selection.
-  await page.evaluate(() =>
-    window.dispatchEvent(new Event('station:open-new-chat')),
-  );
-  const modal = page.locator('.new-chat-modal');
+  await page
+    .getByRole('region', { name: 'Chats', exact: true })
+    .getByRole('button', { name: 'New chat', exact: true })
+    .click();
+  const modal = page.getByRole('region', { name: 'New chat', exact: true });
   await expect(modal).toBeVisible();
   return modal;
 }
@@ -246,28 +259,53 @@ test.describe('New Chat mobile project picker (390x844)', () => {
   test('scrolls its own contained list, filters, and picks a project', async ({
     page,
   }) => {
+    await seedUnavailableAgents(page, 12);
     const modal = await openNewChat(page);
+    const body = modal.locator('.chat-start__body');
+    await expect(body).toBeVisible();
+    const setupScrollStep = 100;
+    await expect
+      .poll(() =>
+        body.evaluate((element) => element.scrollHeight - element.clientHeight),
+      )
+      .toBeGreaterThan(setupScrollStep);
+    await body.hover();
+    await page.mouse.wheel(0, setupScrollStep);
+    await expect
+      .poll(() => body.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
+
     await projectChip(modal).click();
 
     const sheet = page.getByRole('dialog', { name: 'Choose project' });
     await expect(sheet).toBeVisible();
+    await settleSheetEntrance(sheet);
     const list = sheet.locator('.start-menu__list');
-
-    // The list is genuinely the only scroll container in play: it overflows
-    // its own box, and the modal behind it never moves.
-    const body = page.locator('.new-chat-modal .chat-start__body');
-    const bodyScrollBefore = await body.evaluate((el) => el.scrollTop);
+    const composer = modal.locator('form');
+    await expect(composer).toBeVisible();
+    const composerBefore = await composer.boundingBox();
+    const bodyScrollBefore = await body.evaluate((element) => ({
+      top: element.scrollTop,
+      max: element.scrollHeight - element.clientHeight,
+    }));
+    expect(composerBefore).not.toBeNull();
+    expect(bodyScrollBefore.top).toBeGreaterThan(0);
+    expect(bodyScrollBefore.top).toBeLessThan(bodyScrollBefore.max);
     const before = await list.evaluate((el) => ({
       clientHeight: el.clientHeight,
       scrollHeight: el.scrollHeight,
     }));
     expect(before.scrollHeight).toBeGreaterThan(before.clientHeight);
 
-    await list.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await list.hover();
+    await page.mouse.wheel(0, before.scrollHeight);
     await expect
       .poll(() => list.evaluate((el) => el.scrollTop))
       .toBeGreaterThan(0);
-    expect(await body.evaluate((el) => el.scrollTop)).toBe(bodyScrollBefore);
+    expect(await composer.boundingBox()).toEqual(composerBefore);
+    expect(await body.evaluate((element) => element.scrollTop)).toBe(
+      bodyScrollBefore.top,
+    );
 
     // The last project is reachable now that it has scrolled into view.
     // (Text-content match, not accessible-name match: the item's accessible
@@ -322,10 +360,8 @@ test.describe('New Chat mobile project picker (390x844)', () => {
 });
 
 /**
- * New chat is a draft in the dock body, not a sheet with a title row. At a
- * keyboard-height viewport the composer keeps Start on screen, and the body
- * above it (the line, setup, errors) takes the room that is left and scrolls
- * itself, never sitting under the composer.
+ * At keyboard height, the New chat composer keeps Start reachable.
+ * The empty body stays hidden until it has content to show.
  */
 test.describe('New chat draft at keyboard height (390x560)', () => {
   test.beforeEach(async ({ page }) => {
@@ -337,31 +373,51 @@ test.describe('New chat draft at keyboard height (390x560)', () => {
     await seedRoutes(page);
   });
 
-  test('keeps Start on screen and the body above the composer', async ({
+  test('keeps the visible engine setup body scrollable above the composer', async ({
+    page,
+  }) => {
+    await seedUnavailableAgents(page);
+    const draft = await openNewChat(page);
+    const body = draft.locator('.chat-start__body');
+    await expect(
+      body.getByRole('heading', {
+        name: 'Connect an engine or model to start chatting',
+      }),
+    ).toBeVisible();
+    await expect(body).toHaveCSS('overflow-y', 'auto');
+    const composer = draft.getByRole('form', { name: 'Start work' });
+    await expect(composer).toBeVisible();
+    await expect
+      .poll(async () => {
+        const [setup, form] = await Promise.all([
+          body.boundingBox(),
+          composer.boundingBox(),
+        ]);
+        return setup && form ? setup.y + setup.height - form.y : Infinity;
+      })
+      .toBeLessThanOrEqual(0);
+  });
+
+  test('keeps Start on screen without an empty body taking space', async ({
     page,
   }, testInfo) => {
     const draft = await openNewChat(page);
     const body = draft.locator('.chat-start__body');
-    await expect(body).toBeVisible();
-    await settleSheetEntrance(page.getByRole('region', { name: 'New chat' }));
-    const start = draft.getByRole('button', { name: 'Start', exact: true });
-    const composer = draft.locator(':scope > .start-composer');
+    await expect(body).toBeHidden();
+    const composer = draft.getByRole('form', { name: 'Start work' });
+    await composer
+      .getByRole('textbox', { name: 'What would you like done?' })
+      .fill('Plan the next step');
+    const start = composer.getByRole('button', { name: 'Start', exact: true });
+    await expect(start).toBeEnabled();
+    await expect(start).toBeInViewport({ ratio: 1 });
     await page.screenshot({
       path: testInfo.outputPath('new-chat-draft-390x560.png'),
     });
-    const [startBox, bodyBox, composerBox] = await Promise.all([
-      start.boundingBox(),
-      body.boundingBox(),
-      composer.boundingBox(),
-    ]);
+    const startBox = await start.boundingBox();
     expect(startBox).not.toBeNull();
+    expect(startBox!.y).toBeGreaterThanOrEqual(0);
     expect(startBox!.y + startBox!.height).toBeLessThanOrEqual(560);
-    // The body ends where the composer begins: nothing of it underneath.
-    expect(bodyBox!.y + bodyBox!.height).toBeLessThanOrEqual(
-      composerBox!.y + 1,
-    );
-    expect(await body.evaluate((el) => getComputedStyle(el).overflowY)).toBe(
-      'auto',
-    );
+    await start.click({ trial: true });
   });
 });
