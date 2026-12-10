@@ -240,6 +240,10 @@ async function expectPathReadsWhole(
     const segments = Array.from(node.querySelector('span')!.childNodes).filter(
       (part) => part.nodeType === Node.TEXT_NODE,
     );
+    const textRows = segments.flatMap((part) => {
+      range.selectNodeContents(part);
+      return Array.from(range.getClientRects(), (rect) => rect.top);
+    });
     const leaf = segments.at(-1)!;
     range.selectNodeContents(leaf);
     const leafBox = range.getBoundingClientRect();
@@ -251,16 +255,15 @@ async function expectPathReadsWhole(
     return {
       innerText: (node as HTMLElement).innerText,
       selected,
+      textRows,
       line: { left: lineBox.left, right: lineBox.right, width: lineBox.width },
       leaf: {
         left: leafBox.left,
         right: leafBox.right,
         width: leafBox.width,
-        top: leafBox.top,
       },
       separator: {
         right: range.getBoundingClientRect().right,
-        top: range.getBoundingClientRect().top,
       },
     };
   });
@@ -281,17 +284,14 @@ async function expectPathReadsWhole(
       `${context}: a leaf that fits stays whole`,
     ).toBeGreaterThanOrEqual(path.line.left - 0.5);
   }
-  if (Math.abs(path.separator.top - path.leaf.top) <= 1) {
-    expect(
-      Math.abs(path.separator.right - path.leaf.left),
-      `${context}: separator adjoins the leaf`,
-    ).toBeLessThanOrEqual(1);
-  } else {
-    expect(
-      path.separator.top,
-      `${context}: the separator is on the preceding line`,
-    ).toBeLessThan(path.leaf.top);
-  }
+  expect(
+    Math.max(...path.textRows) - Math.min(...path.textRows),
+    `${context}: path stays on one line`,
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(path.separator.right - path.leaf.left),
+    `${context}: separator adjoins the leaf`,
+  ).toBeLessThanOrEqual(1);
 }
 
 /** A path that fits is not pushed right by the rtl line: it starts at the left. */

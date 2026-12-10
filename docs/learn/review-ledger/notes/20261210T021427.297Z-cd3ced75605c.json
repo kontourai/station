@@ -1,0 +1,9 @@
+{
+  "revision": "25323327eac237a9a446c66be940b689aab9fe07",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Checked the related pane presentation, placement and SDK result contracts. The browser now waits for the existing destination before comparing it.","inputs":["tests/related-panes-frame.spec.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the related pane presentation, placement and SDK result contracts. The browser now waits for the existing destination before comparing it.","inputs":["tests/related-panes-frame.spec.ts"]}
+  ]
+}

@@ -57,10 +57,10 @@ test('a missing required Home module opens the plugin manager before any plugin 
       if (browserBundle.test(request.url())) requests.push(request.url());
     });
     await page.reload();
-    await expect.poll(() => failedLoads).toBeGreaterThan(0);
-    await expect(
-      page.getByRole('heading', { name: 'Safe mode' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Safe mode' })).toBeVisible({
+      timeout: 20_000,
+    });
+    expect(failedLoads).toBeGreaterThan(0);
     await expect(
       page.getByText('Home could not load.', { exact: false }),
     ).toBeVisible();

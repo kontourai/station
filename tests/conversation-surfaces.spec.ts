@@ -8,6 +8,7 @@ import type {
   ProjectSharedTaskSummary,
 } from '@kontourai/station-contracts/project-shared-task';
 import type { ProjectTaskRoomBrowserHistory } from '@kontourai/station-contracts/project-task-room-browser';
+import { isSessionLifecycleStateAtRest } from '@kontourai/station-contracts/session-lifecycle';
 import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import { expect } from '@playwright/test';
 import {
@@ -211,6 +212,22 @@ test('Activity uses the shared record composer and immediate turn interrupt', as
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toContainText('Activity retains the same Markdown and composer.');
+  await expect
+    .poll(
+      async () => {
+        const { data } = await stationJson<{
+          data: OrchestrationSessionSummary[];
+        }>(stations.source, '/api/orchestration/sessions/read-model');
+        const lifecycle = data.find(
+          (session) => session.threadId === accepted.data.sessionId,
+        )?.lifecycleState;
+        return (
+          lifecycle !== undefined && isSessionLifecycleStateAtRest(lifecycle)
+        );
+      },
+      { timeout: 45_000 },
+    )
+    .toBe(true);
   await page.goto(
     new URL(
       activityDeepLink({ sessionId: accepted.data.sessionId }),
@@ -868,15 +885,21 @@ for (const layout of ['desktop', 'mobile'] as const) {
       ).toContainText('Current chat is ready.');
       const inbox = await ensureConnectionInboxOpen(page);
       if (layout === 'mobile')
-        await inbox.getByRole('button', { name: 'Search chats' }).click();
-      const search = inbox.getByRole('searchbox');
+        await page
+          .getByTestId('chat-dock-mobile-header')
+          .getByRole('button', { name: 'Search chats', exact: true })
+          .click();
+      const search = inbox.getByRole('searchbox', {
+        name: layout === 'mobile' ? 'Search chats and tasks' : 'Search chats',
+        exact: true,
+      });
       if (layout === 'mobile') await expect(search).toBeFocused();
       await search.fill('First cold');
       await expect(
-        inbox.getByRole('button', { name: /Latest cold selection,/ }),
+        inbox.getByRole('button', { name: /^Latest cold selection\b/ }),
       ).toHaveCount(0);
       await inbox
-        .getByRole('button', { name: /First cold selection,/ })
+        .getByRole('button', { name: /^First cold selection\b/ })
         .focus();
       await page.keyboard.press('Enter');
       try {
@@ -884,7 +907,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
         if (layout === 'mobile') await ensureConnectionInboxOpen(page);
         await search.fill('Latest cold');
         const latest = inbox.getByRole('button', {
-          name: /Latest cold selection,/,
+          name: /^Latest cold selection\b/,
         });
         await latest.focus();
         await expect(latest).toBeFocused();
@@ -919,16 +942,32 @@ for (const layout of ['desktop', 'mobile'] as const) {
         await search.fill('First cold');
         const firstTitle = 'First cold selection';
         const firstRow = inbox.getByRole('button', {
-          name: /First cold selection,/,
+          name: /^First cold selection\b/,
         });
         await expect(firstRow).toBeVisible();
+        const detailsSheet = page.getByRole('dialog', {
+          name: 'Details for ' + firstTitle,
+          exact: true,
+        });
+        const openMobileDetails = async () => {
+          await firstRow.press('Shift+F10');
+          await expect(firstRow).toHaveAttribute('aria-pressed', 'true');
+          const details = inbox
+            .getByRole('region', {
+              name: 'Selected conversations',
+              exact: true,
+            })
+            .getByRole('button', { name: 'Details', exact: true });
+          const bounds = await details.boundingBox();
+          expect(bounds?.width).toBeGreaterThanOrEqual(44);
+          expect(bounds?.height).toBeGreaterThanOrEqual(44);
+          await details.click();
+          await expect(detailsSheet).toBeVisible();
+        };
         if (layout === 'mobile') {
-          await inbox
-            .getByRole('button', { name: 'Details for ' + firstTitle })
-            .click();
-          await page
-            .getByRole('dialog')
-            .getByRole('button', { name: /^In 1 hour,/ })
+          await openMobileDetails();
+          await detailsSheet
+            .getByRole('button', { name: /^In 1 hour\s*,/ })
             .click();
         } else {
           await firstRow.hover();
@@ -938,7 +977,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
               exact: true,
             })
             .click();
-          await page.getByRole('menuitem', { name: /^In 1 hour,/ }).click();
+          await page.getByRole('menuitem', { name: /^In 1 hour\s*,/ }).click();
         }
         const snoozed = inbox.getByRole('button', { name: /^Snoozed/ });
         await expect(snoozed).toContainText('1');
@@ -955,25 +994,15 @@ for (const layout of ['desktop', 'mobile'] as const) {
             .getByRole('menuitem', { name: 'Wake now', exact: true })
             .click();
         } else {
-          await inbox
-            .getByRole('button', { name: 'Details for ' + firstTitle })
-            .click();
-          await page
-            .getByRole('dialog')
+          await openMobileDetails();
+          await detailsSheet
             .getByRole('button', { name: 'Wake now', exact: true })
             .click();
         }
         await expect(firstRow).toBeVisible();
         if (layout === 'mobile') {
-          const details = inbox.getByRole('button', {
-            name: 'Details for ' + firstTitle,
-          });
-          const bounds = await details.boundingBox();
-          expect(bounds?.width).toBeGreaterThanOrEqual(44);
-          expect(bounds?.height).toBeGreaterThanOrEqual(44);
-          await details.click();
-          await page
-            .getByRole('dialog')
+          await openMobileDetails();
+          await detailsSheet
             .getByRole('button', { name: 'Mark done', exact: true })
             .click();
         } else {

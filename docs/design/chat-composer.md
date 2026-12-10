@@ -1456,7 +1456,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   account preference on this Station when signed in, with a device-local fallback.
   Pending actions compose locally; a stale composite replacement is refused
   rather than dropping another device’s favorites. Provider details and the
-  picker use the same preference owner.
+  picker use the same preference owner. Start uses the draft's selected model
+  while picker history saves. A first local turn still waits for account
+  preferences to load and for pending approval defaults to save.
 - Compact value pickers use the shared `.choice-trigger` / `.choice-caret` styles
   and `ArrowDownGlyph`, also used by the layout switcher and scheduler agent picker.
   Standard actions continue to use `Button`.
@@ -1925,14 +1927,16 @@ the person's idea as the visible message. The answer/input **Add to Task**
 picker offers **New Task from this** even with an empty Task catalog.
 
 In a chat, **Browse all conversations** opens the saved conversation list
-with rename and delete actions. **History** opens the current conversation's
+with rename and delete actions. Choose a saved chat to open its transcript
+and make it the current chat under its saved title. The list stays visible
+while Station resolves the chat. **History** opens the current conversation's
 read-only timeline. Chat actions also keeps background tasks, connection
 management where needed, and chat settings. Its geometry action is **Full screen**
 or **Exit full screen**; the open phone bar also shows the same switch as a
 44px **Full screen chat** / **Restore chat size** control (#4391). Restore
-returns the chat to where it rested before it went full screen: its bar, or
-the size it was left at. Collapsing a chat that is not full screen stays on the
-header control. No resize or navigation action requires a gesture;
+returns the chat to its last open size. A new chat opened full from Home
+restores to Half. The header control collapses an open chat. Resize and
+navigation also work through the labelled controls. See
 [phone dock sizes](../guides/responsive-ui.md#phone-dock-sizes) lists the
 sizes a dragged bar rests on.
 

@@ -1,6 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
-import { codingViewRail, selectCodingPane } from './helpers/coding-stack';
+import {
+  codingViewRail,
+  openCodingView,
+  selectCodingPane,
+} from './helpers/coding-stack';
 import { contrastRatio } from './helpers/color-contrast';
+import { seedDeveloperPreview } from './helpers/developer-previews';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
@@ -122,6 +127,11 @@ async function seedCommonRoutes(page: Page, opts: { withChat?: boolean } = {}) {
   }
   await installMockOrchestrationSse(page);
   await seedOrchestrationRoutes(page);
+  await seedDeveloperPreview(
+    page,
+    'experimentalFlowEnabled',
+    'experimentalReadinessEnabled',
+  );
   await page.route('**/api/fs/browse**', (route) =>
     route.fulfill({
       status: 200,
@@ -184,7 +194,9 @@ test.describe('Coding Layout Inspector — a tool configured', () => {
 
   test('verdict StatusBadge has readable contrast', async ({ page }) => {
     await selectWorkspacePane(page, 'Readiness');
-    const verdict = page.locator('.status.tone-negative').first();
+    const verdict = page
+      .locator('.readiness-panel__overall')
+      .getByText('Not ready', { exact: true });
     await expect(verdict).toBeVisible();
     expect(await contrastRatio(verdict)).toBeGreaterThanOrEqual(4.5);
   });
@@ -297,6 +309,19 @@ test.describe('Coding Layout — mobile single-panel workspace', () => {
     await installVisualViewportFixture(page);
     await seedCommonRoutes(page);
     await seedInspectorConfig(page);
+    await page.route(
+      '**/api/projects/dev/terminal-scripts?bindingKey=project',
+      (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: {
+              packageManager: 'npm',
+              scripts: [{ name: 'test', command: 'vitest run' }],
+            },
+          },
+        }),
+    );
     // The file tree fetches its contents from /api/coding/files; seed a small
     // tree so file rows exist once expanded.
     await page.route('**/api/coding/files**', (route) =>
@@ -336,29 +361,22 @@ test.describe('Coding Layout — mobile single-panel workspace', () => {
   }) => {
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
 
-    // A phone lands on the Chat page, which is its maximized dock.
-    const dock = page.locator('#chat-dock');
+    const dock = page.getByRole('region', { name: 'Chat dock', exact: true });
     await expect(dock).toBeVisible();
-    if (
-      await dock.evaluate((element) =>
-        element.classList.contains('is-maximized'),
-      )
-    ) {
-      await page.getByRole('button', { name: 'Chat actions' }).click();
-      await page
-        .getByRole('menu', { name: 'Chat actions' })
-        .getByRole('menuitem', { name: 'Collapse chat' })
-        .click();
-      await expect(dock).not.toHaveClass(/is-maximized/);
-    }
-    // Each pane is a drill-in picked from the rail (#928 coding stack): no
-    // tab strip on the page, and the rail keeps phone-sized targets.
     await selectWorkspacePane(page, 'Files');
+    await expect(dock).toBeHidden();
     await expect(page.getByRole('tab')).toHaveCount(0);
-    for (const item of await codingViewRail(page).getByRole('button').all()) {
+
+    await page.getByRole('button', { name: /^Switch tool, current:/ }).click();
+    const tools = page.getByRole('dialog', { name: 'Tools', exact: true });
+    const items = codingViewRail(page).getByRole('button');
+    await expect(items.first()).toBeVisible();
+    for (const item of await items.all()) {
       const bounds = await item.boundingBox();
       expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     }
+    await page.keyboard.press('Escape');
+    await expect(tools).toBeHidden();
     await expect(page.getByText('README.md', { exact: true })).toBeVisible();
     const readme = page
       .getByRole('region', { name: 'File tree', exact: true })
@@ -371,7 +389,7 @@ test.describe('Coding Layout — mobile single-panel workspace', () => {
     await selectWorkspacePane(page, 'Plan');
     await expect(page.getByText('Workflow plan')).toBeVisible();
 
-    await selectWorkspacePane(page, 'File Preview — README.md');
+    await selectWorkspacePane(page, 'README.md');
     await expect(
       page.getByText('State stays here.', { exact: false }),
     ).toBeVisible();
@@ -388,9 +406,11 @@ test.describe('Coding Layout — mobile single-panel workspace', () => {
     await terminal.getByTitle('New terminal').click();
     const terminalPicker = page.getByRole('dialog', { name: 'New terminal' });
     await expect(terminalPicker).toBeVisible();
-    await expect(
-      terminalPicker.getByPlaceholder('Select terminal type...'),
-    ).not.toBeFocused();
+    const terminalFilter = terminalPicker.getByRole('searchbox', {
+      name: 'Filter terminal types',
+    });
+    await expect(terminalFilter).toBeVisible();
+    await expect(terminalFilter).not.toBeFocused();
     const closeTerminalPicker = terminalPicker.getByRole('button', {
       name: 'Close new terminal',
     });
@@ -418,6 +438,7 @@ test.describe('Coding Layout — mobile single-panel workspace', () => {
       ).__setTestVisualViewport(915, 0),
     );
 
+    await openCodingView(page, 'Chat');
     await expect(dock).toBeVisible();
 
     for (const width of [390, 412, 430]) {

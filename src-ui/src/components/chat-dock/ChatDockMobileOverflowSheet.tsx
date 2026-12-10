@@ -164,7 +164,7 @@ export function ChatDockMobileOverflowSheet({
             aria-checked={Boolean(action.checked)}
             className="composer-actions-menu__item"
             onClick={(event) => {
-              const trigger = event.currentTarget;
+              const trigger = returnFocusTarget ?? event.currentTarget;
               run(() => action.onSelect(trigger));
             }}
           >
