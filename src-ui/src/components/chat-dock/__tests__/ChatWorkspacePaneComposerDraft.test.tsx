@@ -3595,8 +3595,7 @@ describe('side chats', () => {
     expect(sideChats.fork).not.toHaveBeenCalled();
   });
 
-  /** The side chat as a cold reopen leaves it: its tab, and no inventory loaded. */
-  function reopenedSideChat(client?: QueryClient) {
+  function seedOpenedSideChat() {
     activeChatsStore.initChat('side-tab', {
       agentSlug: 'assistant',
       agentName: 'Assistant',
@@ -3605,6 +3604,7 @@ describe('side chats', () => {
       conversationId: SIDE,
     } as Parameters<typeof activeChatsStore.initChat>[1]);
     dockProbe.sessions = [
+      ...dockProbe.sessions.filter(({ id }) => id !== 'side-tab'),
       {
         ...chatSession('side-tab'),
         conversationId: SIDE,
@@ -3623,6 +3623,11 @@ describe('side chats', () => {
         ],
       },
     ];
+  }
+
+  /** The side chat as a cold reopen leaves it: its tab, and no inventory loaded. */
+  function reopenedSideChat(client?: QueryClient) {
+    seedOpenedSideChat();
     navigationStore.navigate('/', { dock: 'open', chat: 'side-tab' });
     renderDockedPane(client);
   }
@@ -3944,19 +3949,23 @@ describe('side chats', () => {
 
     test('removes the tab like any chat, deletes nothing, and leaves the side chat listed under its parent', async () => {
       sideChats.enabled = true;
-      stationForksAndOpens();
-      await mountParent();
+      sideChats.lookup = pointRead;
+      openParentChat();
+      seedOpenedSideChat();
+      navigationStore.navigate('/', { dock: 'open', chat: SIDE });
+      renderDockedPane();
       seedInventory();
-      await openMenu();
-      fireEvent.click(sideChatRow());
       await screen.findByRole('button', { name: 'Back to Pulse chat' });
+      expect(navigationStore.getSnapshot().activeChat).toBe(SIDE);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 25));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Close chat', exact: true }),
+      );
+      await waitFor(() => {
+        expect(activeChatsStore.getSnapshot()['side-tab']).toBeUndefined();
+        expect(activeChatsStore.getSnapshot()['chat-a']).toBeDefined();
+        expect(navigationStore.getSnapshot().activeChat).toBe(PARENT);
       });
-      expect(activeChatsStore.getSnapshot()['side-tab']).toBeUndefined();
-      expect(activeChatsStore.getSnapshot()['chat-a']).toBeDefined();
       // The same as an ordinary chat: the tab goes, no request deletes anything.
       expect(sideChats.deleted).toEqual([]);
 
@@ -3973,6 +3982,7 @@ describe('side chats', () => {
       });
       // One entry, under its parent's row: the side chat has no top-level row.
       expect(listed).toHaveLength(1);
+      expect(openConversationAction).not.toHaveBeenCalled();
     });
   });
 
