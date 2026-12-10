@@ -582,7 +582,7 @@ export function useSendMessage(
         !remote &&
         (accountPreferences.status === 'loading' ||
           accountPreferences.status === 'error' ||
-          accountPreferences.saving)
+          accountPreferences.savingApprovalDefaults)
       ) {
         addEphemeralMessage(sessionId, {
           role: 'system',
@@ -590,7 +590,7 @@ export function useSendMessage(
           content:
             accountPreferences.status === 'error'
               ? 'Account preferences could not be loaded. Reload saved preferences in Settings before starting this chat.'
-              : 'Wait for account preferences to finish loading or saving before starting this chat.',
+              : 'Wait for account preferences to load or approval defaults to save before starting this chat.',
         });
         return false;
       }
@@ -2370,7 +2370,7 @@ export function useSendMessage(
       accountPreferences.data,
       accountPreferences.requestScope,
       accountPreferences.status,
-      accountPreferences.saving,
+      accountPreferences.savingApprovalDefaults,
       managedCeiling,
       experienceNamespace,
       experienceAuthorityStatus,

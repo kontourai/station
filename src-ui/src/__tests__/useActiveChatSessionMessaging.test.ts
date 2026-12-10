@@ -47,6 +47,7 @@ vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
 const accountPreferenceFixture = vi.hoisted(() => ({
   status: 'account',
   saving: false,
+  savingApprovalDefaults: false,
   requestScope: undefined as
     | { apiBase: string; authorityKey: string; isCurrent: () => boolean }
     | undefined,
@@ -377,6 +378,8 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     return storage;
   }
   beforeEach(() => {
+    accountPreferenceFixture.saving = false;
+    accountPreferenceFixture.savingApprovalDefaults = false;
     accountPreferenceFixture.requestScope = undefined;
     authorityFixture.status = 'verified';
     accountPreferenceFixture.data.values.interactiveApprovalModes = {};
@@ -1499,6 +1502,24 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
         'approvalMode',
       );
       expect(body).not.toHaveProperty('setApprovalMode');
+    });
+
+    it('sends the chosen model while a non-approval preference is saving', async () => {
+      accountPreferenceFixture.saving = true;
+      const body = await bodyAfterSend();
+      expect(body.target.model?.override).toBe('gpt-5.6-codex-requested');
+    });
+
+    it('holds the first send while personal approval defaults are saving', async () => {
+      accountPreferenceFixture.saving = true;
+      accountPreferenceFixture.savingApprovalDefaults = true;
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        expect(await result.current(sessionId, 'codex', undefined, 'go')).toBe(
+          false,
+        );
+      });
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
     });
 
     it('sends a saved personal default as a hint on the first interactive send only, never as a pick', async () => {

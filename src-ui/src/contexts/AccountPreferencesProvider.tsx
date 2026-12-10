@@ -319,6 +319,11 @@ export function AccountPreferencesProvider({
               ? 'account'
               : 'loading',
         saving: pending.size > 0,
+        savingApprovalDefaults: [...pending.values()].some(
+          ({ patch }) =>
+            Object.hasOwn(patch, 'interactiveApprovalDefault') ||
+            Object.hasOwn(patch, 'interactiveApprovalModes'),
+        ),
         retrying: eligible && query.fetchStatus !== 'idle',
         waitingForConnection:
           pending.size > 0 && mutation.isPaused && !onlineManager.isOnline(),
