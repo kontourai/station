@@ -1,0 +1,11 @@
+{
+  "revision": "6adf891c6501765f70426703c0911c60a3e0725f",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Checked after the automation contract section gained rate_limited, forbidden, retryAt and the armed-stream, outside-author and grant helpers. Other contract modules are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked after the automation contract section gained rate_limited, forbidden, retryAt and the armed-stream, outside-author and grant helpers. Other contract modules are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked after the automation contract section gained rate_limited, forbidden, retryAt and the armed-stream, outside-author and grant helpers. Other contract modules are unchanged.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

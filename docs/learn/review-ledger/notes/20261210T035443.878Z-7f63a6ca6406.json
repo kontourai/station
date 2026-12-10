@@ -1,0 +1,7 @@
+{
+  "revision": "6adf891c6501765f70426703c0911c60a3e0725f",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Reviewed the stream reasons, retryAt and the exported helpers against packages/contracts/src/automation.ts.","inputs":["docs/reference/contracts.md"]}
+  ]
+}
