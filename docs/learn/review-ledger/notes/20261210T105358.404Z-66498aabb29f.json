@@ -1,0 +1,47 @@
+{
+  "revision": "34c36b0c8f2e7a3674d2b51190fcc85d84725811",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Declares GET /api/orchestration/sessions/:threadId/automation-hold in the orchestration Session read family, with Session read authority like its siblings. No family, scope tier or cited rule changes.","inputs":["src-server/security/pairing-route-scopes.ts"]}
+  ]
+}
