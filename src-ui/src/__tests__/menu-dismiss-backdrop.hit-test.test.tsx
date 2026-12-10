@@ -330,7 +330,6 @@ const REPO_ROOT = resolve(HERE, '../../../');
 const INDEX_CSS_PATH = resolve(HERE, '../index.css');
 const CONTROL_CSS_PATH = resolve(HERE, '../components/control-surfaces.css');
 const CHAT_CSS_PATH = resolve(HERE, '../components/chat/chat.css');
-const ANCHORED_MENU_CSS_PATH = resolve(HERE, '../components/AnchoredMenu.css');
 const HEADER_MENU_CSS_PATH = resolve(
   HERE,
   '../components/header/HeaderMenu.css',
@@ -505,7 +504,6 @@ const SHAPES: readonly Shape[] = [
 
 function buildFixtureCss(): string {
   const css = [
-    resolveCssImports(ANCHORED_MENU_CSS_PATH),
     resolveCssImports(INDEX_CSS_PATH),
     resolveCssImports(CONTROL_CSS_PATH),
     resolveCssImports(CHAT_CSS_PATH),

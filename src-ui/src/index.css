@@ -8,6 +8,7 @@
 @import url("@kontourai/ui/react/styles.css");
 @import url("./styles/control-recipes.css");
 @import url("./styles/layout-recipes.css");
+@import url("./components/AnchoredMenu.css");
 
 /* Shared kit tooltips are control labels and use Station's readable text size. */
 .tooltip {
