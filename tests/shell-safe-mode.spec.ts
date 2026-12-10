@@ -333,7 +333,7 @@ test('only two failed trusted retries without a healthy render open a clean Safe
             detail: { slot: 'home', reason: 'repeated-render-failure' },
           }),
         );
-        const forgedClick = new MouseEvent('click', { bubbles: true });
+        const forgedClick = new PointerEvent('click', { bubbles: true });
         button.dispatchEvent(forgedClick);
         button.onclick?.(forgedClick);
       }
@@ -365,10 +365,10 @@ test('only two failed trusted retries without a healthy render open a clean Safe
 
     await page.evaluate(() => {
       sessionStorage.setItem('break-required-home', '1');
-      const fixture = window as Window & {
-        __stationTestHomeUpdate: (state: string) => void;
-      };
-      fixture.__stationTestHomeUpdate('engaged');
+      const update = Reflect.get(window, '__stationTestHomeUpdate');
+      if (typeof update !== 'function')
+        throw new Error('Home render fixture did not mount');
+      update('engaged');
     });
     await expect(unavailable).toBeVisible();
     await failedRetry();
@@ -385,7 +385,7 @@ test('only two failed trusted retries without a healthy render open a clean Safe
     await unavailable
       .getByRole('button', { name: 'Close Home' })
       .evaluate((button: HTMLButtonElement) => {
-        const forgedClose = new MouseEvent('click', { bubbles: true });
+        const forgedClose = new PointerEvent('click', { bubbles: true });
         button.dispatchEvent(forgedClose);
         button.onclick?.(forgedClose);
       });
