@@ -92,7 +92,7 @@ it records one), why (signed in first, or chosen), and **Change**, which stays o
 sentence's last word. A remembered or recent Agent can
 still outrank it in a chat's composer. A card with a problem shows it with its fix. **Retry check**
 (an added engine), **Check connection** (a tool server) and **Reconnect** (a provider) run on the card
-and show "Checking…". A fix that needs a key or a sign-in opens that connection's own page.
+and show "Checking…". A fix that needs a key, sign-in or program path opens the connection's own page.
 **Turn off** beside an engine's fix moves that engine to **Off** and clears its attention mark.
 The **Elsewhere** cards open **Apps** and **Station**. The other cards
 without a problem show **Open** and one next step. Every card has a pin in its top-right corner
@@ -1228,7 +1228,8 @@ An engine's page names the engine once, in the page header, and the eyebrow is t
 The main column holds **Runs through**, the account and its **Activity**, **Sign-in**,
 installation, **Models**, **Station tools**, **About** and **Advanced**, where applicable.
 The aside shows **Details**, including **Used by**, and what happens when an account runs out. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
-the recovery details open and close with one toggle, closed until pressed. **Details** names the computer the
+the recovery details open and close with one toggle. A broken program path opens
+**Advanced** by default. **Details** names the computer the
 sign-in is on by its own name; with no name it says "this computer" only on that computer itself. An engine that
 is off adds no account and polls no sign-in.
 A configured command-backed engine that is not ready offers **Retry check** in the page header, except one the managed
@@ -1313,7 +1314,9 @@ installed on your machine and the Claude Code bundled with the Claude Agent SDK:
 - The installed executable runs when Station cannot read the bundled version, so an unreadable
   Agent SDK never silently downgrades a working installation.
 - On a machine whose [managed policy](managed-policy.md#pinned-launch-fields) pins `binaryPath`
-  for Claude, Station runs that program and never the bundled copy; if it cannot, chats are refused.
+  for Claude with `locked: true`, Station runs that program and never the bundled copy; if it
+  cannot, chats are refused. An unlocked pin is used only when the connection sets no program of
+  its own.
 
 The Engine's readiness detail names the executable Station will launch and whichever versions it
 was able to read.
@@ -1693,11 +1696,12 @@ config (`agentConnections.<engine>.config` in `config/app.json`):
   which overrides a value set here.
   Connection and Settings reads report the saved names in `envConfigured`.
   A save retains the names still listed there and removes a variable omitted
-  from both fields. While using any saved value, you can keep unchanged entries
-  or remove entries. To add or change any entry, change engine type, or change
-  the proxy, configuration home, effective app-home selection, or a sign-in
-  home selector in the environment, re-enter every value you want to keep. Changing the sign-in namespace also
-  requires engine sign-in permission.
+  from both fields. Adding or replacing a credential such as `ANTHROPIC_API_KEY`
+  or `OPENAI_API_KEY` keeps the other saved values. To add or replace
+  other variables, remove a routing or execution variable, or change the
+  engine type, proxy, configuration home, app home, or program, re-enter the
+  values you want to keep. Changing the sign-in namespace also requires engine
+  sign-in permission.
 - `configHome` — an explicit engine config home (`~` allowed), applied as
   `CLAUDE_CONFIG_DIR` (Claude Code) or `CODEX_HOME` (Codex). It wins over the
   station-managed app-home opt-in (`useAppHome`); a selected credential
@@ -1710,6 +1714,47 @@ config (`agentConnections.<engine>.config` in `config/app.json`):
 On a machine whose [managed policy](managed-policy.md#pinned-launch-fields)
 locks the engine's environment, `env`, `configHome` and **Runs through** are
 not applied.
+
+### Choose the program and manage environment values
+
+The **Program** field and the **Environment** editor are a Feature Preview,
+**Engine program and environment** (`engine-launch-settings`), off by default.
+Turn it on in **Settings → Advanced → Feature previews**. Off, the engine page
+does not show them, and changing an engine's program through the API or CLI is
+refused with 404 `feature_preview_disabled`. A program or variable that was
+already saved stays in force, sending a saved program back unchanged is not a
+change, and environment writes keep their own rules. Changing a program or a
+code-affecting variable needs permission to run commands with the preview on or
+off. A missing saved program still shows **Program not found**, with install
+steps and a line pointing to the preview.
+
+On the engine page for Claude Code, Codex, Muse Code or GitHub Copilot SDK, open
+**Advanced → Program** and enter the full path to the executable on the
+computer running Station, starting with `/`, a drive letter or `~/` (on
+Windows `~\` also works). A locked organization pin takes precedence over your
+choice; an unlocked pin only supplies a program when you have set none. Clear
+the field to return to automatic discovery. On Windows, choose `claude.exe` or
+the CLI's `.js` entry, not a `.cmd` launcher: Station cannot start one and says
+so. Claude uses a
+runnable program you select regardless of its version. If the chosen program
+is missing or cannot run, Station shows **Program not found** and offers
+**Change program path**. Changing or clearing the path from the page removes
+the engine's saved environment values after confirmation.
+
+Claude Code and Codex have an **Environment** editor under **Runs through**
+when they use their own settings. You can add, replace or remove a variable.
+Station shows its name after saving and keeps its value private. A credential
+name can change which credential the engine uses while keeping the rest of
+the saved values. Routing or execution settings such as `HTTPS_PROXY` and
+`NODE_OPTIONS` can change where credentials go or what code runs. When
+required, **Re-enter values** asks for the other values you want to keep.
+The Station operator or a device allowed to run commands can set the program
+and add or change variables that do more than supply credentials. Removing a
+routing or execution variable takes the same permission.
+
+Muse Code and GitHub Copilot SDK use their own environment and account
+configuration. For an ACP engine, use **Edit setup** to manage its command
+and environment.
 
 For example, if your local proxy expects a placeholder token:
 

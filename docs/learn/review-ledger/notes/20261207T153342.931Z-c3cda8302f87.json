@@ -1,0 +1,13 @@
+{
+  "revision": "77b7d263d77f467bcf443314056d6b43e6015393",
+
+  "notes": [
+    {"path":"docs/learn/walkthroughs.md","note":"aw-f1: added one sentence after the Inspect request clip saying it predates the shared dialog layout, beside the sentence that already dates the still. Checked the sentence against RequestInspectionDialog.tsx and .css (the footer link reads Open chat beside Close). No other claim on the page changed.","inputs":["docs/learn/walkthroughs.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"aw-f1: added to the Controlled visual captures paragraph that the Learning captures predate the formatted source time and the shared dialog layout (the Learning source dialog in them shows the raw ISO time). Checked LearningReviewPanel.tsx (formatDate on the evidence time) and the images. No other claim changed.","inputs":["docs/guides/agent-efficiency.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"aw-f1: the only changed input is the walkthroughs page, which gained one sentence about the Inspect request clip. Read the passage at about line 324 that cites the walkthroughs (they retain the observed appearance and limits): unchanged by it. No text changed.","inputs":["docs/architecture/abstraction-review.md","docs/learn/walkthroughs.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"aw-f1: the only changed input is the learning media manifest, whose updates-notes capture now says what it shows (the centered release-notes panel before the shared Dialog layout). This page links the walkthrough's Projects and Tasks example (line 28) and cites no Updates capture. No text changed.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]}
+  ]
+}

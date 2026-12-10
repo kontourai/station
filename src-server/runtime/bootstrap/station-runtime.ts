@@ -1278,6 +1278,10 @@ export class StationRuntime {
       selectCredentialFromSettings('muse', settings),
   };
   private museAdapter = new MuseAdapter({
+    getConnectionLaunch: async () => ({
+      binaryPath: (await this.configLoader.loadAppConfig()).agentConnections
+        ?.muse?.config?.binaryPath,
+    }),
     // A host on a schema fingerprint nobody verified is checked against its
     // own schema export (`muse-serve-schema.ts`).
     serve: { schemaCommandRunner: runMuseSchemaCommand },
@@ -1310,6 +1314,11 @@ export class StationRuntime {
   // every selection takes the disabled branch.
   private copilotSdkPreview: FeaturePreviewSelector | undefined;
   private copilotSdkAdapter = new CopilotSdkAdapter({
+    getConnectionLaunch: async () => ({
+      binaryPath: (await this.configLoader.loadAppConfig()).agentConnections?.[
+        'copilot-sdk'
+      ]?.config?.binaryPath,
+    }),
     preview: {
       select: (branches) =>
         this.copilotSdkPreview

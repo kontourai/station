@@ -171,6 +171,14 @@
   min-width: 0;
 }
 
+/* A 14px mark, so the note reads by shape as well as by ink: in muted ink
+   it is a clock, in caution ink (offline) a broken signal. */
+.held-read-note__glyph {
+  display: inline-flex;
+  flex: none;
+  font-size: var(--st-icon-sm);
+}
+
 .held-read-note[data-offline="true"] {
   color: var(--st-warning-ink);
 }

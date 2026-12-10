@@ -1797,8 +1797,11 @@ describe('HomeView', () => {
     // The Continue row reads like every work row: no invented Agent, the
     // project, and the Task's own status rather than a session lifecycle.
     expect(continueRow().textContent).toContain('Durable local work');
-    expect(continueRow().textContent).toContain('Task · station');
+    expect(continueRow().textContent).toMatch(/station/i);
     expect(continueRow().textContent).toContain('Task · To do');
+    // The kind is said once: "Task · To do", then the project, not "Task ·
+    // station" again.
+    expect(continueRow().textContent?.match(/Task/g)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'View Activity' })).toBeNull();
     expect(onNavigate).not.toHaveBeenCalled();
     onNavigate.mockClear();

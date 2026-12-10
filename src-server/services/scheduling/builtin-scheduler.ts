@@ -1977,7 +1977,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
         this.notificationService!.schedule('scheduler', {
           category: 'scheduler-unhealthy',
           title: "Automations aren't running",
-          body: `Last checked ${Math.max(1, Math.round(age / 60_000))} min ago`,
+          // No body: the bell row already says how long ago this was raised, and
+          // a second "N min ago" under it only repeats that age.
           priority: 'high',
           dedupeTag: 'scheduler:heartbeat-stale',
           actions: [{ id: 'view-scheduler', label: 'Open Automations' }],

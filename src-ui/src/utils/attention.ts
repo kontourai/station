@@ -114,6 +114,19 @@ export function countPendingAttention(items: AttentionItem[]): number {
   return pendingAttentionItems(items).length;
 }
 
+/** Shared by the Inbox page, the bell list and the bell badge. */
+export function needsYouAttentionTotal(
+  attention:
+    | { items: readonly AttentionItem[]; needsYouCount?: number }
+    | undefined,
+): number {
+  return (
+    attention?.needsYouCount ??
+    attention?.items.filter(isNeedsYouAttentionItem).length ??
+    0
+  );
+}
+
 /**
  * Activity notifications that merely restate an attention item already on the
  * projection, suppressed in ONE place (#765 D5, archive#1780).

@@ -1856,6 +1856,7 @@ test('Mark all done holds shown updates behind one Undo and leaves requests alon
   expect(screen.queryByText('Nightly build')).toBeNull();
   expect(screen.getByText('Build approval one')).toBeTruthy();
   expect(screen.getByText('Orphaned approval')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Needs you · 1' })).toBeTruthy();
   expect(complete).not.toHaveBeenCalled();
   const offer = toastStore
     .getSnapshot()

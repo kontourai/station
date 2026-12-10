@@ -1,7 +1,4 @@
-import {
-  type AttentionItem,
-  isNeedsYouAttentionItem,
-} from '@kontourai/station-contracts/attention';
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import { useNotificationsQuery, useQueryClient } from '@kontourai/station-sdk';
 import { useEffect, useSyncExternalStore } from 'react';
@@ -16,7 +13,10 @@ import {
   inboxRequestRows,
 } from '../components/notifications/inbox-requests';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
-import { suppressMirroredNotifications } from '../utils/attention';
+import {
+  needsYouAttentionTotal,
+  suppressMirroredNotifications,
+} from '../utils/attention';
 import { sortNotifications } from '../utils/notifications';
 import { useScopedAttention } from './useScopedAttention';
 
@@ -62,9 +62,7 @@ export function useAttentionInbox() {
     notificationsComplete: !!stored && !notificationsQuery.error,
     loading: query.isLoading || notificationsQuery.isLoading,
     authority,
-    needsYouCount:
-      attention?.needsYouCount ??
-      projected.filter(isNeedsYouAttentionItem).length,
+    needsYouCount: needsYouAttentionTotal(attention),
     unavailableSources: attention?.unavailableSources ?? [],
     notifications,
     retry: () => {

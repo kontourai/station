@@ -7,7 +7,6 @@ import {
   useConnections,
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
-import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
 import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
 import { telemetry, useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -34,6 +33,7 @@ import { recordStationUse } from '../../lib/stationSwitcher';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
+import { needsYouAttentionTotal } from '../../utils/attention';
 import { resolveAgentExecution } from '../../utils/execution';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
 import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
@@ -343,10 +343,7 @@ export function HeaderActions({
   }
   const notificationLabel = notificationDestination.label();
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount:
-      attention?.needsYouCount ??
-      attention?.items.filter(isNeedsYouAttentionItem).length ??
-      0,
+    attentionCount: needsYouAttentionTotal(attention),
   });
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.
