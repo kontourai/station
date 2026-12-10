@@ -247,6 +247,7 @@ export function AnchoredMenu({
             style={{
               ...style,
               ...((placement || at) && position),
+              position: 'fixed',
               zIndex: raisedLayer ?? `var(${layer})`,
             }}
             onKeyDown={dismissOnEscape}

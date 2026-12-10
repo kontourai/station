@@ -21,7 +21,6 @@
 }
 
 .anchored-menu__panel {
-  position: fixed;
   pointer-events: auto;
 }
 
