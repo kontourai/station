@@ -97,7 +97,7 @@ export function approvalMessagesForViewer(
   ownerChat: boolean,
 ): ConversationMessage[] {
   return messages.map((message) =>
-    ownerChat
+    ownerChat || !Array.isArray(message.parts)
       ? message
       : {
           ...message,

@@ -108,7 +108,7 @@ export function registerScheduleTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'propose_job',
-    'Ask the person to create a scheduled job. They see an approval card in this chat with the name, schedule, prompt and agent; approving creates it as theirs, declining records that. Use it when you cannot create a job yourself, or for work that should outlive this chat. Returns the proposal id and `open`.',
+    'Propose a scheduled job for the person to approve in chat. Approval creates it as theirs. Returns the proposal id and open status.',
     {
       name: z
         .string()
@@ -119,9 +119,7 @@ export function registerScheduleTools(registry: StationControlToolRegistry) {
       displayName: z
         .string()
         .optional()
-        .describe(
-          'Readable name. Supply this or a slug; Station chooses an unused slug when omitted.',
-        ),
+        .describe('Supply a name or slug. Station fills in a missing slug.'),
       schedule: scheduleSchema.describe(
         'cron (with an IANA timezone), every (interval in ms), or at (epoch ms, once).',
       ),

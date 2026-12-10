@@ -1853,6 +1853,22 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
             return ok({ environmentId: 'env-self', capabilities: {} });
           }
           if (url.startsWith(PEER_API)) {
+            if (
+              method === 'GET' &&
+              new URL(url).pathname.endsWith('/delegations/task%3A1')
+            ) {
+              return ok({
+                success: true,
+                data: {
+                  pendingRequest: {
+                    id: 'request-1',
+                    allowedDecisions: [
+                      { decision: 'accept', label: 'Allow once' },
+                    ],
+                  },
+                },
+              });
+            }
             try {
               peerPosts.push({
                 url,
@@ -2019,7 +2035,7 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
       );
 
       test.each(['continue', 'respond'] as const)(
-        'an ordinary operator %s still forwards to the saved peer (legacy flow preserved)',
+        'an ordinary operator %s forwards to the saved peer',
         async (kind) => {
           const app = followUpApp({});
           const path =
