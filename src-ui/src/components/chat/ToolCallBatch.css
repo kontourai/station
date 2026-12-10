@@ -109,7 +109,7 @@
   border: 0;
   padding: var(--k-space-1) var(--k-space-2);
   background: transparent;
-  color: var(--k-fg-muted);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   text-align: start;
 }
@@ -122,7 +122,7 @@
 
 .tool-call-batch__excerpt {
   margin: 0 0 var(--k-space-1) var(--k-space-4);
-  color: var(--error-text);
+  color: var(--k-negative);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
 }
