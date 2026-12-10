@@ -16,7 +16,9 @@ files in the [review ledger](review-ledger/captures/docs/learn/media/).
 
 A Project gives work a workspace and a durable identity. Here, the Project
 contains a saved Task even though no Agent Session has started. That distinction
-matters: work can exist before an engine is ready to execute it.
+matters: work can exist before an engine is ready to execute it. The capture
+below shows the earlier Project layout. Open the **Tasks** tab to reach the
+current board.
 
 ![A Project Tasks view with one saved Task in Backlog.](media/project-with-task.png)
 
