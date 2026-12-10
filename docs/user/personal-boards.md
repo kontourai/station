@@ -85,7 +85,9 @@ For example:
 > Projects, recent work, and a note reminding me to review the release.
 
 The Agent can list and read Personal Boards, then propose a new dashboard or a
-revision. It cannot apply that proposal through the authoring tools. An existing
+revision. It can use `get_personal_board` to inspect accepted section settings,
+check for a stale revision, or validate a candidate before saving a proposal.
+It cannot apply that proposal through the authoring tools. An existing
 saved Board stays visible until you choose **Review proposal**, inspect the
 preview, and choose **Apply Board**. You can edit the proposal before applying
 it, or dismiss it. A newly proposed Board is marked **(draft)** in the sidebar.
@@ -114,6 +116,14 @@ Station retains both and asks you to inspect them; retrying cannot discard the
 newer contents. Apply or dismiss a pending proposal before moving; unpublished
 content cannot travel into a Project. Saved dashboard sections and existing
 Layout tabs render in Main, a docked region, and the destination Project.
+
+With the **Plugin apps** preview on, the menu is an app's menu instead:
+**Open**, **Open beside chat**, **Move up** and **Move down**, **Rename** and
+**Remove…**. Your own Board keeps **Move to project…**; an installed app offers
+**Add to a project as a view…** and **About** instead. Station keeps the order
+you choose for you alone, across devices. **Remove…** asks first and offers
+**Undo** like **Delete**; removing an installed app's Board leaves the app
+installed.
 
 After you confirm **Delete**, or choose a Project in **Move to project…**, the
 Board leaves the sidebar and a notice offers **Undo**. **⌘Z** on macOS or

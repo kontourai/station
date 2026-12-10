@@ -8,7 +8,8 @@ import type { AgentPluginManifestV1 } from '@kontourai/station-contracts/agent-p
 import { parseWorkspacePaneDescriptor } from '@kontourai/station-contracts/workspace-pane';
 import { setClientCredentialResolver } from '@kontourai/station-sdk';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { PluginRegistry } from '../core/PluginRegistry';
+import { setShellPluginAdmission } from '../app-shell/shellBootAdmission';
+import { PluginRegistry, pluginRegistry } from '../core/PluginRegistry';
 import { log } from '../utils/logger';
 
 const ORIGIN = window.location.origin;
@@ -35,6 +36,7 @@ describe('PluginRegistry authentication and lifecycle', () => {
     observer.observe(document.head, { childList: true });
   });
   afterEach(() => {
+    setShellPluginAdmission(false);
     observer.disconnect();
     setClientCredentialResolver(undefined);
     vi.unstubAllGlobals();
@@ -49,6 +51,31 @@ describe('PluginRegistry authentication and lifecycle', () => {
     delete (window as any).__STATION_CSP_NONCE__;
     delete (window as any).__pluginActivationCount;
     delete (window as any).__pluginDisposalCount;
+  });
+
+  test('the shell registry refuses installed and draft bundles until boot admits them', async () => {
+    const inventory = vi.fn(async () =>
+      Response.json({ plugins: [{ name: 'demo-layout', hasBundle: true }] }),
+    );
+    vi.stubGlobal('fetch', inventory);
+    pluginRegistry.setApiBase(ORIGIN);
+    await expect(pluginRegistry.initialize()).resolves.toBe('paused');
+    expect(pluginRegistry.getLoadStatus().state).toBe('paused');
+    await expect(pluginRegistry.reload()).resolves.toBe('paused');
+    expect(pluginRegistry.getLoadStatus().state).toBe('paused');
+    await expect(
+      pluginRegistry.loadDraftBundle({
+        bundleUrl: `${ORIGIN}/draft/bundle.js`,
+        registrationKey: 'test-draft',
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toThrow(/disabled during shell recovery/);
+    expect(inventory).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-station-plugin]')).toBeNull();
+
+    setShellPluginAdmission(true);
+    await pluginRegistry.reload();
+    expect(inventory).toHaveBeenCalled();
   });
 
   test('authenticates inventory and CSS while leaving the URL script nonce-free', async () => {

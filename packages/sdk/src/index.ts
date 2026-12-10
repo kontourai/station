@@ -1190,6 +1190,7 @@ export {
   useOwnAccessTokensQuery,
   usePeerCredentialsQuery,
   usePersonNotificationsQuery,
+  usePluginAgentEnginesCapability,
   usePluginChangelogQuery,
   usePluginInstallMutation,
   usePluginLifecycleProposalQuery,
@@ -1198,6 +1199,7 @@ export {
   usePluginProviderToggleMutation,
   usePluginRecoveryMutation,
   usePluginRecoveryPreviewQuery,
+  usePluginRegistryAgentEnginesCapability,
   usePluginRegistryInstallMutation,
   usePluginRegistryPreviewMutation,
   usePluginRemoveMutation,
@@ -1502,18 +1504,23 @@ export {
 export type {
   PersonalLayoutCreateInput,
   PersonalLayoutUpdateInput,
+  PluginLayoutAppInput,
   PluginPaneAppInput,
 } from './query-domains/personalLayouts.js';
 export {
   personalLayoutKey,
   personalLayoutsKey,
+  useAddPluginLayoutAppMutation,
   useAddPluginPaneAppMutation,
   useCreatePersonalLayoutMutation,
   useDeletePersonalLayoutMutation,
+  usePersonalAppOrderCapability,
   usePersonalLayoutQuery,
   usePersonalLayoutsQuery,
+  usePluginLayoutAppsCapability,
   usePluginPaneAppsCapability,
   usePromotePersonalLayoutMutation,
+  useReorderPersonalLayoutsMutation,
   useUpdatePersonalLayoutMutation,
 } from './query-domains/personalLayouts.js';
 // developerRuntime is intentionally NOT re-exported here. Its hooks are the

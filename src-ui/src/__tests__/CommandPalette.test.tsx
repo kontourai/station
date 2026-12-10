@@ -2397,6 +2397,11 @@ describe('CommandPalette regrouped (navigation-22)', () => {
       appsMock = [{ id: appId, slug: 'daily-brief', name: 'Daily brief' }];
       await renderCommandPalette();
       open();
+      if (preview) {
+        await act(async () => {
+          await vi.dynamicImportSettled();
+        });
+      }
       const input = await screen.findByRole('combobox', {
         name: preview ? 'Search' : /Search commands/,
       });

@@ -519,6 +519,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Parses each fixture bundle with esbuild, which starts esbuild's service
   // child; the file imports no child_process itself.
   'scripts/__tests__/server-static-imports.test.ts',
+  // Compiles the real composer graph with the browser's device-settings stub.
+  'scripts/__tests__/test-fixture-policy.test.ts',
   // Epic #2323 S3: each draft build forks a disposable process that is
   // killed at its deadline; the test observes that process and a FIFO.
   'src-server/services/plugins/__tests__/plugin-draft-build-process.test.ts',
@@ -1068,6 +1070,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // file landed via #3609 without a resource classification, which the
   // manifest gate itself requires for any direct child_process importer.
   'src-server/services/orchestration/__tests__/engine-start-seam.test.ts',
+  // One bounded Node child verifies the worker wakes after a real timer deadline
+  // with no unrelated handles in the event loop.
+  'src-server/services/projects/__tests__/project-worktree-sizes.test.ts',
   // #3163: one bounded `mkfifo` child proves a profile swapped for a FIFO is
   // refused without blocking, like the plugin-build FIFO sibling above.
   'src-server/providers/__tests__/claude-subagent-transcript.test.ts',
@@ -1412,6 +1417,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // throwaway fixture repositories through execFileSync, alongside removal,
   // grant revocation and consent-listener approval over one Station home.
   'src-server/routes/plugins/__tests__/plugin-command-effect-lifecycle.test.ts',
+  // #6085: drives the real legacy Git update route against a throwaway
+  // fixture repository through execFileSync to check the engine an update
+  // gives an Agent it adds.
+  'src-server/routes/plugins/__tests__/plugin-agent-engine-registry-update.routes.test.ts',
   // station#2923: builds and restores real Git fixture repositories through
   // the transitive execGit process helper, not a direct test-file import.
   'src-server/services/checkpoints/__tests__/checkpoint-restore.test.ts',
@@ -2064,6 +2073,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/__tests__/stdout-log-file-rotation.process.test.ts',
   // Boots the real server entrypoint as a child and stops it with SIGTERM.
   'src-server/__tests__/log-repeat-shutdown-flush.process.test.ts',
+  // #6048: boots the real server entrypoint as a desktop-style sidecar in a
+  // private home, reads its active-local record, and stops it with SIGTERM.
+  'src-server/__tests__/desktop-active-local-record.process.test.ts',
 ]);
 
 export const DOGFOOD_RECONCILE_PREFIX =

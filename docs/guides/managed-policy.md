@@ -383,7 +383,8 @@ Without `remote`:
   are refused there (`repair-network-local-only`).
 - **Nothing new can pair.** Pairing codes, access requests, relay setup and
   invitations, personal access tokens and Tailscale Serve setup
-  (`station environment offer --tailscale`) are refused. Nearby discovery
+  (`station environment offer --tailscale`, and **Make reachable on my
+  tailnet** in Connect a device) are refused. Nearby discovery
   stays off and cannot be turned on, and so does **Accept connections from
   this Wi-Fi** (`lanListenerEnabled`): its listener stays closed, even when
   the setting was saved on before the policy arrived, and turning it on or

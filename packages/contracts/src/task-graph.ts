@@ -1,5 +1,6 @@
 import type { AutomationTaskProjection } from './automation';
 import type { ClientOrigin } from './client-origin.js';
+import type { HtmlReplyReference } from './html-reply.js';
 import type { EngineId, ProviderSession } from './provider.js';
 import type { TaskPullRequestWatchMode } from './pull-request-watch.js';
 import { isObjectRecord } from './record-guard.js';
@@ -160,14 +161,16 @@ export interface TaskWorkspaceBinding {
   capturedAt?: string;
 }
 
-/** One immutable workspace-file snapshot explicitly promoted from a Task. */
+/** One immutable snapshot explicitly kept in a Task. */
 export interface TaskOutputRecord {
   schemaVersion: 1;
   id: string;
   taskId: string;
   projectId: string;
   title: string;
-  source: { kind: 'workspace-file'; relativePath: string };
+  source:
+    | { kind: 'workspace-file'; relativePath: string }
+    | { kind: 'html-reply'; reference: HtmlReplyReference };
   materialization: {
     kind: 'snapshot';
     fileName: string;

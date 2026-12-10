@@ -179,10 +179,10 @@ export interface DockShellChrome {
   applyDockSnap: (next: DockSnap) => void;
   /**
    * The maximize control and the `dock.maximize` chord, one implementation:
-   * Full while the dock is docked, otherwise back to where it last rested.
-   * That is wherever it was before it was maximized — a dragged height, a
-   * snap level, or closed — so a dock maximized from its bar goes back to the
-   * bar rather than to Half.
+   * Full while the dock is docked, otherwise back to the open level it last
+   * rested on — a dragged height or a snap level. It never closes the dock:
+   * hiding is the chevron's job, so a dock maximized from its collapsed bar
+   * restores open rather than seeming to collapse.
    */
   toggleDockMaximize: () => void;
   /**
@@ -513,26 +513,37 @@ export function useDockShellChrome({
     if (shellHoldsChat) setDockSnap(readDockSnap());
   }
   /**
-   * Where the dock last rested while NOT maximized: what Restore returns to.
-   * Kept from every docked commit rather than recorded by the controls that
-   * maximize, because a maximize also reaches this hook from paths that never
-   * call `applyDockSnap` — a phone `focusSession` opens the dock maximized
-   * through navigation, and the region model restores a maximized Chat.
+   * Where the dock last rested while NOT maximized, which navigation restores
+   * return to, and the last level it rested on while OPEN, which Restore size
+   * returns to. Kept from every docked commit rather than recorded by the
+   * controls that maximize, because a maximize also reaches this hook from
+   * paths that never call `applyDockSnap` — a phone `focusSession` opens the
+   * dock maximized through navigation, and the region model restores a
+   * maximized Chat.
    */
-  const dockedRef = useRef({
+  const dockedRef = useRef<{
+    snap: DockSnap;
+    height: number;
+    open: boolean;
+    openSnap: DockSnap;
+  }>({
     snap: DEFAULT_DOCK_SNAP,
     height: dockHeight,
     open: readerIsDockOpen,
+    openSnap: DEFAULT_DOCK_SNAP,
   });
   useEffect(() => {
     // A Full snap without the flag is a maximize ending from outside the
     // shell (reconciled below), not a place the dock rested.
     if (effectiveIsDockMaximized || dockSnap === 'full') return;
     const docked = dockedRef.current;
+    const openSnap =
+      readerIsDockOpen && dockSnap !== 'collapsed' ? dockSnap : docked.openSnap;
     if (
       docked.snap === (readerIsDockOpen ? dockSnap : 'collapsed') &&
       docked.height === dockHeight &&
-      docked.open === readerIsDockOpen
+      docked.open === readerIsDockOpen &&
+      docked.openSnap === openSnap
     )
       return;
     // A closed dock rests on Collapsed whatever snap value it still holds.
@@ -540,6 +551,7 @@ export function useDockShellChrome({
       snap: readerIsDockOpen ? dockSnap : 'collapsed',
       height: dockHeight,
       open: readerIsDockOpen,
+      openSnap,
     };
   });
   const [liveDragHeight, setLiveDragHeight] = useState<number | null>(null);
@@ -647,19 +659,22 @@ export function useDockShellChrome({
     ],
   );
 
+  // Restore size undoes the maximize only: it returns the dock to the open
+  // level it last rested on, never to Collapsed. Hiding the dock is the
+  // chevron's job, so a dock maximized while closed (a phone `focusSession`,
+  // the maximize control on a collapsed bar) restores to an open dock rather
+  // than appearing to collapse — which read as Maximize toggling between
+  // collapsed and maximized.
   const restoreDockFromMaximized = useCallback(() => {
     const docked = dockedRef.current;
-    setDockSnap(docked.snap);
-    if (shellHoldsChat) writeDockSnap(docked.snap);
+    const snap = docked.openSnap;
+    setDockSnap(snap);
+    if (shellHoldsChat) writeDockSnap(snap);
     // A phone dock rests on levels, so its height is read from the level for
     // the viewport it returns to; desktop keeps the exact height it was
     // dragged to.
-    setDockHeight(
-      isMobile && docked.snap !== 'collapsed'
-        ? dockSnapPixels(docked.snap, snapMetrics)
-        : docked.height,
-    );
-    setShellDockState(docked.open, false);
+    setDockHeight(isMobile ? dockSnapPixels(snap, snapMetrics) : docked.height);
+    setShellDockState(true, false);
   }, [isMobile, snapMetrics, setDockHeight, setShellDockState, shellHoldsChat]);
 
   const toggleDockMaximize = useCallback(() => {

@@ -118,6 +118,7 @@ export function ShareAnswerButton({
     });
   };
 
+  const label = mint.isPending ? 'Creating share…' : 'Share answer';
   return (
     <span className="share-answer">
       {/* An unverified origin keeps the control focusable (`aria-disabled`,
@@ -141,11 +142,11 @@ export function ShareAnswerButton({
         title={origin.verified ? undefined : origin.explanation}
         aria-label={
           origin.verified
-            ? `Share this answer (turn ${ids.turnId})`
-            : `Share this answer (turn ${ids.turnId}) — ${origin.explanation}`
+            ? `${label} (turn ${ids.turnId})`
+            : `${label} (turn ${ids.turnId}) — ${origin.explanation}`
         }
       >
-        {mint.isPending ? 'Creating share…' : 'Share answer'}
+        {label}
       </button>
       {!origin.verified && showUnavailable && (
         <span className="share-answer__status" role="alert">

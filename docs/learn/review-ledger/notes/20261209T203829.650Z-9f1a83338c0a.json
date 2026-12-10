@@ -1,0 +1,7 @@
+{
+  "revision": "21155ad507ebf906931a3ec16fc9cfdd7e4bc963",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"The Automation entry's workflow-run trigger wording is unchanged by the contract additions (poll streams, new item table, start failure); new item triggers are behind their own preview and documented in the design page.","inputs":["docs/glossary.md","docs/reference/contracts.md"]}
+  ]
+}

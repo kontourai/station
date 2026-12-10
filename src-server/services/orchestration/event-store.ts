@@ -155,6 +155,8 @@ import {
   ensureOrchestrationTurnDedupColumns,
   ensureVoiceTurnRunColumns,
   ORCHESTRATION_EVENT_STORE_MIGRATION,
+  WORKTREE_START_PREDICATE,
+  WORKTREE_START_SCOPE,
 } from '../../domain/migrations/003-orchestration-events.js';
 import { OPERATIONAL_EVENT_OUTBOX_MIGRATION } from '../../domain/migrations/004-operational-events.js';
 import { PROJECT_TASK_ROOM_RUNTIME_MIGRATION } from '../../domain/migrations/006-project-task-room-runtime.js';
@@ -237,6 +239,7 @@ import {
   isSqliteContentionError,
 } from '../../utils/sqlite-wal.js';
 import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
+import { publicAgentIdFromRuntimeKey } from '../agents/runtime-agent-identity.js';
 import {
   type AutomationProposalStore,
   createSqliteAutomationProposalStore,
@@ -884,6 +887,40 @@ const USAGE_RECEIPT_EPOCH = `COALESCE((SELECT MAX(epoch.sequence) FROM orchestra
                     WHERE epoch.thread_id = e.thread_id AND epoch.method = 'session.started'
                       AND epoch.sequence <= e.sequence), 0)`;
 
+const USAGE_RECEIPT_AGENT_ID = `CASE WHEN json_valid(config.payload) THEN COALESCE(
+  CASE WHEN json_type(config.payload, '$.metadata.assignedAgentSlug') = 'text'
+    THEN NULLIF(json_extract(config.payload, '$.metadata.assignedAgentSlug'), '') END,
+  CASE WHEN json_type(config.payload, '$.metadata.agentSlug') = 'text'
+    THEN NULLIF(json_extract(config.payload, '$.metadata.agentSlug'), '') END
+) END`;
+
+const USAGE_RECEIPT_AGENT_NAME = `CASE WHEN json_valid(config.payload) THEN
+  CASE WHEN json_type(config.payload, '$.metadata.agentName') = 'text'
+    THEN NULLIF(json_extract(config.payload, '$.metadata.agentName'), '') END
+END`;
+
+// Use the assignment at turn start, or at observation for imports without a turn
+// start. A Session start without an assignment ends the previous run's attribution.
+const USAGE_RECEIPT_AGENT_COLUMN = `,
+                (SELECT json_object('id', ${USAGE_RECEIPT_AGENT_ID},
+                                    'name', ${USAGE_RECEIPT_AGENT_NAME},
+                                    'sequence', config.global_sequence)
+                   FROM orchestration_events config INDEXED BY idx_events_history_projection
+                  WHERE config.thread_id = e.thread_id
+                    AND config.method IN ('session.started', 'session.configured')
+                    AND config.sequence <= COALESCE(
+                      (SELECT started.sequence
+                         FROM orchestration_events started INDEXED BY idx_events_thread_turn_sequence
+                        WHERE started.thread_id = e.thread_id
+                          AND started.turn_id = e.turn_id
+                          AND started.method = 'turn.started'
+                          AND started.sequence <= e.sequence
+                        ORDER BY started.sequence ASC LIMIT 1),
+                      e.sequence)
+                    AND (config.method = 'session.started' OR ${USAGE_RECEIPT_AGENT_ID} IS NOT NULL)
+                  ORDER BY config.sequence DESC LIMIT 1) AS agent_attribution
+`;
+
 /**
  * A launch plan `extractModelLaunchPlan` (orchestration-session-state.ts)
  * recognizes: an accepted Station-resolved plan or a declared engine choice.
@@ -987,7 +1024,10 @@ export function usageReceiptEventsSql(
       ? ['model_connection_id = ?']
       : []),
   ];
-  return `SELECT * FROM (${USAGE_RECEIPT_EVENT_SELECT}${USAGE_RECEIPT_CONNECTION_COLUMNS}
+  const agentColumn = filter.includeAgentAttribution
+    ? USAGE_RECEIPT_AGENT_COLUMN
+    : '';
+  return `SELECT * FROM (${USAGE_RECEIPT_EVENT_SELECT}${USAGE_RECEIPT_CONNECTION_COLUMNS}${agentColumn}
            FROM orchestration_events e
            INNER JOIN orchestration_conversation_history h ON h.thread_id = e.thread_id
            LEFT JOIN orchestration_conversation_sessions cs ON cs.session_id = e.thread_id
@@ -1066,6 +1106,7 @@ export interface UsageReceiptFilter {
   provider?: string;
   connectionId?: string;
   modelConnectionId?: string;
+  includeAgentAttribution?: boolean;
 }
 
 /** One `token-usage.updated` row with the receipt facts joined onto it. */
@@ -1073,6 +1114,9 @@ export interface UsageReceiptEventRow {
   event: PersistedRuntimeEvent;
   conversationId: string;
   taskId?: string;
+  agentId?: string;
+  agentName?: string;
+  agentNameSourceSequence?: number;
   /** The Project the Session's start recorded (#5068). */
   projectSlug?: string;
   model?: string;
@@ -8711,6 +8755,99 @@ export class EventStore {
     return rows.map((row) => row.thread_id);
   }
 
+  /** One candidate per owning conversation. The activity reader checks authority. */
+  // fallow-ignore-next-line unused-class-member
+  listWorktreeStartRecords(projectId?: string) {
+    const limit = 1024;
+    const projectScope =
+      projectId !== undefined
+        ? `AND ${WORKTREE_START_SCOPE} IN (?, 'legacy')`
+        : '';
+    const rows = this.db
+      .prepare(
+        `WITH starts AS (
+          SELECT e.thread_id,
+            COALESCE(MIN(CASE WHEN e.method = 'session.started' THEN e.sequence END), MIN(e.sequence)) AS sequence,
+            MIN(e.created_at) AS first_activity
+          FROM orchestration_events e INDEXED BY idx_events_worktree_start_scope_v1
+          WHERE ${WORKTREE_START_PREDICATE} ${projectScope}
+            AND NOT EXISTS (
+              SELECT 1 FROM orchestration_conversation_sessions lineage
+              WHERE lineage.session_id = e.thread_id AND lineage.ordinal > 0
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM worktree_output_settlements settlement
+              WHERE settlement.session_id = e.thread_id AND settlement.state = 'settled'
+            )
+          GROUP BY e.thread_id
+        ), recent AS (
+          SELECT starts.*,
+            COALESCE(history.updated_at, session.updated_at, starts.first_activity) AS activity
+          FROM starts
+          LEFT JOIN orchestration_conversation_history history USING (thread_id)
+          LEFT JOIN provider_session_state session USING (thread_id)
+          ORDER BY activity DESC, thread_id DESC
+          LIMIT ?
+        )
+        SELECT recent.thread_id,
+          json_extract(e.payload, '$.metadata.worktree.path') AS worktree,
+          json_extract(e.payload, '$.metadata.workspaceIsolation.path') AS isolation
+        FROM recent
+        JOIN orchestration_events e USING (thread_id, sequence)
+        ORDER BY recent.activity DESC, recent.thread_id DESC`,
+      )
+      .all(
+        ...(projectId === undefined ? [] : [`id:${projectId}`]),
+        limit + 1,
+      ) as Array<{
+      thread_id: string;
+      worktree: unknown;
+      isolation: unknown;
+    }>;
+    return {
+      records: rows
+        .slice(0, limit)
+        .map(({ thread_id, worktree, isolation }) => ({
+          threadId: thread_id,
+          paths: [worktree, isolation].filter(
+            (path) => typeof path === 'string',
+          ),
+        })),
+      truncated: rows.length > limit,
+    };
+  }
+
+  /** Recorded directories protect the checkout containing each Session's cwd. */
+  // fallow-ignore-next-line unused-class-member
+  listWorktreeCheckoutDirectories(): string[] | undefined {
+    const limit = 4096;
+    const folders = this.readStatement(
+      `SELECT DISTINCT session.cwd AS path
+       FROM provider_session_state session INDEXED BY idx_provider_session_cwd_v1
+       LEFT JOIN orchestration_conversation_sessions lineage ON lineage.session_id = session.thread_id
+       WHERE session.cwd IS NOT NULL AND NOT EXISTS (
+         SELECT 1 FROM worktree_output_settlements settlement
+         WHERE settlement.session_id = COALESCE(lineage.conversation_id, session.thread_id)
+           AND settlement.worktree_path = session.cwd
+           AND settlement.state = 'settled'
+           AND settlement.outcome IN ('discarded', 'cleaned-up-without-decision')
+       )
+       LIMIT ?`,
+    ).all(limit + 1);
+    if (folders.length > limit) return undefined;
+    // Kept or released output can keep its registration after the Session row goes away.
+    const retained = this.readStatement(
+      `SELECT DISTINCT worktree_path AS path FROM worktree_output_settlements
+       WHERE state = 'settled' AND outcome IN ('kept', 'released') LIMIT ?`,
+    ).all(limit + 1);
+    const results = new Set(
+      [...folders, ...retained].flatMap(({ path }) =>
+        typeof path === 'string' && path.length > 0 ? [path] : [],
+      ),
+    );
+    return results.size > limit ? undefined : [...results];
+  }
+
   /** Scoped metadata candidates only. The grant reader checks each current lineage before admitting it. */
   *iterateOwnedActiveWorkCandidates(
     ownerId: string,
@@ -9139,10 +9276,30 @@ export class EventStore {
       typeof row.credential_profile_json === 'string'
         ? JSON.parse(row.credential_profile_json)
         : undefined;
+    const assignment: {
+      id: string | null;
+      name: string | null;
+      sequence: number;
+    } | null = row.agent_attribution ? JSON.parse(row.agent_attribution) : null;
+    let agentId = assignment?.id;
+    if (agentId) {
+      try {
+        agentId = publicAgentIdFromRuntimeKey(agentId);
+      } catch {
+        // Legacy IDs outside the public grammar still identify their usage.
+      }
+    }
     return {
       event: this.mapEventRow(row),
       conversationId: row.conversation_id,
       ...(typeof row.task_id === 'string' ? { taskId: row.task_id } : {}),
+      ...(agentId ? { agentId } : {}),
+      ...(agentId && assignment?.name
+        ? {
+            agentName: assignment.name,
+            agentNameSourceSequence: assignment.sequence,
+          }
+        : {}),
       ...(typeof row.project_slug === 'string' && row.project_slug
         ? { projectSlug: row.project_slug }
         : {}),

@@ -15,6 +15,7 @@ import {
 import type React from 'react';
 import { createRef, useState } from 'react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
 import { ChatInputArea } from '../components/chat/ChatInputArea';
 import {
   mentionToken,
@@ -192,7 +193,109 @@ function accountSendMode(
   };
 }
 
+const current = { id: 'fast', name: 'Fast', engineName: 'Station' };
+const alternative = { id: 'large', name: 'Large', engineName: 'Station' };
+const other = {
+  id: 'external',
+  name: 'External',
+  engineName: 'Codex',
+  executionAgentId: 'codex',
+};
+
+function PreviewComposer({
+  onModelSelect,
+  switchReason,
+}: {
+  onModelSelect: (model: string) => void;
+  switchReason?: string;
+}) {
+  const [query, setQuery] = useState<string | null>(null);
+  const [selected, setSelected] = useState(current.id);
+  return (
+    <ChatWorkspacePreviewContext.Provider
+      value={{
+        enabled: true,
+        foldLeft: false,
+        foldRight: false,
+        foldSidebar: false,
+        spanDock: false,
+        workspaceWidth: 1000,
+      }}
+    >
+      <ChatInputArea
+        {...chatInputAreaProps()}
+        availableModels={[
+          current,
+          alternative,
+          switchReason
+            ? { ...other, available: false, unavailableReason: switchReason }
+            : other,
+        ]}
+        currentModel={selected}
+        executionEngineLabel="Station"
+        modelQuery={query}
+        onModelOpen={() => setQuery('')}
+        onModelClose={() => setQuery(null)}
+        onModelSelect={(model) => {
+          onModelSelect(model.id);
+          setSelected(model.id);
+        }}
+      />
+    </ChatWorkspacePreviewContext.Provider>
+  );
+}
+
 describe('ChatInputArea', () => {
+  test('the preview model chip opens a searchable picker with current-engine choices and a switch action', async () => {
+    const onModelSelect = vi.fn();
+    render(<PreviewComposer onModelSelect={onModelSelect} />);
+    fireEvent.click(
+      screen.getByRole('button', { name: /^(Model|Engine & model):.*Fast/ }),
+    );
+    const options = within(
+      await screen.findByRole('dialog', { name: 'Engine & model' }),
+    );
+    const switching = await options.findByRole('region', {
+      name: 'Switches agent',
+    });
+    expect(
+      within(switching).getByRole('button', { name: 'External' }),
+    ).toHaveProperty('disabled', false);
+    fireEvent.change(options.getByRole('searchbox'), {
+      target: { value: 'Large' },
+    });
+    expect(options.queryByRole('button', { name: 'Fast' })).toBeNull();
+    fireEvent.click(options.getByRole('button', { name: 'Large' }));
+    expect(onModelSelect).toHaveBeenCalledWith('large');
+    expect(
+      options
+        .getByRole('button', { name: 'Large' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  test('the model picker explains why it cannot switch engines during a turn', async () => {
+    const onModelSelect = vi.fn();
+    const reason = 'Wait for the current turn to finish.';
+    render(
+      <PreviewComposer onModelSelect={onModelSelect} switchReason={reason} />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /^(Model|Engine & model):.*Fast/ }),
+    );
+    const switching = within(
+      await screen.findByRole('region', { name: 'Switches agent' }),
+    );
+    expect(switching.getByText(reason)).toBeTruthy();
+    const model = switching.getByRole('button', {
+      name: 'External',
+      description: reason,
+    });
+    expect(model).toHaveProperty('disabled', true);
+    fireEvent.click(model);
+    expect(onModelSelect).not.toHaveBeenCalled();
+  });
+
   test('follows the account default until choosing a mode for this Session', async () => {
     const props = chatInputAreaProps({
       turnInFlight: true,

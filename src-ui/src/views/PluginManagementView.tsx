@@ -325,8 +325,11 @@ export function PluginManagementView() {
         onCloseFolderPicker={() => setShowFolderPicker(false)}
         onClosePreview={closePreview}
         onToggleSkip={togglePreviewSkip}
-        onConfirmInstall={(dataPolicy) =>
-          install(Array.from(previewSkips), dataPolicy)
+        onConfirmInstall={(dataPolicy, agentEngines, placement) =>
+          install(Array.from(previewSkips), dataPolicy, {
+            agentEngines,
+            placement,
+          })
         }
         onCancelRemove={cancelRemove}
         onConfirmRemove={remove}

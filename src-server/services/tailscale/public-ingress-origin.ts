@@ -33,57 +33,14 @@
  * the request arrived.
  */
 
-import { execFile } from 'node:child_process';
-import { isRecord } from '../../utils/is-record.js';
+import {
+  createTailscaleCli,
+  parseMagicDnsHost,
+  parseServeOwnedOrigins,
+  parseServePublicOrigins,
+  type TailscaleCli,
+} from '@kontourai/station-shared/tailscale';
 
-export interface TailscaleCliResult {
-  readonly stdout: string;
-  /** `null` when the CLI could not be executed at all. */
-  readonly exitCode: number | null;
-  /** True only when the executable does not exist; installed failures are unverifiable. */
-  readonly unavailable?: boolean;
-}
-
-type TailscaleCli = (args: readonly string[]) => Promise<TailscaleCliResult>;
-
-/**
- * Tailscale's signed macOS app-bundle command. This is a reviewed, constant
- * path — never a value derived from a request, configuration, or PATH entry.
- */
-export const TAILSCALE_MACOS_APP_CLI =
-  '/Applications/Tailscale.app/Contents/MacOS/Tailscale';
-
-/**
- * Ordered executable names this process is permitted to invoke. A GUI-launched
- * packaged app does not inherit an interactive shell PATH, so macOS tries the
- * official app bundle before the ordinary PATH installation.
- */
-function tailscaleCliExecutableCandidates(
-  platform: NodeJS.Platform = process.platform,
-): readonly string[] {
-  return platform === 'darwin'
-    ? [TAILSCALE_MACOS_APP_CLI, 'tailscale']
-    : ['tailscale'];
-}
-
-type TailscaleCliExecutor = (
-  executable: string,
-  args: readonly string[],
-) => Promise<TailscaleCliResult>;
-
-/** Loopback hosts a serve mapping may name for a port on this machine. */
-const LOOPBACK_PROXY_HOSTS = new Set([
-  '127.0.0.1',
-  'localhost',
-  '[::1]',
-  '::1',
-]);
-
-/**
- * A MagicDNS name, lowercased and trailing-dot-stripped. Deliberately strict:
- * this becomes the authority a paired device is told to trust, so anything
- * that is not a plain `*.ts.net` hostname is refused rather than coerced.
- */
 /** `tailscale status --json` parses and does not report this node offline. */
 function reportsOnline(statusJson: string): boolean {
   try {
@@ -98,194 +55,6 @@ function reportsOnline(statusJson: string): boolean {
   } catch {
     return false;
   }
-}
-
-export function parseMagicDnsHost(statusJson: string): string | undefined {
-  let status: unknown;
-  try {
-    status = JSON.parse(statusJson);
-  } catch {
-    return undefined;
-  }
-  if (!status || typeof status !== 'object' || Array.isArray(status)) {
-    return undefined;
-  }
-  const self = (status as { Self?: unknown }).Self;
-  if (!self || typeof self !== 'object' || Array.isArray(self))
-    return undefined;
-  const record = self as { DNSName?: unknown; Online?: unknown };
-  if (record.Online === false) return undefined;
-  if (typeof record.DNSName !== 'string') return undefined;
-  const host = record.DNSName.replace(/\.$/, '').toLowerCase();
-  if (
-    !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(
-      host,
-    ) ||
-    !host.endsWith('.ts.net')
-  ) {
-    return undefined;
-  }
-  return host;
-}
-
-/** The local port a serve handler proxies to, when it proxies to this machine. */
-function loopbackProxyPort(handler: unknown): number | undefined {
-  if (!handler || typeof handler !== 'object' || Array.isArray(handler)) {
-    return undefined;
-  }
-  const proxy = (handler as { Proxy?: unknown }).Proxy;
-  if (typeof proxy !== 'string') return undefined;
-  let target: URL;
-  try {
-    target = new URL(proxy);
-  } catch {
-    return undefined;
-  }
-  if (target.protocol !== 'http:') return undefined;
-  if (!LOOPBACK_PROXY_HOSTS.has(target.hostname)) return undefined;
-  if (target.pathname !== '/' && target.pathname !== '') return undefined;
-  if (target.search || target.hash) return undefined;
-  const port = Number(target.port);
-  return Number.isInteger(port) && port > 0 && port < 65_536 ? port : undefined;
-}
-
-interface ServeOriginCandidate {
-  readonly origin: string;
-  /**
-   * True only when the daemon would serve nothing but this Station at the
-   * origin: every handler proxies to one of `localPorts`, Funnel is off for
-   * the authority, no raw TCP forward replaces the web listener, and no
-   * foreground `serve` session overrides it.
-   */
-  readonly ownedByStation: boolean;
-}
-
-/** Every `host:port` a foreground session configures or exposes through Funnel. */
-function foregroundOrFunnelAuthorities(
-  config: Record<string, unknown>,
-): Set<string> {
-  const authorities = new Set<string>();
-  const funnel = config.AllowFunnel;
-  if (isRecord(funnel)) {
-    for (const [authority, allowed] of Object.entries(funnel)) {
-      if (allowed === true) authorities.add(authority.toLowerCase());
-    }
-  }
-  const foreground = config.Foreground;
-  if (isRecord(foreground)) {
-    for (const session of Object.values(foreground)) {
-      if (!isRecord(session)) continue;
-      if (isRecord(session.Web)) {
-        for (const authority of Object.keys(session.Web)) {
-          authorities.add(authority.toLowerCase());
-        }
-      }
-      for (const authority of foregroundOrFunnelAuthorities(session)) {
-        authorities.add(authority);
-      }
-    }
-  }
-  return authorities;
-}
-
-/** Root-handler candidates on this node's MagicDNS authority, in canonical order. */
-function serveOriginCandidates(
-  serveJson: string,
-  magicDnsHost: string,
-  localPorts: readonly number[],
-): readonly ServeOriginCandidate[] | undefined {
-  let serve: unknown;
-  try {
-    serve = JSON.parse(serveJson);
-  } catch {
-    return undefined;
-  }
-  if (!isRecord(serve)) return undefined;
-  const web = serve.Web;
-  if (!isRecord(web)) return undefined;
-  const wanted = new Set(localPorts);
-  const unowned = foregroundOrFunnelAuthorities(serve);
-  const tcp = isRecord(serve.TCP) ? serve.TCP : {};
-  const candidates: ServeOriginCandidate[] = [];
-  for (const [authority, listener] of Object.entries(web)) {
-    // Keys are `host:port`; IPv6 literals never appear here because a serve
-    // listener is published on the node's own MagicDNS authority.
-    const separator = authority.lastIndexOf(':');
-    if (separator <= 0) continue;
-    const host = authority.slice(0, separator).toLowerCase();
-    const servePort = Number(authority.slice(separator + 1));
-    if (host !== magicDnsHost) continue;
-    if (!Number.isInteger(servePort) || servePort <= 0 || servePort > 65_535) {
-      continue;
-    }
-    if (!isRecord(listener)) continue;
-    const handlers = listener.Handlers;
-    if (!isRecord(handlers)) continue;
-    const port = loopbackProxyPort(handlers['/']);
-    if (port === undefined || !wanted.has(port)) continue;
-    const tcpListener = tcp[String(servePort)];
-    const ownedByStation =
-      !unowned.has(`${host}:${servePort}`) &&
-      !(isRecord(tcpListener) && 'TCPForward' in tcpListener) &&
-      Object.values(handlers).every((handler) => {
-        const target = loopbackProxyPort(handler);
-        return target !== undefined && wanted.has(target);
-      });
-    candidates.push({
-      origin:
-        servePort === 443 ? `https://${host}` : `https://${host}:${servePort}`,
-      ownedByStation,
-    });
-  }
-  if (candidates.length === 0) return undefined;
-  // Deterministic when several listeners reach the same Station: prefer the
-  // default HTTPS port, then the lowest, so the endpoint a device is handed
-  // does not depend on object key order.
-  candidates.sort(({ origin: left }, { origin: right }) => {
-    const leftPort = Number(new URL(left).port || '443');
-    const rightPort = Number(new URL(right).port || '443');
-    if (leftPort === rightPort) return left.localeCompare(right);
-    if (leftPort === 443) return -1;
-    if (rightPort === 443) return 1;
-    return leftPort - rightPort;
-  });
-  return candidates;
-}
-
-/**
- * The daemon-validated public HTTPS origins that serve one of `localPorts`,
- * ordered deterministically, or `undefined`.
- *
- * Only root (`/`) handlers count: a mapping that serves this Station under a
- * subpath does not make its origin a valid pairing endpoint, because the
- * device would resolve the pairing paths against the origin and miss the
- * prefix. Only mappings on the node's own MagicDNS authority count, so a
- * mapping published for some other host cannot supply the endpoint.
- */
-export function parseServePublicOrigins(
-  serveJson: string,
-  magicDnsHost: string,
-  localPorts: readonly number[],
-): readonly string[] | undefined {
-  return serveOriginCandidates(serveJson, magicDnsHost, localPorts)?.map(
-    (candidate) => candidate.origin,
-  );
-}
-
-/**
- * The subset of {@link parseServePublicOrigins} this Station may treat as its
- * own browser origin: a page or caller presenting it can only have come from
- * this Station, because the daemon serves nothing else there and does not
- * expose it through Funnel. Returns `[]` when none qualifies.
- */
-export function parseServeOwnedOrigins(
-  serveJson: string,
-  magicDnsHost: string,
-  localPorts: readonly number[],
-): readonly string[] {
-  return (serveOriginCandidates(serveJson, magicDnsHost, localPorts) ?? [])
-    .filter((candidate) => candidate.ownedByStation)
-    .map((candidate) => candidate.origin);
 }
 
 interface PublicIngressOriginResolver {
@@ -330,6 +99,12 @@ interface PublicIngressOriginResolver {
     readonly outcome: IngressOutcome;
     readonly origins: readonly string[];
   }>;
+  /**
+   * Forgets the cached suggestion lookup, so the next read asks the daemon
+   * again. Called after Station itself changed Tailscale Serve, which must
+   * show at once rather than after the 30-second cache expires.
+   */
+  invalidate(): void;
 }
 
 type IngressOutcome = 'answered' | 'unavailable' | 'indeterminate';
@@ -410,15 +185,25 @@ export function createPublicIngressOriginResolver(input: {
     }
   };
 
+  // Bumped by `invalidate`: a lookup that started before it describes the
+  // configuration Station just changed, so its answer is returned to its own
+  // callers but never cached.
+  let generation = 0;
   const read = async (): Promise<IngressLookup> => {
     if (within(cachedAt, ttlMs)) return cached;
     // Collapse concurrent misses so a burst of requests spawns one lookup.
-    inFlight ??= lookup().finally(() => {
-      inFlight = undefined;
-    });
+    const started = generation;
+    if (!inFlight) {
+      const created = lookup().finally(() => {
+        if (inFlight === created) inFlight = undefined;
+      });
+      inFlight = created;
+    }
     const resolved = await inFlight;
-    cached = resolved;
-    cachedAt = now();
+    if (started === generation) {
+      cached = resolved;
+      cachedAt = now();
+    }
     return resolved;
   };
 
@@ -431,7 +216,11 @@ export function createPublicIngressOriginResolver(input: {
   let admissionInFlight: Promise<IngressLookup> | undefined;
   const ownedForAdmission = async (): Promise<IngressLookup> => {
     if (within(admittedAt, admissionTtlMs)) return admitted;
-    admissionInFlight ??= (async () => {
+    if (admissionInFlight) return admissionInFlight;
+    // A lookup that `invalidate` overtook describes the configuration Station
+    // just changed: it answers its own callers but writes neither cache.
+    const started = generation;
+    const created = (async () => {
       // Trust is bounded from when the evidence was asked for, not when it
       // arrived: a slow daemon reply describes the configuration as it was
       // at the start, so it can only shorten the window, never extend it.
@@ -446,28 +235,38 @@ export function createPublicIngressOriginResolver(input: {
       });
       let owned: IngressLookup = {};
       try {
-        const fresh = await Promise.race([lookup(), deadline]);
-        // A fresh read also refreshes endpoint suggestions.
-        cached = fresh;
-        cachedAt = now();
-        owned = fresh;
+        owned = await Promise.race([lookup(), deadline]);
       } finally {
         clearTimeout(timer);
       }
-      admittedAt = startedAt;
       // Evidence already older than the bound admits nothing (fail closed);
       // the next admission reads the daemon again.
-      admitted = within(startedAt, admissionTtlMs)
+      const answer: IngressLookup = within(startedAt, admissionTtlMs)
         ? owned
         : { outcome: 'indeterminate' };
-      return admitted;
+      if (started === generation) {
+        // A fresh read also refreshes endpoint suggestions.
+        cached = owned;
+        cachedAt = now();
+        admitted = answer;
+        admittedAt = startedAt;
+      }
+      return answer;
     })().finally(() => {
-      admissionInFlight = undefined;
+      if (admissionInFlight === created) admissionInFlight = undefined;
     });
-    return admissionInFlight;
+    admissionInFlight = created;
+    return created;
   };
 
   return {
+    invalidate() {
+      generation += 1;
+      inFlight = undefined;
+      admissionInFlight = undefined;
+      cachedAt = Number.NEGATIVE_INFINITY;
+      admittedAt = Number.NEGATIVE_INFINITY;
+    },
     async ownedOrigins(localPorts) {
       const snapshot = await ownedForAdmission();
       return localPorts && snapshot.host && snapshot.serveJson
@@ -513,74 +312,6 @@ export function createPublicIngressOriginResolver(input: {
       }
       return ((await ownedForAdmission()).ownedOrigins ?? []).includes(origin);
     },
-  };
-}
-
-/** Bounded, non-throwing invocation of one reviewed Tailscale executable. */
-const executeTailscaleCli: TailscaleCliExecutor = (executable, args) =>
-  new Promise((resolvePromise) => {
-    execFile(
-      executable,
-      [...args],
-      {
-        timeout: 2_500,
-        maxBuffer: 4 * 1024 * 1024,
-        windowsHide: true,
-        encoding: 'utf8',
-      },
-      (error, stdout) => {
-        // An absent CLI, a timeout, and a non-zero exit all mean the same
-        // thing to the caller: no origin. `code` is absent for a spawn
-        // failure, which `null` distinguishes from a real non-zero exit.
-        const code =
-          error && typeof (error as { code?: unknown }).code === 'number'
-            ? ((error as { code: number }).code satisfies number)
-            : error
-              ? null
-              : 0;
-        resolvePromise({
-          stdout: stdout ?? '',
-          exitCode: code,
-          ...(error && ['ENOENT', 'ENOTDIR'].includes(String(error.code))
-            ? { unavailable: true }
-            : {}),
-        });
-      },
-    );
-  });
-
-/**
- * Bounded, non-throwing CLI discovery. Every executable is an exact reviewed
- * candidate, and only a successful invocation is accepted. This preserves the
- * ordinary PATH install as a fallback when a packaged macOS app cannot invoke
- * its official app-bundle command.
- */
-export function createTailscaleCli(
-  input: {
-    readonly platform?: NodeJS.Platform;
-    readonly execute?: TailscaleCliExecutor;
-  } = {},
-): TailscaleCli {
-  const candidates = tailscaleCliExecutableCandidates(input.platform);
-  const execute = input.execute ?? executeTailscaleCli;
-  return async (args) => {
-    let allAbsent = true;
-    for (const executable of candidates) {
-      try {
-        const result = await execute(executable, args);
-        if (result.exitCode === 0) return result;
-        if (result.unavailable !== true) allAbsent = false;
-      } catch {
-        allAbsent = false;
-        // A malformed executor or failed spawn is indistinguishable from an
-        // unavailable candidate at this narrow, fail-closed boundary.
-      }
-    }
-    return {
-      stdout: '',
-      exitCode: null,
-      ...(allAbsent ? { unavailable: true } : {}),
-    };
   };
 }
 

@@ -33,7 +33,10 @@ import {
   profileJourney,
 } from './helpers/journey-profile';
 import { mockLongTranscriptConversation } from './helpers/long-transcript-conversation';
-import { MODEL_PICKER_NAME } from './helpers/model-picker';
+import {
+  composerModelTrigger,
+  MODEL_PICKER_NAME,
+} from './helpers/model-picker';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
@@ -45,6 +48,7 @@ import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { STATION_CHIP_NAME } from './helpers/station-chrome';
 import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
+import { storeConversation } from './helpers/stored-conversation-fixture';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { setVisualViewport } from './helpers/visual-viewport';
 
@@ -259,16 +263,15 @@ async function openComposer(
   const textarea = page.locator('textarea[placeholder*="Type a message"]');
   await expect(textarea).toBeVisible({ timeout: 15_000 });
   if (agentSlug === 'claude') {
+    const composer = page.locator('.chat-input').filter({ has: textarea });
+    await expect(await composerModelTrigger(composer)).toContainText(
+      'Selected Test Model',
+    );
     await expect(
-      await runSetupControl(page, (panel) =>
+      await runSetupControl(composer, (panel) =>
         panel.getByRole('button', { name: /^Approval mode:/ }),
       ),
     ).toBeVisible();
-    await expect(
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-btn'),
-      ),
-    ).toContainText('Selected Test Model');
   }
   // The dock settles its height before geometry is compared; compare boxes
   // from one frame, not from a transition.
@@ -3475,12 +3478,15 @@ test('desktop chat settings opens the collapsed conversation dock', async ({
   ).toBeVisible();
 });
 
-test('Chat workspace opens the collapsed desktop dock and exposes Chats, settings and side resize', async ({
+test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details and side resize', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockChatShell(page);
   await enableChatWorkspacePreview(page);
+  await storeConversation(page, false, {
+    displayTitle: 'Stored pricing review',
+  });
   await openComposer(page, true);
   const dock = page.locator('#chat-dock');
   const more = dock.getByRole('button', { name: 'More', exact: true });
@@ -3489,9 +3495,14 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, setting
   await expect(dock).toHaveClass(/is-collapsed/);
   await more.press('Enter');
   await expect(dock).not.toHaveClass(/is-collapsed/);
-  await page.getByRole('menuitem', { name: 'Chat settings' }).click();
   await expect(
-    page.getByRole('dialog', { name: 'Chat settings' }),
+    page.getByRole('menuitem', { name: 'Chat settings' }),
+  ).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
+  await expect(
+    page
+      .getByRole('dialog', { name: 'This chat', exact: true })
+      .getByRole('button', { name: 'More in Settings' }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -3502,17 +3513,130 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, setting
     dock.getByRole('separator', { name: 'Resize chat dock' }),
   ).toBeVisible();
   const chats = dock.getByRole('button', { name: 'Chats', exact: true });
-  const switcher = page.getByRole('region', { name: 'Switch chat' });
+  const palette = page.getByRole('dialog', { name: 'Open chat' });
   await chats.click();
   await expect(
-    switcher.getByRole('button', { name: /^All chats…/ }),
+    palette.getByRole('combobox', { name: 'Search chats' }),
+  ).toBeFocused();
+  await expect(
+    palette.getByRole('option', { name: 'Search messages' }),
   ).toBeVisible();
-  await chats.click();
-  await expect(switcher).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await expect(chats).toBeFocused();
+  const title = dock.getByRole('button', { name: /^Switch chat:/ });
+  const sidebarSearch = page.locator('.sidebar').getByRole('button', {
+    name: 'Search chats',
+    exact: true,
+  });
+  for (const origin of [title, sidebarSearch]) {
+    await origin.click();
+    await expect(
+      palette.getByRole('combobox', { name: 'Search chats' }),
+    ).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(palette).toBeHidden();
+    await expect(origin).toBeFocused();
+  }
   await more.click();
   await page.getByRole('menuitem', { name: 'Chats', exact: true }).click();
-  await expect(switcher).toBeVisible();
+  await expect(palette).toBeVisible();
+  await palette
+    .getByRole('combobox', { name: 'Search chats' })
+    .fill('Stored pricing review');
+  await expect(
+    palette.getByRole('option', { name: /Stored pricing review/ }),
+  ).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(palette).toBeHidden();
+  await expect(
+    dock.getByText('The stored answer is back on screen.'),
+  ).toBeVisible();
+  await expect(
+    dock.locator('textarea[placeholder*="Type a message"]'),
+  ).toBeFocused();
 });
+
+for (const preview of [false, true]) {
+  test(`the Open chat shortcut selects the ${preview ? 'workspace palette' : 'session picker'}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockChatShell(page);
+    await storeConversation(
+      page,
+      false,
+      preview
+        ? {
+            displayTitle: 'Stored pricing review',
+            newerChat: {
+              id: 'thread-stored-pricing-notes',
+              title: 'Stored pricing notes',
+            },
+          }
+        : undefined,
+    );
+    if (preview) await enableChatWorkspacePreview(page);
+    await openComposer(page, true);
+    const dock = page.locator('#chat-dock');
+    const composer = dock.locator('textarea[placeholder*="Type a message"]');
+    await (preview
+      ? composer
+      : dock.getByRole('button', { name: 'Chat settings', exact: true })
+    ).focus();
+    await page.keyboard.press('ControlOrMeta+o');
+    const popup = page.getByRole('dialog', { name: 'Open chat' });
+    if (!preview) {
+      await expect(popup.getByPlaceholder('Search chats…')).toBeFocused();
+      await expect(
+        popup.getByRole('button', { name: /Stored pricing review/ }),
+      ).toBeVisible();
+      return;
+    }
+    const search = popup.getByRole('combobox', { name: 'Search chats' });
+    await expect(search).toBeFocused();
+    await search.fill('Stored pricing');
+    const project = popup.getByRole('group', { name: 'Default' });
+    const newest = project.getByRole('option', {
+      name: /Stored pricing notes/,
+    });
+    const selected = project.getByRole('option', {
+      name: /Stored pricing review/,
+    });
+    await expect(newest.locator('mark')).toHaveText('Stored pricing');
+    await expect(selected.locator('mark')).toHaveText('Stored pricing');
+    await expect(newest).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowDown');
+    await expect(selected).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Enter');
+    await expect(popup).toBeHidden();
+    await expect(
+      dock.getByText('The stored answer is back on screen.'),
+    ).toBeVisible();
+    await expect(composer).toBeFocused();
+
+    await page.keyboard.press('ControlOrMeta+o');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(popup).toBeHidden();
+    await expect(composer).toBeFocused();
+
+    await dock.getByRole('button', { name: 'Hide chat', exact: true }).click();
+    await expect(dock).toHaveClass(/is-collapsed/);
+    await page.keyboard.press('ControlOrMeta+o');
+    await search.fill('Stored pricing review');
+    await expect(
+      popup.getByRole('option', { name: /Stored pricing review/ }),
+    ).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(popup).toBeHidden();
+    await expect(dock).not.toHaveClass(/is-collapsed/);
+    await expect(
+      dock.getByText('The stored answer is back on screen.'),
+    ).toBeVisible();
+    await expect(composer).toBeFocused();
+  });
+}
 
 test('Chat workspace phone More opens Details from its sheet', async ({
   page,
@@ -6525,11 +6649,7 @@ for (const width of [320, 390, 1280]) {
       await page.locator('.chat-input').screenshot({
         path: testInfo.outputPath(`composer-${width}-${theme}.png`),
       });
-      await (
-        await runSetupControl(activeComposer, (panel) =>
-          panel.locator('.chat-input__model-btn'),
-        )
-      ).click();
+      await (await composerModelTrigger(activeComposer)).click();
       const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
       await expect(picker).toBeVisible();
       await picker.getByRole('button', { name: 'Close model picker' }).click();

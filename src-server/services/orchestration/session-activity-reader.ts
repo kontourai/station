@@ -1,6 +1,7 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { sessionLadderWord } from '@kontourai/station-contracts/session-attention';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
+import { PARALLEL_WRITER_DECISION_METADATA_KEY } from '@kontourai/station-contracts/workspace-isolation';
 import { publicAgentIdFromRuntimeKey } from '../agents/runtime-agent-identity.js';
 import type { EventStore } from './event-store.js';
 import type { OrchestrationService } from './orchestration-service.js';
@@ -32,13 +33,22 @@ export const isRemoteActivitySession = (session: {
  * path and branch it stamped (`worktree`, or an isolation of mode `worktree`).
  * Absent for a Session whose folder nothing recorded as a worktree.
  */
-export function recordedActivityWorktree(
-  metadata: Record<string, unknown> | undefined,
-): { path: string; branch: string; baseCommit?: string } | undefined {
+function recordedWorktree(metadata: Record<string, unknown> | undefined):
+  | {
+      path: string;
+      branch: string;
+      baseCommit?: string;
+      repoPath?: string;
+      owner?: unknown;
+    }
+  | undefined {
   for (const key of ['worktree', 'workspaceIsolation']) {
     const value = metadata?.[key];
     if (!value || typeof value !== 'object') continue;
-    const { mode, path, branch, baseCommit } = value as Record<string, unknown>;
+    const { mode, path, branch, baseCommit, repoPath, owner } = value as Record<
+      string,
+      unknown
+    >;
     if (
       mode === 'worktree' &&
       typeof path === 'string' &&
@@ -48,9 +58,20 @@ export function recordedActivityWorktree(
         path,
         branch,
         ...(typeof baseCommit === 'string' ? { baseCommit } : {}),
+        ...(typeof repoPath === 'string' ? { repoPath } : {}),
+        ...(owner !== undefined ? { owner } : {}),
       };
   }
   return undefined;
+}
+
+export function recordedActivityWorktree(
+  metadata: Record<string, unknown> | undefined,
+): { path: string; branch: string; baseCommit?: string } | undefined {
+  const record = recordedWorktree(metadata);
+  if (!record) return undefined;
+  const { path, branch, baseCommit } = record;
+  return { path, branch, ...(baseCommit !== undefined ? { baseCommit } : {}) };
 }
 
 interface ActivityCursor {
@@ -223,16 +244,17 @@ export function createSessionActivityReader(deps: SessionActivityReaderDeps) {
     return byRow;
   };
 
+  const titleOf = (session: OrchestrationSessionSummary) =>
+    deps.eventStore.conversationTitle([
+      session.conversationId ?? session.threadId,
+      session.threadId,
+    ]) ?? session.displayTitle;
+
   const listRow = (
     viewer: ActivityListViewer,
     { session, at }: ReturnType<typeof activityRows>[number],
     claims: readonly WorkClaimRecord[] | undefined,
   ) => {
-    const title =
-      deps.eventStore.conversationTitle([
-        session.conversationId ?? session.threadId,
-        session.threadId,
-      ]) ?? session.displayTitle;
     const worktree = recordedActivityWorktree(
       deps.orchestrationService.firstStartedMetadataOfThread(session.threadId),
     );
@@ -242,7 +264,7 @@ export function createSessionActivityReader(deps: SessionActivityReaderDeps) {
       ...(session.conversationId
         ? { conversationId: session.conversationId }
         : {}),
-      ...sessionActivityIdentity(session, title),
+      ...sessionActivityIdentity(session, titleOf(session)),
       turnRunning: session.hasActiveTurn === true,
       lastActivityAt: at,
       ...(session.cwd ? { workingDirectory: session.cwd } : {}),
@@ -255,6 +277,54 @@ export function createSessionActivityReader(deps: SessionActivityReaderDeps) {
   };
 
   return {
+    async projectWorktrees(input: {
+      project: { id: string; slug: string };
+      authority: SessionReadAuthority;
+      threadIds: readonly string[];
+      canReadOwner(conversationId: string): boolean;
+    }) {
+      const sessions = await deps.orchestrationService.listSessionReadModel(
+        input.authority,
+        { purpose: 'project-activity', threadIds: input.threadIds },
+      );
+      return activityRows(sessions).flatMap(({ session, at }) => {
+        const conversationId = session.conversationId ?? session.threadId;
+        if (!input.canReadOwner(conversationId)) return [];
+        const metadata =
+          deps.orchestrationService.firstStartedMetadataOfThread(
+            conversationId,
+          );
+        const projectId = metadata?.localProjectId;
+        const matchesProject =
+          typeof projectId === 'string'
+            ? projectId === input.project.id
+            : session.projectSlug === input.project.slug;
+        if (!matchesProject) return [];
+        const parallelWriter =
+          metadata?.[PARALLEL_WRITER_DECISION_METADATA_KEY];
+        if (
+          parallelWriter &&
+          typeof parallelWriter === 'object' &&
+          'policy' in parallelWriter &&
+          parallelWriter.policy === 'isolate'
+        )
+          return [];
+        const worktree = recordedWorktree(metadata);
+        if (!worktree || worktree.owner !== undefined) return [];
+        return [
+          {
+            conversationId,
+            title: titleOf(session) ?? 'Untitled chat',
+            path: worktree.path,
+            branch: worktree.branch,
+            repoPath: worktree.repoPath,
+            lastActivityAt: at,
+            turnRunning: session.hasActiveTurn === true,
+          },
+        ];
+      });
+    },
+
     async page(input: {
       authority: SessionReadAuthority;
       viewer: ActivityListViewer;

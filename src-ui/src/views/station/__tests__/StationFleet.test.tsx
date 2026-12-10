@@ -1,0 +1,670 @@
+// @vitest-environment jsdom
+
+import { resolve } from 'node:path';
+import { _setApiBase } from '@kontourai/station-sdk';
+import { chromium } from '@playwright/test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  assertNoImportsSurvive,
+  chromiumIsInstalled,
+  chromiumRequired,
+  resolveCssImports,
+} from '../../../../../tests/helpers/css-cascade-fixture';
+import { APP_DESTINATION_REGISTRY } from '../../../app-shell/destination-registry';
+import { resolveViewFromPath } from '../../../app-shell/routing';
+import { StationNav } from '../StationNav';
+import { StationPage } from '../StationPage';
+
+const state = vi.hoisted(() => ({
+  enabled: false,
+  catalogPending: false,
+  operator: true,
+  phone: false,
+  health: 'connected',
+  offlinePeer: 'unreachable',
+  tunnelPhase: 'connected',
+  navigate: vi.fn(),
+  peerFetch: vi.fn(),
+  posture: vi.fn(),
+  status: vi.fn(),
+  mobile: vi.fn(),
+  openDevice: vi.fn(),
+  openBrowser: vi.fn(),
+  scope: {
+    apiBase: 'http://localhost:4567',
+    authorityKey: 'owner',
+    isCurrent: () => true,
+  },
+}));
+
+vi.mock('@kontourai/station-connect', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-connect')>()),
+  useConnections: () => ({ connections: [], activeConnection: undefined }),
+  useConnectionStatus: () => ({ status: state.health }),
+}));
+vi.mock('@kontourai/station-sdk', async (original) => {
+  const sdk = await original<typeof import('@kontourai/station-sdk')>();
+  const sessions = [{ hasActiveTurn: true, status: 'running' }];
+  return {
+    ...sdk,
+    useFeaturePreviewsQuery: () => ({
+      data: state.catalogPending
+        ? undefined
+        : [{ id: 'station-fleet-dashboard', enabled: state.enabled }],
+    }),
+    useSystemStatusForApiBaseQuery: state.status,
+    usePairedDevicesQuery: () => result([]),
+    useStationPeopleQuery: () => result([]),
+    useOrchestrationSessionsQuery: () =>
+      result([
+        ...sessions,
+        { hasActiveTurn: false, status: 'running' },
+        {
+          hasActiveTurn: true,
+          status: 'running',
+          delegation: { environmentKind: 'peer' },
+        },
+      ]),
+    useTasksQuery: () =>
+      result([{ status: 'in_progress' }, { status: 'review' }]),
+    useRunsQuery: () =>
+      result([
+        { source: 'schedule', status: 'running' },
+        { source: 'schedule', status: 'completed' },
+        { source: 'invoke', status: 'running' },
+      ]),
+    useWorkloadBudgetsQuery: () =>
+      result({ enforcement: { platform: 'darwin' } }),
+    useContributedModelManifestQuery: () =>
+      result({ participation: 'disabled' }),
+    useSshEnvironmentsQuery: () =>
+      result([
+        {
+          profile: {
+            id: 'ssh-profile',
+            name: 'SSH runner',
+            environmentId: 'tunnel',
+          },
+          state: { phase: state.tunnelPhase },
+        },
+      ]),
+    useRemoteSessionsQuery: () =>
+      result({
+        environments: [
+          {
+            environmentId: 'ssh-profile',
+            sessions: [...sessions, { hasActiveTurn: true, status: 'running' }],
+          },
+        ],
+      }),
+    authenticatedFetch: vi.fn(async () =>
+      Response.json({
+        success: true,
+        data: [
+          {
+            browserSessionId: 'live',
+            projectId: 'p1',
+            projectSlug: 'demo',
+            title: 'Project preview',
+            state: 'live',
+            surfaceId: 'live-surface',
+          },
+          {
+            browserSessionId: 'closed',
+            title: 'Previous preview',
+            state: 'ended',
+          },
+        ],
+      }),
+    ),
+  };
+});
+vi.mock('@kontourai/station-sdk/resource-posture', () => ({
+  useResourcePostureForApiBaseQuery: state.posture,
+}));
+vi.mock('@kontourai/station-sdk/mobile-devices-query', () => ({
+  useMobileDeviceInventoryQuery: state.mobile,
+}));
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: state.scope.apiBase }),
+  useHostRequestAuthorityScope: () => state.scope,
+}));
+vi.mock('../../../contexts/AuthorityPersistenceContext', () => ({
+  useAuthorityPersistence: () => ({
+    observation: {
+      environmentId: 'this',
+      grant: state.operator
+        ? { kind: 'operator' }
+        : { kind: 'device', grantedScopes: [] },
+    },
+  }),
+}));
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: state.navigate }),
+}));
+vi.mock('../../../contexts/useOpenInRegion', () => ({
+  useOpenBrowserSessionInRegion: () => state.openBrowser,
+}));
+vi.mock('../../../contexts/useOpenDeviceInRegion', () => ({
+  useOpenDeviceInRegion: () => state.openDevice,
+}));
+vi.mock('../../../hooks/useActiveStationName', () => ({
+  useThisStationName: () => 'Studio Mac',
+}));
+vi.mock('../../../hooks/useIsMobile', () => ({
+  useIsMobile: () => state.phone,
+}));
+vi.mock('../../../components/page-frame', () => ({
+  PageFrameActions: () => null,
+  PageHeaderScope: ({ children }: { children: React.ReactNode }) => children,
+  PageEyebrowTrail: () => null,
+  usePageHeader: () => undefined,
+}));
+vi.mock('../StationDetails', () => ({ StationDetails: () => null }));
+vi.mock('../StationIdentityLine', () => ({ StationIdentityLine: () => null }));
+vi.mock('../StationSaved', () => ({ StationSaved: () => null }));
+vi.mock('../StationDevices', () => ({
+  StationDevices: () => (
+    <section aria-label="Devices with access">Paired phone</section>
+  ),
+}));
+
+function result<T>(data: T, dataUpdatedAt = Date.now()) {
+  return { data, isSuccess: true, dataUpdatedAt };
+}
+
+function renderRoute(path: string) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const route = (path: string) => {
+    const view = resolveViewFromPath(path);
+    if (view.type !== 'station') throw new Error('Expected Station route');
+    return (
+      <QueryClientProvider client={client}>
+        {!state.phone && <StationNav section={view.section} />}
+        <StationPage section={view.section} />
+      </QueryClientProvider>
+    );
+  };
+  const view = render(route(path));
+  return { ...view, go: (path: string) => view.rerender(route(path)) };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.enabled = false;
+  state.catalogPending = false;
+  state.operator = true;
+  state.phone = false;
+  state.health = 'connected';
+  state.offlinePeer = 'unreachable';
+  state.tunnelPhase = 'connected';
+  _setApiBase(state.scope.apiBase);
+  state.openDevice.mockReturnValue({ ok: true });
+  state.openBrowser.mockReturnValue({ ok: true });
+  state.status.mockReturnValue(
+    result({
+      externalEngines: [{ engineId: 'codex', ready: true }],
+      providers: { configuredChatReady: false },
+    }),
+  );
+  state.mobile.mockReturnValue(
+    result({
+      state: 'partial',
+      devices: [
+        {
+          hostId: 'local',
+          name: 'iPhone simulator',
+          booted: true,
+          platform: 'ios',
+          deviceId: 'ios',
+        },
+        {
+          hostId: 'local',
+          name: 'Stopped simulator',
+          booted: false,
+          platform: 'android',
+          deviceId: 'android',
+        },
+      ],
+    }),
+  );
+  state.peerFetch.mockImplementation(async () => {
+    if (!state.operator) return peerForbidden();
+    return Response.json({
+      success: true,
+      data: [
+        {
+          environmentId: 'peer',
+          label: 'Linux Studio',
+          apiBase: 'https://studio.example.ts.net',
+          scope: 'orchestration:read orchestration:operate inference:invoke',
+          readiness: { status: 'online' },
+        },
+        {
+          environmentId: 'off',
+          label: 'Remote VPS',
+          apiBase: 'https://vps.example.test',
+          scope: 'orchestration:read',
+          readiness: { status: state.offlinePeer },
+        },
+        {
+          environmentId: 'tunnel',
+          label: 'Duplicate SSH peer',
+          apiBase: 'http://10.0.0.4:3141',
+          scope: 'orchestration:read',
+          readiness: { status: 'online' },
+        },
+      ],
+    });
+  });
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url === `${state.scope.apiBase}/api/attention`) {
+      return Response.json({
+        success: true,
+        data: { items: [], pendingCount: 0 },
+      });
+    }
+    if (url === `${state.scope.apiBase}/api/environments/peers`) {
+      return state.peerFetch();
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  state.posture.mockReturnValue(
+    result({
+      kind: 'healthy',
+      busyPercent: 0,
+      resources: { memory: { totalBytes: 100, freeBytes: 25 } },
+    }),
+  );
+});
+
+afterEach(() => {
+  _setApiBase('');
+  vi.unstubAllGlobals();
+});
+
+function peerForbidden() {
+  return Response.json(
+    { success: false, error: 'Insufficient scope' },
+    { status: 403 },
+  );
+}
+
+async function findThisStation() {
+  return within(await screen.findByRole('article', { name: 'Studio Mac' }));
+}
+
+function expectNotReported(
+  card: ReturnType<typeof within>,
+  terms: readonly string[],
+) {
+  for (const term of terms) {
+    expect(card.getByText(term).nextElementSibling?.textContent).toBe(
+      'Not reported',
+    );
+  }
+}
+
+test('a direct Fleet URL waits for the preview catalog and replaces the route when disabled', () => {
+  state.catalogPending = true;
+  const view = renderRoute('/station/fleet');
+  expect(
+    screen.getByRole('status', { name: 'Loading Station Fleet' }),
+  ).toBeTruthy();
+  expect(screen.queryByText('Connect a device')).toBeNull();
+  expect(state.navigate).not.toHaveBeenCalled();
+  expect(state.posture).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole('link', { name: 'Overview' }).hasAttribute('aria-current'),
+  ).toBe(false);
+
+  state.catalogPending = false;
+  view.go('/station/fleet');
+  expect(state.navigate).toHaveBeenCalledWith('/station', undefined, {
+    replace: true,
+  });
+  view.go('/station');
+  expect(
+    screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+  ).toBe('page');
+  expect(
+    screen.queryByRole('link', { name: 'Stations (Execution hosts)' }),
+  ).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Execution hosts' })).toBeNull();
+  expect(
+    within(screen.getByRole('navigation', { name: 'Station' })).getByRole(
+      'link',
+      { name: /Devices with access/ },
+    ),
+  ).toBeTruthy();
+  expect(state.posture).not.toHaveBeenCalled();
+  expect(
+    APP_DESTINATION_REGISTRY.getPalette().some(
+      ({ id }) => id === 'station-fleet',
+    ),
+  ).toBe(false);
+
+  state.phone = true;
+  view.go('/station');
+  expect(
+    screen.queryByRole('link', { name: 'Stations (Execution hosts)' }),
+  ).toBeNull();
+  expect(
+    screen.getByRole('link', { name: /Devices with access/ }),
+  ).toBeTruthy();
+});
+
+test('Fleet shows only execution hosts, keeps unknown readings blank, and hides cached activity for offline peers', async () => {
+  state.enabled = true;
+  const view = renderRoute('/station');
+  const fleetLink = within(
+    screen.getByRole('navigation', { name: 'Station' }),
+  ).getByRole('link', { name: 'Stations (Execution hosts)' });
+  fireEvent.click(fleetLink);
+  expect(state.navigate).toHaveBeenCalledWith('/station/fleet');
+  view.go(fleetLink.getAttribute('href')!);
+
+  const fleet = await screen.findByRole('region', { name: 'Execution hosts' });
+  const local = within(fleet).getByRole('article', { name: 'Studio Mac' });
+  expect(within(local).getByText('This computer')).toBeTruthy();
+  expect(within(local).getByText('Owner')).toBeTruthy();
+  expect(within(local).getByText('macOS')).toBeTruthy();
+  expect(
+    within(local).getByRole('meter', { name: 'CPU' }).getAttribute('value'),
+  ).toBe('0');
+  expect(within(local).queryByRole('meter', { name: 'Memory' })).toBeNull();
+  expect(
+    within(local).getByRole('link', { name: '1 active session. Open Work' }),
+  ).toBeTruthy();
+  expect(
+    within(local).getByRole('link', { name: '1 Tasks in progress. Open Work' }),
+  ).toBeTruthy();
+  expect(
+    within(local)
+      .getByRole('link', {
+        name: '1 running scheduled automations. Open Automations',
+      })
+      .getAttribute('href'),
+  ).toBe('/automations');
+  expect(within(local).getByText('Off')).toBeTruthy();
+  expect(within(local).getByRole('heading', { name: 'Engines' })).toBeTruthy();
+  expect(within(local).getByText('Ready')).toBeTruthy();
+  fireEvent.click(
+    await within(local).findByRole('button', { name: 'Project preview' }),
+  );
+  expect(state.openBrowser).toHaveBeenCalledWith(
+    expect.objectContaining({ browserSessionId: 'live' }),
+  );
+  fireEvent.click(
+    within(local).getByRole('button', { name: 'iPhone simulator' }),
+  );
+  expect(state.openDevice).toHaveBeenCalledWith(state.scope, {
+    hostId: 'local',
+    platform: 'ios',
+    deviceId: 'ios',
+  });
+  expect(within(local).queryByText('Stopped simulator')).toBeNull();
+  expect(within(local).queryByText('Previous preview')).toBeNull();
+
+  const peer = await within(fleet).findByRole('article', {
+    name: 'Linux Studio',
+  });
+  expect(within(peer).getByText('Connected')).toBeTruthy();
+  expect(within(peer).getByText('Scoped peer grant')).toBeTruthy();
+  expect(within(peer).getByText('Tailscale HTTPS')).toBeTruthy();
+  expect(
+    within(peer).getByText('Active sessions').nextElementSibling?.textContent,
+  ).toBe('Not reported');
+  expect(
+    within(peer).getByText('Invoke access granted').parentElement?.textContent,
+  ).toContain('Not reported');
+  expect(within(peer).queryByRole('meter')).toBeNull();
+  expect(within(peer).queryByText('0')).toBeNull();
+
+  const offline = within(fleet).getByRole('article', { name: 'Remote VPS' });
+  expect(within(offline).getByText('Offline')).toBeTruthy();
+  expect(within(offline).getByText('Read-only')).toBeTruthy();
+  expect(within(offline).queryByRole('meter')).toBeNull();
+  expect(
+    within(offline).queryByRole('link', { name: /active sessions/ }),
+  ).toBeNull();
+  expect(
+    within(offline).getByText('Active sessions').nextElementSibling
+      ?.textContent,
+  ).toBe('Not reported');
+
+  const runner = within(fleet).getByRole('article', { name: 'SSH runner' });
+  expect(within(runner).getByText('SSH')).toBeTruthy();
+  expect(
+    within(runner).getByRole('link', { name: '2 active sessions. Open Work' }),
+  ).toBeTruthy();
+  expect(within(fleet).getAllByRole('article')).toHaveLength(4);
+  expect(within(fleet).queryByText('Paired phone')).toBeNull();
+  state.tunnelPhase = 'disconnected';
+  view.go('/station/fleet');
+  expect(
+    within(runner).getByText('Active sessions').nextElementSibling?.textContent,
+  ).toBe('Not reported');
+  view.go('/station/devices');
+  expect(
+    screen.getByRole('region', { name: 'Devices with access' }).textContent,
+  ).toContain('Paired phone');
+  expect(screen.queryByRole('article', { name: 'Linux Studio' })).toBeNull();
+});
+
+test('This Station stops showing cached activity when the connection drops', async () => {
+  state.enabled = true;
+  const view = renderRoute('/station/fleet');
+  const card = await findThisStation();
+  await card.findByRole('button', { name: 'Project preview' });
+  expect(card.getByRole('button', { name: 'iPhone simulator' })).toBeTruthy();
+  expect(card.getByText('Ready')).toBeTruthy();
+
+  state.health = 'disconnected';
+  view.go('/station/fleet');
+  expect(card.getByText('Offline')).toBeTruthy();
+  expectNotReported(card, [
+    'CPU',
+    'Memory',
+    'Active sessions',
+    'Tasks in progress',
+    'Scheduled runs',
+    'Live browser sessions',
+    'Booted mobile devices',
+    'Codex',
+    'Fleet inference',
+  ]);
+});
+
+test('This Station shows reported activity alongside unavailable telemetry', async () => {
+  state.enabled = true;
+  state.posture.mockReturnValue(result({ kind: 'unavailable' }));
+  state.mobile.mockReturnValue(result({ state: 'unavailable', devices: [] }));
+  state.status.mockReturnValue(
+    result({
+      externalEngines: [
+        { engineId: 'codex', ready: false, reason: 'cannot_verify' },
+      ],
+    }),
+  );
+  renderRoute('/station/fleet');
+  const card = await findThisStation();
+
+  expect(card.getByText('Connected')).toBeTruthy();
+  expect(
+    card.getByRole('link', { name: '1 active session. Open Work' }),
+  ).toBeTruthy();
+  expect(
+    card.getByRole('button', { name: 'Refresh mobile devices' }),
+  ).toBeTruthy();
+  expect(card.getByText('Off')).toBeTruthy();
+  expect(
+    card.getByText('Booted mobile devices').nextElementSibling?.textContent,
+  ).toContain('Not reported');
+  expectNotReported(card, ['CPU', 'Memory', 'Codex']);
+});
+
+test.each(['query timestamp', 'server sample age'] as const)(
+  'This Station stops showing readings past the freshness limit by %s',
+  async (source) => {
+    state.enabled = true;
+    const view = renderRoute('/station/fleet');
+    const card = await findThisStation();
+    expect(card.getByRole('meter', { name: 'CPU' })).toBeTruthy();
+    const old = Date.now() - 46_000;
+    const posture = state.posture.mock.results.at(-1)?.value.data;
+    if (source === 'query timestamp') {
+      for (const query of [state.posture, state.status, state.mobile]) {
+        query.mockReturnValue({
+          ...query.mock.results.at(-1)?.value,
+          dataUpdatedAt: old,
+        });
+      }
+    } else {
+      state.posture.mockReturnValue(result({ ...posture, ageMs: 46_000 }));
+    }
+    view.go('/station/fleet');
+
+    expectNotReported(card, ['CPU']);
+    if (source === 'query timestamp') {
+      expectNotReported(card, ['Codex']);
+      expect(
+        card.queryByRole('button', { name: 'iPhone simulator' }),
+      ).toBeNull();
+    }
+  },
+);
+
+test('a non-owner sees the owner-only note without making a peer credentials request', async () => {
+  state.enabled = true;
+  state.operator = false;
+  renderRoute('/station/fleet');
+  const card = await findThisStation();
+
+  expect(card.getByText('Scoped device grant')).toBeTruthy();
+  expect(
+    screen.getByText(/Other Stations are visible to the owner/),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(state.peerFetch).not.toHaveBeenCalled();
+});
+
+test('a forbidden peer inventory shows the owner-only note without a retry', async () => {
+  state.enabled = true;
+  state.peerFetch.mockImplementation(async () => peerForbidden());
+  renderRoute('/station/fleet');
+
+  await screen.findByText(/Other Stations are visible to the owner/);
+  expect(state.peerFetch).toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});
+
+test('browser and device launch failures update the mounted status messages', async () => {
+  state.enabled = true;
+  state.openBrowser.mockReturnValue({ ok: false });
+  state.openDevice.mockReturnValue({ ok: false });
+  renderRoute('/station/fleet');
+  const card = await findThisStation();
+
+  for (const [buttonName, message] of [
+    ['Project preview', 'Browser session could not be opened.'],
+    ['iPhone simulator', 'Mobile device could not be opened.'],
+  ]) {
+    const button = await card.findByRole('button', { name: buttonName });
+    const reading = within(button.closest('dd')!);
+    const status = reading.getByRole('status');
+    expect(status.textContent).toBe('');
+    fireEvent.click(button);
+    expect(status.textContent).toBe(message);
+  }
+});
+
+const root = resolve(import.meta.dirname, '../../../../../');
+const browserAvailable = chromiumIsInstalled(root);
+if (chromiumRequired() && !browserAvailable)
+  throw new Error('Chromium is required for the Fleet layout check');
+
+test.skipIf(!browserAvailable)(
+  'Fleet stacks cards on a phone and lays them out side by side on a wide screen',
+  async () => {
+    state.enabled = true;
+    state.phone = true;
+    const view = renderRoute('/station');
+    const fleetLink = screen.getByRole('link', {
+      name: 'Stations (Execution hosts)',
+    });
+    expect(
+      screen.getByRole('link', { name: /Devices with access/ }),
+    ).toBeTruthy();
+    view.go(fleetLink.getAttribute('href')!);
+    const fleet = await screen.findByRole('region', {
+      name: 'Execution hosts',
+    });
+    await within(fleet).findByRole('button', { name: 'Project preview' });
+    await within(fleet).findByRole('article', { name: 'Linux Studio' });
+    const css = [
+      '../../../index.css',
+      '../station.css',
+      '../../../components/StatusSummary.css',
+      '../../../components/StatusChip.css',
+      '../../../components/InlineLink.css',
+      '../../../components/Tag.css',
+    ]
+      .map((file) => resolveCssImports(resolve(import.meta.dirname, file)))
+      .join('\n');
+    assertNoImportsSurvive(css);
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      for (const theme of ['light', 'dark']) {
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.setContent(
+            `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style></head><body>${fleet.outerHTML}</body></html>`,
+          );
+          const cards = await page.getByRole('article').evaluateAll((items) =>
+            items.map((item) => {
+              const { x, y, right } = item.getBoundingClientRect();
+              return {
+                x,
+                y,
+                right,
+                overflow: item.scrollWidth > item.clientWidth,
+              };
+            }),
+          );
+          expect(cards).toHaveLength(4);
+          expect(
+            cards.every(({ right, overflow }) => right <= width && !overflow),
+          ).toBe(true);
+          if (width === 390) {
+            expect(cards[1].x).toBe(cards[0].x);
+            expect(cards[1].y).toBeGreaterThan(cards[0].y);
+            const workLink = page.getByRole('link', {
+              name: '1 Tasks in progress. Open Work',
+            });
+            await workLink.focus();
+            const target = await workLink.boundingBox();
+            expect(target?.width).toBeGreaterThanOrEqual(44);
+            expect(target?.height).toBeGreaterThanOrEqual(44);
+          } else {
+            expect(cards[1].x).toBeGreaterThan(cards[0].x);
+            expect(cards[1].y).toBe(cards[0].y);
+          }
+          const evidence = process.env.STATION_UI_EVIDENCE_DIR;
+          if (evidence)
+            await page.screenshot({
+              path: resolve(evidence, `station-fleet-${theme}-${width}.png`),
+              fullPage: true,
+            });
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  },
+);

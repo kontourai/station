@@ -36,7 +36,7 @@ import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview'
 import { conversationAccessFor } from '../../connections/station-connection';
 import { outboundStationIdentity } from '../../connections/station-state';
 import { useActiveChatActions } from '../../contexts/ActiveChatsContext';
-import { useAgents } from '../../contexts/AgentsContext';
+import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
@@ -126,6 +126,7 @@ import type {
   ForkTurnSource,
   MessageResendRequest,
 } from '../chat/fork-turn-source';
+import { HtmlReplyChoiceDraftContext } from '../chat/HtmlReplyActionsContext';
 import { preloadMarkdownRenderer } from '../chat/LazyMarkdown';
 import { interruptionNoticeReason } from '../chat/message-bubble/visibleContent';
 import { outboxNeedsReview } from '../chat/pendingMessages';
@@ -148,12 +149,14 @@ import {
   resolveRetryAttachments,
   retryAttachmentsFromParts,
 } from '../chat-dock/retry-attachments';
+import { latestSideChatSource } from '../chat-dock/sideChat';
 import {
   TerminalRunNotes,
   terminalRunRefreshKey,
 } from '../chat-dock/TerminalRunNotes';
 import { UsageLimitBanner } from '../chat-dock/UsageLimitBanner';
 import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
+import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
 import {
   ContextPercentage,
   ConversationStats,
@@ -354,6 +357,9 @@ export interface ConversationTranscriptSnapshot {
 
 export interface ConversationBodyProps {
   transcriptSnapshotRef?: RefObject<ConversationTranscriptSnapshot | null>;
+  onLatestForkSource?: (
+    source: { chatId: string; turn: ForkTurnSource } | null,
+  ) => void;
   readerPositionProject?: string | null;
   owner?: OwnerAttribution | null;
   activeSession: ChatSession;
@@ -380,6 +386,7 @@ export interface ConversationBodyProps {
   modelProviderLabel?: string;
   modelProviders?: ModelProviderOption[];
   agentDefaultModelId?: string;
+  newChatDefaultModel?: string;
   agentApprovalModeDefault?: unknown;
   /** This Station's `AppConfig.defaultApprovalMode` (#2144 slice 6). */
   stationApprovalModeDefault?: unknown;
@@ -412,6 +419,10 @@ export interface ConversationBodyProps {
   modelsLoading?: boolean;
   secondaryActions?: ComposerActionsMenuProps;
   onOpenAgentHandoff?: () => void;
+  modelAgentChoices?: {
+    agents: readonly AgentData[];
+    onSelect: (agent: AgentData) => void;
+  };
   agentHandoffTriggerRef?: React.RefObject<HTMLButtonElement | null>;
   onOpenBackgroundTasks?: () => void;
   /**
@@ -647,6 +658,7 @@ function LiveConversationBody({
   activeSession,
   readerPositionProject,
   transcriptSnapshotRef,
+  onLatestForkSource,
   workingDirectory,
   activeOrchestrationSession,
   activeOrchestrationSessionRead = 'present',
@@ -662,6 +674,7 @@ function LiveConversationBody({
   modelProviderLabel,
   modelProviders,
   agentDefaultModelId,
+  newChatDefaultModel,
   agentApprovalModeDefault,
   stationApprovalModeDefault,
   toolPolicyDelivery,
@@ -676,6 +689,7 @@ function LiveConversationBody({
   owner,
   secondaryActions: dockSecondaryActions,
   onOpenAgentHandoff,
+  modelAgentChoices,
   agentHandoffTriggerRef,
   onOpenBackgroundTasks,
   onNewChat: onNewChatProp,
@@ -748,6 +762,17 @@ function LiveConversationBody({
       ? activeSession.conversationId
       : undefined;
   const settled = useSettledConversation(settledConversationId, turnInFlight);
+  const worktreeSettlement = useSessionWorktreeFacts(settledConversationId).data
+    ?.settlement;
+  const unavailableWorktreeNotice =
+    worktreeSettlement?.state === 'settled'
+      ? worktreeSettlement.outcome === 'discarded'
+        ? 'This chat’s worktree was discarded. The chat cannot continue.'
+        : worktreeSettlement.outcome === 'cleaned-up-without-decision' &&
+            worktreeSettlement.evidence.afterCleanup?.worktree === 'absent'
+          ? 'This chat’s worktree is gone. The chat cannot continue.'
+          : undefined
+      : undefined;
   const secondaryActions =
     station && station.routeKind !== 'host' ? undefined : dockSecondaryActions;
   // Read only when it decides something: a turn is running and the draft
@@ -1125,6 +1150,39 @@ function LiveConversationBody({
         : activeSession,
     [activeSession, transcript.enabled, displayedTranscriptMessages],
   );
+  const latestFork = useMemo(
+    () => (onLatestForkSource ? latestSideChatSource(renderedSession) : null),
+    [onLatestForkSource, renderedSession],
+  );
+  const forkTurnId = latestFork?.turnId;
+  const forkSessionId = latestFork?.sessionId;
+  const forkAgentSlug = latestFork?.agentSlug;
+  const forkProvider = latestFork?.provider;
+  const forkModel = latestFork?.model;
+  useLayoutEffect(() => {
+    onLatestForkSource?.(
+      forkTurnId && forkAgentSlug
+        ? {
+            chatId: activeSession.id,
+            turn: {
+              turnId: forkTurnId,
+              sessionId: forkSessionId,
+              agentSlug: forkAgentSlug,
+              provider: forkProvider,
+              model: forkModel,
+            },
+          }
+        : null,
+    );
+  }, [
+    onLatestForkSource,
+    activeSession.id,
+    forkTurnId,
+    forkSessionId,
+    forkAgentSlug,
+    forkProvider,
+    forkModel,
+  ]);
   /**
    * station#3213. The dock's only failure rendering was `turnHandlers.ts`'s
    * append of a LIVE `runtime.error` into the streaming bubble, so arriving
@@ -1666,6 +1724,60 @@ function LiveConversationBody({
   );
 
   const agent = agents.find((a) => a.slug === activeSession.agentSlug);
+  const replyDraftTarget = useMemo(() => {
+    if (
+      !agent ||
+      !callerMayContinue ||
+      recoveryOpen ||
+      resolvingOpen ||
+      queueEditing ||
+      busyWaitBlocksSend ||
+      connectionRecord?.readOnly ||
+      activeSession.replay
+    )
+      return null;
+    return {
+      conversationId: activeSession.conversationId ?? activeSession.id,
+      sessionId: activeSession.currentSessionId ?? activeSession.id,
+      prefill(choice, page) {
+        if (
+          station?.isCurrent() === false ||
+          mentionRequestScope?.isCurrent() === false ||
+          (page.conversationId !==
+            (activeSession.conversationId ?? activeSession.id) &&
+            page.reference.sessionId !==
+              (activeSession.currentSessionId ?? activeSession.id)) ||
+          !chatInput.textareaRef.current
+        )
+          return false;
+        const selection = `I choose ${choice.label} (${choice.id}).`;
+        const draft = inputRef.current;
+        chatInput.handleInputChange(
+          draft ? `${draft}\n\n${selection}` : selection,
+        );
+        chatInput.textareaRef.current.focus();
+        return true;
+      },
+    } satisfies NonNullable<
+      React.ContextType<typeof HtmlReplyChoiceDraftContext>
+    >;
+  }, [
+    agent,
+    callerMayContinue,
+    recoveryOpen,
+    resolvingOpen,
+    queueEditing,
+    busyWaitBlocksSend,
+    connectionRecord?.readOnly,
+    activeSession.replay,
+    activeSession.conversationId,
+    activeSession.id,
+    activeSession.currentSessionId,
+    station,
+    mentionRequestScope,
+    chatInput.handleInputChange,
+    chatInput.textareaRef,
+  ]);
   const hasExecutionAlternatives = Boolean(
     onExecutionModelSelect &&
       activeSession.conversationId &&
@@ -1719,6 +1831,18 @@ function LiveConversationBody({
             }
           : model,
     );
+  const workspacePickerModels = chatWorkspace
+    ? [
+        ...availableModels.map((model) => ({
+          ...model,
+          executionAgentId: activeSession.executionAgentId,
+          available: chatInput.canModelSelect && model.available !== false,
+        })),
+        ...(pickerModels?.filter(
+          (model) => model.executionAgentId !== activeSession.executionAgentId,
+        ) ?? []),
+      ]
+    : undefined;
   // `chatExecutionBinding` and `chatEngineIdentity` (utils/engine.ts) own
   // which Agent runs this chat and which engine it names; the dock header
   // reads the same two rules.
@@ -2139,7 +2263,7 @@ function LiveConversationBody({
         ),
       }
     : undefined;
-  return (
+  const content = (
     <SessionRewindProvider
       executionThreadId={
         activeSession.replay || connectionRecord?.readOnly
@@ -2857,11 +2981,6 @@ function LiveConversationBody({
         apiBase={apiBase}
         sessionId={activeOrchestrationSession?.threadId}
       />
-      <AutopilotPostureControl
-        apiBase={apiBase}
-        sessionId={activeOrchestrationSession?.threadId}
-        conversationId={activeSession.conversationId}
-      />
       {/* #3157: the limited conversation's own banner, from the server's
           recovery projection; it re-reads with each snapshot update. */}
       <UsageLimitBanner
@@ -3257,6 +3376,13 @@ function LiveConversationBody({
                 />
               ) : undefined
             }
+            autopilot={
+              <AutopilotPostureControl
+                apiBase={apiBase}
+                sessionId={activeOrchestrationSession?.threadId}
+                conversationId={activeSession.conversationId}
+              />
+            }
             activityRef={setScrollControlsTarget}
             layoutReservationRef={composerLayoutReservationRef}
             hasQuotedContext={chatInput.quotes.length > 0}
@@ -3265,7 +3391,10 @@ function LiveConversationBody({
             quoteContext={chatInput.quotes}
             sessionId={activeSession.id}
             sendFailureNotice={sendFailureNotice}
-            composerNotice={settled ? SETTLED_COMPOSER_NOTICE : undefined}
+            composerNotice={
+              unavailableWorktreeNotice ??
+              (settled ? SETTLED_COMPOSER_NOTICE : undefined)
+            }
             stagedAgentNotice={
               stagedAgentChange
                 ? (() => {
@@ -3318,6 +3447,7 @@ function LiveConversationBody({
             onEnabledChange={onComposerEnabledChange}
             disabled={
               !agent ||
+              Boolean(unavailableWorktreeNotice) ||
               recoveryOpen ||
               resolvingOpen ||
               busyWaitBlocksSend ||
@@ -3329,10 +3459,15 @@ function LiveConversationBody({
             // no later send to draft for. Send itself stays disabled.
             allowDraftWhileDisabled={
               (busyWaitBlocksSend || resolvingOpen) &&
+              !unavailableWorktreeNotice &&
               !!agent &&
               callerMayContinue
             }
-            sendRefused={!callerMayContinue || workspaceRefusedWithoutNewChat}
+            sendRefused={
+              Boolean(unavailableWorktreeNotice) ||
+              !callerMayContinue ||
+              workspaceRefusedWithoutNewChat
+            }
             turnInFlight={turnInFlight}
             stopInActivity={stopInPill}
             busyFollowUp={busyFollowUp}
@@ -3403,9 +3538,50 @@ function LiveConversationBody({
                     ?.execution?.modelId ?? undefined)
                 : (agentDefaultModelId ?? undefined)
             }
+            newChatDefaultModel={newChatDefaultModel}
             defaultModelSource={activeSession.defaultModelSource}
             availableModels={stagedAgentChange?.models ?? availableModels}
-            pickerModels={stagedAgentChange?.models ?? pickerModels}
+            pickerModels={
+              stagedAgentChange?.models ?? workspacePickerModels ?? pickerModels
+            }
+            modelAgentControl={
+              chatWorkspace && (
+                <fieldset className="chat-model-popover__agents">
+                  <legend className="sr-only">Agent</legend>
+                  {modelAgentChoices?.agents.length ? (
+                    modelAgentChoices.agents.map((candidate) => (
+                      <Button
+                        key={candidate.slug}
+                        variant="secondary"
+                        aria-pressed={
+                          candidate.slug ===
+                          (stagedSelection?.agent.slug ??
+                            activeSession.agentSlug)
+                        }
+                        onClick={() => {
+                          if (
+                            candidate.slug ===
+                            (stagedSelection?.agent.slug ??
+                              activeSession.agentSlug)
+                          )
+                            return;
+                          modelAgentChoices.onSelect(candidate);
+                        }}
+                      >
+                        {candidate.name}
+                      </Button>
+                    ))
+                  ) : (
+                    <span>
+                      {agent?.name ??
+                        activeSession.agentName ??
+                        activeSession.agentSlug}
+                    </span>
+                  )}
+                </fieldset>
+              )
+            }
+            onModelOpenEngines={() => navigate('/customize/engines')}
             currentExecutionAgentId={
               stagedAgentChange ? undefined : activeSession.executionAgentId
             }
@@ -3533,19 +3709,25 @@ function LiveConversationBody({
             onReplaceAttachmentFile={chatInput.replaceAttachmentFile}
             onRemoveAttachment={chatInput.handleRemoveAttachment}
             onClearAttachments={chatInput.handleClearAttachments}
-            onModelSelect={(model) => {
+            onModelSelect={(model, keepPickerOpen) => {
               if (stagedAgentChange) {
                 stagedAgentChange.changeModel(model.id);
+                if (!keepPickerOpen) chatInput.handleModelClose();
                 return;
               }
-              if (
-                model.executionAgentId !== activeSession.executionAgentId &&
-                onExecutionModelSelect
-              ) {
-                chatInput.handleModelClose();
-                onExecutionModelSelect(model);
-              } else if (chatInput.canModelSelect) {
-                chatInput.handleModelSelect(model);
+              if (model.executionAgentId !== activeSession.executionAgentId) {
+                if (
+                  onExecutionModelSelect &&
+                  (!chatWorkspace || !engineChangeBlockedReason)
+                ) {
+                  chatInput.handleModelClose();
+                  onExecutionModelSelect(model);
+                  return;
+                }
+                if (chatWorkspace) return;
+              }
+              if (chatInput.canModelSelect) {
+                chatInput.handleModelSelect(model, keepPickerOpen);
               }
             }}
             onModelReset={() => {
@@ -3569,7 +3751,7 @@ function LiveConversationBody({
             }
             onModelClose={chatInput.handleModelClose}
             onModelOpen={
-              stagedAgentChange || hasExecutionAlternatives
+              chatWorkspace || stagedAgentChange || hasExecutionAlternatives
                 ? chatInput.openModelForExecution
                 : chatInput.handleModelOpen
             }
@@ -3601,5 +3783,10 @@ function LiveConversationBody({
         </>
       )}
     </SessionRewindProvider>
+  );
+  return (
+    <HtmlReplyChoiceDraftContext.Provider value={replyDraftTarget}>
+      {content}
+    </HtmlReplyChoiceDraftContext.Provider>
   );
 }

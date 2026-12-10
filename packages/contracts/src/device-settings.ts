@@ -77,6 +77,16 @@ export const NOTIFICATION_SOUND_VALUES = [
  */
 export const INBOX_SCOPE_CURRENT_PROJECT = 'current-project';
 
+export const INBOX_STATUSES = [
+  'All statuses',
+  'Needs attention',
+  'Running',
+  'Waiting',
+  'Open',
+  'Finished',
+] as const;
+export type InboxStatusFilter = (typeof INBOX_STATUSES)[number];
+
 export const INBOX_SECTION_IDS = [
   'pinned',
   'needsYou',
@@ -409,8 +419,10 @@ export interface DeviceSettings {
    * `INBOX_SCOPE_CURRENT_PROJECT` (the project page on screen, else all work).
    */
   inboxScope: string;
+  inboxStatus: InboxStatusFilter;
   inboxOpen: boolean;
   inboxSections: InboxSectionsState;
+  chatDetailsCollapsed: Partial<Record<'setup' | 'usage' | 'work', boolean>>;
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
   sidebarSections: SidebarSectionsState;
   projectSidebarCollapsed: boolean;
@@ -999,6 +1011,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: INBOX_SCOPE_CURRENT_PROJECT,
   }),
   defineDeviceSetting({
+    key: 'inboxStatus',
+    scope: 'device',
+    descriptor: { kind: 'enum', values: INBOX_STATUSES },
+    label: 'Chat status',
+    help: 'Filter Chats by status on this device.',
+    description: 'Saved Chat status filter.',
+    defaultValue: 'All statuses',
+  }),
+  defineDeviceSetting({
     key: 'inboxOpen',
     scope: 'device',
     descriptor: { kind: 'boolean' },
@@ -1020,6 +1041,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     priorStorageKey: 'station.inbox.sections',
     // Confirmed against ChatDockInboxPanel.tsx's DEFAULT_SECTION_STATE.
     defaultValue: DEFAULT_INBOX_SECTIONS,
+  }),
+  defineDeviceSetting({
+    key: 'chatDetailsCollapsed',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Chat Details sections',
+    help: 'Setup, Usage and Work reopen as you left them on this device.',
+    description: 'Collapsed sections in chat Details.',
+    defaultValue: {},
   }),
   defineDeviceSetting({
     key: 'sidebarSections',
@@ -1459,6 +1489,7 @@ export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'inboxScope',
   'inboxOpen',
   'inboxSections',
+  'chatDetailsCollapsed',
   'projectSidebarCollapsed',
   'projectSidebarWidth',
   'deviceFoldBentView',
@@ -1496,6 +1527,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'chatDockAutoHide',
   'diffStyle',
   'diffWrap',
+  'inboxStatus',
   'sidebarSections',
   'shortcutOverrides',
   'skillShortcuts',

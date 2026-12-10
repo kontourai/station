@@ -242,6 +242,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   useUpdatePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   useDeletePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   usePromotePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
+  usePersonalAppOrderCapability: () => ({ data: undefined }),
+  useReorderPersonalLayoutsMutation: () => ({ mutate: () => {} }),
+  usePluginsQuery: () => ({ data: [] }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
 }));
 
 import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';
@@ -1056,8 +1060,6 @@ describe('ProjectSidebar resize edge', () => {
   });
 });
 
-import {
-  ChatWorkspacePreviewContext,
-  resolveChatWorkspaceGeometry,
-} from '../app-shell/chat-workspace-preview';
+import { resolveChatWorkspaceGeometry } from '../app-shell/ChatWorkspaceGeometrySource';
+import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
 import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';

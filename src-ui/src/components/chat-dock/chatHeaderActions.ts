@@ -1,4 +1,5 @@
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
+import { type SideChatMenuAction, sideChatMenuCopy } from './SideChatMenuRow';
 
 export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
   group?: DockMoreAction['group'] | 'dock' | 'settings' | 'show' | 'developer';
@@ -18,15 +19,20 @@ export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
  * Chat settings (`settings`).
  */
 export interface ChatActionsInput {
+  workspacePreview?: boolean;
+  projectSlug?: string;
   /** Changed files and Task context: panel toggles, checked while shown. */
   changedFiles?: { count: number; checked: boolean; onToggle: () => void };
   taskContext?: { checked: boolean; onToggle: () => void };
   browseTurns?: () => void;
+  sideChat?: SideChatMenuAction;
   history?: () => void;
   /** Rows the coordinator hook supplies (one-shot commands). */
   coordinator?: readonly DockMoreAction[];
   turnIntoTask?: { shaping: boolean; onSelect: () => void };
   saveToProject?: () => void;
+  /** Station tools from chat: attach Station tools to this chat's Agent. */
+  stationTools?: { pending: boolean; onSelect: () => void };
   inventory?: {
     /** The lazily loaded host has registered; until then the row is disabled. */
     ready: boolean;
@@ -65,6 +71,8 @@ export interface ChatActionsInput {
       onSelect: (surfaceId: string) => void;
     };
   };
+  onOpenInChats?: () => void;
+  onOpenInDock?: () => void;
   onChatSettings: () => void;
 }
 
@@ -96,8 +104,25 @@ export function buildChatActions(
     backgroundTasks,
     turnIntoTask,
     phone,
+    workspacePreview,
   } = input;
   const rows: ChatWorkspaceAction[] = [];
+  if (input.onOpenInChats) {
+    rows.push({
+      key: 'open-in-chats',
+      group: 'dock',
+      label: 'Open in Chats',
+      onSelect: input.onOpenInChats,
+    });
+  }
+  if (input.onOpenInDock) {
+    rows.push({
+      key: 'open-in-dock',
+      group: 'dock',
+      label: 'Open in dock',
+      onSelect: input.onOpenInDock,
+    });
+  }
 
   if (phone?.onNewChat) {
     rows.push({
@@ -128,16 +153,29 @@ export function buildChatActions(
       onSelect: changedFiles.onToggle,
     });
   }
+  if (input.sideChat) {
+    const { onSelect, disabledReason } = input.sideChat;
+    rows.push({
+      key: 'open-side-chat',
+      group: 'chat',
+      label: sideChatMenuCopy.label,
+      hint: disabledReason ? undefined : sideChatMenuCopy.hint,
+      disabled: Boolean(disabledReason),
+      disabledReason,
+      haspopup: 'dialog',
+      onSelect,
+    });
+  }
   if (input.browseTurns) {
     rows.push({
       key: 'browse-turns',
       group: 'chat',
-      label: 'Browse turns',
+      label: workspacePreview ? 'Jump to a turn…' : 'Browse turns',
       haspopup: 'dialog',
       onSelect: input.browseTurns,
     });
   }
-  if (input.history) {
+  if (input.history && !workspacePreview) {
     rows.push({
       key: 'conversation-history',
       group: 'chat',
@@ -145,22 +183,37 @@ export function buildChatActions(
       onSelect: input.history,
     });
   }
-  if (turnIntoTask) {
+  if (turnIntoTask && (!workspacePreview || input.projectSlug)) {
     rows.push({
       key: 'turn-into-task',
       group: 'chat',
-      label: turnIntoTask.shaping
-        ? 'Stop shaping this task'
-        : 'New task from this',
+      label: workspacePreview
+        ? turnIntoTask.shaping
+          ? 'Stop shaping'
+          : 'Turn into Task'
+        : turnIntoTask.shaping
+          ? 'Stop shaping this task'
+          : 'New task from this',
       onSelect: turnIntoTask.onSelect,
     });
   }
-  if (input.saveToProject) {
+  if (input.saveToProject && (!workspacePreview || !input.projectSlug)) {
     rows.push({
       key: 'continue-in-project',
       group: 'chat',
-      label: 'Save to Project…',
+      label: workspacePreview ? 'Move to a project…' : 'Save to Project…',
       onSelect: input.saveToProject,
+    });
+  }
+  if (input.stationTools) {
+    rows.push({
+      key: 'add-station-tools',
+      group: 'chat',
+      label: input.stationTools.pending
+        ? 'Adding Station tools…'
+        : 'Add Station tools',
+      disabled: input.stationTools.pending,
+      onSelect: input.stationTools.onSelect,
     });
   }
   for (const action of input.coordinator ?? []) {
@@ -279,11 +332,12 @@ export function buildChatActions(
       onSelect: phone.clearScope.onSelect,
     });
   }
-  rows.push({
-    key: CHAT_SETTINGS_ACTION_KEY,
-    group: 'settings',
-    label: 'Chat settings',
-    onSelect: input.onChatSettings,
-  });
+  if (!workspacePreview)
+    rows.push({
+      key: CHAT_SETTINGS_ACTION_KEY,
+      group: 'settings',
+      label: 'Chat settings',
+      onSelect: input.onChatSettings,
+    });
   return rows;
 }

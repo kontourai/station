@@ -207,7 +207,19 @@ request waits (`settlement-pending`) while the process that wrote the intent
 may still be running it. Once that process is provably gone, an intent whose
 worktree is still intact had no effect and gives way, and a discard request
 completes one whose removal had started (the record keeps its original
-requester).
+requester). A new discard can also start with the folder already missing.
+It clears any matching worktree entry with the same Git command and deletes
+the branch at the recorded head. Its evidence has `folderAlreadyMissing: true`
+because Station could not observe the folder's last uncommitted state.
+When Git holds submodule repositories under its worktree record, Station
+refuses the discard before writing an intent, including when the worktree
+folder has already been deleted. The check also applies when an older discard
+is retried. For a populated submodule outside that record, a plain
+`git worktree remove` can refuse before a forced removal would have been
+attempted. If a Task needs a new checkout after its old folder disappears,
+Station preserves the old Git record when it holds submodule repositories.
+Dispatch refuses before it would clear the record or use Git to replace
+the checkout at the same path.
 
 **Cleanup policy.** Session-exit cleanup records
 `cleaned-up-without-decision` only when it removed the worktree and no
@@ -218,7 +230,8 @@ for a branch checked out elsewhere, and a folder deleted before the Session
 exited is observed absent too. Unlike a discard, it writes no intent first: a
 crash between that removal and its record leaves no record. A cleanup policy
 that would remove the worktree does not run on a path that is a symlink or
-holds another repository; a preserve policy leaves it untouched.
+holds another repository; a preserve policy leaves it untouched. A worktree
+whose Git record holds submodule repositories is also preserved.
 
 **A conversation's own worktree.** A conversation that starts in a Project
 whose mode is worktree is provisioned with the preserve policy. This covers
@@ -227,8 +240,69 @@ chat, and one an agent or a channel started. A Session exit is not a decision
 about the work in it: the worktree, its branch and any change that was not
 committed stay, and the conversation's next message runs in the same folder.
 Station never removes it by itself. The one removal is a person's `discarded`
-settlement, which today is an API call with no control in the app; deleting
-the conversation leaves the worktree and branch in place. An ephemeral start
+settlement: the Worktree row in the chat's Details shows what a discard would
+lose (changes that are not committed, commits that are not on the base, and
+ignored files, which a removal deletes without asking) and sends the branch
+head the person was shown, so a commit made while they decided is not lost.
+A discard whose removal failed (`removal-failed`) leaves its pending record,
+and the row shows it as unfinished. Git can drop its record with files still
+on disk, or leave its record after deleting the folder. Station refuses to
+discard an unlisted folder (`folder-left-behind`) and the dialog shows its
+path. If the folder is gone, the dialog can finish the discard and sends the
+branch head it read. The worktree belongs to the conversation's first
+Session; a later Session's exit leaves it alone, and any Session of the
+conversation names it for settlement. After a discard the conversation cannot
+continue (`continuation_workspace_worktree_gone`). Details marks the
+workspace discarded and the composer displays that reason before a send.
+
+Project settings lists kept worktrees under **Chat workspace**. The list
+reads activity from the chat's current Session and worktree ownership from
+its first Session. Requests for the same Project share a Git worktree listing
+when they arrive before the read starts. The view refreshes after a
+discard and when the window regains focus. If the repository changes during
+the read, Station tries again once. Each caller waits up to eight seconds.
+Each worktree path probe waits up to two seconds and is reused until its
+filesystem call returns. The list's worktree path probes and the size
+reader share two outstanding filesystem slots so worktree checks leave room
+in Node's shared filesystem thread pool. A dead mount can take both slots
+when the walker hangs below the mount and a list probe hangs on its root.
+Until a call returns, affected rows across Projects can read **Could not check
+folder** and new size jobs report busy. Admitted size jobs stay queued. Git discovery and repository confinement
+have separate checks. A Git registration whose lead-back check could not be read
+shows **Could not check folder**. A personal Station's owner can also see
+other linked checkouts. Station leaves out the main checkout, Project folders
+and their nested checkouts, and checkouts containing a chat's recorded working
+folder, even if that working folder has been deleted. It also leaves out
+checkouts containing the Station home or process working folder. Worktree
+names used for chats, Tasks or reviews are excluded. Station
+shows the folder path and offers Copy only for paths with the safe characters
+listed in the [API reference](../reference/api.md#kept-project-worktrees).
+
+The **Kept worktree sizes** preview queues a separate background metadata
+read after listing verified folders. The request can return before the
+walk starts. A single reader rotates across Projects and measures the least
+recently active folder in each Project first. It walks without following symbolic links or
+descending onto another device. POSIX sizes use allocated blocks and Windows
+sizes use logical bytes. Shared hard-linked bytes count only when every link
+was found in the folder. Windows volumes without enough link metadata can
+report an unknown size. Copy-on-write clones can share blocks that the
+estimate counts more than once. Its number describes the folder's estimated
+size, and the space reclaimed can differ. Station limits each walk to one
+minute, one million entries, 250,000 hard-link groups, and 16 MiB of pending
+directory paths. The five-second request budget covers its list read only.
+A partial result stays in memory for one hour and can be retried. If the
+previous filesystem call is still outstanding, the row waits for that call.
+An unreadable result is checked again only when someone retries it while it
+remains cached. Complete sizes stay in memory for up to 24 hours. The cache
+holds 512 entries and activity changes invalidate sizes. A turn starting cancels that chat's
+measurement. Turning off the preview, stopping Station, or five minutes
+without a new queue entry or explicit retry stops queued and active work.
+An aborted walk releases the reader. Its pending filesystem call still holds
+one of the two shared slots until it returns.
+The visible panel polls queued jobs every three seconds, slowing to 15 seconds
+after three minutes. Leaving or hiding the panel stops those requests.
+
+An ephemeral start
 (a webhook delivery) is hidden and never continued, so it keeps the cleanup
 policy. A delegation and a Task state their own policy where they provision.
 

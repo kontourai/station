@@ -185,11 +185,13 @@ the reusable environment credential:
    docker compose exec station ./station environment access list
    ```
 
-3. Approve the exact request ID shown:
+3. Approve the exact request ID using the six digits shown on the requesting device:
 
    ```bash
-   docker compose exec station ./station environment access approve <request-id> --force
+   docker compose exec station ./station environment access approve <request-id>
    ```
+
+   A script needs both `--number <six-digits>` and `--force`.
 
 On successful completion the browser receives a revocable HttpOnly Device
 session and can reconnect. A paired browser is not automatically an approver:
@@ -926,11 +928,11 @@ credential:
 ./station environment access approve <request-id>
 ```
 
-The second command asks for confirmation and uses the host credential only over
-loopback. The phone receives a revocable HttpOnly device session and reconnects
+The second command prompts for the six digits displayed on the phone and uses
+the host credential only over loopback. The phone receives a revocable HttpOnly device session and reconnects
 automatically. If several requests are waiting, use the exact ID shown by
-`access list`; `--latest` is an explicit convenience. Noninteractive SSH also
-requires `--force`. For a non-default instance, export the same `STATION_HOME`
+`access list`; `--latest` is an explicit convenience. Noninteractive SSH requires both
+`--number <six-digits>` and `--force`. For a non-default instance, export the same `STATION_HOME`
 and `STATION_PORT` used at startup (or pass the matching loopback `--api-base`)
 before running either command. The CLI verifies the Station's nonce/HMAC proof
 before it sends authorization, so a wrong local port fails closed.

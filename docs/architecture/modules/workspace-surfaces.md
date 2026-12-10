@@ -85,8 +85,12 @@ projection orders by group, then by order within the group. `customizeItemForVie
 names the item a view belongs to, from the same management ownership, so the page's
 list and the sidebar's Customize button cannot disagree about it. Composition and
 filtering do not invoke labels or badges; Customize projection resolves its optional
-label/route overrides. A
-flag-gated surface stays registered and routable while `getAdvertised` hides it.
+label/route overrides. A flag-gated surface stays registered while
+`getAdvertised` hides it. The Chats registry entry advertises `/chats` in the
+sidebar when the Chat workspace preview is on.
+[`routing.ts`](../../../src-ui/src/app-shell/routing.ts) parses `/chats/<id>`.
+[`App.tsx`](../../../src-ui/src/App.tsx) waits for preview settings before
+opening Chats or showing Page not found.
 Developer advertisement uses the device-scoped `device:developer-tools` flag; other
 flags can come from server previews. `hiddenFromNav` removes the sidebar affordance;
 route, palette, badge, and header callers remain independent projections. Parameterized
@@ -1230,7 +1234,11 @@ of cross-process coordination.
 The [personal routes](../../../src-server/routes/me/personal-layouts.ts) resolve the
 request's authenticated principal. Behind the `pane-apps` preview,
 `POST /api/me/layouts/from-plugin-pane` adds a visible installed plugin pane
-that needs no project as one such Board, idempotently. Agent tools can list,
+that needs no project as one such Board, idempotently.
+`POST /api/me/layouts/from-plugin-layout` does the same for an installed plugin
+layout that needs no repository (#5462), and `POST /api/me/layouts/reorder`
+stores the order the caller's Boards list in, per person, beside them (#5463).
+Agent tools can list,
 read and propose through
 [dedicated tools](../../../src-server/tools/station-control-personal-board-tools.ts)
 and the canonical SDK transport. Agent-originated requests cannot publish.

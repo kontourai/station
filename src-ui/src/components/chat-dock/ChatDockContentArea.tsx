@@ -44,6 +44,9 @@ interface ChatDockContentAreaProps {
   transcriptSnapshotRef?: ComponentProps<
     typeof ChatDockBody
   >['transcriptSnapshotRef'];
+  onLatestForkSource?: ComponentProps<
+    typeof ChatDockBody
+  >['onLatestForkSource'];
   connection?: import('../../connections/station-connection').StationConnection;
   workingDirectory?: string | null;
   /**
@@ -73,6 +76,7 @@ interface ChatDockContentAreaProps {
   modelProviderLabel?: string;
   modelProviders: ComponentProps<typeof ChatDockBody>['modelProviders'];
   agentDefaultModelId: string | null;
+  newChatDefaultModel?: string;
   agentApprovalModeDefault?: unknown;
   /** This Station's `AppConfig.defaultApprovalMode` (#2144 slice 6). */
   stationApprovalModeDefault?: unknown;
@@ -90,6 +94,7 @@ interface ChatDockContentAreaProps {
   sendQueuedForUploads?: boolean;
   chatInput: ComponentProps<typeof ChatDockBody>['chatInput'];
   secondaryActions?: ComposerActionsMenuProps;
+  modelAgentChoices?: ComponentProps<typeof ChatDockBody>['modelAgentChoices'];
   onOpenAgentHandoff?: ComponentProps<
     typeof ChatDockBody
   >['onOpenAgentHandoff'];
@@ -129,6 +134,7 @@ interface ChatDockContentAreaProps {
 function ChatDockContentAreaImpl({
   activeSession,
   transcriptSnapshotRef,
+  onLatestForkSource,
   connection,
   workingDirectory,
   activeOrchestrationSession,
@@ -150,6 +156,7 @@ function ChatDockContentAreaImpl({
   modelProviderLabel,
   modelProviders,
   agentDefaultModelId,
+  newChatDefaultModel,
   agentApprovalModeDefault,
   stationApprovalModeDefault,
   toolPolicyDelivery,
@@ -163,6 +170,7 @@ function ChatDockContentAreaImpl({
   sendQueuedForUploads,
   secondaryActions,
   onOpenAgentHandoff,
+  modelAgentChoices,
   agentHandoffTriggerRef,
   isHistoryOpen,
   sideChatsEnabled = false,
@@ -283,6 +291,7 @@ function ChatDockContentAreaImpl({
               activeSession={activeSession}
               readerPositionProject={projectScope?.slug ?? null}
               transcriptSnapshotRef={transcriptSnapshotRef}
+              onLatestForkSource={onLatestForkSource}
               workingDirectory={workingDirectory}
               activeOrchestrationSession={activeOrchestrationSession}
               activeOrchestrationSessionRead={activeOrchestrationSessionRead}
@@ -298,6 +307,7 @@ function ChatDockContentAreaImpl({
               modelProviderLabel={modelProviderLabel}
               modelProviders={modelProviders}
               agentDefaultModelId={agentDefaultModelId ?? undefined}
+              newChatDefaultModel={newChatDefaultModel}
               agentApprovalModeDefault={agentApprovalModeDefault}
               stationApprovalModeDefault={stationApprovalModeDefault}
               toolPolicyDelivery={toolPolicyDelivery}
@@ -311,6 +321,7 @@ function ChatDockContentAreaImpl({
               sendQueuedForUploads={sendQueuedForUploads}
               secondaryActions={secondaryActions}
               onOpenAgentHandoff={onOpenAgentHandoff}
+              modelAgentChoices={modelAgentChoices}
               agentHandoffTriggerRef={agentHandoffTriggerRef}
               setShowStatsPanel={onToggleStatsPanel}
               onOpenBackgroundTasks={onOpenBackgroundTasks}

@@ -1,0 +1,7 @@
+{
+  "revision": "8b6610fe7a8c6e0fd1f19ca009061dec78df635a",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the popover-layer change: ResponsiveDialogSurface raises a popover just above a higher-layer host (dialog/system) via --responsive-host-raised-layer; anchored composer popovers default to start alignment; ChatInboxHoverCard drops its duplicate check; Agent picker drops a dead z-index. This document makes no claim about popover stacking or anchoring that changes; dock and composer popovers keep the popover layer (dock 9200 < 9250). Checked by focused ResponsiveDialogSurface/InboxRow tests, fault injection and a live 1280px/393px light/dark check of New automation.","inputs":["src-ui/src/components/chat-dock/ChatInboxHoverCard.tsx"]}
+  ]
+}

@@ -90,6 +90,7 @@ const VERBS: Record<string, VerbSpec> = {
       '  --allow-default-home-clean',
       '                        Explicitly allow deleting the selected channel default home',
       '  --build               Force rebuild before starting',
+      '  --safe-mode           Start the shell with plugin browser code disabled',
       '  --watch               Development mode: server restarts on source edits, UI is the Vite',
       '                        dev server (hot reload) proxying to it. Loopback only; use a',
       '                        distinct home and ports (see docs/guides/development.md)',
@@ -485,6 +486,9 @@ const VERBS: Record<string, VerbSpec> = {
       // `station environment --help` denied the verb the Computers page tells
       // users to run. `offer` above had the same usage-but-not-actions gap.
       'peers',
+    ],
+    detail: [
+      'Approving asks for the six-digit number the device shows. Scripts pass --number with --force.',
     ],
   },
   'media-tools': {

@@ -108,6 +108,10 @@ vi.mock('@kontourai/station-sdk', async (importActual) => {
       };
     },
     useDeletePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
+    usePersonalAppOrderCapability: () => ({ data: undefined }),
+    useReorderPersonalLayoutsMutation: () => ({ mutate: () => {} }),
+    usePluginsQuery: () => ({ data: [] }),
+    useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
     useUpdatePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
     usePromotePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   };

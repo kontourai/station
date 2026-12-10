@@ -2579,7 +2579,8 @@ stopped the Agent's turn (any other stop reads `failed`). Each row's `decisions`
 `suppressed` (with a reason) for an `observe` rule, `intent-retained` or
 `suppressed` for a `live` one, plus the rule name, action kind, Project, Agent
 and episode id. `polls` retains partial coverage and failed observations with
-their last poll time and cursor; missing coverage is not success.
+their last poll time, cursor and next due time (from the source's current
+interval); missing coverage is not success.
 
 `sources` and `rules` print the configuration with its
 `configurationFingerprint`. `source-create` creates a disabled `github-poll`
@@ -2978,7 +2979,7 @@ unfinished until the service has been started to finish it, or one that needs
 an operator until the restore has succeeded.
 
 A device connected to such a server can start the same update: open the
-sidebar's **Updates** panel → **Connected server** → **Check for server
+sidebar's **Updates** panel → the server's card → **Check for server
 updates**, or the same control in Settings → System → Connected Station
 server. This fetches the signed
 public manifest the install records (`manifestUrl` in
@@ -3292,7 +3293,7 @@ release-specific and must not contain the Station home.
 Start the application server and UI. Builds automatically on first run if `dist-server/` or `dist-ui/` are missing.
 
 ```
-station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force] [--allow-default-home-clean] [--build] [--watch] [--home=<dir>] [--base=<dir>] [--temp-home] [--instance=<name>] [--log[=<path>]] [--allowed-origin=<origin>]...
+station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force] [--allow-default-home-clean] [--build] [--safe-mode] [--watch] [--home=<dir>] [--base=<dir>] [--temp-home] [--instance=<name>] [--log[=<path>]] [--allowed-origin=<origin>]...
 ```
 
 | Flag | Default | Description |
@@ -3304,6 +3305,7 @@ station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force
 | `--force` | — | Skip the confirmation prompt for destructive cleanup |
 | `--allow-default-home-clean` | — | Required together with `--force` to delete the selected default runtime home |
 | `--build` | — | Force rebuild before starting (even if dist exists) |
+| `--safe-mode` | — | Start the shell in [Safe mode](../guides/plugins.md#safe-mode) with plugin browser code paused. The operator can leave Safe mode from the recovery screen. |
 | `--watch` | — | Development mode: server under `tsx watch`, UI as the Vite dev server proxying to it; loopback only, builds nothing. See [Development](../guides/development.md#running-a-second-station-in-development-mode) |
 | `--home=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | Runtime home for this instance — isolated **and** persistent. It never changes shared profiles; cannot be combined with `--temp-home` or `--base` |
 | `--base=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | The same runtime-only setting as `--home` |
@@ -3520,7 +3522,7 @@ station environment operator passkeys approve <code> [--device=<id-prefix>] [--a
 station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]
 station environment operator passkeys revoke <passkey-id> [--api-base=<loopback-url>|--station=<name>]
 station environment access list [--api-base=<loopback-url>|--station=<name>]
-station environment access approve [<request-id-or-offer-id>|--latest] [--scope=<scope,…>] [--force] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]
+station environment access approve <request-id> [--number=<six digits> --force] [--scope=<scope,…>] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]
 station environment access deny [<request-id-or-offer-id>|--latest] [--force] [--api-base=<loopback-url>|--station=<name>]
 station environment access devices [--json] [--api-base=<url>|--station=<name>]
 station environment access scope <device-id|id-prefix|name> (--add=<scope,…>|--remove=<scope,…>|--set=<scope,…>) [--dry-run] [--api-base=<url>|--station=<name>]
@@ -3555,7 +3557,9 @@ station environment peers remove <environment-id>
   only non-secret reset metadata; run the explicit credential show command to
   bootstrap a client afterward.
 - `environment offer` discovers the active local Station through its
-  owner-validated local service record, verifies the loopback listener's identity and
+  owner-validated local service record (`<home>/runtime/active-local.json`,
+  written by `station start` and by the desktop app's own Station, and removed
+  when either stops), verifies the loopback listener's identity and
   proof before sending the operator credential, then creates the existing
   device-pairing offer and prints its expiry, short manual pairing code, plaintext
   `station-pairing:v1:` payload, and terminal QR. `--client-channel` selects the
@@ -3563,20 +3567,29 @@ station environment peers remove <environment-id>
   and other unsupported client channels are refused before local identity or
   network work, including with `--payload-only`, which prints only the raw offer.
   A loopback offer is explicitly
-  not reachable from a phone; it does not guess or advertise a LAN address.
+  not reachable from a phone; it does not guess or advertise a LAN address,
+  and says to rerun with `--tailscale` or `--advertise-url=<url>`.
   Under a [managed policy](../guides/managed-policy.md#network-exposure)
   without `remote` clients, `--tailscale` is refused before any `tailscale`
   command runs, and the server refuses the offer itself.
-  `--tailscale` reads the active machine's MagicDNS name and HTTPS Serve status,
-  refuses a foreign or unrecognized HTTPS mapping, and then publishes only
-  the already-validated loopback listener origin as `https://<magicdns>`.
-  `--tailscale-serve-port` selects a strict port from 1 through 65535 (default
-  443) and requires `--tailscale`; the selected port is used for the endpoint,
-  mapping, and manual teardown guidance. Before minting a Tailscale offer, the
-  CLI probes the verified local host with the published Origin. If the host
-  refuses that Origin, it prints the exact `--allowed-origin=<https-origin>`
-  startup setting to apply and asks you to restart the instance. It does not
-  change the allowlist or remove the Serve mapping automatically. An explicit
+  `--tailscale` runs Tailscale from the macOS app bundle
+  (`/Applications/Tailscale.app`) or `tailscale` on PATH, as the server does,
+  reads the active machine's MagicDNS name and HTTPS Serve status, never
+  overwrites a foreign or unrecognized HTTPS mapping, and publishes only the
+  already-validated loopback listener origin. Without
+  `--tailscale-serve-port` it reuses an HTTPS address that already serves this
+  Station, and otherwise takes the first of ports 443, 8443, 8444, 8445 and
+  10000 that is free (443 gives `https://<magicdns>`); when that is not 443 it
+  prints which port it chose and why. `--tailscale-serve-port` selects one
+  strict port from 1 through 65535 and requires `--tailscale`; a mapping on
+  that port that is not this Station is refused. The chosen port is used for
+  the endpoint, mapping, and manual teardown guidance. Before minting a
+  Tailscale offer, the CLI probes the verified local host with the published
+  Origin. Station accepts its own Serve address by itself when that address
+  serves only this Station and Funnel is off; if it still refuses, the CLI
+  names the address to add under **Station › Devices with access › Allowed
+  addresses**. It does not change that list or remove the Serve mapping
+  automatically. An explicit
   remote `--advertise-url` is described as operator-managed reachability rather
   than loopback; test it from the joining Device. Offer expiry
   never changes Serve and Station never enables Funnel. The printed QR and
@@ -5093,7 +5106,7 @@ project or saved-default Station. Explicit `--station`, `--api-base` and
 Use the same `STATION_HOME` and CLI channel as the running host. Discovery does
 not authorize a remote Station or replace the local identity/proof checks.
 
-`station environment access approve <request-id> --api-base=http://127.0.0.1:<port>` requires the selected Station home (`STATION_HOME` or its saved local binding). The packaged client uses the same read-only record validation and listener challenge proof as the host. Non-interactive approval still requires `--force`; ordinary interactive use asks for confirmation.
+`station environment access approve <request-id> --api-base=http://127.0.0.1:<port>` requires the selected Station home (`STATION_HOME` or its saved local binding). The packaged client uses the same read-only record validation and listener challenge proof as the host. The interactive command asks for the six digits shown on the requesting device. Enter a blank line to cancel. Non-interactive approval requires both `--number` and `--force`. Name the request by ID when several are waiting. A wrong six-digit entry turns that request down.
 
 
 ### Recognize a verified person across devices
@@ -5102,7 +5115,7 @@ On the computer operating the Station, run
 `station environment access approve <request-id> --bind-person` to explicitly
 bind a verified Tailscale pairing request to that person. The CLI verifies the
 local Station before presenting its operator credential, and the confirmation
-names the verified subject. Non-interactive use also requires `--force`.
+names the verified subject. Type the number shown on the requesting device. Non-interactive use requires `--number` and `--force`.
 
 The option is valid only for approval of a server-verified identity. It adds no
 Project membership or device scope. Without it, approval remains device-only.

@@ -100,7 +100,9 @@
 
     "src-server/runtime/agents/durable-agent-tools.ts",
 
-    "src-server/services/connections/route-publications.ts"
+    "src-server/services/connections/route-publications.ts",
+
+    "src-server/services/lsp/lsp-pool-service.ts"
   ],
 
   "checks": [

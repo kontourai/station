@@ -619,16 +619,24 @@ export function useChatInput({
         /** The host holds a queued follow-up's files (`followUpAttachments`). */
         queueFilesOnBusy?: boolean;
         /** Called once the send has settled: whether Station admitted it. */
-        onSent?: (admitted: boolean) => void;
+        onSent?: (admitted: boolean, result: boolean | undefined) => void;
         /** What became of this send at the server: see `useSendMessage`. */
         onAdmission?: (
           status: 'accepted' | 'not-invoked' | 'indeterminate',
         ) => void;
+        onAccepted?: NonNullable<
+          Parameters<typeof sendMessageAction>[7]
+        >['onAccepted'];
+        onStationRefusal?: () => void;
+        onForegroundRequest?: () => void;
+        onPrepared?: (message: string, connection?: StationConnection) => void;
+        startSignal?: AbortSignal;
       },
     ) => {
       if (!sessionId || !agentSlug) return;
       const submittedExperienceDraft = activeChatState?.skillExperienceDraft;
       const prepared = await prepareOutgoingText(overrideText);
+      if (options?.startSignal?.aborted) return;
       if (!prepared) return;
       if ('refused' in prepared) {
         showToast(prepared.refused, 'error');
@@ -724,6 +732,7 @@ export function useChatInput({
         draftTimerRef.current = null;
         clearDraft(sessionId);
       };
+      options?.onPrepared?.(text.trim(), connection);
       const sent = await sendMessageAction(
         sessionId,
         agentSlug,
@@ -747,6 +756,13 @@ export function useChatInput({
           connection,
           onDurable: handOffDraft,
           ...(options?.onAdmission ? { onAdmission: options.onAdmission } : {}),
+          ...(options?.onAccepted ? { onAccepted: options.onAccepted } : {}),
+          ...(options?.onStationRefusal
+            ? { onStationRefusal: options.onStationRefusal }
+            : {}),
+          ...(options?.onForegroundRequest
+            ? { onForegroundRequest: options.onForegroundRequest }
+            : {}),
         },
       );
       // Refused after the handoff: the composer has the text back, so its
@@ -764,6 +780,7 @@ export function useChatInput({
       // debounce-persisted draft behind meant every queued message ALSO
       // surfaced as a global "Unsent draft" row in the sidebar, forever.
       const postSendState = activeChatsStore.getSnapshot()[sessionId];
+      const sendResult = typeof sent === 'boolean' ? sent : undefined;
       if (
         sent === true ||
         postSendState?.status === 'queued' ||
@@ -776,7 +793,7 @@ export function useChatInput({
             .some((quote) => !submittedQuotes.includes(quote))
         ) {
           chatDraftsStore.consumeQuotes(sessionId, submittedQuotes);
-          options?.onSent?.(sent === true);
+          options?.onSent?.(sendResult === true, sendResult);
           return;
         }
         pendingDraftRef.current = null;
@@ -786,7 +803,7 @@ export function useChatInput({
       }
       // Whether Station admitted the send: one kept in the outbox for its
       // delivery lookup, or refused, was not.
-      options?.onSent?.(sent === true);
+      options?.onSent?.(sendResult === true, sendResult);
     },
     [
       sessionId,
@@ -1030,7 +1047,7 @@ export function useChatInput({
   }, [sessionId, attachmentStages, updateChat, cancelAttachmentStage]);
 
   const handleModelSelect = useCallback(
-    (model: SelectableModel) => {
+    (model: SelectableModel, keepPickerOpen = false) => {
       if (!sessionId) return;
       const agentModelId =
         typeof agentDefaultModel === 'string' ? agentDefaultModel : undefined;
@@ -1065,7 +1082,7 @@ export function useChatInput({
           content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${model.name}**`,
         });
       }
-      closeModel();
+      if (!keepPickerOpen) closeModel();
     },
     [
       sessionId,

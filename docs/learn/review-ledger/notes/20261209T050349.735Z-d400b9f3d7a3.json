@@ -1,0 +1,11 @@
+{
+  "revision": "baec661180613ea903153bfdeac6247622b276cb",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the failed-removal response and its caller. The shared confirmation displays the server's sentence for a Git removal failure.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that both Discard entry points give the same server guidance after a failed Git removal. The Project settings fixture checks the sentence in the response.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the added assertion for the failed-removal message in Project settings. The fixture uses the sentence sent for a partial Git removal.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]}
+  ]
+}

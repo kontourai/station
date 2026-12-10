@@ -7,6 +7,7 @@
  */
 export const TABLED_CAPABILITY_FLAGS: readonly string[] = Object.freeze([
   'peerChatTunnelV1',
+  'personalAppOrder',
   'delegationLocalConversationV1',
   'childWorkSteering',
   'connectionRoutes',
@@ -15,7 +16,10 @@ export const TABLED_CAPABILITY_FLAGS: readonly string[] = Object.freeze([
   'eventStreamResume',
   'followUpAttachments',
   'newChatDefault',
+  'pluginAgentEngines',
   'pluginPaneApps',
+  'pluginLayoutApps',
+  'pluginRegistryAgentEngines',
   'privateMemoryReview',
   'privateOperationalOutcomes',
   'projectSchedules',

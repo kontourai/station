@@ -201,7 +201,9 @@ reviewer.
 Project policy is a source ceiling, separate from per-action approval.
 [Tool library state](../../src-server/services/plugins/tool-library-service.ts)
 checks exact Project bindings for Project-authored agents and source selections
-for all agents used in a Project. Session resolution validates inherited defaults;
+for all agents used in a Project. A listed built-in `station-browser` with no
+catalog integration of that id is not a source, so it is not checked; a stored
+integration under that id is. Session resolution validates inherited defaults;
 managed native loading validates added Project tools. Dormant-session recovery
 uses the same authored-definition gate as new sessions. Permission refusals and
 unreadable Project defaults or policy stop startup; they cannot fall back to an

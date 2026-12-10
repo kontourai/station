@@ -1,0 +1,7 @@
+{
+  "revision": "2f937c0b0b1a166f7c8c92b64b23c008eaf6da6d",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Verified route refusals use authored text and manual routine results expose outcome and run identity. The Settings guide matches the preview admission, quiet creation and routine controls.","inputs":["docs/user/settings.md","src-server/routes/orchestration/standing-agents.ts","src-server/services/orchestration/standing-agents-service.ts","src-ui/src/views/standing-agents/StandingAgentInspector.tsx"]}
+  ]
+}
