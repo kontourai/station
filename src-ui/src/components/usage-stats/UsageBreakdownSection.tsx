@@ -1,3 +1,4 @@
+import { useShowEstimatedCosts } from '../../lib/cost-formatting';
 import { AgentIcon } from '../icons/AgentIcon';
 import { AgentGlyph, TargetGlyph } from '../icons/Glyph';
 import { Empty } from '../state';
@@ -20,6 +21,7 @@ function ModelRow({
   stats: any;
   total: number;
 }) {
+  const showEstimates = useShowEstimatedCosts();
   const percentage = total > 0 ? (stats.messages / total) * 100 : 0;
   const displayName = getUsageModelDisplayName(models, model);
 
@@ -27,7 +29,7 @@ function ModelRow({
     `Model: ${displayName}`,
     `ID: ${model}`,
     `Messages: ${stats.messages}`,
-    `Recorded cost: ${formatRecordedCost(stats)}`,
+    `Recorded cost: ${formatRecordedCost(stats, showEstimates)}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -42,7 +44,7 @@ function ModelRow({
       <span className="usage-breakdown-header">
         <span className="usage-breakdown-name">{displayName}</span>
         <span className="usage-breakdown-stats">
-          {stats.messages} msgs · {formatRecordedCost(stats)}
+          {stats.messages} msgs · {formatRecordedCost(stats, showEstimates)}
         </span>
       </span>
       <span className="usage-breakdown-bar">
@@ -71,6 +73,7 @@ function AgentRow({
   stats: any;
   total: number;
 }) {
+  const showEstimates = useShowEstimatedCosts();
   const percentage = total > 0 ? (stats.messages / total) * 100 : 0;
   const agentConfig = agents.find((entry) => entry.slug === agent);
   const isAcp = agentConfig?.engineConnectionType === 'acp';
@@ -92,7 +95,7 @@ function AgentRow({
           {displayName}
         </span>
         <span className="usage-breakdown-stats">
-          {stats.messages} msgs · {formatRecordedCost(stats)}
+          {stats.messages} msgs · {formatRecordedCost(stats, showEstimates)}
         </span>
       </span>
       <span className="usage-breakdown-bar">

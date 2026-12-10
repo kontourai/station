@@ -2,13 +2,15 @@ import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type {
   ChildUsageRelation,
-  ThreadUsageEstimatedCost,
   ThreadUsageFigures,
   ThreadUsageNode,
-  ThreadUsageReportedCost,
   ThreadUsageTree,
 } from '@kontourai/station-contracts/thread-usage-tree';
 import { useState } from 'react';
+import {
+  formatCostBuckets,
+  useShowEstimatedCosts,
+} from '../../lib/cost-formatting';
 import { formatDuration } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { describeReadFailure } from '../state';
@@ -62,37 +64,10 @@ function describeCacheInclusion(
   }
 }
 
-function formatMoney(amount: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: amount > 0 && amount < 0.01 ? 4 : 2,
-    }).format(amount);
-  } catch {
-    // A currency code Intl does not know is still shown, never dropped.
-    return `${amount.toFixed(2)} ${currency}`;
-  }
-}
-
-function formatCostBuckets(
-  reported: readonly ThreadUsageReportedCost[] | undefined,
-  estimated: readonly ThreadUsageEstimatedCost[] | undefined,
-): string | undefined {
-  const parts = [
-    ...(reported ?? []).map(
-      (bucket) => `${formatMoney(bucket.amount, bucket.currency)} reported`,
-    ),
-    ...(estimated ?? []).map(
-      (bucket) => `~${formatMoney(bucket.amount, bucket.currency)} estimated`,
-    ),
-  ];
-  // Listed side by side, never joined with "+": these amounts are not
-  // summable with each other.
-  return parts.length > 0 ? parts.join(' · ') : undefined;
-}
-
-function figureParts(own: ThreadUsageFigures | undefined): string[] {
+function figureParts(
+  own: ThreadUsageFigures | undefined,
+  showEstimates: boolean,
+): string[] {
   if (!own) return ['nothing reported'];
   return [
     formatTokens(own.totalTokens),
@@ -102,7 +77,7 @@ function figureParts(own: ThreadUsageFigures | undefined): string[] {
     own.unverifiedTokens !== undefined
       ? `${own.unverifiedTokens.toLocaleString()} tokens reported (meaning not established)`
       : undefined,
-    formatCostBuckets(own.reportedCost, own.estimatedCost),
+    formatCostBuckets(own.reportedCost, own.estimatedCost, showEstimates),
     own.toolUses !== undefined
       ? `${own.toolUses} tool ${own.toolUses === 1 ? 'use' : 'uses'}`
       : undefined,
@@ -133,7 +108,13 @@ function flatten(node: ThreadUsageNode): ThreadUsageNode[] {
   return [node, ...node.children.flatMap(flatten)];
 }
 
-function BreakdownRow({ node }: { node: ThreadUsageNode }) {
+function BreakdownRow({
+  node,
+  showEstimates,
+}: {
+  node: ThreadUsageNode;
+  showEstimates: boolean;
+}) {
   const relation = describeRelation(node);
   const notCounted =
     node.relation &&
@@ -152,7 +133,7 @@ function BreakdownRow({ node }: { node: ThreadUsageNode }) {
         )}
       </div>
       <div className="thread-usage-breakdown__figures">
-        {figureParts(node.own).join(' · ')}
+        {figureParts(node.own, showEstimates).join(' · ')}
       </div>
       {relation && (
         <div
@@ -181,6 +162,7 @@ export function ThreadUsageBreakdown({
   error?: unknown;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const showEstimates = useShowEstimatedCosts();
   if (isLoading)
     return (
       <section className="thread-usage-breakdown" aria-busy="true">
@@ -204,6 +186,7 @@ export function ThreadUsageBreakdown({
   const cost = formatCostBuckets(
     total.cost.reportedCost,
     total.cost.estimatedCost,
+    showEstimates,
   );
   const partial = !total.tokens.complete || !total.cost.complete;
   const rows = flatten(tree.root);
@@ -255,6 +238,7 @@ export function ThreadUsageBreakdown({
             <BreakdownRow
               key={`${index}:${node.kind}:${node.id}`}
               node={node}
+              showEstimates={showEstimates}
             />
           ))}
         </ul>
