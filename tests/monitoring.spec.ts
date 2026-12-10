@@ -223,15 +223,17 @@ test.describe('Monitoring', () => {
         const readActions = () =>
           page.locator('.monitoring-toolbar').evaluate((toolbar) => {
             const origin = toolbar.getBoundingClientRect();
+            // Keep Chromium layout precision and discard float subtraction noise.
+            const toLayoutUnits = (pixels: number) => Math.round(pixels * 64);
             return [
               ...toolbar.querySelectorAll('.live-mode-toggle, .btn-secondary'),
             ].map((button) => {
               const rect = button.getBoundingClientRect();
               return {
-                x: rect.x - origin.x,
-                y: rect.y - origin.y,
-                width: rect.width,
-                height: rect.height,
+                x: toLayoutUnits(rect.x - origin.x),
+                y: toLayoutUnits(rect.y - origin.y),
+                width: toLayoutUnits(rect.width),
+                height: toLayoutUnits(rect.height),
               };
             });
           });
