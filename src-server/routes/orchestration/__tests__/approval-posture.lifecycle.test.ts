@@ -839,7 +839,8 @@ describe('approval posture probe table under server order (#2436)', () => {
       const bashPrefixCall = {
         toolName: 'Bash',
         toolInput: { command: 'npm ls react' },
-        claudeAsk: {},
+        decisionReason: 'This command requires approval',
+        claudeAsk: { decisionReasonType: 'other' },
         suggestions: [
           {
             type: 'addRules',
