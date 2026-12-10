@@ -1,0 +1,13 @@
+{
+  "revision": "a4a908762613cbbe17931cdba3bf658464935c7b",
+
+  "notes": [
+    {"path":"docs/design/knowledge-foundation.md","note":"The Files page owns the Knowledge section title. Removed the repeated inner heading. The Documents group, indexing action and upload behavior stay available under that title.","inputs":["src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The Files page owns the Knowledge section title. Removed the repeated inner heading. The Documents group, indexing action and upload behavior stay available under that title.","inputs":["src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The Files page owns the Knowledge section title. Removed the repeated inner heading. The Documents group, indexing action and upload behavior stay available under that title.","inputs":["src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The route test checks skipped projects carry no instructions preview because the importer applies none. Create and overwrite entries still include the proposed text and the plan digest binds it.","inputs":["src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts"]}
+  ]
+}
