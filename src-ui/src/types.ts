@@ -617,6 +617,7 @@ export type AppConfig = Partial<
 /** The Station page's sections; their paths and words live in `views/station/station-sections.ts`. */
 export type StationSection =
   | 'overview'
+  | 'fleet'
   | 'devices'
   | 'people'
   | 'stations'
@@ -659,6 +660,7 @@ export type NavigationView =
   | { type: 'registry'; tab?: RegistryCatalogTab }
   | { type: 'developer'; tab?: DeveloperTab }
   | { type: 'schedule' }
+  | { type: 'standing-agents' }
   /** One automation's own page: `/automations/<name>`, `name` its slug. */
   | { type: 'automation'; name: string }
   | { type: 'settings' }

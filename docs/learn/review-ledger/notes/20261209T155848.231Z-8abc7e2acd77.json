@@ -1,0 +1,7 @@
+{
+  "revision": "b50c4f4db259625761203a0516fe36e66e04f9bf",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the pre-push test manifest and whole-tree classifier. The new fixture entry covers recursive snapshots of three tracked temporary coding checkouts. The portable floor still requires every repository source-tree walker to be scheduled or classified.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

@@ -260,11 +260,14 @@ anyone holding it can pair once before it expires, without another approval.
 Cancel an unused invitation to prevent it being redeemed. Revoking a paired
 device removes access it already received.
 
-For a terminal-only host, run `station-nightly environment offer` on the
-computer running your Nightly install (or `./station environment offer` from a
-source checkout). This prints a single-use invitation with Standard access.
-Use `--scope=orchestration:read` for read-only access or `--require-approval`
-to review the recipient before granting access.
+From a terminal, run `station-nightly environment offer` on the computer
+running Station Nightly, whether the desktop app or `station-nightly start`
+started it (or `./station environment offer` from a source checkout). This
+prints a single-use invitation with Standard access. Add `--tailscale` to
+publish this Station privately on your tailnet so a phone there can reach it;
+if another app already uses HTTPS port 443, it picks another port and says
+which. Use `--scope=orchestration:read` for read-only access or
+`--require-approval` to review the recipient before granting access.
 
 A browser that arrives without an invitation can choose **No code? Ask for
 access** (a web page asks only from the Station's own address; from another
@@ -637,6 +640,16 @@ show what **Start** will use:
   Preview is on, and **Copy link to this draft** while
   [**Prompt links**](settings.md#feature-previews) is on; with both off there
   is no **⋯**.
+
+With [**Start on several models**](settings.md#feature-previews) enabled, open
+**Agent & model** in the chat dock and choose **Add model** next to **Model**.
+In a worktree Project on this Station, you can pick up to four models for
+the same request. If the current branch has no commit, make a first commit
+to use **Add model**.
+Station starts them in order. Each accepted chat must confirm its own
+worktree before Station starts another. Each chat bills separately. If you
+pick permissions, Add model only offers engines that can use them. Reloading
+the page drops any starts Station has yet to send and shows no notice.
 
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;

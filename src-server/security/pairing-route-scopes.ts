@@ -4122,6 +4122,18 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     },
     { method: 'PUT', path: '/api/orchestration/coordinator' },
     { method: 'DELETE', path: '/api/orchestration/coordinator' },
+    { method: 'GET', path: '/api/orchestration/standing-agents' },
+    { method: 'POST', path: '/api/orchestration/standing-agents' },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id' },
+    { method: 'PATCH', path: '/api/orchestration/standing-agents/:id' },
+    { method: 'DELETE', path: '/api/orchestration/standing-agents/:id' },
+    { method: 'POST', path: '/api/orchestration/standing-agents/:id/start' },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id/routines' },
+    { method: 'POST', path: '/api/orchestration/standing-agents/:id/routines' },
+    {
+      method: 'POST',
+      path: '/api/orchestration/standing-agents/:id/routines/:name/:action',
+    },
     // #2061 Boards: the family read/mutate split is exactly right here —
     // every leaf resolves its owner from the request principal and can reach
     // no other principal's records, so none is more sensitive than the family.
@@ -4157,6 +4169,10 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // `POST /api/me/layouts` writes, from an installed plugin pane the caller
     // can see; it reads no other person's or Station's data.
     { method: 'POST', path: '/api/me/layouts/from-plugin-pane' },
+    // #5462 the same write for an installed plugin's layout: one of the
+    // caller's own Boards, from a plugin the caller can see; it reads no other
+    // person's or Station's data.
+    { method: 'POST', path: '/api/me/layouts/from-plugin-layout' },
     { method: 'PUT', path: '/api/projects/:slug/layout-policy' },
     // #5066 whether the Project's Tasks watch the pull requests they keep. It
     // writes one Project setting; the runtime Project guard admits only the

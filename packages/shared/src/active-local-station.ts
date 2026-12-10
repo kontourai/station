@@ -1,3 +1,13 @@
+/**
+ * `<home>/runtime/active-local.json`: the loopback API base of the Station
+ * process currently serving a home, so a CLI on the same machine can find it
+ * (`station environment offer`, `core-api`'s base resolution). Two writers
+ * own it, never at once for one home: `station start` (on behalf of the
+ * process it launched) and a desktop sidecar server, which publishes for
+ * itself when its shell sets {@link PUBLISH_ACTIVE_LOCAL_ENV}. Publishing
+ * replaces whatever record is there; each writer removes only a record
+ * naming its own pid and address.
+ */
 import { randomUUID } from 'node:crypto';
 import {
   chmodSync,
@@ -17,16 +27,36 @@ import {
 } from 'node:fs';
 import { isIP } from 'node:net';
 import { dirname, join } from 'node:path';
-import { acquireFileMutationLock } from '@kontourai/station-shared/lifecycle-events';
+import { acquireFileMutationLock } from './lifecycle-events.js';
 import {
   admitStationRuntimeHome,
   resolveRuntimeHome,
-} from '@kontourai/station-shared/runtime-path-resolver';
+} from './runtime-path-resolver.js';
 
 interface ActiveLocalStationRecord {
   schemaVersion: 1;
   apiBase: string;
   ownerPid: number;
+}
+
+/**
+ * Set to `1` by the desktop shell on its sidecar: that server publishes and
+ * removes its own record. `station start` publishes for its child instead and
+ * removes this from the child's environment.
+ */
+export const PUBLISH_ACTIVE_LOCAL_ENV = 'STATION_PUBLISH_ACTIVE_LOCAL';
+
+/**
+ * The loopback API base a CLI on this machine uses for a listener bound to
+ * `host`. A wildcard listener answers on loopback too; any other address is
+ * recorded as IPv4 loopback, as `station start` always has.
+ */
+export function activeLocalApiBase(host: string, serverPort: number): string {
+  if (host === '0.0.0.0') return `http://127.0.0.1:${serverPort}`;
+  if (host === '::') return `http://[::1]:${serverPort}`;
+  if (host === '::1') return `http://[::1]:${serverPort}`;
+  if (host.startsWith('127.')) return `http://${host}:${serverPort}`;
+  return `http://127.0.0.1:${serverPort}`;
 }
 
 export function activeLocalStationPath(stationHome?: string): string {
