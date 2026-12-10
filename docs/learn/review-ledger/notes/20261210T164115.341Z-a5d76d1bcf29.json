@@ -1,0 +1,13 @@
+{
+  "revision": "cbfca7fb5860a6169a55401ce6e5ae7031103ff5",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The Chats menu keeps the normal refresh signal for a healthy list and leaves recovery feedback on the held note. Chat and composer placement follow the existing flow.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Healthy Chats refresh keeps its header signal while failed reads use the note. Dock placement and focus behavior follow the existing rules.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked phone Chats action routing. A healthy action shows the regular refresh status and a failed read uses the single recovery note.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The phone Chats action still refreshes from the menu. When a held read failed, the note carries retry feedback.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]}
+  ]
+}
