@@ -50,9 +50,10 @@ test('a grouped approval fits the phone, with one inline decision and reachable 
     { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
   );
   try {
-    await page.addStyleTag({
+    const appStyles = await page.addStyleTag({
       content: resolveCssImports(resolve('src-ui/src/index.css')),
     });
+    await appStyles.evaluate((style) => document.head.prepend(style));
     const review = page.getByRole('button', { name: '1 of 2 · Review all' });
     const group = page.locator('.tool-call-batch');
     const allow = group.getByRole('button', {
