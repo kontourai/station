@@ -1,0 +1,19 @@
+{
+  "revision": "eba19884a5c362fc85f8ea1f7d9ae9abe3e7b305",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked kept-worktree metadata walks across Project rotation, logical and physical cancellation, cache expiry, concurrent folder changes and the idle boundary. Domain tests cover the next folder after a hung call, call recovery, link reuse, and filesystem slot accounting.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts","src-server/services/projects/__tests__/project-worktree-sizes.test.ts","src-server/services/projects/project-worktree-sizes.ts","src-server/utils/worktree-fs-budget.ts","src-server/utils/__tests__/worktree-fs-budget.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the sizes route through the fresh person and Session authority checks, busy row fallback, the retry query and the stopped-by reason contract.","inputs":["docs/reference/api.md","packages/contracts/src/project-worktree-sizes.ts","src-server/routes/projects/project-worktree-routes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the visible estimate and lower-bound wording, the unreadable retry action and the paused-turn update against the settings UI and client tests.","inputs":["docs/user/getting-started.md","src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the preview settings against the merged runtime definitions, including the Standing Agents entry and the separately bound kept-worktree size reader.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the kept-worktree API changes against dependent guides. The terminal and integration endpoints they reference retain their existing requests and authorization.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the kept-worktree API changes against dependent guides. The terminal and integration endpoints they reference retain their existing requests and authorization.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the new held-turn and unreadable retry tests in the separate worktree panel and checked the knowledge-settings fixtures cited by the guide.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]}
+  ]
+}

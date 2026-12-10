@@ -44,6 +44,7 @@ import {
   readJsonFile,
   readTextFileBounded,
 } from '@kontourai/station-shared/json-file-storage';
+import { withinDeadline } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
@@ -131,22 +132,17 @@ export async function readProjectChatWorktreeBase(
   const folder = expandTilde(project.workingDirectory?.trim() ?? '');
   if (!folder) return 'unchecked';
   const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<WorktreeBase>((done) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      done('unchecked');
-    }, WORKTREE_BASE_TIMEOUT_MS);
-  });
   try {
-    return await Promise.race([
+    return await withinDeadline(
       checkWorktreeBase(resolve(folder), controller.signal),
-      deadline,
-    ]);
+      WORKTREE_BASE_TIMEOUT_MS,
+      () => {
+        controller.abort();
+        return 'unchecked' as const;
+      },
+    );
   } catch {
     return 'unchecked';
-  } finally {
-    clearTimeout(timer);
   }
 }
 

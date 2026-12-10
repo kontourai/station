@@ -65,10 +65,11 @@ timestamps cannot advance the cursor. Coverage is limited to the pages returned.
 
 `station automation deliveries --limit=50` returns an `AutomationDeliveryPage`:
 `deliveries` contains bounded, payload-free records; `polls` shows each observed
-source's last poll time, last accepted cursor when present, and `ok`, `partial`,
-`unauthorized` or `unavailable`. A failed poll does not erase earlier evidence or
-advance its cursor. Configuration/storage errors remain failures, not empty
-success. This command requires management access; a disabled preview responds
+source's last poll time, workflow coverage cursor when present, and `ok`,
+`partial`, `unauthorized` or `unavailable`. A failed workflow-run poll keeps
+its earlier coverage cursor. A failed item poll can keep the prefix it
+classified. Configuration and storage errors are explicit failures. This
+command requires management access. A disabled preview responds
 with `feature_preview_disabled` and its Settings link.
 
 Delivery deduplication, opening/closing episodes and their delivery references
@@ -78,6 +79,95 @@ records rule matching only: it does not establish diagnosis, repair or release
 completion. The separate `github-automation-actions` preview consumes retained
 normalized action intents through the real Task dispatcher and durable inbox.
 Signed push ingress and automatic publication remain separate.
+
+### New issues and pull requests
+
+Enable **GitHub new issue and pull request triggers** alongside **GitHub
+automation observations**. Rule creation, edits and proposals for these types
+return `feature_preview_disabled` while the new preview is off. **GitHub
+automation Tasks** is also required to start a Task. Pending item intents are
+held while the new preview is off and are subject to the usual authority and
+freshness checks when it returns.
+
+Each enabled source polls the event types used by its `observe` or `live`
+rules. Workflow rules still use their pinned workflow run endpoints when
+possible. The new streams both read issues. The pull request stream also
+reads pull request details. The source credential stays with Station and needs
+read access to issues and, for the pull request stream, pull requests. Without
+a credential, each new stream polls at most once per 15 minutes. Telltale's
+documented per-stream request counts are 11 with a token and 2 without on a
+quiet poll, typically 13 for issues and 14 for pull requests with a token when
+new items fit on the newest page (4 and 5 without), and at most 35 with a token
+or 7 without.
+
+The first poll of an armed stream establishes a baseline without recording
+existing items. Each later poll classifies numbers in ascending order. The
+creation timestamp determines staleness (72 hours), and items opened in the
+same second retain separate identities. Each committed delivery and its
+episode, intent and decisions share a transaction with the Telltale cursor
+covering the item. The final stream record also covers trailing non-items
+after all deliveries commit. A failed intake resumes from the last committed
+item. An item dated up to 10 minutes after Station's clock is not yet
+classified: the poll stops before it, keeps the cursor at the last committed
+item and records a partial look, and a later poll delivers it and everything
+numbered after it. An item dated further ahead is refused as `clock_behind`
+and passed, and the stream's record says `clock_behind`: if this Station's
+clock runs persistently behind, every new item would be lost that way, so the
+record names the clock as the cause. Repository replacement or an invalid cursor stalls that stream until its rules
+are turned off and on again. The source's poll record lists each stream's last
+look (workflow runs, issues, pull requests) with a typed reason when it was not
+complete, when it is next due, and, for an incomplete new item stream, how
+many numbers were still to be classified. Its overall outcome is the most
+severe of them, so a failing stream is not hidden by a newer successful look
+of another. The next due time is worked out when the record is read, from
+the last look and the source's current interval, exactly as the poll decides
+it, so a changed interval applies at once; a stopped stream has none. The overall outcome still counts a stream whose rules
+were turned off until a tick drops it, and a workflow-run stream's record is
+kept after its rules are off (dropping it would replay up to 72 hours of
+runs). A scheduler tick
+that sees a source, stream or preview disarmed drops the stream's cursor, and
+writes nothing when there is none to drop. Re-enabling takes a new baseline.
+Restarting with the stream armed resumes the stored cursor. Before each GitHub
+request the poll checks only the previews and the scheduler; the source and
+its rules are checked before the listing and again before anything it found is
+recorded.
+
+A `repository` condition ignores letter case, as GitHub does; every other
+field compares exactly. Always state the accepted author associations. Pull request rules can also match draft state, base branch and
+fork status. Item identity, URL and creation fields are also available as
+specified in the [contract](../reference/contracts.md).
+GitHub issue templates can attach labels when an outside contributor opens an
+issue, so labels stay outside the event contract with title, body and author
+login. These fields never enter a Station event, intent or prompt. Opening
+a draft is a single event. Later edits, ready-for-review, closes and merges
+cause no additional delivery. Station asks the Agent to check the item's
+current state before acting.
+
+Each matching live rule retains one intent per item using the item's GitHub
+global ID. A rule that admits anyone beyond an owner, member or collaborator
+requires ask approval (the default). Station durably marks its Task's
+conversation as untrusted before the Agent starts, so later tool calls take
+the untrusted-content permission path. The mark is written under the Task's
+first Session, which is the conversation's id and the thread id each engine's
+check looks up. If the mark cannot be written, the Agent is not started: the
+Task is canceled and its delivery fails with the reason
+`untrusted-marks-unavailable`. Source
+grants and execution limits still apply.
+
+A later Session of the same conversation (a successor started when the first
+cannot take the next turn) has its own thread id, and the mark does not follow
+it. No turn runs there: a step never continues in a successor, and a successor
+inherits the Task's binding, so every turn sent to it, a person's included,
+finds no intent for that Session and is refused. A person who wants to go on
+starts new work instead.
+
+Before running an older Station, delete every new issue and pull request rule
+while both GitHub automation Tasks and this preview are still on, and let
+their intents settle: pending ones are refused on the next scheduler tick, and
+running or waiting Tasks finish or can be stopped. An older Station refuses an
+automation configuration that names these types, and its action scan stops at
+any unfinished intent of these types. Turning the preview off first would hold
+pending intents instead of settling them.
 
 ### Bounded Task actions
 
