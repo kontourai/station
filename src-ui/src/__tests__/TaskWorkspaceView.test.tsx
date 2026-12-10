@@ -1422,6 +1422,8 @@ describe('TaskWorkspaceView', () => {
     const marker = within(block).getByTestId('automation-outside-author');
     expect(within(marker).getByText('Untrusted content')).toBeTruthy();
     expect(marker.textContent).toContain('You approve each of the Agent’s');
+    // A rule that states no approval mode asks, as the runtime reads it.
+    expect(detail(block, 'Approval')).toBe('Asks before acting');
   });
 
   test('a pull request from a member carries no outside-author marker (#5869)', () => {
@@ -1443,6 +1445,8 @@ describe('TaskWorkspaceView', () => {
       within(block).queryByText('Pull request', { selector: 'dt' }),
     ).toBeNull();
     expect(within(block).queryByText('Author', { selector: 'dt' })).toBeNull();
+    // The Approval row keeps its words from before the preview.
+    expect(detail(block, 'Approval')).toBe('Agent default');
     // What main shows: the workflow run rows.
     expect(
       within(block).getByText('Run link', { selector: 'dt' }),

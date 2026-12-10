@@ -32,6 +32,7 @@ import {
 } from './AutomationStreams';
 import {
   AUTOMATION_TRIGGER_LABELS,
+  automationApprovalWords,
   deliveryReasonWords,
 } from './automationReasons';
 import { SettingsSection } from './SettingsSection';
@@ -115,17 +116,6 @@ const STALLED: Record<AutomationActionsUnavailable['reason'], string> = {
   unavailable:
     'Automation Tasks are paused: Station could not check their rules. Pending runs start once it can.',
 };
-
-/** A rule's effective approval posture, in a few words. */
-function rulePosture(rule: AutomationRule): string | undefined {
-  if (rule.action.kind !== 'dispatch-task') return undefined;
-  // #5869: a rule in steps runs in text only: there is nothing to approve.
-  if (rule.action.steps) return 'Answers in text, no tools';
-  if (rule.action.approvalMode === 'auto') return 'Approves its own tool calls';
-  if (rule.action.approvalMode === 'connection-default')
-    return "Agent's own approval settings";
-  return 'Asks before acting';
-}
 
 /** Whether a Retry sent now could start the Agent. */
 function retryCanStart(
@@ -315,7 +305,9 @@ export function AutomationsSection() {
                       ? `${AUTOMATION_TRIGGER_LABELS[rule.match.type]} · `
                       : ''}
                     {rule.action.kind}
-                    {rulePosture(rule) ? ` · ${rulePosture(rule)}` : ''}
+                    {automationApprovalWords(rule.action)
+                      ? ` · ${automationApprovalWords(rule.action)}`
+                      : ''}
                     {ruleSteps(rule)
                       ? ` · ${ruleSteps(rule)?.length} steps`
                       : ''}

@@ -29,7 +29,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
 import { DockShell } from '../components/chat-dock/DockShell';
@@ -311,6 +311,16 @@ async function renderPane(): Promise<AreaProps> {
 const REASON =
   'An automation started this Task, so its work stays in this chat.';
 
+/** The dock's More menu, opened as a person would, by its labels. */
+async function moreMenuLabels(): Promise<string[]> {
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'More dock actions' }),
+  );
+  return (await screen.findAllByRole('menuitem')).map(
+    (item) => item.textContent ?? '',
+  );
+}
+
 beforeEach(() => {
   previews.ids = ['github-automation-new-items'];
   tasks.current = [];
@@ -336,6 +346,14 @@ describe('a chat of a Task an automation started', () => {
     expect(props.onOpenAgentHandoff).toBeUndefined();
     expect(props.onForkFromTurn).toBeUndefined();
     expect(props.onResendFromMessage).toBeUndefined();
+    // Nor a new Task built from it, nor saving it to a Project.
+    const labels = await moreMenuLabels();
+    expect(labels.some((label) => label.includes('New Task from this'))).toBe(
+      false,
+    );
+    expect(labels.some((label) => label.includes('Save to Project'))).toBe(
+      false,
+    );
   });
 
   test('a Task a person started keeps every action', async () => {
@@ -345,6 +363,11 @@ describe('a chat of a Task an automation started', () => {
     expect(typeof props.onOpenAgentHandoff).toBe('function');
     expect(typeof props.onForkFromTurn).toBe('function');
     expect(typeof props.onResendFromMessage).toBe('function');
+    expect(
+      (await moreMenuLabels()).some((label) =>
+        label.includes('New Task from this'),
+      ),
+    ).toBe(true);
   });
 
   test('with the new item triggers preview off, the same chat keeps every action', async () => {

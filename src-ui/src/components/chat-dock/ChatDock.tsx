@@ -244,8 +244,7 @@ import {
 import { agentRunnability } from '../agent-runnability';
 import {
   AUTOMATION_TASK_SUCCESSOR_REASON,
-  isAutomationRuleTaskChat,
-  useAutomationNewItemsEnabled,
+  useAutomationRuleTaskChat,
 } from '../automationNewItems';
 import { Button } from '../Button';
 import { durableMentionAuthority } from '../chat/composer-mentions';
@@ -1572,14 +1571,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     ? projects.find((project) => project.slug === inventoryProjectSlug)?.id
     : undefined;
   // #5869: a Task an automation rule started keeps its work in this chat.
-  const automationNewItems = useAutomationNewItemsEnabled();
-  const automationTaskChat =
-    automationNewItems &&
-    Boolean(activeSession) &&
-    isAutomationRuleTaskChat(durableTasks.data, {
-      sessionIds: [activeSession?.id, activeOrchestrationSession?.threadId],
-      taskId: activeOrchestrationSession?.inputOrigin?.taskId,
-    });
+  const automationTaskChat = useAutomationRuleTaskChat({
+    sessionIds: [activeSession?.id, activeOrchestrationSession?.threadId],
+    taskId: activeOrchestrationSession?.inputOrigin?.taskId,
+  });
   const conversationBoundaryDialogs = useConversationBoundaryDialogs({
     ...(automationTaskChat
       ? { successorBlockedReason: AUTOMATION_TASK_SUCCESSOR_REASON }
@@ -2638,11 +2633,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [renameTrigger, setRenameTrigger] = useState<HTMLElement | null>(null);
   const continueInProjectEnabled = previewFlags.has('continue-in-project');
   const taskQuestionsEnabled = previewFlags.has('inbox-task-questions');
+  // #5869: a new Task from an automation Task's chat would carry its work
+  // into another conversation; so would saving it to a Project.
   const turnIntoTask =
     hostConversation &&
     activeSession &&
     !activeSession.replay &&
-    !importedSessionId
+    !importedSessionId &&
+    !automationTaskChat
       ? () =>
           activeSession.taskShaping
             ? updateChat(activeSessionId!, { taskShaping: false })

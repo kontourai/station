@@ -78,6 +78,7 @@ import {
 } from '../workspace-panes/WorkspacePaneHostOpenContext';
 import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRuntime';
 import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
+import { automationApprovalWords } from './settings/automationReasons';
 import {
   observeTaskExperienceAvailability,
   type ResolvedTaskExperience,
@@ -1564,10 +1565,14 @@ function AutomationMandateSection({
             <TaskDetail
               label="Approval"
               value={
-                // #5869: a run in steps answers in text; it asks for no approval.
-                action.steps
-                  ? 'None: answers in text, no tools'
-                  : (action.approvalMode ?? 'Agent default')
+                // #5869: with new items on, the rule row's words, which read an
+                // omitted mode as ask, the way the runtime does.
+                newItems
+                  ? automationApprovalWords(action)
+                  : // A run in steps answers in text; it asks for no approval.
+                    action.steps
+                    ? 'None: answers in text, no tools'
+                    : (action.approvalMode ?? 'Agent default')
               }
             />
             <TaskDetail

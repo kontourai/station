@@ -488,7 +488,8 @@ preview is on:
 
 - **Continue with another agent**, **Reset agent context** and the engine
   choices are disabled, and say why.
-- Fork, edit and resend, and side chat are not offered.
+- Fork, edit and resend, side chat, **New Task from this** and **Save to
+  Project** are not offered.
 - The Task's **Dispatch** button is disabled and says why. Its board card
   offers **Open Task** instead of **Start**.
 

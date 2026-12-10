@@ -1,4 +1,5 @@
 import type {
+  AutomationAction,
   AutomationEventType,
   AutomationPollStream,
   AutomationPollStreamReason,
@@ -13,6 +14,23 @@ import type { SemanticTone } from '@kontourai/ui/react';
  * value into words. Each table is typed over its contract's whole list, so
  * a new reason fails the build until it has words here.
  */
+
+/**
+ * A dispatch action's approval posture in a few words, the same on its rule's
+ * row and on a Task it started. An omitted mode is `ask`, as the runtime
+ * reads it; only `connection-default` leaves approval to the Agent.
+ */
+export function automationApprovalWords(
+  action: AutomationAction,
+): string | undefined {
+  if (action.kind !== 'dispatch-task') return undefined;
+  // #5869: a rule in steps runs in text only: there is nothing to approve.
+  if (action.steps) return 'Answers in text, no tools';
+  if (action.approvalMode === 'auto') return 'Approves its own tool calls';
+  if (action.approvalMode === 'connection-default')
+    return "Agent's own approval settings";
+  return 'Asks before acting';
+}
 
 /** What a rule starts on, as its row says it. */
 export const AUTOMATION_TRIGGER_LABELS: Readonly<

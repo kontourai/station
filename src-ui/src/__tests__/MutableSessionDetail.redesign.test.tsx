@@ -35,6 +35,12 @@ const runProbes = vi.hoisted(() => ({
 const agents = vi.hoisted(() => ({
   list: [{ slug: 'reviewer', name: 'Code Reviewer' }] as unknown[],
 }));
+// #5869: the Station's previews and Tasks, read to withhold successors from a
+// chat of a Task an automation rule started.
+const station = vi.hoisted(() => ({
+  previews: [] as { id: string; enabled: boolean }[],
+  tasks: [] as unknown[],
+}));
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
@@ -66,6 +72,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     error: null,
   }),
   useAgentsQuery: () => ({ data: agents.list, error: null }),
+  useFeaturePreviewsQuery: () => ({ data: station.previews }),
+  useTasksQuery: () => ({ data: station.tasks }),
   sendOrchestrationTurn: vi.fn(),
   resolveOrchestrationRequest: vi.fn(),
   interruptOrchestrationTurn,
@@ -211,12 +219,59 @@ beforeEach(() => {
   resetSequencedLiveEventsForTests();
   attention.items = [];
   receipts.data = [];
+  station.previews = [];
+  station.tasks = [];
   interruptOrchestrationTurn.mockClear();
   acknowledge.mockClear();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe('a Task an automation rule started (#5869)', () => {
+  const moreMenuLabels = () => {
+    const header = screen
+      .getByTestId('session-detail')
+      .querySelector('.sessions-detail__header') as HTMLElement;
+    fireEvent.click(
+      within(header).getByRole('button', { name: 'More session actions' }),
+    );
+    return within(screen.getByRole('menu', { name: 'More session actions' }))
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent);
+  };
+  const automationTask = {
+    id: 'task-automation',
+    createdBy: 'automation-rule',
+    sessionId: THREAD,
+  };
+
+  test('its chat offers no new Task built from it', async () => {
+    station.previews = [{ id: 'github-automation-new-items', enabled: true }];
+    station.tasks = [automationTask];
+    await renderDetail(baseSession(), [
+      ev({ method: 'turn.started', turnId: 't1', prompt: 'Review #7' }),
+    ]);
+    expect(moreMenuLabels()).toEqual(['Copy session ID']);
+  });
+
+  test("a person's Task still offers it", async () => {
+    station.previews = [{ id: 'github-automation-new-items', enabled: true }];
+    station.tasks = [{ ...automationTask, createdBy: 'operator' }];
+    await renderDetail(baseSession(), [
+      ev({ method: 'turn.started', turnId: 't1', prompt: 'Review #7' }),
+    ]);
+    expect(moreMenuLabels()).toEqual(['New Task from this', 'Copy session ID']);
+  });
+
+  test('with the preview off, nothing changes', async () => {
+    station.tasks = [automationTask];
+    await renderDetail(baseSession(), [
+      ev({ method: 'turn.started', turnId: 't1', prompt: 'Review #7' }),
+    ]);
+    expect(moreMenuLabels()).toEqual(['New Task from this', 'Copy session ID']);
+  });
 });
 
 describe('composer', () => {

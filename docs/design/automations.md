@@ -174,7 +174,8 @@ finds no intent for that Session and is refused. A person who wants to go on
 starts new work instead. With this preview on, the chat surfaces withhold
 every action that continues an automation Task's work in another
 conversation (another Agent, a context reset, an engine change, a fork, an
-edit and resend, a side chat) and the Task's Dispatch and board Start, and
+edit and resend, a side chat, a new Task built from the chat) and the Task's
+Dispatch and board Start, and
 the Settings source row counts only the streams armed now, never the
 source-wide outcome.
 
