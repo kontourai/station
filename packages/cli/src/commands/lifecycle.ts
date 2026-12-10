@@ -55,6 +55,12 @@ import {
   MEDIA_UPLOAD_POLICIES,
   mediaUploadPolicy,
 } from '@kontourai/station-contracts/walkthrough';
+import {
+  activeLocalApiBase,
+  PUBLISH_ACTIVE_LOCAL_ENV,
+  publishActiveLocalStation,
+  removeOwnedActiveLocalStation,
+} from '@kontourai/station-shared/active-local-station';
 import { readGitHeadSha, resolveGitInfo } from '@kontourai/station-shared/git';
 import {
   configureHttpKeepAlive,
@@ -131,10 +137,6 @@ import {
   windowsSystemUtilityPath,
 } from '@kontourai/station-shared/windows-path-trust';
 import { WORKLOAD_HOST_BUNDLE_NAME } from '@kontourai/station-supervisor/protocol';
-import {
-  publishActiveLocalStation,
-  removeOwnedActiveLocalStation,
-} from './active-local-station.js';
 import { isLoopbackHost, planWatchChildren } from './dev-watch.js';
 import {
   CWD,
@@ -2990,18 +2992,6 @@ function listensOnLoopback(host: string): boolean {
   );
 }
 
-function activeLocalApiBase(
-  host: string,
-  serverPort: number,
-): string | undefined {
-  if (host === '0.0.0.0') return `http://127.0.0.1:${serverPort}`;
-  if (host === '::') return `http://[::1]:${serverPort}`;
-  if (host === '::1' || host.startsWith('127.')) {
-    return `http://${hostForUrl(host)}:${serverPort}`;
-  }
-  return `http://127.0.0.1:${serverPort}`;
-}
-
 function getReservedPorts(
   record: Pick<InstanceStateRecord, 'serverPort' | 'uiPort' | 'consentPort'>,
 ) {
@@ -5371,6 +5361,9 @@ export async function start(opts: StartOptions = {}): Promise<void> {
   // desktop terminal must still log to its stdout log file (#2327).
   delete serverEnv.STATION_STDOUT_LOGS;
   delete serverEnv.STATION_STDOUT_HANDSHAKE;
+  // The desktop asks its sidecar to publish its own discovery record; this
+  // launcher publishes for the process it starts (below) instead.
+  delete serverEnv[PUBLISH_ACTIVE_LOCAL_ENV];
   const internalApiToken = randomBytes(32).toString('base64url');
   const uiBootstrapToken = randomBytes(32).toString('base64url');
   serverEnv.STATION_INTERNAL_API_TOKEN = internalApiToken;

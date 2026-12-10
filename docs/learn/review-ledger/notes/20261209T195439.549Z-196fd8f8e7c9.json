@@ -1,0 +1,27 @@
+{
+  "revision": "5a341e9aca479be1aef5ad61252b72c43d47a70e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Compared the changed readiness paragraph with the module map. The wrapper entry point and the ownership of evidence and readiness modules are the same.","inputs":["docs/architecture/module-map.md","docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the linked Linux service workload section against the development-guide diff. The readiness change leaves the linked resource limits and failure-domain guidance intact.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Checked the published pin and the upstream 1.12.4 change. The public Oxlint hygiene export and Station's configuration are unchanged, and the guide still points to the manifest for the pin.","inputs":["docs/guides/code-hygiene.md","package.json#/dependencies/@kontourai~1veritas"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Compared the regenerated package and snapshot entries with npm metadata and the successful frozen install. Only the Veritas version and integrity changed, with the same resolved dependencies, Survey peer and lifecycle allowlist.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the new deletion cases and scan behavior against Veritas PR 349 and its regression tests. Station's existing wrapper still scopes committed readiness from the merge base.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the development-guide diff against the verification and Linux workload guidance. The same readiness entry point and workload anchor apply after the deletion-handling update.","inputs":["docs/guides/testing.md","docs/guides/development.md"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked the Veritas-only lockfile delta and upstream readiness change against the telemetry inventory. The change handles repository paths and adds no telemetry field, collector or delivery path.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked that the lockfile delta only changes Veritas readiness. The generated Play inventory still uses the same declaration sources, with unchanged data categories and destinations.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Checked the Veritas pin and upstream change against the documented CLI and evidence contracts. Readiness still reports its selected scope and uses the same result and evidence formats.","inputs":["docs/strategy/kontour-integration-surface.md","package.json#/dependencies/@kontourai~1veritas"]},
+
+    {"path":"packages/shared/README.md","note":"Checked the shared package's Linux service workload link against the development-guide diff. The anchor and the resource-budget guidance still resolve as described.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the linked development guidance. The edit concerns deleted paths in Veritas readiness and leaves the server lifecycle, security and test guidance intact.","inputs":["src-server/AGENTS.md","docs/guides/development.md"]}
+  ]
+}

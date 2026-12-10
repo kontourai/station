@@ -9,9 +9,9 @@ import {
   STATION_PROOF_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import { publishActiveLocalStation } from '@kontourai/station-shared/active-local-station';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { publishActiveLocalStation } from '../commands/active-local-station.js';
 import {
   type EnvironmentSecurityServiceFactory,
   type EnvironmentSecurityServiceLike,

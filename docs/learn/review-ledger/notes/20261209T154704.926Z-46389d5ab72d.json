@@ -1,0 +1,7 @@
+{
+  "revision": "ea47cd66155f70f859d9f2801aadd67ce41cf58b",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"#5462: RegistryAppFacts on installed plugin rows; prompt counting rule","inputs":["docs/reference/contracts.md","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}
