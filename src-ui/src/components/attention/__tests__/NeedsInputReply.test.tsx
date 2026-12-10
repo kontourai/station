@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { URL as FileURL } from 'node:url';
 import type {
   AttentionRequestReference,
   NeedsInputAttentionItem,
@@ -9,7 +11,6 @@ import { assert, beforeEach, expect, test, vi } from 'vitest';
 import { PreviewProvider } from '../../../contexts/PreviewContext';
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { NeedsInputReply } from '../NeedsInputReply';
-import inputReplyStyles from '../NeedsInputReply.css?inline';
 
 const api = vi.hoisted(() => ({ context: vi.fn(), send: vi.fn() }));
 vi.mock('@kontourai/station-sdk/input-reply', () => ({
@@ -83,7 +84,11 @@ beforeEach(() => {
 test('an inline reply composer can grow inside an attention card', () => {
   const style = document.createElement('style');
   // jsdom has no mobile viewport. Apply the phone composer limits from index.css.
-  style.textContent = `.chat-input { max-height: 100%; overflow: hidden; }\n${inputReplyStyles}`;
+  const inlineStyles = readFileSync(
+    new FileURL('../NeedsInputReply.css', import.meta.url),
+    'utf8',
+  );
+  style.textContent = `.chat-input { max-height: 100%; overflow: hidden; }\n${inlineStyles}`;
   document.head.append(style);
   try {
     mount();
