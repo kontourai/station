@@ -234,6 +234,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   useUpdatePersonalLayoutMutation: () => ({ mutate: () => {} }),
   useDeletePersonalLayoutMutation: () => ({ mutate: () => {} }),
   usePromotePersonalLayoutMutation: () => ({ mutate: () => {} }),
+  usePersonalAppOrderCapability: () => ({ data: undefined }),
+  useReorderPersonalLayoutsMutation: () => ({ mutate: () => {} }),
+  usePluginsQuery: () => ({ data: [] }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
 }));
 
 vi.mock('../contexts/ProjectsContext', () => ({
@@ -534,7 +538,16 @@ function moveMenuChrome(): DockShellChrome {
     commitDesktopBottomHeight: noop,
     commitDockPlacement: noop,
     restoreDockToDocked: noop,
-    onSidePanelResizePointerDown: noop,
+    sidePanelResize: {
+      min: 280,
+      max: () => 800,
+      defaultSize: 400,
+      pointerToSize: (x: number) => x,
+      onResize: noop,
+      onCommit: noop,
+      onDragStart: noop,
+      onDragStateChange: noop,
+    },
     onHeaderDragPointerDown: noop,
     onHeaderDragClickCapture: noop,
     activeProjectSlug: null,

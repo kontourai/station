@@ -94,7 +94,7 @@
   border-bottom: none;
 }
 
-.auto-select-modal__item--selected {
+.auto-select-modal__item.auto-select-modal__item--selected {
   background: var(--accent-primary);
   color: var(--text-on-accent);
 }

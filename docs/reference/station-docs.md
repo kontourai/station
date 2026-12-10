@@ -173,11 +173,12 @@ list.
 
 A configured, reachable local model is one credential-free option. Discovery, configuration, and readiness are different facts; inspect the Connections surface before assuming a detected service is ready for a conversation.
 
-Startup can adopt detected Claude, Codex, and Muse engines with their default
-Agents; with the `copilot-sdk-engine` Feature Preview on, it also adopts
-GitHub Copilot (SDK) when `copilot` is on `PATH`, from the next start. An explicitly removed engine is not silently recreated. Adoption is
-not credential or launch-readiness proof; use [Getting started](../user/getting-started.md)
-and [Connections](../guides/connections.md) for that distinction.
+Startup adopts Claude Code, Codex and Muse with their default Agents when it
+finds both the command and a local sign-in. With the `copilot-sdk-engine`
+Feature Preview on, startup also registers GitHub Copilot (SDK) when
+`copilot` is on `PATH`. That preview checks sign-in after registration.
+Removing an engine stops automatic adoption. Check chat readiness in
+[Getting started](../user/getting-started.md) or [Connections](../guides/connections.md).
 
 ## The built-in assistant, and what it needs
 
@@ -566,7 +567,7 @@ Query hooks follow @tanstack/react-query: read `data`, `isLoading` and `error`, 
 PERMISSIONS. Declare only what the plugin uses. The complete list, by what granting it takes:
 - passive (granted automatically at install): "navigation.dock"
 - active (the person consents at install): "ui.confirm", "layout.primaryChat", "network.fetch", "agents.invoke", "tools.invoke"
-- trusted (a separate host approval after install): "events.subscribe", "events.read-payload", "providers.register", "plugin.server", "system.config"
+- trusted (a separate host approval after install): "events.subscribe", "events.read-payload", "providers.register", "plugin.server", "system.config", "chat.channels.register", "automations.triggers.register"
 A permission Station does not recognise is treated as trusted, the strictest tier.
 
 Grants are bound to reviewed content. Changed or unreadable installed bytes can

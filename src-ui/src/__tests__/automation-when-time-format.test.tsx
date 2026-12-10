@@ -2,7 +2,7 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { runInstant } from '../utils/relativeTime';
+import { runInstant } from '../utils/runTime';
 import { AutomationWhen } from '../views/schedule/AutomationFacts';
 
 /**

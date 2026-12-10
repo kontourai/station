@@ -238,6 +238,40 @@ billing totals cannot supply that evidence. Unsupported or unknown combinations
 stay unavailable. Safe-turn admission, coalescing and retained backoff prevent
 repeated summary attempts on the turn's critical path.
 
+### Reuse the prompt prefix
+
+Station Agent on VoltAgent puts stable instructions and tool definitions
+ahead of the conversation. Live template values, memory and briefs join the
+current user turn. If the active model, instructions or tool roster changes,
+the provider sees a different prefix. Each provider decides whether it can
+reuse cached input.
+
+### Fold completed tool work
+
+Enable **Tool folding** in **Settings → Advanced → Feature previews** to
+shorten Station Agent prompts on VoltAgent. On a later turn, a completed client
+tool call and its result become a one-line status summary. Authored messages,
+assistant replies, and the full transcript stay intact. Active tool exchanges
+still reach the model in full. Folding makes no model call and works alongside
+summary compaction. Changing the switch affects the next turn.
+
+### Inspect context and cache
+
+Enable **Context and cache inspector** on a personal Station and open the
+context meter in a Station Agent chat. The stats panel refreshes while open
+and shows the latest observed model step for the current turn. The token
+breakdown estimates prompt parts independently of the provider's token count.
+Delegated work counts delegation tool content included in the prompt. The
+child conversation's own model usage remains in the usage tree.
+
+A positive reported cache read is **Warm**. A reported zero is **Cold**.
+Missing cache read data stays **Unknown**. The hit rate is the reported share
+of input tokens read from cache. A context percentage requires a matching
+capacity observation for the model that served the request. The panel also
+shows the enabled compaction mode and automatic summary threshold. Live prompt
+observations are held in memory and refill as the model serves new requests
+after a restart.
+
 ## Retain supervision and question delivery
 
 Supervision wakes the person's coordinator, so it also needs the

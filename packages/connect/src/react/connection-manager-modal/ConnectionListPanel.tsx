@@ -71,6 +71,8 @@ interface ConnectionListPanelProps {
   /** Host-owned id of the managed local Station when it stops with the app. */
   localStationOwnerId?: string;
   onScanQr: () => void;
+  /** False once a scan attempt found no camera, so no scan is offered. */
+  cameraFound?: boolean;
   onEnterPairingCode: () => void;
   enterPairingCodeRef?: Ref<HTMLButtonElement>;
   onPairPhone?: () => void;
@@ -270,7 +272,12 @@ function ConnectionRow({
     !isLocalServerDown &&
     dotStatus === 'connecting' &&
     !connectionNeedsAccessRequest(connection);
-  const rawMeta = connectionCardMeta(connection, isPendingApproval);
+  const pendingApproval = usePendingPairingApproval(connection.url);
+  const rawMeta = connectionCardMeta(
+    connection,
+    isPendingApproval,
+    pendingApproval?.matchNumber,
+  );
   // A row that needs access draws the menu's triangle, not a red or green dot,
   // and its one action is Request access, in the action slot. The Station in
   // use has no action slot, so its button stays in the meta line.
@@ -279,8 +286,8 @@ function ConnectionRow({
     pageNeedsAccess && rawMeta?.action === 'request-access';
   // The page drops the failure sentence the state word already says; a line
   // that carries an action (Request access, Pair again) stays with its button.
-  const meta = onPage && rawMeta && !rawMeta.action ? null : rawMeta;
-  const pendingApproval = usePendingPairingApproval(connection.url);
+  const meta =
+    onPage && rawMeta && !rawMeta.action && !isPendingApproval ? null : rawMeta;
 
   return (
     <div
@@ -748,6 +755,7 @@ export function ConnectionListPanel({
   onRestartInjectedConnection,
   localStationOwnerId,
   onScanQr,
+  cameraFound = true,
   onEnterPairingCode,
   enterPairingCodeRef,
   onPairPhone,
@@ -990,7 +998,7 @@ export function ConnectionListPanel({
           >
             <h3>Connect to another computer</h3>
             <p>
-              {hasCameraApi()
+              {hasCameraApi() && cameraFound
                 ? 'Use its Station address, or a QR code or pairing code created there.'
                 : 'Use its Station address, or a pairing code created there.'}
             </p>
@@ -1001,7 +1009,7 @@ export function ConnectionListPanel({
             >
               {addStationLabel}
             </button>
-            {hasCameraApi() && (
+            {hasCameraApi() && cameraFound && (
               <button
                 type="button"
                 onClick={onScanQr}
@@ -1067,7 +1075,7 @@ export function ConnectionListPanel({
               onClick={onViewDevices}
               className="station-connect-footer__devices"
             >
-              Paired devices
+              Devices with access
             </button>
           </section>
         )}

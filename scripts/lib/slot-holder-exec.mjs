@@ -1,4 +1,12 @@
 import { spawnSync } from 'node:child_process';
+import { scaleLivenessMs } from './liveness-scale.mjs';
+
+/**
+ * How long a result may still arrive after the owned launcher has exited
+ * (trailing IPC and output EOF). A liveness bound: it follows the published
+ * scale, and when it runs out the check fails; it never passes.
+ */
+export const RESULT_AFTER_LAUNCHER_EXIT_MS = 30_000;
 
 /**
  * Run a program as the holder of a host slot (`typecheck-host-slots.mjs`), so
@@ -73,8 +81,30 @@ export async function execAsSlotHolder({
   };
   process.once('SIGINT', onSignal);
   process.once('SIGTERM', onSignal);
+  // The launcher's result can arrive after every handle it rode on has gone
+  // idle; without a live handle Node exits mid-await ("unsettled top-level
+  // await") and the check is lost. Hold the loop open until the result
+  // settles, and if the launcher has exited and no result follows within the
+  // bound, fail the check rather than wait forever.
+  const keepAlive = setInterval(() => {}, 1_000);
+  let afterExit;
+  const noResult = new Promise((resolve) => {
+    execution.child.once('exit', () => {
+      afterExit = setTimeout(
+        () =>
+          resolve({
+            status: null,
+            signal: null,
+            error: new Error(
+              `${label}: the owned launcher exited and its result never arrived`,
+            ),
+          }),
+        scaleLivenessMs(RESULT_AFTER_LAUNCHER_EXIT_MS, env),
+      );
+    });
+  });
   try {
-    const result = await execution.completion;
+    const result = await Promise.race([execution.completion, noResult]);
     if (execution.isAlive()) await stop();
     if (cleanup) {
       const settled = await cleanup;
@@ -82,8 +112,14 @@ export async function execAsSlotHolder({
         throw new Error(`${label} process tree did not settle`);
     }
     if (result.error) throw result.error;
-    process.exitCode = interrupted || result.signal ? 1 : (result.status ?? 1);
+    if (interrupted || result.signal || result.status === null)
+      throw new Error(
+        `${label} did not complete: ${result.signal ?? (interrupted ? 'interrupted' : 'missing exit status')}`,
+      );
+    process.exitCode = result.status;
   } finally {
+    clearInterval(keepAlive);
+    clearTimeout(afterExit);
     process.removeListener('SIGINT', onSignal);
     process.removeListener('SIGTERM', onSignal);
   }

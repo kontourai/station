@@ -44,14 +44,14 @@
 }
 .insights-section-label {
   color: var(--text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 .insights-stat-value {
   margin-top: 0.25rem;
   color: var(--text-primary);
-  font-size: 1.5rem;
+  font-size: var(--st-title);
   font-weight: 700;
 }
 .insights-hourly {
@@ -77,7 +77,7 @@
   display: flex;
   justify-content: space-between;
   color: var(--text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   margin-top: 0.35rem;
 }
 .insights-two-col {
@@ -116,7 +116,7 @@
 }
 .insights-mono-sm {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
 }
 .insights-muted {
   color: var(--text-secondary);
@@ -268,7 +268,7 @@
   border-left: 2px solid var(--warning-text);
   background: var(--bg-secondary);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--st-meta);
   line-height: 1.4;
 }
 

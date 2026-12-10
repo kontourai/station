@@ -360,7 +360,7 @@ describe('ConversationStatsModal — cache-honest totals (station#4196)', () => 
     expect(rowValue('Cache write')).toBe('10,100');
     // The known answer: 135 + 10,100 + 18,400 — where the pre-fix modal
     // said 135 under the same "sent across all API calls" subtitle.
-    expect(rowValue('Prompt total')).toBe('28,635');
+    expect(rowValue('Input total')).toBe('28,635');
     // And the card total includes cache too: 735 + 28,500.
     expect(rowValue('Total')).toBe('29,235');
   });
@@ -383,7 +383,7 @@ describe('ConversationStatsModal — cache-honest totals (station#4196)', () => 
     // Station-built sum anywhere — the provider's own figures stand.
     expect(rowValue('In')).toBe('2,200');
     expect(rowValue('Cache read')).toBe('900');
-    expect(screen.queryByText(/Prompt total/)).toBeNull();
+    expect(screen.queryByText(/Input total/)).toBeNull();
     expect(rowValue('Total')).toBe('3,000');
     expect(screen.queryByText(/3,900/)).toBeNull();
   });
@@ -406,7 +406,7 @@ describe('ConversationStatsModal — cache-honest totals (station#4196)', () => 
     expect(rowValue('In (uncached)')).toBe('500');
     expect(screen.queryByText(/Cache read/)).toBeNull();
     expect(screen.queryByText(/Cache write/)).toBeNull();
-    expect(screen.queryByText(/Prompt total/)).toBeNull();
+    expect(screen.queryByText(/Input total/)).toBeNull();
     expect(rowValue('Total')).toBe('700');
   });
 
@@ -415,7 +415,7 @@ describe('ConversationStatsModal — cache-honest totals (station#4196)', () => 
 
     expect(rowValue('In')).toBe('1,200');
     expect(screen.queryByText(/uncached/)).toBeNull();
-    expect(screen.queryByText(/Prompt total/)).toBeNull();
+    expect(screen.queryByText(/Input total/)).toBeNull();
   });
 });
 
@@ -611,7 +611,7 @@ describe('ConversationStatsModal — several engines reported tokens (#5389)', (
     expect(claude).toContain('Cache write: 20');
     // Claude Code's declared cache accounting backs its own sums.
     expect(claude).toContain('In (uncached): 14');
-    expect(claude).toContain('Prompt total: 254');
+    expect(claude).toContain('Input total: 254');
     expect(claude).toContain('Total: 265');
     const codex = engineBlock('Codex');
     expect(codex).toContain('Out: 90');

@@ -83,6 +83,23 @@ export const TASK_MEMORY_LIMITS = Object.freeze({
 /** A short lowercase slug: `storage-engine`, `retry-policy-2`. */
 export const TASK_RECORD_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/**
+ * The mark on a question a stepped automation run wrote itself (#5869): the
+ * run, and the wait the question belongs to. Only the automation runtime's
+ * own write sets it; no record write a Session, a person, an import or a
+ * tool can make carries it, and a field of this name sent with one is not
+ * read. A marked question takes no ordinary write, and an answer to it never
+ * wakes the Task's lead Session, so nothing written to Task memory can stand
+ * in for the recorded choice that admits an automation's next step. A
+ * question's key says nothing about this: only the mark does.
+ */
+export interface TaskRecordAutomationMark {
+  /** The automation run (its intent id). */
+  readonly runId: string;
+  /** The run's wait this question was asked at. */
+  readonly waitId: string;
+}
+
 export type TaskMemoryAuthor =
   | { readonly kind: 'session'; readonly sessionId: string }
   | { readonly kind: 'person'; readonly principalId: string };
@@ -117,6 +134,11 @@ export interface TaskMemoryRecord {
   /** Who wrote THIS version: for an open question, who asked it. */
   readonly author: TaskMemoryAuthor;
   readonly createdAt: string;
+  /**
+   * Present exactly when an automation run wrote this version
+   * ({@link TaskRecordAutomationMark}). Read-only: never accepted as input.
+   */
+  readonly automation?: TaskRecordAutomationMark;
 }
 
 /** A write to a keyed record, as an agent's `task_record` or a person sends it. */
@@ -232,6 +254,12 @@ export type TaskMemoryRefusal =
   | { readonly kind: 'action-invalid' }
   | { readonly kind: 'importance-invalid' }
   | { readonly kind: 'key-invalid'; readonly limit: number }
+  /**
+   * The record is an automation run's own question
+   * ({@link TaskRecordAutomationMark}), which takes no ordinary write; or the
+   * automation runtime's write named a record that is not its own.
+   */
+  | { readonly kind: 'automation-question' }
   | { readonly kind: 'text-required'; readonly action: 'set' | 'answer' }
   | {
       readonly kind: 'text-too-long';
@@ -390,6 +418,8 @@ export function taskMemoryRefusalMessage(refusal: TaskMemoryRefusal): string {
       return 'importance must be "standing" or "on_topic".';
     case 'key-invalid':
       return `key must be a short lowercase slug of letters, digits and single hyphens (for example "storage-engine"), at most ${refusal.limit} characters. Nothing was written.`;
+    case 'automation-question':
+      return 'That question belongs to an automation run. Nothing was written: a person answers it with its choices on the Task.';
     case 'text-required':
       return refusal.action === 'answer'
         ? 'answer needs text: the answer to the question.'

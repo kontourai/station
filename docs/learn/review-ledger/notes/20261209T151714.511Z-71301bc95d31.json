@@ -1,0 +1,7 @@
+{
+  "revision": "91cc0880bff3e4b07878cd880fc8c5fe86d8b135",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"#6087: Project source policy now notes a listed built-in station-browser is not a source unless a stored integration has that id; checked against ToolLibraryService.assertAgent.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/services/plugins/tool-library-service.ts"]}
+  ]
+}

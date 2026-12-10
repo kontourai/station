@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 function json(body: unknown, status = 200) {
   return {
@@ -76,6 +77,24 @@ async function seedRoutes(page: Page) {
       return;
     }
 
+    if (
+      path === '/api/terminal/history' &&
+      route.request().method() === 'GET'
+    ) {
+      return route.fulfill(
+        json({
+          success: true,
+          data: {
+            directory: '/fixture/terminals',
+            bytes: 0,
+            terminals: 0,
+            projects: [],
+          },
+        }),
+      );
+    }
+    if (path === '/api/usage-telemetry/status') return route.fallback();
+    if (await fulfillStationShellRead(route)) return;
     await route.fulfill(json({ success: true, data: [] }));
   });
 }
@@ -143,10 +162,31 @@ test.describe('Keyboard shortcuts cheatsheet', () => {
     await page.goto('/settings');
     const search = page.getByRole('searchbox', { name: 'Filter settings' });
     await search.fill('theme');
+    await expect(search).toHaveValue('theme');
     await search.press('Escape');
 
     await expect(page).toHaveURL(/\/settings$/);
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('');
+    await page.keyboard.type('theme');
     await expect(search).toHaveValue('theme');
+  });
+
+  test('Escape closes the dock menu and keeps the project route on the next press', async ({
+    page,
+  }) => {
+    await page.goto('/projects/example?dock=open');
+    const dock = page.locator('#chat-dock');
+    const more = dock.getByRole('button', { name: /^More dock actions/ });
+    await more.click();
+    const menu = page.getByRole('menu', { name: 'More dock actions' });
+    await expect(menu).toBeVisible();
+    const url = page.url();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(url);
   });
 
   test('Escape follows Station hierarchy instead of browser history', async ({

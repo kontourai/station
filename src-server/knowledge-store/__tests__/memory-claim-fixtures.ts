@@ -5,6 +5,11 @@ import {
 } from '@kontourai/flow-agents/memory-claims';
 import { routeMemoryChange } from '@kontourai/flow-agents/memory-routing';
 import { canonicalJson } from '@kontourai/relay';
+import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
+import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
+import { KnowledgeStoreProvider } from '../knowledge-store-provider.js';
+import { MemoryReviewService } from '../memory-review.js';
+import { MemoryRootManager } from '../memory-root.js';
 
 /**
  * The body the Knowledge Kit's dream run writes into a create proposal
@@ -21,9 +26,12 @@ export function claim(fields: {
   property: string;
   value: unknown;
   excerpt: string;
+  sourceRef?: string;
   observedAt?: string;
   posture?: MemoryClaim['posture'];
   speaker?: string;
+  claimType?: string;
+  qualifiers?: MemoryClaim['qualifiers'];
   visibility?: MemoryClaim['visibility'] | null;
   supersedes?: MemoryClaim['supersedes'];
 }): MemoryClaim {
@@ -34,12 +42,13 @@ export function claim(fields: {
       id: fields.subject.toLowerCase(),
       label: fields.subject,
     },
-    claimType: 'fact',
+    claimType: fields.claimType ?? 'fact',
+    ...(fields.qualifiers ? { qualifiers: fields.qualifiers } : {}),
     property: fields.property,
     value: fields.value,
     speaker: fields.speaker ?? 'user',
     source: {
-      ref: `sitting:${fields.subject}:${fields.property}`,
+      ref: fields.sourceRef ?? `sitting:${fields.subject}:${fields.property}`,
       locator: 'chars:0-40',
       excerpt: fields.excerpt,
       observedAt: fields.observedAt ?? '2026-11-01T10:00:00.000Z',
@@ -105,4 +114,47 @@ export function candidate(
     category: 'memory.claim',
     provenance: { agent: 'dream' },
   };
+}
+
+/** Seed the real private Corpus root and confirm its claims as the recorded owner. */
+export async function seedConfirmedMemory(
+  home: string,
+  memories: readonly MemoryClaim[],
+  ownerId = OWNER,
+) {
+  const persistence = new FileStorageAdapter(home);
+  const manager = new MemoryRootManager(
+    new KnowledgeStoreProvider(persistence),
+    persistence,
+    home,
+    () => true,
+  );
+  const review = new MemoryReviewService({ manager, home });
+  const authority = sessionReadAuthorityFromRequest(
+    ownerId,
+    undefined,
+    undefined,
+  );
+  const assertCurrent = () => {};
+  const root = await manager.ensureRoot(authority, assertCurrent);
+  for (const memory of memories) {
+    await manager.propose(
+      authority,
+      root,
+      assertCurrent,
+      candidate(memory),
+      { agent: 'dream', proposal: 'Fixture memory' },
+      'agent:dream',
+      memory.id,
+    );
+    await review.decide(
+      authority,
+      root,
+      assertCurrent,
+      `memory-change.${memory.id.replace(/^sha256:/, '').slice(0, 32)}`,
+      { outcome: 'accept' },
+      'human',
+    );
+  }
+  return { authority, assertCurrent, root, review };
 }

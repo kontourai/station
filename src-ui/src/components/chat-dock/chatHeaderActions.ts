@@ -1,0 +1,343 @@
+import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
+import { type SideChatMenuAction, sideChatMenuCopy } from './SideChatMenuRow';
+
+export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
+  group?: DockMoreAction['group'] | 'dock' | 'settings' | 'show' | 'developer';
+  surface?: 'desktop' | 'phone';
+};
+
+/**
+ * The one list of commands behind a chat's header, for every surface that
+ * offers it: the desktop ⋯ menu and the phone's Actions sheet render rows from
+ * the same `buildChatActions` call. A row exists once, with one key, one label
+ * and one group; a surface leaves out the rows that are not its own by their
+ * `surface` tag (a phone has no inbox column to toggle, a desktop no sheet
+ * entry for the chat's status), never by building its own copy.
+ *
+ * Groups, in the order they render: "This chat" (`chat`, then `copy`, then
+ * `about`), "Dock" (`dock`, supplied by the region host and not built here) and
+ * Chat settings (`settings`).
+ */
+export interface ChatActionsInput {
+  workspacePreview?: boolean;
+  projectSlug?: string;
+  /** Changed files and Task context: panel toggles, checked while shown. */
+  changedFiles?: { count: number; checked: boolean; onToggle: () => void };
+  taskContext?: { checked: boolean; onToggle: () => void };
+  browseTurns?: () => void;
+  sideChat?: SideChatMenuAction;
+  history?: () => void;
+  /** Rows the coordinator hook supplies (one-shot commands). */
+  coordinator?: readonly DockMoreAction[];
+  turnIntoTask?: { shaping: boolean; onSelect: () => void };
+  saveToProject?: () => void;
+  /** Station tools from chat: attach Station tools to this chat's Agent. */
+  stationTools?: { pending: boolean; onSelect: () => void };
+  inventory?: {
+    /** The lazily loaded host has registered; until then the row is disabled. */
+    ready: boolean;
+    open: boolean;
+    onSelect: (trigger: HTMLElement) => void;
+  };
+  backgroundTasks?: {
+    runningCount: number;
+    limited?: boolean;
+    /** Opens the Agents pane rather than the sheet: no dialog semantics. */
+    opensPane?: boolean;
+    open: boolean;
+    onSelect: () => void;
+  };
+  /** The chat's clipboard rows (`useDockCopyActions`). */
+  copy?: readonly DockMoreAction[];
+  /** Where the chat came from, a note rather than a command. */
+  origin?: string;
+  /** Rows only the phone's sheet offers. */
+  phone?: {
+    onNewChat?: () => void;
+    sessionContext?: {
+      status?: string;
+      onOpen: (trigger: HTMLElement | null) => void;
+    };
+    conversationStats?: { label: string; onSelect: () => void };
+    onOpenChats?: () => void;
+    onBrowseConversations?: () => void;
+    openProject?: { name: string | null; onSelect: () => void };
+    clearScope?: { name: string; onSelect: () => void };
+    /** Full screen / Exit full screen: a phone's stand-in for the Maximize button. */
+    fullScreen?: { maximized: boolean; onSelect: () => void };
+    /** The region's other panes, which a phone has no tab strip to reach. */
+    regionPanes?: {
+      panes: readonly { id: string; title: string; selected: boolean }[];
+      onSelect: (surfaceId: string) => void;
+    };
+  };
+  onOpenInChats?: () => void;
+  onOpenInDock?: () => void;
+  onChatSettings: () => void;
+}
+
+const CHAT_SETTINGS_ACTION_KEY = 'chat-settings';
+
+/** The rows of a surface: everything not tagged for the other one. */
+export function actionsForSurface(
+  actions: readonly ChatWorkspaceAction[],
+  surface: 'desktop' | 'phone',
+): ChatWorkspaceAction[] {
+  return actions.filter(
+    (action) => action.surface === undefined || action.surface === surface,
+  );
+}
+
+function backgroundTasksLabel(runningCount: number, limited?: boolean): string {
+  return runningCount > 0
+    ? `Background tasks (${runningCount} running${limited ? ' shown' : ''})`
+    : 'Background tasks';
+}
+
+export function buildChatActions(
+  input: ChatActionsInput,
+): ChatWorkspaceAction[] {
+  const {
+    changedFiles,
+    taskContext,
+    inventory,
+    backgroundTasks,
+    turnIntoTask,
+    phone,
+    workspacePreview,
+  } = input;
+  const rows: ChatWorkspaceAction[] = [];
+  if (input.onOpenInChats) {
+    rows.push({
+      key: 'open-in-chats',
+      group: 'dock',
+      label: 'Open in Chats',
+      onSelect: input.onOpenInChats,
+    });
+  }
+  if (input.onOpenInDock) {
+    rows.push({
+      key: 'open-in-dock',
+      group: 'dock',
+      label: 'Open in dock',
+      onSelect: input.onOpenInDock,
+    });
+  }
+
+  if (phone?.onNewChat) {
+    rows.push({
+      key: 'new-chat',
+      group: 'chat',
+      surface: 'phone',
+      label: 'New chat',
+      onSelect: phone.onNewChat,
+    });
+  }
+  if (phone?.sessionContext) {
+    const { status, onOpen } = phone.sessionContext;
+    rows.push({
+      key: 'session-context',
+      group: 'chat',
+      surface: 'phone',
+      label: status ? `This chat — ${status}` : 'This chat',
+      haspopup: 'dialog',
+      onSelect: (trigger) => onOpen(trigger),
+    });
+  }
+  if (changedFiles) {
+    rows.push({
+      key: 'panel-files',
+      group: 'chat',
+      label: `Changed files${changedFiles.count > 0 ? ` (${changedFiles.count})` : ''}`,
+      checked: changedFiles.checked,
+      onSelect: changedFiles.onToggle,
+    });
+  }
+  if (input.sideChat) {
+    const { onSelect, disabledReason } = input.sideChat;
+    rows.push({
+      key: 'open-side-chat',
+      group: 'chat',
+      label: sideChatMenuCopy.label,
+      hint: disabledReason ? undefined : sideChatMenuCopy.hint,
+      disabled: Boolean(disabledReason),
+      disabledReason,
+      haspopup: 'dialog',
+      onSelect,
+    });
+  }
+  if (input.browseTurns) {
+    rows.push({
+      key: 'browse-turns',
+      group: 'chat',
+      label: workspacePreview ? 'Jump to a turn…' : 'Browse turns',
+      haspopup: 'dialog',
+      onSelect: input.browseTurns,
+    });
+  }
+  if (input.history && !workspacePreview) {
+    rows.push({
+      key: 'conversation-history',
+      group: 'chat',
+      label: 'History',
+      onSelect: input.history,
+    });
+  }
+  if (turnIntoTask && (!workspacePreview || input.projectSlug)) {
+    rows.push({
+      key: 'turn-into-task',
+      group: 'chat',
+      label: workspacePreview
+        ? turnIntoTask.shaping
+          ? 'Stop shaping'
+          : 'Turn into Task'
+        : turnIntoTask.shaping
+          ? 'Stop shaping this task'
+          : 'New task from this',
+      onSelect: turnIntoTask.onSelect,
+    });
+  }
+  if (input.saveToProject && (!workspacePreview || !input.projectSlug)) {
+    rows.push({
+      key: 'continue-in-project',
+      group: 'chat',
+      label: workspacePreview ? 'Move to a project…' : 'Save to Project…',
+      onSelect: input.saveToProject,
+    });
+  }
+  if (input.stationTools) {
+    rows.push({
+      key: 'add-station-tools',
+      group: 'chat',
+      label: input.stationTools.pending
+        ? 'Adding Station tools…'
+        : 'Add Station tools',
+      disabled: input.stationTools.pending,
+      onSelect: input.stationTools.onSelect,
+    });
+  }
+  for (const action of input.coordinator ?? []) {
+    rows.push({ ...action, group: 'chat' });
+  }
+  if (inventory) {
+    rows.push({
+      key: 'session-inventory',
+      group: 'chat',
+      label: inventory.ready ? 'Chat inventory' : 'Loading chat inventory',
+      haspopup: 'dialog',
+      expanded: inventory.open,
+      disabled: !inventory.ready,
+      onSelect: inventory.onSelect,
+    });
+  }
+  if (phone?.conversationStats) {
+    rows.push({
+      key: 'conversation-stats',
+      group: 'chat',
+      surface: 'phone',
+      label: phone.conversationStats.label,
+      haspopup: 'dialog',
+      onSelect: phone.conversationStats.onSelect,
+    });
+  }
+  if (taskContext) {
+    rows.push({
+      key: 'panel-context',
+      group: 'show',
+      label: 'Task context',
+      checked: taskContext.checked,
+      onSelect: taskContext.onToggle,
+    });
+  }
+  if (backgroundTasks) {
+    rows.push({
+      key: 'background-tasks',
+      group: 'chat',
+      label: backgroundTasksLabel(
+        backgroundTasks.runningCount,
+        backgroundTasks.limited,
+      ),
+      ...(backgroundTasks.opensPane
+        ? {}
+        : { haspopup: 'dialog' as const, expanded: backgroundTasks.open }),
+      onSelect: backgroundTasks.onSelect,
+    });
+  }
+  if (phone?.onOpenChats) {
+    rows.push({
+      key: 'open-chats',
+      group: 'chat',
+      surface: 'phone',
+      label: 'Chats',
+      onSelect: phone.onOpenChats,
+    });
+  }
+  if (phone?.onBrowseConversations) {
+    rows.push({
+      key: 'browse-conversations',
+      group: 'chat',
+      surface: 'phone',
+      label: 'Browse all conversations',
+      onSelect: phone.onBrowseConversations,
+    });
+  }
+  if (phone?.openProject) {
+    rows.push({
+      key: 'open-project',
+      group: 'chat',
+      surface: 'phone',
+      label: 'Open project',
+      ...(phone.openProject.name ? { hint: phone.openProject.name } : {}),
+      onSelect: phone.openProject.onSelect,
+    });
+  }
+  for (const action of input.copy ?? []) {
+    rows.push({ ...action, group: 'copy' });
+  }
+  if (input.origin) {
+    rows.push({
+      key: 'input-origin',
+      group: 'about',
+      label: input.origin,
+      disabled: true,
+      onSelect: () => {},
+    });
+  }
+  if (phone?.fullScreen) {
+    rows.push({
+      key: 'full-screen',
+      group: 'dock',
+      surface: 'phone',
+      label: phone.fullScreen.maximized ? 'Exit full screen' : 'Full screen',
+      onSelect: phone.fullScreen.onSelect,
+    });
+  }
+  for (const pane of phone?.regionPanes?.panes ?? []) {
+    if (pane.selected) continue;
+    rows.push({
+      key: `switch-pane-${pane.id}`,
+      group: 'dock',
+      surface: 'phone',
+      label: `Switch to ${pane.title}`,
+      onSelect: () => phone?.regionPanes?.onSelect(pane.id),
+    });
+  }
+  if (phone?.clearScope) {
+    rows.push({
+      key: 'clear-project-scope',
+      group: 'dock',
+      surface: 'phone',
+      label: 'Clear project scope',
+      hint: phone.clearScope.name,
+      onSelect: phone.clearScope.onSelect,
+    });
+  }
+  if (!workspacePreview)
+    rows.push({
+      key: CHAT_SETTINGS_ACTION_KEY,
+      group: 'settings',
+      label: 'Chat settings',
+      onSelect: input.onChatSettings,
+    });
+  return rows;
+}

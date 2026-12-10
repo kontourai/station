@@ -1,0 +1,9 @@
+{
+  "revision": "9733d2ac865e8b618baf484a3c93a08f38b44ae3",
+
+  "notes": [
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"#6048 slice 6: added resolveOwned(), the owned subset of resolve() from the same 30-second cached lookup; admission (isOwnedOrigin, 1-second lookup) unchanged. Citing pages describe admission or the endpoint resolver, which keep their behaviour; owned-only offers are documented in connections.md.","inputs":["src-server/services/tailscale/public-ingress-origin.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"#6048 slice 6: added resolveOwned(), the owned subset of resolve() from the same 30-second cached lookup; admission (isOwnedOrigin, 1-second lookup) unchanged. Citing pages describe admission or the endpoint resolver, which keep their behaviour; owned-only offers are documented in connections.md.","inputs":["src-server/services/tailscale/public-ingress-origin.ts"]}
+  ]
+}

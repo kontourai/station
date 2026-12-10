@@ -1,3 +1,4 @@
+import type { ConversationPullRequestLinkObservation } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { UnifiedSearchResult } from '@kontourai/station-contracts/unified-search';
 import {
   useConversationInventoryQuery,
@@ -14,16 +15,28 @@ import {
 } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { OpenChatIdentity } from '../../contexts/open-chats-store';
+import { useIsMobile } from '../../hooks/useIsMobile';
+import { useLinkedPullRequestsPreview } from '../../hooks/useLinkedPullRequestsPreview';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { Button } from '../Button';
 import type { CommandFrecencyEntry } from '../command-frecency';
 import {
-  EMPTY_QUERY_SUGGESTION_IDS,
+  ACTIONS_GROUP,
+  CHATS_GROUP,
+  emptyQueryGroups,
+  GO_TO_GROUP,
+  leadWithEmptyQueryActions,
   type PaletteCommand,
   rankCommands,
 } from '../command-palette-utils';
 import { Dialog } from '../Dialog';
+import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
+import {
+  linkedPullRequestDescription,
+  matchLinkedPullRequests,
+} from '../pull-requests/linked-pull-request-search';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
+import '../CommandPalette.css';
 import './GlobalFind.css';
 
 export interface GlobalFindShell {
@@ -31,7 +44,9 @@ export interface GlobalFindShell {
   openChats: readonly OpenChatIdentity[];
   showSession: (id: string) => void;
   frecency: readonly CommandFrecencyEntry[];
-  runCommand: (command: PaletteCommand) => void;
+  runCommand: (command: PaletteCommand, options?: { beside?: boolean }) => void;
+  ask?: PaletteCommand;
+  keyboardLegend?: ReactNode;
   projects: readonly { slug: string; name?: string }[];
   selectedProject?: string | null;
   connectedSearch: () => void;
@@ -45,12 +60,16 @@ interface Row {
   title: string;
   detail?: string;
   group: string;
-  action: string;
+  action?: string;
+  shortcut?: string;
+  kind?: string;
   exactId?: string;
   workMatch?: boolean;
   secondary?: boolean;
   disabled?: boolean;
-  activate: () => void;
+  /** Linked pull requests preview: the chat's linked pull request mark. */
+  pullRequest?: { link: ConversationPullRequestLinkObservation; extra: number };
+  activate: (beside?: boolean) => void;
 }
 
 function highlight(text: string, query: string) {
@@ -102,7 +121,7 @@ export function GlobalFind({
   inspector: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const position = useRef(0);
   const listId = useId();
   const [selected, setSelected] = useState<string | null>(null);
@@ -110,13 +129,16 @@ export function GlobalFind({
   const kind = prefixed ? 'Commands' : filter;
   const needle = (prefixed ? query.trimStart().slice(1) : query).trim();
   const includesCommands = kind === 'All' || kind === 'Commands';
-  const wantRecentTasks = !needle && (kind === 'Tasks' || kind === 'All');
+  const isMobile = useIsMobile();
+  const guided = !needle && kind === 'All';
+  const wantRecentTasks = !needle && kind === 'Tasks';
   const recent = useTasksQuery(projectId, {
     limit: 4,
     requestScope: scope ?? undefined,
     enabled: !!scope?.isCurrent() && wantRecentTasks && !inspector,
   });
   const wantChats = kind === 'All' || kind === 'Chats';
+  const pullRequestSearch = useLinkedPullRequestsPreview();
   const inventory = useConversationInventoryQuery({
     readTarget: scope
       ? { targetApiBase: scope.apiBase, requestScope: scope }
@@ -142,49 +164,58 @@ export function GlobalFind({
       `chat:${chat.sessionId}`,
     ]),
   );
-  const addCommand = (command: PaletteCommand, secondary = false) => {
+  function addCommand(
+    command: PaletteCommand,
+    group = command.group,
+    secondary = false,
+  ) {
     candidates.push({
       id: command.id,
       secondary,
       title: command.label,
-      detail: command.detail || command.shortcut,
-      group: command.group,
+      detail: command.detail,
+      group,
+      shortcut: command.shortcut,
+      kind: command.kind,
       disabled: command.disabled,
       action: command.disabled
         ? 'Unavailable'
-        : command.group === 'Chats'
+        : group === CHATS_GROUP
           ? 'Open chat'
-          : command.group === 'Commands' ||
-              command.group === 'Actions' ||
-              command.group === 'Plugins'
+          : [ACTIONS_GROUP, 'Commands', 'Plugins'].includes(group)
             ? 'Run command'
-            : 'Open',
-      activate: () => shell.runCommand(command),
+            : undefined,
+      activate: (beside) =>
+        beside
+          ? shell.runCommand(command, { beside })
+          : shell.runCommand(command),
     });
-  };
+  }
   if (includesCommands || kind === 'Chats') {
     const commands = shell.commands.filter(
       (command) =>
         command.group !== 'Messages' &&
-        (kind !== 'Chats' || command.group === 'Chats') &&
+        (kind !== 'Chats' || command.group === CHATS_GROUP) &&
         (!projectId ||
           kind === 'Commands' ||
           openChatByCommand.get(command.id)?.projectSlug === projectId) &&
-        (kind !== 'Commands' ||
-          !['Projects', 'Chats', 'Agents', 'Skills'].includes(command.group)),
+        (prefixed
+          ? command.group === ACTIONS_GROUP
+          : kind !== 'Commands' ||
+            (command.kind !== 'Project' &&
+              ![CHATS_GROUP, 'Agents', 'Skills'].includes(command.group))),
     );
-    if (needle || kind === 'Commands') {
-      const ranked = rankCommands(needle, commands, shell.frecency);
-      ranked.forEach((command, index) =>
-        addCommand(command, kind === 'All' && index >= 6),
-      );
-    } else {
-      for (const id of EMPTY_QUERY_SUGGESTION_IDS.slice(0, 3)) {
-        const command = commands.find(
-          (item) => item.id === id && !item.disabled,
-        );
-        if (command) addCommand(command);
+    if (guided) {
+      for (const group of emptyQueryGroups(commands)) {
+        for (const command of group.commands) addCommand(command, group.label);
       }
+    } else if (needle || kind === 'Commands') {
+      const ranked = rankCommands(needle, commands, shell.frecency);
+      const listed =
+        prefixed && !needle ? leadWithEmptyQueryActions(ranked) : ranked;
+      listed.forEach((command, index) =>
+        addCommand(command, command.group, kind === 'All' && index >= 6),
+      );
     }
   }
   if (
@@ -193,24 +224,51 @@ export function GlobalFind({
     inventory.isSuccess &&
     inventory.isFetchedAfterMount
   ) {
+    // Linked pull requests preview: a chat also matches by the number,
+    // reference, URL or title of a pull request it links.
+    const pullRequestMatches = new Map<
+      string,
+      ConversationPullRequestLinkObservation[]
+    >();
     const chats = (inventory.data ?? [])
-      .filter(
-        (chat) =>
-          (!projectId || chat.projectSlug === projectId) &&
-          (!needle ||
-            (chat.title || chat.agentSlug)
-              .toLowerCase()
-              .includes(needle.toLowerCase())),
-      )
+      .filter((chat) => {
+        if (projectId && chat.projectSlug !== projectId) return false;
+        if (!needle) return true;
+        if (
+          (chat.title || chat.agentSlug)
+            .toLowerCase()
+            .includes(needle.toLowerCase())
+        )
+          return true;
+        if (!pullRequestSearch) return false;
+        const matched = matchLinkedPullRequests(needle, chat.pullRequests);
+        if (matched.length) pullRequestMatches.set(chat.id, matched);
+        return matched.length > 0;
+      })
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    const recentPreview = kind === 'All' && !needle;
+    const recentPreview = guided;
     moreRecentChats = recentPreview && (chats.length > 4 || inventory.hasMore);
     for (const chat of recentPreview ? chats.slice(0, 4) : chats) {
+      const matchedPullRequest = pullRequestMatches.get(chat.id)?.[0];
+      const shownPullRequest =
+        matchedPullRequest ??
+        (pullRequestSearch ? chat.pullRequests?.[0] : undefined);
       candidates.push({
         id: openChatCommand.get(chat.id) ?? `conversation:${chat.id}`,
         title: chat.title || chat.agentSlug,
-        group: needle ? 'Chats' : 'Recent chats',
-        detail: chat.projectSlug && projectName(chat.projectSlug),
+        group: matchedPullRequest ? 'Linked pull request' : CHATS_GROUP,
+        ...(shownPullRequest
+          ? {
+              pullRequest: {
+                link: shownPullRequest,
+                extra: (chat.pullRequests?.length ?? 1) - 1,
+              },
+            }
+          : {}),
+        detail:
+          matchedPullRequest?.status.state === 'current'
+            ? matchedPullRequest.status.title
+            : chat.projectSlug && projectName(chat.projectSlug),
         action:
           chat.controlMode === 'read-only-attached'
             ? 'Read session'
@@ -284,6 +342,16 @@ export function GlobalFind({
     }
   }
   visible.push(...byId.values());
+  const hasMatches = visible.length > 0;
+  const ask = kind === 'All' && needle ? shell.ask : undefined;
+  if (ask) {
+    visible.push({
+      id: ask.id,
+      title: ask.label,
+      group: ask.group,
+      activate: () => shell.runCommand(ask),
+    });
+  }
   const active = visible.find((row) => row.id === selected) ?? visible[0];
   const inspecting = !!inspector;
   const restore = useRef(false);
@@ -308,11 +376,11 @@ export function GlobalFind({
     position.current = 0;
     if (list.current) list.current.scrollTop = 0;
   }
-  function open(row: Row) {
+  function open(row: Row, beside = false) {
     if (opening || row.disabled) return;
     setSelected(row.id);
     position.current = list.current?.scrollTop ?? 0;
-    row.activate();
+    row.activate(beside);
   }
   if (inspector) return inspector;
   const workPending =
@@ -327,7 +395,7 @@ export function GlobalFind({
     !inventory.hasMore;
   const showEmpty =
     needle &&
-    !visible.length &&
+    !hasMatches &&
     (kind === 'Chats'
       ? chatsComplete
       : kind === 'Commands'
@@ -346,7 +414,9 @@ export function GlobalFind({
       initialFocusRef={input}
       initialFocusPolicy="always"
       size="lg"
+      overlayClassName="global-find__overlay responsive-sheet"
       panelClassName="global-find"
+      footer={shell.keyboardLegend}
     >
       <input
         ref={input}
@@ -367,7 +437,7 @@ export function GlobalFind({
           if (isComposingKeyEvent(event)) return;
           if (event.key === 'Enter' && active) {
             event.preventDefault();
-            open(active);
+            open(active, event.metaKey || event.ctrlKey);
           }
           if (
             (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
@@ -531,12 +601,13 @@ export function GlobalFind({
           />
         )}
       {showEmpty && <Empty variant="compact" label="No matches" />}
-      <div
+      <ul
         ref={list}
         id={listId}
+        // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: listbox options follow the focused combobox.
         role="listbox"
         aria-label="Search results"
-        className="global-find__results"
+        className="command-palette__results global-find__results"
         onScroll={(event) => {
           if (!restore.current) {
             position.current = event.currentTarget.scrollTop;
@@ -545,28 +616,78 @@ export function GlobalFind({
           }
         }}
       >
-        {visible.map((row) => (
-          <Button
-            variant="secondary"
-            className="global-find__row"
-            key={row.id}
-            id={optionId(row.id)}
-            role="option"
-            aria-selected={active?.id === row.id}
-            aria-disabled={row.disabled || opening || undefined}
-            disabled={row.disabled || opening}
-            tabIndex={-1}
-            onClick={() => open(row)}
-          >
-            <span className="global-find__copy">
-              <small>{row.group}</small>
-              <strong>{highlight(row.title, needle)}</strong>
-              {row.detail && <span>{highlight(row.detail, needle)}</span>}
-            </span>
-            <span className="global-find__action">{row.action}</span>
-          </Button>
-        ))}
-      </div>
+        {(guided
+          ? [GO_TO_GROUP, ACTIONS_GROUP, CHATS_GROUP]
+          : [prefixed ? ACTIONS_GROUP : '']
+        ).map((label) => {
+          const section = guided
+            ? visible.filter((row) => row.group === label)
+            : visible;
+          if (!section.length) return null;
+          const columns = guided && !isMobile && label !== CHATS_GROUP;
+          return (
+            <li key={label} role="presentation">
+              {label && (
+                <div className="command-palette__group-label">{label}</div>
+              )}
+              <ul
+                role="presentation"
+                className={`command-palette__group-rows${columns ? ' command-palette__group-rows--columns' : ''}`}
+              >
+                {section.map((row) => (
+                  // biome-ignore lint/a11y/useKeyWithClickEvents: Enter is handled on the focused combobox.
+                  // biome-ignore lint/a11y/useFocusableInteractive: aria-activedescendant keeps focus on the combobox.
+                  <li
+                    className={`command-palette__option${active?.id === row.id ? ' command-palette__option--active' : ''}`}
+                    key={row.id}
+                    id={optionId(row.id)}
+                    // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: listbox option.
+                    role="option"
+                    aria-selected={active?.id === row.id}
+                    aria-disabled={row.disabled || opening || undefined}
+                    onClick={() => open(row)}
+                  >
+                    <span className="command-palette__option-label">
+                      {highlight(row.title, needle)}
+                      {!guided && !prefixed && row.id !== ask?.id && (
+                        <small className="global-find__context">
+                          {' '}
+                          {row.group}
+                        </small>
+                      )}
+                      {row.pullRequest && (
+                        <small className="global-find__context">
+                          {' '}
+                          <LinkedPullRequestMark
+                            link={row.pullRequest.link}
+                            extra={row.pullRequest.extra}
+                          />
+                          <span className="sr-only">
+                            {linkedPullRequestDescription(row.pullRequest.link)}
+                          </span>
+                        </small>
+                      )}
+                      {row.detail && (
+                        <small className="global-find__context">
+                          {' '}
+                          {highlight(row.detail, needle)}
+                        </small>
+                      )}
+                    </span>
+                    {row.shortcut && shell.keyboardLegend ? (
+                      <kbd className="command-palette__key">{row.shortcut}</kbd>
+                    ) : (guided ? row.kind : (row.action ?? row.kind)) ? (
+                      <span className="command-palette__option-group">
+                        {guided ? row.kind : (row.action ?? row.kind)}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
       {!projectId && kind === 'Messages' && (
         <Button variant="secondary" onClick={shell.connectedSearch}>
           Search connected Stations

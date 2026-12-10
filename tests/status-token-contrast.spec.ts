@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 /**
  * The semantic status token families — error/danger and success — measured the
@@ -88,6 +89,7 @@ async function mockReady(page: import('@playwright/test').Page) {
       body: JSON.stringify({ success: true, data: body }),
     });
   });
+  await mockShellRecoveryStatus(page);
 }
 
 /**
@@ -127,23 +129,24 @@ async function mountProbe(
   className: string,
   backdropToken: string,
   containerClass = '',
+  element: 'div' | 'button' = 'div',
 ) {
   await page.evaluate(
-    ({ className, backdropToken, containerClass }) => {
+    ({ className, backdropToken, containerClass, element }) => {
       document.getElementById('danger-probe-host')?.remove();
       const host = document.createElement('div');
       host.id = 'danger-probe-host';
       host.className = containerClass;
       host.style.cssText = `position:fixed;top:0;left:0;z-index:2147483647;padding:24px;background:var(${backdropToken});color:var(--text-primary)`;
       host.innerHTML = `<div data-testid="danger-probe-control">Control</div>`;
-      const probe = document.createElement('div');
+      const probe = document.createElement(element);
       probe.setAttribute('data-testid', 'danger-probe');
       probe.className = className;
       probe.textContent = 'Remove';
       host.appendChild(probe);
       document.body.appendChild(host);
     },
-    { className, backdropToken, containerClass },
+    { className, backdropToken, containerClass, element },
   );
   return {
     probe: page.getByTestId('danger-probe'),
@@ -283,40 +286,29 @@ test.describe('error/danger token family contrast', () => {
     });
   }
 
-  /**
-   * At rest the Stop control used to be the error TINT (`--error-bg`) with a
-   * red glyph: a red square on a dark-red circle that barely separated from
-   * a dark composer. A phone has no hover to reach the legible fill, so the
-   * resting fill itself must stand off the composer surface as a non-text
-   * control (WCAG 1.4.11, 3:1), not only carry its glyph.
-   */
-  test('the resting Stop fill stands off the composer surface in both themes', async ({
+  // #3127 replaced the solid danger fill with a red Stop glyph on the
+  // neutral control surface. The glyph must remain identifiable without hover.
+  test('the resting Stop glyph stands off its surface in both themes', async ({
     page,
   }) => {
+    await waitForStyleRule(page, 'chat-input__stop-btn');
     for (const theme of THEMES) {
       await page.evaluate((value) => {
         document.documentElement.setAttribute('data-theme', value);
       }, theme);
       const { probe } = await mountProbe(
         page,
-        'chat-input__stop-btn',
+        'send-button chat-input__stop-btn',
         '--bg-primary',
         'chat-input',
+        'button',
       );
       await page.mouse.move(2000, 2000);
       await settleHover(page, false);
-      // The fill, painted as a text colour on the same host surface, measured
-      // with the same compositing contrast helper.
-      await probe.evaluate((element) => {
-        const swatch = document.createElement('span');
-        swatch.setAttribute('data-testid', 'stop-fill-swatch');
-        swatch.textContent = 'fill';
-        swatch.style.color = getComputedStyle(element).backgroundColor;
-        element.parentElement?.appendChild(swatch);
-      });
+      expect((await backgroundPaint(probe)).alpha).toBe(1);
       expect(
-        await contrastRatio(page.getByTestId('stop-fill-swatch')),
-        `resting Stop fill against the composer surface in ${theme} theme`,
+        await contrastRatio(probe),
+        `resting Stop glyph against its fill in ${theme} theme`,
       ).toBeGreaterThanOrEqual(3);
     }
   });
@@ -324,15 +316,17 @@ test.describe('error/danger token family contrast', () => {
   test('the Stop button stays legible through its hover fill in both themes', async ({
     page,
   }) => {
+    await waitForStyleRule(page, 'chat-input__stop-btn');
     for (const theme of THEMES) {
       await page.evaluate((value) => {
         document.documentElement.setAttribute('data-theme', value);
       }, theme);
       const { probe } = await mountProbe(
         page,
-        'chat-input__stop-btn',
+        'send-button chat-input__stop-btn',
         '--bg-primary',
         'chat-input',
+        'button',
       );
 
       // Park the pointer away from the probe first: a fresh element mounted
@@ -355,8 +349,9 @@ test.describe('error/danger token family contrast', () => {
       const hovered = await backgroundPaint(probe);
       expect(
         hovered.alpha,
-        `hovered Stop fill in ${theme} theme — an undefined token collapses this to transparent and leaves a white glyph on the composer (station#1168), and it measured exactly 1.000:1 in light`,
-      ).toBe(1);
+        `hovered Stop tint in ${theme} theme must still paint a fill`,
+      ).toBeGreaterThan(0);
+      expect(hovered.color).not.toBe(resting.color);
       expect(
         await contrastRatio(probe),
         `hovered Stop button in ${theme} theme`,

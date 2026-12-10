@@ -1,0 +1,87 @@
+{
+  "revision": "759de63da5c36ccdafc0e2a806989063b1226578",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Checked native run composition and the resource-directory helper. The generic Tauri handle preserves the existing resource path and the frame changes preserve sidecar ownership and startup behavior.","inputs":["docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Tauri composition, startup reveal, native credential dispatch, and command palette registration. The desktop caption and Quit action add window controls while preserving launch authority, credential dispatch, and Workspace navigation.","inputs":["docs/architecture/module-map.md","src-desktop/src/lib.rs","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the separate native Browser Preview caption entry against the existing share-route initialization. Shared answers continue through SharedAnswerBoundary and the normal renderer startup.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked Windows preview creation, the exact-origin navigation callback, incognito content, popup and download denials, and command scoping. The bundled caption WebView owns the Windows controls and the preview page stays outside Station IPC.","inputs":["docs/design/browser-preview-pane-mvp.md","src-desktop/src/windows_frame.rs","src-desktop/capabilities/windows-caption.json","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the native command guard against the authenticated host HTTP adapter and binding commands. Ordinary Station WebViews keep the existing broker and managed transport entry points.","inputs":["docs/design/connection-broker.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Checked native store and runtime-home resolution against the changed generic resource lookup and desktop startup composition. Connection selection, private store access, and recovery keep their existing owners.","inputs":["docs/design/connection-list-recovery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked the App pop-out drag strip against developer shortcut registration. Developer-mode visibility, debug defaults, and device-local settings still follow their existing registration.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Checked desktop launch and the bridge call used during companion Quit. Registry claims and release still belong to the packaged Node bridge and Quit reads ownership before pausing.","inputs":["docs/design/instance-registry.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Checked the desktop-only invoke guard and the separate mobile builder. Mobile credential registration and platform custody retain their existing paths.","inputs":["docs/design/mobile-credential-authority.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the native platform ratchet, platform Cargo dependencies, capability report, and tray changes. Window controls use a Windows-scoped permission file. Existing capability report fields and tray discovery remain intact.","inputs":["docs/design/native-capabilities.md","scripts/native-platform-boundary.mjs","src-desktop/Cargo.toml","src-desktop/src/lib.rs","src-desktop/src/tray.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the startup change against native notification registration and response handling. The new desktop caption commands leave notification capabilities and activation routes intact.","inputs":["docs/design/notification-delivery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the native operator credential and local provisioning commands against the Browser Preview dispatch restriction. Full Station WebViews retain their established identity and credential boundaries.","inputs":["docs/design/operator-device-access.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the App pop-out layout change against workspace placement and palette navigation. The Windows drag strip occupies chrome space independent of pane placement.","inputs":["docs/design/placement.md","src-ui/src/App.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Checked desktop builder registration with the existing SSH launch commands and ownership store. The additional window commands preserve SSH launch admission and session lifetime.","inputs":["docs/design/ssh-launched-environments.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked Cargo target conditions, mobile invoke composition, and tray compilation. The Windows frame and desktop menu changes stay outside the Android build path.","inputs":["docs/guides/android-build.md","src-desktop/Cargo.toml","src-desktop/src/lib.rs","src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the startup and native invoke changes against connection bootstrap and credential restoration. The window controls add desktop actions and preserve the existing connection workflow.","inputs":["docs/guides/connections.md","src-desktop/src/lib.rs","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked Windows decoration config, the pop-out builders, the native Maximize hit target, the caption adapter, and menu and DevTools registration. Verified the documented wiring by source and focused UI evidence.","inputs":["docs/guides/desktop-build.md","src-desktop/Cargo.toml","src-desktop/src/lib.rs","src-desktop/src/tray.rs","src-desktop/tauri.windows.conf.json","src-desktop/src/windows_frame.rs","src-desktop/src/desktop_companion.rs","src-ui/src/platform/native/WindowsCaption.tsx","src-ui/src/platform/native/DesktopWindowShortcuts.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Traced the native CloseRequested handler, tray Quit, Windows and Linux Ctrl+Q, and the desktop palette command. Explicit Quit shares request_quit and persists the companion pause before exit.","inputs":["docs/guides/desktop-tray.md","src-desktop/Cargo.toml","src-desktop/src/lib.rs","src-desktop/src/tray.rs","src-desktop/src/desktop_companion.rs","src-ui/src/platform/native/DesktopWindowShortcuts.tsx","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the command palette registration and kernel shortcut reservation. Existing palette navigation and configured bindings stay in place. Windows and Linux desktop Ctrl+Q invokes companion Quit.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the native launcher changes against local runtime selection and the lab's isolated identity and ports. Frame setup does not select a different collaboration backend.","inputs":["docs/guides/local-collaboration-lab.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked target guards, mobile handler composition, and Nightly feature selection. Desktop keyboard and window commands stay outside the mobile release path.","inputs":["docs/guides/mobile-release.md","src-desktop/Cargo.toml","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked Tauri resource-directory resolution and platform startup configuration. The added generic handle supports testing while app resources retain their previous location and platform rules.","inputs":["docs/guides/native-releases.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked debug and Nightly DevTools feature selection, renderer startup, and native page mount. The caption-only WebView branch is separate from the main renderer readiness path.","inputs":["docs/guides/native-shell-verification.md","src-desktop/src/lib.rs","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked Nightly's native-devtools feature and the desktop shortcut registration. Channel identity, update ownership, and the separate Stable inspection contract remain in force.","inputs":["docs/guides/nightly.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the Windows overlay and runtime window normalization against launcher identity and ports. Bundle identifiers and runtime port selection are preserved.","inputs":["docs/guides/release-channel-ports.md","src-desktop/Cargo.toml","src-desktop/src/lib.rs","src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked the desktop changes against native channel reporting and startup. Stable and Nightly retain their existing channel identity, and the new inspector shortcut follows the build capability.","inputs":["docs/guides/release-rings.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the root caption mount and Windows-only toolbar and dock spacing. Chromium exercises the 390 px and 1440 px layouts. The main responsive viewport setup is preserved.","inputs":["docs/guides/responsive-ui.md","src-ui/src/index.css","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked desktop command registration against the broker credential and recovery commands. Browser Preview rejects unrelated Station commands while the established trusted renderer retains broker access.","inputs":["docs/guides/self-hosted-broker.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked the desktop window changes and target conditions against store channel startup. Store configuration, proof custody, and platform readiness checks retain their existing entry points.","inputs":["docs/guides/store-entry.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Checked Windows-only chrome and desktop menu registration against store identity and mobile packaging. App and store identifiers are preserved.","inputs":["docs/guides/store-listing.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the startup theme setup and Windows caption token use. The caption follows the resolved theme and the existing theme settings and startup order are preserved.","inputs":["docs/guides/theming.md","src-ui/src/index.css","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the App pop-out change against the existing web push setup and activation flow. The new drag strip is part of desktop chrome.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked renderer startup and API base handling against the dedicated caption WebView branch. Ordinary browser and native clients keep their established backend resolution.","inputs":["docs/patterns/backend.md","src-ui/src/index.css","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked root providers, the caption-only native branch, and the normal app render. The new window controls use the native adapter and preserve the main provider tree.","inputs":["docs/patterns/frontend.md","src-ui/src/index.css","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the added desktop IPC and invoke guard against the documented HTTP and Server API routes. Window controls are desktop IPC with no new public REST route.","inputs":["docs/reference/api.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked main renderer initialization against VITE_API_BASE and injected API base precedence. Chrome WebView initialization adds no environment variable or change to API base precedence.","inputs":["docs/reference/env-vars.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the extra Quit action and desktop shortcut registration against the SDK palette and reserved shortcut contract. Plugin commands retain their current registration and execution path.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/main.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the split Windows Browser Preview WebViews, exact-origin navigation, popup and download denials, and app invoke rejection. The external preview WebView receives no Station authority from the caption.","inputs":["docs/security/remote-access-threat-model.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked CloseRequested, startup admission, and main renderer mounting against existing recovery. The new caption calls the same window close path and companion Quit remains available.","inputs":["docs/user/native-recovery.md","src-desktop/src/lib.rs","src-ui/src/main.tsx"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Checked the Windows-only dependency and desktop invoke composition against the Android keyring patch. The Android dependency and credentials remain under their existing platform owner.","inputs":["patches/android-native-keyring-store/README.md","src-desktop/Cargo.toml","src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Checked native composition and the invoke guard against peer credential and launch paths. The changes affect desktop chrome and isolate the preview WebView from those existing paths.","inputs":["src-server/services/connections/pion-peer/README.md","src-desktop/src/lib.rs"]}
+  ]
+}

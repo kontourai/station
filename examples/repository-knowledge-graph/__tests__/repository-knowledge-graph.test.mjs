@@ -57,6 +57,8 @@ afterEach(async () => {
   rmSync(directory, { recursive: true, force: true });
 });
 
+const SUBSYSTEM_MAP = 'docs/architecture/modules/fixture.md';
+
 function repository() {
   const root = join(directory, 'repo');
   mkdirSync(root);
@@ -65,8 +67,12 @@ function repository() {
     writeFileSync(join(root, path), content);
   };
   const modules =
-    '# Modules\n\n## Shared language\n\nVocabulary.\n\n## Index\n\nNavigation.\n\n## Alpha\n\nReads exact records.\n\n~~~md\n## Beta\n~~~\n\n[Owner](../../src-server/alpha.js) [Test](../../tests/alpha.test.js) [Decision](../adr/alpha.md) [Issue](https://github.com/kontourai/station/issues/9999)\n\n## Beta\n\nPreserves uncertain work.\n';
-  put('docs/architecture/module-map.md', modules);
+    '# Fixture\n\n## Alpha\n\nReads exact records.\n\n~~~md\n## Beta\n~~~\n\n[Owner](../../../src-server/alpha.js) [Test](../../../tests/alpha.test.js) [Decision](../../adr/alpha.md) [Issue](https://github.com/kontourai/station/issues/9999)\n\n## Beta\n\nPreserves uncertain work.\n';
+  put(
+    'docs/architecture/module-map.md',
+    '# Modules\n\n- [Fixture](modules/fixture.md)\n',
+  );
+  put(SUBSYSTEM_MAP, modules);
   put(
     'docs/learn/atlas.json',
     JSON.stringify({
@@ -88,9 +94,9 @@ function repository() {
   put('docs/adr/alpha.md', '# Decision\n\nRecorded rationale.\n');
   put(REVIEW_LEDGER_INDEX, serializeLedgerIndex({}));
   put(
-    recordFile('docs/architecture/module-map.md'),
+    recordFile(SUBSYSTEM_MAP),
     serializeRecordFile({
-      path: 'docs/architecture/module-map.md',
+      path: SUBSYSTEM_MAP,
       kind: 'current',
       state: 'partial',
       summary: 'Fixture review.',
@@ -216,6 +222,12 @@ test('exports deterministic scoped provenance without untracked content or inven
   expect(JSON.stringify(one)).not.toContain('.kontourai/private');
   const alpha = one.records.find((record) => record.title === 'Alpha');
   const beta = one.records.find((record) => record.title === 'Beta');
+  const subsystem = one.records.find(
+    (record) => record.title === SUBSYSTEM_MAP,
+  );
+  expect(alpha.links).toContainEqual(
+    expect.objectContaining({ target_id: subsystem.id, kind: 'documented-in' }),
+  );
   const owner = one.records.find(
     (record) => record.title === 'src-server/alpha.js',
   );
@@ -239,7 +251,7 @@ test('exports deterministic scoped provenance without untracked content or inven
 
 test('exports path-only dependencies without presenting stored digest approval', () => {
   const { root, put } = repository();
-  const file = recordFile('docs/architecture/module-map.md');
+  const file = recordFile(SUBSYSTEM_MAP);
   const record = JSON.parse(readFileSync(join(root, file), 'utf8'));
   delete record.document;
   record.sources = record.sources.map((source) => source.path);
@@ -265,11 +277,11 @@ test('refuses missing module owners, symlinked references and altered exported p
   const snapshot = exportRepositoryKnowledge({ root });
   snapshot.records[0].body = 'invented rationale';
   expect(() => validateKnowledgeSnapshot(snapshot)).toThrow('payload digest');
-  put('docs/architecture/module-map.md', '# Modules\n');
+  put(SUBSYSTEM_MAP, '# Fixture\n\n## Alpha\nPurpose.\n');
   expect(() => exportRepositoryKnowledge({ root })).toThrow('Unknown module');
   put(
-    'docs/architecture/module-map.md',
-    '# Modules\n\n## Alpha\n\n[Owner](../../src-server/alpha.js)\n\n## Beta\n\nPurpose.\n',
+    SUBSYSTEM_MAP,
+    '# Fixture\n\n## Alpha\n\n[Owner](../../../src-server/alpha.js)\n\n## Beta\n\nPurpose.\n',
   );
   rmSync(join(root, 'src-server/alpha.js'));
   symlinkSync(join(directory, 'outside'), join(root, 'src-server/alpha.js'));

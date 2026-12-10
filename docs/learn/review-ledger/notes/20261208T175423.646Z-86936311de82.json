@@ -1,0 +1,29 @@
+{
+  "revision": "b9fa88f42d844976d851d094b3462dedb25f95f0",
+
+  "notes": [
+    {"path":"README.md","note":"Wave 2: the dependencies stage's COPY list adds scripts/lib/liveness-scale.mjs, which the Windows guard build now imports to scale its compile bound. No other change; the README, deployment, ingress, telemetry, private-cloud and broker pages describe the image's stages and runtime, which this does not change.","inputs":["Dockerfile"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Wave 2: the dependencies stage's COPY list adds scripts/lib/liveness-scale.mjs, which the Windows guard build now imports to scale its compile bound. No other change; the README, deployment, ingress, telemetry, private-cloud and broker pages describe the image's stages and runtime, which this does not change.","inputs":["Dockerfile"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Wave 2: the dependencies stage's COPY list adds scripts/lib/liveness-scale.mjs, which the Windows guard build now imports to scale its compile bound. No other change; the README, deployment, ingress, telemetry, private-cloud and broker pages describe the image's stages and runtime, which this does not change.","inputs":["Dockerfile"]},
+
+    {"path":"docs/design/private-cloud-environment.md","note":"Wave 2: the dependencies stage's COPY list adds scripts/lib/liveness-scale.mjs, which the Windows guard build now imports to scale its compile bound. No other change; the README, deployment, ingress, telemetry, private-cloud and broker pages describe the image's stages and runtime, which this does not change.","inputs":["Dockerfile"]},
+
+    {"path":"docs/guides/deployment.md","note":"Wave 2: the dependencies stage's COPY list adds scripts/lib/liveness-scale.mjs, which the Windows guard build now imports to scale its compile bound. No other change; the README, deployment, ingress, telemetry, private-cloud and broker pages describe the image's stages and runtime, which this does not change.","inputs":["Dockerfile"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Wave 2: the dependencies stage's COPY list adds scripts/lib/liveness-scale.mjs, which the Windows guard build now imports to scale its compile bound. No other change; the README, deployment, ingress, telemetry, private-cloud and broker pages describe the image's stages and runtime, which this does not change.","inputs":["Dockerfile"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Wave 2: the portable delivery path list adds scripts/lib/liveness-scale.mjs beside windows-owned-guard-build.mjs, which imports it. The release-rings and releasing guides describe which paths trigger delivery checks; their claims hold.","inputs":["scripts/pr-delivery-paths.json"]},
+
+    {"path":"docs/guides/releasing.md","note":"Wave 2: the portable delivery path list adds scripts/lib/liveness-scale.mjs beside windows-owned-guard-build.mjs, which imports it. The release-rings and releasing guides describe which paths trigger delivery checks; their claims hold.","inputs":["scripts/pr-delivery-paths.json"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Wave 2: the iOS post-merge file list adds scripts/lib/liveness-scale.mjs, now part of the guard build the iOS job runs. The dependency-security and verification-receipts pages describe the classifier's role, not this list; their claims hold.","inputs":["scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Wave 2: the iOS post-merge file list adds scripts/lib/liveness-scale.mjs, now part of the guard build the iOS job runs. The dependency-security and verification-receipts pages describe the classifier's role, not this list; their claims hold.","inputs":["scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Wave 2: the tsc-slot fixture's copied runner files add scripts/lib/liveness-scale.mjs, now imported by slot-holder-exec.mjs. testing.md's slot-runner passages hold.","inputs":["scripts/__tests__/typecheck-host-slots.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Wave 2: the run detail reads its time formatting from utils/runTime.ts (kept out of the first-paint bundle), uses the shared held note and read failure, and the shared useRunOutput hook. api.md's claim that scheduled output opens in the job-detail preview through its RunOutputRef and /api/runs/output still holds.","inputs":["src-ui/src/components/scheduler/JobDetail.tsx"]}
+  ]
+}

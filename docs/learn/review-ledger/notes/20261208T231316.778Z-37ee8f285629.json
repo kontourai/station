@@ -1,0 +1,23 @@
+{
+  "revision": "2b09b11954a0acd750362b5b3dc46bda42d12c36",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked claims citing ChatDock against the change: focusSessionInPane now also closes an open child reader (choosing any chat from Chats or the switcher shows it); no other dock, composer, placement, API, config or onboarding behavior changed. Existing child-reader claims (breadcrumb, Back, Escape return to parent) still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked claims citing ChatDock against the change: focusSessionInPane now also closes an open child reader (choosing any chat from Chats or the switcher shows it); no other dock, composer, placement, API, config or onboarding behavior changed. Existing child-reader claims (breadcrumb, Back, Escape return to parent) still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked claims citing ChatDock against the change: focusSessionInPane now also closes an open child reader (choosing any chat from Chats or the switcher shows it); no other dock, composer, placement, API, config or onboarding behavior changed. Existing child-reader claims (breadcrumb, Back, Escape return to parent) still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked claims citing ChatDock against the change: focusSessionInPane now also closes an open child reader (choosing any chat from Chats or the switcher shows it); no other dock, composer, placement, API, config or onboarding behavior changed. Existing child-reader claims (breadcrumb, Back, Escape return to parent) still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked claims citing ChatDock against the change: focusSessionInPane now also closes an open child reader (choosing any chat from Chats or the switcher shows it); no other dock, composer, placement, API, config or onboarding behavior changed. Existing child-reader claims (breadcrumb, Back, Escape return to parent) still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked claims citing ChatDock against the change: focusSessionInPane now also closes an open child reader (choosing any chat from Chats or the switcher shows it); no other dock, composer, placement, API, config or onboarding behavior changed. Existing child-reader claims (breadcrumb, Back, Escape return to parent) still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked claims citing ChatDock against the change: focusSessionInPane now also closes an open child reader (choosing any chat from Chats or the switcher shows it); no other dock, composer, placement, API, config or onboarding behavior changed. Existing child-reader claims (breadcrumb, Back, Escape return to parent) still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked claims citing ChatDock against the change: focusSessionInPane now also closes an open child reader (choosing any chat from Chats or the switcher shows it); no other dock, composer, placement, API, config or onboarding behavior changed. Existing child-reader claims (breadcrumb, Back, Escape return to parent) still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked claims citing ChatDock against the change: focusSessionInPane now also closes an open child reader (choosing any chat from Chats or the switcher shows it); no other dock, composer, placement, API, config or onboarding behavior changed. Existing child-reader claims (breadcrumb, Back, Escape return to parent) still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "02926cf0a11c26a5265503180be9cff1f12dc196",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rechecked the Station picker caller after restoring its independent read. The ordinary Station list does not look up models until the person proceeds to the Model picker. The mounted Station, Model and several-model tests passed.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/StartPickerMenus.tsx"]}
+  ]
+}

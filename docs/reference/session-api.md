@@ -18,8 +18,9 @@ See [Session Goals](api.md#session-goals) for commands and uncertain outcomes.
 
 A Session that started in a worktree of its own records what became of its
 output once: `GET` or `POST /api/orchestration/sessions/:threadId/worktree-settlement`
-(discarded, kept, released or cleaned up without a decision). No composer
-control calls it yet. See [Worktree output settlement](api.md#worktree-output-settlement).
+(discarded, kept, released or cleaned up without a decision). Any Session of
+the conversation names it. A chat's Details calls it to discard the chat's
+worktree. See [Worktree output settlement](api.md#worktree-output-settlement).
 
 For foreground chat, the canonical execution surface is
 `POST /api/orchestration/chat`. It accepts an
@@ -137,6 +138,19 @@ ordinary follow-up refuses if the seed-bearing turn failed or has uncertain
 completion. Later native transcript reads include both the copied parent rows
 and new runtime turns. This is an independent Conversation, with explicit parent
 provenance, rather than another child Session in the parent's lineage.
+
+A fork may be recorded as a side chat of its source (`relation: 'side-chat'`,
+behind the `side-chats` Feature Preview). It is an ordinary fork with a marker:
+its saved context, first send and delivery are those of any fork. The fork is
+recorded on the side chat alone, so the source conversation gains no event and
+keeps its history time and archive state; a source that was archived stays
+archived, and still lists its side chats. The side chat is saved under an
+ordinary fork's title, and it never wrote a fact to its source, so deleting an
+unsent one leaves none there. `read_conversation` does not return the marker. With
+the preview on or off it names a side chat's parent and branch turn as it does
+any fork's, and carries no `sourceSessionId` for it. With the preview off the
+conversation list and point reads carry no fork facts for a side chat, and its
+source's `forkedTo` does not list it.
 
 An authorized fork with no provider Session opens as `fork-ready`, with
 `transcript.owner: 'fork-context'`. First send creates the real provider Session;
@@ -1099,8 +1113,8 @@ to keep inside the event, Station stores it out of line and the event carries
 when the tool call it gates holds spilled arguments, of their references:
 a Codex file change's diff lives only in its `tool.started`).
 `GET /api/orchestration/sessions/:threadId/requests/:requestId/content-binding`
-returns what an allow must load: the stored `request`, its `bound`
-`tool.started` events, whether the digest is `required`, and the
+returns what an allow must load: the `request` projected for the caller, its
+`bound` `tool.started` events, whether the digest is `required`, and the
 `viewedContentDigest`. A client loads every reference in them through
 `GET /api/orchestration/sessions/:threadId/content/:ref`, checks the digest
 against its own computation, and sends it. Without it the
@@ -1612,6 +1626,9 @@ skipping any record over the line limit (a pasted image can make the first
 prompt megabytes long), to reach the first one that names both the session
 and its working directory. The session's creation time is the earliest
 timestamp among those records, normally when its first prompt was queued.
+Station imports a Claude background task notice as a transcript marker
+followed by a promptless turn with `metadata.trigger: "provider"`. Claude's
+tool calls, reply and usage after the notice belong to that turn.
 Leading records that name different sessions, an identity past either bound,
 or a sidechain record in a session's place refuse the file. A file's result
 is reused until it is replaced, shrinks, or, for a refusal, changes size.
@@ -1997,6 +2014,30 @@ correct:
 | `GET /api/orchestration/sessions/:threadId/events` | JSON array, one-shot response | A point-in-time replay of everything persisted so far. Not a stream — call it again to see new events (or use `event-page` below to poll a cursor). |
 | `GET /api/orchestration/events` | `text/event-stream` (SSE), long-lived connection | The live feed. Optional `?threadId=<id>` query param narrows it to one session; omitted, it streams every session the caller can read. |
 
+### Parallel worktree changes
+
+Enable `parallel-worktree` under **Settings → Advanced → Feature previews**.
+`GET /api/orchestration/sessions/:threadId?view=workspace-collisions-v1`
+returns `data.workspaceFileCollisions`, a list of `{otherSessionId, paths}`
+for overlaps with readable active Sessions in separate worktrees of the
+same repository and Project. An unreadable Session returns 404.
+
+`GET /api/orchestration/sessions/:threadId/checkpoints?diff=<turnId>`
+returns a unified patch in `data.patch` between the turn's recorded baseline
+and settle checkpoints. The caller needs current principal and Session
+mutation authority before the read and before delivery. The checkpoint
+metadata listing without `diff` uses Session read authority.
+
+Send `{ "phase": "undo" }` to
+`POST /api/orchestration/sessions/:threadId/checkpoints/:turnId/restore-preview`
+to preview restoring the turn's baseline. The current tree must match the
+turn's settle checkpoint. Confirm with the ordinary `/restore` route and
+the preview's `previewId` and `currentTreeSha` as `expectedCurrentTreeSha`.
+The restore rechecks authority and tree identity, records a recovery ref,
+and writes an audit entry. Authorized requests to these preview operations return a
+typed `feature_preview_disabled` 404 while the preview is off. This also
+applies to confirming a previously issued Undo preview.
+
 ### Exact inventory input detail
 
 `GET /api/orchestration/sessions/:threadId/inputs/:eventId?turnId=...`
@@ -2229,6 +2270,13 @@ Station decides nothing from the answer; a later `engine-mcp.status` reports
 the server's new state. A report carries `reconnect: true` only when the
 Session's engine declares a reconnect Station can send; clients offer
 Reconnect and Sign in only then.
+
+Event and input-request reads serve URL request links and `servers[].authUrl`
+only to a current caller who can answer the Session's requests. Other Session
+readers still receive the request message, requester, and purpose. This
+projection also applies to historical replay and reads through a paired Station.
+Inspection of an open URL request returns `linkRequest` with the same
+projection.
 
 ### Engine continuity and rewind (`/sessions/:threadId/continuity`, `/rewind`)
 

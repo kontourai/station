@@ -1,0 +1,7 @@
+{
+  "revision": "513334f6540c2a95cbc17c1084de324acb6e1a0d",
+
+  "notes": [
+    {"path":"docs/design/acp-chat-architecture.md","note":"acp.md changed only its Kiro compaction/clear bullet; the citing architecture page makes no claim about that rendering.","inputs":["docs/guides/acp.md"]}
+  ]
+}

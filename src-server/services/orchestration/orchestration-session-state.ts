@@ -1947,6 +1947,8 @@ export interface RecoveredSessionStartOptions {
   assertAdapterReady: (
     adapter: ProviderAdapterShape,
     connectionId?: string,
+    /** #5869: the Session being restarted, for an adapter that reads it. */
+    threadId?: string,
   ) => Promise<void>;
   /** Binds the started session to the adapter now holding its engine. */
   trackStartedSession: (
@@ -2139,7 +2141,7 @@ export async function startRecoveredOrchestrationSession(options: {
         ? recoveredMetadata.connectionId
         : undefined;
     await raceWithSignal(
-      deps.assertAdapterReady(adapter, recoveredConnectionId),
+      deps.assertAdapterReady(adapter, recoveredConnectionId, session.threadId),
       deps.signal,
     );
     if (deps.applyApprovalPosture) {

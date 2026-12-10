@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { StationHttpError } from '../client/api-error-message';
 import { ChatHttpError } from '../client/chatHttpError';
 import { type ApiRequestScope, getJson, mutateJson } from '../client/http';
+import { unlessDeadline } from '../client/request-deadline';
 import { isStationAnswer } from '../client/station-envelope';
 import type { NotificationReadOutcome } from '../notification-read';
 
@@ -28,7 +29,7 @@ async function readFailure(
   response: Response,
   message: string,
 ): Promise<ChatHttpError> {
-  const body = await response.json().catch(() => undefined);
+  const body = await response.json().catch(unlessDeadline(() => undefined));
   return new ChatHttpError(
     new StationHttpError(response.status, message),
     isStationAnswer(response, body),

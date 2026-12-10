@@ -5,7 +5,7 @@ import type {
 } from '@kontourai/station-contracts/scheduler';
 import { cronToHuman } from '../../components/scheduler/CronEditor';
 import { formatSchedule } from '../../components/scheduler/scheduleValue';
-import { runInstant } from '../../utils/relativeTime';
+import { runInstant } from '../../utils/runTime';
 
 const WEEKDAYS = [
   'Sundays',

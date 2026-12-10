@@ -1,5 +1,5 @@
 import { useProjectWorkspacePanesQuery } from '@kontourai/station-sdk/workspace-pane';
-import { useAgents } from '../../contexts/AgentsContext';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { MOBILE_NAVIGATION_RETURN_KEY } from '../../hooks/sectionFocusIntent';
@@ -48,9 +48,9 @@ interface HeaderProps {
 }
 
 export function Header({ currentView, onNavigate }: HeaderProps) {
-  const agents = useAgents();
   const isMobile = useIsMobile();
   const { projectSidebarCollapsed } = useDeviceSettings();
+  const { foldSidebar } = useChatWorkspacePreview();
   const { projects } = useProjects();
   const { productName: configuredProductName } = usePlatformProfile();
   const productName = configuredProductName ?? 'Station';
@@ -60,8 +60,6 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
     closeNotifications,
     closeOverflow,
     goHome,
-    handleHelpPrompt,
-    helpPrompts,
     openConnectionModal,
     openProfile,
     openStation,
@@ -73,7 +71,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
     openNotifications,
     toggleOverflow,
     userInitials,
-  } = useHeaderViewModel({ currentView, agents, onNavigate });
+  } = useHeaderViewModel({ currentView, onNavigate });
 
   return (
     <header className="app-toolbar" data-tauri-drag-region>
@@ -81,6 +79,12 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
       <button
         type="button"
         className="app-toolbar__sidebar-toggle"
+        aria-disabled={!isMobile && foldSidebar ? true : undefined}
+        title={
+          !isMobile && foldSidebar
+            ? 'Make more room to expand the workspace map'
+            : undefined
+        }
         onClick={(event) =>
           window.dispatchEvent(
             new CustomEvent('toggle-sidebar', {
@@ -91,11 +95,13 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
         aria-label={
           isMobile
             ? 'Toggle menu'
-            : projectSidebarCollapsed
+            : projectSidebarCollapsed || foldSidebar
               ? 'Expand workspace map'
               : 'Collapse workspace map'
         }
-        aria-expanded={isMobile ? undefined : !projectSidebarCollapsed}
+        aria-expanded={
+          isMobile ? undefined : !projectSidebarCollapsed && !foldSidebar
+        }
         aria-controls="mobile-navigation"
         // The phone drawer's launchers (New project) leave with the drawer, so
         // they name this control as the one focus comes back to.
@@ -237,7 +243,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
       <CommandPaletteEntry />
 
       <HeaderActions
-        helpPrompts={helpPrompts}
+        currentView={currentView}
         showHelp={showHelp}
         helpOpener={helpOpener}
         showNotifications={showNotifications}
@@ -246,7 +252,6 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
         onCloseHelp={closeHelp}
         onCloseNotifications={closeNotifications}
         onCloseOverflow={closeOverflow}
-        onHelpPrompt={handleHelpPrompt}
         onOpenConnections={openConnectionModal}
         onOpenStation={openStation}
         onOpenProfile={openProfile}

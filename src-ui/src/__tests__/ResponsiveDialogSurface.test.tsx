@@ -13,13 +13,18 @@ import { act, StrictMode, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DialogHistoryHostBoundary } from '../components/DialogHistoryHost';
+import { registerDialogHistory } from '../components/dialog-history';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from '../components/ResponsiveDialogSurface';
 import { deviceSettingsStore } from '../lib/device-settings-store';
-import { flushHistoryTraversals } from './fixtures/history-traversals';
+import {
+  entryState,
+  flushHistoryTraversals,
+  reportHistoryPositions,
+} from './fixtures/history-traversals';
 
 class FakeViewport extends EventTarget {
   height = 700;
@@ -56,14 +61,37 @@ afterEach(async () => {
   // swallows that test's first real Back.
   cleanup();
   await flushHistoryTraversals();
+  vi.unstubAllGlobals();
 });
 
+function HistoryPicker() {
+  const [open, setOpen] = useState(true);
+  const close = () => setOpen(false);
+  return open ? (
+    <ResponsiveDialogSurface
+      layer="dialog"
+      ariaLabel="History picker"
+      onClose={close}
+    >
+      <button type="button" onClick={close}>
+        Done
+      </button>
+    </ResponsiveDialogSurface>
+  ) : null;
+}
+
+/** Every landing: where, and the entry's state as the history owner left it. */
 function recordPopStates() {
   const landed: string[] = [];
-  const onPopState = () => landed.push(window.location.pathname);
+  const states: Array<Record<string, unknown> | null> = [];
+  const onPopState = () => {
+    landed.push(window.location.pathname);
+    states.push(window.history.state ?? null);
+  };
   window.addEventListener('popstate', onPopState);
   return {
     landed,
+    states,
     stop: () => window.removeEventListener('popstate', onPopState),
   };
 }
@@ -809,6 +837,536 @@ describe('ResponsiveDialogSurface', () => {
     );
   });
 
+  // #5876: the browser makes an entry for a fragment change and fires the
+  // event Back fires. The layer stays; its own Back and close still work.
+  test('a fragment change keeps the dialog, Back from it returns to the dialog, and the next Back closes it', async () => {
+    setMobileViewport(true);
+
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="History picker"
+          onClose={() => setOpen(false)}
+        >
+          <p>Dialog content</p>
+        </ResponsiveDialogSurface>
+      ) : (
+        <p>Closed</p>
+      );
+    }
+
+    render(<Harness />);
+    act(() => {
+      window.location.hash = 'section';
+    });
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#section');
+    expect(screen.getByRole('dialog', { name: 'History picker' })).toBeTruthy();
+
+    // Back undoes the fragment change and lands on the dialog's own entry.
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('');
+    expect(screen.getByRole('dialog', { name: 'History picker' })).toBeTruthy();
+
+    act(() => window.history.back());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'History picker' }),
+      ).toBeNull(),
+    );
+    expect(window.location.pathname).toBe('/dialog-test');
+  });
+
+  // The entry beneath a dialog can itself be a fragment entry with no state:
+  // Back onto it is still Back, at the address the dialog was opened on.
+  //
+  // This guards the fix; it does not prove it. It passes on `main` too, where
+  // every entry off the layer is read as Back. It fails when the stamp on the
+  // entry beneath is removed while the fragment rule stays (the identity
+  // reverted), because a state-less entry beneath would then be taken for a
+  // fragment entry and Back would not close the dialog. The fragment cases
+  // above and the Chromium file prove the fix itself.
+  test('Back onto a fragment entry the dialog was opened over still closes it', async () => {
+    setMobileViewport(true);
+    window.location.hash = 'opened-here';
+    await flushHistoryTraversals();
+    expect(window.history.state ?? null).toBeNull();
+
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="History picker"
+          onClose={() => setOpen(false)}
+        >
+          <p>Dialog content</p>
+        </ResponsiveDialogSurface>
+      ) : (
+        <p>Closed</p>
+      );
+    }
+
+    render(<Harness />);
+    expect(screen.getByRole('dialog', { name: 'History picker' })).toBeTruthy();
+    act(() => window.history.back());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'History picker' }),
+      ).toBeNull(),
+    );
+    expect(window.location.hash).toBe('#opened-here');
+  });
+
+  // #5876, found again in review: the entry the browser makes for a fragment
+  // change is told apart from the entry beneath the dialog by what each carries,
+  // not by its address. Set back to the address the dialog was opened on, the
+  // new entry is still a new entry.
+  test('a fragment changed and then set back to the address the dialog opened on keeps the dialog, through Back and Forward', async () => {
+    setMobileViewport(true);
+    window.location.hash = 'original';
+    await flushHistoryTraversals();
+
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="History picker"
+          onClose={() => setOpen(false)}
+        >
+          <p>Dialog content</p>
+        </ResponsiveDialogSurface>
+      ) : (
+        <p>Closed</p>
+      );
+    }
+
+    render(<Harness />);
+    const dialog = () =>
+      screen.queryByRole('dialog', { name: 'History picker' });
+    expect(dialog()).toBeTruthy();
+
+    act(() => {
+      window.location.hash = 'other';
+    });
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#other');
+    expect(dialog()).toBeTruthy();
+
+    // Not Back: a new entry that happens to carry the remembered address.
+    act(() => {
+      window.location.hash = 'original';
+    });
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#original');
+    expect(dialog()).toBeTruthy();
+
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#other');
+    expect(dialog()).toBeTruthy();
+
+    act(() => window.history.forward());
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#original');
+    expect(dialog()).toBeTruthy();
+
+    // Back to the dialog's own entry, then off it: only that one closes it.
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(dialog()).toBeTruthy();
+    act(() => window.history.back());
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(window.location.hash).toBe('#original');
+  });
+
+  // #5876, round 2: the app rewrites the query of the live entry in place (the
+  // navigation store spreads the state it finds and adds its index). A fragment
+  // entry that has been given state that way is still a fragment entry.
+  test('a fragment entry whose query was rewritten still keeps the dialog on Back and Forward', async () => {
+    setMobileViewport(true);
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="History picker"
+          onClose={() => setOpen(false)}
+        >
+          <p>Dialog content</p>
+        </ResponsiveDialogSurface>
+      ) : (
+        <p>Closed</p>
+      );
+    }
+    render(<Harness />);
+    const dialog = () =>
+      screen.queryByRole('dialog', { name: 'History picker' });
+    act(() => {
+      window.location.hash = 'section';
+    });
+    await flushHistoryTraversals();
+    expect(dialog()).toBeTruthy();
+    act(() => {
+      window.history.replaceState(
+        { ...(window.history.state ?? {}), __stationNavigationIndex: 7 },
+        '',
+        `${window.location.pathname}?dock=1${window.location.hash}`,
+      );
+    });
+    expect(window.location.search).toBe('?dock=1');
+    // Back to the dialog's own entry, then Forward onto the rewritten entry.
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(dialog()).toBeTruthy();
+    act(() => window.history.forward());
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#section');
+    expect(dialog()).toBeTruthy();
+    // Back, then Back again: only the second leaves the dialog's own entry.
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    act(() => window.history.back());
+    await waitFor(() => expect(dialog()).toBeNull());
+  });
+
+  // #5876, round 3: a layer that is closed out of view and opened again under
+  // the same id (the draft when the dock is collapsed and shown again) is a new
+  // registration. The fragment entry the earlier one stamped, which the new
+  // layer now sits over, is the entry a Back off the layer lands on: it closes
+  // the layer.
+  test('a layer opened again under the same id over a fragment entry its earlier registration stamped closes on Back', async () => {
+    const closed = vi.fn();
+    const host = { removed: false };
+    const release = registerDialogHistory('draft-layer', closed, host);
+    act(() => {
+      window.location.hash = 'section';
+    });
+    await flushHistoryTraversals();
+    // The dock collapses with the draft still mounted: released out of view.
+    host.removed = true;
+    release();
+    await flushHistoryTraversals();
+    // Shown again, on that fragment.
+    host.removed = false;
+    const releaseAgain = registerDialogHistory('draft-layer', closed, host);
+    await flushHistoryTraversals();
+    expect(closed).not.toHaveBeenCalled();
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(closed).toHaveBeenCalledWith('back');
+    releaseAgain();
+    await flushHistoryTraversals();
+  });
+
+  test('a route change while the dialog is open still closes it after a fragment change', async () => {
+    setMobileViewport(true);
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="History picker"
+          onClose={() => setOpen(false)}
+        >
+          <p>Dialog content</p>
+        </ResponsiveDialogSurface>
+      ) : (
+        <p>Closed</p>
+      );
+    }
+    render(<Harness />);
+    act(() => {
+      window.location.hash = 'section';
+    });
+    await flushHistoryTraversals();
+    expect(screen.getByRole('dialog', { name: 'History picker' })).toBeTruthy();
+    // The app moves to another route and says so, as its navigation store does.
+    act(() => {
+      window.history.pushState({ page: 'elsewhere' }, '', '/dialog-elsewhere');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'History picker' }),
+      ).toBeNull(),
+    );
+    expect(window.location.pathname).toBe('/dialog-elsewhere');
+  });
+
+  // #5965. Where the browser reports where entries sit, a traversal that lands
+  // below the layer's own entry has left the layer, whatever that entry looks
+  // like. Without positions an older fragment entry reads as a fragment change.
+  test.each([true, false])(
+    'a jump over the dialog to an older fragment (positions reported: %s)',
+    async (reportPositions) => {
+      setMobileViewport(true);
+      const positions = reportPositions ? reportHistoryPositions() : undefined;
+      try {
+        act(() => {
+          window.location.hash = 'old';
+        });
+        await flushHistoryTraversals();
+        act(() => {
+          window.location.hash = 'current';
+        });
+        await flushHistoryTraversals();
+        render(<HistoryPicker />);
+        act(() => window.history.go(-2));
+        await flushHistoryTraversals();
+        expect(window.location.hash).toBe('#old');
+        const dialog = screen.queryByRole('dialog', { name: 'History picker' });
+        if (reportPositions) {
+          expect(dialog).toBeNull();
+          // Not taken for a fragment entry of the layer's: it gets no stamp.
+          expect(window.history.state ?? null).toBeNull();
+        } else {
+          expect(dialog).toBeTruthy();
+        }
+      } finally {
+        positions?.stop();
+      }
+    },
+  );
+
+  test('a jump behind two stacked layers closes both, the top one first', async () => {
+    const positions = reportHistoryPositions();
+    const closed: string[] = [];
+    window.history.pushState({ page: 'inventory' }, '', '/dialog-inventory');
+    const outer = registerDialogHistory('jump-outer', () =>
+      closed.push('outer'),
+    );
+    const inner = registerDialogHistory('jump-inner', () =>
+      closed.push('inner'),
+    );
+    try {
+      act(() => window.history.go(-3));
+      await flushHistoryTraversals();
+      expect(window.location.pathname).toBe('/dialog-test');
+      expect(closed).toEqual(['inner', 'outer']);
+    } finally {
+      outer();
+      inner();
+      await flushHistoryTraversals();
+      positions.stop();
+    }
+  });
+
+  // A transcript link's entry carries the phone reader's marker as well, and a
+  // reload re-attaches the reader on it. Back onto the reader's first entry is
+  // still inside the reader; the Back after it leaves.
+  test('a layer re-attached on its second marked entry stays open on Back to its first', async () => {
+    const positions = reportHistoryPositions();
+    const closed = vi.fn();
+    const marker = { __stationDialog: 'reader-two-entries' };
+    window.history.pushState(marker, '', '/dialog-test?chat=first');
+    window.history.pushState(marker, '', '/dialog-test?chat=linked');
+    const release = registerDialogHistory('reader-two-entries', closed, null, {
+      adoptLiveEntry: true,
+    });
+    try {
+      act(() => window.history.back());
+      await flushHistoryTraversals();
+      expect(window.location.search).toBe('?chat=first');
+      expect(closed).not.toHaveBeenCalled();
+      act(() => window.history.back());
+      await flushHistoryTraversals();
+      expect(window.location.search).toBe('');
+      expect(closed).toHaveBeenCalledExactlyOnceWith('back');
+    } finally {
+      release();
+      await flushHistoryTraversals();
+      positions.stop();
+    }
+  });
+
+  // A browser at its entry limit drops its oldest entry on a push, and every
+  // position falls by one. The layer's own entry is followed by its key, so a
+  // Back between two fragment entries above it is still above it.
+  test('fragment entries made at the browser entry limit keep the dialog on Back', async () => {
+    setMobileViewport(true);
+    const positions = reportHistoryPositions();
+    try {
+      window.history.pushState({ page: 'inventory' }, '', '/dialog-inventory');
+      render(<HistoryPicker />);
+      for (const fragment of ['first', 'second']) {
+        act(() => {
+          window.location.hash = fragment;
+        });
+        await flushHistoryTraversals();
+        positions.dropOldest();
+      }
+      act(() => window.history.back());
+      await flushHistoryTraversals();
+      expect(window.location.hash).toBe('#first');
+      expect(
+        screen.getByRole('dialog', { name: 'History picker' }),
+      ).toBeTruthy();
+    } finally {
+      positions.stop();
+    }
+  });
+
+  test('Forward over a Back-dismissed layer at the end always returns to the page beneath', async () => {
+    setMobileViewport(true);
+    const positions = reportHistoryPositions();
+    const beneath = positions.position();
+    const traversals = recordPopStates();
+    try {
+      render(<HistoryPicker />);
+      act(() => window.history.back());
+      await flushHistoryTraversals();
+      expect(
+        screen.queryByRole('dialog', { name: 'History picker' }),
+      ).toBeNull();
+      // Each Forward lands on the closed entry and is sent back: two landings.
+      for (const landings of [3, 5]) {
+        act(() => window.history.forward());
+        await flushHistoryTraversals();
+        expect(traversals.landed).toHaveLength(landings);
+        expect(positions.position()).toBe(beneath);
+      }
+    } finally {
+      traversals.stop();
+      positions.stop();
+    }
+  });
+
+  test('Back then Forward skips a closed layer in both directions', async () => {
+    setMobileViewport(true);
+    const positions = reportHistoryPositions();
+    window.history.pushState({ page: 'inventory' }, '', '/dialog-inventory');
+    const beneath = positions.position();
+    const traversals = recordPopStates();
+    try {
+      render(<HistoryPicker />);
+      act(() => {
+        window.location.hash = 'section';
+      });
+      await flushHistoryTraversals();
+      const fragment = positions.position();
+      expect(fragment).toBe(beneath + 2);
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      await flushHistoryTraversals();
+      expect(traversals.landed).toHaveLength(1);
+
+      // Back lands on the closed layer's entry and is carried on beneath it.
+      act(() => window.history.back());
+      await flushHistoryTraversals();
+      expect(traversals.landed).toHaveLength(3);
+      expect(positions.position()).toBe(beneath);
+      expect(window.location.hash).toBe('');
+      // The entry says it is closed, and no longer says whose it was: a layer
+      // opened later under the same id cannot take it for its own.
+      expect(traversals.states[1]).toMatchObject({
+        __stationDialogClosed: true,
+      });
+      expect(traversals.states[1]).not.toHaveProperty('__stationDialog');
+
+      // Forward lands on it again and is carried on to the fragment entry.
+      act(() => window.history.forward());
+      await flushHistoryTraversals();
+      expect(traversals.landed).toHaveLength(5);
+      expect(positions.position()).toBe(fragment);
+      expect(window.location.hash).toBe('#section');
+    } finally {
+      traversals.stop();
+      positions.stop();
+    }
+  });
+
+  // Without positions the direction of a traversal is not known, and an entry
+  // that sent every visit back could never be passed going forward. It is
+  // skipped back once and is an ordinary entry afterwards.
+  test('without entry positions, Forward passes a closed layer entry after stopping on it once', async () => {
+    setMobileViewport(true);
+    vi.stubGlobal('navigation', undefined);
+    window.history.pushState({ page: 'inventory' }, '', '/dialog-inventory');
+    const traversals = recordPopStates();
+    try {
+      render(<HistoryPicker />);
+      act(() => {
+        window.location.hash = 'section';
+      });
+      await flushHistoryTraversals();
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      await flushHistoryTraversals();
+
+      act(() => window.history.back());
+      await flushHistoryTraversals();
+      expect(traversals.landed).toHaveLength(3);
+      expect(window.location.hash).toBe('');
+      expect(traversals.states[1]).not.toHaveProperty('__stationDialogClosed');
+
+      act(() => window.history.forward());
+      await flushHistoryTraversals();
+      expect(traversals.landed).toHaveLength(4);
+      expect(window.location.hash).toBe('');
+      act(() => window.history.forward());
+      await flushHistoryTraversals();
+      expect(traversals.landed).toHaveLength(5);
+      expect(window.location.hash).toBe('#section');
+    } finally {
+      traversals.stop();
+    }
+  });
+
+  test('a replacement publishes after cleanup Back skips two orphaned layers', async () => {
+    const closed = vi.fn();
+    const older = registerDialogHistory('older-layer', vi.fn());
+    const middle = registerDialogHistory('middle-layer', vi.fn());
+    const top = registerDialogHistory('top-layer', vi.fn());
+    older();
+    middle();
+    top();
+    await Promise.resolve();
+    const replacement = registerDialogHistory('replacement-layer', closed);
+    try {
+      await waitFor(() =>
+        expect(window.history.state?.__stationDialog).toBe('replacement-layer'),
+      );
+      act(() => window.history.back());
+      await flushHistoryTraversals();
+      expect(closed).toHaveBeenCalledExactlyOnceWith('back');
+      expect(entryState(window.history.state)).toBeNull();
+    } finally {
+      replacement();
+    }
+  });
+
+  // Closing by its own control after a fragment change leaves the dialog's
+  // entry behind as one Back skips, so Back does not stop on a dead layer.
+  test('a dialog closed after a fragment change leaves an entry Back skips', async () => {
+    setMobileViewport(true);
+    window.history.pushState({ page: 'inventory' }, '', '/dialog-inventory');
+
+    render(<HistoryPicker />);
+    act(() => {
+      window.location.hash = 'section';
+    });
+    await flushHistoryTraversals();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#section');
+
+    // One Back: over the fragment entry's predecessor (the closed dialog's
+    // layer, skipped) to the page the dialog was opened on.
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(window.location.pathname).toBe('/dialog-inventory');
+    expect(window.location.hash).toBe('');
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(window.location.pathname).toBe('/dialog-test');
+  });
+
   test('ordinary close removes its history layer', async () => {
     setMobileViewport(false);
 
@@ -1288,6 +1846,115 @@ describe('ResponsiveDialogSurface', () => {
     expect(overlay.hasAttribute('data-anchored')).toBe(false);
     expect(overlay.style.getPropertyValue('--responsive-anchor-top')).toBe('');
     anchor.remove();
+  });
+
+  describe('a popover opened from a higher-layer host', () => {
+    beforeEach(() => {
+      setMobileViewport(false);
+      document.documentElement.style.setProperty(
+        '--layer-surface-popover',
+        '9250',
+      );
+    });
+    afterEach(() => {
+      document.documentElement.style.removeProperty('--layer-surface-popover');
+    });
+
+    const raisedLayerOf = (name: string) =>
+      screen
+        .getByRole('dialog', { name })
+        .closest<HTMLElement>('.responsive-surface-overlay')
+        ?.style.getPropertyValue('--responsive-host-raised-layer');
+
+    /** A dialog-layer host with a picker opened from a trigger inside it. */
+    function PickerInDialog({ hostLayer }: { hostLayer: number }) {
+      const trigger = useRef<HTMLButtonElement>(null);
+      const [open, setOpen] = useState(false);
+      return (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="New automation"
+          onClose={vi.fn()}
+          // jsdom loads no stylesheet; the overlay's layer is stated here.
+          overlayStyle={{ zIndex: hostLayer }}
+        >
+          <button ref={trigger} type="button" onClick={() => setOpen(true)}>
+            Agent
+          </button>
+          {open && (
+            <ResponsiveDialogSurface
+              layer="popover"
+              ariaLabel="Choose Agent"
+              anchorRef={trigger}
+              onClose={() => setOpen(false)}
+            >
+              <p>Agents</p>
+            </ResponsiveDialogSurface>
+          )}
+        </ResponsiveDialogSurface>
+      );
+    }
+
+    test('paints just above a dialog host instead of behind it', () => {
+      render(<PickerInDialog hostLayer={10000} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
+      expect(raisedLayerOf('Choose Agent')).toBe('10001');
+    });
+
+    test('paints above a system-layer host too', () => {
+      render(<PickerInDialog hostLayer={20000} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
+      expect(raisedLayerOf('Choose Agent')).toBe('20001');
+    });
+
+    test('finds a host through the React tree when it has no anchor', () => {
+      // An unanchored popover has no trigger whose DOM ancestry can be read;
+      // the overlay chain still names the dialog it was opened from.
+      function MenuInDialog() {
+        const [open, setOpen] = useState(false);
+        return (
+          <ResponsiveDialogSurface
+            layer="dialog"
+            ariaLabel="Host"
+            onClose={vi.fn()}
+            overlayStyle={{ zIndex: 10000 }}
+          >
+            <button type="button" onClick={() => setOpen(true)}>
+              More
+            </button>
+            {open && (
+              <ResponsiveDialogSurface
+                layer="popover"
+                ariaLabel="Unanchored"
+                onClose={() => setOpen(false)}
+              >
+                <p>Menu</p>
+              </ResponsiveDialogSurface>
+            )}
+          </ResponsiveDialogSurface>
+        );
+      }
+      render(<MenuInDialog />);
+      fireEvent.click(screen.getByRole('button', { name: 'More' }));
+      expect(raisedLayerOf('Unanchored')).toBe('10001');
+    });
+
+    test('keeps the popover layer under a lower host', () => {
+      const anchor = document.createElement('button');
+      document.body.appendChild(anchor);
+      render(
+        <ResponsiveDialogSurface
+          layer="popover"
+          ariaLabel="Composer picker"
+          anchorRef={{ current: anchor }}
+          onClose={vi.fn()}
+        >
+          <p>Models</p>
+        </ResponsiveDialogSurface>,
+      );
+      expect(raisedLayerOf('Composer picker')).toBe('');
+      anchor.remove();
+    });
   });
 });
 

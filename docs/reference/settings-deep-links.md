@@ -96,9 +96,11 @@ Moves so far:
 
 ### Developer previews
 
-Advanced → Developer tools reveals five independent, default-off device opt-ins:
+Advanced → Developer tools reveals independent, default-off device opt-ins:
 `experimental-flow`, `experimental-readiness`, `experimental-trust`,
-`experimental-station-routes`, and `experimental-sheet-gestures`.
+`experimental-station-routes`, `experimental-station-updates`,
+`experimental-sheet-gestures`, `experimental-inbox-row-actions`, and
+`experimental-linked-pull-requests`.
 `surface-trust` is visible only with the Trust preview enabled, and the
 Devices page's `station-routes` section with either the Station routes device
 preview or the Station-wide Dynamic HTTPS routes preview. Search and the
@@ -157,7 +159,7 @@ Read `GET /config/app` for Station configuration values. Account and device pref
 | `route` | The deep link, already assembled. Prefer this over building the URL. |
 | `configKey` | The primary `AppConfig` or device-settings key behind the control, when it has one. |
 
-The `personal` scope names the operator-managed **My knowledge store** row.
+The `personal` scope names the operator-managed **Your knowledge** row.
 Its registration belongs to the Knowledge API and applies outside individual
 Projects. The `account` scope follows the connected Station account
 preferences contract, including its device fallback.

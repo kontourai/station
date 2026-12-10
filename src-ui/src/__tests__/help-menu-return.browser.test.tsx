@@ -28,6 +28,8 @@ const stubs: Record<string, string> = {
   useActiveChatSessions: 'export const useLaunchChat=()=>async()=>undefined;',
   routing: "export const getPathForView=()=>'/';",
   'station-sections': "export const STATION_PATH='/station';",
+  // The controller reads the Agent list for its launcher.
+  AgentsContext: 'export const useAgents=()=>[];',
 };
 
 const plugin: Plugin = {
@@ -54,7 +56,7 @@ const fixture = (suspendFirstRender: boolean) => `
   import React, {Suspense, use, useState} from 'react';
   import {createRoot} from 'react-dom/client';
   import {LazyBoundary} from './src-ui/src/components/LazyBoundary';
-  import {HelpMenuController} from './src-ui/src/components/header/HelpMenuController';
+  import HelpMenuController from './src-ui/src/components/header/HelpMenuController';
   import {HelpMenuSurface} from './src-ui/src/components/header/HelpMenuSurface';
   import {useHeaderViewModel} from './src-ui/src/components/header/useHeaderViewModel';
   import {requestHelpMenu} from './src-ui/src/components/header/helpMenuRequest';
@@ -119,6 +121,13 @@ const fixture = (suspendFirstRender: boolean) => `
             onClose: vm.closeHelp,
             onSelectPrompt: vm.handleHelpPrompt,
             returnFocusTarget: vm.helpOpener,
+            // The controller's chat launch; no trial picks a prompt.
+            launch: {
+              useEngineConnections: () => [],
+              selectTarget: () => null,
+              resolveExecution: () => undefined,
+              track() {},
+            },
           }}
         />
       </div>

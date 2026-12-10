@@ -9,6 +9,7 @@ import type {
   ConversationContextBoundaryProjection,
   ConversationContextBoundaryRequest,
 } from '@kontourai/station-contracts/conversation-context-boundary';
+import type { CoordinatorForegroundTurnContext } from '@kontourai/station-contracts/coordinator';
 import type {
   EnvironmentRef,
   ExecutionModelRequest,
@@ -67,7 +68,7 @@ export type ApprovalPickCarry =
 export type ForegroundMessageInput = ForegroundMessageFields &
   ApprovalPickCarry & { skillExperience?: SkillExperienceStartInputV1 };
 
-interface ForegroundMessageFields {
+interface ForegroundMessageFields extends CoordinatorForegroundTurnContext {
   /** Hold an eligible follow-up in the server inbox if the conversation is busy. */
   whenBusy?: 'queue';
   expectedInputRequest?: AttentionRequestReference;

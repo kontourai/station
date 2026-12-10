@@ -14,14 +14,19 @@
  * its path segment for the same reason (#2060).
  */
 import { randomUUID } from 'node:crypto';
+import type { ResolvedCatalogLayout } from '@kontourai/station-contracts/distribution';
 import type {
   LayoutConfig,
   LayoutOwner,
   LayoutReadView,
 } from '@kontourai/station-contracts/layout';
-import { layoutSubject } from '@kontourai/station-contracts/layout';
+import {
+  layoutSubject,
+  layoutUsesRepositoryWorkspace,
+} from '@kontourai/station-contracts/layout';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type { AgentOwnershipRef } from '@kontourai/station-contracts/project-reference-integrity';
+import { isWorkspacePaneAppScreen } from '@kontourai/station-contracts/workspace-pane';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import {
@@ -46,10 +51,18 @@ import {
   PersonalBoardAuthoringRequired,
   PersonalBoardMoveConflict,
   PersonalLayoutConflictError,
+  PersonalLayoutOrderError,
   PersonalLayoutService,
   ProjectLayoutRefusedError,
   personalLayoutOwner,
 } from '../../services/layouts/personal-layout-service.js';
+import {
+  PLUGIN_PANE_APP_CONFIG_KEY,
+  type PluginPaneAppProvenance,
+  pluginPaneAppBoardState,
+  pluginPaneAppBoards,
+} from '../../services/layouts/plugin-pane-app-boards.js';
+import type { InstalledPluginWorkspacePaneContribution } from '../../services/plugins/distribution-profile-service.js';
 import {
   personalBoardDismissSchema,
   personalBoardProposalSchema,
@@ -140,6 +153,113 @@ export interface PersonalLayoutRouteDeps {
     c: PersonalLayoutPrincipalContext,
     pluginId: string,
   ) => boolean;
+  /**
+   * The installed plugins' Workspace Pane declarations, read per request.
+   * `POST /layouts/from-plugin-pane` adds one of them as an app (#6000).
+   * Absent: no plugin pane can be added.
+   */
+  listPluginPanes?: () => readonly InstalledPluginWorkspacePaneContribution[];
+  /**
+   * The `pane-apps` Feature Preview's current choice, read per request.
+   * Absent or false: `POST /layouts/from-plugin-pane` answers the typed
+   * preview refusal and writes nothing.
+   */
+  paneAppsEnabled?: () => boolean;
+  /**
+   * An installed, enabled plugin's layout, read per request.
+   * `POST /layouts/from-plugin-layout` adds it as the caller's own app
+   * (#5462). Absent, or `undefined` for a plugin with no such layout: no
+   * plugin layout can be added.
+   */
+  resolvePluginLayout?: (
+    plugin: string,
+    layoutSlug?: string,
+  ) => ResolvedCatalogLayout | undefined;
+}
+
+/** #5463: the person's app order, first first; at most the list bound. */
+const layoutOrderSchema = z
+  .object({ slugs: z.array(z.string().min(1).max(200)).max(500) })
+  .strict();
+
+/**
+ * The typed refusal the Plugin apps routes (`from-plugin-pane`,
+ * `from-plugin-layout`, `reorder`) answer while the `pane-apps` preview is off.
+ */
+const PANE_APPS_PREVIEW_DISABLED = {
+  success: false,
+  error: 'Enable Plugin apps in Settings → Advanced → Feature previews.',
+  code: 'feature_preview_disabled',
+  previewId: 'pane-apps',
+  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
+} as const;
+
+const paneAppSchema = z
+  .object({ plugin: z.string().min(1), paneId: z.string().min(1) })
+  .strict();
+
+const paneAppRemovalSchema = z
+  .object({
+    plugin: z.string().min(1),
+    /** The Boards the remove question named; nothing else is removed. */
+    slugs: z.array(z.string().min(1)).max(200),
+  })
+  .strict();
+
+const layoutAppSchema = z
+  .object({
+    plugin: z.string().min(1),
+    layoutSlug: z.string().min(1).optional(),
+  })
+  .strict();
+
+/**
+ * Whether a stored Board is the app a plugin layout was added as. The
+ * layout's slug is recorded in `config.pluginLayout` when it is added, so a
+ * rename or a reordered tab list is still the same app.
+ */
+function isLayoutApp(
+  layout: LayoutConfig,
+  plugin: string,
+  layoutSlug: string,
+): boolean {
+  return (
+    layout.config.plugin === plugin && layout.config.pluginLayout === layoutSlug
+  );
+}
+
+/** Whether a stored Board is the app a plugin pane was added as. */
+function isPaneApp(
+  layout: LayoutConfig,
+  plugin: string,
+  componentName: string,
+): boolean {
+  const tabs = layout.config.tabs;
+  if (layout.config.plugin !== plugin || !Array.isArray(tabs)) return false;
+  return tabs.some((tab) => {
+    const component = (tab as { component?: unknown } | null)?.component;
+    return (
+      typeof component === 'object' &&
+      component !== null &&
+      (component as { kind?: unknown }).kind === 'plugin-component' &&
+      (component as { name?: unknown }).name === componentName
+    );
+  });
+}
+
+/** A slug for a new pane app: the plugin's name, numbered past any taken. */
+function paneAppSlug(plugin: string, taken: ReadonlySet<string>): string {
+  const base =
+    plugin
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'app';
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n += 1) {
+    const candidate = `${base}-${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
 }
 
 /**
@@ -285,7 +405,15 @@ export function createPersonalLayoutRoutes(
       const slug = addressableSlug(c);
       return slug === undefined
         ? noSuchBoard(c)
-        : boardAction(c, () => authoring.get(owner, slug));
+        : boardAction(c, () =>
+            authoring.get(
+              owner,
+              slug,
+              c.req.query('inspect') === 'surface'
+                ? { expectedRevision: c.req.query('revision') }
+                : undefined,
+            ),
+          );
     }),
   );
   app.post(
@@ -346,6 +474,37 @@ export function createPersonalLayoutRoutes(
     }),
   );
 
+  // #5463: Move up / Move down on an Apps row stores the person's order.
+  // POST beside `/layouts`, whose other POSTs all carry a suffix after the
+  // slug, so a Board named "reorder" stays addressable.
+  app.post(
+    '/layouts/reorder',
+    validate(layoutOrderSchema),
+    withOwner(async (c, owner) => {
+      if (deps.paneAppsEnabled?.() !== true)
+        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
+      try {
+        const ordered = await service.reorder(owner, getBody(c).slugs);
+        return c.json({
+          success: true,
+          data: ordered.map((item) => item.slug),
+        });
+      } catch (error) {
+        if (!(error instanceof PersonalLayoutOrderError)) throw error;
+        return c.json(
+          {
+            success: false,
+            // A fixed sentence: the service's reason can name a slug the
+            // caller sent, and a route does not echo it back.
+            error: 'That order names an app twice, or one you do not have.',
+            code: 'invalid_order',
+          },
+          400,
+        );
+      }
+    }),
+  );
+
   app.post(
     '/layouts',
     validate(personalLayoutCreateSchema),
@@ -394,6 +553,252 @@ export function createPersonalLayoutRoutes(
         }
         throw error;
       }
+    }),
+  );
+
+  /**
+   * Add an installed plugin's pane as the caller's own app (#6000): a Board
+   * with one tab rendering the pane's plugin component, with no Project. A
+   * pane is eligible only when the contract says it needs no host context
+   * ({@link isWorkspacePaneAppScreen}). Adding the same pane again answers
+   * the Board it already has (200) rather than a second one (201).
+   */
+  app.post(
+    '/layouts/from-plugin-pane',
+    validate(paneAppSchema),
+    withOwner(async (c, owner) => {
+      if (deps.paneAppsEnabled?.() !== true)
+        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
+      const { plugin, paneId } = getBody(c);
+      const notFound = () =>
+        c.json({ success: false, error: 'Plugin pane not found' }, 404);
+      // A plugin this person cannot see answers exactly like one that is not
+      // installed (#2067), before anything about its panes is read.
+      if (deps.canSeePlugin && !deps.canSeePlugin(c, plugin)) return notFound();
+      const pane = deps
+        .listPluginPanes?.()
+        .find(
+          (entry) =>
+            entry.pluginName === plugin &&
+            entry.enabled &&
+            entry.descriptor.id === paneId,
+        );
+      if (!pane) return notFound();
+      const { descriptor } = pane;
+      if (
+        !isWorkspacePaneAppScreen(descriptor) ||
+        descriptor.provenance.pluginId !== plugin ||
+        descriptor.renderer.kind !== 'plugin-component'
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'This pane opens inside a project, not on its own.',
+            code: 'pane_needs_context',
+          },
+          400,
+        );
+      const componentName = descriptor.renderer.name;
+      const existing = () =>
+        service
+          .list(owner)
+          .map((item) => service.get(owner, item.slug))
+          .find(
+            (layout): layout is LayoutConfig =>
+              layout !== undefined && isPaneApp(layout, plugin, componentName),
+          );
+      // Two attempts: a concurrent add of the same pane can take the slug
+      // between the scan and the create, and then the scan finds its Board.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const found = existing();
+        if (found) return c.json({ success: true, data: readView(found) });
+        const slug = paneAppSlug(
+          plugin,
+          new Set(service.list(owner).map((item) => item.slug)),
+        );
+        try {
+          const created = await service.create(owner, {
+            slug,
+            name: descriptor.name,
+            ...(descriptor.icon ? { icon: descriptor.icon } : {}),
+            ...(descriptor.description
+              ? { description: descriptor.description }
+              : {}),
+            config: {
+              plugin,
+              [PLUGIN_PANE_APP_CONFIG_KEY]: {
+                plugin,
+                paneId,
+                component: componentName,
+                name: descriptor.name,
+              } satisfies PluginPaneAppProvenance,
+              tabs: [
+                {
+                  id: 'main',
+                  label: descriptor.name,
+                  component: { kind: 'plugin-component', name: componentName },
+                },
+              ],
+            },
+          });
+          return c.json({ success: true, data: readView(created) }, 201);
+        } catch (error) {
+          if (!(error instanceof PersonalLayoutConflictError)) throw error;
+        }
+      }
+      return c.json(
+        { success: false, error: 'Could not add this app. Try again.' },
+        409,
+      );
+    }),
+  );
+
+  /**
+   * Add an installed plugin's layout as the caller's own app (#5462): a
+   * Board with the layout's tabs, agents and providers and no Project, so it
+   * is an Apps row in the sidebar. A layout that works on a project's files
+   * cannot open on its own and is refused. Adding the same layout again
+   * answers the Board it already has (200) rather than a second one (201).
+   */
+  app.post(
+    '/layouts/from-plugin-layout',
+    validate(layoutAppSchema),
+    withOwner(async (c, owner) => {
+      if (deps.paneAppsEnabled?.() !== true)
+        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
+      const { plugin, layoutSlug } = getBody(c);
+      const notFound = () =>
+        c.json({ success: false, error: 'Plugin layout not found' }, 404);
+      // A plugin this person cannot see answers exactly like one that is not
+      // installed (#2067), before anything about its layouts is read.
+      if (deps.canSeePlugin && !deps.canSeePlugin(c, plugin)) return notFound();
+      const resolved = deps.resolvePluginLayout?.(plugin, layoutSlug);
+      if (!resolved || resolved.pluginName !== plugin) return notFound();
+      const { definition } = resolved;
+      if (
+        layoutUsesRepositoryWorkspace({
+          type: definition.type,
+          workspaceBinding: definition.workspaceBinding,
+        })
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'This layout opens inside a project, not on its own.',
+            code: 'layout_needs_project',
+          },
+          400,
+        );
+      const existing = () =>
+        service
+          .list(owner)
+          .map((item) => service.get(owner, item.slug))
+          .find(
+            (layout): layout is LayoutConfig =>
+              layout !== undefined &&
+              isLayoutApp(layout, plugin, definition.slug),
+          );
+      // Two attempts: a concurrent add of the same layout can take the slug
+      // between the scan and the create, and then the scan finds its Board.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const found = existing();
+        if (found) return c.json({ success: true, data: readView(found) });
+        const slug = paneAppSlug(
+          definition.slug,
+          new Set(service.list(owner).map((item) => item.slug)),
+        );
+        try {
+          const created = await service.create(owner, {
+            slug,
+            name: definition.name,
+            ...(definition.icon ? { icon: definition.icon } : {}),
+            ...(definition.description
+              ? { description: definition.description }
+              : {}),
+            config: {
+              plugin,
+              pluginLayout: definition.slug,
+              tabs: definition.tabs,
+              ...(definition.defaultAgent
+                ? { defaultAgent: definition.defaultAgent }
+                : {}),
+              ...(definition.availableAgents
+                ? { availableAgents: definition.availableAgents }
+                : {}),
+              ...(definition.requiredProviders
+                ? { requiredProviders: definition.requiredProviders }
+                : {}),
+              ...(definition.globalSkills
+                ? { globalSkills: definition.globalSkills }
+                : {}),
+            },
+          });
+          return c.json({ success: true, data: readView(created) }, 201);
+        } catch (error) {
+          if (!(error instanceof PersonalLayoutConflictError)) throw error;
+        }
+      }
+      return c.json(
+        { success: false, error: 'Could not add this app. Try again.' },
+        409,
+      );
+    }),
+  );
+
+  /**
+   * The caller's Boards made from a plugin's panes (#6086), for the question
+   * Station asks before removing that plugin: `remove` lists the unchanged
+   * ones removing it also takes away, `keep` the ones the person changed.
+   * Reads only the caller's own records, by what they recorded when made, so
+   * it says nothing about whether the plugin is installed or visible.
+   */
+  app.get(
+    // Not `/layouts/from-plugin-pane`: `GET /layouts/:layoutSlug` owns every
+    // two-segment read, and a Board may be named that.
+    '/layouts/from-plugin-pane/boards',
+    withOwner((c, owner) => {
+      if (deps.paneAppsEnabled?.() !== true)
+        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
+      const plugin = c.req.query('plugin');
+      if (!plugin)
+        return c.json({ success: false, error: 'Name a plugin.' }, 400);
+      const boards = service
+        .list(owner)
+        .map((item) => service.get(owner, item.slug))
+        .filter((layout): layout is LayoutConfig => layout !== undefined);
+      return c.json({
+        success: true,
+        data: { plugin, ...pluginPaneAppBoards(boards, plugin) },
+      });
+    }),
+  );
+
+  /**
+   * Remove the caller's app Boards made from a plugin's panes, once the
+   * plugin is removed (#6086). Only the slugs the remove question named, and
+   * only those still unchanged when this runs: a Board renamed or given more
+   * tabs since is kept and answered in `kept`.
+   */
+  app.post(
+    '/layouts/from-plugin-pane/remove',
+    validate(paneAppRemovalSchema),
+    withOwner(async (c, owner) => {
+      if (deps.paneAppsEnabled?.() !== true)
+        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
+      const { plugin, slugs } = getBody(c);
+      const removed: string[] = [];
+      const kept: string[] = [];
+      for (const slug of new Set(slugs)) {
+        if (!isSafePathSegment(slug)) continue;
+        const board = service.get(owner, slug);
+        const state = board
+          ? pluginPaneAppBoardState(board, plugin)
+          : undefined;
+        if (state === 'changed') kept.push(slug);
+        if (state === 'unchanged' && (await service.remove(owner, slug)))
+          removed.push(slug);
+      }
+      return c.json({ success: true, data: { plugin, removed, kept } });
     }),
   );
 

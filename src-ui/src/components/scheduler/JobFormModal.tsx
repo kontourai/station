@@ -34,7 +34,10 @@ import { AgentPicker } from './AgentPicker';
 import { CronPreview } from './CronEditor';
 import { freeAutomationName, jobLabel, slugForJobName } from './jobName';
 import { noteJustCreated } from './justCreated';
-import { ScheduleModeEditor } from './ScheduleModeEditor';
+import {
+  parseFriendlySchedule,
+  ScheduleModeEditor,
+} from './ScheduleModeEditor';
 import {
   SCHEDULER_ENGINE_AGENT_NOTE,
   schedulerAgentOptions,
@@ -59,6 +62,9 @@ import {
  * together — a hardcoded id in the picker is how the monitor branch ended up
  * pointing at something that was not rendered.
  */
+/** The form's single repeat choice; see `selectRepeat`. */
+type Repeat = 'weekly' | 'every' | 'at' | 'cron';
+const SUBMIT_BLOCKER_ID = 'schedule-submit-blocker';
 const AGENT_CATALOG_ERROR_ID = 'schedule-agent-catalog-error';
 
 export type JobFormPrefill = Partial<{
@@ -266,7 +272,9 @@ export function JobFormModal({
         ? { kind: 'cron', expr: init.cron }
         : weekdayMorningSchedule()));
   const initialInterval = splitEveryMs(
-    initialSchedule.kind === 'every' ? initialSchedule.everyMs : 60_000,
+    // A new interval starts at hourly: every minute is rarely what anyone
+    // means, and it is the costliest default to leave unnoticed.
+    initialSchedule.kind === 'every' ? initialSchedule.everyMs : 3_600_000,
   );
 
   const [form, setForm] = useState<{
@@ -342,6 +350,29 @@ export function JobFormModal({
     ...Object.fromEntries(extraFields.map((f) => [f.key, job?.[f.key] || ''])),
   });
   const [cronInput, setCronInput] = useState(form.cron);
+  // One "Repeats" choice. "On days" and "Custom" are both calendar schedules;
+  // which one shows is the form's, decided once from the expression it opened
+  // with so an existing cron is never rewritten by being looked at.
+  const [repeat, setRepeat] = useState<Repeat>(() =>
+    form.scheduleKind !== 'cron'
+      ? form.scheduleKind
+      : parseFriendlySchedule(form.cron).mode === 'weekly'
+        ? 'weekly'
+        : 'cron',
+  );
+  const selectRepeat = (next: Repeat) => {
+    setRepeat(next);
+    setForm((current) => ({
+      ...current,
+      scheduleKind: next === 'weekly' || next === 'cron' ? 'cron' : next,
+      // "On days" edits a weekday rule; any other expression starts from the
+      // default weekday morning rather than being misread as one.
+      ...(next === 'weekly' &&
+      parseFriendlySchedule(current.cron).mode !== 'weekly'
+        ? { cron: WEEKDAY_MORNING_CRON }
+        : {}),
+    }));
+  };
   // #1536 D1/D8: the zone the form's expression is written in — an edited job's
   // own, or (for a new one) the default schedule's, which is the reader's. The
   // preview and the field label both read it, so what the form SAYS and what it
@@ -678,6 +709,41 @@ export function JobFormModal({
       form.monitorMaxTokens >= 1 &&
       form.monitorMaxRuntimeMs >= 1);
 
+  const newJobPromptMissing = !isEdit && !form.prompt.trim();
+  const newJobAgentUnrunnable =
+    !isEdit && agentRunnabilityKnown && !namedAgentRunnability.runnable;
+  // A new job is refused while it names an Agent that cannot run it, or has
+  // no instructions: both produce a job whose first run fails. An EDIT is
+  // deliberately still saveable — an existing job whose Agent went
+  // unrunnable must stay reschedulable and repointable. The runnability half
+  // waits for the catalog to answer: an unanswered catalog cannot refuse
+  // anything (#1536 H1-2).
+  const submitDisabled =
+    interactionDisabled ||
+    checkingSetup ||
+    !nameValid ||
+    !scheduleValid ||
+    !monitorValid ||
+    newJobPromptMissing ||
+    newJobAgentUnrunnable;
+  // What the person can do about a disabled Create, beside it, in the
+  // form's own order. Only reasons they can act on here; a pending check or
+  // save says nothing.
+  const submitBlocker =
+    !submitDisabled || interactionDisabled || checkingSetup
+      ? null
+      : newJobPromptMissing
+        ? 'Add instructions'
+        : newJobAgentUnrunnable
+          ? 'Choose an agent that can run'
+          : !scheduleValid
+            ? 'Finish the schedule'
+            : !nameValid
+              ? 'Add a name'
+              : !monitorValid
+                ? 'Finish the monitor'
+                : null;
+
   if (hidden) return null;
   return (
     <Dialog
@@ -696,6 +762,11 @@ export function JobFormModal({
             onRetry={() => void create.retry()}
             onFix={fillSuggestedName}
           />
+          {submitBlocker && (
+            <span id={SUBMIT_BLOCKER_ID} className="schedule__submit-hint">
+              {submitBlocker}
+            </span>
+          )}
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
@@ -708,26 +779,8 @@ export function JobFormModal({
             pending={editJob.isPending}
             pendingLabel="Saving…"
             aria-busy={create.pending || undefined}
-            disabled={
-              create.pending ||
-              interactionDisabled ||
-              unsettled ||
-              checkingSetup ||
-              !nameValid ||
-              !scheduleValid ||
-              !monitorValid ||
-              // A new job is refused while it names an Agent that cannot run
-              // it, or has no instructions: both produce a job whose first
-              // run fails. An EDIT is deliberately still saveable — an
-              // existing job whose Agent went unrunnable must stay
-              // reschedulable and repointable.
-              //
-              // The runnability half waits for the catalog to answer: an
-              // unanswered catalog cannot refuse anything (#1536 H1-2).
-              (!isEdit &&
-                (!form.prompt.trim() ||
-                  (agentRunnabilityKnown && !namedAgentRunnability.runnable)))
-            }
+            disabled={create.pending || unsettled || submitDisabled}
+            aria-describedby={submitBlocker ? SUBMIT_BLOCKER_ID : undefined}
           >
             {isEdit ? 'Save Changes' : 'Create automation'}
           </Button>
@@ -756,84 +809,15 @@ export function JobFormModal({
             </Select>
           </label>
         )}
-        {/* A container, not a wrapping label: the error and hint below are
-            the field's description, not part of its name. */}
-        <div className="schedule__field">
-          <label htmlFor="schedule-name" className="schedule__field-label">
-            Name
-          </label>
-          <input
-            id="schedule-name"
-            value={form.name}
-            onChange={(event) => {
-              setNameTouched(true);
-              if (nameTaken) create.reset();
-              set('name')(event);
-            }}
-            maxLength={SCHEDULER_JOB_DISPLAY_NAME_MAX_CHARS}
-            placeholder="Daily briefing"
-            readOnly={renameLocked}
-            aria-invalid={nameError || nameTaken ? true : undefined}
-            aria-describedby={
-              nameTaken
-                ? 'schedule-create-outcome'
-                : nameError
-                  ? 'schedule-name-error'
-                  : renameUnsupported
-                    ? 'schedule-name-locked'
-                    : undefined
-            }
+        <label className="schedule__field">
+          <span className="schedule__field-label">Instructions</span>
+          <textarea
+            value={form.prompt}
+            onChange={set('prompt')}
+            rows={3}
+            placeholder="What should the agent do?"
           />
-          {nameError && (
-            <span id="schedule-name-error" className="schedule__field-error">
-              {nameError}
-            </span>
-          )}
-          {renameUnsupported && (
-            <span id="schedule-name-locked" className="schedule__field-hint">
-              Renaming needs a newer version of this Station.
-            </span>
-          )}
-        </div>
-        {runIn === 'project' && (
-          <div className="schedule__field">
-            <span className="schedule__field-label">Run in</span>
-            <span className="schedule__field-hint">
-              Each run starts a Task in {project?.name ?? 'its Project'}.
-            </span>
-          </div>
-        )}
-        {runIn !== 'project' && (targetsSupported || (isEdit && targeted)) && (
-          <label className="schedule__field" htmlFor="schedule-run-in">
-            <span className="schedule__field-label">Run in</span>
-            <Select
-              id="schedule-run-in"
-              aria-label="Run in"
-              value={runIn}
-              onChange={(event) => {
-                const next = event.target.value as RunIn;
-                setRunInChoice(next);
-                if (next !== 'file')
-                  setForm((current) => ({
-                    ...current,
-                    monitorType: 'none',
-                    retryCount: 0,
-                  }));
-              }}
-            >
-              <option value="dedicated">Its own chat</option>
-              {chatConversationId && <option value="chat">This chat</option>}
-              {(runInForJob(job) === 'file' || !isEdit) && (
-                <option value="file">Station engine, output file</option>
-              )}
-            </Select>
-            <span className="schedule__field-hint">
-              {runIn === 'file'
-                ? 'Runs on Station’s engine and saves the output to a file.'
-                : 'Each run is a message in the chat, with its approvals.'}
-            </span>
-          </label>
-        )}
+        </label>
         {/* #1536 S1: the catalog READ's state is one fact about one catalog, so
             it is stated once — above whichever Agent field this form is
             showing. It used to live inside the non-monitor branch only, which
@@ -908,15 +892,45 @@ export function JobFormModal({
               )}
           </div>
         )}
-        <label className="schedule__field">
-          <span className="schedule__field-label">Instructions</span>
-          <textarea
-            value={form.prompt}
-            onChange={set('prompt')}
-            rows={3}
-            placeholder="What should the agent do?"
-          />
-        </label>
+        {runIn === 'project' && (
+          <div className="schedule__field">
+            <span className="schedule__field-label">Run in</span>
+            <span className="schedule__field-hint">
+              Each run starts a Task in {project?.name ?? 'its Project'}.
+            </span>
+          </div>
+        )}
+        {runIn !== 'project' && (targetsSupported || (isEdit && targeted)) && (
+          <label className="schedule__field" htmlFor="schedule-run-in">
+            <span className="schedule__field-label">Run in</span>
+            <Select
+              id="schedule-run-in"
+              aria-label="Run in"
+              value={runIn}
+              onChange={(event) => {
+                const next = event.target.value as RunIn;
+                setRunInChoice(next);
+                if (next !== 'file')
+                  setForm((current) => ({
+                    ...current,
+                    monitorType: 'none',
+                    retryCount: 0,
+                  }));
+              }}
+            >
+              <option value="dedicated">Its own chat</option>
+              {chatConversationId && <option value="chat">This chat</option>}
+              {(runInForJob(job) === 'file' || !isEdit) && (
+                <option value="file">Station engine, output file</option>
+              )}
+            </Select>
+            <span className="schedule__field-hint">
+              {runIn === 'file'
+                ? 'Runs on Station’s engine and saves the output to a file.'
+                : 'Each run is a message in the chat, with its approvals.'}
+            </span>
+          </label>
+        )}
         {!targeted && form.monitorType === 'github-pull-request' && (
           <>
             <div className="schedule__field">
@@ -1041,56 +1055,31 @@ export function JobFormModal({
           </label>
         )}
         <div className="schedule__form-divider" />
-        <div className="schedule__field">
-          {/* `id` retired: it was declared and never referenced — a label
-              nothing consumed. The mode fieldset below names itself
-              ("Schedule model"), which is the right name for a tab group and
-              not this field's. */}
-          <span className="schedule__field-label">
-            Schedule
-            {form.scheduleKind === 'cron' && (
-              // #1536 D8: a calendar time is meaningless without its zone, and
-              // this is the zone the job will actually be evaluated in.
-              //
-              // #1536 R6/R7: ONE zone vocabulary in the panel's text — the IANA
-              // name, here and in the human sentence below, because that is what
-              // the schedule actually carries and what an operator would type.
-              // The short abbreviation appears only in the instant list, where
-              // it labels a moment in the reader's own zone. And it is NAMED:
-              // read on its own, "· America/Denver" says nothing about what it
-              // qualifies, so it carries its own label rather than leaning on
-              // the visual adjacency.
-              <span className="schedule__field-hint">
-                {' '}
-                <span className="sr-only">
-                  — evaluated in {cronTimezone ?? 'UTC'}
-                </span>
-                <span aria-hidden="true">· {cronTimezone ?? 'UTC'}</span>
-              </span>
-            )}
+        <div className="schedule__field schedule__field--schedule">
+          <span className="schedule__field-label" id="schedule-repeats-label">
+            Repeats
           </span>
+          {/* One choice for how the job repeats. The zone is stated once, in
+              the summary under the editor (#1536 D8/R6), which names the
+              zone the job is evaluated in. */}
           <fieldset
             className="segmented schedule-mode-editor__tabs"
-            aria-label="Schedule model"
+            aria-labelledby="schedule-repeats-label"
           >
             {(
               [
-                ['cron', 'Calendar'],
-                ['every', 'Exact interval'],
-                ['at', 'One time'],
+                ['weekly', 'On days'],
+                ['every', 'Every'],
+                ['at', 'Once'],
+                ['cron', 'Custom'],
               ] as const
             ).map(([kind, label]) => (
               <button
                 key={kind}
                 type="button"
                 className="segmented__option schedule-mode-editor__tab"
-                aria-pressed={form.scheduleKind === kind}
-                onClick={() =>
-                  setForm((current) => ({
-                    ...current,
-                    scheduleKind: kind,
-                  }))
-                }
+                aria-pressed={repeat === kind}
+                onClick={() => selectRepeat(kind)}
               >
                 {label}
               </button>
@@ -1099,6 +1088,8 @@ export function JobFormModal({
           {form.scheduleKind === 'cron' && (
             <>
               <ScheduleModeEditor
+                key={repeat}
+                mode={repeat === 'weekly' ? 'weekly' : 'cron'}
                 value={form.cron}
                 onChange={(v) => setForm((f) => ({ ...f, cron: v }))}
                 timezone={cronTimezone ?? 'UTC'}
@@ -1114,7 +1105,7 @@ export function JobFormModal({
           )}
           {form.scheduleKind === 'every' && (
             <label className="schedule-mode-editor__time-row">
-              <span>Repeat every</span>
+              <span>Run every</span>
               <input
                 aria-label="Interval value"
                 type="number"
@@ -1174,6 +1165,45 @@ export function JobFormModal({
                 <span>Remove it after it runs</span>
               </label>
             </>
+          )}
+        </div>
+        {/* A container, not a wrapping label: the error and hint below are
+            the field's description, not part of its name. */}
+        <div className="schedule__field">
+          <label htmlFor="schedule-name" className="schedule__field-label">
+            Name
+          </label>
+          <input
+            id="schedule-name"
+            value={form.name}
+            onChange={(event) => {
+              setNameTouched(true);
+              if (nameTaken) create.reset();
+              set('name')(event);
+            }}
+            maxLength={SCHEDULER_JOB_DISPLAY_NAME_MAX_CHARS}
+            placeholder="Daily briefing"
+            readOnly={renameLocked}
+            aria-invalid={nameError || nameTaken ? true : undefined}
+            aria-describedby={
+              nameTaken
+                ? 'schedule-create-outcome'
+                : nameError
+                  ? 'schedule-name-error'
+                  : renameUnsupported
+                    ? 'schedule-name-locked'
+                    : undefined
+            }
+          />
+          {nameError && (
+            <span id="schedule-name-error" className="schedule__field-error">
+              {nameError}
+            </span>
+          )}
+          {renameUnsupported && (
+            <span id="schedule-name-locked" className="schedule__field-hint">
+              Renaming needs a newer version of this Station.
+            </span>
           )}
         </div>
         {!targeted && (

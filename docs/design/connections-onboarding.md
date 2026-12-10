@@ -111,14 +111,24 @@ In **Customize → Engines**, Claude Code and Codex offer **Runs through**. Choo
 the engine's own sign-in or an enabled OpenAI-compatible connection already saved under **Providers**.
 The saved model connection owns the address and key; the engine stores only its connection
 reference. Choosing a route explicitly replaces custom connection environment/config-home
-overrides. Station never edits the user's global CLI configuration. A managed policy that
+overrides. Station does no translation between request formats, so a proxy is offered
+only when it answers the engine's own (Claude Code: Anthropic Messages; Codex: OpenAI
+Responses): the server asks (`POST /api/connections/:id/formats`, the operator's own
+check) and keeps the answer with the provider, the engine's **Provider** list reads the
+stored answers (it asks nothing on its own) and shows the proxies that answer apart from a
+disabled group with a reason for each that does not (a service preset reads "only through a
+proxy address"), and every write that routes an engine (the connection route,
+`PUT /config/app`, `station config set`, Station Control's `update_config`) meets the same
+prerequisites in the config writer (an enabled provider with a valid address and a key),
+asks again, and refuses before writing. A route that arrives any other way is asked once
+before the engine's first launch, and `station config set --offline` refuses to set one. Station never edits the user's global CLI configuration. A managed policy that
 locks the engine's environment (#4520) makes the route and those overrides inert.
 
-Save the connection to discover its models, choose a **Default model**, and use **Check
-connection**. The check sends one short, potentially billable message. It can retry an old
+Choose the route to save it and discover its models. Choose a **Default model** in
+**Models** and use **Check connection**. The check sends one short, potentially billable message. It can retry an old
 authentication failure, but cannot bypass missing binaries or other prerequisites. A failed
 or timed-out check leaves failure evidence; only a proven successful turn restores runtime
-health. **Refresh models** re-reads the connection catalog and does not send a chat turn.
+health. **Refresh** in **Models** re-reads the connection catalog without sending a chat turn.
 
 Claude uses the proxy's Messages root. Codex uses child-process provider overrides and its
 native model catalog, preserving the existing config home and resume history. A selected
@@ -235,11 +245,10 @@ observed there. `rules/` is deliberately excluded pending evidence it is codex-o
 not a third-party addition. Disclosed caveat: `config.toml` may itself carry
 `[mcp_servers.*.env]` secrets and `[projects]` trust entries — accepted under the same
 explicit-user-action reasoning as claude's `settings.json`. Auth-state detection
-(`detectCodexAuthState`) reads only `<profileDir>/auth.json` — unlike Claude, there is no
-env-var shortcut and no macOS Keychain analog (`keychainAuthPossible` is always `false` for
-codex); a user whose real CLI reads `cli_auth_credentials_store = "keychain"` in
-`config.toml` shows as `unauthenticated` here even though the CLI itself may authenticate
-fine outside Station's app-home profile — a conservative, disclosed direction, not a bug.
+(`detectCodexAuthState`) reads `<profileDir>/auth.json` for file-backed sign-in.
+On macOS, it also reads the Keychain entry tied to the profile's canonical path
+when its `config.toml` selects `keyring` or `auto`. Importing a profile does
+not copy the original profile's Keychain entry.
 
 **The global-config refusal guard — workspace-overlay channel policy.** Any materializer
 using the workspace-overlay channel (today: Claude skills materialization,
@@ -505,7 +514,11 @@ type with prefilled config.
   verified step), not a pane beside the list: pick a service's way in, add its
   key, address or region, and the key is checked before anything is saved
   (`POST /api/connections/check`, the operator's alone). The catalogue's presets keep
-  the same prefilled base URL and name.
+  the same prefilled base URL and name. A proxy or custom endpoint asks for its name
+  and address first, takes a key that may be left out, and keeps "What the server
+  speaks" (detect when checked, OpenAI format or Anthropic format, saved as
+  `apiFormat`) behind Advanced; detecting asks the server's three format routes one
+  empty request each.
 - Target shape: a descriptor-driven catalog — `{ id, name, resolvesTo, prefill, fields,
   detection?, docsUrl }` — contributable by plugins the same way the ACP connection registry
   is, so new routers/providers are data, not adapters.

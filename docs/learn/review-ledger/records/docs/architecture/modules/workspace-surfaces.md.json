@@ -1,0 +1,25 @@
+{
+  "path": "docs/architecture/modules/workspace-surfaces.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The workspace surfaces subsystem map covers navigation and application destinations. The first-release update documents how the destination registry projects entries into the empty command palette.",
+
+  "limits": "Reviewed the relocated Go to claim against the destination registry and palette tests. Interactive behavior was outside this review.",
+
+  "sources": [
+    "src-ui/src/app-shell/destination-registry.ts",
+
+    "src-ui/src/app-shell/__tests__/destination-registry.test.ts",
+
+    "src-ui/src/__tests__/CommandPalette.test.tsx",
+
+    "src-ui/src/App.tsx",
+
+    "src-ui/src/app-shell/routing.ts"
+  ],
+
+  "checks": []
+}

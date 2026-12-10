@@ -11,7 +11,6 @@ import {
 import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
-import { workStatus } from '../../views/home/work-status';
 import { Button } from '../Button';
 import { CloseGlyph, MessageGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
@@ -31,7 +30,7 @@ import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
 import { InboxGroupList, type InboxGroupListProps } from './ChatDockInboxRows';
 import { InboxEmpty } from './InboxEmpty';
 import { MobileInboxSelection } from './MobileInboxSelection';
-import { type InboxStatusFilter, MobileInboxTools } from './MobileInboxTools';
+import { MobileInboxTools } from './MobileInboxTools';
 
 import {
   type InboxPanelControllerOptions,
@@ -56,6 +55,9 @@ function MobileInboxPanelImpl({
   agentsLoaded,
   authority,
   taskQuestionsEnabled,
+  status,
+  onOpenSearchPalette,
+  searchPaletteOpen,
   onOpenFailed,
   onCloseChat,
   onAcknowledgeConversation,
@@ -85,6 +87,9 @@ function MobileInboxPanelImpl({
    *  overlay — mirrors `useChatDockActions`' `openConversation`. */
   authority?: InboxPanelControllerOptions['authority'];
   taskQuestionsEnabled?: boolean;
+  status?: InboxPanelControllerOptions['status'];
+  onOpenSearchPalette?: (trigger: HTMLElement) => void;
+  searchPaletteOpen?: boolean;
   onOpenConversation: InboxPanelControllerOptions['onOpenConversation'];
   onOpenSession: (threadId: string) => void;
   onOpenHistory?: () => void;
@@ -123,8 +128,6 @@ function MobileInboxPanelImpl({
   const showLoadError = loadError || refresh?.recovering;
   // Offline, an empty list is the last one this browser saw, not "No chats yet".
   const online = useOnline();
-  const [statusFilter, setStatusFilter] =
-    useState<InboxStatusFilter>('All statuses');
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [requestedDetails, setRequestedDetails] = useState<string | null>(null);
   const selecting = selected !== null;
@@ -149,6 +152,7 @@ function MobileInboxPanelImpl({
     open,
     authority,
     taskQuestionsEnabled,
+    status,
     panelRef,
     openChatSessionIds,
     workFacts,
@@ -162,7 +166,17 @@ function MobileInboxPanelImpl({
     onAcknowledgeConversation,
     onActivated: onClose,
   });
-  const { now, scope, query, setQuery, groups: scopeGroups } = controller;
+  const {
+    now,
+    scope,
+    query,
+    setQuery,
+    groups,
+    statusFilter,
+    setStatusFilter,
+    hiddenAttention,
+    hasVisibleItems,
+  } = controller;
 
   const selectionKey = JSON.stringify([
     controller.stateKey,
@@ -178,54 +192,6 @@ function MobileInboxPanelImpl({
     setRequestedDetails(null);
     setArranging(false);
   }
-  const matchesStatus = (item: HomeWorkItem) => {
-    const status = workStatus(item, now, workFacts?.get(item.id));
-    switch (statusFilter) {
-      case 'Needs attention':
-        return status.lane === 'needsYou';
-      case 'Running':
-        return status.lane === 'running' && status.rung !== 'scheduled';
-      case 'Waiting':
-        return status.rung === 'waiting' || status.rung === 'scheduled';
-      case 'Open':
-        return status.lane === 'idle';
-      case 'Finished':
-        return status.lane === 'finished';
-      default:
-        return true;
-    }
-  };
-  const groups =
-    statusFilter === 'All statuses'
-      ? scopeGroups
-      : scopeGroups
-          .map((group) => {
-            const matches = (item: HomeWorkItem) =>
-              matchesStatus(item) ||
-              !!group.childrenById?.get(item.id)?.some(matchesStatus);
-            return {
-              ...group,
-              childrenById:
-                group.childrenById &&
-                new Map(
-                  [...group.childrenById].map(([id, children]) => [
-                    id,
-                    children.filter(matchesStatus),
-                  ]),
-                ),
-              items: group.items.filter(matches),
-              older: group.older?.filter(matches),
-            };
-          })
-          .filter((group) => group.items.length || group.older?.length);
-  const hiddenAttention =
-    scope.hiddenAttention +
-    (statusFilter === 'All statuses' || statusFilter === 'Needs attention'
-      ? 0
-      : scope.visibleAttention);
-  const hasVisibleItems = groups.some(
-    (group) => group.items.length || group.older?.length,
-  );
   const toggleSearch = () => {
     setSearchOpen(!searchOpen);
     if (searchOpen) setQuery('');
@@ -247,8 +213,9 @@ function MobileInboxPanelImpl({
       scope={scope}
       status={statusFilter}
       onStatus={setStatusFilter}
-      searchOpen={searchOpen}
-      onSearch={toggleSearch}
+      searchOpen={searchPaletteOpen ?? searchOpen}
+      searchHasPopup={onOpenSearchPalette ? 'dialog' : undefined}
+      onSearch={onOpenSearchPalette ?? toggleSearch}
       onSelect={() => {
         setArranging(false);
         setSelected(new Set());

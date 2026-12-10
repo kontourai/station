@@ -17,7 +17,7 @@ let intendedReturn: string | null = null;
 type Where = { pathname: string; search: string };
 
 /** The location a section view is shown at: its path and its section. */
-export function sectionLocationKey(location: Where): string {
+function sectionLocationKey(location: Where): string {
   const section = new URLSearchParams(location.search).get('section') ?? '';
   return `${location.pathname}#${section}`;
 }

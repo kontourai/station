@@ -9,7 +9,8 @@
 > [isolated repair controller](../../src-server/services/automation/repair-controller.ts).
 > The [operator routes](../../src-server/routes/operations/automations.ts)
 > (#4513) list, create, edit, enable, disable and delete `dispatch-task` rules
-> and poll sources, list open episodes and retry an exhausted one; the
+> and poll sources, list open episodes, retry an exhausted one and record a
+> person's answer at a stepped run's question ([Steps](#steps)); the
 > operator repair API does the same setup for isolated-repair rules. The
 > original broader proposal below remains a design;
 > it does not describe every currently implemented source, file or UI.
@@ -53,19 +54,22 @@ turning it off prevents the next operation without deleting retained history.
 
 A poll reads at most 20 completed runs per workflow file, up to four pinned
 files, or one repository-wide page when rules do not pin that bounded set.
-This is a bounded observation window, not a complete repository history. A
-response advertising additional runs records `partial`, retains the observations
-it actually received, and does not advance the cursor. A complete response may
-advance the cursor through accepted timestamps with a ten-minute overlap.
-Malformed and future-dated timestamps cannot advance it. Long-running work
-outside the returned page is not qualified by this preview.
+The poll records `partial` when a page may have more runs and its oldest
+returned timestamp is newer than both the previous cursor and the freshness
+bound. Complete and partial looks both save the returned coverage cursor
+after recording their observations. The cursor can advance to the newest
+accepted timestamp or the freshness bound. Fresh valid runs that later
+appear on the page are considered even if they are older than the cursor.
+The ten-minute overlap filters repeated refusals. Malformed and future-dated
+timestamps cannot advance the cursor. Coverage is limited to the pages returned.
 
 `station automation deliveries --limit=50` returns an `AutomationDeliveryPage`:
 `deliveries` contains bounded, payload-free records; `polls` shows each observed
-source's last poll time, last accepted cursor when present, and `ok`, `partial`,
-`unauthorized` or `unavailable`. A failed poll does not erase earlier evidence or
-advance its cursor. Configuration/storage errors remain failures, not empty
-success. This command requires management access; a disabled preview responds
+source's last poll time, workflow coverage cursor when present, and `ok`,
+`partial`, `unauthorized` or `unavailable`. A failed workflow-run poll keeps
+its earlier coverage cursor. A failed item poll can keep the prefix it
+classified. Configuration and storage errors are explicit failures. This
+command requires management access. A disabled preview responds
 with `feature_preview_disabled` and its Settings link.
 
 Delivery deduplication, opening/closing episodes and their delivery references
@@ -76,6 +80,95 @@ completion. The separate `github-automation-actions` preview consumes retained
 normalized action intents through the real Task dispatcher and durable inbox.
 Signed push ingress and automatic publication remain separate.
 
+### New issues and pull requests
+
+Enable **GitHub new issue and pull request triggers** alongside **GitHub
+automation observations**. Rule creation, edits and proposals for these types
+return `feature_preview_disabled` while the new preview is off. **GitHub
+automation Tasks** is also required to start a Task. Pending item intents are
+held while the new preview is off and are subject to the usual authority and
+freshness checks when it returns.
+
+Each enabled source polls the event types used by its `observe` or `live`
+rules. Workflow rules still use their pinned workflow run endpoints when
+possible. The new streams both read issues. The pull request stream also
+reads pull request details. The source credential stays with Station and needs
+read access to issues and, for the pull request stream, pull requests. Without
+a credential, each new stream polls at most once per 15 minutes. Telltale's
+documented per-stream request counts are 11 with a token and 2 without on a
+quiet poll, typically 13 for issues and 14 for pull requests with a token when
+new items fit on the newest page (4 and 5 without), and at most 35 with a token
+or 7 without.
+
+The first poll of an armed stream establishes a baseline without recording
+existing items. Each later poll classifies numbers in ascending order. The
+creation timestamp determines staleness (72 hours), and items opened in the
+same second retain separate identities. Each committed delivery and its
+episode, intent and decisions share a transaction with the Telltale cursor
+covering the item. The final stream record also covers trailing non-items
+after all deliveries commit. A failed intake resumes from the last committed
+item. An item dated up to 10 minutes after Station's clock is not yet
+classified: the poll stops before it, keeps the cursor at the last committed
+item and records a partial look, and a later poll delivers it and everything
+numbered after it. An item dated further ahead is refused as `clock_behind`
+and passed, and the stream's record says `clock_behind`: if this Station's
+clock runs persistently behind, every new item would be lost that way, so the
+record names the clock as the cause. Repository replacement or an invalid cursor stalls that stream until its rules
+are turned off and on again. The source's poll record lists each stream's last
+look (workflow runs, issues, pull requests) with a typed reason when it was not
+complete, when it is next due, and, for an incomplete new item stream, how
+many numbers were still to be classified. Its overall outcome is the most
+severe of them, so a failing stream is not hidden by a newer successful look
+of another. The next due time is worked out when the record is read, from
+the last look and the source's current interval, exactly as the poll decides
+it, so a changed interval applies at once; a stopped stream has none. The overall outcome still counts a stream whose rules
+were turned off until a tick drops it, and a workflow-run stream's record is
+kept after its rules are off (dropping it would replay up to 72 hours of
+runs). A scheduler tick
+that sees a source, stream or preview disarmed drops the stream's cursor, and
+writes nothing when there is none to drop. Re-enabling takes a new baseline.
+Restarting with the stream armed resumes the stored cursor. Before each GitHub
+request the poll checks only the previews and the scheduler; the source and
+its rules are checked before the listing and again before anything it found is
+recorded.
+
+A `repository` condition ignores letter case, as GitHub does; every other
+field compares exactly. Always state the accepted author associations. Pull request rules can also match draft state, base branch and
+fork status. Item identity, URL and creation fields are also available as
+specified in the [contract](../reference/contracts.md).
+GitHub issue templates can attach labels when an outside contributor opens an
+issue, so labels stay outside the event contract with title, body and author
+login. These fields never enter a Station event, intent or prompt. Opening
+a draft is a single event. Later edits, ready-for-review, closes and merges
+cause no additional delivery. Station asks the Agent to check the item's
+current state before acting.
+
+Each matching live rule retains one intent per item using the item's GitHub
+global ID. A rule that admits anyone beyond an owner, member or collaborator
+requires ask approval (the default). Station durably marks its Task's
+conversation as untrusted before the Agent starts, so later tool calls take
+the untrusted-content permission path. The mark is written under the Task's
+first Session, which is the conversation's id and the thread id each engine's
+check looks up. If the mark cannot be written, the Agent is not started: the
+Task is canceled and its delivery fails with the reason
+`untrusted-marks-unavailable`. Source
+grants and execution limits still apply.
+
+A later Session of the same conversation (a successor started when the first
+cannot take the next turn) has its own thread id, and the mark does not follow
+it. No turn runs there: a step never continues in a successor, and a successor
+inherits the Task's binding, so every turn sent to it, a person's included,
+finds no intent for that Session and is refused. A person who wants to go on
+starts new work instead.
+
+Before running an older Station, delete every new issue and pull request rule
+while both GitHub automation Tasks and this preview are still on, and let
+their intents settle: pending ones are refused on the next scheduler tick, and
+running or waiting Tasks finish or can be stopped. An older Station refuses an
+automation configuration that names these types, and its action scan stops at
+any unfinished intent of these types. Turning the preview off first would hold
+pending intents instead of settling them.
+
 ### Bounded Task actions
 
 Enable **GitHub automation Tasks** separately from observation. An accepted
@@ -85,6 +178,10 @@ capacity refusal does not spend an execution attempt. Claims fence concurrent
 starts and rule rate limits. The actual provider-start boundary persists the
 invocation transition before the effect; uncertain effects retain their original
 identity and are not retried as fresh work.
+
+An action is one bounded piece of work: one Task, one Session, one budget.
+It may be declared as ordered [steps](#steps); a later step is admitted only
+by a person's recorded choice.
 
 The actions preview is global, not a per-rule dry run. While it is disabled,
 intake still retains pending Task-action intents for `live` rules, and the
@@ -230,8 +327,9 @@ at provider start, at inbox placement, at turn admission and on each tick):
   internal Automation turn) and continues; the budget supervisor takes the new
   limits at once. An approval-mode change is not an amendment.
 - **Revocation**: anything else (the rule deleted, disabled, switched to
-  observe or otherwise changed; the source deleted, disabled or revoked; the
-  grant removed; the actions preview turned off; the Project gone). Automatic
+  observe or otherwise changed, its [steps](#steps) included; the source
+  deleted, disabled or revoked; the grant removed; the actions preview turned
+  off, or the steps preview under a stepped run; the Project gone). Automatic
   work stops. Once, the runtime marks the Session `blocked` with the reason,
   which is how it appears in Needs you, moves the Task to `blocked` and keeps
   the reason on the intent.
@@ -269,7 +367,11 @@ When an action creates its Task it captures an immutable
 retry), the fingerprint at start, the normalized event fields and the action
 snapshot. `GET /api/tasks/:taskId` and `/graph` return it, with amendments,
 any revocation and the hand-over, as `automation` for that exact Task
-incarnation; Task Details shows it as "Started by automation". The isolated
+incarnation; Task Details shows it as "Started by automation". For a
+stepped action it also carries `steps`: the run id, the step it is on, and,
+while the run waits, the open question with its choices and when the wait
+ends. The Task workspace shows that question with the choices as buttons
+there and under the Plan's open questions. The isolated
 repair controller keeps the strict rule: any authority change refuses or
 stops a repair, and it captures the same mandate.
 
@@ -277,6 +379,420 @@ Limits: the hand-over is recognized at turn admission, so a person's message
 queued behind a running automation turn takes the Session over when it is
 dispatched, not when it is sent. Recording Ask is skipped for an engine with
 no approval control.
+
+### Steps
+
+Enable **Automation steps** (`automation-steps`) separately from the actions
+preview ([#5869](https://github.com/kontourai/station/issues/5869)). A
+`dispatch-task` action may then declare `steps`: two to four ordered steps,
+each with its own instructions. Every step but the last ends in `ask`: a
+question and one to four named choices, each of which continues or stops (at
+least one continues). The last step ends the run and cannot ask.
+
+Two rules shape it: no new authority and no new engine.
+
+- **One action.** A stepped run is still one Task, one Session and one
+  budget, under exactly the mandate its rule's action already has: the same
+  `automation-rule` principal and `fullAccessGrant` null (a stepped rule
+  states no approval mode; see below). The turn and token budgets count from the action's first turn
+  (`firstTurnId`, written once), so they span steps, amendment notices and
+  restarts. A rule may not declare more steps than `budget.maxTurns`.
+- **Only on an engine that cannot act.** A rule in steps runs only on an
+  engine that answers in text and is never offered a tool, so there is
+  nothing to execute, approve or keep between steps. Every other engine is
+  refused (see "Which engines run a rule in steps").
+- **One Session.** Every turn of a stepped run goes to the Session it
+  started in, or nowhere (see "One Session").
+- **A fixed list.** No branches beyond continue or stop, no loops, no
+  expressions. A step's output is never passed on as data: a later step's
+  prompt is the rule's own text (the step's instructions, and the question
+  and the label of the choice made before it), quoted from the mandate
+  captured at start.
+- **A later step is admitted only by a person's recorded choice.** The
+  runtime asks, from the rule's own text; there is no agent tool for it.
+
+How a run moves:
+
+1. The first turn is the action's instructions, then
+   `[Station Automation step 1 of N]` with the first step's instructions,
+   then the quoted event data. A step that asks also says to do only that
+   step.
+2. When a step's turn completes and the step asks, the intent moves to
+   `waiting` in the ledger first, and the wait gets an opaque id
+   (`wait.id`, 32 hex characters, minted then). Then the runtime writes a
+   Task question, authored as the run's Session and marked as the run's own
+   (see "The question on the Task"). That open question raises the Task's
+   `openQuestionCount`, which is what Home and the Inbox read for Needs you;
+   the `inbox-task-questions` preview only adds a shortcut to the Plan.
+   While the run waits nothing is armed and no turn is sent, and every turn
+   into the Session except a person's own is refused.
+3. A person answers through `POST /automations/runs/:runId/answer` with
+   `{ waitId, choiceId }` (`station automation answer-step <run-id>
+   <wait-id> <choice-id>`, or the choice buttons on the Task). The route
+   takes the operator in person, like every Automation mutation. It records
+   the choice on the intent's `wait`, then applies it: the Task question is
+   answered with the choice's label, and the run continues or ends.
+4. A `continue` choice resumes the run: the intent moves to `queued` at the
+   next step, under the same global and per-rule concurrency limits a start
+   takes, and the step is submitted to the inbox under its own key,
+   `automation:<intentId>:step:<n>`. Placement admits that key only with the
+   step's exact prompt, which exists only when the ledger holds a `continue`
+   for the step before it. A `stop` choice ends the run as `completed`
+   (`step_stop_chosen`).
+
+**An answer names its wait.** Choice ids are unique only within one
+question, so a rule may use `yes` at two of them. Every answer therefore
+carries the id of the wait it answers. The Task read gives it
+(`automation.steps.question.waitId`), the route body requires it, and the
+ledger compares it with the open wait inside the transaction that records
+the answer. An answer for any other wait (a delayed retry or a stale click
+for an earlier question) is refused with 409 `automation_step_wait_stale`;
+one that names no wait is refused with 400
+`automation_step_wait_required`. Neither changes anything.
+
+**The question on the Task.** Task memory never admits a step. A Session can
+write Task records itself, and an answer to a Task question normally wakes
+the Task's lead Session, so both are closed for the run's question. What
+makes a question the run's own is a mark, not its key:
+
+- The runtime writes it through `TaskMemoryStore.writeAutomationQuestion`,
+  which records the run and the wait beside the record
+  (`TaskMemoryRecord.automation`). No route, tool or import calls that
+  write, and no field of an ordinary write is read as the mark.
+- A marked question takes no ordinary record write from a Session or a
+  person (`automation-question`), the lead wake skips it, and the Plan shows
+  the choice buttons only on the question of the wait that is open now.
+- Every other question behaves as before, whatever its key, with the
+  preview on or off. The key is only a name:
+  `automation-step-<n>-<first 12 characters of the wait id>`.
+- The run's question has its own slot: it is neither blocked by nor counted
+  against the cap on a Task's open questions, so a Task whose open-question
+  slots are full still shows it. A run has one such slot; an earlier wait's
+  question that is still open is closed before the next is asked.
+
+The question and its answer on the Task are for people to read; only the
+ledger's answer continues a run. An intent body that claims a later step
+without a recorded `continue` for each step before it does not decode.
+
+**Which engines run a rule in steps.** A later step is sent into a Session
+that waited for a person, possibly for days, across a parked engine or a
+Station restart. For an engine that can act, Station would have to show
+that the later step is allowed nothing the first step was not: the same
+approval level and confinement on the exact execution that receives the
+turn, and no permission kept from an earlier answer. No engine adapter can
+show that today, so none of them runs a rule in steps:
+
+| Engine | Why it cannot run a rule in steps yet |
+| --- | --- |
+| Claude | It loads the engine's own settings files, where a stored permission rule allows a tool without asking Station, and a step can change those files. |
+| Codex | It sends no approval setting when a parked engine is resumed. |
+| ACP engines, OpenCode over ACP | An agent can be made to keep an "always allow", and the record of it is lost when a parked engine is replaced. |
+| OpenCode serve, Muse, Copilot | Each can apply a permission the engine or its own configuration holds, which Station cannot narrow. |
+| Station agent | It takes no approval setting per run. |
+| Another Station (remote task) | Nothing here can show what engine runs there. |
+
+A rule in steps therefore runs only on an engine that can do nothing but
+answer in text. No tool is ever offered to the model, so nothing can be
+executed, approved or kept, and there is no approval level, confinement or
+grant to compare between steps. A stepped rule can draft, summarise and
+ask. It cannot change files or run commands. An engine that can act is a
+later change with its own proof, starting with Claude run with its
+filesystem permission rules ignored.
+
+**Which Agents can run one today.** An Agent that runs on Station's own
+engine, with a model from an Ollama or Amazon Bedrock provider a person
+saved. Station's own engine offers the Agent its tools, so it declares
+nothing and is never the engine of a stepped run. Instead the run's Session
+is started on the direct-chat adapter that answers from that saved
+provider, and stays there. On that path:
+
+| Of the Agent | Reaches the model? |
+| --- | --- |
+| Its instructions (`prompt`) | Yes, as the system message (`ollama-adapter.ts`, `bedrock-adapter.ts`: `startSession` takes it from the run's binding, `sendTurn` sends it first) |
+| Its model | Yes, resolved against the saved provider when the run is admitted, by the resolver Station's own engine uses (`resolveManagedModelBinding`) |
+| Sampling settings (temperature, token limit) | No. The adapters pass a model, the messages and an abort signal, and nothing else |
+| Tools, tool servers, skills | No. Neither adapter reads them from a start or a turn |
+| The Agent's memory and Station's own guidance | No. The system message is the Agent's instructions alone |
+| The Task brief | Yes, in the first turn's text, as for every dispatched Task: the Task's title, goal, document, records and the Project's working configuration, written by Station. It names a tool (`get_task_brief`) that this path cannot call |
+| Workspace access | No. The Session records the Project's directory, and nothing can read or write it |
+| The Project's Task model and effort defaults | No. The run's model is the Agent's, from its saved provider |
+| What earlier steps said | Only while the adapter still holds the Session. These adapters keep a Session's messages in memory, so after Station restarts, or whenever the Session is started again, a later step's request holds the Agent's instructions and that step's prompt and nothing of the earlier steps. The Task's chat still shows them to a person |
+
+An Agent bound to any other engine, or whose model comes from another kind
+of provider, cannot run a rule in steps, and the refusal says what such a
+rule needs.
+
+How it is enforced, with no engine named outside the adapters:
+
+- **The declaration.** An adapter says it may run stepped rules by declaring
+  a ground (`ProviderAdapterMetadata.steppedAutomation`,
+  [`stepped-automation.ts`](../../src-server/providers/stepped-automation.ts)).
+  The only ground today is `text-only`. No declaration, which is the
+  default, means refused. An adapter may also declare the saved model
+  provider types it answers from (`modelProviderTypes`); the two
+  direct-chat adapters do. Admitting another engine later is one declared
+  ground with its guard and its proof; the rule contract, the ledger, the
+  answer route and the UI do not change, and nothing stored names the
+  ground.
+- **Admission.** One question is asked wherever a stepped rule is written
+  (`POST` and `PUT /automations/rules`), proposed or confirmed, and started
+  ([`stepped-engine.ts`](../../src-server/services/automation/stepped-engine.ts)):
+  which engine does the rule's Agent run on here? The dispatch's own start
+  resolution answers, on this Station, at that moment. If the Agent runs on
+  Station's own engine, its saved model provider is resolved the way that
+  engine resolves it, and the adapter that declares that provider's type is
+  the run's engine. An engine that would only be chosen later, or that
+  cannot be resolved, is refused. At write the answer is 400
+  `automation_step_engine_unsupported` with a sentence that says what a rule
+  in steps needs, read from the declarations. At start the intent is
+  `refused` with `step_engine_unsupported` before any Task exists.
+- **Where the engine is chosen, and nowhere else.** Two places. The Task
+  dispatch takes a field only the Automation runtime sets
+  (`steppedAutomationStart`): the Agent is resolved as for any dispatch, and
+  only the engine, the model and the absence of model options differ. And
+  the continuation of a turn bound to its own Session (`sameSessionOnly`)
+  keeps the engine that Session started on, when its adapter declares it
+  serves stepped runs. The Agent resolver itself is unchanged. An unstepped
+  rule, a chat, a delegated Session and a scheduled job with the same Agent
+  resolve as before.
+- **One Session, one engine.** The engine a run starts on is recorded on its
+  intent before its Session exists (`stepEngine`: the adapter, the saved
+  provider's id, a digest of the provider as saved, the model) and never
+  changes. Before a waiting run is resumed, the Agent is resolved again and
+  must resolve to the same record. That check waits at most 20 seconds for
+  the saved provider; past it the answer is "not yet", the person's choice
+  stays recorded, and the next tick asks again.
+  When the step's turn is accepted and as it is handed to the provider, the
+  Session's engine must be the recorded adapter and the saved provider must
+  still be saved, turned on and unchanged. A provider edited, turned off or
+  removed while the run waits, or an Agent given another provider, fails the
+  run `step_engine_unsupported`: no turn is sent and no prompt leaves.
+  Resolving the Agent's current model may read that provider's model list
+  first (for an Agent given another provider, the list of the provider it
+  has now), the read the rest of Station makes of a saved provider all the
+  time. What a Session answers from is decided from one read of the saved
+  provider: the row whose digest is checked is the row its client is built
+  from.
+- **What the Session answers from.** The adapters accept no address and no
+  credential for a stepped run. They are handed one resolver, by the
+  Automation runtime, that answers for a Session from the run's own record:
+  the saved provider's client, built by the provider factory every other
+  reader uses (`createLLMProvider`), the model, and the Agent's
+  instructions. No caller of a start or a turn can name a provider. A
+  stepped run's turn on a Session bound to nothing is refused before any
+  request, so it never reaches the adapter's own default server or default
+  credentials. In the Session's model launch plan the orchestration service
+  names that saved provider as the model connection, at start, on each turn
+  and on resume; a Session that is no stepped run's gets exactly what the
+  adapter declares. The request itself is made by the client every other
+  use of that saved provider makes, so the provider SDK behaves as it does
+  for a chat on that provider: the cloud SDK honours a bearer token or an
+  endpoint override in the Station host's environment, and a redirect the
+  saved endpoint answers with is followed. The host's environment and the
+  endpoint a person saved are the operator's own, inside the trust boundary.
+- **The guard at the model call.** The `text-only` ground brings its own
+  guard, on the line before the model call both engines share
+  (`AiSdkLLMProvider.createStream`). On a stepped run's turn, a tool list
+  that reached the call, or one about to be sent with it, refuses the call
+  before any request is made, and the run fails `step_engine_unsupported`.
+  This is evidence about the exact execution that receives the turn: it
+  holds whatever was parked, respawned or restarted in between, and
+  whatever chose the engine. The orchestration service sends a stepped
+  run's turn only under the ground the receiving adapter declares, and to no
+  adapter that declares none. A later ground brings its own guard and does
+  not remove this one.
+- **No approval mode.** These engines take none. A rule in steps that
+  states `approvalMode` is refused when it is written (400
+  `automation_step_approval_mode_stated`, said before anything about its
+  engine). Its run starts with no model options.
+
+The proof that the two engines offer no tool: each turn is one call,
+`createStream({ model, messages, signal })`, from the adapter
+(`ollama-adapter.ts`, `bedrock-adapter.ts`), and that function builds its
+request from the model, the messages, the abort signal, a temperature and a
+token limit, and nothing else (`ai-sdk-llm-provider.ts`). Neither adapter
+reads a tool server, a skill or Station's own tools from a start or a turn.
+The Bedrock adapter has one other way to answer a turn, a callback its
+tests use; it is refused on a stepped run.
+
+**One Session.** A step's turn goes to the Session the run started in, or
+nowhere. It is checked at three moments:
+
+- The step's inbox entry (and an amendment notice of a stepped run) names
+  that Session (`expectedInboxSessionId`). The inbox refuses the entry
+  (`conversation_binding_changed`) when the conversation's current Session
+  is another one, and placement refuses a stepped run's entry that does not
+  carry the pin.
+- The continuation resolver receives the same pin, and `sameSessionOnly`. It
+  refuses when the conversation's current Session is not the pinned one, and
+  (`ConversationSameSessionRequiredError`) wherever it would otherwise start
+  a Session, before it reserves a successor, retires anything or starts an
+  engine. A lineage that moved after the placement check is caught here: a
+  successor that has already started is never selected.
+- Turn admission checks once more as the turn is handed to the provider: the
+  Session must still be the conversation's current one.
+
+Each of them fails the run with `step_session_ended`, and nothing is sent to
+any other Session. A Session that ended while the run waited is still the
+conversation's current one, so no id comparison shows it; the resolver's
+refusal does.
+
+**What a settled run keeps.** A recorded choice lives on the `wait` until it
+is applied. When the run leaves the wait, the answer is moved to
+`stepAnswers` in the same ledger transaction: on a `continue`, with the move
+to the next step; when the run ends at the wait (a `stop`, or a `continue`
+the run never acted on), with the settlement. Each entry holds the step, the
+wait id, the choice, the principal and the time, and the Task read lists
+them (`automation.steps.answers`, with each choice's label). It does not
+depend on the Task's copy of the answer having been written.
+
+Waiting and the budget:
+
+- A waiting run holds its episode but no concurrency slot
+  (`maxConcurrentActions`, `maxActivePerRule`). It takes one again to
+  resume, and stays waiting, answered, while none is free. The wait ceiling
+  keeps counting meanwhile, and the resume itself rechecks it: the ledger
+  compares the wait it was asked about and that wait's seven days inside
+  the transaction that would queue the step, with a time taken once its
+  write lock is held, so neither a check that ends after the ceiling nor a
+  wait for another writer lets an answer given in time queue a step. The
+  run ends as an expired wait.
+- Open stepped runs are capped: `maxWaitingRunsPerRule` (5) for one rule and
+  `maxWaitingRuns` (20) for the Station. A stepped run counts from its start
+  until it settles (running a step, or waiting), so the number waiting can
+  never pass the cap. A stepped run that would pass either is refused at
+  start: its intent is `refused` with `step-wait-limit`, its delivery reads
+  `suppressed · step-wait-limit`, and its open episode reports
+  `startFailure: step-wait-limit` and accepts `retry-episode` once a wait
+  has ended. Actions without steps are neither counted nor refused. The
+  Station-wide cap is counted per tick of the one runtime that runs
+  automations; two processes ticking the same ledger are not supported.
+- A tick reads work in flight, waiting runs and pending intents in three
+  scans, each bounded on its own, so unanswered waits can never keep pending
+  work from being read, or the reverse. What the reader would only skip is
+  left out in the query, before any limit applies: the other consumer's
+  intents, and pending stepped intents while this preview is off. The
+  pending scan reads the oldest pending intent of every rule, then every
+  rule's second oldest, and so on, so one rule's backlog cannot hide another
+  rule's work.
+- The turn limit holds whether or not turns report token usage. Missing
+  token telemetry only means the token limit cannot be judged.
+- Waiting is not working time: on resume the wall deadline moves later by
+  the time waited.
+- A wait may last `stepWaitCeilingMs` (7 days), counted from the moment it
+  opened, whatever happens after. An answer that is recorded but cannot be
+  acted on (no slot is free) does not stop the clock. After it the run fails
+  with `step_wait_ceiling` and its Session says so; a recorded choice is
+  kept with the settled run.
+- Settling a run never depends on Task memory. The ledger settles the run.
+  Closing its question is tried at that moment and, if Task memory refuses
+  or fails, again on every later tick until it is closed. The operator
+  surface reads the ledger, so it shows the run settled at once.
+- A stepped run whose start or handoff has an unknown outcome stays
+  `indeterminate` and is never replayed. It stops holding an execution slot
+  once nothing of it can be running, judged from the Session it reserved,
+  which is saved before any provider start: no Session was reserved; or the
+  reserved Session has no start or send in flight, no turn its event log
+  started and has not ended, no inbox entry of the run still to be sent, and
+  the run has been untouched for a minute. A run whose first start lost its
+  result has no conversation yet, so no entry of it was ever submitted. The
+  intent records the release (`slotReleasedAt`). An action without steps
+  holds its slot as before.
+- An event older than 72 hours still cannot start work. A stepped run whose
+  first turn ran is not stopped as stale afterwards: its wall budget and the
+  wait ceiling bound it instead.
+- When a step ends with the budget spent (turns, tokens or wall time),
+  nobody is asked and the run fails with `step_budget_exhausted`.
+
+What ends a waiting run: a `stop` choice; the wait ceiling; any revocation
+(steps are authority, so editing a rule's steps is `rule-changed`, and
+turning the `automation-steps` preview off is `steps-preview-disabled`); a
+closed or superseded episode, or a Task that is done or canceled; a person
+taking over the chat (`person_takeover`); a Session that is no longer the
+conversation's current one (`step_session_ended`); an engine that no longer
+declares a ground or is no longer the one the run started on
+(`step_engine_unsupported`); and stored steps that are
+not the rule's (`step_mandate_damaged`). A later answer is refused with
+409. An instructions or budget edit is still an amendment: the wait stands,
+and no notice turn is sent for an amendment adopted while a run waits.
+
+**The steps a run acts on are the steps the rule states.** The prompts, the
+question and what each choice means are read from the mandate captured at
+start, while the rule check compares the intent's action. Editing a rule's
+steps revokes its runs, so the two step lists are equal for every intent
+Station wrote. Wherever the runtime reads a stepped intent it checks that
+they are exactly equal (ids, instructions, questions, choices and what they
+mean, order). If not, the intent is damaged: the run fails
+`step_mandate_damaged` and nothing is asked or sent. Other mandate fields
+may still differ through amendments.
+
+Whether a run is a stepped run is decided before its mandate is trusted. Any
+one of three says so: the engine record on its intent (`stepEngine`), steps
+on its rule's action, or steps on its mandate. For such a run a missing
+step list is a difference like any other, and so is a missing mandate once
+the run has an engine record or a Session (the mandate is written before
+either). A stored mandate that lost its list, or is gone, fails the run
+`step_mandate_damaged` at final admission, and the
+resolver the adapters ask refuses its Session instead of answering "not a
+stepped run", which would hand the turn to an adapter's own default client.
+
+| Reason | State | When | What a person does |
+| --- | --- | --- | --- |
+| `step_stop_chosen` | `completed` | A person chose a `stop` choice. | Nothing. |
+| `person_takeover` | `stopped` | A person sent their own turn into the chat. | Continue in the chat. |
+| `step_wait_ceiling` | `failed` | Seven days passed since the wait opened, answered or not. | Retry the episode in Settings if the work is still wanted. |
+| `step_engine_unsupported` | `refused` at start, `failed` later | The rule's Agent cannot run steps (it is not on Station's own engine with a model from a provider a text-only adapter answers from), the engine could not be resolved here, the engine is no longer the one the run started on (its provider was edited, turned off or removed, or the Agent was given another), or a tool list reached a text-only model call. | Give the Agent a model from an Ollama or Amazon Bedrock provider and retry the episode, or remove the rule's steps. |
+| `step_session_ended` | `failed` | The run's Session is not the conversation's current one, or cannot take a turn as itself. | Start the work again; a step is never sent to another Session. |
+| `step_mandate_damaged` | `failed` | The steps stored with the run are not the steps its rule states. | Check the Station's automation data; retry the episode. |
+| `step_budget_exhausted` | `failed` | A step ended with the turn, token or wall budget spent. | Raise the rule's budget. |
+| `step_approval_mode_stated` | `refused` | A stored stepped rule states an approval mode. | Remove `approvalMode` from the rule. |
+| `turn_start_unconfirmed`, `dispatch_response_unknown` | `indeterminate` | A start or a step's turn was handed over and nothing confirmed it. Never sent again. | Look at the Task's chat; resolve the episode in Settings. |
+
+Restart behaviour. Every write involved is idempotent:
+
+| Stopped at | After a restart |
+| --- | --- |
+| Step turn ended, wait not recorded | The next tick finds the ended turn in the Session's event log, records the wait and writes the question once. |
+| Waiting | Nothing is armed or sent. Turns other than a person's are refused. |
+| Answer recorded, Task memory not updated | The next tick answers the question and continues. |
+| Resumed, step not submitted | The step is submitted once, under its own inbox key. |
+| Step turn handed to the engine, outcome unknown | The inbox entry reads `unconfirmed` (the turn key's owner is dead). The intent becomes `indeterminate` (`turn_start_unconfirmed`) and the step is never sent again. It gives up its execution slot once its Session is quiet. |
+| Waiting, then a Continue after the restart | The engine is asked again whether it may run steps, the step is sent once, and the guard at the model call applies to it as to every stepped turn. |
+| First start invoked, result lost | The intent is `indeterminate` (`dispatch_response_unknown`) with its reserved Session and no conversation. It is never replayed, and gives up its slot once that Session is quiet. |
+| Run settled, question still open | The next tick closes the question. |
+
+With the preview off, the rule routes and `propose_automation_rule` refuse
+`steps` as they refuse any unknown field. A stored stepped rule still loads;
+its pending intents are held, not refused, as the actions preview holds
+them. A stepped run in flight is revoked, and turning the preview back on
+does not revive it.
+
+Downgrade: an older Station refuses the `steps` key in
+`security/automations.json` and a `waiting` intent in the ledger, so it
+reads the policy as unavailable and starts nothing. That fails closed, and
+holds until no rule has steps and no run waits.
+
+Limits and gaps:
+
+- Rules are written as JSON (`station automation rule-create`) or proposed
+  by an agent. There is no form for steps.
+- The choice buttons are shown to anyone who can open the Task. The server
+  accepts an answer only from the operator in person, and the buttons show
+  its refusal otherwise.
+- A waiting run whose rule changes is ended by the next tick, or by an
+  answer that arrives first; not at the moment of the edit.
+- A rule in steps cannot act. On the engines that may run one today it can
+  only produce text between its questions.
+- The proof that an engine offers no tool is in the two adapters and their
+  shared model call. A third text-only adapter would have to show the same
+  before it declares the ground; the guard at the model call covers only
+  engines that reach the model through that call.
+- With the preview off, a stored rule's steps, a waiting run's question and
+  its choice buttons are not shown anywhere.
+- Every turn of a stepped run asks for a same-Session continuation, its
+  first turn included. Actions without steps are placed as before.
+- Continuing after a long wait needs the engine to take a new turn in the
+  same Session. That has been exercised with the fixture engine only.
 
 ### Operator surface
 
@@ -309,6 +825,13 @@ intent never qualifies. A start that fails before anything is invoked
 cancels its Task, so no leftover Task can be started outside the rule's
 authority; the retry creates the episode's next Task.
 
+`answer-step` records a person's choice at a stepped run's open question
+(`POST /automations/runs/:runId/answer` with `{choiceId}`). It is the only
+thing that admits the run's next step, so it has no Station Control tool. It
+is refused for a run that is not waiting, was taken over, already holds a
+different answer, or waited past its ceiling, and for a choice the question
+does not offer. See [Steps](#steps).
+
 A rule never runs an Agent under a posture it did not state. `approvalMode`
 is `ask`, `auto` or `connection-default`, and omitted means `ask`. `ask` and
 `auto` are sent to the Agent as stated; before any Task is created the
@@ -323,7 +846,8 @@ its connection's own approval settings apply; only a rule that states it
 runs so. The start resolves the Agent again with the same setting, so an
 Agent rebound after the check is refused at the start, never started
 without one. Settings shows each rule's posture ("Asks before acting", "Agent's own
-approval settings"), and an Agent-proposed rule can only be `ask`. Retry is
+approval settings"), and an Agent-proposed rule can only be `ask` (a
+proposed rule in steps states none: it answers in text). Retry is
 not offered for such a refusal until the rule's approval setting or its
 Agent changes. A Task whose cancel fails is named on the open episode, and
 Retry stays hidden only while that Task is live: the episode list reads the
@@ -632,14 +1156,19 @@ directory under [`src-server/services/`](../../src-server/services/).
 - `AutomationEvent` is `{ schemaVersion: 1; eventId; sourceId; sourceKind;
   type (for example `'github.workflow_run.completed'`); deliveryId?;
   semanticKey; occurredAt; receivedAt; fields: Readonly<Record<string,
-  string | number>> }`. Fields are allow-listed and normalized only.
+  string>> }`. Fields are allow-listed and normalized only.
 - `AutomationMatcher` is `{ type; where: Record<string, string | readonly
-  string[]> }`. Matching is exact equality only: no regex and no
-  expressions.
+  string[]> }`. Each entry compares a string or any member of a string list.
+  The base `repository` ignores ASCII case. Other fields compare exactly.
 - `AutomationAction` is `{ kind: 'dispatch-task'; projectId; agentId;
-  instructions; approvalMode?: 'ask' | 'auto'; budget: AutomationBudget }`
-  or `{ kind: 'isolated-repair'; … }`. (A proposed `notify` action was
-  removed by #4513; `publish-branch` is a grant, not a rule action.)
+  instructions; approvalMode?: 'ask' | 'auto'; budget: AutomationBudget;
+  steps?: AutomationStep[] }` or `{ kind: 'isolated-repair'; … }`. (A
+  proposed `notify` action was removed by #4513; `publish-branch` is a
+  grant, not a rule action.)
+- `AutomationStep` is `{ id; instructions; ask?: { question; choices: { id;
+  label; next: 'continue' | 'stop' }[] } }` (#5869; see [Steps](#steps)).
+  The choice field is `next`, not `then`: an object with a `then` property
+  reads as a thenable.
 - `AutomationEpisodePolicy` is `{ keyFields: string[]; closeOn?:
   AutomationMatcher; maxAttempts: number }`, where `maxAttempts` defaults
   to 1.
@@ -712,19 +1241,35 @@ normalizer. It needs no ingress.
 
 Station's scheduler tick still owns timing, preview gating and the ledger's
 poll state; the listing goes through the external monitor's transport and
-credential path. Telltale owns the rest: `githubPollStep` picks the runs in
-the window and the next cursor, and `normalizeGitHubWorkflowRun` checks each
-run. Overlap re-reads still reach Station's ledger, which records them as
-`duplicate`. Handing timing to Telltale's own `github-poll` source is a
-later slice.
+credential path. Telltale's `githubPollStep` returns fresh valid runs and
+the next coverage cursor. Station's ledger dedupes repeated runs by source,
+run ID and attempt across restarts. Retention for accepted deliveries is
+seven days, which exceeds the 72-hour freshness window.
+
+Telltale keeps GitHub's spelling of the base `repository`. Source checks and
+rule conditions on that field ignore ASCII letter case. A source configured
+as `Owner/Repo` now admits runs for `owner/repo`. Earlier versions refused
+those runs as `wrong_repository`. A matching live rule can now start a Task
+when its action preview and grants allow it. Configure isolated repairs with
+GitHub's exact spelling in the source, profiles and Project origin.
+Execution requires the profile to match the source and the Project origin
+exactly. Publication also checks the exact spelling returned by GitHub.
+
+Telltale adds
+`run.head_repository_id` as a decimal string when GitHub supplies a valid ID.
+`run.cross_repository` is the string `"false"` only when the head and base
+repository IDs and names establish that they are the same repository. Fork
+runs and runs with unproven provenance carry `"true"` and omit
+`run.head_branch`. A branch rule therefore misses fork runs even if the fork
+uses the same branch name.
 
 ### The qualification rule
 
 - `workflow.path` is `.github/workflows/main-qualification.yml`. Match the
   path, not the name.
 - `run.head_branch` is `main`.
-- `run.head_repository` equals the source repository. Otherwise a fork's
-  `main` would match.
+- The existing rule also checks that `run.head_repository` equals the
+  source repository.
 - `run.event` is one of `schedule`, `workflow_dispatch`.
 - `run.conclusion` is one of `failure`, `timed_out`.
 - `closeOn` is the same matcher with `conclusion` `success`.
@@ -759,7 +1304,9 @@ text. The agent fetches logs itself with `gh`.
   `propose_automation_rule`. Station validates the proposal and writes a plain
   description: what it watches, what it opens, which agent it wakes and with
   what authority. Nothing is created until a person confirms the card in that
-  chat. Confirming needs the Station operator in person. It decides the
+  chat. With the `automation-steps` preview on, a proposed rule may carry
+  [steps](#steps); the card lists them with what the agent wrote.
+  Confirming needs the Station operator in person. It decides the
   proposing chat's scope again, and requires each Agent named to be
   unchanged (slug, Project, definition digest and incarnation). Station
   holds the Agent identity lock through the creation and activation writes.
@@ -805,6 +1352,11 @@ text. The agent fetches logs itself with `gh`.
   `auto`, never wider than the agent's own mode. `ask` routes to the inbox
   (phone push). Station-engine tools still need `unattendedAutoApprove` or a
   standing grant.
+- **Steps.** A stepped action adds no authority: every step runs under the
+  same principal and budget, answers in text, and has no approval mode and
+  no tool to act with. A later step is admitted only by
+  the operator's recorded choice, in person; neither the Agent nor Task
+  memory can supply it ([Steps](#steps)).
 - **Never.** Merge, arm auto-merge, push to main, edit protected paths (port
   the list from `qualification-repair.mjs`), or change automations or
   grants. This includes proposing them. Proposals are gated on the calling
@@ -837,6 +1389,12 @@ episode.
 - The episode key is `ruleId` plus the `keyFields` values
   (`repo|workflow.path|main`). The episode id is the first failing
   `run.id`, the same as CI's issue marker.
+- When a rule keys an episode on `run.head_branch` and still matches a fork
+  run, the branch value is absent. Intake opens a separate episode for
+  that run attempt. Each matching fork run can start its own action within
+  the rule's rate limit. The rule's `closeOn` matcher cannot close these
+  fallback episodes because it needs the episode key. A fork run named
+  `main` also cannot close the real `main` episode.
 - While an episode is open, further red runs are recorded (counted and
   shown) but start nothing.
 - One active Task per episode:
@@ -895,6 +1453,11 @@ episode.
   Task; green closes the episode; the next red opens a new one; a restart
   does not replay; `fullAccessGrant` is null. A repair turn starts end to
   end here.
+- **S3b. Steps (#5869).** A `dispatch-task` action as an ordered list of
+  steps with a wait for a person between them, behind `automation-steps`:
+  the `waiting` intent state, the answer route, reserved Task question keys,
+  and the restart rules in [Steps](#steps). New issue and new pull request
+  triggers are separate work.
 - **S4. `publish-branch`.** After a terminal Task, Station pushes
   `repair/qualification-<episode>-station-<n>` and opens a PR with the App
   token, after the ported protected-path checks. The agent never holds a

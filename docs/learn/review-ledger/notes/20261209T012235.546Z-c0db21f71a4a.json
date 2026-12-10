@@ -1,0 +1,11 @@
+{
+  "revision": "edff2e3c5452b0c764b52692994fd1942065233b",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Traced Project binding from cold navigation through the Coding Markdown anchor and verified the two preview states. Checkout files use the Coding workbench with the preview off and the related File preview with it on. Worktree files still need the Station-scoped reader. The macOS cases check both routes and unchanged browser history.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMarkdownAnchor.tsx","src-ui/src/components/chat/__tests__/ChatMarkdownAnchor.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the exact default Agent model label and retained mobile dock context and focus assertions. The model picker returns focus to the active draft on pointer dismissal and to its trigger on keyboard dismissal. The new parent-run evidence confirms query-only conversation switching preserved maximization before #5954.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/default-agent-workflow.spec.ts","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the read-only approval row's exact accessible name with a fixed browser clock. The row still opens the stored answer without enabling the approval controls. The desktop CSS alignment is scoped to the legacy dock bar's New chat icon and leaves phone sizing intact.","inputs":["docs/guides/responsive-ui.md","tests/chat-dock-inbox-open.spec.ts"]}
+  ]
+}

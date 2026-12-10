@@ -122,13 +122,14 @@ station environment access scope <device> --add approval:full-access
 station environment access scope <device> --remove approval:full-access
 ```
 
-The **Paired devices** panel (Station name, top right → **Paired devices** →
+The **Devices with access** panel (Station name, top right → **Devices with access** →
 the device → **Change access**) uses its authenticated credential. A client with
 **Manage device access** (`access:devices`) can administer devices remotely.
 Only the operator can grant or remove that permission; **Skip approval prompts**
 (`approval:full-access`) alone cannot change device grants. Operator passkey
 sign-in adds inventory access and per-action passkey confirmation for supported
-changes, including ordinary Device pairing approvals. See
+changes. For Device pairing approval, the approver enters the requesting
+device’s six digits on the consent origin before confirming. See
 [Operator passkeys](operator-passkeys.md) (#3257).
 
 A device tied to a person (a verified Tailscale identity or an account) is

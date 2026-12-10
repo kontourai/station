@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { DEMO_LAYOUT_PREVIEW } from './fixtures/plugin-preview';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const ENVIRONMENT_ID = '22222222-2222-4222-8222-222222222222';
@@ -525,6 +526,7 @@ test('catalogue pages keep every card inside a phone width', async ({
   await page.route('**/api/**', (route) =>
     route.fulfill({ json: { success: true, data: [] } }),
   );
+  await mockShellRecoveryStatus(page);
   await mockRegistry(page);
   await page.route('**/api/system/status', (route) =>
     route.fulfill({

@@ -1,0 +1,11 @@
+{
+  "revision": "e3f36a0e5d8d017d612e0ddc06c8e7547418530d",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked that Project settings refreshes when focus returns even while cached results are fresh. Discard still invalidates the same Project worktree query.","inputs":["docs/design/isolated-agent-runs.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the mounted window-focus case with production query freshness and the notice shown when that refresh fails.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the explicit focus refresh against the application query defaults. It replaces periodic polling; discard invalidation is unchanged.","inputs":["src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]}
+  ]
+}

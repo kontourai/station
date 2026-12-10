@@ -2,7 +2,6 @@
   "version": 1,
   "files": {
     "src-ui/src/components/ActivityTimeline.css": {
-      "font-size-literal": 6,
       "radius-literal": 6,
       "numeric-z-index": 2,
       "shadow-literal": 1
@@ -23,7 +22,6 @@
     },
     "src-ui/src/components/DetailHeader.css": {
       "numeric-z-index": 1,
-      "font-size-literal": 2,
       "heavy-weight": 1,
       "radius-literal": 1
     },
@@ -33,39 +31,30 @@
     },
     "src-ui/src/components/GuidedConnect.css": {
       "numeric-z-index": 1,
-      "radius-literal": 4,
-      "font-size-literal": 5,
+      "radius-literal": 3,
       "heavy-weight": 1
     },
     "src-ui/src/components/IconButton.css": {
       "radius-literal": 1
     },
     "src-ui/src/components/ImageInspector.css": {
-      "font-size-literal": 1,
       "radius-literal": 1
     },
     "src-ui/src/components/InfoTip.css": {
       "shadow-literal": 1
     },
     "src-ui/src/components/PathAutocomplete.css": {
-      "font-size-literal": 4,
       "radius-literal": 2
     },
     "src-ui/src/components/PdfCanvasViewer.css": {
-      "font-size-literal": 1,
       "radius-literal": 1,
       "hex-color": 2,
       "shadow-literal": 1
     },
     "src-ui/src/components/ShortcutsCheatsheet.css": {
-      "font-size-literal": 2,
       "radius-literal": 2
     },
-    "src-ui/src/components/Skeleton.css": {
-      "font-size-literal": 1
-    },
     "src-ui/src/components/SplitPaneLayout.css": {
-      "font-size-literal": 11,
       "numeric-z-index": 3,
       "heavy-weight": 4,
       "radius-literal": 4,
@@ -75,13 +64,12 @@
       "shadow-literal": 1
     },
     "src-ui/src/components/ToolControls.css": {
-      "font-size-literal": 1
+      "font-size-relative": 1
     },
     "src-ui/src/components/acp-connections/EngineCapabilitySummary.css": {
       "radius-literal": 2
     },
     "src-ui/src/components/badges/AchievementsBadge.css": {
-      "font-size-literal": 8,
       "heavy-weight": 2,
       "radius-literal": 6
     },
@@ -95,7 +83,6 @@
       "heavy-weight": 2
     },
     "src-ui/src/components/chat-dock/ChatDockInboxPanel.css": {
-      "font-size-literal": 1,
       "radius-literal": 1
     },
     "src-ui/src/components/chat-dock/ChatInboxHoverCard.css": {
@@ -112,15 +99,14 @@
       "radius-literal": 2
     },
     "src-ui/src/components/chat-start/ChatStart.css": {
-      "numeric-z-index": 1,
-      "font-size-literal": 1
+      "numeric-z-index": 1
     },
     "src-ui/src/components/chat/BackgroundTaskNoticeCard.css": {
-      "font-size-literal": 2
+      "font-size-relative": 2
     },
     "src-ui/src/components/chat/ChatLinkChip.css": {
       "radius-literal": 1,
-      "font-size-literal": 3
+      "font-size-relative": 3
     },
     "src-ui/src/components/chat/ChildWorkActivity.css": {
       "gradient": 1,
@@ -131,22 +117,19 @@
     },
     "src-ui/src/components/chat/ConversationTimeline.css": {
       "numeric-z-index": 1,
-      "radius-literal": 1,
-      "font-size-literal": 1
+      "radius-literal": 1
     },
     "src-ui/src/components/chat/QueuedMessages.css": {
       "radius-literal": 3,
-      "font-size-literal": 2,
       "heavy-weight": 1,
       "shadow-literal": 1
     },
     "src-ui/src/components/chat/ReplayTransport.css": {
-      "font-size-literal": 3,
+      "font-size-relative": 3,
       "radius-literal": 1
     },
     "src-ui/src/components/chat/RequestSheet.css": {
-      "radius-literal": 1,
-      "font-size-literal": 1
+      "radius-literal": 1
     },
     "src-ui/src/components/chat/SubagentTranscriptCard.css": {
       "radius-literal": 1,
@@ -156,11 +139,11 @@
       "radius-literal": 2
     },
     "src-ui/src/components/chat/ToolCallBatch.css": {
-      "font-size-literal": 1
+      "font-size-relative": 1
     },
     "src-ui/src/components/chat/ToolCallDetails.css": {
       "radius-literal": 1,
-      "font-size-literal": 1
+      "font-size-relative": 1
     },
     "src-ui/src/components/chat/TranscriptChangeMarker.css": {
       "radius-literal": 1
@@ -172,18 +155,14 @@
     "src-ui/src/components/chat/UnsentMessages.css": {
       "radius-literal": 3
     },
-    "src-ui/src/components/chat/agent-message/agent-message.css": {
-      "font-size-literal": 3
-    },
     "src-ui/src/components/chat/chat.css": {
       "radius-literal": 7,
-      "font-size-literal": 13,
+      "font-size-relative": 4,
       "heavy-weight": 1,
       "gradient": 1,
       "infinite-animation": 1
     },
     "src-ui/src/components/chat/share-target-picker.css": {
-      "font-size-literal": 5,
       "radius-literal": 3
     },
     "src-ui/src/components/coding-layout/BranchToolbar.css": {
@@ -196,8 +175,7 @@
       "radius-literal": 2
     },
     "src-ui/src/components/coding-layout/CodingLayout.css": {
-      "radius-literal": 9,
-      "font-size-literal": 3,
+      "radius-literal": 8,
       "infinite-animation": 2
     },
     "src-ui/src/components/coding-layout/CodingWorkbench.css": {
@@ -206,11 +184,9 @@
       "radius-literal": 2
     },
     "src-ui/src/components/coding-layout/DiffPanel.css": {
-      "font-size-literal": 6,
       "radius-literal": 4
     },
     "src-ui/src/components/coding-layout/FileTreePanel.css": {
-      "font-size-literal": 4,
       "radius-literal": 2
     },
     "src-ui/src/components/coding-layout/PullRequestReviewPanel.css": {
@@ -227,7 +203,6 @@
     },
     "src-ui/src/components/first-run/UnpairedSampleWorkspace.css": {
       "numeric-z-index": 1,
-      "font-size-literal": 8,
       "radius-literal": 7
     },
     "src-ui/src/components/flow/WorkflowStatusLine.css": {
@@ -239,22 +214,18 @@
     "src-ui/src/components/icons/BrandIcon.css": {
       "radius-literal": 1,
       "hex-color": 7,
-      "font-size-literal": 3,
       "heavy-weight": 1
     },
     "src-ui/src/components/inbox-row/InboxRow.css": {
       "heavy-weight": 3,
       "infinite-animation": 1,
-      "shadow-literal": 5,
-      "font-size-literal": 1
+      "shadow-literal": 5
     },
     "src-ui/src/components/mcp-ui/MCPToolUIFrame.css": {
       "radius-literal": 2,
-      "font-size-literal": 5,
       "heavy-weight": 1
     },
     "src-ui/src/components/modals/FolderBrowserModal.css": {
-      "font-size-literal": 6,
       "radius-literal": 3
     },
     "src-ui/src/components/modals/ImportSkillsModal.css": {
@@ -264,32 +235,23 @@
       "radius-literal": 2
     },
     "src-ui/src/components/modals/PromptModal.css": {
-      "font-size-literal": 3,
       "radius-literal": 1
     },
     "src-ui/src/components/monitoring/InsightsDashboard.css": {
       "radius-literal": 5,
-      "font-size-literal": 6,
       "heavy-weight": 1,
+      "font-size-relative": 1,
       "infinite-animation": 1
     },
     "src-ui/src/components/notifications/NotificationContainer.css": {
       "radius-literal": 3,
       "shadow-literal": 3,
-      "font-size-literal": 2,
       "heavy-weight": 1
     },
     "src-ui/src/components/notifications/PersonMentionsSection.css": {
       "heavy-weight": 2
     },
-    "src-ui/src/components/notifications/RowMenu.css": {
-      "font-size-literal": 1
-    },
-    "src-ui/src/components/notifications/inboxPresentation.css": {
-      "font-size-literal": 1
-    },
     "src-ui/src/components/page-frame/page-frame.css": {
-      "font-size-literal": 5,
       "heavy-weight": 1,
       "radius-literal": 2
     },
@@ -309,15 +271,12 @@
       "radius-literal": 2
     },
     "src-ui/src/components/refresh/ListRefresh.css": {
-      "radius-literal": 2
+      "radius-literal": 1
     },
     "src-ui/src/components/registry/ProjectLayoutCatalog.css": {
-      "radius-literal": 2,
-      "font-size-literal": 1,
-      "heavy-weight": 1
+      "radius-literal": 1
     },
     "src-ui/src/components/review/review-detail.css": {
-      "font-size-literal": 9,
       "radius-literal": 4
     },
     "src-ui/src/components/room/RoomComposer.css": {
@@ -330,18 +289,14 @@
     "src-ui/src/components/room/RoomReactions.css": {
       "shadow-literal": 1
     },
-    "src-ui/src/components/room/RoomThreadSummary.css": {
-      "font-size-literal": 1
-    },
     "src-ui/src/components/scheduler/JobDetail.css": {
       "radius-literal": 1
     },
     "src-ui/src/components/session-failure/SessionFailureAlert.css": {
       "radius-literal": 1,
-      "font-size-literal": 2
+      "font-size-relative": 1
     },
     "src-ui/src/components/status/StatusGlyph.css": {
-      "font-size-literal": 1,
       "heavy-weight": 1
     },
     "src-ui/src/components/status/live-status.css": {
@@ -349,20 +304,17 @@
       "numeric-z-index": 1,
       "radius-literal": 5,
       "shadow-literal": 2,
-      "heavy-weight": 2,
-      "font-size-literal": 1
+      "heavy-weight": 2
     },
     "src-ui/src/components/updates/Updates.css": {
       "infinite-animation": 1
     },
     "src-ui/src/components/usage-stats/UsageRollupPanel.css": {
-      "font-size-literal": 2,
       "radius-literal": 2
     },
     "src-ui/src/components/usage-stats/UsageStatsPanel.css": {
-      "font-size-literal": 13,
       "heavy-weight": 2,
-      "radius-literal": 11
+      "radius-literal": 10
     },
     "src-ui/src/components/voice/VoiceOrb.css": {
       "numeric-z-index": 1,
@@ -377,20 +329,18 @@
     "src-ui/src/float-over-chat/FloatOverChat.css": {
       "numeric-z-index": 3,
       "shadow-literal": 4,
-      "font-size-literal": 5,
       "radius-literal": 1
     },
     "src-ui/src/index.css": {
-      "radius-literal": 83,
-      "numeric-z-index": 11,
-      "font-size-literal": 58,
-      "heavy-weight": 10,
-      "shadow-literal": 13,
+      "radius-literal": 71,
+      "numeric-z-index": 10,
+      "font-size-relative": 36,
+      "heavy-weight": 8,
+      "shadow-literal": 8,
       "infinite-animation": 6,
       "gradient": 3
     },
     "src-ui/src/live-surface/LiveSurfaceCanvas.css": {
-      "font-size-literal": 8,
       "hex-color": 6,
       "numeric-z-index": 4,
       "shadow-literal": 1,
@@ -404,25 +354,16 @@
       "radius-literal": 1
     },
     "src-ui/src/pages/ProfilePage.css": {
-      "font-size-literal": 3,
       "radius-literal": 3
-    },
-    "src-ui/src/views/BoardView.css": {
-      "font-size-literal": 1
-    },
-    "src-ui/src/views/DeveloperView.css": {
-      "font-size-literal": 2
     },
     "src-ui/src/views/EngineAccountOverview.css": {
       "radius-literal": 2
     },
     "src-ui/src/views/HomeView.css": {
-      "font-size-literal": 2,
       "heavy-weight": 1,
       "radius-literal": 4
     },
     "src-ui/src/views/IntegrationsView.css": {
-      "font-size-literal": 1,
       "shadow-literal": 1
     },
     "src-ui/src/views/KnowledgeConnectionView.css": {
@@ -432,35 +373,30 @@
     "src-ui/src/views/MonitoringWidgets.css": {
       "radius-literal": 26,
       "infinite-animation": 4,
-      "font-size-literal": 44,
       "shadow-literal": 6,
       "heavy-weight": 2,
-      "numeric-z-index": 1
+      "numeric-z-index": 1,
+      "font-size-relative": 2
     },
     "src-ui/src/views/PluginManagementView.css": {
-      "radius-literal": 20,
-      "font-size-literal": 39,
-      "shadow-literal": 2,
+      "radius-literal": 18,
       "infinite-animation": 1
     },
     "src-ui/src/views/ProjectPage.css": {
       "heavy-weight": 2,
       "radius-literal": 32,
       "shadow-literal": 1,
-      "font-size-literal": 4
+      "font-size-relative": 4
     },
     "src-ui/src/views/ProjectSettingsView.css": {
-      "radius-literal": 10,
-      "font-size-literal": 4,
+      "radius-literal": 9,
       "heavy-weight": 2
     },
     "src-ui/src/views/ScheduleView.css": {
-      "font-size-literal": 12,
-      "radius-literal": 6,
+      "radius-literal": 5,
       "shadow-literal": 2
     },
     "src-ui/src/views/SessionsView.css": {
-      "font-size-literal": 6,
       "radius-literal": 2,
       "numeric-z-index": 1
     },
@@ -470,22 +406,16 @@
       "shadow-literal": 4
     },
     "src-ui/src/views/SortableTable.css": {
-      "font-size-literal": 2,
       "radius-literal": 1
     },
     "src-ui/src/views/TaskWorkspaceView.css": {
       "radius-literal": 16,
-      "font-size-literal": 20,
       "heavy-weight": 4,
       "shadow-literal": 1,
       "infinite-animation": 1
     },
     "src-ui/src/views/account/account-entry.css": {
-      "radius-literal": 13,
-      "font-size-literal": 1
-    },
-    "src-ui/src/views/commands-view.css": {
-      "font-size-literal": 1
+      "radius-literal": 13
     },
     "src-ui/src/views/connections-hub/AddMachineModal.css": {
       "radius-literal": 1,
@@ -494,15 +424,10 @@
     "src-ui/src/views/connections-hub/SshComputerCreatorDialog.css": {
       "radius-literal": 2
     },
-    "src-ui/src/views/customize/customize.css": {
-      "font-size-literal": 1
-    },
     "src-ui/src/views/developer/SystemTab.css": {
-      "font-size-literal": 3,
       "radius-literal": 1
     },
     "src-ui/src/views/editor-layout.css": {
-      "font-size-literal": 12,
       "heavy-weight": 1,
       "radius-literal": 20,
       "shadow-literal": 5
@@ -511,15 +436,13 @@
       "radius-literal": 1
     },
     "src-ui/src/views/page-layout.css": {
-      "radius-literal": 12,
+      "radius-literal": 9,
       "heavy-weight": 2,
-      "font-size-literal": 11,
       "shadow-literal": 1,
       "numeric-z-index": 1
     },
     "src-ui/src/views/plugin-management/PluginPermissionsSection.css": {
-      "radius-literal": 3,
-      "font-size-literal": 3
+      "radius-literal": 3
     },
     "src-ui/src/views/project-page/PluginPublishDialog.css": {
       "radius-literal": 1
@@ -528,7 +451,6 @@
       "radius-literal": 1
     },
     "src-ui/src/views/project-page/ProjectRoom.css": {
-      "font-size-literal": 1,
       "heavy-weight": 1,
       "radius-literal": 1
     },
@@ -544,15 +466,11 @@
     "src-ui/src/views/settings/AccentColorPicker.css": {
       "radius-literal": 1
     },
-    "src-ui/src/views/settings/BrowserDevicesSection.css": {
-      "font-size-literal": 4
-    },
     "src-ui/src/views/settings/KeyboardShortcutsSection.css": {
       "radius-literal": 2,
       "shadow-literal": 1
     },
     "src-ui/src/views/settings/KnowledgeStoreSection.css": {
-      "font-size-literal": 1,
       "radius-literal": 1
     },
     "src-ui/src/views/settings/MemoryReview.css": {
@@ -561,31 +479,17 @@
     "src-ui/src/views/settings/SettingRowStatus.css": {
       "radius-literal": 1
     },
-    "src-ui/src/views/share/SharedAnswerView.css": {
-      "font-size-literal": 1
-    },
     "src-ui/src/views/skills-view.css": {
       "radius-literal": 3
     },
-    "src-ui/src/views/task-workspace/TaskCodeReviewPanel.css": {
-      "font-size-literal": 1
-    },
     "src-ui/src/views/task-workspace/review/TaskReviewLayout.css": {
-      "shadow-literal": 3,
-      "font-size-literal": 1
-    },
-    "src-ui/src/workspace-panes/DeviceWorkspacePane.css": {
-      "font-size-literal": 7
+      "shadow-literal": 3
     },
     "src-ui/src/workspace-panes/FilePreviewPane.css": {
       "radius-literal": 1
     },
-    "src-ui/src/workspace-panes/PaneOverflowMenu.css": {
-      "font-size-literal": 2
-    },
     "src-ui/src/workspace-panes/SessionInventory.css": {
       "heavy-weight": 8,
-      "font-size-literal": 8,
       "radius-literal": 10
     },
     "src-ui/src/workspace-panes/SpatialBoardWorkspacePane.css": {
@@ -593,14 +497,9 @@
       "heavy-weight": 1
     },
     "src-ui/src/workspace-panes/WorkspacePaneAvailabilityList.css": {
-      "radius-literal": 3,
-      "font-size-literal": 7
-    },
-    "src-ui/src/workspace-panes/WorkspacePaneFailure.css": {
-      "font-size-literal": 1
+      "radius-literal": 3
     },
     "src-ui/src/workspace-panes/WorkspacePaneHost.css": {
-      "font-size-literal": 3,
       "numeric-z-index": 1,
       "radius-literal": 1,
       "shadow-literal": 1
@@ -609,11 +508,9 @@
       "numeric-z-index": 1
     },
     "src-ui/src/workspace-panes/browser-pane/BrowserPageDialog.css": {
-      "font-size-literal": 4,
       "numeric-z-index": 1
     },
     "src-ui/src/workspace-panes/browser-pane/BrowserPane.css": {
-      "font-size-literal": 7,
       "radius-literal": 5,
       "infinite-animation": 1,
       "shadow-literal": 2,
@@ -622,14 +519,24 @@
       "numeric-z-index": 1
     },
     "src-ui/src/workspace-panes/device/DeviceFold.css": {
-      "gradient": 2,
-      "font-size-literal": 2
+      "gradient": 2
     },
     "src-ui/src/workspace-panes/device/DeviceToolsDrawer.css": {
       "numeric-z-index": 1,
       "radius-literal": 1,
-      "hex-color": 1,
-      "font-size-literal": 1
+      "hex-color": 1
+    },
+    "src-ui/src/components/chat/ChatEmptyState.tsx": {
+      "font-size-relative": 1
+    },
+    "src-ui/src/components/chat/FullAccessRefusalCard.tsx": {
+      "font-size-relative": 1
+    },
+    "src-ui/src/components/chat/SystemEventMessage.tsx": {
+      "font-size-relative": 1
+    },
+    "src-ui/src/components/conversation/ConversationBody.tsx": {
+      "font-size-relative": 2
     }
   }
 }

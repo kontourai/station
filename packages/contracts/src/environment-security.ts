@@ -26,6 +26,22 @@ export const PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH =
 export const PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH =
   '/.well-known/station/v1/pairing/exchange' as const;
 /**
+ * How long a pairing offer, and so the code shown with it, works. The Station
+ * enforces it and a device that asks a person to type the code says it, from
+ * this one value.
+ */
+export const DEVICE_PAIRING_OFFER_TTL_MS = 5 * 60_000;
+/**
+ * Whether this Station takes a pairing code from the page asking. A page on
+ * another address cannot read a refusal from the gates (a browser hides a
+ * cross-origin 403), so this is the one route that answers any origin: a bare
+ * `GET` with no credentials, readable cross-origin, saying only
+ * `{ accepts: boolean }`: no name, no list. It spends no code and starts
+ * nothing.
+ */
+export const PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH =
+  '/.well-known/station/v1/pairing/address-status' as const;
+/**
  * Same-user local self-authorization (archive#1715). Exchanges a per-boot,
  * owner-only-file grant secret (`<home>/runtime/local-grant.secret`, minted
  * fresh on every server boot) for a normal paired-device credential, by
@@ -132,10 +148,11 @@ export const PAIRING_SCOPE_ACCESS_DEVICES = 'access:devices' as const;
  * that scope authorizes starting arbitrary agent sessions and driving turns
  * here, and borrowing a GPU must not imply running agents.
  *
- * The scope buys exactly the `/api/inference/**` family and the
- * `GET /api/connections/model-inventory` leaf (§10 OQ-2) — completions only,
- * never `delegate_task`, no tools, no filesystem, no session creation
- * (§3.2). It is granted **only** through {@link PAIRING_SCOPE_PRESETS}'s
+ * This scope covers the `/api/inference/**` family, the
+ * `GET /api/connections/model-inventory` leaf (§10 OQ-2), and the three
+ * direct-loopback model gateway endpoints when their preview is enabled.
+ * It conveys model discovery and completion authority only. It is
+ * granted **only** through {@link PAIRING_SCOPE_PRESETS}'s
  * `inference` preset or an explicit scope string; it is NOT in
  * {@link DEFAULT_GRANT_PAIRING_SCOPE}, so no existing credential gains it by
  * upgrading this build.
@@ -889,7 +906,11 @@ export interface DevicePairingOffer {
   expiresAt: number;
 }
 
+export const MATCH_NUMBER_PATTERN = /^[0-9]{6}$/;
+
 interface DevicePairingRequestBase {
+  /** Where a viewer authorized to approve this request enters the number. */
+  numberEntry?: 'here' | 'passkey-page';
   /** Receiver-owned grant category, visible before approval. */
   kind?: PairedDeviceKind;
   requestId: string;
@@ -934,8 +955,16 @@ export type DevicePairingConfirmation = DevicePairingRequest & {
   readonly principalBinding?: DevicePrincipalBinding;
 };
 
+/** The receipt for a claim proved with an offer's pairing code or challenge. */
+export type DevicePairingCodeRequestResponse = DevicePairingRequest &
+  (
+    | { status: 'pending'; matchNumber: string }
+    | { status: 'confirmed'; matchNumber?: never }
+  );
+
 /** A public access request is pending until explicit authority confirms it. */
 export interface DevicePairingAccessRequestResponse {
+  matchNumber: string;
   kind?: PairedDeviceKind;
   environmentId: string;
   offerId: string;
@@ -1177,16 +1206,37 @@ export interface DevicePairingExchangeRequest {
   delivery?: typeof DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY;
 }
 
+/**
+ * What the Station resolved for the credential an exchange just issued, as the
+ * device's own receipt. `device.scope` is what was granted; this is what the
+ * device may use now (the grant capped by its person's Station group) and
+ * whether it holds owner-device standing on a personal Station. Absent from an
+ * older Station: a client reads that as unknown and claims nothing beyond the
+ * grant.
+ */
+export interface DevicePairingExchangeAccess {
+  effectiveScope: string;
+  ownerStanding: boolean;
+  /**
+   * The name this Station goes by (the one its operator saved, else its
+   * computer's name), so the device can say whose Station it joined without
+   * a second read.
+   */
+  stationName?: string;
+}
+
 export interface DevicePairingBearerExchangeResponse {
   environmentId: string;
   device: PairedDevice;
   credential: string;
+  access?: DevicePairingExchangeAccess;
 }
 
 export interface DevicePairingBrowserExchangeResponse {
   environmentId: string;
   device: PairedDevice;
   delivery: typeof DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY;
+  access?: DevicePairingExchangeAccess;
 }
 
 export type DevicePairingExchangeResponse =
@@ -1245,6 +1295,8 @@ export interface EnvironmentSecurityRecord {
  * or the service.
  */
 export interface StationCapabilityFlags {
+  /** Waiting public access requests require a six-digit matching number. */
+  accessRequestMatchNumberV1?: boolean;
   /**
    * #5067: the Project Library (`/api/projects/:slug/library…`): uploads and
    * kept Task outputs in one list. Absent on hosted deployments.
@@ -1255,6 +1307,38 @@ export interface StationCapabilityFlags {
    * for new chats (`AppConfig.newChatDefault`).
    */
   newChatDefault?: boolean;
+  /**
+   * #5995: `POST /api/plugins/install` accepts `agentEngines`, the engine
+   * each contributed Agent runs on, offered by the preview's `engine` field.
+   */
+  pluginAgentEngines?: boolean;
+  /**
+   * #6085: `POST /api/registry/plugins/install` accepts the same
+   * `agentEngines`, so a registry install (Apps › Discover) applies the pick.
+   */
+  pluginRegistryAgentEngines?: boolean;
+  /**
+   * #6000: `POST /api/me/layouts/from-plugin-pane` adds an installed
+   * plugin's pane that needs no project as the caller's own app.
+   */
+  pluginPaneApps?: boolean;
+  /**
+   * #6086: `GET /api/me/layouts/from-plugin-pane/boards` names the caller's
+   * apps made from a plugin's panes, and
+   * `POST /api/me/layouts/from-plugin-pane/remove` removes the unchanged ones
+   * once the plugin is removed.
+   */
+  pluginPaneAppRemoval?: boolean;
+  /**
+   * #5462: `POST /api/me/layouts/from-plugin-layout` adds an installed
+   * plugin's layout that needs no project as the caller's own app.
+   */
+  pluginLayoutApps?: boolean;
+  /**
+   * #5463: `POST /api/me/layouts/reorder` stores the order of the caller's
+   * apps, which `GET /api/me/layouts` then lists in.
+   */
+  personalAppOrder?: boolean;
   peerChatTunnelV1?: boolean;
   delegationLocalConversationV1?: boolean;
   /**
@@ -1809,16 +1893,18 @@ export interface FullAccessRevocationReport {
   };
 }
 
-/** Secret-free server-owned enrollment observation. Project execution consent is separate. */
+/** Operator-only enrollment status. Exchange proofs and credentials stay on the server. */
 export interface PeerEnrollment {
   id: string;
   apiBase: string;
   environmentId: string;
   label: string | null;
+  matchNumber?: string;
   status:
     | 'pending'
     | 'connected'
     | 'denied'
+    | 'mismatch'
     | 'expired'
     | 'unavailable'
     | 'identity-changed'

@@ -24,7 +24,7 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto !important;
-  font-size: var(--text-xl);
+  font-size: var(--st-heading);
   user-select: none;
   background: var(--vo-idle-bg);
   color: var(--text-muted);

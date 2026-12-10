@@ -321,6 +321,61 @@ describe('Agent Tool Routes', () => {
     expect(ctx.configLoader.updateAgent).not.toHaveBeenCalled();
   });
 
+  test('POST /:slug/tools sets an on-demand loading preference only where none was chosen', async () => {
+    const ctx = createMockRuntimeContext();
+    const app = createAgentToolRoutes(ctx as any);
+    const attach = () =>
+      app.request('/claude/tools', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          toolId: 'station-control',
+          mcpLoading: 'on-demand',
+        }),
+      });
+
+    expect((await attach()).status).toBe(200);
+    expect(ctx.configLoader.updateAgent).toHaveBeenLastCalledWith('claude', {
+      tools: {
+        mcpServers: ['myServer', 'station-control'],
+        available: ['*'],
+        mcpLoading: 'on-demand',
+      },
+    });
+
+    // An Agent that already chose how its tools load keeps that choice.
+    ctx.configLoader.loadAgent.mockResolvedValue({
+      tools: { mcpServers: ['myServer'], mcpLoading: 'always' },
+    });
+    expect((await attach()).status).toBe(200);
+    expect(ctx.configLoader.updateAgent).toHaveBeenLastCalledWith('claude', {
+      tools: {
+        mcpServers: ['myServer', 'station-control'],
+        mcpLoading: 'always',
+      },
+    });
+
+    // Already attached with a preference: nothing to write.
+    ctx.configLoader.updateAgent.mockClear();
+    ctx.configLoader.loadAgent.mockResolvedValue({
+      tools: { mcpServers: ['station-control'], mcpLoading: 'always' },
+    });
+    expect((await attach()).status).toBe(200);
+    expect(ctx.configLoader.updateAgent).not.toHaveBeenCalled();
+  });
+
+  test('POST /:slug/tools refuses an unknown loading preference', async () => {
+    const ctx = createMockRuntimeContext();
+    const app = createAgentToolRoutes(ctx as any);
+    const response = await app.request('/claude/tools', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ toolId: 'station-control', mcpLoading: 'eager' }),
+    });
+    expect(response.status).toBe(400);
+    expect(ctx.configLoader.updateAgent).not.toHaveBeenCalled();
+  });
+
   test('DELETE /:slug/tools/:toolId removes tool', async () => {
     const ctx = createMockRuntimeContext();
     const app = createAgentToolRoutes(ctx as any);
@@ -350,6 +405,30 @@ describe('Agent Tool Routes', () => {
     expect(body.healthy).toBe(true);
     expect(body.checks.loaded).toBe(true);
     expect(body.integrations).toHaveLength(1);
+  });
+
+  test('GET /:slug/health does not count a listed built-in station-browser as disconnected (#5997)', async () => {
+    const ctx = createMockRuntimeContext() as any;
+    ctx.agentSpecs.set('default', {
+      tools: { mcpServers: ['myServer', 'station-browser'] },
+    });
+    const app = createAgentToolRoutes(ctx);
+    const body = await json(await app.request('/station/health'));
+    expect(body.healthy).toBe(true);
+    expect(body.integrations.map((entry: { id: string }) => entry.id)).toEqual([
+      'myServer',
+    ]);
+
+    // A catalog integration reusing the id has a status, and is reported.
+    ctx.mcpConnectionStatus.set('station-browser', {
+      connected: false,
+      error: 'unreachable',
+    });
+    const squatted = await json(await app.request('/station/health'));
+    expect(squatted.healthy).toBe(false);
+    expect(squatted.integrations).toContainEqual(
+      expect.objectContaining({ id: 'station-browser', connected: false }),
+    );
   });
 
   test('GET /:slug/health returns 404 for unknown agent', async () => {

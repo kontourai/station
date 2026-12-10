@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Reviewed the package.json scripts pointer: the change adds one check-only docs script and touches no dependency, lifecycle or install script.","inputs":["docs/design/pnpm-workspace-installation.md","package.json#/scripts"]}
+  ]
+}

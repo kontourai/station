@@ -56,6 +56,7 @@ import {
   isSameLayoutOwner,
   layoutOwnerDirectory,
   normalizeProjectLayoutRecord,
+  principalLayoutStorageKey,
 } from './layout-owner-storage.js';
 import { withoutLockedProjectOverrides } from './managed-settings.js';
 import {
@@ -104,6 +105,8 @@ const MISSING_LAYOUT: unique symbol = Symbol('missing layout record');
 
 /** The read bound `getOwnedLayout` already applies, shared with the updater. */
 const OWNED_LAYOUT_MAX_BYTES = 2 * 1024 * 1024;
+/** A person's app order holds at most a few hundred slugs. */
+const OWNED_LAYOUT_ORDER_MAX_BYTES = 64 * 1024;
 
 /**
  * What an update may not change on an existing owned Layout. `slug` and
@@ -587,6 +590,49 @@ export class FileStorageAdapter implements IStorageAdapter {
     return config;
   }
 
+  /**
+   * The order a person put their apps in (#5463): Board slugs, first first.
+   * Kept beside, not inside, the person's layout directory, whose every
+   * `.json` file is read as a layout record. A slug no longer held is ignored
+   * by the reader; an unreadable file reads as no order.
+   */
+  readOwnedLayoutOrder(owner: LayoutOwner): string[] {
+    const path = this.#ownedLayoutOrderPath(owner);
+    if (!path) return [];
+    let raw: unknown;
+    try {
+      raw = readJsonFile<unknown>(path, [], {
+        maxBytes: OWNED_LAYOUT_ORDER_MAX_BYTES,
+        label: 'app order',
+      });
+    } catch {
+      return [];
+    }
+    return Array.isArray(raw)
+      ? raw.filter((slug): slug is string => typeof slug === 'string')
+      : [];
+  }
+
+  async writeOwnedLayoutOrder(
+    owner: LayoutOwner,
+    slugs: readonly string[],
+  ): Promise<void> {
+    const path = this.#ownedLayoutOrderPath(owner);
+    if (!path) throw new Error('Only a person orders their own apps');
+    for (const slug of slugs) assertSafeLayoutPathSegment('layout slug', slug);
+    await writeJsonFile(path, [...slugs]);
+  }
+
+  #ownedLayoutOrderPath(owner: LayoutOwner): string | undefined {
+    if (owner.kind !== 'principal') return undefined;
+    return join(
+      this.projectHomeDir,
+      'layouts',
+      'personal-order',
+      `${principalLayoutStorageKey(owner.principal)}.json`,
+    );
+  }
+
   #ownedLayoutPath(owner: LayoutOwner, layoutSlug: string): string {
     return join(
       layoutOwnerDirectory(this.projectHomeDir, owner),
@@ -722,6 +768,32 @@ export class FileStorageAdapter implements IStorageAdapter {
       },
       { maxBytes: 2 * 1024 * 1024, label: 'provider config' },
     );
+  }
+
+  async updateProviderConnection(
+    id: string,
+    update: (
+      current: ProviderConnectionConfig | undefined,
+    ) => ProviderConnectionConfig | undefined,
+  ): Promise<boolean> {
+    let written = false;
+    await mutateJsonFile<unknown>(
+      this.providersPath,
+      [],
+      (value) => {
+        const providers = this.validateProviders(value);
+        const index = providers.findIndex((provider) => provider.id === id);
+        const next = update(index >= 0 ? providers[index] : undefined);
+        // Nothing to store: the same list is published, byte for byte.
+        if (!next) return providers;
+        if (index >= 0) providers[index] = next;
+        else providers.push(next);
+        written = true;
+        return this.validateProviders(providers);
+      },
+      { maxBytes: 2 * 1024 * 1024, label: 'provider config' },
+    );
+    return written;
   }
 
   async deleteProviderConnection(id: string): Promise<void> {

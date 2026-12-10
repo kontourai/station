@@ -36,6 +36,12 @@ import {
 import { deploymentAccountPrincipal } from '../../services/identity/deployment-authentication-service.js';
 import { PrincipalUnresolvedError } from '../../services/identity/principal-resolver.js';
 
+const admittedAccountBoundRequests = new WeakSet<Request>();
+
+export function isAdmittedAccountBoundRequest(request: Request): boolean {
+  return admittedAccountBoundRequests.has(request);
+}
+
 export function accountBoundProjectRouteMayPass(
   method: string,
   path: string,
@@ -570,6 +576,7 @@ export function installAccountBoundDeviceGate(
           403,
         );
       }
+      admittedAccountBoundRequests.add(c.req.raw);
     }
     await next();
   });

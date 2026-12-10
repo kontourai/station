@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/reference/verification-receipts.md","note":"Reviewed the package.json scripts pointer against the receipts contract: a check-only docs script adds no receipt schema, runner or policy input.","inputs":["docs/reference/verification-receipts.md","package.json#/scripts"]}
+  ]
+}

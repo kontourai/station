@@ -1,5 +1,6 @@
 import assert from 'node:assert';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { Agent } from '@voltagent/core';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -8,10 +9,27 @@ import { CHAT_INPUT_MAX_CHARS } from '../../../../src-shared/chat-input-limits.j
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
+import {
+  createAuthorizedTurnCorrelation,
+  INTERNAL_TURN_CORRELATION_HEADER,
+  issueAuthorizedTurnCorrelationHandoff,
+} from '../../../runtime/conversation/authorized-turn-correlation.js';
+import { INTERNAL_NATIVE_WORKSPACE_HEADER } from '../../../runtime/conversation/native-execution-workspace.js';
 import { VoltAgentFramework } from '../../../runtime/frameworks/voltagent-adapter.js';
+import {
+  createNativeOutputGrantAuthority,
+  createNativeOutputRelayCompanion,
+} from '../../../runtime/native-output-turn-grant.js';
+import { loadLspTools } from '../../../runtime/tools/lsp-tools.js';
 import type { ITool, RuntimeContext } from '../../../runtime/types.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { LspPoolService } from '../../../services/lsp/lsp-pool-service.js';
 import { createProjectNativeToolLoader } from '../../../services/projects/project-native-tools.js';
-import { getInternalApiToken } from '../../../utils/internal-api-token.js';
+import {
+  getInternalApiToken,
+  INTERNAL_API_TOKEN_HEADER,
+} from '../../../utils/internal-api-token.js';
+import { createLogger } from '../../../utils/logger.js';
 
 vi.mock('../chat-request-preparation.js', async (importActual) => ({
   ...(await importActual<typeof import('../chat-request-preparation.js')>()),
@@ -52,6 +70,10 @@ const { parseManagedPolicyDocument, summarizeManagedPolicy } = await import(
   '@kontourai/station-contracts/managed-policy'
 );
 const makeTempDir = trackTempDirs();
+
+afterEach(() => {
+  vi.mocked(prepareChatRequest).mockReset();
+});
 
 type ProjectChatFixture = Pick<
   RuntimeContext,
@@ -438,6 +460,126 @@ describe('Chat Routes', () => {
       ]);
     },
   );
+
+  test('a native Project chat loads LSP tools only while the preview is enabled', async () => {
+    const home = makeTempDir('station-lsp-chat-');
+    const logger = createLogger({ name: 'lsp-chat-test' });
+    const registry = new FeaturePreviewRegistry(home, logger);
+    const preview = registry.bind({
+      id: 'lsp-code-intelligence',
+      label: 'LSP code intelligence',
+      description: 'Fixture',
+    });
+    const pool = new LspPoolService(undefined);
+    const authority = createNativeOutputGrantAuthority();
+    const wrapper = await new VoltAgentFramework().createTempAgent({
+      purpose: 'agent-run',
+      agentId: 'station',
+      name: 'default',
+      instructions: '',
+      model: {},
+      hooks: { beforeToolCall: async () => false },
+    });
+    assert('raw' in wrapper && wrapper.raw instanceof Agent);
+    const ctx: ProjectChatFixture = {
+      appConfig: { defaultModel: '', invokeModel: '', structureModel: '' },
+      activeAgents: new Map([['default', wrapper.raw]]),
+      agentSpecs: new Map(),
+      memoryAdapters: new Map(),
+      loadProjectTools: async () => loadLspTools(preview, pool),
+      storageAdapter: {
+        getProject: (id: string) => ({
+          id,
+          slug: id,
+          name: 'Example',
+          createdAt: '2026-10-03T00:00:00Z',
+          updatedAt: '2026-10-03T00:00:00Z',
+        }),
+      },
+      providerService: {
+        getLaunchabilityRevision: () => 0,
+        listProviderConnections: () => [],
+      },
+      configLoader: {
+        getLaunchabilityRevision: () => 0,
+        getProjectHomeDir: () => home,
+      },
+      getAgentConfigurationRevision: () => 0,
+      commitAgentConfigurationRead: async (_revision, read) => read(),
+      logger,
+    };
+    const app = createChatRoutes(
+      // @ts-expect-error The streaming boundary is stubbed after the route selects the real Agent view.
+      ctx,
+    );
+    try {
+      for (const enabled of [false, true]) {
+        await registry.setEnabled('lsp-code-intelligence', enabled);
+        const correlation = createAuthorizedTurnCorrelation({
+          accountId: 'owner',
+          sessionId: 'project-chat-session',
+        });
+        const companion = createNativeOutputRelayCompanion({
+          authority,
+          workspaceRequired: true,
+          sourceLease: { isCurrent: () => true },
+          facts: {
+            threadId: correlation.sessionId,
+            turnId: correlation.turnId,
+            adapterId: 'station',
+            principal: humanPrincipal('test', 'owner', 'Owner'),
+            workspaceRoot: home,
+          },
+        });
+        assert(companion);
+        const handoff = issueAuthorizedTurnCorrelationHandoff(
+          correlation,
+          companion,
+        );
+        vi.mocked(prepareChatRequest).mockResolvedValueOnce({
+          options: { conversationId: correlation.sessionId },
+          resolvedProviderConn: null,
+          injectContext: null,
+          ragContext: null,
+          contextInjection: {},
+        });
+        streamPrimaryAgentChat.mockClear();
+        streamPrimaryAgentChat.mockReturnValue(new Response('stream'));
+        const response = await app.request('/station/chat', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+            [INTERNAL_TURN_CORRELATION_HEADER]: handoff,
+            [INTERNAL_NATIVE_WORKSPACE_HEADER]: handoff,
+          },
+          body: JSON.stringify({
+            input: 'Inspect this project',
+            projectSlug: 'example',
+            options: { conversationId: correlation.sessionId },
+          }),
+        });
+        expect(response.status).toBe(200);
+        const invocation = streamPrimaryAgentChat.mock.calls[0]?.[0];
+        assert(invocation);
+        const { agent: selected, nativeWorkspace } = invocation;
+        nativeWorkspace.close();
+        expect(selected.getTools().map((tool: ITool) => tool.name)).toEqual(
+          enabled
+            ? [
+                'lsp_definition',
+                'lsp_references',
+                'lsp_hover',
+                'lsp_diagnostics',
+              ]
+            : [],
+        );
+      }
+    } finally {
+      authority.dispose();
+      await pool.close();
+    }
+  });
 
   // archive#1426 fix round 3 (M-1): launchPersistedAgentWithOverride is the
   // rescue path for a persisted agent that failed to register at boot (its
@@ -920,7 +1062,7 @@ describe('Chat Routes', () => {
       logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
     } as any);
 
-    const response = await app.request('/default/chat', {
+    const response = await app.request('/station/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ input: 'ping', options: { model: 'model-a' } }),
@@ -1100,7 +1242,7 @@ describe('Chat Routes', () => {
         loadAgent: vi.fn(async () => ({
           name: 'assistant',
           prompt: 'You are a helpful assistant.',
-          execution: { agentConnectionId: 'ollama-local' },
+          execution: { modelConnectionId: 'ollama-local' },
         })),
       },
       appConfig: { defaultMaxTurns: 9 },

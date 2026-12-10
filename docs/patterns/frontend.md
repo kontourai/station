@@ -181,8 +181,10 @@ with its feature. A new rule should have real consumers and one style owner.
   Avoid browser-default heading margins and nested cards inside a settings card.
 - `StatusSummary` (`src-ui/src/components/StatusSummary.tsx`) groups a resource
   name, version, status badge, and subdued check time. Desktop and server
-  updates use it in both Updates and System settings. Pass the badge from
-  typed state; a different app/server version alone is not an available update.
+  updates use it in both Updates and System settings; `compact` makes it one
+  row (prose version, relative check time, one `action`) for Updates. Pass the
+  badge from typed state; a different app/server version alone is not an
+  available update.
 - `content-stack` (`src-ui/src/styles/layout-recipes.css`) gives ordinary
   semantic children one token-based rhythm and resets their direct margins.
   Add `content-stack--sections` for divided sibling `section` elements. Keep

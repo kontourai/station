@@ -3,12 +3,15 @@ import type {
   ComposerAttachmentStageSnapshot,
   FileAttachment,
 } from '../../types';
+import type { RefusedAttachment } from '../../utils/chatAttachments';
 import { formatBytes } from '../../utils/formatBytes';
 import { DocumentGlyph } from '../icons/Glyph';
 
 interface ComposerAttachmentStripProps {
   attachments: FileAttachment[];
   stages?: ComposerAttachmentStageSnapshot[];
+  refusals?: RefusedAttachment[];
+  onDismissRefusal?: (id: string) => void;
   onRemove: (id: string) => void;
   onRetry?: (id: string) => void | Promise<void>;
   onCancel?: (id: string) => void | Promise<void>;
@@ -96,6 +99,8 @@ function resizedLabel(
 export function ComposerAttachmentStrip({
   attachments,
   stages = [],
+  refusals = [],
+  onDismissRefusal,
   onRemove,
   onRetry,
   onCancel,
@@ -129,7 +134,7 @@ export function ComposerAttachmentStrip({
         }),
       ),
   ];
-  if (visibleAttachments.length === 0) return null;
+  if (visibleAttachments.length === 0 && refusals.length === 0) return null;
   const openImage = (attachment: FileAttachment) => {
     if (!preview || !attachment.preview) return;
     // Prev/next walks this draft's images, as it walks a message's.
@@ -152,13 +157,21 @@ export function ComposerAttachmentStrip({
     );
   };
   return (
-    <ul className="composer-attachments" aria-label="Attached files">
-      {visibleAttachments.map((attachment) => {
+    <ul
+      className="composer-attachments"
+      aria-label={
+        refusals.length > 0 ? 'Attachment selections' : 'Attached files'
+      }
+    >
+      {[...visibleAttachments, ...refusals].map((attachment) => {
+        const file = 'reason' in attachment ? undefined : attachment;
         const stage = stages.find(
           (entry) => entry.clientAttachmentId === attachment.id,
         );
-        const refused = imagesRefused && isImage(attachment, stage);
-        const status = chipStatus(stage, refused);
+        const refused = !file || (imagesRefused && isImage(file, stage));
+        const status = file
+          ? chipStatus(stage, refused)
+          : { label: 'Not attached', tone: 'blocked' };
         return (
           <li
             key={attachment.id}
@@ -168,23 +181,23 @@ export function ComposerAttachmentStrip({
                 : ''
             }`}
           >
-            {attachment.preview && preview ? (
+            {file?.preview && preview ? (
               <button
                 type="button"
                 className="composer-attachments__thumb-button"
-                onClick={() => openImage(attachment)}
+                onClick={() => openImage(file)}
                 aria-label={`Preview ${attachment.name}`}
                 title={`Preview ${attachment.name}`}
               >
                 <img
-                  src={attachment.preview}
+                  src={file.preview}
                   alt=""
                   className="composer-attachments__thumb"
                 />
               </button>
-            ) : attachment.preview ? (
+            ) : file?.preview ? (
               <img
-                src={attachment.preview}
+                src={file.preview}
                 alt={attachment.name}
                 className="composer-attachments__thumb"
               />
@@ -216,15 +229,15 @@ export function ComposerAttachmentStrip({
                   )}
                 </span>
               ) : null}
-              {attachment.resized ? (
+              {file?.resized ? (
                 <span
                   className="composer-attachments__resized"
-                  title={`Resized to fit the 5 MB attachment limit — sent at ${attachment.resized.width}×${attachment.resized.height}`}
+                  title={`Resized to fit the 5 MB attachment limit — sent at ${file.resized.width}×${file.resized.height}`}
                 >
-                  {resizedLabel(attachment.resized, attachment.size)}
+                  {resizedLabel(file.resized, file.size)}
                 </span>
               ) : null}
-              {attachment.transformation ? (
+              {file?.transformation ? (
                 <span className="composer-attachments__resized">
                   Converted HEIF to JPEG locally
                 </span>
@@ -267,7 +280,9 @@ export function ComposerAttachmentStrip({
             <button
               type="button"
               className="composer-attachments__remove"
-              onClick={() => onRemove(attachment.id)}
+              onClick={() =>
+                file ? onRemove(file.id) : onDismissRefusal?.(attachment.id)
+              }
               aria-label={`Remove ${attachment.name}`}
               title={`Remove ${attachment.name}`}
             >

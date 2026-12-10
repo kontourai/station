@@ -547,6 +547,18 @@ const request = async (
  */
 const ELSEWHERE = new Map<string, string>([
   [
+    // Real handler over a real DistributionProfileService; asserts a hidden
+    // plugin's 404 body equals a never-installed one's (#6000).
+    'POST /api/me/layouts/from-plugin-pane',
+    'src-server/routes/me/__tests__/personal-layouts-pane-apps.test.ts',
+  ],
+  [
+    // Same shape for a plugin layout (#5462): a hidden plugin's 404 body
+    // equals a never-installed one's.
+    'POST /api/me/layouts/from-plugin-layout',
+    'src-server/routes/me/__tests__/personal-layouts-layout-apps.test.ts',
+  ],
+  [
     'GET /api/registry/skills',
     'src-server/routes/plugins/__tests__/registry-marketplaces.routes.test.ts',
   ],

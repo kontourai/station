@@ -214,18 +214,24 @@ arrow keys move one level for keyboards and assistive technology.
 **Full screen chat** and **Restore chat size** in the bar, the region bar's
 maximize control and the `dock.maximize` chord share one toggle
 ([`useDockShellChrome.ts`](../../src-ui/src/hooks/useDockShellChrome.ts)).
-Restore returns the dock to where it last rested before it was maximized,
-however it was maximized: its bar, the level it rested on, or on a computer the
-exact height it was dragged to. A dock maximized from its bar goes back to the
-bar. A navigation restore is separate: it returns a maximized dock to its
+Restore returns the dock to the open level it last rested on before it was
+maximized, however it was maximized: the level, or on a computer the exact
+height it was dragged to. Restore never closes the dock; hiding it is the
+chevron's job, so a dock maximized from its bar restores open. The chevron
+points the way the dock will move: toward its edge while open, back out while
+collapsed. A navigation restore is separate: it returns a maximized dock to its
 docked size and leaves it open.
 
 Every `ResponsiveDialogSurface` declares `layer="dialog"`, `"popover"` or
 `"system"`. [The token scale](../../src-ui/src/tokens.css) includes dock,
 anchored surface-popover, navigation, notification, toolbar-menu and palette
 tiers as well as sticky/dialog/system. A desktop surface popover stays above
-the dock and below navigation and notification chrome. An anchored popover
-takes the dialog layer when it presents as a phone sheet. The dock's command
+the dock and below navigation and notification chrome. A popover opened from a
+higher-layer host, such as a picker inside a dialog, takes the layer just above
+that host; the surface reads it from computed style, so callers do not choose
+it. An anchored popover takes the dialog layer when it presents as a phone
+sheet. An anchored composer popover aligns to its trigger's start edge unless
+it opts into `composer-popover-overlay--end`. The dock's command
 launcher and mobile task context also portal to the dialog layer. A menu opened from the toolbar
 (or the sidebar's account control) sits just above notifications, because the
 toolbar's right end opens into their column; its dismiss backdrop stays below
@@ -318,8 +324,10 @@ The chat header's **⋯** menu holds **Chat inventory** (the full reader) and
 **Browse turns** on desktop and phones; the **This chat** card's footer link
 opens the compact inventory beside the transcript. Keeping secondary actions there avoids wrapping the
 phone header onto a second line (#4192). This is separate from the compact Basis/answer inspection described
-above. Selecting a row reveals detail inline, within the existing scrollable
-reader; it does not add another modal. Closing returns focus to the opener.
+above. Selecting a row reveals detail inline within the existing scrollable
+reader. Closing the full reader returns focus to the menu button. Closing the
+compact inventory restores focus to the **This chat** chip, then to the card's
+**Chat inventory** button when the card has room again.
 
 ### Coding tools on phones
 
@@ -363,14 +371,25 @@ not a universal accessibility, keyboard or device certificate.
 
 ### Mobile sheet typography
 
-At the shared mobile breakpoint, `responsive-surface-panel` raises the compact
-Station text aliases to the published Kontour UI tokens: supporting text uses
-`--k-text-md` (14px), and shared sheet headings and action-menu labels use
-`--k-text-lg` (18px). Desktop density remains owned by each surface; the
+At the shared mobile breakpoint, `responsive-surface-panel` raises the small
+Station type roles to the published Kontour UI tokens: inside the sheet
+`--st-label` reads `--k-text-sm`, `--st-meta` and `--st-body` read `--k-text-md`
+(14px), and shared sheet headings and action-menu labels use `--k-text-lg`
+(18px). Those kit tokens follow the person's Text size like the roles do. Desktop density remains owned by each surface; the
 person's Comfortable or Compact choice sets only the base text tokens and
 never shrinks a touch target ([density and motion](theming.md#density-and-motion)).
-Desktop and mobile Chats list cards allow two lines for the title. The metadata reads project first, then agent, as it does on Home. The status column shows one elapsed, scheduled or recency time. A task opens
-from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
+Desktop and mobile Chats list cards allow two lines for the title. The
+metadata reads project first, then agent, as it does on Home. The status
+column shows elapsed time, a scheduled time, or recency. On Chats, Inbox and
+Home rows, an active turn uses compact elapsed time such as `1m` or `1h 34m`.
+A running row with no recorded start leaves the time slot blank. On phones,
+this also applies to sub-agent work without an open turn. When the watchdog
+detects silence, the status reads **No progress** and the time slot shows
+elapsed and quiet time, as in `34m · quiet 5m`. If only the start of silence
+is known, the slot shows `quiet 5m`. The hover card shows the same durations
+as the row. Screen readers get the durations in words.
+
+A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
 appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list. This list replaces the title-triggered Chats and tasks sheet
 and shares the desktop Chats list's scope and history preferences. It stays mounted
 behind a conversation, retaining its search and list position. While reading a
@@ -419,11 +438,10 @@ rechecks on foreground or network return. A refused credential waits for explici
 pairing; Request access opens the selected Station directly. Pairing inputs keep
 a 16px floor on phones to avoid Safari zoom, and the dialog includes its padding
 inside the available width. A disconnected
-phone starts with pairing and a computer-setup handoff. **Enter a pairing code**
-and **Enter Station address** sit under the QR action; nearby discovery and saved
-Stations are under **More ways to connect**. Native capability and coarse-pointer
-presentation determine that screen; narrow desktop browsers retain access to
-their current Station.
+device sees one **Connect to your Station** screen in a single column on every
+width: the steps and the code form inline, with a sticky 48px Connect on a phone,
+then quieter rows to ask for access or to get Station. Nearby discovery and saved
+Stations are on the Stations page, not this screen.
 
 The collapsed mobile chat-list bar’s **New chat** uses an icon-only chat-bubble-plus control in
 the same toolbar button family as its neighbours, retaining its accessible

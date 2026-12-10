@@ -1,0 +1,7 @@
+{
+  "revision": "4999fec02977541c21739aa6614044bf6d35610c",
+
+  "notes": [
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"pairingDeepLink.ts review fix: readPairingCode keeps a browser link's offer endpoint off its own page and gates ok on the decoder. The ADR's pairing claims (URL-keyed endpoints, schemes as app identities, clientChannel as the build channel) are unaffected. No prose change.","inputs":["docs/adr/0020-distribution-two-trains-channels-as-pointers.md","packages/connect/src/core/pairingDeepLink.ts"]}
+  ]
+}

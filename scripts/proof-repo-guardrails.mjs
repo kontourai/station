@@ -1486,13 +1486,22 @@ for (const requiredHook of [
   'useAgentConnectionQuery',
   'useDeleteAgentConnectionMutation',
   'useSaveAgentConnectionMutation',
-  'useTestAgentConnectionMutation',
 ]) {
   if (!agentConnectionView.includes(requiredHook)) {
     errors.push(
       `AgentConnectionView must use shared SDK hook ${requiredHook}.`,
     );
   }
+}
+
+const engineModels = readRequiredSource(
+  '../src-ui/src/views/engines/EngineModels.tsx',
+);
+if (
+  hasRawFetchCall(engineModels) ||
+  !engineModels.includes('useTestAgentConnectionMutation')
+) {
+  errors.push('EngineModels must refresh models through the shared SDK hook.');
 }
 
 const enginesPage = readRequiredSource(
@@ -1522,7 +1531,7 @@ if (!providerSettingsView.includes('useModelConnectionsQuery')) {
 const knowledgeConnectionView = readRequiredSource(
   '../src-ui/src/views/KnowledgeConnectionView.tsx',
 );
-if (knowledgeConnectionView.includes('fetch(')) {
+if (hasRawFetchCall(knowledgeConnectionView)) {
   errors.push('KnowledgeConnectionView must not issue raw fetch() calls.');
 }
 if (!knowledgeConnectionView.includes('useGlobalKnowledgeStatusQuery')) {

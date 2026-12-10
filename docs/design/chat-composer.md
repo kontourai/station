@@ -22,6 +22,11 @@ Start on the right. If Start wraps, it stays at the trailing edge of the
 toolbar. The reply's next-turn destination notice and conversation status/resync
 action stay above the box when present.
 
+When a reply composer refuses a file type, the chip shows the filename and
+**Not attached**, and the composer notice explains the refusal. The file stays
+out of the draft's uploads and outgoing message. Remove the chip to dismiss its
+reason.
+
 Agent & model is a quiet ghost pill with overlapping Agent and engine marks, a
 secondary-weight model label, and the shared caret. The Agent mark names the
 Agent, so the label spends its text on the model; without an Agent mark it reads
@@ -39,6 +44,11 @@ description names the session engine and Agent default. On phones, More draft op
 and Clear message to preserve the toolbar targets. The full summary remains in the accessible name
 and hover title, and the touch target stays at least 44px. The existing setup
 owner opens above the toolbar on desktop and as a bottom sheet on phones.
+
+With **Chat workspace** on, the model has its own chip. At composer widths of
+420px or less, Run setup folds to its marks and caret. A dot signals that the
+Agent default differs, and the accessible description and open panel still
+name the session engine and Agent default.
 
 ## Interaction stability and conversation continuity
 
@@ -92,9 +102,9 @@ composer could send, and otherwise says why in a toast
 
 Message action rows reserve their layout space. Hover and keyboard focus may
 reveal controls, but must not change bubble size or the position of later messages.
-The desktop chat header's **Inventory** button opens the full Chat inventory
-directly; on a phone it is the **Chat inventory** row of the header's **⋯**
-sheet, because a third trailing control wrapped the one-row header (#4192).
+Choose **Chat inventory** from the chat header's **⋯** menu on desktop and
+phone. On desktop, the **This chat** card's footer opens the compact inventory
+beside the transcript. On phones, the menu keeps the header on one row (#4192).
 Select **View details** on an item to read its authored
 message, attachment metadata or safe tool result; the cue then reads **Hide
 details** and a second press closes it. Recorded decisions and other
@@ -198,7 +208,19 @@ source and workspace controls, with specialist management still in Settings.
 Home and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
 control beside Start inside the message box, and a Station/location line below
-it. First-run Home uses **Start your first conversation**. Station's one-sentence
+it. The **Start on several models** preview adds **Add model** so one request
+can start up to four chats in order. The offer uses this Station's worktree
+status. It is available when the branch has a commit or Git could not be
+checked. Each accepted start must return a worktree receipt before Station
+sends the next. Station
+waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
+the chat pane ends the sequence. Collapsing the dock keeps the sequence running.
+Station links to a chat when its request has no confirmed result. The notice
+reports a late receipt if it arrives before the request settles. The linked chat
+shows later delivery updates. A definite refusal after the first worktree leaves its draft open
+and lets the remaining starts continue. Added models must support any explicit
+permissions pick. First-run Home uses
+**Start your first conversation**. Station's one-sentence
 note on what it found on this computer sits under that heading, and the Project
 picker is in the message box's own bar, beside the Agent & model control and
 Start (stacked, each 44 px high, at phone width). The location line is left out
@@ -281,6 +303,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   navigation set it. Back uses a history entry held only while the draft is on
   screen; collapsing releases it in place (not by travelling back, which could
   cancel a concurrent navigation, #2414), which can cost one extra Back press.
+  A change to only the address fragment (a chat message link, a prompt link, a
+  same-page link) is not leaving the draft: it stays on screen with its text.
 - **Persistence.** Collapsing the dock keeps the draft mounted but hidden, so
   text, files, chips and setup return survive and it never restarts itself.
   A plain New chat while a draft is open focuses it; a request carrying a
@@ -392,7 +416,13 @@ connection. Returning to an earlier Session of the selected Agent can resume
 its engine context when Station verifies the original binding and engine
 support.
 
-New chat, the active composer and the handoff dialog use the shared model picker.
+With the Chat workspace preview enabled, the reply composer's model chip opens a
+searchable picker anchored to the chip on desktop and in a sheet on phones. It
+uses the current engine's catalog for changes within this chat and shows
+thinking effort on the selected model. The other engines appear under one
+**New chat** action. A compatible Agent uses the existing handoff flow.
+
+New chat, the default reply composer and the handoff dialog use the shared model picker.
 Their catalogs prefer the executing engine's models; another engine's profile
 aliases are not offered. Handoff runtime settings are retained with the exact
 request when a lost response requires a safe retry.
@@ -612,8 +642,12 @@ draft. Clearing or editing a manually enlarged compact field resumes content
 sizing; the full-size editor keeps its manual size.
 
 The header loads its [Help controller](../../src-ui/src/components/header/HelpMenuController.tsx)
-when Help first opens, then retains its launcher while a prompt is sending,
-even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
+during idle time or when Help first opens. On Home, the idle warm-up waits
+until Start work has painted. If the idle load fails while Help is closed,
+opening Help retries once and shows the loading skeleton. If that retry fails,
+reopening Help shows the error and Retry, even if Help was closed when the
+request failed. Selecting Retry starts the next load. The header retains its
+launcher while a prompt is sending, even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
 keeps both prompts and chunk-load errors outside the clipped mobile toolbar,
 with focus entry and click-away dismissal. A chunk-load error leaves the
 workspace visible and offers an in-place Retry or a full-page Reload.
@@ -728,8 +762,11 @@ finishing in the background updates its conversation without selecting it again.
 Switching conversations and coming back in the same tab keeps the message the
 reader was on at the same point in the viewport when it is still available.
 That position belongs to the verified Station, account and Project scope. A
-message link takes precedence without adding a Back step to the mobile reader.
-Leaving before that link can show its message keeps the reader's previous place.
+link to a message in the current chat takes precedence without adding a Back
+step. A link from one transcript to another chat creates a history entry.
+Back restores the originating chat, including its draft and reading position
+when that message is still available. Forward reopens the linked chat.
+Leaving before a message link can resolve keeps the reader's previous place.
 If a pending message arrives while the Inbox covers the reader, **Back to chat**
 reveals that message once the transcript is visible again.
 Opening Inbox while reading keeps the saved row even if a reply completes
@@ -745,8 +782,9 @@ messages and try again by reopening the conversation; the failed read does not
 erase their saved place.
 Returning to the latest message clears the remembered position so the next
 visit follows new replies.
-Moving between Inbox and its reader uses a short, interruptible entry transition;
-input and navigation do not wait for it. The existing **Appearance → Motion →
+Moving between Inbox and its reader, or following a link between chats on a
+phone, uses a short transition in the direction of navigation. Input and
+navigation stay available during the transition. The existing **Appearance → Motion →
 Reduced** preference and the device's reduced-motion preference skip this motion.
 Completed answers expose an
 icon-only Branch action beside Copy, using the recorded turn's existing fork
@@ -1092,7 +1130,11 @@ the summary counts reasoning steps separately from tools. Opening the group
 keeps reasoning disclosures among the calls in their original order. The
 **Show reasoning** setting removes both the steps and their count. Standalone
 reasoning keeps its existing disclosure; commentary, artifacts, errors and
-approval controls retain their visible boundaries.
+approval controls retain their visible boundaries. While the summary's code is
+still loading, or if it fails to load, the group stays one line counting its
+tool calls and reasoning steps; as in the summary, a call waiting on a grant
+and the calls running now stay visible below it. Opening that line lists the rows in order and retries the load
+([boundary](../../src-ui/src/components/chat/ToolCallBatchBoundary.tsx)).
 
 In the summary, a failure is counted as **retried** rather than
 **failed** when a later call in the same summary ran the same tool with
@@ -1149,6 +1191,13 @@ The shared work-status selector keeps a settled conversation with an armed
 check-back in **Working**, labelled **Waiting**. Running work, failures and
 requests for the person retain their existing priority; an unapproved proposal
 does not claim that the conversation will resume.
+With the `automation-steps` preview on, a proposed automation rule's card
+also lists its steps, read-only, with what the agent wrote, Station's own
+sentence about the steps and the wait (`description.opensSteps`), and, in
+place of the usual authority line, that the rule answers in text
+(`description.authoritySteps`). With it off the server sends neither field
+and the card shows none of the three: it reads as the card of the same rule
+without steps.
 
 A live transcript gets turn navigation from its first user turn (#342;
 [TranscriptTurnRail](../../src-ui/src/components/chat/TranscriptTurnRail.tsx)).
@@ -1216,6 +1265,38 @@ without the directory retain the explicitly labelled loaded-window map.
 
 History replay has its own timeline and shows no rail.
 
+### Ephemeral notices
+
+An ephemeral notice is a system line the browser adds to a chat. It is not part
+of the conversation record, so a reload or opening another conversation drops
+it. A notice describes one moment or one condition, so each one names what ends
+it (`EphemeralEnd`, `endsWhen`), and the type checker refuses a notice that
+names nothing:
+
+| Ends when | Used for | Examples |
+| --- | --- | --- |
+| The next send (`next-send`) | The result of something the person just did | Command output and refusals, Stop outcomes, "Model selected", "Approval mode set", a message not sent again because it was already delivered |
+| No turn is running (`turn-idle`) | Advice about the running turn | "Send it after the turn finishes", MCP prompts and attachments that cannot be queued during a turn, steering confirmations and held steers |
+| The turn starts (`turn-started`) | Waiting for the turn to start | "Wait for the turn to start before using Send now" |
+| Nothing waits to send (`retry-settled`) | The queued-retry notice | "Send wasn't confirmed — queued to retry automatically" |
+| Dismissal (`dismissed`) | A failure to read and act on, or text kept nowhere else | Send failures, a full-access refusal, a dropped queued message with its text, background task results, Station's session-posture warnings, an MCP sign-in link |
+
+The chat store removes `turn-idle` and `turn-started` notices on the update
+that ends their condition. A send the person makes removes `next-send`
+notices; an outbox replay is not their send and removes none. Every slash
+command's output is `next-send`. A send failure stays readable after a later
+send, without its Retry (#4400).
+
+Kiro's v2 engine reports a compaction twice on `_kiro.dev/compaction/status`:
+`status: {type: "started"}`, then `{type: "completed"}` with the engine's
+summary (kiro-cli 3.8.2, observed in #5963). While it runs, the chat shows one
+ephemeral line, **Compacting context…**. The completed report removes that
+line, and the adapter records a durable `kiro-acp/context-compacted` marker,
+which the transcript draws as **Context compacted**, as it does for Codex and
+Grok. The summary is never shown. `_kiro.dev/clear/status` carries no status,
+so a clear stays one ephemeral **History cleared.** line. The v3 engine
+refuses `_kiro.dev/commands/execute` and sends neither report.
+
 ## 1. The principle: if an agent can't drive it, it's broken
 
 Station's thesis is agents doing real work with receipts. That obligates Station's own UI
@@ -1272,6 +1353,20 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    Terminal pane binds to the dock's Project). Panel toggles (Changed files, Task
    context) are not composer actions: they are rows of the dock header's More menu
    and of the phone's Actions sheet.
+   With both `side-chats` and `chat-workspace` enabled, the shared chat header
+   lists **Open a side chat** under **This chat**, with **Re-reads this chat** as
+   its hint. The leading slot shows the side chat's **Back to …** link. With
+   only `side-chats` enabled, `SideChatMenuRow` renders the action in the
+   composer menu. The desktop header and the phone's Actions sheet provide the
+   return action. Both headers use `SideChatBackLink` when they display that
+   link. A side chat is an ordinary fork with a marker and takes no
+   question: the row calls the same fork action **Fork from here** uses and opens
+   an empty side chat. One function, `sideChatMenuRow`, decides whether the row
+   is offered (the preview is on, the chat is one a person can fork, and it is
+   not itself a side chat), and nothing else offers a side chat. A side chat
+   command (`/side`) and an **Add to chat** action are not part of this
+   surface: they belong to the shared composer's submission boundary and come
+   back as their own change.
    Send stays a labeled primary button. Every item: real `button` role, accessible name,
    44px target (the ResponsiveDialogSurface/actions floor already owns this on mobile).
    A disabled row states why in its own text, since a touch screen has no tooltip.
@@ -1291,6 +1386,14 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    holds"). On a phone the meta row scrolls sideways and hides while typing on a
    short screen, so the dock's Actions sheet (⋯) repeats the meter as a
    Conversation stats row naming the share used; it opens the same stats panel.
+   With the `autopilot-mode` Feature Preview on, the meta row also carries the
+   **Autopilot** chip (`AutopilotPostureControl`), not a strip above the input
+   (2026-12-08). It reads "Autopilot" when off and "Autopilot · 1h left" in the
+   caution ink when on, and its menu (a popover on desktop, a bottom sheet on a
+   phone) arms the chat tree for a chosen duration or stops it, stating the scope
+   and end time. Opening it never arms anything; it hides when managed policy
+   blocks arming and no grant is active. The reply controls wrap when space is tight
+   so each button stays reachable.
 
 ### 3.1 Provider and model picker
 
@@ -1738,6 +1841,9 @@ simple per-device preference rather than claiming to detect an attached keyboard
   sheet on a phone) so the short dock cannot clip it: focus moves to **Keep
   it**, and Keep it, Escape or a tap outside returns focus to **Discard…**.
   Confirming from any of these places removes the queued turn and its notice.
+  The notice also goes as soon as Station accepts the message, even while the
+  turn it started is still running, so it never offers Discard for a message
+  that was delivered.
   With composer priority, the chip strip drops to one scrolling row before
   the draft shrinks below two lines — scrolling, never overlapped, with Send
   always on screen. The transcript is never taken out of the layout, and the
@@ -1871,6 +1977,23 @@ comparisons. Their duplicate callout and older dock chrome are not current
 acceptance evidence. See the [current improvement round](../plans/onboarding-improvement-rounds.md)
 for actual captures and remaining Terminal and pairing work.
 
+## Chat workspace preview
+
+On desktop, expand a project in the sidebar to see its chats and channels.
+Use **New chat** on a project row to start a draft there. Chats without a
+project row still appear in a named group in the sidebar. On phones, Chats
+keeps its status groups. Both lists remember the same status filter on this
+device.
+
+Select the chat title or **Search chats**, or press Ctrl+O (Command+O on Mac),
+to open the chat palette. Type to filter chats by title, use the arrow keys to
+move, and press Enter to open. Ctrl+Enter (Command+Enter on Mac) opens the
+selected chat in the dock. The sidebar **Filter chats** menu and palette
+scope chips show the same scope, including a saved Station or project.
+Choose **Search messages** to search message contents. With **Side chats**
+enabled, both lists place a side chat beneath its parent when both rows are
+visible. The conversation inventory supplies the parent relationship.
+
 ## Inbox shelves and conversation resolution
 
 The `conversation-resolution` Feature Preview groups actionable work under
@@ -1884,6 +2007,110 @@ the host, shared across their owner devices, separately from last-viewed state,
 snoozing, dismissal and deletion. A closed Task is Settled; automatic Task closure
 continues to follow its existing close-on-merge setting. Linked pull requests
 alone do not automatically settle standalone conversations.
+
+**Settle when merged (preview).** With the `settle-when-done` Feature Preview and Open and Settled inbox both
+on, on a self-hosted Station, a chat of the Station operator's is settled
+when the Station's own pull request poller sees a pull request it checks for
+that chat merge, if every pull request linked to the chat is then recorded
+merged
+([`conversation-settle-when-merged.ts`](../../src-server/services/orchestration/conversation-settle-when-merged.ts)).
+The preview is the opt-in: there is no setting.
+
+- **Merged only.** A pull request closed without merging can be reopened, so
+  it never settles a chat and never counts as done. A merge cannot be undone,
+  so a recorded merge is used whatever its age.
+- **Once, and only as a change the Station saw.** The poller reports a pull
+  request when the observation it had stored was not merged and the one it
+  just stored is. A pull request first read when it was already merged
+  reports nothing: the Station must have read it before it merged. Reading a
+  merged pull request again reports nothing either. So a chat the person
+  reopens stays open, and settles again only if another linked pull request
+  merges later. None of these settles a chat later: a pull request already
+  recorded merged before it was linked; one whose record the poller dropped
+  (fourteen days after it closed) and made again; a merge stored in a poll
+  that ended with a preview off.
+- **The preview's value at the evaluation decides.** The poller notes a
+  merge whatever the previews say. A merge is acted on only in the poll that
+  first stores it as merged: at the end of that poll, after its feedback is
+  delivered, the two previews are read once, and that read decides. With a
+  preview off at that moment the poll's list is dropped and nothing is kept:
+  the merge is never acted on later, also not after the preview is turned
+  on. So a preview turned on in the seconds between a merge being stored and
+  that poll's evaluation counts as on, and one turned off in those seconds
+  counts as off. That is the intended behaviour, not a race: there is one
+  read and it decides.
+- **One chat per pull request: the one that holds its claim.** A pull
+  request's feedback goes to one chat, the chat that claimed it. With the
+  pull request the poller reports the chat that holds the claim at the moment
+  it stores the change, read from the claim store in the same step as the
+  write. A claim that moved to another chat while the forge was being read
+  names the new chat, not the old one. Only the named chat is looked at. A
+  chat linked to the pull request afterwards is not, and neither is a second
+  chat that is linked to it without holding its claim.
+- **No read of its own.** The feature makes no forge request, and has no
+  timer and no back-off. It works for the pull requests the poller reads and
+  stores: a pull request claimed by a chat with agent feedback (or review of
+  each new head) turned on. A linked pull request the poller does not read
+  never settles a chat, and neither does one a delegation only watches the
+  status of.
+- **The operator's own chats.** The chat must be recorded as the operator's:
+  at least one Session of it has a recorded owner, and no Session of it has
+  a recorded owner other than the operator. A chat another member started is
+  never settled, though the operator can read it.
+- **A quiet chat.** Nothing settles while a turn is running or a message is
+  queued, an approval or a question is open, delegated work is outstanding,
+  or the last turn failed.
+
+The named chat is decided on what is true when it is evaluated, not when the
+merge was stored: still linked to that pull request, the operator's own, not
+settled, every link recorded merged, and quiet. So a chat that was busy when
+the merge was stored and is quiet a moment later, when it is evaluated, is
+settled, and one that became busy is not. That is intended: it is the state a
+person would see. The decision is one step with nothing awaited, and then one
+write: the settled record and, beside it in the same file, when the Station
+settled it (`autoSettled` in `conversation-work-state.json`). One write of
+one file puts both, so both are stored or neither is. The same write drops
+the marks of chats that are no longer settled.
+
+The transcript then ends "Settled 2h ago when its pull requests merged ·
+Reopen", for as long as the two times are equal and both previews are on.
+When the settle preview is switched, the browser reads the work state again;
+with it off the footer reads "Settled 2h ago · Reopen" at once.
+
+A mark says the Station settled the chat and nobody has touched that
+settlement since. Reopen is the ordinary Reopen, and a settle by hand the
+ordinary settle; each also removes the chat's mark, in the one write it
+already makes. So a chat a person settles is never shown as settled by the
+Station, also not when the two times happen to be equal. Marks of other chats
+are left as they were.
+
+The feature adds two things to a poll's reads. Each poll starts an empty list.
+When a read stores a merge, the poller reads that pull request's claim once
+more from the feedback store, in the same step as the write, and adds a line
+to the list. It calls nothing else and reads no file while it reads. After
+that poll's deliveries and head reviews have finished,
+and only if the list is not empty, it passes the list on, inside a guard.
+The two previews are read then, once, from one read of the preview file;
+with either off the list is discarded. In a poll that sees no merge, and on a
+hosted Station, the poller does what it does without the feature, apart from
+that empty list. Nothing the feature does or throws delays or changes a read
+or a delivery. Settling and reopening by hand store what they store without
+it, except that they remove the chat's mark where it has one.
+
+What is not covered, on purpose:
+
+- A Station that stops, or a poll that fails, between the poller's write and
+  the decision loses that settle: the chat stays open, and nothing recovers
+  it.
+- A merge the poller did not see happen, one stored in a poll that ended
+  with a preview off, and one stored for a chat that was busy when
+  evaluated: none settles the chat later.
+- A device is not told when a chat is settled this way. It shows at its next
+  read, as a settle made on another device does.
+- Pull requests the poller does not read; a chat that does not hold the pull
+  request's claim; chats recorded to anyone but the operator; linked issues.
+- Hosted Stations: the preview is not registered there, so it is not listed
+  and cannot be switched on.
 
 Settled stays a decision about the conversation's current state, so the host
 clears it when the conversation needs the person again. The person's own
@@ -1925,7 +2152,11 @@ linked pull request chips and observed worktree diff counts. The PR chip opens
 the selected pull request beside Chat. If several are linked, it opens a chooser.
 The pull request picker below search and scope filters or sorts Chats by observed state.
 Filtering includes only matching observations. Closing a PR opened from a row
-returns focus to that row.
+returns focus to that row. With the device Linked pull requests preview on, the
+chip shows a state glyph and `#N` (`+N` for more links) and keeps the words in
+its tooltip and accessible name, and inbox search and Search's Chats rows also
+match a linked pull request's number, `owner/repo#N`, URL or observed title
+through one shared matcher (`linked-pull-request-search.ts`).
 Mark done offers a
 transient Undo toast, which **Undo last action** (⌘Z / Ctrl+Z, rebindable)
 also reaches while the toast is shown. Native editor and terminal undo retain

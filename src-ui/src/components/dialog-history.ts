@@ -1,4 +1,51 @@
 export const DIALOG_HISTORY_KEY = '__stationDialog';
+/** A navigation entry that shares a layer's marker and has its own index. */
+export const DIALOG_INDEXED_KEY = '__stationDialogIndexed';
+export const MOBILE_READER_HISTORY_PREFIX = 'station-mobile-reader:';
+/**
+ * Stamped on the entry a layer is pushed over (#5876): the entry's own state
+ * says it is one of ours, so a browser-made fragment entry, which has no state
+ * at all, can be told from it by what the entry carries and not by its address.
+ * The value is the registration's own token, never the layer's id: a layer that
+ * is closed and opened again under the same id is a new registration, and the
+ * entry it sits over may still carry the stamps of the earlier one.
+ */
+const DIALOG_BENEATH_KEY = '__stationDialogBeneath';
+/**
+ * Stamped on a fragment entry the browser made while a layer was open
+ * (#5876): the entry keeps its identity through any `replaceState` that
+ * spreads the state it finds (the navigation store's query rewrite), so Back
+ * or Forward onto it later is still "the same page, a fragment", and not the
+ * person leaving the layer. The value is the registration's token.
+ */
+const DIALOG_FRAGMENT_KEY = '__stationDialogFragment';
+/**
+ * Written on a layer's own entry once its layer has closed and a traversal has
+ * landed on it (#5965), in place of the layer's marker: the entry then says for
+ * itself that it is dead, on every later visit, and a layer opened later under
+ * the same id cannot take it for its own. Only written where the browser
+ * reports where entries sit (see `skipClosedEntry`).
+ */
+const DIALOG_CLOSED_KEY = '__stationDialogClosed';
+
+/**
+ * A history state without this module's entry stamps. A new route's entry is
+ * made from the state of the entry it leaves; it must not inherit the stamp
+ * that identifies an indexed layer continuation, an entry beneath a layer,
+ * a fragment, or a closed layer.
+ */
+export function withoutDialogStamps(
+  state: Record<string, unknown>,
+): Record<string, unknown> {
+  const {
+    [DIALOG_INDEXED_KEY]: _i,
+    [DIALOG_BENEATH_KEY]: _b,
+    [DIALOG_FRAGMENT_KEY]: _f,
+    [DIALOG_CLOSED_KEY]: _c,
+    ...rest
+  } = state;
+  return rest;
+}
 
 /**
  * The view a dialog was opened in, as far as its history layer cares: whether
@@ -22,49 +69,50 @@ interface DialogHistoryEntry {
   published: boolean;
   adoptLiveEntry: boolean;
   /**
+   * The browser's key for this layer's own entry, where it gives one (the
+   * Navigation API). A key stays with its entry; the position it stands for is
+   * looked up when it is needed and never kept, because a browser at its entry
+   * limit drops the oldest entry on a push and every position falls by one.
+   */
+  entryKey?: string;
+  /**
    * The URL this dialog's layer was pushed at, which is also the URL the entry
    * underneath still carries. Ordinary cleanup may only fold the layer away by
    * travelling back while the two still agree. Captured when the entry is
    * constructed, so it is never absent to fall open into the collapse path.
    */
   pushedUrl: string;
+  /**
+   * The entry beneath carries this layer's identity stamp (see
+   * `DIALOG_BENEATH_KEY`). False for a layer re-attached after a reload, or
+   * when the stamp could not be written: it is then told apart by address.
+   */
+  stamped: boolean;
+  /**
+   * This registration's own identity (`id` is reused when a layer is opened
+   * again). The stamps carry it, so an entry stamped by an earlier registration
+   * of the same layer is not mistaken for this one's.
+   */
+  token: string;
 }
 
-/**
- * Stamps the entry a collapsed dialog layer leaves behind as a navigable entry
- * of the navigation store's own — see `collapseDialogLayer` below for why the
- * residue needs an identity rather than the one it inherited.
- *
- * A hook rather than a direct call because the navigation store imports THIS
- * module for `DIALOG_HISTORY_KEY`; importing it back would close a cycle. The
- * store installs this at module init, so the unregistered fallback describes a
- * build — or an isolated test — that has not loaded the store.
- *
- * Adoption is two-phase on purpose. The adopter only DERIVES the residue's
- * state; the `commit` it hands back is what moves the store's own bookkeeping,
- * and the caller runs it strictly after the history write returns. A store that
- * advanced while producing the state would be left permanently one ahead of
- * history if that write threw — WebKit rate-limits history mutations with a
- * SecurityError — and every later traversal delta would be wrong.
- */
-interface CollapsedEntryAdoption {
-  state: Record<string, unknown>;
-  commit: () => void;
-}
-
-type CollapsedEntryAdopter = (
-  state: Record<string, unknown>,
-) => CollapsedEntryAdoption;
-
-let adoptCollapsedEntry: CollapsedEntryAdopter | null = null;
+let registrations = 0;
 
 /**
- * Last registration wins and there is no unregister: the adopter is a single
- * slot, not a subscriber list. Passing `null` clears it back to the fallback.
+ * The store derives state for a collapsed layer or a linked reader fragment.
+ * Its commit runs after the history write succeeds, so a rejected write
+ * leaves the store's index in place.
  */
-export function setCollapsedDialogEntryAdopter(
-  adopter: CollapsedEntryAdopter | null,
-) {
+type EntryAdopter = (state: Record<string, unknown>) => () => void;
+
+let adoptCollapsedEntry: EntryAdopter | null = null;
+
+/**
+ * The store installs the collapse adopter at startup to avoid an import cycle.
+ * Passing null clears it. For fragments the store calls the layer directly
+ * and passes the adopter with the call.
+ */
+export function setCollapsedDialogEntryAdopter(adopter: EntryAdopter | null) {
   adoptCollapsedEntry = adopter;
 }
 
@@ -73,6 +121,8 @@ const orphanedMarkers = new Set<string>();
 const MAX_ORPHANED_MARKERS = 64;
 let listening = false;
 let suppressNextPop = false;
+/** The entry a traversal is leaving, by the browser's key (see `entryKey`). */
+let departedKey: string | undefined;
 /**
  * The layer a removed host left live, still the current entry and still at the
  * URL the entry beneath carries — see the cleanup's removed-host branch. Only
@@ -90,19 +140,83 @@ function markOrphaned(id: string) {
   }
 }
 
-function markerFromState(state: unknown): string | null {
-  if (!state || typeof state !== 'object' || Array.isArray(state)) return null;
-  const marker = (state as Record<string, unknown>)[DIALOG_HISTORY_KEY];
-  return typeof marker === 'string' ? marker : null;
+/** An entry's state when it is one this app could have written. */
+function plainState(state: unknown): Record<string, unknown> | null {
+  return state && typeof state === 'object' && !Array.isArray(state)
+    ? (state as Record<string, unknown>)
+    : null;
 }
 
-function pushDialogEntry(id: string) {
-  const current = window.history.state;
-  const state =
-    current && typeof current === 'object' && !Array.isArray(current)
-      ? { ...current, [DIALOG_HISTORY_KEY]: id }
-      : { [DIALOG_HISTORY_KEY]: id };
-  window.history.pushState(state, '', window.location.href);
+function stampOf(state: unknown, key: string): string | null {
+  const stamp = plainState(state)?.[key];
+  return typeof stamp === 'string' ? stamp : null;
+}
+
+function markerFromState(state: unknown): string | null {
+  return stampOf(state, DIALOG_HISTORY_KEY);
+}
+
+function currentEntryKey(): string | undefined {
+  const key = window.navigation?.currentEntry?.key;
+  return typeof key === 'string' && key ? key : undefined;
+}
+
+/** Where the entry with this key sits now, when the browser can say. */
+function positionOfEntry(key: string | undefined): number | undefined {
+  if (key === undefined) return undefined;
+  const index = window.navigation
+    ?.entries?.()
+    .findIndex((entry) => entry.key === key);
+  return index !== undefined && index >= 0 ? index : undefined;
+}
+
+/** Whether the entry beneath got its stamp. */
+function pushDialogEntry(id: string, token: string): boolean {
+  let stamped = false;
+  try {
+    // A browser-made fragment entry has no state, and an entry the app made
+    // before this layer might not either. Stamping the entry beneath gives it
+    // some, so a state-less entry the browser makes later cannot be mistaken
+    // for it, whatever address it sits at.
+    // An entry a layer opens over is a live page again, whatever it was.
+    const { [DIALOG_CLOSED_KEY]: _closed, ...beneath } =
+      plainState(window.history.state) ?? {};
+    window.history.replaceState(
+      { ...beneath, [DIALOG_BENEATH_KEY]: token },
+      '',
+      window.location.href,
+    );
+    stamped = true;
+  } catch {
+    // The layer is then told apart by address, as before.
+  }
+  const state = withoutLayerMarker(window.history.state);
+  delete state[DIALOG_CLOSED_KEY];
+  window.history.pushState(
+    { ...state, [DIALOG_HISTORY_KEY]: id },
+    '',
+    window.location.href,
+  );
+  return stamped;
+}
+
+/** The state of an entry without the marker that makes it a layer's own. */
+function withoutLayerMarker(state: unknown): Record<string, unknown> {
+  const {
+    [DIALOG_HISTORY_KEY]: _marker,
+    [DIALOG_INDEXED_KEY]: _indexed,
+    ...kept
+  } = plainState(state) ?? {};
+  return kept;
+}
+
+function replaceAdoptedEntry(
+  state: Record<string, unknown>,
+  adopt?: EntryAdopter | null,
+) {
+  const commit = adopt?.(state);
+  window.history.replaceState(state, '', window.location.href);
+  commit?.();
 }
 
 /**
@@ -115,22 +229,15 @@ function pushDialogEntry(id: string) {
  * index it already found — so leaving it untouched makes the store read a
  * delta of 0 on the next Back and skip `runNavigationGuards` entirely, which
  * would let a Back off this entry abandon a dirty editor without asking. The
- * store assigns the index a `pushState` of its own would have.
+ * store assigns the index a `pushState` of its own would have. A linked
+ * reader entry already has its own index and keeps it on close.
  */
-function collapseDialogLayer() {
+function collapseDialogLayer(indexed: boolean) {
   // `markerFromState` matched, so the live state is an object carrying this
   // layer's id; that is all it derives, and all this needs.
-  const kept = { ...(window.history.state as Record<string, unknown>) };
-  delete kept[DIALOG_HISTORY_KEY];
-  const adoption = adoptCollapsedEntry?.(kept);
-  window.history.replaceState(
-    adoption?.state ?? kept,
-    '',
-    window.location.href,
-  );
-  // Only once the entry really carries the index: a throwing `replaceState`
-  // must leave the store's bookkeeping where it was, not one ahead of history.
-  adoption?.commit();
+  const kept = withoutLayerMarker(window.history.state);
+  delete kept[DIALOG_BENEATH_KEY];
+  replaceAdoptedEntry(kept, indexed ? null : adoptCollapsedEntry);
 }
 
 /**
@@ -167,7 +274,10 @@ function adoptStrandedLayer(id: string) {
 function publishDialogEntry(entry: DialogHistoryEntry) {
   const onLiveEntry =
     entry.adoptLiveEntry && markerFromState(window.history.state) === entry.id;
-  if (!onLiveEntry && !adoptStrandedLayer(entry.id)) pushDialogEntry(entry.id);
+  if (!onLiveEntry && !adoptStrandedLayer(entry.id))
+    entry.stamped = pushDialogEntry(entry.id, entry.token);
+  entry.entryKey = currentEntryKey();
+  departedKey = entry.entryKey;
   entry.published = true;
   orphanedMarkers.delete(entry.id);
 }
@@ -199,14 +309,176 @@ function flushPendingEntries() {
   }
 }
 
-function skipOrphanedMarker() {
-  const marker = markerFromState(window.history.state);
-  if (!marker || !orphanedMarkers.delete(marker)) return false;
-  window.history.back();
+/**
+ * Leaves an entry whose layer has closed, and says whether it did (#5965).
+ *
+ * A layer that closes while its own entry is not the live one (a page chosen
+ * from it, or its own control after a fragment change) leaves that entry
+ * behind, at the address of the page beneath. Nothing is shown for it, so a
+ * traversal that lands on it is carried on.
+ *
+ * Where the browser reports where entries sit, the first landing writes the
+ * closed state on the entry itself, and every landing carries on in the
+ * direction of travel: forward when the traversal came from below and an entry
+ * follows, back otherwise. Back and Forward then both pass it, every time.
+ *
+ * Where it does not, the direction of a traversal cannot be known, and an
+ * entry that sent every visit back would leave Forward unable to pass it. So
+ * the entry is skipped back once, by the orphaned marker alone, and is an
+ * ordinary entry afterwards: Forward stops on it once, at the address of the
+ * page beneath.
+ */
+function skipClosedEntry(
+  departed: number | undefined,
+  landed: number | undefined,
+) {
+  const state = window.history.state;
+  if (plainState(state)?.[DIALOG_CLOSED_KEY] !== true) {
+    const marker = markerFromState(state);
+    if (!marker || !orphanedMarkers.has(marker)) return false;
+    if (landed === undefined) {
+      orphanedMarkers.delete(marker);
+      window.history.back();
+      return true;
+    }
+    try {
+      window.history.replaceState(
+        { ...withoutLayerMarker(state), [DIALOG_CLOSED_KEY]: true },
+        '',
+      );
+      orphanedMarkers.delete(marker);
+    } catch {
+      // Keep the orphan eligible for a retry if the history write is rejected.
+    }
+  }
+  if (
+    departed !== undefined &&
+    landed !== undefined &&
+    departed < landed &&
+    window.navigation?.canGoForward
+  ) {
+    window.history.forward();
+  } else {
+    window.history.back();
+  }
   return true;
 }
 
+/**
+ * Whether the entry a `popstate` landed on is one the browser made for a
+ * fragment change on the page `layer` is open over (#5876).
+ *
+ * Following a same-page link, or a link pasted into the open tab, pushes a
+ * new entry and fires a trusted `popstate`, exactly as Back does. It is not
+ * the person leaving the layer, so the layer must stay open. Entries are told
+ * apart by what they carry, never by where they point:
+ *
+ * - the entry has no state. Every entry this app writes carries some (the
+ *   navigation store's index, a layer's marker, and the stamp a layer leaves
+ *   on the entry beneath it, `DIALOG_BENEATH_KEY`); only a browser-made
+ *   fragment entry has none. So the entry a Back off the layer lands on, even
+ *   one that began with no state, is never taken for one, and neither is an
+ *   entry the browser made at the very address the layer was opened on;
+ * - it is on the same page (origin and path). The query is not compared: the
+ *   store rewrites it in place while a layer is open (the dock's size).
+ *
+ * A layer whose beneath entry could not be stamped (re-attached after a
+ * reload, or a rejected `replaceState`) falls back to the address it was
+ * pushed at: an entry there is the one beneath it.
+ *
+ * Back from the fragment undoes the change and keeps the layer. A linked
+ * reader fragment returns to the linked chat's entry first. Back past the
+ * layer's own entry closes it.
+ */
+function landedOnFragmentEntry(layer: DialogHistoryEntry, sourceUrl?: URL) {
+  // The entry this layer sits over carries its beneath stamp. It is the entry
+  // a Back off the layer lands on, whatever else it carries: a fragment stamp
+  // an earlier registration of the same layer left on it does not make it a
+  // fragment entry for this one.
+  if (stampOf(window.history.state, DIALOG_BENEATH_KEY) === layer.token)
+    return false;
+  // An entry that carries this registration's fragment stamp is one already
+  // seen: it is a fragment entry whatever has been written to its state since.
+  if (stampOf(window.history.state, DIALOG_FRAGMENT_KEY) === layer.token)
+    return true;
+  if (window.history.state != null) return false;
+  if (!layer.stamped && window.location.href === layer.pushedUrl) return false;
+  const page = sourceUrl ?? new URL(layer.pushedUrl, window.location.href);
+  return (
+    window.location.origin === page.origin &&
+    window.location.pathname === page.pathname
+  );
+}
+
+/**
+ * The layers a trusted traversal has left behind, lowest first (#5965): those
+ * whose own entry sits above the entry it landed on, and every layer stacked
+ * on them. Known only where the browser reports where entries sit; a layer
+ * whose entry it can no longer place (dropped at the entry limit) is judged by
+ * what the landed entry carries, as everywhere else.
+ */
+function layersLeftBehind(landed: number | undefined): DialogHistoryEntry[] {
+  if (landed === undefined) return [];
+  const lowest = entries.findIndex((entry) => {
+    const own = positionOfEntry(entry.entryKey);
+    return own !== undefined && landed < own;
+  });
+  return lowest < 0 ? [] : entries.slice(lowest);
+}
+
+function stampFragmentEntry(layer: DialogHistoryEntry, adopt?: EntryAdopter) {
+  const state: Record<string, unknown> = {
+    [DIALOG_FRAGMENT_KEY]: layer.token,
+  };
+  if (adopt) {
+    state[DIALOG_HISTORY_KEY] = layer.id;
+    state[DIALOG_INDEXED_KEY] = true;
+  }
+  try {
+    replaceAdoptedEntry(state, adopt);
+  } catch {
+    // A rejected write leaves the entry recognizable by its lack of state.
+  }
+}
+
+/** Lets the store adopt a fragment before any of its subscribers read it. */
+export function adoptDialogFragmentEntry(
+  event: PopStateEvent,
+  source: unknown,
+  sourceUrl: URL,
+  adopt: EntryAdopter,
+) {
+  const top = entries.at(-1);
+  if (
+    !event.isTrusted ||
+    suppressNextPop ||
+    !top?.published ||
+    !top.id.startsWith(MOBILE_READER_HISTORY_PREFIX) ||
+    window.history.state != null ||
+    window.location.search !== sourceUrl.search ||
+    markerFromState(source) !== top.id
+  )
+    return;
+
+  const departed = positionOfEntry(departedKey);
+  const landed = positionOfEntry(currentEntryKey());
+  if (
+    (departed !== undefined &&
+      landed !== undefined &&
+      landed !== departed + 1) ||
+    layersLeftBehind(landed).length > 0 ||
+    !landedOnFragmentEntry(top, sourceUrl)
+  )
+    return;
+
+  stampFragmentEntry(top, adopt);
+}
+
 function handlePopState(event: PopStateEvent) {
+  const departed = positionOfEntry(departedKey);
+  departedKey = currentEntryKey();
+  const landed = positionOfEntry(departedKey);
+
   if (suppressNextPop) {
     // NavigationStore also emits popstate after a push. Only the browser's
     // traversal can settle the cleanup Back and its complete orphan chain.
@@ -214,17 +486,30 @@ function handlePopState(event: PopStateEvent) {
       cancelInvalidPendingEntries();
       return;
     }
-    if (skipOrphanedMarker()) return;
+    if (skipClosedEntry(departed, landed)) return;
     suppressNextPop = false;
     flushPendingEntries();
     return;
   }
 
-  if (skipOrphanedMarker()) return;
+  if (skipClosedEntry(departed, landed)) return;
 
   const top = entries.at(-1);
+  // The layer's own entry, or another that carries its marker (a transcript
+  // link keeps the phone reader's): the layer stays, wherever that entry sits.
   if (!top || markerFromState(window.history.state) === top.id) return;
-  const closing = event.isTrusted ? [top] : [...entries].reverse();
+  const left = event.isTrusted ? layersLeftBehind(landed) : [];
+  if (left.length === 0 && event.isTrusted && landedOnFragmentEntry(top)) {
+    // Remember it: the app may give it state later (a query rewrite), and
+    // Back or Forward onto it must still read as a fragment entry.
+    if (window.history.state == null) stampFragmentEntry(top);
+    return;
+  }
+  const closing = !event.isTrusted
+    ? [...entries].reverse()
+    : left.length > 0
+      ? left.reverse()
+      : [top];
   for (const entry of closing) {
     const index = entries.indexOf(entry);
     if (index < 0) continue;
@@ -236,6 +521,13 @@ function handlePopState(event: PopStateEvent) {
 
 function ensureListener() {
   if (listening) return;
+  // A push can move the live entry without a popstate. Where the browser
+  // announces a traversal before it happens, read the entry it leaves then.
+  window.navigation?.addEventListener?.('navigate', (event) => {
+    if (event.navigationType === 'traverse') departedKey = currentEntryKey();
+  });
+  // The store listens from module initialization. It must see the empty
+  // linked fragment entry before this listener gives ordinary fragments state.
   window.addEventListener('popstate', handlePopState);
   listening = true;
 }
@@ -292,6 +584,8 @@ export function registerDialogHistory(
     host,
     pushedUrl: window.location.href,
     published: false,
+    stamped: false,
+    token: `${id}#${++registrations}`,
     adoptLiveEntry: options.adoptLiveEntry === true,
   };
   entry.close = close;
@@ -321,7 +615,9 @@ export function registerDialogHistory(
         return;
       }
 
-      if (window.location.href === entry.pushedUrl) {
+      const indexed =
+        plainState(window.history.state)?.[DIALOG_INDEXED_KEY] === true;
+      if (!indexed && window.location.href === entry.pushedUrl) {
         markOrphaned(id);
         if (entry.host?.removed) {
           strandedLayer = { id, url: entry.pushedUrl };
@@ -357,7 +653,7 @@ export function registerDialogHistory(
       // second press to close the outer dialog, while a registered guard's
       // restore/replay bounce closes it on the first. Unreachable today — no
       // nested dialog writes the URL.
-      collapseDialogLayer();
+      collapseDialogLayer(indexed);
     });
   };
 }

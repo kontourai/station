@@ -20,6 +20,10 @@ import {
   ModelSelectionRequiredError,
 } from '../../services/connections/connection-service.js';
 import { deviceCodeLoginManager } from '../../services/connections/device-code-login.js';
+import {
+  EngineProxyConfigurationError,
+  EngineProxyFormatError,
+} from '../../services/connections/engine-proxy-routing.js';
 import { ProviderCheckDestinationError } from '../../services/connections/provider-check-destination.js';
 import { boundFleetContributionManifest } from '../../services/inference/fleet-inference-service.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
@@ -223,7 +227,9 @@ export function createConnectionRoutes(
         ...(error instanceof ModelSelectionRequiredError
           ? { modelOptions: error.modelOptions }
           : {}),
-        ...(error instanceof EngineRouteRequiredError
+        ...(error instanceof EngineRouteRequiredError ||
+        error instanceof EngineProxyFormatError ||
+        error instanceof EngineProxyConfigurationError
           ? { code: error.code }
           : {}),
         persisted: false as const,
@@ -264,13 +270,15 @@ export function createConnectionRoutes(
     readEngineInventory(c, async (signal) => {
       const { connections, failures } =
         await connectionService.listRuntimeConnectionInventory({ signal });
-      return { data: connections, failures };
+      return { data: connections.map(redactConnectionSecrets), failures };
     }),
   );
 
   app.get('/agents/catalog', (c) =>
     readEngineInventory(c, async (signal) => ({
-      data: await connectionService.listRuntimeConnectionCatalog({ signal }),
+      data: (
+        await connectionService.listRuntimeConnectionCatalog({ signal })
+      ).map(redactConnectionSecrets),
     })),
   );
 
@@ -350,10 +358,16 @@ export function createConnectionRoutes(
   });
 
   app.get('/:id/quota', async (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    const current = () => options.requestCurrent?.(c.req.raw) === true;
+    const refused = () =>
+      c.json({ error: { code: 'insufficient_scope' } }, 403);
+    if (!current()) return refused();
     try {
       const data = await connectionService.readQuotaSnapshot(param(c, 'id'));
-      return c.json(data);
+      return current() ? c.json(data) : refused();
     } catch (error: unknown) {
+      if (!current()) return refused();
       const message = errorMessage(error);
       return c.json(
         { success: false, error: message },
@@ -413,34 +427,41 @@ export function createConnectionRoutes(
     try {
       const body = getBody(c) as ConnectionConfig;
       const id = param(c, 'id');
-      const outcome = await withConnectionNamespaceLock(id, async () => {
-        // Only its saved settings are read, to restore secrets the client does
-        // not hold and to guard the namespace. Inspecting the row as it is now
-        // would start the engine of a connection this save is turning off.
-        const existing = await connectionService.getConnection(id, {
-          includePrerequisites: false,
-          includeModelCatalog: false,
-          includeCommands: false,
-        });
-        const refused = namespaceWriteRefusal(c, id, existing, body);
-        if (refused) return { refused };
-        return {
-          mutation: await saveConnection(
-            restoreConnectionSecrets({ ...body, id }, existing),
-            {
-              onWriteBegin: () => {
-                writeBegan = true;
+      const mutation = await withConnectionNamespaceLock(id, () =>
+        captureConfigurationMutation(
+          options.applyConfigurationMutation,
+          async (beginMutation) => {
+            // This read shares the configuration queue with the settings update.
+            // Inspecting prerequisites here could start an engine being turned off.
+            const existing = await connectionService.getConnection(id, {
+              includePrerequisites: false,
+              includeModelCatalog: false,
+              includeCommands: false,
+            });
+            const restored = restoreConnectionSecrets(
+              { ...body, id },
+              existing,
+            );
+            const refused = namespaceWriteRefusal(c, id, existing, restored);
+            if (refused) return { refused };
+            const connection = await connectionService.saveConnection(
+              restored,
+              {
+                onWriteBegin: () => {
+                  writeBegan = true;
+                },
               },
-            },
-          ),
-        };
-      });
-      if ('refused' in outcome) return outcome.refused;
-      const { mutation } = outcome;
+            );
+            beginMutation();
+            return { connection };
+          },
+        ),
+      );
+      if ('refused' in mutation.value) return mutation.value.refused;
       return c.json(
         {
           success: true,
-          data: redactConnectionSecrets(mutation.value),
+          data: redactConnectionSecrets(mutation.value.connection),
           ...configurationActivationPayload(mutation.activation),
         },
         configurationMutationStatus(mutation.activation, 200),
@@ -593,6 +614,59 @@ export function createConnectionRoutes(
       const message = errorMessage(error);
       const status = /not found/i.test(message) ? 404 : 400;
       return c.json({ success: false, error: message }, status);
+    }
+  });
+
+  /**
+   * Ask a saved OpenAI-compatible provider which request formats its address
+   * answers, and remember the answer for the configuration it was asked of. It
+   * sends the provider's saved key to its saved address, as the test route
+   * does, through the same destination policy, and never follows a redirect.
+   * The answer is three enumerated values and a time: nothing the server sent.
+   */
+  app.post('/:id/formats', async (c) => {
+    // The same authority as the draft check: it sends the saved key to the
+    // saved address, so only the Station operator in person may ask. A device
+    // that merely holds `orchestration:operate` does not. The format gate on
+    // saving an engine's route asks internally and does not come through here.
+    if (!mayCheckProvider(c)) {
+      return c.json(
+        {
+          success: false,
+          code: 'operator_only',
+          error:
+            'Checking a provider’s formats is done from the Station operator’s device.',
+        },
+        403,
+      );
+    }
+    try {
+      const data = await connectionService.checkSavedFormats(param(c, 'id'), {
+        signal: c.req.raw.signal,
+      });
+      return c.json({ success: true, data });
+    } catch (error: unknown) {
+      if (error instanceof ProviderCheckDestinationError) {
+        return c.json({ success: false, error: error.publicMessage }, 400);
+      }
+      const message = errorMessage(error);
+      if (/not found/i.test(message)) {
+        return c.json(
+          { success: false, code: 'connection_not_found', error: message },
+          404,
+        );
+      }
+      // A provider with no address has no formats to ask about; anything else
+      // says nothing of its cause, because the request carried a key.
+      return c.json(
+        {
+          success: false,
+          error: /no address|only a provider/i.test(message)
+            ? 'Only a provider added by its address, or a proxy, has request formats.'
+            : 'Station could not check this provider’s formats.',
+        },
+        /no address|only a provider/i.test(message) ? 400 : 500,
+      );
     }
   });
 

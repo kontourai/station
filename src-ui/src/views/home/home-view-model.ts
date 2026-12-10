@@ -26,6 +26,7 @@ import {
   type ChatUIState,
 } from '../../contexts/active-chats-state';
 import type { AgentSummary } from '../../types';
+import { incomingSenderChipLabel } from '../../utils/agent-sender-labels';
 import { serverWorkLive } from '../../utils/conversation-activity';
 import type { HomeLifecycleLabel } from '../../utils/lifecycle-priority';
 import {
@@ -50,7 +51,12 @@ import {
 } from './work-item-open-policy';
 
 export interface HomeWorkItem {
-  receivedAgentMessage?: true;
+  /**
+   * Who sent the latest recorded input when another agent Session or a
+   * Station flow sent it (`incomingSenderChipLabel`), e.g. "From Codex".
+   * Absent when a person sent it or no sender was recorded.
+   */
+  receivedAgentMessage?: string;
   nextWakeUpAt?: string;
   id: string;
   /** Durable conversation identity when this row represents one. */
@@ -534,8 +540,8 @@ function buildSessionWorkItem(
     controlMode: session.controlMode,
   };
   if (session.conversationId) item.conversationId = session.conversationId;
-  if (clientOriginSender(session.turnOrigin?.latest))
-    item.receivedAgentMessage = true;
+  const sender = clientOriginSender(session.turnOrigin?.latest);
+  if (sender) item.receivedAgentMessage = incomingSenderChipLabel(sender);
   if (cwdLabel) item.cwdLabel = cwdLabel;
   if (isTerminalLifecycle(lifecycleLabel)) {
     const terminalAt = Date.parse(session.lifecycleChangedAt ?? '');

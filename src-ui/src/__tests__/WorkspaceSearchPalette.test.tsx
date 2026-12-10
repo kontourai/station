@@ -17,6 +17,7 @@ import WorkspaceSearchPalette, {
   type GlobalFindShell,
 } from '../components/search/WorkspaceSearchPalette';
 import { navigationStore } from '../contexts/navigation-store';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 
 let active: { apiBase: string; authorityKey: string; isCurrent: () => boolean };
 vi.mock('../contexts/ApiBaseContext', () => ({
@@ -651,6 +652,12 @@ test('a literal command, chat title and matched work precede a Settings keyword 
   );
   mount(undefined, undefined, {
     ...findShell,
+    ask: {
+      id: 'ask:station',
+      label: 'Ask Station about “cobalt”',
+      group: 'Ask',
+      run: vi.fn(),
+    },
     commands: [
       { id: 'action:cobalt', group: 'Commands', label: 'Cobalt', run: vi.fn() },
       {
@@ -676,6 +683,7 @@ test('a literal command, chat title and matched work precede a Settings keyword 
     task,
     message,
     settings,
+    results.getByRole('option', { name: 'Ask Station about “cobalt”' }),
   ]);
 });
 
@@ -691,7 +699,7 @@ test('a disabled global find option cannot run by click or Enter', async () => {
   mount(undefined, undefined, {
     ...findShell,
     runCommand,
-    commands: [{ ...findShell.commands[0], disabled: true }],
+    commands: [{ ...findShell.commands[0], group: 'Actions', disabled: true }],
   });
   const field = screen.getByRole('combobox', { name: 'Search' });
   fireEvent.change(field, { target: { value: '>cobalt' } });
@@ -751,15 +759,161 @@ test('older chats remain visible while the next inventory page loads in All and 
     await screen.findByRole('option', { name: /Cobalt chat 6/ }),
   ).toBeTruthy();
   fireEvent.change(input, { target: { value: '' } });
-  expect(
-    screen.getAllByRole('option', { name: /Recent chats.*Cobalt chat/ }),
-  ).toHaveLength(4);
+  expect(screen.getAllByRole('option', { name: /^Cobalt chat/ })).toHaveLength(
+    4,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Show all chats' }));
   expect(
     screen.getByRole('button', { name: 'Chats' }).getAttribute('aria-pressed'),
   ).toBe('true');
-  expect(
-    screen.getAllByRole('option', { name: /Recent chats.*Cobalt chat/ }),
-  ).toHaveLength(7);
+  expect(screen.getAllByRole('option', { name: /^Cobalt chat/ })).toHaveLength(
+    7,
+  );
   expect(screen.getByRole('option', { name: /Cobalt chat 6/ })).toBeTruthy();
+});
+
+test.each([
+  ['5593', true],
+  ['#5593', true],
+  ['kontourai/station#5593', true],
+  ['https://github.com/kontourai/station/pull/5593', true],
+  ['dependabot pins', true],
+  ['kontourai/website#5593', false],
+])(
+  'Linked pull requests preview: %s finds the chat that links the pull request (%s)',
+  async (query, found) => {
+    localStorage.clear();
+    deviceSettingsStore.reloadFromStorage();
+    deviceSettingsStore.merge({
+      developerToolsEnabled: true,
+      experimentalLinkedPullRequestsEnabled: true,
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input));
+        if (url.pathname === '/api/search')
+          return reply({ ...search(), results: [] });
+        if (url.pathname === '/api/tasks') return reply([]);
+        expect(url.pathname).toBe('/api/conversations');
+        return reply({
+          items: [
+            {
+              id: 'linked-chat',
+              source: 'store',
+              title: 'Tidy the CI config',
+              agentSlug: 'codex',
+              updatedAt: '2026-12-01',
+              createdAt: '2026-12-01',
+              messageCount: 1,
+              mutable: true,
+              pullRequests: [
+                {
+                  provider: 'github',
+                  host: 'github.com',
+                  repository: { owner: 'kontourai', name: 'station' },
+                  ref: '5593',
+                  source: 'task-declared',
+                  observedAt: '2026-12-01T00:00:00Z',
+                  status: {
+                    state: 'current',
+                    title: 'Dependabot GitHub Actions pins',
+                    pullRequestState: 'MERGED',
+                  },
+                },
+              ],
+            },
+          ],
+          hasMore: false,
+        });
+      }),
+    );
+    mount(undefined, undefined, findShell);
+    const input = screen.getByRole('combobox', { name: 'Search' });
+    // The inventory has loaded: the chat is found by its own title first.
+    fireEvent.change(input, { target: { value: 'tidy' } });
+    await screen.findByRole('option', { name: /Tidy the CI config.*Chats/ });
+    fireEvent.change(input, { target: { value: query } });
+    if (!found) {
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('option', { name: /Tidy the CI config/ }),
+        ).toBeNull(),
+      );
+      deviceSettingsStore.merge({
+        developerToolsEnabled: false,
+        experimentalLinkedPullRequestsEnabled: false,
+      });
+      return;
+    }
+    const row = await screen.findByRole('option', {
+      name: /Tidy the CI config.*Linked pull request/,
+    });
+    expect(row.textContent).toContain('Dependabot GitHub Actions pins');
+    expect(row.textContent).toContain('#5593');
+    expect(
+      row.querySelector('.linked-pr-mark')?.getAttribute('data-state'),
+    ).toBe('merged');
+    deviceSettingsStore.merge({
+      developerToolsEnabled: false,
+      experimentalLinkedPullRequestsEnabled: false,
+    });
+  },
+);
+
+test('Linked pull requests preview off: a pull request number does not match a chat', async () => {
+  localStorage.clear();
+  deviceSettingsStore.reloadFromStorage();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/api/search')
+        return reply({ ...search(), results: [] });
+      if (url.pathname === '/api/tasks') return reply([]);
+      return reply({
+        items: [
+          {
+            id: 'linked-chat',
+            source: 'store',
+            title: 'Tidy the CI config',
+            agentSlug: 'codex',
+            updatedAt: '2026-12-01',
+            createdAt: '2026-12-01',
+            messageCount: 1,
+            mutable: true,
+            pullRequests: [
+              {
+                provider: 'github',
+                host: 'github.com',
+                repository: { owner: 'kontourai', name: 'station' },
+                ref: '5593',
+                source: 'explicit',
+                observedAt: '2026-12-01T00:00:00Z',
+                status: { state: 'unavailable', reason: 'no gh' },
+              },
+            ],
+          },
+        ],
+        hasMore: false,
+      });
+    }),
+  );
+  mount(undefined, undefined, findShell);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), {
+    target: { value: '#5593' },
+  });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), {
+    target: { value: 'tidy' },
+  });
+  const row = await screen.findByRole('option', { name: /Tidy the CI config/ });
+  expect(row.querySelector('.linked-pr-mark')).toBeNull();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), {
+    target: { value: '#5593' },
+  });
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('option', { name: /Tidy the CI config/ }),
+    ).toBeNull(),
+  );
 });

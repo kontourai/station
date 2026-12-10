@@ -1,0 +1,336 @@
+{
+  "source": {
+    "engine": "@agentclientprotocol/sdk",
+    "version": "2.9.1",
+    "revision": "ab16fb07b4e7e5dd8e55633b42930857223c4cd0",
+    "file": "schema/v1/schema.unstable.json",
+    "sha256": "fae41cc0d11b89001cf129c68c37c9c7233068a6f3cc7d08fbb54b6d9d8c5688"
+  },
+  "messages": {
+    "SessionUpdate": {
+      "agent_message_chunk": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "content": null,
+          "messageId": null,
+          "sessionUpdate": "string"
+        },
+        "required": ["content", "sessionUpdate"]
+      },
+      "agent_thought_chunk": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "content": null,
+          "messageId": null,
+          "sessionUpdate": "string"
+        },
+        "required": ["content", "sessionUpdate"]
+      },
+      "available_commands_update": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "availableCommands": "array",
+          "sessionUpdate": "string"
+        },
+        "required": ["availableCommands", "sessionUpdate"]
+      },
+      "config_option_update": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "configOptions": "array",
+          "sessionUpdate": "string"
+        },
+        "required": ["configOptions", "sessionUpdate"]
+      },
+      "current_mode_update": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "currentModeId": null,
+          "sessionUpdate": "string"
+        },
+        "required": ["currentModeId", "sessionUpdate"]
+      },
+      "plan": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "entries": "array",
+          "sessionUpdate": "string"
+        },
+        "required": ["entries", "sessionUpdate"]
+      },
+      "session_info_update": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "sessionUpdate": "string",
+          "title": ["string", "null"],
+          "updatedAt": ["string", "null"]
+        },
+        "required": ["sessionUpdate"]
+      },
+      "tool_call": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "content": "array",
+          "kind": null,
+          "locations": "array",
+          "name": ["string", "null"],
+          "rawInput": null,
+          "rawOutput": null,
+          "sessionUpdate": "string",
+          "status": null,
+          "title": "string",
+          "toolCallId": null
+        },
+        "required": ["sessionUpdate", "title", "toolCallId"]
+      },
+      "tool_call_update": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "content": ["array", "null"],
+          "kind": null,
+          "locations": ["array", "null"],
+          "name": ["string", "null"],
+          "rawInput": null,
+          "rawOutput": null,
+          "sessionUpdate": "string",
+          "status": null,
+          "title": ["string", "null"],
+          "toolCallId": null
+        },
+        "required": ["sessionUpdate", "toolCallId"]
+      },
+      "usage_update": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "cost": null,
+          "sessionUpdate": "string",
+          "size": "integer",
+          "used": "integer"
+        },
+        "required": ["sessionUpdate", "size", "used"]
+      }
+    },
+    "ClientRequest": {
+      "authenticate": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "methodId": null
+        },
+        "required": ["methodId"]
+      },
+      "initialize": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "clientCapabilities": null,
+          "clientInfo": null,
+          "protocolVersion": null
+        },
+        "required": ["protocolVersion"]
+      },
+      "providers/disable": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "providerId": null
+        },
+        "required": ["providerId"]
+      },
+      "providers/set": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "apiType": null,
+          "baseUrl": "string",
+          "headers": "object",
+          "providerId": null
+        },
+        "required": ["apiType", "baseUrl", "providerId"]
+      },
+      "session/delete": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "sessionId": null
+        },
+        "required": ["sessionId"]
+      },
+      "session/fork": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "additionalDirectories": "array",
+          "configOptions": "array",
+          "cursorId": null,
+          "cwd": "string",
+          "mcpServers": "array",
+          "sessionId": null,
+          "systemPrompt": null
+        },
+        "required": ["cwd", "sessionId"]
+      },
+      "session/load": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "additionalDirectories": "array",
+          "configOptions": "array",
+          "cwd": "string",
+          "mcpServers": "array",
+          "sessionId": null,
+          "systemPrompt": null
+        },
+        "required": ["cwd", "mcpServers", "sessionId"]
+      },
+      "session/new": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "additionalDirectories": "array",
+          "configOptions": "array",
+          "cwd": "string",
+          "mcpServers": "array",
+          "systemPrompt": null
+        },
+        "required": ["cwd", "mcpServers"]
+      },
+      "session/prompt": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "prompt": "array",
+          "sessionId": null
+        },
+        "required": ["prompt", "sessionId"]
+      },
+      "session/resume": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "additionalDirectories": "array",
+          "configOptions": "array",
+          "cwd": "string",
+          "mcpServers": "array",
+          "sessionId": null,
+          "systemPrompt": null
+        },
+        "required": ["cwd", "sessionId"]
+      },
+      "session/set_config_option": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "configId": null,
+          "sessionId": null
+        },
+        "required": ["configId", "sessionId"]
+      },
+      "session/set_mode": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "modeId": null,
+          "sessionId": null
+        },
+        "required": ["modeId", "sessionId"]
+      },
+      "session/set_model": {
+        "properties": {
+          "modelId": "string",
+          "sessionId": "string"
+        },
+        "required": ["modelId", "sessionId"],
+        "observation": "Legacy ACP session models dialect. This method is absent from SDK 2.9.1."
+      }
+    },
+    "ClientNotification": {
+      "session/cancel": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "sessionId": null
+        },
+        "required": ["sessionId"]
+      }
+    },
+    "ServerRequest": {
+      "elicitation/create": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "message": "string"
+        },
+        "required": ["message"]
+      },
+      "fs/read_text_file": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "limit": ["integer", "null"],
+          "line": ["integer", "null"],
+          "path": "string",
+          "sessionId": null
+        },
+        "required": ["path", "sessionId"]
+      },
+      "fs/write_text_file": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "content": "string",
+          "path": "string",
+          "sessionId": null
+        },
+        "required": ["content", "path", "sessionId"]
+      },
+      "session/request_permission": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "options": "array",
+          "sessionId": null,
+          "toolCall": null
+        },
+        "required": ["options", "sessionId", "toolCall"]
+      },
+      "terminal/create": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "args": "array",
+          "command": "string",
+          "cwd": ["string", "null"],
+          "env": "array",
+          "outputByteLimit": ["integer", "null"],
+          "sessionId": null
+        },
+        "required": ["command", "sessionId"]
+      },
+      "terminal/kill": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "sessionId": null,
+          "terminalId": null
+        },
+        "required": ["sessionId", "terminalId"]
+      },
+      "terminal/output": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "sessionId": null,
+          "terminalId": null
+        },
+        "required": ["sessionId", "terminalId"]
+      },
+      "terminal/release": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "sessionId": null,
+          "terminalId": null
+        },
+        "required": ["sessionId", "terminalId"]
+      },
+      "terminal/wait_for_exit": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "sessionId": null,
+          "terminalId": null
+        },
+        "required": ["sessionId", "terminalId"]
+      }
+    },
+    "ServerNotification": {
+      "session/update": {
+        "properties": {
+          "_meta": ["object", "null"],
+          "sessionId": null,
+          "update": null
+        },
+        "required": ["sessionId", "update"]
+      }
+    }
+  }
+}

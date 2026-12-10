@@ -205,6 +205,19 @@ export function automationTargetConversationId(
   return target?.conversationId;
 }
 
+/** Dedicated schedules retain their conversation while the Agent and workspace stay the same. */
+export function sameDedicatedScheduleTarget(
+  left: SchedulerAutomationTarget | undefined,
+  right: SchedulerAutomationTarget | undefined,
+): boolean {
+  return (
+    left?.kind === 'dedicated' &&
+    right?.kind === 'dedicated' &&
+    left.agent === right.agent &&
+    left.workspace?.projectSlug === right.workspace?.projectSlug
+  );
+}
+
 /**
  * Fixed policy for automations that target a conversation. Published so the
  * UI and docs can state the numbers instead of restating them.
@@ -471,6 +484,8 @@ export interface AddJobOpts {
   target?: SchedulerAutomationTarget;
   /** See {@link SchedulerJob.projectId}. */
   projectId?: string;
+  /** Server-only: create the schedule paused. */
+  enabled?: boolean;
   /** Server-only: the route records the admitted creator. */
   createdBy?: SchedulerAutomationCreator;
   /**

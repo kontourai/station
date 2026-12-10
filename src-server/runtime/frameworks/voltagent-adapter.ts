@@ -5,9 +5,12 @@
  * framework-agnostic interfaces in runtime/types.ts.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
+import type { LanguageModelV3 } from '@ai-sdk/provider';
 import { currentAgentTurn } from '@kontourai/agent-runtime';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import type { ConversationPromptTokenBreakdown } from '@kontourai/station-contracts/conversation-context-boundary';
 import type {
   MCPConnection,
   MCPLocalConnectionCustody,
@@ -22,7 +25,13 @@ import {
   type Tool,
   ToolDeniedError,
 } from '@voltagent/core';
-import { jsonSchema, type PrepareStepFunction, type UIMessage } from 'ai';
+import {
+  jsonSchema,
+  type LanguageModelUsage,
+  type PrepareStepFunction,
+  type UIMessage,
+  wrapLanguageModel,
+} from 'ai';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import { createPromptOnlyMemoryView } from '../../adapters/file/memory-adapter-prompt-view.js';
 import { resolveMaxSteps } from '../../constants.js';
@@ -47,6 +56,7 @@ import {
   executeDurableTool,
   rememberDurableToolReplay,
 } from '../agents/durable-agent-tools.js';
+import type { StationTemplatePrompt } from '../agents/runtime-template-variables.js';
 import {
   currentUnattendedPrincipal,
   currentUnattendedRunId,
@@ -54,6 +64,7 @@ import {
 import { currentAuthorizedTurnCorrelation } from '../conversation/authorized-turn-correlation.js';
 import { createConfiguredDispatchModel } from '../conversation/dispatch-model-policy.js';
 import { createInboxStepPreparation } from '../conversation/inbox-model-step.js';
+import { getMessageTextContent } from '../conversation/usage-stats.js';
 import * as MCPManager from '../mcp/mcp-manager.js';
 import {
   createNativeOutputDeclarationTool,
@@ -99,10 +110,17 @@ import {
   durableStationLanguageModel,
 } from './framework-model-factory.js';
 import {
-  modelConnectionConfigurationDigest,
+  inheritDirectModelIdentity,
+  modelConnectionBinding,
   modelGenerationIdentity,
   observeDirectModelIdentity,
 } from './model-generation-identity.js';
+import {
+  canonicalStationAgentTools,
+  estimateStationAgentPrompt,
+  foldFinishedToolWork,
+  reportedStationAgentCacheUsage,
+} from './station-agent-prompt.js';
 import {
   extractToolPurpose,
   rememberToolPurpose,
@@ -122,6 +140,7 @@ export interface AgentBundle {
 
 export interface CreateAgentOptions {
   processedPrompt: string | (() => string);
+  templatePrompt?: StationTemplatePrompt;
   memoryAdapter: FileMemoryAdapter;
   configLoader: ConfigLoader;
   mcpConfigs: Map<string, MCPConnection>;
@@ -545,8 +564,24 @@ function bindDefaultTopP(agent: Agent, topP: number | undefined): void {
   }
 }
 
+interface StationAgentPromptPolicy {
+  foldTools(): boolean;
+  inspect(): boolean;
+}
+
+const streamingTemplate = new AsyncLocalStorage<StationTemplatePrompt>();
+
+const stepPromptTokens = new WeakMap<
+  object,
+  ConversationPromptTokenBreakdown
+>();
+
 /** Live chat registers the raw Agent; model-only composition must survive that boundary. */
-function bindModelInputComposition(agent: Agent): void {
+function bindModelInputComposition(
+  agent: Agent,
+  policy?: StationAgentPromptPolicy,
+  templatePrompt?: StationTemplatePrompt,
+): void {
   const streamText = agent.streamText;
   Object.defineProperty(agent, 'streamText', {
     configurable: true,
@@ -563,45 +598,126 @@ function bindModelInputComposition(agent: Agent): void {
       },
     ) {
       const { composeModelInput, ...invokeOptions } = options ?? {};
+      const inspect = Boolean(
+        currentAuthorizedTurnCorrelation() && policy?.inspect(),
+      );
+      const fold = policy?.foldTools() === true;
+      let turnContextTokens = 0;
+      let promptTokens: ConversationPromptTokenBreakdown | undefined;
+      const inputLength = (value: string | ModelInputMessage[]) =>
+        typeof value === 'string'
+          ? value.length
+          : value.reduce(
+              (sum, message) => sum + getMessageTextContent(message).length,
+              0,
+            );
+      const compose: ModelInputComposer | undefined =
+        composeModelInput || templatePrompt?.turnContext
+          ? (original) => {
+              const composed = composeModelInput?.(original) ?? original;
+              const context = templatePrompt?.turnContext?.();
+              const modelInput = !context
+                ? composed
+                : typeof composed === 'string'
+                  ? `${context}\n\n${composed}`
+                  : [
+                      {
+                        role: 'user' as const,
+                        parts: [{ type: 'text' as const, text: context }],
+                      },
+                      ...composed,
+                    ];
+              if (inspect) {
+                turnContextTokens = Math.ceil(
+                  Math.max(0, inputLength(modelInput) - inputLength(original)) /
+                    4,
+                );
+              }
+              return modelInput;
+            }
+          : undefined;
+      const prepare = createInboxStepPreparation(
+        invokeOptions.prepareStep ?? agent.prepareStep,
+        {
+          memory: agent.getMemory(),
+          userId: invokeOptions.userId,
+          conversationId: invokeOptions.conversationId,
+        },
+      );
+      const prepareStep: PrepareStepFunction = async (step) => {
+        const prepared = await prepare(step);
+        const model = prepared?.model ?? step.model;
+        if (
+          !inspect ||
+          typeof model === 'string' ||
+          model.specificationVersion !== 'v3'
+        )
+          return prepared;
+        promptTokens = undefined;
+        return {
+          ...prepared,
+          model: wrapLanguageModel({
+            model,
+            middleware: {
+              specificationVersion: 'v3',
+              transformParams: async ({ params }) => {
+                promptTokens = estimateStationAgentPrompt(
+                  params,
+                  turnContextTokens,
+                );
+                return params;
+              },
+            },
+          }),
+        };
+      };
       // The tail is matched by id, so an authored message gets one
       // before VoltAgent sees (and stores) it.
       const authored: string | ModelInputMessage[] =
-        composeModelInput && Array.isArray(input)
+        compose && Array.isArray(input)
           ? input.map((message) =>
               message.id ? message : { ...message, id: randomUUID() },
             )
           : input;
-      return Reflect.apply(streamText, agent, [
-        authored,
-        {
-          ...invokeOptions,
-          prepareStep: createInboxStepPreparation(
-            invokeOptions.prepareStep ?? agent.prepareStep,
-            {
-              memory: agent.getMemory(),
-              userId: invokeOptions.userId,
-              conversationId: invokeOptions.conversationId,
-            },
-          ),
-          // #3112: VoltAgent persists (and titles from) the input it is handed,
-          // so it is handed the authored turn and the context joins only the
-          // messages prepared for the model.
-          ...(composeModelInput
-            ? {
-                hooks: {
-                  ...invokeOptions.hooks,
-                  onPrepareMessages: chainAfterComposition(
-                    composeInputAtModelSeam(authored, composeModelInput),
-                    // VoltAgent's own precedence: the caller's hook, else the
-                    // agent's.
-                    invokeOptions.hooks?.onPrepareMessages ??
-                      agent.hooks?.onPrepareMessages,
-                  ),
-                },
-              }
-            : {}),
-        },
-      ]);
+      const invoke = () =>
+        Reflect.apply(streamText, agent, [
+          authored,
+          {
+            ...invokeOptions,
+            prepareStep,
+            hooks: {
+              ...invokeOptions.hooks,
+              ...(inspect &&
+                ({
+                  onStepFinish: async (args) => {
+                    if (promptTokens)
+                      stepPromptTokens.set(args.context, promptTokens);
+                    await invokeOptions.hooks?.onStepFinish?.(args);
+                  },
+                } satisfies AgentHooks)),
+              ...((compose || fold) && {
+                onPrepareMessages: chainAfterComposition(
+                  async ({ messages }) => {
+                    const history = fold
+                      ? foldFinishedToolWork(messages)
+                      : messages;
+                    return compose
+                      ? composeInputAtModelSeam(
+                          authored,
+                          compose,
+                        )({ messages: history })
+                      : { messages: history };
+                  },
+                  invokeOptions.hooks?.onPrepareMessages ??
+                    agent.hooks?.onPrepareMessages,
+                ),
+              }),
+            } satisfies AgentHooks,
+          },
+        ]);
+      return templatePrompt
+        ? streamingTemplate.run(templatePrompt, invoke)
+        : invoke();
     },
   });
 }
@@ -612,8 +728,10 @@ class VoltAgentWrapper implements IAgent {
     private purposeEnabledToolNames: ReadonlySet<string> = new Set(),
     readonly instructions?: string | (() => string),
     private readonly toolView?: (tools: ITool[]) => IAgent,
+    promptPolicy?: StationAgentPromptPolicy,
+    templatePrompt?: StationTemplatePrompt,
   ) {
-    bindModelInputComposition(inner);
+    bindModelInputComposition(inner, promptPolicy, templatePrompt);
   }
 
   withAdditionalTools(tools: ITool[]): IAgent {
@@ -948,15 +1066,22 @@ export function createVoltAgentLifecycleHooks(
   return createHooks({
     onStepFinish: async ({ context, step, agent }) => {
       const actualModel = agent.model;
-      const usage = step?.usage;
+      const usage:
+        | (LanguageModelUsage & {
+            promptTokens?: number;
+            completionTokens?: number;
+          })
+        | undefined = step?.usage;
       const inputTokens = usage?.inputTokens ?? usage?.promptTokens;
       const outputTokens = usage?.outputTokens ?? usage?.completionTokens;
       const modelId = step?.response?.modelId;
       if (
         typeof modelId !== 'string' ||
         !modelId ||
+        typeof inputTokens !== 'number' ||
         !Number.isSafeInteger(inputTokens) ||
         inputTokens < 0 ||
+        typeof outputTokens !== 'number' ||
         !Number.isSafeInteger(outputTokens) ||
         outputTokens < 0
       )
@@ -973,6 +1098,8 @@ export function createVoltAgentLifecycleHooks(
         inputTokenAccounting: 'total',
         inputTokens,
         outputTokens,
+        ...reportedStationAgentCacheUsage(usage),
+        promptTokenBreakdown: stepPromptTokens.get(context),
       });
     },
     onToolStart: async ({ tool, context, args, options }) => {
@@ -1239,7 +1366,36 @@ function withDurableVoltEntry(hooks: AgentHooks): AgentHooks {
   };
 }
 
+function stationAgentInstructions(
+  original: string | (() => string),
+  templatePrompt?: StationTemplatePrompt,
+) {
+  if (!templatePrompt) return original;
+  return () => {
+    if (streamingTemplate.getStore() === templatePrompt)
+      return templatePrompt.instructions;
+    return typeof original === 'function' ? original() : original;
+  };
+}
+
+function stationVoltModel(model: LanguageModelV3): LanguageModelV3 {
+  return inheritDirectModelIdentity(
+    model,
+    wrapLanguageModel({
+      model: durableStationLanguageModel(model),
+      middleware: {
+        specificationVersion: 'v3',
+        transformParams: async ({ params }) =>
+          params.tools
+            ? { ...params, tools: canonicalStationAgentTools(params.tools) }
+            : params,
+      },
+    }),
+  );
+}
+
 export class VoltAgentFramework {
+  constructor(private readonly promptPolicy?: StationAgentPromptPolicy) {}
   async createAgent(
     slug: string,
     spec: AgentSpec,
@@ -1249,7 +1405,7 @@ export class VoltAgentFramework {
     const selectedModel = await this.createModel(spec, config);
     const model =
       selectedModel?.specificationVersion === 'v3'
-        ? durableStationLanguageModel(selectedModel)
+        ? stationVoltModel(selectedModel)
         : selectedModel;
 
     // Create memory. `createPromptOnlyMemoryView` filters the
@@ -1303,7 +1459,10 @@ export class VoltAgentFramework {
       );
       const agent = new Agent({
         name: slug,
-        instructions: opts.processedPrompt,
+        instructions: stationAgentInstructions(
+          opts.processedPrompt,
+          opts.templatePrompt,
+        ),
         model,
         memory,
         // Normalize to real VoltAgent Tools so builtin/hand-rolled tools (plain
@@ -1360,6 +1519,8 @@ export class VoltAgentFramework {
             throw new Error('Agent tool approvals are unavailable.');
           return createToolView(addAgentTools(tools, additions));
         },
+        this.promptPolicy,
+        opts.templatePrompt,
       );
       // #4515: a registered Agent is Station's agent. Gated on the inner
       // Agent, which Station registers as the live chat agent (`raw`) and
@@ -1445,19 +1606,17 @@ export class VoltAgentFramework {
     if (dispatchModel) return dispatchModel;
     const model = await createVoltAgentManagedModel({
       providerConnection: binding.providerConnection,
+      modelConnectionFailover:
+        config.dispatchEvidenceSource?.modelConnectionFailover,
       modelId: binding.modelId,
       spec,
       appConfig: config.appConfig,
     });
     if (typeof model === 'object' && model !== null)
-      return observeDirectModelIdentity(model, {
-        connectionId: binding.providerConnection.id,
-        modelId: binding.modelId,
-        providerType: binding.providerConnection.type,
-        configurationDigest: modelConnectionConfigurationDigest(
-          binding.providerConnection,
-        ),
-      });
+      return observeDirectModelIdentity(
+        model,
+        modelConnectionBinding(binding.providerConnection, binding.modelId),
+      );
     return model;
   }
 
@@ -1466,6 +1625,7 @@ export class VoltAgentFramework {
     agentId?: string;
     name: string;
     instructions: string | (() => string);
+    templatePrompt?: StationTemplatePrompt;
     model: any;
     tools?: ITool[];
     maxSteps?: number;
@@ -1488,10 +1648,13 @@ export class VoltAgentFramework {
       );
       const agent = new Agent({
         name: opts.name,
-        instructions: opts.instructions,
+        instructions: stationAgentInstructions(
+          opts.instructions,
+          opts.templatePrompt,
+        ),
         model:
           opts.model?.specificationVersion === 'v3'
-            ? durableStationLanguageModel(opts.model)
+            ? stationVoltModel(opts.model)
             : opts.model,
         // Temp/default agents bypass persisted-agent loading, but must still
         // register hand-rolled Station tools as real Volt tools.
@@ -1535,6 +1698,8 @@ export class VoltAgentFramework {
             throw new Error('Agent tool approvals are unavailable.');
           return createToolView(addAgentTools(opts.tools ?? [], additions));
         },
+        opts.purpose === 'agent-run' ? this.promptPolicy : undefined,
+        opts.templatePrompt,
       );
       // #4515: on the inner Agent, as for a registered one (`raw`).
       if (opts.purpose === 'agent-run') gateStationAgentRuns(agent);

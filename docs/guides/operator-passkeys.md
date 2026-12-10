@@ -72,15 +72,15 @@ authority.
 
 ## Sign in from a paired browser
 
-1. Open **Paired devices**. A browser without inventory access offers **Sign in
+1. Open **Devices with access**. A browser without inventory access offers **Sign in
    as operator** when an HTTPS consent origin is available. If the Device
    credential is no longer live, the panel asks you to **Reconnect it** first;
    operator sign-in requires a paired Device.
 2. Open that link, or go directly to `<consent origin>/operator/sign-in`.
    Choose **Sign in with passkey** and complete user verification (biometric
    or PIN). A passkey prompt on the app origin is never part of this flow.
-3. Return to Paired devices. Its next refresh loads the inventory and shows
-   the session's absolute expiry. Choose **Change access**, **Revoke** or
+3. Return to Devices with access. Its next refresh loads the inventory and shows
+   the session's absolute expiry. Choose **Change access**, **Remove** or
    **Remove record** to request a fresh passkey confirmation. The panel has no
    operator-credential paste field.
 4. Choose **Sign out**, then confirm on the consent-origin page to end the
@@ -88,11 +88,12 @@ authority.
 
 To approve an ordinary pending Device pairing, open its review in **Needs
 attention** or the pairing panel. If asked, sign in as operator and return to
-the request. Choose **Approve**, then open **Review and confirm with passkey**
-and confirm the requested access. The request remains pending until the
-passkey confirmation succeeds; a denied, expired or changed request cannot be
-approved by an earlier review. Account-bound and delegation requests still
-require the host approval path.
+the request. Choose **Continue** and open the passkey review. On the consent
+page, type the six digits shown on the requesting device, choose **Approve**
+and confirm with your passkey. A different number turns down that request.
+An expired or already decided request, an ended session or a revoked passkey
+stops approval. Account binding also takes the number on the consent page.
+Delegation uses its host approval path.
 
 The session uses `__Host-station-operator`, a Secure, HttpOnly,
 SameSite=Strict cookie with Path=/ and no Domain. Cookies are scoped by hostname,

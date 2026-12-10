@@ -12,16 +12,25 @@
  * (`/api/isolated-repairs`), which checks that preview's setup. Disabling
  * and deleting narrow authority, so they need no expected fingerprint and
  * stay available while the observation preview is off.
+ *
+ * #5869: a `dispatch-task` rule may declare `steps` only while the
+ * `automation-steps` preview is on; off, the field is refused as any unknown
+ * field is. `POST /runs/:target/answer` records a person's choice at a
+ * stepped run's question. It is the only thing that admits the run's next
+ * step, so it takes the operator in person like every other mutation.
  */
 
 import {
   AUTOMATION_ACTION_KINDS,
+  AUTOMATION_EVENT_TYPES,
+  AUTOMATION_EXECUTION_LIMITS,
   type AutomationActionsUnavailable,
   type AutomationDeliveryRecord,
   type AutomationEpisodeRecord,
   type AutomationPollRecord,
   type AutomationRule,
   type AutomationRuleList,
+  type AutomationSource,
   type AutomationSourceList,
 } from '@kontourai/station-contracts/automation';
 import {
@@ -32,7 +41,10 @@ import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { automationConfigurationFingerprint } from '../../services/automation/automation-intent.js';
-import type { RetryEpisodeOutcome } from '../../services/automation/automation-ledger.js';
+import type {
+  AutomationStepAnswerOutcome,
+  RetryEpisodeOutcome,
+} from '../../services/automation/automation-ledger.js';
 import { boundedText } from '../../services/automation/automation-operator.js';
 import {
   AUTOMATION_PROJECTS_UNAVAILABLE,
@@ -41,6 +53,13 @@ import {
   AutomationValidationError,
   projectAutomationSource,
 } from '../../services/automation/automation-store.js';
+import {
+  assertGitHubNewItemsPreview,
+  GITHUB_NEW_ITEMS_PREVIEW_REFUSAL,
+  GitHubNewItemsPreviewDisabled,
+  withNextPollTimes,
+} from '../../services/automation/github-poll.js';
+import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { Logger } from '../../utils/logger.js';
 
@@ -74,6 +93,21 @@ export interface AutomationRouteDependencies {
   /** Why no automation Task can start now, while that lasts. */
   actionsUnavailable?(): AutomationActionsUnavailable | undefined;
   retryEpisode?(ruleId: string, episodeId: string): RetryEpisodeOutcome;
+  /** #5869: the `automation-steps` preview; absent means off. */
+  stepsPreview?: FeaturePreviewSelector;
+  newItemsPreview?: FeaturePreviewSelector | undefined;
+  /**
+   * #5869: whether a rule's Agent runs on an engine that may run a rule in
+   * steps. Absent, no stepped rule is written.
+   */
+  steppedEngine?: SteppedEngineCheck;
+  /** #5869: record and apply a person's choice at a run's open question. */
+  answerStep?(input: {
+    intentId: string;
+    waitId: string;
+    choiceId: string;
+    principalId: string;
+  }): Promise<AutomationStepAnswerOutcome>;
   /** Throws unless the request is a person acting in person. */
   operator?(request: Request): Promise<AutomationOperator>;
 }
@@ -90,47 +124,96 @@ const id = z.string().min(1).max(128);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const matcher = z
   .object({
-    type: z.literal('github.workflow_run.completed'),
+    type: z.enum(AUTOMATION_EVENT_TYPES),
     where: z.record(
       z.string().max(64),
       z.union([z.string().max(256), z.array(z.string().max(256)).max(16)]),
     ),
   })
   .strict();
-/** Exactly the editable `dispatch-task` rule; the store validates the rest. */
-const dispatchRule = z
-  .object({
-    name: z.string().min(1).max(128),
-    match: matcher,
-    episode: z
+const slug = z.string().min(1).max(32);
+/** A rule's ordered steps (#5869); the store validates their rules. */
+const ruleSteps = z
+  .array(
+    z
       .object({
-        keyFields: z.array(z.string().max(64)).max(8),
-        closeOn: matcher.optional(),
-        maxAttempts: z.number().int().positive(),
-      })
-      .strict()
-      .optional(),
-    action: z
-      .object({
-        kind: z.literal('dispatch-task'),
-        projectId: id,
-        agentId: id,
+        id: slug,
         instructions: z.string().min(1).max(8192),
-        approvalMode: z.enum(['ask', 'auto', 'connection-default']).optional(),
-        budget: z
+        ask: z
           .object({
-            maxTurns: z.number().int().positive(),
-            maxTokens: z.number().int().positive(),
-            maxWallRuntimeMs: z.number().int().positive(),
+            question: z.string().min(1).max(500),
+            choices: z
+              .array(
+                z
+                  .object({
+                    id: slug,
+                    label: z.string().min(1).max(64),
+                    next: z.enum(['continue', 'stop']),
+                  })
+                  .strict(),
+              )
+              .max(4),
           })
-          .strict(),
+          .strict()
+          .optional(),
       })
       .strict(),
-    rateLimit: z
-      .object({ maxStartsPerHour: z.number().int().positive() })
+  )
+  .max(4);
+const dispatchAction = z
+  .object({
+    kind: z.literal('dispatch-task'),
+    projectId: id,
+    agentId: id,
+    instructions: z.string().min(1).max(8192),
+    approvalMode: z.enum(['ask', 'auto', 'connection-default']).optional(),
+    budget: z
+      .object({
+        maxTurns: z.number().int().positive(),
+        maxTokens: z.number().int().positive(),
+        maxWallRuntimeMs: z.number().int().positive(),
+      })
       .strict(),
   })
   .strict();
+/** Exactly the editable `dispatch-task` rule; the store validates the rest. */
+const dispatchRuleOf = <Action extends z.ZodTypeAny>(action: Action) =>
+  z
+    .object({
+      name: z.string().min(1).max(128),
+      match: matcher,
+      episode: z
+        .object({
+          keyFields: z.array(z.string().max(64)).max(8),
+          closeOn: matcher.optional(),
+          // #5570: a standing Task the rule reopens for later episodes. The
+          // store checks the pairing (a close matcher, a dispatch-task
+          // action, completeOnRecovery only beside a standing Task).
+          recurringTaskId: z
+            .string()
+            .min(1)
+            .max(AUTOMATION_EXECUTION_LIMITS.maxIdLength)
+            .optional(),
+          completeOnRecovery: z.boolean().optional(),
+          maxAttempts: z.number().int().positive(),
+        })
+        .strict()
+        .optional(),
+      action,
+      rateLimit: z
+        .object({ maxStartsPerHour: z.number().int().positive() })
+        .strict(),
+    })
+    .strict();
+const DISPATCH_RULE = dispatchRuleOf(dispatchAction);
+// `steps` is named only while its preview is on: off, it is an unknown
+// field of a strict object and is refused like one.
+const STEPPED_DISPATCH_RULE = dispatchRuleOf(
+  dispatchAction.extend({ steps: ruleSteps.optional() }).strict(),
+);
+/** An answer names the wait it answers, then one of that wait's choices. */
+const stepWaitId = z.string().regex(/^[0-9a-f]{32}$/);
+const stepAnswer = z.object({ waitId: stepWaitId, choiceId: slug }).strict();
 /** A disabled `github-poll` source; shared with the isolated repair surface. */
 export const automationPollSourceSchema = z
   .object({
@@ -198,6 +281,48 @@ function parseEpisodeTarget(
     return undefined;
   return { ruleId, episodeId };
 }
+
+/** Why an answer to a run's question was refused. */
+const ANSWER_REFUSALS: Record<
+  Exclude<AutomationStepAnswerOutcome['kind'], 'answered'>,
+  { status: 400 | 404 | 409; message: string }
+> = {
+  'not-found': { status: 404, message: 'No automation run with that id.' },
+  'not-waiting': {
+    status: 409,
+    message: 'That run is not waiting for an answer.',
+  },
+  'taken-over': {
+    status: 409,
+    message: 'A person took over that run’s chat, so it no longer continues.',
+  },
+  'stale-wait': {
+    status: 409,
+    message:
+      'That answer is for a question that is no longer open. Nothing was recorded.',
+  },
+  'already-answered': {
+    status: 409,
+    message: 'That question already has a different answer.',
+  },
+  'unknown-choice': {
+    status: 400,
+    message: 'That is not one of the question’s choices.',
+  },
+  expired: {
+    status: 409,
+    message: 'Nobody answered in time, so that run stopped.',
+  },
+  'preview-disabled': {
+    status: 404,
+    message:
+      'Enable Automation steps in Settings → Advanced → Feature previews.',
+  },
+  unavailable: {
+    status: 409,
+    message: 'Station could not check that run right now. Try again.',
+  },
+};
 
 const RETRY_REFUSALS: Record<
   Exclude<RetryEpisodeOutcome['kind'], 'retried'>,
@@ -316,6 +441,8 @@ export function createAutomationRoutes(
       }
       return await work(operator);
     } catch (error) {
+      if (error instanceof GitHubNewItemsPreviewDisabled)
+        return c.json(GITHUB_NEW_ITEMS_PREVIEW_REFUSAL, 404);
       if (error instanceof RouteRefusal)
         return c.json(
           {
@@ -360,14 +487,59 @@ export function createAutomationRoutes(
   };
   /** The operator's write lock re-proves the operator and the preview. */
   const current =
-    (operator: AutomationOperator | undefined, needsPreview: boolean) =>
+    (
+      operator: AutomationOperator | undefined,
+      needsPreview: boolean,
+      eventType?: AutomationRule['match']['type'],
+    ) =>
     async () => {
       await operator?.assertCurrent();
       if (needsPreview && !previewOn())
         throw new RouteRefusal(404, 'Automation observations are off.');
+      assertGitHubNewItemsPreview(eventType, deps.newItemsPreview);
     };
   const ruleOf = (rules: readonly AutomationRule[], ruleId: string) =>
     rules.find((rule) => rule.id === ruleId);
+  /** The request's rule: `steps` is read only while its preview is on. */
+  const parseRule = (value: unknown): z.infer<typeof STEPPED_DISPATCH_RULE> =>
+    deps.stepsPreview?.select({ enabled: () => true, disabled: () => false })
+      ? parse(STEPPED_DISPATCH_RULE, value)
+      : parse(DISPATCH_RULE, value);
+
+  /**
+   * #5869: a rule in steps is written only for an Agent whose engine may
+   * run one, known now and on this Station. The refusal says which engines
+   * can, from the adapters' own declarations.
+   */
+  const assertSteppedEngine = async (
+    rule: z.infer<typeof STEPPED_DISPATCH_RULE>,
+  ) => {
+    if (!rule.action.steps?.length) return;
+    // First, because it is true whatever the engine: a person who states an
+    // approval mode on a rule in steps is told so, not told about the engine.
+    if (rule.action.approvalMode !== undefined)
+      throw new RouteRefusal(
+        400,
+        'A rule that runs in steps states no approval mode. Its steps run on an engine that answers in text and never asks for approval. Remove the approval mode, or remove the steps.',
+        'automation_step_approval_mode_stated',
+      );
+    const answer = await deps.steppedEngine?.({
+      agentId: rule.action.agentId,
+      projectId: rule.action.projectId,
+    });
+    if (answer?.supported === true) return;
+    if (answer?.supported === false)
+      throw new RouteRefusal(
+        400,
+        answer.message,
+        'automation_step_engine_unsupported',
+      );
+    throw new RouteRefusal(
+      409,
+      'Station cannot tell right now which engine this rule’s Agent runs on, so it cannot run in steps. Try again.',
+      'automation_step_engine_unsupported',
+    );
+  };
 
   app.get('/deliveries', (c) =>
     guard(c, 'read', async () => {
@@ -377,11 +549,20 @@ export function createAutomationRoutes(
           400,
           `limit must be an integer from 1 to ${AUTOMATION_DELIVERIES_MAX_LIMIT}`,
         );
+      const polls = deps.listPolls();
+      // Each stream's next look comes from the current settings, as the
+      // poller decides it; without them the records say nothing of it.
+      let sources: readonly AutomationSource[] = [];
+      try {
+        sources = deps.store?.read().sources ?? [];
+      } catch {
+        sources = [];
+      }
       return c.json({
         success: true,
         data: {
           deliveries: deps.listDeliveries(limit),
-          polls: deps.listPolls(),
+          polls: withNextPollTimes(polls, sources),
         },
       });
     }),
@@ -494,10 +675,12 @@ export function createAutomationRoutes(
         raw,
       ).sourceId;
       const { sourceId: _sourceId, ...rest } = raw as Record<string, unknown>;
-      const rule = parse(dispatchRule, rest);
+      const rule = parseRule(rest);
+      assertGitHubNewItemsPreview(rule.match.type, deps.newItemsPreview);
+      await assertSteppedEngine(rule);
       const created = await store().createRule(
         { ...rule, sourceId },
-        current(operator, true),
+        current(operator, true, rule.match.type),
       );
       return c.json({ success: true, data: created }, 201);
     }),
@@ -514,7 +697,9 @@ export function createAutomationRoutes(
         string,
         unknown
       >;
-      const rule = parse(dispatchRule, rest);
+      const rule = parseRule(rest);
+      assertGitHubNewItemsPreview(rule.match.type, deps.newItemsPreview);
+      await assertSteppedEngine(rule);
       const updated = await store().updateRule(
         {
           id: c.req.param('target'),
@@ -522,7 +707,7 @@ export function createAutomationRoutes(
           kinds: ['dispatch-task'],
           rule,
         },
-        current(operator, true),
+        current(operator, true, rule.match.type),
       );
       return c.json({ success: true, data: updated });
     }),
@@ -544,6 +729,7 @@ export function createAutomationRoutes(
           'Enable an isolated repair rule from the isolated repair surface.',
           'repair_surface_required',
         );
+      assertGitHubNewItemsPreview(rule.match.type, deps.newItemsPreview);
       await store().setEnabled(
         {
           kind: 'rule',
@@ -551,7 +737,7 @@ export function createAutomationRoutes(
           expectedFingerprint: input.expectedFingerprint,
           mode: 'live',
         },
-        current(operator, true),
+        current(operator, true, rule.match.type),
       );
       return c.json({ success: true });
     }),
@@ -633,6 +819,54 @@ export function createAutomationRoutes(
           retry: outcome.intent.retry ?? 0,
         },
       });
+    }),
+  );
+
+  app.post('/runs/:target/answer', (c) =>
+    guard(c, 'mutation', async (operator) => {
+      const target = c.req.param('target');
+      if (!digest.safeParse(target).success)
+        throw new RouteRefusal(400, 'Invalid automation run');
+      const raw = await body(c.req.raw);
+      // A choice id alone does not say which question it answers: an answer
+      // that names no wait is refused with its own code, before anything
+      // else is read from it.
+      if (
+        !raw ||
+        typeof raw !== 'object' ||
+        (raw as { waitId?: unknown }).waitId === undefined
+      )
+        throw new RouteRefusal(
+          400,
+          'An answer names the question it answers. Nothing was recorded.',
+          'automation_step_wait_required',
+        );
+      const input = parse(stepAnswer, raw);
+      if (!deps.answerStep || !operator)
+        throw new RouteRefusal(404, 'Automations not found');
+      // Re-proved here, immediately before the choice is recorded.
+      await operator.assertCurrent();
+      const outcome = await deps.answerStep({
+        intentId: target,
+        waitId: input.waitId,
+        choiceId: input.choiceId,
+        principalId: operator.id,
+      });
+      if (outcome.kind !== 'answered') {
+        const refusal = ANSWER_REFUSALS[outcome.kind];
+        throw new RouteRefusal(
+          refusal.status,
+          refusal.message,
+          outcome.kind === 'not-found'
+            ? 'automation_not_found'
+            : outcome.kind === 'preview-disabled'
+              ? 'feature_preview_disabled'
+              : outcome.kind === 'stale-wait'
+                ? 'automation_step_wait_stale'
+                : outcome.kind,
+        );
+      }
+      return c.json({ success: true, data: outcome.result });
     }),
   );
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
@@ -11,6 +12,7 @@ export { useIsMobile };
 
 export function useProjectSidebarState() {
   const isMobile = useIsMobile();
+  const { foldSidebar } = useChatWorkspacePreview();
   // Persisted via the device-settings store (archive#settings-revamp slice
   // 2 — previously its own raw `station-sidebar-collapsed` localStorage
   // key). Defaults to expanded so the labels are visible on first run — an
@@ -32,7 +34,8 @@ export function useProjectSidebarState() {
           ? document.activeElement
           : null;
       if (!isMobile) {
-        setDeviceSetting('projectSidebarCollapsed', !collapsed);
+        if (!foldSidebar)
+          setDeviceSetting('projectSidebarCollapsed', !collapsed);
         return;
       }
       mobileTriggerRef.current = eventTrigger ?? activeTrigger;
@@ -40,7 +43,7 @@ export function useProjectSidebarState() {
     };
     window.addEventListener('toggle-sidebar', handler);
     return () => window.removeEventListener('toggle-sidebar', handler);
-  }, [isMobile, collapsed, setDeviceSetting]);
+  }, [isMobile, collapsed, foldSidebar, setDeviceSetting]);
 
   const effectiveCollapsed = isMobile ? !mobileOpen : collapsed;
 

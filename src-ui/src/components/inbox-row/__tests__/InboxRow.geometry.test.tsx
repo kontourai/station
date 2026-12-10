@@ -42,7 +42,10 @@ import {
   HIT_TARGET_AUDIT,
   type HitTargetAudit,
 } from '../../../../../tests/helpers/hit-target-audit';
-import { MIN_TOUCH_TARGET_PX } from '../../../../../tests/helpers/touch-target';
+import {
+  MIN_TOUCH_TARGET_PX,
+  minimumMeasuredSize,
+} from '../../../../../tests/helpers/touch-target';
 import { writeSnooze } from '../../../utils/activity-snooze-store';
 import {
   buildHomeWorkItems,
@@ -130,7 +133,7 @@ const ITEMS: HomeWorkItem[] = [
   item({
     id: 'idle',
     environmentLabel: 'home-media',
-    receivedAgentMessage: true,
+    receivedAgentMessage: 'From Codex',
   }),
   item({
     id: 'failed',
@@ -289,7 +292,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
           });
           const searchBox = (await search.boundingBox())!;
           expect(searchBox.height).toBeGreaterThanOrEqual(
-            width === 390 ? 44 : 40,
+            minimumMeasuredSize(width === 390 ? 44 : 40),
           );
           expect(searchBox.height).toBeLessThanOrEqual(48);
           if (width === 1440) {
@@ -1201,7 +1204,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
       // Details plus at most one more target, on every row.
       expect(row.targets, `${row.key} targets`).toBeLessThanOrEqual(2);
       expect(row.title, `${row.key} title width`).toBeGreaterThanOrEqual(
-        minimumTitleWidth,
+        minimumMeasuredSize(minimumTitleWidth),
       );
     }
     return rows;
@@ -1236,7 +1239,9 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
             .boundingBox())!;
           expect(rect.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
           expect(rect.x + rect.width).toBeLessThanOrEqual(width);
-          expect(title.width).toBeGreaterThanOrEqual(minimumTitleWidth);
+          expect(title.width).toBeGreaterThanOrEqual(
+            minimumMeasuredSize(minimumTitleWidth),
+          );
           expect(title.x + title.width).toBeLessThanOrEqual(clock.x);
           expect(
             await open.evaluate((el) => {

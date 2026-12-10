@@ -17,6 +17,8 @@ export type ConnectionCandidateProviderStatus =
 export interface ConnectionCandidateProviderResult {
   providerId: string;
   status: ConnectionCandidateProviderStatus;
+  /** The platform's own way to fix this status, such as a settings path. */
+  remedy?: string;
 }
 
 export interface ConnectionCandidateDiscoveryResult {
@@ -30,6 +32,8 @@ export class ConnectionCandidateProviderError extends Error {
       ConnectionCandidateProviderStatus,
       'available' | 'empty'
     >,
+    /** One sentence naming the platform's fix, shown with the status. */
+    readonly remedy?: string,
   ) {
     super(`Connection discovery ${status}`);
   }
@@ -157,6 +161,44 @@ export function connectionCandidateProviderCount(): number {
   return providers.size;
 }
 
+/** Providers offered without a visibility check (see `available`). */
+export function unconditionalConnectionCandidateProviderCount(): number {
+  let count = 0;
+  for (const provider of providers.values()) if (!provider.available) count++;
+  return count;
+}
+
+const AVAILABILITY_TIMEOUT_MS = 5_000;
+
+/**
+ * Asks every provider's visibility check now and counts the ones offered.
+ * A check that rejects, answers anything but `true` or takes longer than five
+ * seconds hides its provider.
+ */
+export async function countAvailableConnectionCandidateProviders(): Promise<number> {
+  const answers = await Promise.all(
+    [...providers.values()].map(async (provider) => {
+      if (!provider.available) return true;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return (
+          (await Promise.race([
+            provider.available(),
+            new Promise<false>((resolve) => {
+              timer = setTimeout(() => resolve(false), AVAILABILITY_TIMEOUT_MS);
+            }),
+          ])) === true
+        );
+      } catch {
+        return false;
+      } finally {
+        clearTimeout(timer);
+      }
+    }),
+  );
+  return answers.filter(Boolean).length;
+}
+
 export async function discoverConnectionCandidates(
   options: {
     signal?: AbortSignal;
@@ -218,17 +260,25 @@ export async function discoverConnectionCandidates(
             },
           };
         } catch (error) {
+          const status = signal.aborted
+            ? timedOut
+              ? ('timed-out' as const)
+              : ('cancelled' as const)
+            : error instanceof ConnectionCandidateProviderError
+              ? error.status
+              : ('failed' as const);
+          const remedy =
+            !signal.aborted &&
+            error instanceof ConnectionCandidateProviderError &&
+            error.remedy?.trim()
+              ? error.remedy.trim().slice(0, 200)
+              : undefined;
           return {
             candidates: [],
             provider: {
               providerId: provider.id,
-              status: signal.aborted
-                ? timedOut
-                  ? ('timed-out' as const)
-                  : ('cancelled' as const)
-                : error instanceof ConnectionCandidateProviderError
-                  ? error.status
-                  : ('failed' as const),
+              status,
+              ...(remedy ? { remedy } : {}),
             },
           };
         }

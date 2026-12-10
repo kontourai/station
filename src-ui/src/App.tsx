@@ -1,11 +1,8 @@
 import {
   type ConnectionFailureReason,
-  connectionFailureCopy,
   useConnectionStatus,
   useConnections,
-  usePendingPairingApproval,
 } from '@kontourai/station-connect';
-import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
 import {
   useProjectLayoutQuery,
   useProjectLayoutsQuery,
@@ -14,6 +11,11 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppViewContent } from './app-shell/AppViewContent';
 import { LayoutChatPlacementContext } from './app-shell/chat-placement';
+import {
+  type ChatWorkspacePreview,
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from './app-shell/chat-workspace-preview';
 import { HomeRoutePendingSkeleton } from './app-shell/HomeRoutePendingSkeleton';
 import { PromptLinkHost } from './app-shell/PromptLinkHost';
 import { resolveLayoutChatPlacement } from './app-shell/project-layout-kind';
@@ -38,11 +40,13 @@ import { Header } from './components/header/Header';
 import { LazyBoundary } from './components/LazyBoundary';
 import { NativeContextMenuGuard } from './components/NativeContextMenuGuard';
 import { ConnectionBannerSource } from './components/notifications/ConnectionBannerSource';
+import { HomeRecoveryBannerSource } from './components/notifications/HomeRecoveryBannerSource';
 import {
   SetupReturnNotice,
   StationDetailsHost,
   WorkspaceStationState,
 } from './components/notifications/StationConditions';
+import { ChatSidebarSlotsProvider } from './components/project-sidebar/chat-sidebar-slots';
 import { ProjectSidebar } from './components/project-sidebar/ProjectSidebar';
 import { Empty, ErrorState, useRetainedReadFailure } from './components/state';
 import { StationConnectionsProvider } from './connections/StationConnectionsContext';
@@ -65,6 +69,7 @@ import { useToast } from './contexts/ToastContext';
 import { useShowSurface } from './contexts/useShowSurface';
 import { useDeveloperFeatures } from './hooks/useDeveloperFeatures';
 import { useDockSlotPlacement } from './hooks/useIsMobile';
+import { useSurfaceVisibility } from './hooks/useSurfaceVisibilityFlags';
 import { isMainDesktopWindow } from './platform/native/mainWindow';
 import { foldedDockRegion } from './regions/region-model';
 
@@ -97,8 +102,14 @@ const loadShortcutsCheatsheet = () =>
  * gzip bytes of chunk-registration metadata, far more than the feature's own
  * eager bytes. See `DeferredAppOverlays`.
  */
+const loadHomeRouteHostFailure = () =>
+  import('./app-shell/HomeRouteHostFailure');
+
 const loadDeferredAppOverlays = () =>
   import('./components/DeferredAppOverlays');
+
+const loadChatWorkspaceGeometry = () =>
+  import('./app-shell/ChatWorkspaceGeometrySource');
 
 // Update availability is asynchronous chrome: it never contributes to the
 // first painted shell, and only presents a banner after its status request
@@ -234,6 +245,15 @@ function App({
     navigate,
   } = useNavigation();
   const isMobileViewport = useIsMobile();
+  const workspaceRoot = useRef<HTMLDivElement>(null);
+  const visibility = useSurfaceVisibility();
+  const chatWorkspaceEnabled = visibility.flags.has('chat-workspace');
+  const measureChatWorkspace = chatWorkspaceEnabled && !isMobileViewport;
+  const [geometry, setGeometry] = useState<ChatWorkspacePreview>();
+  const chatWorkspace = (measureChatWorkspace && geometry) || {
+    ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+    enabled: chatWorkspaceEnabled,
+  };
   const {
     available: availableDockSlotPlacements,
     effective: effectiveDockSlotPlacement,
@@ -475,8 +495,16 @@ function App({
   }
   const homeSurfaceSettled = homeSurfaceSettledFor === homeSurfaceIdentity;
 
+  const chatsPreviewPending =
+    currentView.type === 'chats' && visibility.previewsLoading;
   const displayCurrentView: NavigationView =
-    window.location.pathname === '/' ? { type: 'home' } : currentView;
+    window.location.pathname === '/'
+      ? { type: 'home' }
+      : currentView.type === 'chats' &&
+          !chatWorkspace.enabled &&
+          !chatsPreviewPending
+        ? { type: 'not-found', path: window.location.pathname }
+        : currentView;
   const isPanePopOut =
     isSecondaryWindow && displayCurrentView.type === 'workspace-pane';
   const selectedLayoutProjectSlug =
@@ -516,15 +544,18 @@ function App({
   // renders its own tabs and keeps the ambient regions (#1446), and one typed
   // 'coding' keeps Chat in the dock.
   const layoutChatPlacement =
-    displayCurrentView.type === 'layout' && !selectedLayoutUnknown
-      ? resolveLayoutChatPlacement(selectedLayout)
-      : 'none';
+    displayCurrentView.type === 'chats'
+      ? 'center'
+      : displayCurrentView.type === 'layout' && !selectedLayoutUnknown
+        ? resolveLayoutChatPlacement(selectedLayout)
+        : 'none';
   const isChatWorkspaceLayout = layoutChatPlacement === 'viewport';
   // A layout route waits for its type before mounting the ambient controller.
   // This prevents even a loading frame from owning both the dock and the
   // full-screen Chat layout's event listeners/state machine.
   const showAmbientChatDock =
     !isPanePopOut &&
+    displayCurrentView.type !== 'chats' &&
     (displayCurrentView.type !== 'layout' ||
       (!selectedLayoutUnknown && !isChatWorkspaceLayout));
   /**
@@ -668,7 +699,9 @@ function App({
   // removed rather than that it was closed (#2414): the Home branches below
   // swap this view for other states of the same URL, and a dialog taken down
   // by that swap must not travel history on its way out.
-  const routedView = (
+  const routedView = chatsPreviewPending ? (
+    <HomeRoutePendingSkeleton />
+  ) : (
     <DialogHistoryHostBoundary>
       <AppViewContent
         currentView={displayCurrentView}
@@ -747,11 +780,15 @@ function App({
               componentProps={{}}
             />
             <div
+              ref={workspaceRoot}
               className={
                 isPanePopOut ? 'app app--pane-pop-out' : 'app app--with-sidebar'
               }
+              data-chat-workspace={chatWorkspace.enabled || undefined}
+              data-chat-span-dock={chatWorkspace.spanDock || undefined}
             >
-              {/* SHELL-14: the shell chrome is already first in DOM order
+              <ChatWorkspacePreviewContext.Provider value={chatWorkspace}>
+                {/* SHELL-14: the shell chrome is already first in DOM order
               (measured: sidebar → toolbar → route → dock), so the keyboard
               defect was not the order — it was that there is no way PAST the
               chrome. This is the first focusable element in the document and
@@ -759,132 +796,145 @@ function App({
               an `href="#…"` link, because `navigation-store` preserves
               `location.hash` across every navigation: a fragment link would
               stick `#station-main` onto every subsequent URL. */}
-              <button
-                type="button"
-                className="skip-to-content"
-                onClick={() => {
-                  const main = document.getElementById('station-main');
-                  main?.focus();
-                  main?.scrollTo({ top: 0 });
-                }}
-              >
-                Skip to content
-              </button>
-              {!isPanePopOut && <ProjectSidebar />}
-              <div
-                className={`app__main${
-                  isMobileDockFullscreen
-                    ? ' app__main--mobile-dock-fullscreen'
-                    : ''
-                }`}
-              >
-                {!isPanePopOut && (
-                  <Header
-                    currentView={displayCurrentView}
-                    onNavigate={navigateToView}
-                  />
-                )}
-                <ConnectionBannerSource />
-                {stationRoutes && (
-                  <LazyBoundary
-                    load={loadStationRouteLearning}
-                    componentProps={{}}
-                    pending={null}
-                  />
-                )}
-                <StationDetailsHost />
+                <button
+                  type="button"
+                  className="skip-to-content"
+                  onClick={() => {
+                    const main = document.getElementById('station-main');
+                    main?.focus();
+                    main?.scrollTo({ top: 0 });
+                  }}
+                >
+                  Skip to content
+                </button>
+                {!isPanePopOut && <ProjectSidebar />}
+                <div
+                  className={`app__main${isPanePopOut ? ' app__main--pane-pop-out' : ''}${
+                    isMobileDockFullscreen
+                      ? ' app__main--mobile-dock-fullscreen'
+                      : ''
+                  }`}
+                >
+                  {!isPanePopOut && (
+                    <Header
+                      currentView={displayCurrentView}
+                      onNavigate={navigateToView}
+                    />
+                  )}
+                  <ConnectionBannerSource />
+                  <HomeRecoveryBannerSource />
+                  {stationRoutes && (
+                    <LazyBoundary
+                      load={loadStationRouteLearning}
+                      componentProps={{}}
+                      pending={null}
+                    />
+                  )}
+                  <StationDetailsHost />
 
-                {showShortcutsCheatsheet && (
-                  <LazyBoundary
-                    load={loadShortcutsCheatsheet}
-                    componentProps={{
-                      isOpen: true,
-                      onClose: () => setShowShortcutsCheatsheet(false),
-                    }}
-                    pending={null}
-                  />
-                )}
+                  {showShortcutsCheatsheet && (
+                    <LazyBoundary
+                      load={loadShortcutsCheatsheet}
+                      componentProps={{
+                        isOpen: true,
+                        onClose: () => setShowShortcutsCheatsheet(false),
+                      }}
+                      pending={null}
+                    />
+                  )}
 
-                {/* SHELL-14: the route outlet had no `main` landmark at all — a
+                  {/* SHELL-14: the route outlet had no `main` landmark at all — a
                 screen reader's landmark list held only the sidebar's `nav`
                 and the toolbar's `header`. `tabIndex={-1}` makes it a
                 programmatic focus target for the skip control without adding
                 a tab stop of its own. */}
-                <main
-                  className="main-content"
-                  style={
-                    isAmbientMobileDockFullscreen
-                      ? { visibility: 'hidden' }
-                      : undefined
-                  }
-                  id="station-main"
-                  tabIndex={-1}
-                  inert={isAmbientMobileDockFullscreen || undefined}
-                  aria-hidden={isAmbientMobileDockFullscreen || undefined}
-                >
-                  <div
-                    className="content-view fold-avoid-crease"
-                    ref={contentViewRef}
+                  <main
+                    className="main-content"
+                    style={
+                      isAmbientMobileDockFullscreen
+                        ? { visibility: 'hidden' }
+                        : undefined
+                    }
+                    id="station-main"
+                    tabIndex={-1}
+                    inert={isAmbientMobileDockFullscreen || undefined}
+                    aria-hidden={isAmbientMobileDockFullscreen || undefined}
                   >
-                    {[
-                      'home',
-                      'task',
-                      'board',
-                      'personal-board',
-                      'project',
-                      'layout',
-                      'workspace-pane',
-                      'project-session-board',
-                      'project-flow-console',
-                    ].includes(displayCurrentView.type) && (
-                      <WorkspaceStationState />
-                    )}
-                    <SetupReturnNotice />
-                    {window.location.pathname === '/' ? (
-                      // #928 C2a: `/` renders the `main` region's occupant.
-                      // Home (the default, and what a null occupant means) is
-                      // `renderHomeRoute` above; any other surface renders its
-                      // own shell in `main`. Other routes ignore the occupant
-                      // and render the routed view; the occupant is kept.
-                      <MainRegionSurface
-                        occupant={regionModel?.regions.main.occupant ?? null}
-                        renderHome={renderHomeRoute}
-                      />
-                    ) : (
-                      routedView
-                    )}
-                  </div>
-                </main>
-                {/* A detail view's mobile action bar mounts here, not inside the
+                    <div
+                      className="content-view fold-avoid-crease"
+                      ref={contentViewRef}
+                    >
+                      {[
+                        'home',
+                        'task',
+                        'board',
+                        'personal-board',
+                        'project',
+                        'layout',
+                        'workspace-pane',
+                        'project-session-board',
+                        'project-flow-console',
+                      ].includes(displayCurrentView.type) && (
+                        <WorkspaceStationState />
+                      )}
+                      <SetupReturnNotice />
+                      {window.location.pathname === '/' ? (
+                        // #928 C2a: `/` renders the `main` region's occupant.
+                        // Home (the default, and what a null occupant means) is
+                        // `renderHomeRoute` above; any other surface renders its
+                        // own shell in `main`. Other routes ignore the occupant
+                        // and render the routed view; the occupant is kept.
+                        <MainRegionSurface
+                          occupant={regionModel?.regions.main.occupant ?? null}
+                          renderHome={renderHomeRoute}
+                        />
+                      ) : (
+                        routedView
+                      )}
+                    </div>
+                  </main>
+                  {/* A detail view's mobile action bar mounts here, not inside the
                 route outlet it is fixed over (DetailFooterSlot.tsx). It follows
                 the outlet when the full-screen dock hides it. */}
-                <DetailFooterSlot hidden={isAmbientMobileDockFullscreen} />
+                  <DetailFooterSlot hidden={isAmbientMobileDockFullscreen} />
 
-                {showAmbientChatDock && <RegionShells />}
-                {!isPanePopOut && (
-                  <LazyBoundary
-                    load={loadDeferredAppOverlays}
-                    componentProps={{}}
-                    pending={null}
-                  />
-                )}
-                <NativeContextMenuGuard />
-                {/* Single floating voice affordance: the S2S pill. The separate STT
+                  {showAmbientChatDock && <RegionShells />}
+                  {!isPanePopOut && (
+                    <LazyBoundary
+                      load={loadDeferredAppOverlays}
+                      componentProps={{}}
+                      pending={null}
+                    />
+                  )}
+                  <NativeContextMenuGuard />
+                  {/* Single floating voice affordance: the S2S pill. The separate STT
               FAB was unmounted here first — having both rendered two floating
               mics (opposite corners) whenever voice was enabled — and its
               module (`components/voice/GlobalVoiceButton.tsx`) has since been
               deleted, so no caller can bring the second mic back. STT while
               typing remains available via the inline VoiceOrb in the chat
               input. */}
-                {!isPanePopOut && featureSettings.voiceS2SEnabled && (
-                  <LazyBoundary
-                    load={loadVoicePill}
-                    componentProps={{}}
-                    pending={null}
-                  />
-                )}
-              </div>
+                  {!isPanePopOut && featureSettings.voiceS2SEnabled && (
+                    <LazyBoundary
+                      load={loadVoicePill}
+                      componentProps={{}}
+                      pending={null}
+                    />
+                  )}
+                </div>
+              </ChatWorkspacePreviewContext.Provider>
             </div>
+            {measureChatWorkspace && (
+              <LazyBoundary
+                load={loadChatWorkspaceGeometry}
+                shareAcrossMounts
+                pending={null}
+                componentProps={{
+                  root: workspaceRoot,
+                  onGeometry: setGeometry,
+                }}
+              />
+            )}
           </ChatAuthRecoveryProvider>
         </LayoutChatPlacementContext.Provider>
       </ProjectsProvider>
@@ -914,57 +964,11 @@ function HomeRouteHostUnavailable({
       />
     );
   }
-  return <HomeRouteHostFailure reason={reason} host={host} address={address} />;
-}
-
-function HomeRouteHostFailure({
-  reason,
-  host,
-  address,
-}: {
-  reason: ConnectionFailureReason | null;
-  host: string;
-  address: string;
-}) {
-  // The header chip reads this same pending-request fact; without it the
-  // card said "isn't accepting this device" (every probe 401s until approval)
-  // while the header said "Awaiting approval".
-  const pendingApproval = usePendingPairingApproval(address);
-  if (pendingApproval) {
-    return (
-      <Empty
-        variant="prominent"
-        label={
-          pairingStateCopy(
-            pendingApproval.requestKind === 'code'
-              ? 'waiting-for-code-approval'
-              : 'waiting-for-approval',
-            host,
-          ).message
-        }
-        description="This device connects as soon as it is approved."
-      />
-    );
-  }
-  // archive#3711: this used to say "Workspace unavailable while offline" for
-  // EVERY non-connected state — an authentication rejection or a version
-  // mismatch became a false device-network claim. The connection layer
-  // already derives a typed reason with actionable per-reason copy (archive#3297);
-  // render that. `awaiting-approval` is not a failure to explain
-  // (environmentProfiles' own contract) and null means no probe has produced
-  // a verdict yet — both fall back to copy that claims nothing beyond
-  // "unavailable to this app right now".
-  const copy =
-    reason && reason !== 'awaiting-approval'
-      ? connectionFailureCopy(reason, host, address)
-      : null;
   return (
-    <Empty
-      variant="prominent"
-      label={copy ? copy.summary : 'This Station is unavailable right now'}
-      description={
-        copy ? copy.action : 'Station will keep retrying automatically.'
-      }
+    <LazyBoundary
+      load={loadHomeRouteHostFailure}
+      componentProps={{ reason, host, address }}
+      pending={null}
     />
   );
 }
@@ -984,7 +988,9 @@ function HomeRouteError({ onRetry }: { onRetry: () => void }) {
 function AppWithStationConnections(props: Parameters<typeof App>[0]) {
   return (
     <StationConnectionsProvider>
-      <App {...props} />
+      <ChatSidebarSlotsProvider>
+        <App {...props} />
+      </ChatSidebarSlotsProvider>
     </StationConnectionsProvider>
   );
 }

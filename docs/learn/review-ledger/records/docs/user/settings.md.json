@@ -20,13 +20,13 @@
 
     "src-server/services/feature-previews/feature-preview-registry.ts",
 
+    "src-server/knowledge-store/memory-brief-provider.ts",
+
     "packages/contracts/src/device-settings.ts",
 
     "src-ui/src/views/settings/DeviceHostsPanel.tsx",
 
     "src-server/services/devices/hosts/device-host-store.ts",
-
-    "src-ui/src/views/settings/LanDiscoveryControl.tsx",
 
     "src-server/runtime/bootstrap/station-runtime.ts",
 
@@ -124,7 +124,43 @@
 
     "src-ui/src/components/updates/SavedStationUpdates.tsx",
 
-    "src-ui/src/hooks/useStationProbes.ts"
+    "src-ui/src/hooks/useStationProbes.ts",
+
+    "src-ui/src/views/station/NearbyDiscovery.tsx",
+
+    "src-ui/src/views/task-workspace/TaskRoomVerification.tsx",
+
+    "src-ui/src/components/updates/DesktopAppUpdateRow.tsx",
+
+    "src-ui/src/components/updates/UpdatesReleaseNotes.tsx",
+
+    "src-server/services/setup-bundle/setup-bundle-service.ts",
+
+    "src-server/routes/inference/local-v1-gateway.ts",
+
+    "src-server/runtime/tools/lsp-tools.ts",
+
+    "src-server/routes/chat/chat.ts",
+
+    "src-server/services/lsp/lsp-pool-service.ts",
+
+    "src-server/runtime/routes/runtime-routes.ts",
+
+    "src-server/routes/orchestration/standing-agents.ts",
+
+    "src-server/services/orchestration/standing-agents-service.ts",
+
+    "src-ui/src/views/standing-agents/StandingAgentsView.tsx",
+
+    "src-ui/src/views/standing-agents/StandingAgentInspector.tsx",
+
+    "src-ui/src/views/station/StationPage.tsx",
+
+    "src-ui/src/views/station/StationFleet.tsx",
+
+    "src-ui/src/views/station/station-sections.ts",
+
+    "src-ui/src/views/station/__tests__/StationFleet.test.tsx"
   ],
 
   "checks": [

@@ -85,7 +85,8 @@ export interface SettingsCatalogEntry {
     | 'operator'
     | 'developer'
     | 'experimental-trust'
-    | 'experimental-station-routes';
+    | 'experimental-station-routes'
+    | 'chat-workspace';
   /**
    * Also shown only with Developer tools on, whatever `conditional` says. For
    * a target that needs two facts at once (the operator, and the developer
@@ -177,7 +178,7 @@ export const SETTINGS_SECTIONS = [
   // #2144 decision 5: Knowledge keeps a group of its own this slice.
   // What this installed app is, and the notices a store release must carry.
   { id: 'about', title: 'About Station', group: 'you' },
-  { id: 'knowledge', title: 'My knowledge store', group: 'knowledge' },
+  { id: 'knowledge', title: 'Your knowledge', group: 'knowledge' },
 ] as const satisfies readonly {
   id: SettingsSectionId;
   title: string;
@@ -385,6 +386,14 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'developer-tools',
     conditional: 'developer',
     configKeys: ['experimentalInboxRowActionsEnabled'],
+  },
+  {
+    id: 'experimental-linked-pull-requests',
+    title: 'Linked pull requests preview',
+    section: 'developer-tools',
+    conditional: 'developer',
+    keywords: ['pull request', 'PR', 'search'],
+    configKeys: ['experimentalLinkedPullRequestsEnabled'],
   },
   {
     id: 'shared-answers',
@@ -796,6 +805,14 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['defaultChatFontSize'],
   },
   {
+    id: 'chat-return-behavior',
+    title: 'Return in chat',
+    section: 'chat',
+    conditional: 'chat-workspace',
+    keywords: ['enter key', 'send message', 'newline'],
+    configKeys: ['chatReturnBehavior'],
+  },
+  {
     id: 'model-picker-preferences',
     title: 'Model picker preferences',
     section: 'chat',
@@ -1000,7 +1017,7 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'lan-discovery',
-    title: 'Discover this Station nearby',
+    title: 'Let nearby devices find this Station',
     section: 'pairing',
     searchKeywords: ['LAN', 'nearby', 'discovery', 'Bonjour'],
     configKeys: ['lanDiscoveryEnabled'],
@@ -1023,7 +1040,7 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'personal-knowledge-store',
-    title: 'My knowledge store',
+    title: 'Your knowledge',
     section: 'knowledge',
     keywords: ['personal project obsidian adapter root vault'],
   },
@@ -1323,6 +1340,7 @@ export function matchingSettingsRows(
     developerToolsEnabled?: boolean;
     experimentalTrustEnabled?: boolean;
     experimentalStationRoutesEnabled?: boolean;
+    chatWorkspaceEnabled?: boolean;
   } = {},
 ): readonly SettingsCatalogEntry[] {
   const needle = query.trim().toLowerCase();
@@ -1342,6 +1360,8 @@ export function matchingSettingsRows(
       entry.conditional === 'experimental-station-routes' &&
       options.experimentalStationRoutesEnabled !== true
     )
+      return false;
+    if (entry.conditional === 'chat-workspace' && !options.chatWorkspaceEnabled)
       return false;
     if (entry.conditional === 'operator' && options.isOperator !== true) {
       return false;
@@ -1387,6 +1407,7 @@ export function settingsPaletteCommands(options: {
   developerToolsEnabled?: boolean;
   experimentalTrustEnabled?: boolean;
   experimentalStationRoutesEnabled?: boolean;
+  chatWorkspaceEnabled?: boolean;
 }): readonly SettingsPaletteCommand[] {
   // #2067: plugin visibility is deliberately NOT filtered by
   // `conditional: 'operator'` here. Filtering on an operator fact the palette
@@ -1410,7 +1431,9 @@ export function settingsPaletteCommands(options: {
       (entry.conditional !== 'experimental-trust' ||
         options.experimentalTrustEnabled === true) &&
       (entry.conditional !== 'experimental-station-routes' ||
-        options.experimentalStationRoutesEnabled === true),
+        options.experimentalStationRoutesEnabled === true) &&
+      (entry.conditional !== 'chat-workspace' ||
+        options.chatWorkspaceEnabled === true),
   ).map((entry) => {
     const unavailable =
       entry.conditional === 'mobile' && !options.isMobile

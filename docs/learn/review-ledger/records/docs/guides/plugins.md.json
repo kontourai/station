@@ -192,7 +192,21 @@
 
     "src-server/runtime/bootstrap/station-runtime.ts",
 
-    "src-server/routes/system/configuration-activation.ts"
+    "src-server/routes/system/configuration-activation.ts",
+
+    "src-server/services/plugins/agent-plugin-loader.ts",
+
+    "src-server/services/plugins/tool-server-oauth.ts",
+
+    "src-ui/src/app-shell/ShellBootBoundary.tsx",
+
+    "src-ui/src/views/SafeModeView.tsx",
+
+    "src-server/routes/plugins/plugin-safe-mode-routes.ts",
+
+    "src-server/services/plugins/plugin-browser-recovery.ts",
+
+    "tests/shell-safe-mode.spec.ts"
   ],
 
   "checks": [

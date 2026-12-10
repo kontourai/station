@@ -666,6 +666,21 @@ describe('a pinned transcript clamped by layout', () => {
     expect(scrollToBottomButton()).toBeNull();
   });
 
+  test('keeps a virtualized tail pinned when geometry changes before a programmatic scroll settles', () => {
+    const { scroller, geometry } = renderList({ activeSession: session(240) });
+    expect(screen.getByTestId('virtualized-transcript-spacer')).toBeTruthy();
+    clampScrollTop(scroller, geometry);
+
+    geometry.clientHeight = 380;
+    deliverResize(scroller);
+    expect(scroller.scrollTop).toBe(1620);
+
+    geometry.scrollHeight += 47;
+    fireEvent.scroll(scroller);
+    expect(scroller.scrollTop).toBe(1667);
+    expect(scrollToBottomButton()).toBeNull();
+  });
+
   test('the same small move from a wheel is the reader, not a clamp', () => {
     const { scroller } = renderList();
     scroller.scrollTop = 1_600;

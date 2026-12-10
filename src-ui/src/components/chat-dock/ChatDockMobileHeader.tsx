@@ -25,6 +25,7 @@ import type { ContextPercentageSource } from '../conversation-stats/ContextPerce
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
 import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 import { MobileSheetPending } from './MobileSheetPending';
+import type { SideChatParentLink } from './SideChatBackLink';
 import { useMobileDockHeaderMotion } from './useMobileDockHeaderMotion';
 
 const chatActionsSurface = { id: 'chat-actions', label: 'Chat actions' };
@@ -59,6 +60,12 @@ export interface ChatDockMobileOverflowActions {
   onOpenProject: (() => void) | null;
   openProjectName: string | null;
   inputOriginLabel?: string;
+  /**
+   * Side chats preview: the chat this side chat was asked from. The sheet
+   * lists the way back to it (`SideChatBackMenuRow`). Absent for every other
+   * chat.
+   */
+  sideChatParent?: SideChatParentLink;
   onOpenProfile: () => void;
   onOpenAppSettings: () => void;
   /**
@@ -148,6 +155,8 @@ interface ChatDockMobileHeaderProps {
   reportedStart?: ReactNode;
   routeLabel?: string;
   stationName?: string;
+  /** #5463: the app this chat was sent from (`apps-06` change 4). */
+  sentFromApp?: string;
   sessionProjectMismatchLabel?: string | null;
   agentIdentity: { name: string; slug: string; icon?: string } | null;
   projectScope?: { name: string; onClear: () => void };
@@ -176,6 +185,7 @@ export function ChatDockMobileHeader({
   reportedStart,
   routeLabel,
   stationName,
+  sentFromApp,
   sessionProjectMismatchLabel,
   agentIdentity,
   projectScope,
@@ -344,6 +354,7 @@ export function ChatDockMobileHeader({
                   ` · ${routeLabel}`}
                 {sessionProjectMismatchLabel &&
                   ` · ${sessionProjectMismatchLabel}`}
+                {sentFromApp && ` · Sent from ${sentFromApp}`}
               </span>
             )}
         </span>

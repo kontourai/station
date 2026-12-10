@@ -25,6 +25,8 @@ export interface ConnectionManagerActiveHealth {
 
 export function getConnectionManagerTitle(
   panel: ConnectionManagerPanel,
+  /** False once a scan attempt found no camera on a device that has the API. */
+  cameraFound = true,
 ): string {
   switch (panel) {
     case 'list':
@@ -35,13 +37,15 @@ export function getConnectionManagerTitle(
       return 'Request Access';
     case 'pair-device':
       // Without a camera API this panel opens on code entry, so name that.
-      return hasCameraApi() ? 'Scan a pairing code' : 'Enter a pairing code';
+      return hasCameraApi() && cameraFound
+        ? 'Scan a pairing code'
+        : 'Enter a pairing code';
     case 'pair-code':
       return 'Enter a pairing code';
     case 'pair-host':
       return 'Connect a phone or computer';
     case 'devices':
-      return 'Paired Devices';
+      return 'Devices with access';
     case 'discover':
       return 'Nearby Stations';
   }
@@ -151,13 +155,17 @@ export interface ConnectionCardMeta {
 export function connectionCardMeta(
   connection: SavedConnection,
   isPendingConnection: boolean,
+  matchNumber?: string,
 ): ConnectionCardMeta | null {
   // Host-injected connections narrate their own lifecycle in place of the
   // URL (`injectedConnectionStateLabel`) and never carry a pairing/access
   // story — the store's mutations no-op on them.
   if (connection.injected) return null;
   if (isPendingConnection) {
-    return { line: pairingStateCopy('waiting-for-approval').title };
+    const copy = pairingStateCopy('waiting-for-approval', undefined, {
+      matchNumber,
+    });
+    return { line: copy.shortMessage ?? copy.title };
   }
   if (connection.lastError?.reason === 'identity-mismatch') {
     return {
@@ -167,8 +175,8 @@ export function connectionCardMeta(
         connection.url,
       ).summary,
       action: 'request-access',
-      actionLabel: 'Pair again',
-      actionAriaLabel: `Pair ${connectionDisplayLabel(connection)} again`,
+      actionLabel: 'Connect again',
+      actionAriaLabel: `Connect ${connectionDisplayLabel(connection)} again`,
     };
   }
   if (connection.lastError?.reason === 'authentication-failed') {

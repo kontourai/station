@@ -29,6 +29,8 @@ const fixture = `
     id: 'session-failed:' + slug,
     kind: 'session-failed',
     title,
+    body: 'Command execution failed',
+    engine: 'claude',
     createdAt: stamp,
     updatedAt: stamp,
     openHref: '/?surface=activity&session=' + slug,
@@ -119,6 +121,11 @@ const reopen = (page: Page) =>
 const collapsed = (page: Page) =>
   page.locator('.notification-history__dismissed');
 const rowCount = (page: Page, title: string) => page.getByText(title).count();
+/** Mark done is housekeeping: it lives in the first row's ⋯ menu. */
+const markFirstDone = async (page: Page) => {
+  await page.getByRole('button', { name: 'More actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'Mark done' }).click();
+};
 
 for (const [label, width, height] of [
   ['desktop', 1440, 900],
@@ -149,7 +156,7 @@ for (const [label, width, height] of [
         // Each marked row collapses in place, so the next "Mark done" is the
         // next row's.
         for (let marked = 1; marked <= 2; marked += 1) {
-          await page.getByRole('button', { name: 'Mark done' }).first().click();
+          await markFirstDone(page);
           await expect.poll(() => collapsed(page).count()).toBe(marked);
         }
 
@@ -254,7 +261,7 @@ for (const [label, width, height] of [
             .locator('[data-sheet-expanded]')
             .waitFor({ state: 'detached' });
         }
-        await page.getByRole('button', { name: 'Mark done' }).first().click();
+        await markFirstDone(page);
         await expect.poll(() => collapsed(page).count()).toBe(1);
 
         await page

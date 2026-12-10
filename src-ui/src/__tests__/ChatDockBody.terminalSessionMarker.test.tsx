@@ -451,6 +451,43 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
     expect(screen.queryByRole('button', { name: 'Switch agent' })).toBeNull();
   });
 
+  test.each([
+    ['Station could not resolve worktree base HEAD to a Git commit.', true],
+    [
+      'Cannot provision isolated worktree from a dirty repository: the Project folder has 1 uncommitted change (draft.txt).',
+      false,
+    ],
+  ])(
+    'a worktree refusal retains Details and Send again for %s',
+    async (reason, needsCommit) => {
+      renderDock(
+        buildSession({
+          messages: [
+            { role: 'user', content: 'Keep the message', timestamp: 1 } as any,
+            {
+              role: 'user',
+              content: `[SYSTEM_EVENT] [CHAT_ERROR:worktree_unavailable] worktree_unavailable: ${reason}`,
+              timestamp: 2,
+            } as any,
+          ],
+        }),
+        vi.fn(),
+      );
+      expect(
+        await screen.findByRole(
+          'button',
+          { name: 'Send again' },
+          { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+        ),
+      ).toBeTruthy();
+      fireEvent.click(screen.getByText('Details'));
+      expect(screen.getByText(`worktree_unavailable: ${reason}`)).toBeTruthy();
+      expect(
+        Boolean(screen.queryByText(/Make a commit on the current branch/)),
+      ).toBe(needsCommit);
+    },
+  );
+
   test('an ordinary [CHAT_ERROR] marker (no code) still offers "Send again" exactly as before', async () => {
     const onNewChat = vi.fn();
     const session = buildSession({
@@ -592,6 +629,7 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
     await waitFor(() =>
       expect(addEphemeralSpy).toHaveBeenCalledWith(session.id, {
         role: 'system',
+        endsWhen: 'dismissed',
         content: '[SYSTEM_EVENT] Try again in a moment.',
       }),
     );
@@ -1128,8 +1166,9 @@ describe('ChatDockBody marker actions follow callerAccess', () => {
       expect(
         await actionsFor(WORKSPACE, caller, /This chat can’t continue/),
       ).toEqual(expected);
-      // Its hint is "New chat.": shown only to a caller allowed one.
-      expect(Boolean(screen.queryByText('Start a new chat.'))).toBe(
+      // LazyMarkdown's loadingProjection can render the hint and the rest
+      // of the message in one text node.
+      expect(Boolean(screen.queryByText(/Start a new chat\./))).toBe(
         expected.length > 0,
       );
     },

@@ -10,3 +10,8 @@
   min-height: 80px;
   box-sizing: border-box;
 }
+
+.input-reply > .chat-input {
+  max-height: none;
+  overflow: visible;
+}

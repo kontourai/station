@@ -551,3 +551,60 @@ describe('ChatDockActiveIdentity session engine', () => {
     expect(engineText()).toBe('Codex (work)');
   });
 });
+
+describe('ChatDockActiveIdentity side chat (preview)', () => {
+  const session = {
+    id: 'chat-side',
+    title: 'Side chat: Polish the Station dock',
+    agentSlug: 'codex',
+    agentName: 'Codex',
+  } as ChatSession;
+
+  test('a side chat names its parent as the way back, and the link opens it', () => {
+    const onOpen = vi.fn();
+    render(
+      <ChatDockActiveIdentity
+        session={session}
+        parentChat={{ title: 'Polish the Station dock', onOpen }}
+        onClose={vi.fn()}
+      />,
+    );
+    const back = screen.getByRole('button', {
+      name: 'Back to Polish the Station dock',
+    });
+    // The shared link look, not a new control style.
+    expect(back.classList.contains('inline-link')).toBe(true);
+    fireEvent.click(back);
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  test('every other chat has no back link', () => {
+    render(<ChatDockActiveIdentity session={session} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+  });
+});
+
+describe('a chat sent from an app (#5463)', () => {
+  const session = {
+    id: 'chat-app',
+    title: 'Who owes us money?',
+    agentSlug: 'enterprise-assistant',
+    agentName: 'Enterprise assistant',
+  } as ChatSession;
+
+  test('the header says which app sent it', () => {
+    render(
+      <ChatDockActiveIdentity
+        session={session}
+        sentFromApp="Enterprise"
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText('Sent from Enterprise')).toBeTruthy();
+  });
+
+  test('a chat started anywhere else carries no such label', () => {
+    render(<ChatDockActiveIdentity session={session} onClose={() => {}} />);
+    expect(screen.queryByText(/Sent from/)).toBeNull();
+  });
+});

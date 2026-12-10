@@ -2880,9 +2880,11 @@ test('a recorded agent sender reaches Inbox and Activity markers without changin
     sessions: [session],
   });
   expect(item).toBeDefined();
+  // The row names who sent it, not just that an agent did.
+  expect(item!.receivedAgentMessage).toBe('From Fix login');
   expect(inboxRowChips(item!)).toContainEqual({
     kind: 'agent-message',
-    label: 'Agent message',
+    label: 'From Fix login',
   });
   const personSession: OrchestrationSessionSummary = {
     ...session,
@@ -2901,10 +2903,10 @@ test('a recorded agent sender reaches Inbox and Activity markers without changin
     sessions: [personSession],
   });
   expect(item!.lifecycleLabel).toBe(personItem!.lifecycleLabel);
-  expect(inboxRowChips(personItem!)).not.toContainEqual({
-    kind: 'agent-message',
-    label: 'Agent message',
-  });
+  expect(personItem!.receivedAgentMessage).toBeUndefined();
+  expect(
+    inboxRowChips(personItem!).some((chip) => chip.kind === 'agent-message'),
+  ).toBe(false);
 });
 
 test('Inbox retains identical conversation IDs on different Stations and principals', () => {

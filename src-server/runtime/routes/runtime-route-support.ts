@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
+import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import type { HomeRecoveryDisclosure } from '@kontourai/station-contracts/system-status';
 import { readStationHomeRecovery } from '@kontourai/station-shared/station-home-archive';
@@ -10,6 +11,10 @@ import {
   servesWebPushNotifications,
 } from '../../capabilities/station-capability-flags.js';
 import { getNotificationProviders } from '../../providers/registries/registry.js';
+import {
+  isHonestlyAvailableConnectedAgent,
+  runtimeConnectionSummary,
+} from '../../routes/agents/enriched-agents.js';
 import { listUnconnectedACPRegistryEntries } from '../../routes/connections/acp.js';
 import { getCachedUser } from '../../routes/system/auth.js';
 import { readBootHistory } from '../../routes/system/boot-history.js';
@@ -72,6 +77,7 @@ import {
 } from '../../services/orchestration/turn-completion-notifications.js';
 import { PluginLifecycleProposalService } from '../../services/plugins/plugin-lifecycle-proposals.js';
 import { ToolLibraryService } from '../../services/plugins/tool-library-service.js';
+import { sharedUntrustedContentLedger } from '../../services/plugins/untrusted-content-policy.js';
 import {
   AttentionProjectionService,
   type PausedGateReviewAggregate,
@@ -116,6 +122,7 @@ import { createAgentActivitySessionReader } from './agent-activity-session-reade
 import { wireNotificationDelivery } from './notification-delivery-wiring.js';
 import type { PullRequestFeedbackRuntime } from './runtime-pull-request-feedback.js';
 import type { ConfigureRuntimeRoutesContext } from './runtime-routes.js';
+import { composeSteppedEngine } from './stepped-engine-composition.js';
 
 const WEB_PUSH_FALLBACK_SUBJECT = 'mailto:push@station.local';
 
@@ -361,7 +368,7 @@ function createRuntimeSystemRouteDepsWithoutDiscovery(
             servedOrigins: () =>
               context.consentChannel.publication
                 ? Promise.resolve(context.consentChannel.publication.appOrigins)
-                : publicIngressOriginResolver(context.port).resolve(),
+                : publicIngressOriginResolver(context.port).resolveOwned(),
             magicDnsHost: () =>
               publicIngressOriginResolver(context.port).magicDnsHost(),
             environmentId: async () =>
@@ -508,6 +515,77 @@ export async function readStationSetupRequirement(
   return createStationSetupRequirementProbe(context)();
 }
 
+/**
+ * Whether the Agent Starter Work would run on can start now. A Station-engine
+ * Agent is asked the one availability reader every surface asks, so an Agent
+ * bound to a connection that cannot run reads as unavailable with the same
+ * sentence the relay refuses its turn with.
+ */
+export async function checkStarterAgentReadiness(
+  context: ConfigureRuntimeRoutesContext,
+  requestedAgentId?: string,
+) {
+  const agents = await context.agentService.listAgents();
+  const agentId =
+    requestedAgentId ??
+    agents.map((agent) => agent.slug).find((slug) => slug === 'station') ??
+    agents[0]?.slug;
+  if (!agentId)
+    return {
+      state: 'unavailable' as const,
+      reason:
+        'No ready Agent is available. Choose an Agent before starting Starter Work.',
+    };
+  try {
+    const spec = await context.agentService.getAgent(agentId);
+    const managed = createStationEngineAvailabilityReader(context)(spec);
+    if (managed) return { state: 'unavailable' as const, reason: managed };
+    if (!spec.execution?.agentConnectionId)
+      return { state: 'ready' as const, agentId };
+    const connections = new Map(
+      (await context.connectionService.listRuntimeConnections()).map(
+        (connection) => [
+          connection.id,
+          runtimeConnectionSummary({ ...connection, parseEngineId }),
+        ],
+      ),
+    );
+    return isHonestlyAvailableConnectedAgent(spec, connections)
+      ? { state: 'ready' as const, agentId }
+      : {
+          state: 'deferred' as const,
+          reason: 'The selected Agent engine is still becoming ready.',
+        };
+  } catch {
+    return {
+      state: 'unavailable' as const,
+      reason: 'The selected Agent is unavailable.',
+    };
+  }
+}
+
+/**
+ * The Agent record an execution target is admitted against: a Station-engine
+ * Agent that cannot run is marked unavailable with the reader's reason, which
+ * `resolveExecutionTarget` refuses with. An Agent bound to an engine is judged
+ * by that engine, not by a model connection.
+ */
+export async function readExecutionTargetAgent(
+  context: ConfigureRuntimeRoutesContext,
+  id: string,
+) {
+  const spec = await context.agentService.getAgent(id);
+  const unavailable = spec.execution?.agentConnectionId
+    ? null
+    : createStationEngineAvailabilityReader(context)(spec);
+  return {
+    ...spec,
+    ...(unavailable
+      ? { available: false, unavailableReason: unavailable }
+      : {}),
+  };
+}
+
 async function deriveStationSetupRequirement(
   context: ConfigureRuntimeRoutesContext,
 ): Promise<StationSetupRequirement | null> {
@@ -610,11 +688,13 @@ export function configureRuntimeSupportServices(
      * per-Project notification settings. Absent: off.
      */
     projectOverviewPreview?: FeaturePreviewSelector;
+    automationNewItemsPreview?: FeaturePreviewSelector | undefined;
     /**
      * Runs automations that target a conversation, through its inbox.
      * Absent (hosted, or no inbox): such a job fails without invoking.
      */
     conversationRuns?: ScheduledConversationRunner;
+    jobRefusal?: import('../../services/scheduling/builtin-scheduler.js').BuiltinSchedulerOptions['jobRefusal'];
     /** #5070: runs a Project job as a Task. Absent: no Project jobs. */
     projectRuns?: ScheduledProjectRunner;
     /** #5069: which Projects hold their schedules. */
@@ -820,6 +900,7 @@ export function configureRuntimeSupportServices(
     isHostedTenantExecutionRequired(),
     {
       store: automationStore,
+      newItemsPreview: options.automationNewItemsPreview,
       ledger: automationLedger,
       integrationSecretResolver,
       logger: context.logger,
@@ -830,6 +911,8 @@ export function configureRuntimeSupportServices(
       ? createAutomationActionsRuntime({
           hosted: false,
           featurePreviews: context.featurePreviews,
+          newItemsPreview: options.automationNewItemsPreview,
+          untrustedMarks: () => sharedUntrustedContentLedger.durableMarks,
           store: automationStore,
           projects: context.projectService,
           // The dispatch's own start resolution, for a rule's preflight.
@@ -840,6 +923,7 @@ export function configureRuntimeSupportServices(
                 context.orchestrationService,
               ),
             ),
+          steppedEngine: composeSteppedEngine(context),
           ledger: () => automationLedger.get(),
           existingLedger: () => automationLedger.getExisting(),
           taskGraph: context.taskGraphService,
@@ -895,6 +979,7 @@ export function configureRuntimeSupportServices(
     logger: context.logger,
     builtin: {
       notificationService,
+      jobRefusal: options.jobRefusal,
       turnAdapter: createScheduledTurnAdapter(context.activeAgents),
       // #2377 slice D: only a personal Station's older ownerless jobs are
       // the operator's; a shared or hosted Station never guesses an owner.

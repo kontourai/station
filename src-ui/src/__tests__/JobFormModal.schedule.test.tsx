@@ -13,7 +13,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 
 const agentCatalog = vi.hoisted(() => ({
   agents: [] as EnrichedAgentProjection[],
@@ -193,7 +193,7 @@ describe('JobFormModal schedule compatibility', () => {
 
     expect(
       screen
-        .getByRole('button', { name: 'Exact interval' })
+        .getByRole('button', { name: 'Every' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
     expect(screen.getByLabelText('Interval value')).toHaveProperty(
@@ -223,7 +223,7 @@ describe('JobFormModal schedule compatibility', () => {
     };
 
     render(<JobFormModal job={job} onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'One time' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Once' }));
     fireEvent.change(screen.getByLabelText('Run once at'), {
       target: { value: '2030-01-02T03:04' },
     });
@@ -848,6 +848,93 @@ describe('JobFormModal schedule compatibility', () => {
     ).toBe(true);
   });
 
+  test('says beside a disabled Create what is missing, and clears once it is not', () => {
+    render(<JobFormModal onClose={vi.fn()} />);
+    const submit = screen.getByRole('button', { name: 'Create automation' });
+    const reason = () =>
+      document.getElementById(submit.getAttribute('aria-describedby') ?? '')
+        ?.textContent;
+
+    // In the form's own order: instructions first, the name last.
+    expect(submit).toHaveProperty('disabled', true);
+    expect(reason()).toBe('Add instructions');
+
+    fireEvent.change(screen.getByLabelText('Instructions'), {
+      target: { value: 'Summarize my day' },
+    });
+    expect(reason()).toBe('Add a name');
+
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Daily briefing' },
+    });
+    expect(submit).toHaveProperty('disabled', false);
+    expect(submit.hasAttribute('aria-describedby')).toBe(false);
+    expect(screen.queryByText('Add a name')).toBeNull();
+  });
+
+  test('asks what, then where, then when, and the name last', () => {
+    const previous = hostCapability.conversationTarget;
+    hostCapability.conversationTarget = true;
+    onTestFinished(() => {
+      hostCapability.conversationTarget = previous;
+    });
+    render(<JobFormModal onClose={vi.fn()} />);
+    const order = [
+      screen.getByLabelText('Instructions'),
+      screen.getByText('Agent', { selector: '.schedule__field-label' }),
+      screen.getByRole('combobox', { name: 'Run in' }),
+      screen.getByRole('group', { name: 'Repeats' }),
+      screen.getByLabelText('Name'),
+    ];
+    for (let i = 1; i < order.length; i += 1) {
+      expect(
+        order[i - 1].compareDocumentPosition(order[i]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+  });
+
+  test('one Repeats choice: a custom cron moved to "On days" starts from the weekday default', () => {
+    editMutate.mockClear();
+    render(
+      <JobFormModal
+        job={{
+          name: 'monthly',
+          provider: 'built-in',
+          schedule: {
+            kind: 'cron' as const,
+            expr: '5 3 1 * *',
+            timezone: 'America/Denver',
+          },
+          prompt: 'Summarize',
+          agent: 'station',
+          enabled: true,
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    // Opening a cron the day editor cannot express shows it as Custom,
+    // unchanged.
+    expect(
+      screen
+        .getByRole('button', { name: 'Custom' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(screen.queryByRole('group', { name: 'Schedule type' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'On days' }));
+    expect(screen.getByLabelText('Time in America/Denver')).toHaveProperty(
+      'value',
+      '08:00',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(editMutate.mock.calls[0]?.[0].schedule).toEqual({
+      kind: 'cron',
+      expr: '0 8 * * 1-5',
+      timezone: 'America/Denver',
+    });
+  });
+
   test('refuses a blank name', () => {
     render(<JobFormModal onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Name'), {
@@ -911,7 +998,7 @@ describe('JobFormModal schedule compatibility', () => {
 
   test('"Once" defaults to tomorrow at 9:00 AM and keeps the automation', () => {
     render(<JobFormModal onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'One time' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Once' }));
 
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
@@ -1308,6 +1395,10 @@ describe('JobFormModal schedule compatibility', () => {
 /**
  * #1536 R4/R5/R6/R7 — the zone the form holds, and how it says so.
  */
+/** The schedule summary line, which ends in the zone it is evaluated in. */
+const summaryInZone = (zone: string) => (text: string) =>
+  text.endsWith(` · ${zone}`);
+
 describe('the Calendar field states the zone it will be evaluated in', () => {
   test("mints the reader's zone when switching an interval job to Calendar", () => {
     // #1536 R4: `cronTimezone` read `initialSchedule` alone, so an `every` job
@@ -1327,12 +1418,14 @@ describe('the Calendar field states the zone it will be evaluated in', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'On days' }));
 
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    expect(screen.getByText(`· ${zone}`)).toBeTruthy();
-    // …and it is announced, not left to visual adjacency (#1536 R7).
-    expect(screen.getByText(`— evaluated in ${zone}`)).toBeTruthy();
+    // Stated once, in the summary under the editor…
+    expect(screen.getByText(summaryInZone(zone))).toBeTruthy();
+    // …and named by the time field itself, not left to visual adjacency
+    // (#1536 R7).
+    expect(screen.getByLabelText(`Time in ${zone}`)).toBeTruthy();
   });
 
   test("keeps an edited job's own zone rather than substituting the reader's", () => {
@@ -1354,7 +1447,7 @@ describe('the Calendar field states the zone it will be evaluated in', () => {
       />,
     );
 
-    expect(screen.getByText('· Australia/Brisbane')).toBeTruthy();
+    expect(screen.getByText(summaryInZone('Australia/Brisbane'))).toBeTruthy();
   });
 
   test('the cron editor names the schedule zone once, in the header, never a fixed UTC', () => {
@@ -1376,10 +1469,10 @@ describe('the Calendar field states the zone it will be evaluated in', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cron' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
 
-    // The zone is named once, in the schedule's header; no second line repeats
-    // it, and none of the editor reads in UTC.
+    // The zone is named once, in the summary; no second line repeats it, and
+    // none of the editor reads in UTC.
     expect(screen.queryByText(/Times are in/)).toBeNull();
     expect(screen.getAllByText(/Australia\/Brisbane/).length).toBeGreaterThan(
       0,
@@ -1449,7 +1542,7 @@ describe('the Calendar field states the zone it will be evaluated in', () => {
       />,
     );
 
-    const label = screen.getByText('· America/Denver');
+    const label = screen.getByText(summaryInZone('America/Denver'));
     expect(label.textContent).not.toMatch(/\bM[SD]T\b/);
   });
 });

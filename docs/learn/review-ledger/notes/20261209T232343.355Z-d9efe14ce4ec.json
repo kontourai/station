@@ -1,0 +1,7 @@
+{
+  "revision": "d341eb7c6c8b99544ce07e732138e3b76f8ba459",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the mobile and Settings coverage row. The resized dock journey opens Chat, measures both drags, and verifies the Settings save receipt and click target. Provider preference coverage checks imported favorites, hidden models, and order after clearing recents, then opens their controls in Advanced.","inputs":["tests/settings.spec.ts"]}
+  ]
+}

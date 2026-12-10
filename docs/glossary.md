@@ -24,7 +24,16 @@ running on a Station distinct.
   read "Connect a device" and "Remove" for what the protocol, the API paths and
   the CLI call pairing and revoking. A Device is named by its browser and
   system when it connects ("Windows · Chrome"), and its operator can rename it.
-  The Station page lists the devices that have access under Devices with access.
+  A device is connected with a code, a scanned square code, or an approved
+  access request, and is listed under Station › Devices with access.
+- **Matching number** — six digits a device shows while it waits for approval.
+  Whoever approves types it on the Station. A different number turns the
+  request down. A pairing code starts a connection, while a matching number
+  verifies a pending request. See the [remote-access threat model](security/remote-access-threat-model.md#matching-numbers-on-access-requests).
+- **Allowed address** — a web address, other than the Station's own, whose
+  Station pages may connect to it with a code. A device connected there uses
+  only its own access, and voice isn't available there. Changed under
+  Station › Devices with access; adding one asks for a passkey.
 - **Broker** — an optional service that helps a Device reach a Station when a
   direct path is unavailable. One broker may serve many Stations and Devices;
   it handles bounded routing/signaling metadata, not Project data or agent work.
@@ -98,6 +107,12 @@ longer has an entry: its address, `/connections/computers`, still opens for the
 relay invites that name it, and devices, people and other Stations are on the
 **Station** page (`/station`). "Connection"
 stays the word for a configured model service, engine or tool server.
+**Knowledge** is one status page, not a place to add things: whether agents can search your
+files, the search model, what is indexed and when, and where each kind of
+knowledge is set up. **Project knowledge** is chosen in each project; **Your
+knowledge** is your own notes and memories, managed in Settings. Where the index
+is stored sits behind Advanced. "Knowledge infrastructure" and "My knowledge
+store" are retired names.
 
 Within Customize, **Providers** and **Engines** cover model and agent setup.
 **The item owns the noun** (#592): the Providers item lists **Providers**
@@ -114,7 +129,8 @@ do the classifying.
 
 The **Engines** list groups engines by what Station checked: **What can run now** (a verified
 sign-in, or for Station's own engine a provider that passed its check), **Needs attention**,
-**Installed, sign-in not checked** (ready, but Station has no way to check the sign-in), **Off**, and
+**Installed, sign-in not checked** (ready, but Station has no way to check the sign-in),
+**Not set up** (the program is missing or an engine Station added still needs sign-in), **Off**, and
 **Found on this computer** (detected, not yet added). It is the one place that answers "what can run
 now"; *Ready* alone never means only that a program was found.
 
@@ -166,8 +182,9 @@ records delivery differences.
 - **Coordinator Session** — the one conversation a person designates as their personal agent (#3628), behind the default-off `coordinator-session` Feature Preview. It is pinned on Home, opens from any device, and gets Station Control tools on whatever Agent and engine it runs (an ACP agent only when it supports HTTP MCP servers), so it can delegate and read work. When work the person can read needs them, fails or finishes, Station sends it one framed turn through the conversation inbox. The turn names the Sessions, and the coordinator reads their stored output before reporting. Bursts are coalesced, an item is not sent again for 7 days, a refused wake is retried with backoff, and wakes per hour are capped. Read access is checked again before each wake, and replacing or removing the coordinator withdraws wakes still queued for it. Its own turns don't wake it, nor does a child it delegated finishing or failing (#3158 returns those); a delegated child that needs the person does. It acts with the person's normal permissions; designating it adds no restriction or grant beyond the Station Control defaults its Agent can override. Wire names, routes and storage say `coordinator`; the product names below come from one UI copy source ([`productNames.ts`](../src-ui/src/lib/productNames.ts)). See [Houston](user/houston.md) and [the decision](decisions/personal-coordinator-session.md).
 - **Houston** — the product name for the person's Coordinator Session (pending a trademark and collision check, so it appears only through the copy source).
 - **Mission Control** — the product name for Home as the overview the coordinator works from. Today it is Home's page title; the sidebar entry still reads Home.
+- **Side chat** — an ordinary fork with a marker (`relation: 'side-chat'` on the fork request and the fork provenance), behind the default-off `side-chats` Feature Preview. It starts from the latest completed turn of the conversation it was asked from (its **parent**) with an empty composer, takes no question at creation, stays in the parent's Project, is nested under the parent in History only (elsewhere it is an ordinary row), and appends nothing to the parent's stream or saves any fact there. It is saved under an ordinary fork's title. It is one level: a side chat has no side chats. A fork without the marker is an ordinary fork. Not a delegated child, which runs work for its parent.
 - **Draft** (session state) — a Session that nothing has been sent to: no turn has started and no send was attempted anywhere in its conversation's lineage, nothing in that lineage produced output, and it carries no history from elsewhere (attached, adopted, a Station-dispatched delegation, or a fork, which carries copied messages). The server derives it (`OrchestrationSessionSummary.draft`, #2310) so every device computes the same answer from the same read; a Draft is listed under **Drafts**, never under a live lane. A send that was attempted and did not take, with no activity since, is not a Draft either — that Session reads **Failed** with the reason ("Station refused the send before it started", or "The send failed and no activity has been recorded since", since a failed send may still have reached the engine); activity landing later clears it, and a send refused because the caller may not act on the Session changes nothing. The first turn ends a Draft: the sending device re-reads at once, other devices on their next session-list read (live push to other devices depends on #2307 and #2309 Phase B). **Discard draft** (#2312) deletes a Draft on the server — the whole conversation, since the Draft fact is conversation-wide — so every device's next session-list read agrees; the server re-derives the fact and refuses anything that is not a Draft. Drafts created more than 24 hours ago fold under "N older drafts" (creation, because a Draft's other clocks move without anyone touching it — a stop rewrites `updatedAt`) in each Drafts group; nothing is deleted automatically. Not the same thing as a composer draft — unsent text in a chat's input, kept per device; an inbox row whose open chat holds one on this device carries a pencil marker on its project line ("Unsent draft" on hover and in the row's accessible name).
-- **Open / Settled** — the default-off Open and Settled inbox Feature Preview groups conversations under **Needs attention**, **Open** and **Settled**. Finishing an Agent turn does not settle a standalone conversation: use **Mark done** (which settles it) or **Reopen**. The person's next message, a question, a failure or a stop reopens a settled conversation; an engine's own quiet reply does not. Closed Tasks follow existing Task close-on-merge behavior; standalone PR links do not auto-settle. Personal settlement syncs across devices and is separate from device-local dismissal or deletion. With the preview on, Mark done settles an owned conversation, and hides a third-party Session: a per-person host record that holds until the Session is adopted into Station or reopened. **Settled** and **Third-party** show the last seven days, with older rows behind **Show older**. All inbox groups can collapse.
+- **Open / Settled** — the default-off Open and Settled inbox Feature Preview groups conversations under **Needs attention**, **Open** and **Settled**. Finishing an Agent turn does not settle a standalone conversation: use **Mark done** (which settles it) or **Reopen**. The person's next message, a question, a failure or a stop reopens a settled conversation; an engine's own quiet reply does not. Closed Tasks follow existing Task close-on-merge behavior; standalone PR links do not auto-settle, unless the default-off **Settle when merged** preview is on (self-hosted Stations only): it settles a chat of the Station operator's when Station sees the last of its linked pull requests merge, and ends its transcript "Settled 2h ago when its pull requests merged". Personal settlement syncs across devices and is separate from device-local dismissal or deletion. With the preview on, Mark done settles an owned conversation, and hides a third-party Session: a per-person host record that holds until the Session is adopted into Station or reopened. **Settled** and **Third-party** show the last seven days, with older rows behind **Show older**. All inbox groups can collapse.
 - **Mark done** — the inbox's one verb for "I've handled this", on every inbox surface: the dock and phone rows' ⋯ menu, the phone's bulk selection, and the inbox page's attention and notification rows. **Reopen** undoes it, and its notice offers Undo (⌘Z): on the dock and phone rows the notice follows a write that already happened and Undo reverses it; on the inbox page, where the server cannot take back an acknowledgement or a notification dismissal, the write waits until the notice closes and Undo cancels it, so reloading, closing the tab or switching Station before then leaves the item not done, and a hidden tab keeps the notice open. The bell's attention rows use the inbox page's held write and notice, and the bell stays open: a row marked done collapses in place to "Marked done" with its own **Undo**, which runs the same Undo entry as the notice (one write, two buttons; closing the bell leaves the notice's Undo working, and ⌘Z answers it). The bell's activity rows keep a per-row Undo in the row that does not answer ⌘Z. What it records depends on what reaches the row, never on the word: the person's settlement where the Open and Settled preview reaches the row (synced across their devices); a host hide for a third-party Session; otherwise this device's dismissal (preview off, or work still running, waiting on the person, or a Draft, which settlement refuses). With the preview on, that last case is not done, so its notice says so ("Hidden on this device. It still needs you." or "… It is still running."), and the row comes back when it next changes. On the inbox page it acknowledges an attention item or marks a stored notification dismissed, as before; a failed Session's row stands for its thread's failed-turn notification, so the two are one row and are marked done together, and the bulk acknowledgement takes the paired notification too. A row stays one row: Mark done never changes the status word, only where the row is listed. It replaces Settle, Dismiss from inbox, Hide from inbox and the notification row's Dismiss; Close belongs to the open chat, not the row. The row's ⋯ menu reads, in order, **Open chat**, **Mark done**, **Snooze** and **Discard draft** (only when a draft exists).
   - **Snooze** offers one list everywhere: In 1 hour; This evening (6 PM, offered until 5 PM); Tomorrow morning (9 AM); and Next week (Monday 9 AM, the Monday after tomorrow's when today is Sunday). No two choices are the same instant, and each shows when it ends in a form that tells days apart: the time today, "tomorrow 9:00 AM", a weekday within six days, otherwise a date ([`snoozeChoices`](../src-ui/src/components/inbox-row/snooze-presets.ts)). A snoozed row offers **Wake now**.
   - **Discard draft** is one label for both drafts: an unstarted server Draft, discarded on the server after an eight-second Undo, and this device's unsent composer text, cleared with an Undo that puts it back.
@@ -188,8 +205,9 @@ records delivery differences.
 
 - **Run** (delegated run) — a Session plus the delegated tasks it started, directly or through its own delegated tasks, shown together in Home and the chat inbox: the root row leads, and its **subtasks** fold under it with a count ("2 subtasks") and a per-state summary of those subtasks ([run grouping](../src-ui/src/views/sessions/run-groups.ts)). A task joins a run only through a recorded parent link (the parent's thread id, or a task id that matches exactly one scoped owner); shared characteristics never join unrelated work. In Home and the inbox, a durable Task also folds its owned chats as **sessions**; a recorded delegation link takes precedence when both relationships exist. Not the same as an **Agent run**, which is one agent's work inside one Session.
 - **Direct chat** — an immediate conversation entry point. Starting a direct chat does not silently create or infer a Task.
-- **Automation** — scheduled work: a trigger (a cron, interval or one-time schedule), an **automation target**, and a delivery. Each run of a targeted automation is a framed Station turn in its conversation, on that conversation's engine, under its normal approval mode. The surface is **Automations** (`/automations`; `/schedule` redirects); the wire names stay `scheduler` (`/api/scheduler/*`, `SCHEDULER_OPERATOR_SURFACE`). A job with no target is the legacy Station-engine run whose output is a file. Its `name` is an internal slug that routes and runs are keyed by; people read and rename its display name (`displayName`, falling back to the slug). GitHub event rules (#3439) are a future trigger, not a separate product; each such rule has a mode: `off`, `observe` (records `would-start`/`suppressed` decisions and never acts) or `live`. See [the decision](decisions/automations-unify-schedules.md).
+- **Automation** — scheduled work: a trigger (a cron, interval or one-time schedule), an **automation target**, and a delivery. Each run of a targeted automation is a framed Station turn in its conversation, on that conversation's engine, under its normal approval mode. The surface is **Automations** (`/automations`; `/schedule` redirects); the wire names stay `scheduler` (`/api/scheduler/*`, `SCHEDULER_OPERATOR_SURFACE`). A job with no target is the legacy Station-engine run whose output is a file. Its `name` is an internal slug that routes and runs are keyed by; people read and rename its display name (`displayName`, falling back to the slug). Completed GitHub workflow runs can trigger Automations through the GitHub automation feature previews (#3439), and newly opened issues and pull requests can with the GitHub new issue and pull request triggers preview (#5869). Each rule has a mode: `off`, `observe` (records `would-start`/`suppressed` decisions and never acts) or `live`. See [the decision](decisions/automations-unify-schedules.md).
 - **Automation target** — where an automation's runs land (`SchedulerJob.target`): an existing conversation, or a **dedicated** conversation the automation owns, started by its first run. A run acts as the automation's recorded creator; an agent may target only its own conversation.
+- **Milestone** — one moment the Station's operator waits for in one of their own chats: a turn finished, was stopped or failed, or a chat needs a person. A session id and a time only, never text and never a conversation. The **milestone feed** (`milestone-feed` Feature Preview, `station milestones`) is a read you repeat: Station answers it at once from its event record and holds nothing between two reads, so it is not a log you subscribe to, and it covers the events still in the live record (a chat attached from outside Station is not in it yet). Only the operator reads it. See the [API](reference/api.md#milestone-feed).
 - **Check-back** — a one-time follow-up an agent schedules into its own conversation (`schedule_wake_up`): at most 24 hours ahead, 3 waiting per chat, 20 per hour. The chat lists its check-backs with the automations targeting it, under "Automations". Not "wake-up" in user-facing copy.
 - **Workspace availability** — `available`, `ambiguous`, or `unavailable`. Only `available` permits local inspection; the other states preserve the captured identity without claiming the path is still safe or current.
 
@@ -407,12 +425,10 @@ retired names.
 > tab groups and splits; a pane or page may hold **panels**. The user's choices
 > across all of that are the **arrangement**.
 
-## Shell kernel and distribution manifests (designed, not built)
+## Shell kernel and distribution manifests
 
 These terms name accepted design in
 [design/shell-plugins-distributions.md](design/shell-plugins-distributions.md).
-Nothing computes them yet except where an entry says so. Use them only for
-that design until their slices ship.
 
 - **Distribution** — always qualify it. **Release distribution** is how Station
   binaries reach users: trains and channels
@@ -433,9 +449,10 @@ that design until their slices ship.
   default filler. Today's Home-role grant is the existing partial case
   ([`workspace-home-role.ts`](../packages/contracts/src/workspace-home-role.ts)).
 - **Safe mode** — a kernel boot state that loads no plugin browser code and
-  shows sign-in, Settings and the plugin manager. It is not built. It is
-  unrelated to the `--safe-mode` flag that `station triage` passes to the
-  Claude CLI.
+  gives the Station operator access to installed-plugin recovery.
+  [Safe mode guide](guides/plugins.md#safe-mode)
+  [`station triage`](../packages/cli/src/commands/triage.ts) passes its own
+  `--safe-mode` flag to the Claude CLI for the triage subprocess.
 - **Layout subject** — the project a Layout is *about*, separate from its
   owner (`LayoutOwner`). A project layout's subject is its project; a Board
   has none; a personal project layout is principal-owned with a project
@@ -513,7 +530,8 @@ release delivery.
 | This device's saved binding to one Station | **Station** (verbs: Add / Edit / **Forget**) |
 | A project's named view | **Layout** |
 | Something installable with a screen of its own | **App**: **Apps › Discover** finds them and **Apps › Library** manages what is installed. Not the Project's **Library** of files. "Plugin" stays the packaging and developer word |
-| The sidebar section after Projects | **Apps**: one row for each Layout you own, each with its own icon, then **Discover**, which opens **Apps › Discover**. Today's Boards are such Layouts, so both meanings of Apps are one: things with a screen of their own. |
+| The sidebar section after Projects | **Apps**: one row for each Layout you own, each with its own icon, then **Discover**, which opens **Apps › Discover**. Today's Boards are such Layouts, so both meanings of Apps are one: things with a screen of their own. An installed app reaches a row through **Add to my apps** on its detail or **Where it goes** in its install review; chat steps about plugins say "app" too ("Proposed adding an app"). |
+| An app row's menu, with Plugin apps on | **Open**, **Open beside chat**, **Add to a project as a view…** (an installed app that brings a layout), **Move up** and **Move down** (the order is yours, kept by Station), **Rename**, **About** (the app in **Apps › Library**) and **Remove…**. There is no **Turn off** yet: an app turned off would come back from Library's "Off" list, which is not built. A chat an app starts is labelled **Sent from** the app. |
 | An MCP server that provides tools | **Tool server** |
 | A catalogue of one kind of installable thing (skills, tool servers, layouts) | **Browse <kind>** ("Browse skills"), a page opened from where that kind is used. Not "Registry" |
 | A place at the edge of the window a surface can occupy | **Region** |

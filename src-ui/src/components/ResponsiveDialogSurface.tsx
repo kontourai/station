@@ -24,7 +24,12 @@ import { tabStops, wrapTabFocus } from '../utils/focusable';
 import { ComposerTextarea } from './ComposerChoiceSummary';
 import { useDialogHistoryHost } from './DialogHistoryHost';
 import { registerDialogHistory } from './dialog-history';
-import { type OverlayLayer, OverlayLayerContext } from './overlay-layer';
+import {
+  hostLayerOf,
+  layerToken,
+  type OverlayLayer,
+  OverlayLayerContext,
+} from './overlay-layer';
 import { useResponsiveSheetGesture } from './useResponsiveSheetGesture';
 
 type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
@@ -362,6 +367,27 @@ export function ResponsiveDialogSurface({
     };
   }, [anchorRef, isMobile, open, yieldingParent]);
 
+  // A popover opened from a surface on a higher layer — a picker inside a
+  // dialog, a sheet from the system layer — would paint BEHIND its own host
+  // at `--layer-surface-popover`. It takes the layer just above whatever hosts
+  // its trigger instead, read from computed style (`hostLayerOf`), so no
+  // caller has to know which host it sits in.
+  const [hostRaisedLayer, setHostRaisedLayer] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open || resolvedLayer !== 'popover') {
+      setHostRaisedLayer(null);
+      return;
+    }
+    const ownLayer = layerToken('--layer-surface-popover');
+    const hostLayer = hostLayerOf(
+      anchorRef?.current ?? returnFocusTarget ?? null,
+      parentOverlay,
+    );
+    setHostRaisedLayer(
+      Number.isFinite(ownLayer) && hostLayer >= ownLayer ? hostLayer + 1 : null,
+    );
+  }, [anchorRef, open, parentOverlay, resolvedLayer, returnFocusTarget]);
+
   useLayoutEffect(() => {
     if (!open) {
       capturedReturnFocus.current = false;
@@ -448,8 +474,10 @@ export function ResponsiveDialogSurface({
     const panel = panelRef.current;
     if (!panel) return;
     let focusWithin = panel.contains(document.activeElement);
-    const onFocusIn = () => {
+    let lastFocused: Element | null = null;
+    const onFocusIn = (event: FocusEvent) => {
       focusWithin = true;
+      lastFocused = event.target instanceof Element ? event.target : null;
     };
     const onFocusOut = (event: FocusEvent) => {
       if (
@@ -465,6 +493,12 @@ export function ResponsiveDialogSurface({
         !active ||
         active === document.body ||
         (panel.contains(active) && active.matches(':disabled'));
+      // Focus last sat in a surface or dialog of its own opened from this one
+      // (a model picker, a menu): it returns focus to its own opener when it
+      // closes, so this one leaves it be. `closest` still walks a removed
+      // subtree, so a nested dialog that just unmounted is recognised.
+      const nested = lastFocused?.closest('[data-surface], [role="dialog"]');
+      if (nested && nested !== panel) return;
       if (stranded && focusWithin) panel.focus();
     };
     panel.addEventListener('focusin', onFocusIn);
@@ -576,6 +610,11 @@ export function ResponsiveDialogSurface({
       style={{
         ...visualViewport.style,
         ...anchorVars,
+        ...(hostRaisedLayer !== null
+          ? ({
+              '--responsive-host-raised-layer': hostRaisedLayer,
+            } as CSSProperties)
+          : {}),
         ...overlayStyle,
         ...(!open ? { display: 'none' } : {}),
       }}

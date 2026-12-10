@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
+import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   captureLoggerLines,
@@ -49,6 +51,41 @@ function createMockStorageAdapter() {
 }
 
 describe('ProviderService', () => {
+  test('keeps configured failover order for usable accounts of the same provider', async () => {
+    const storage = new FileStorageAdapter(makeTempDir('station-failovers-'));
+    const backup = (
+      id: string,
+      baseUrl?: string,
+    ): ProviderConnectionConfig => ({
+      id,
+      name: id,
+      type: 'openai-compat',
+      enabled: true,
+      capabilities: ['llm'],
+      config: { defaultModel: 'shared-model', ...(baseUrl ? { baseUrl } : {}) },
+    });
+    const first = backup('first', 'https://first.example/v1');
+    const second = backup('second', 'https://second.example/v1');
+    // Read a legacy stored record that predates required server URLs.
+    await storage.saveProviderConnection(backup('missing-address'));
+    await storage.saveProviderConnection(second);
+    await storage.saveProviderConnection(first);
+
+    const service = new ProviderService(storage, async () => ({
+      defaultModel: 'shared-model',
+      invokeModel: 'shared-model',
+      structureModel: 'shared-model',
+      modelConnectionFallbacks: {
+        primary: ['missing-address', 'first', 'second'],
+      },
+    }));
+
+    expect(await service.resolveModelFailovers('primary')).toEqual([
+      { connection: first, modelId: 'shared-model' },
+      { connection: second, modelId: 'shared-model' },
+    ]);
+  });
+
   test('saves, updates, lists and deletes connections through real file storage', async () => {
     const svc = new ProviderService(
       new FileStorageAdapter(makeTempDir('station-provider-service-')),
@@ -644,5 +681,53 @@ describe('ProviderService', () => {
       expect(providerTypeLabel('openai-compat')).toBe('Openai Compat');
       expect(providerTypeLabel('some_type')).toBe('Some Type');
     });
+  });
+});
+
+describe('ProviderService credential revision', () => {
+  const save = (svc: InstanceType<typeof ProviderService>, config: object) =>
+    svc.saveProviderConnection({
+      id: 'proxy-1',
+      type: 'openai-compat',
+      name: 'Proxy',
+      enabled: true,
+      capabilities: ['llm'],
+      config: { baseUrl: 'http://127.0.0.1:9/v1', ...config },
+    } as never);
+  const revisionOf = (svc: InstanceType<typeof ProviderService>) =>
+    svc.listProviderConnections()[0]?.config.credentialRevision;
+
+  test('every writer moves the revision with the key, and with nothing else', async () => {
+    const svc = new ProviderService(
+      new FileStorageAdapter(makeTempDir('station-credential-revision-')),
+      async () => ({}) as any,
+    );
+
+    await save(svc, { apiKey: 'sk-one' });
+    const first = revisionOf(svc);
+    expect(typeof first).toBe('string');
+
+    // The same key, another setting: the revision is the one it had.
+    await save(svc, { apiKey: 'sk-one', defaultModel: 'm' });
+    expect(revisionOf(svc)).toBe(first);
+
+    // Another key: another revision, and the old one is not reused.
+    await save(svc, { apiKey: 'sk-two', defaultModel: 'm' });
+    const second = revisionOf(svc);
+    expect(second).not.toBe(first);
+
+    // A revision the caller carries cannot hold the old one in place.
+    await save(svc, { apiKey: 'sk-three', credentialRevision: second });
+    expect(revisionOf(svc)).not.toBe(second);
+
+    // No key, no revision, and a key given back is a new one.
+    await save(svc, {});
+    expect(revisionOf(svc)).toBeUndefined();
+    const before = revisionOf(svc);
+    await save(svc, { apiKey: 'sk-three' });
+    expect(revisionOf(svc)).not.toBe(before);
+    expect(JSON.stringify(svc.listProviderConnections())).not.toContain(
+      createHash('sha256').update('sk-three').digest('hex'),
+    );
   });
 });

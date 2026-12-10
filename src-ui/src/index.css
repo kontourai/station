@@ -11,7 +11,7 @@
 
 /* Shared kit tooltips are control labels and use Station's readable text size. */
 .tooltip {
-  font-size: var(--text-xs);
+  font-size: var(--st-meta);
 }
 
 /* A development build installs alongside a real one — same name, same window,
@@ -793,7 +793,7 @@ button:hover:where(:not(:disabled)) {
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
   color: var(--text-primary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   cursor: pointer;
 }
 
@@ -1038,7 +1038,7 @@ button:hover:where(:not(:disabled)) {
   font-family: var(--font-sans);
   text-transform: none;
   color: var(--text-primary);
-  font-size: var(--text-2xl);
+  font-size: var(--st-heading);
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -1046,7 +1046,7 @@ button:hover:where(:not(:disabled)) {
 .station-dialog__subtitle {
   margin: 0.5rem 0 0;
   color: var(--text-secondary);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   line-height: 1.5;
 }
 
@@ -1065,7 +1065,7 @@ button:hover:where(:not(:disabled)) {
 .station-dialog__message {
   margin: 0;
   color: var(--text-secondary);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   line-height: 1.6;
 }
 
@@ -1135,8 +1135,13 @@ button:hover:where(:not(:disabled)) {
   z-index: var(--layer-dialog) !important;
 }
 
+/* `--responsive-host-raised-layer`: set by the surface when the popover's
+   host (a dialog, the system layer) outranks the popover layer. */
 .responsive-surface-overlay[data-responsive-layer="popover"] {
-  z-index: var(--layer-surface-popover) !important;
+  z-index: var(
+    --responsive-host-raised-layer,
+    var(--layer-surface-popover)
+  ) !important;
 }
 
 .responsive-surface-overlay[data-responsive-layer="system"] {
@@ -1300,7 +1305,7 @@ button:hover:where(:not(:disabled)) {
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   transition:
     border-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
@@ -1461,7 +1466,7 @@ button:hover:where(:not(:disabled)) {
 }
 
 .workspace-default__desc {
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   color: var(--text-muted, #777);
   margin: 0 0 1.5rem;
   line-height: 1.55;
@@ -1469,7 +1474,7 @@ button:hover:where(:not(:disabled)) {
 
 .workspace-default__btn {
   padding: 0.5rem 1.25rem;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   font-weight: 600;
   background: var(--accent-primary, #6366f1);
   color: var(--text-on-accent);
@@ -1939,7 +1944,7 @@ button:hover:where(:not(:disabled)) {
 .menu-group__label {
   padding: var(--k-space-2) var(--k-space-2) var(--k-space-1);
   color: var(--st-text-faint);
-  font-size: var(--st-label);
+  font-size: var(--st-meta);
   font-weight: var(--st-w-strong);
   letter-spacing: var(--st-label-tracking);
   text-transform: uppercase;
@@ -2319,13 +2324,13 @@ button:hover:where(:not(:disabled)) {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--text-tertiary);
   flex-shrink: 0;
 }
 
 .chat-dock__counter {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
 }
 
 .chat-dock__badge {
@@ -2338,7 +2343,7 @@ button:hover:where(:not(:disabled)) {
   border-radius: 999px;
   background: var(--accent-primary);
   color: var(--text-on-accent);
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   font-weight: 600;
 }
 
@@ -2444,7 +2449,7 @@ button:hover:where(:not(:disabled)) {
 .active-work-frame__header h2,
 .active-work-frame__attachments h3 {
   margin: 2px 0 0;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
 /* The header's title has no eyebrow above it to leave room for. */
@@ -2592,7 +2597,7 @@ button:hover:where(:not(:disabled)) {
 
 .command-launcher__preview h3 {
   margin: 2px 0 0;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
 .command-launcher__body {
@@ -2678,7 +2683,7 @@ button:hover:where(:not(:disabled)) {
   border-radius: 8px;
   background: var(--bg-secondary);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--st-meta);
 }
 
 .delegation-launcher__parent strong {
@@ -3275,7 +3280,7 @@ button:hover:where(:not(:disabled)) {
 
 .chat-settings-modal__title {
   margin: 0 0 14px 0;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
 }
 
@@ -3284,7 +3289,7 @@ button:hover:where(:not(:disabled)) {
    unrelated view's stylesheet for one class. */
 .chat-settings-modal__caption {
   margin: -8px 0 14px;
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   color: var(--text-secondary);
 }
 
@@ -3298,7 +3303,7 @@ button:hover:where(:not(:disabled)) {
 .chat-settings-modal__label {
   display: block;
   margin-bottom: 6px;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   font-weight: 500;
 }
 
@@ -3316,7 +3321,7 @@ button:hover:where(:not(:disabled)) {
   cursor: pointer;
   padding: 4px 10px;
   border-radius: 4px;
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   /* A row wraps whole buttons; a label never breaks inside its button. */
   white-space: nowrap;
 }
@@ -3331,7 +3336,7 @@ button:hover:where(:not(:disabled)) {
 }
 
 .chat-settings-modal__value {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--text-secondary);
   margin-left: 6px;
 }
@@ -3341,7 +3346,7 @@ button:hover:where(:not(:disabled)) {
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   font-weight: 500;
 }
 
@@ -3353,7 +3358,7 @@ button:hover:where(:not(:disabled)) {
 
 .chat-settings-modal__hint {
   margin: 3px 0 0 24px;
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--text-secondary);
 }
 
@@ -3370,7 +3375,7 @@ button:hover:where(:not(:disabled)) {
   background: none;
   color: var(--accent-primary);
   font-family: inherit;
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -3402,7 +3407,7 @@ button:hover:where(:not(:disabled)) {
   border: none;
   padding: 6px 14px;
   border-radius: 4px;
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   cursor: pointer;
   font-weight: 500;
 }
@@ -3460,7 +3465,7 @@ button:hover:where(:not(:disabled)) {
   /* The accent's own contrast partner: literal white failed on a light
      accent (dark brand-contrast channels, custom accent presets). */
   color: var(--text-on-accent);
-  font-size: 20px;
+  font-size: var(--st-title);
   font-weight: bold;
   cursor: pointer;
   z-index: 10;
@@ -3611,7 +3616,7 @@ button:hover:where(:not(:disabled)) {
 .loading-dots {
   display: inline-flex;
   gap: 4px;
-  font-size: var(--text-micro);
+  font-size: calc(var(--st-label) * 0.73);
   color: var(--color-primary);
 }
 
@@ -4027,7 +4032,7 @@ button.background-tasks-banner:focus-visible {
   align-self: center;
   background: var(--bg-elevated);
   color: var(--text-muted);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   font-style: italic;
 }
 
@@ -4845,7 +4850,7 @@ button.tool-call__line:hover {
   background: transparent;
   color: var(--text-primary);
   font-family: inherit;
-  font-size: var(--composer-font-size, var(--text-lg));
+  font-size: var(--composer-font-size, var(--st-prose));
   resize: none;
   min-height: 48px;
   max-height: 160px;
@@ -4910,7 +4915,7 @@ button.tool-call__line:hover {
   border: 1px solid var(--error-border);
   border-radius: 6px;
   color: var(--error-text);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
 .empty-state {
@@ -4926,17 +4931,17 @@ button.tool-call__line:hover {
 }
 
 .empty-state h3 {
-  font-size: var(--text-2xl);
+  font-size: var(--st-heading);
   margin-bottom: 8px;
   color: var(--text-muted-lighter);
 }
 
 .empty-state p {
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
 }
 
 .empty-state__detail {
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   color: var(--text-muted);
   margin-top: -4px;
 }
@@ -4948,7 +4953,7 @@ button.tool-call__line:hover {
   border-radius: 8px;
   background: var(--accent-primary);
   color: var(--text-on-accent);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   font-weight: 600;
   cursor: pointer;
 }
@@ -5125,7 +5130,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 .form-group .form-group__label {
   display: block;
   margin-bottom: 8px;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -5140,7 +5145,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   background: var(--bg-hover);
   color: var(--text-primary);
   font-family: inherit;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
 }
 
 .form-group input::placeholder,
@@ -5183,14 +5188,14 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 .form-help {
   display: block;
   margin-top: 6px;
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--text-muted);
 }
 
 .form-error {
   display: block;
   margin-top: 6px;
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--error-text);
 }
 
@@ -5223,7 +5228,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .modal-header h3 {
-  font-size: var(--text-2xl);
+  font-size: var(--st-heading);
   font-weight: 600;
 }
 
@@ -5232,7 +5237,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .modal-body p {
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   line-height: 1.6;
   color: var(--text-secondary);
 }
@@ -5334,13 +5339,13 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .tool-name {
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .tool-desc {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--text-muted);
 }
 
@@ -5441,7 +5446,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
 .conversation-history__title {
   font-weight: 600;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
 }
 
 .conversation-history__actions {
@@ -5464,7 +5469,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   cursor: pointer;
   padding: 4px 8px;
   color: var(--text-muted);
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   text-decoration: underline;
 }
 
@@ -5506,7 +5511,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .session-item__title-row {
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   margin-bottom: 4px;
   display: flex;
   align-items: center;
@@ -5518,7 +5523,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .session-item__active-dot {
-  font-size: var(--text-xs);
+  font-size: var(--st-meta);
   color: var(--accent-primary, #0066cc);
 }
 
@@ -5530,7 +5535,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .session-item__meta {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--text-muted);
   display: flex;
   gap: 6px;
@@ -5623,11 +5628,37 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   list-style: none;
 }
 
+/* A side chat's entry: its link and its Delete stay on one row, the link
+   taking the width and wrapping inside it. Each entry takes a line of its own,
+   so no two entries' Delete targets can share or overlap a line. */
+.session-item__side-chat {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.session-item__side-chat .session-item__provenance-link {
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* A finger needs the full target, and each target its own space: the entry
+   grows to hold it, with no negative margin to let a neighbour's overlap it.
+   The touch floor is the shared token, set to 44px by the mobile block. */
+.session-item__side-chat .session-item__action-btn {
+  min-width: var(--touch-target-min, 0px);
+  min-height: var(--touch-target-min, 0px);
+}
+
 .session-item__date {
   position: absolute;
   bottom: 12px;
   right: 16px;
-  font-size: var(--text-sm);
+  font-size: var(--st-meta);
   color: var(--text-muted);
 }
 
@@ -5651,7 +5682,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   cursor: pointer;
   padding: 4px;
   color: var(--text-muted);
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   opacity: 0.6;
   flex-shrink: 0;
 }
@@ -5661,7 +5692,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .session-item__action-btn--delete {
-  font-size: var(--text-xl);
+  font-size: var(--st-heading);
   line-height: 1;
 }
 
@@ -5680,7 +5711,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   border-radius: 4px;
   background: var(--bg-primary);
   color: var(--text-primary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
 /* File Attachment Input */
@@ -5814,13 +5845,16 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     textarea:not([readonly]),
     select:not([multiple])
   ) {
-    font-size: 16px;
+    font-size: max(var(--st-field-floor), var(--st-heading));
   }
 
   /* Chat text size is user-configurable from 10–24px. Preserve larger choices
      while applying the iOS focus floor only on phone-sized/short touch views. */
   .chat-input textarea {
-    font-size: max(16px, var(--composer-font-size, var(--text-lg)));
+    font-size: max(
+      var(--st-field-floor),
+      var(--composer-font-size, var(--st-prose))
+    );
   }
 
   /* The collapsed chat dock renders as a bottom bar on mobile. At the desktop
@@ -5883,10 +5917,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 
   .responsive-surface-panel {
-    --text-2xs: var(--k-text-sm);
-    --text-xs: var(--k-text-md);
-    --text-sm: var(--k-text-md);
-    --text-base: var(--k-text-md);
+    --st-label: var(--k-text-sm);
+    --st-meta: var(--k-text-md);
+    --st-body: var(--k-text-md);
     --surface-enter-distance: var(--k-space-4);
     font-size: var(--k-text-md);
     --responsive-header-padding: var(--k-space-4);
@@ -6069,7 +6102,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   .app-toolbar__brand {
     display: block;
     flex: none;
-    font-size: var(--text-15);
+    font-size: var(--st-heading);
     font-weight: 600;
     line-height: 22px;
     /* The shared link/button padding would add 16px the lockup cannot spare. */
@@ -6670,7 +6703,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 .user-detail-avatar-initial {
   color: var(--text-primary);
-  font-size: 1.4rem;
+  font-size: var(--st-title);
   font-weight: 600;
 }
 .user-detail-hero-info {
@@ -6678,16 +6711,16 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   min-width: 0;
 }
 .user-detail-name {
-  font-size: 1.1rem;
+  font-size: var(--st-lead);
   font-weight: 600;
   color: var(--text-primary);
 }
 .user-detail-alias {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--text-secondary);
 }
 .user-detail-subtitle {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--text-secondary);
   margin-top: 0.15rem;
 }
@@ -6696,7 +6729,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
 }
 .user-detail-row {
   display: flex;
@@ -6730,14 +6763,14 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 .user-detail-footer {
   padding: 0.75rem 1.25rem;
   border-top: 1px solid var(--border-primary);
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
 }
 .user-detail-subtitle--warning {
   color: var(--warning-text, #f59e0b);
 }
 .user-detail-error-body {
   padding: 1rem 1.25rem;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   color: var(--text-secondary);
 }
 .user-detail-error-body p {
@@ -6745,7 +6778,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 .user-detail-retry-btn {
   padding: 0.4rem 0.75rem;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   border-radius: 0.375rem;
   border: 1px solid var(--accent-primary);
   background: transparent;
@@ -6754,7 +6787,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 .user-detail-empty {
   padding: 1rem 1.25rem;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   color: var(--text-secondary);
 }
 
@@ -7117,7 +7150,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   .app__main
     > :is([data-region="left"], [data-region="right"])
     .chat-dock__title {
-    font-size: var(--text-md);
+    font-size: var(--st-body);
   }
 
   .app__main
@@ -7172,7 +7205,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     textarea {
     min-height: 40px;
     max-height: 80px;
-    font-size: var(--text-md);
+    font-size: var(--st-body);
     padding: 8px 10px;
   }
 
@@ -7251,6 +7284,35 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     max-height: 100%;
   }
 
+  /* The preview spans both workspace rows with its side regions. */
+  [data-chat-workspace]
+    .app__main
+    > :is([data-region="left"], [data-region="right"]) {
+    grid-row: 2 / -1;
+  }
+
+  [data-chat-workspace]:not([data-chat-span-dock])
+    .app__main
+    > [data-region="bottom"]:not(.is-maximized) {
+    grid-column: 2;
+  }
+
+  [data-chat-workspace]
+    .app__main:has(> [data-region="left"][data-region-rail]) {
+    --region-left-track: 44px;
+  }
+
+  [data-chat-workspace]
+    .app__main:has(> [data-region="right"][data-region-rail]) {
+    --region-right-track: 44px;
+  }
+
+  [data-chat-workspace][data-chat-span-dock]
+    .app__main
+    > :is([data-region="left"], [data-region="right"]) {
+    grid-row: 2;
+  }
+
   .app__main > [data-region="bottom"] {
     height: 100% !important;
   }
@@ -7302,7 +7364,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   border: 1px solid var(--border-primary);
   border-radius: 5px;
   color: var(--text-primary);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   font-family: inherit;
   outline: none;
   transition:
@@ -7583,7 +7645,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   border-radius: 8px;
   background: var(--bg-secondary);
   color: var(--text-primary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   cursor: pointer;
   width: 100%;
   font-family: inherit;
@@ -7696,7 +7758,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   border-bottom: 1px solid var(--border-primary);
   background: transparent;
   color: var(--text-primary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   font-family: inherit;
   outline: none;
 }
@@ -7710,7 +7772,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   border: none;
   background: transparent;
   color: var(--text-primary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   cursor: pointer;
   text-align: left;
   font-family: inherit;
@@ -7792,7 +7854,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   border-radius: 8px;
   background: var(--bg-secondary);
   color: var(--text-primary);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-family: inherit;
 }
 
@@ -7804,13 +7866,13 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .new-chat-modal__draft-context-title {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .new-chat-modal__draft-context-desc {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--text-secondary);
   line-height: 1.5;
 }
@@ -7831,7 +7893,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  font-size: var(--text-base);
+  font-size: var(--st-body);
 }
 
 .new-chat-modal__draft-chip--selected {
@@ -8036,7 +8098,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 .new-chat-modal__agent-name {
   min-width: 0;
   overflow: hidden;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 650;
   color: var(--text-primary);
   text-overflow: ellipsis;
@@ -8371,7 +8433,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   max-width: 100%;
   min-width: 0;
   color: var(--text-primary);
-  font-size: var(--text-15);
+  font-size: var(--st-heading);
   font-weight: 600;
   line-height: 1.2;
 }
@@ -8428,7 +8490,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 
   .chat-dock__maximize-btn {
-    font-size: 0.85rem;
+    font-size: var(--st-prose);
     padding: 0.2rem 0.35rem;
     min-width: 44px;
     min-height: 44px;
@@ -8886,7 +8948,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   place-items: center;
   width: 24px;
   height: var(--composer-mode-sheet-title-line, 24px);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   line-height: 1;
 }
 
@@ -8937,7 +8999,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 .composer-mode-sheet__confirm-title {
   margin: 0;
   color: var(--text-primary);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
 }
 
@@ -9021,7 +9083,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     var(--warning-text, #fbbf24) 12%,
     var(--bg-primary, #111827)
   );
-  font-size: 12px;
+  font-size: var(--st-meta);
   line-height: 1.5;
 }
 
@@ -9034,7 +9096,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   background: var(--bg-tertiary);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--st-body);
 }
 .new-chat-modal__setup-action:hover {
   border-color: var(--accent-primary);
@@ -9088,7 +9150,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .elapsed-wait {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

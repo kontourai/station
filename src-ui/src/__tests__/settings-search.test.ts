@@ -36,6 +36,7 @@ describe('settings catalog search', () => {
     expect(
       matchingSettingsRows('trustedConsentOrigin', {
         experimentalStationRoutesEnabled: true,
+        chatWorkspaceEnabled: true,
       }).map(({ id, scope }) => ({ id, scope })),
     ).toEqual([{ id: 'station-routes', scope: 'station' }]);
   });
@@ -49,6 +50,7 @@ describe('settings catalog search', () => {
           developerToolsEnabled: true,
           experimentalTrustEnabled: true,
           experimentalStationRoutesEnabled: true,
+          chatWorkspaceEnabled: true,
         }).map(({ id }) => id),
         entry.id,
       ).toContain(entry.id);
@@ -116,8 +118,10 @@ describe('settings catalog search', () => {
       'experimental-station-updates',
       'experimental-sheet-gestures',
       'experimental-inbox-row-actions',
+      'experimental-linked-pull-requests',
       'surface-trust',
       'station-routes',
+      'chat-return-behavior',
       // Hidden for the first release: shown only with Developer tools on.
       'device-setup',
       'device-hosts',
@@ -132,6 +136,12 @@ describe('settings catalog search', () => {
       );
     }
     expect(desktop).toHaveLength(SETTINGS_CATALOG.length - hiddenIds.length);
+    expect(matchingSettingsRows('Return in chat')).toEqual([]);
+    expect(
+      matchingSettingsRows('Return in chat', {
+        chatWorkspaceEnabled: true,
+      }).map(({ id }) => id),
+    ).toEqual(['chat-return-behavior']);
     expect(desktop.find((command) => command.id === 'settings:theme')).toEqual(
       expect.objectContaining({ view: 'appearance', highlight: 'theme' }),
     );
@@ -182,6 +192,7 @@ describe('settings catalog search', () => {
       developerToolsEnabled: true,
       experimentalTrustEnabled: true,
       experimentalStationRoutesEnabled: true,
+      chatWorkspaceEnabled: true,
     }).map((command) => ({
       ...command,
       label: pseudoLocalize(command.label),

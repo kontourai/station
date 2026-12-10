@@ -281,7 +281,35 @@ export interface BackgroundTaskNotice {
   stationName?: string;
 }
 
+/**
+ * What ends an ephemeral notice. Every notice names one, so none outlives the
+ * condition or moment it describes (`settleEphemeralMessages`):
+ *
+ * - `next-send`: the result of something the person just did (command output,
+ *   a refused attempt, a confirmation). The next send they make replaces it.
+ * - `turn-idle`: says something about the running turn ("send it when the
+ *   turn finishes"). It goes once no turn is in flight.
+ * - `turn-started`: waits for the turn to start. It goes once the open turn
+ *   is known, or once no turn is in flight.
+ * - `retry-settled`: the queued-retry notice. The outbox projection removes it
+ *   once nothing waits to be sent (`outboundQueueProjection.ts`).
+ * - `dismissed`: a failure the person must be able to read and act on, or a
+ *   fact that stays true. Only dismissal (or opening another conversation)
+ *   ends it; a send failure still loses its Retry after a later send.
+ *
+ * Never pick `dismissed` for a notice about a condition that can change. The
+ * table in docs/design/chat-composer.md (Ephemeral notices) lists each kind.
+ */
+export type EphemeralEnd =
+  | 'next-send'
+  | 'turn-idle'
+  | 'turn-started'
+  | 'retry-settled'
+  | 'dismissed';
+
 export type EphemeralMessage = ChatMessage & {
+  /** What ends this notice; see {@link EphemeralEnd}. */
+  endsWhen?: EphemeralEnd;
   action?: {
     label: string;
     handler: () => void;
@@ -317,6 +345,8 @@ export type EphemeralMessage = ChatMessage & {
   ephemeral?: boolean;
   /** Child identity on a local completion notice, for inline-card deduplication. */
   childWorkKey?: string;
+  /** A Kiro progress line, replaced in place by the next report of its kind. */
+  extensionStatus?: 'compaction' | 'clear';
 };
 
 export type ToolCallState = {
@@ -439,6 +469,8 @@ export type ChatUIState = {
   peerChatTranscript?: unknown;
   peerChatInvalid?: boolean;
   taskShaping?: boolean;
+  /** #5463: the app this chat was sent from, named in its header. */
+  sentFromApp?: string;
   skillExperienceDraft?: SkillExperienceDraft;
   skillExperienceDraftInvalid?: boolean;
   skillExperienceActive?: boolean;
@@ -936,6 +968,8 @@ export type PersistedActiveChat = {
   peerChatTranscript?: unknown;
   peerChatInvalid?: boolean;
   taskShaping?: boolean;
+  /** #5463: the app this chat was sent from, named in its header. */
+  sentFromApp?: string;
   skillExperienceDraft?: SkillExperienceDraft;
   skillExperienceDraftInvalid?: boolean;
   skillExperienceActive?: boolean;
@@ -1351,6 +1385,7 @@ export function hydrateActiveChats(
         session.defaultModelSource,
       ) as EffectiveModelSource,
       taskShaping: session.taskShaping === true || undefined,
+      sentFromApp: text(session.sentFromApp),
       projectSlug: text(session.projectSlug),
       projectName: text(session.projectName),
       executionMode: text(session.executionMode) as ExecutionMode,
@@ -1585,6 +1620,7 @@ export function serializeActiveChats(
       defaultModel: chat.defaultModel,
       defaultModelSource: chat.defaultModelSource,
       taskShaping: chat.taskShaping,
+      sentFromApp: chat.sentFromApp,
       projectSlug: chat.projectSlug,
       projectName: chat.projectName,
       executionMode: chat.executionMode,
@@ -1809,6 +1845,7 @@ export function mergeChatUpdates(
     'requestedModelSource' in nextUpdates ||
     'requestedProviderOptions' in nextUpdates ||
     'taskShaping' in nextUpdates ||
+    'sentFromApp' in nextUpdates ||
     'queuedApprovalMode' in nextUpdates ||
     'approvalPosture' in nextUpdates ||
     'defaultModel' in nextUpdates ||
@@ -2039,11 +2076,46 @@ export function clearQueueState(chat: ChatUIState): ChatUIState {
   };
 }
 
+/**
+ * The chat with every turn-bound notice whose condition is over removed
+ * (`turn-idle` once no turn is in flight, `turn-started` once the open turn
+ * is known or none is in flight). The same chat object when nothing goes, so
+ * an update that settles nothing changes nothing.
+ */
+export function settleEphemeralMessages(chat: ChatUIState): ChatUIState {
+  const notices = chat.ephemeralMessages;
+  if (!notices?.length) return chat;
+  const busy = isTurnInFlight(chat);
+  const started =
+    !!chat.conversationActivity?.openTurn?.turnId || !!chat.openTurnId;
+  const kept = notices.filter((notice) => {
+    if (notice.endsWhen === 'turn-idle') return busy;
+    if (notice.endsWhen === 'turn-started') return busy && !started;
+    return true;
+  });
+  return kept.length === notices.length
+    ? chat
+    : { ...chat, ephemeralMessages: kept };
+}
+
+/**
+ * The notices left once the person sends again: every `next-send` notice
+ * goes. Undefined when none does, so the caller can leave the field alone.
+ */
+export function ephemeralAfterSend(
+  notices: readonly EphemeralMessage[] | undefined,
+): EphemeralMessage[] | undefined {
+  if (!notices?.some((notice) => notice.endsWhen === 'next-send'))
+    return undefined;
+  return notices.filter((notice) => notice.endsWhen !== 'next-send');
+}
+
 export function createEphemeralMessageState(
   chat: ChatUIState,
   message: {
     role: ChatRole;
     content: string;
+    endsWhen: EphemeralEnd;
     attachments?: any[];
     action?: {
       label: string;
@@ -2055,6 +2127,7 @@ export function createEphemeralMessageState(
     deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
     queuedRetry?: boolean;
     childWorkKey?: string;
+    extensionStatus?: 'compaction' | 'clear';
     backgroundTaskNotice?: BackgroundTaskNotice;
   },
   now: () => number,

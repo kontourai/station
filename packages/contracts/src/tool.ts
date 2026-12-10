@@ -837,7 +837,42 @@ export interface ConnectionCheckEvidence {
    * Absent only on `not-checked`, where no request was observed.
    */
   source?: 'explicit-test' | 'catalog-discovery';
+  /**
+   * OpenAI-compatible addresses only: which request formats the address was
+   * last seen to answer, for this exact configuration (an edit retires it).
+   * Absent until a format check has asked. Station never translates between
+   * formats, so this decides which engines can be routed through the address.
+   */
+  formats?: Record<ProviderApiFormat, ProviderFormatAnswer>;
+  /** When `formats` was observed. */
+  formatsCheckedAt?: string;
 }
+
+/**
+ * The request formats Station can route an engine through a server in: OpenAI
+ * Chat Completions (Station's own engine), OpenAI Responses (Codex) and
+ * Anthropic Messages (Claude Code). Station never translates between them.
+ */
+export type ProviderApiFormat =
+  | 'openai-chat'
+  | 'openai-responses'
+  | 'anthropic-messages';
+
+/**
+ * What a format check saw of one format. `unknown` is a check that could not
+ * tell (the server refused the key, was limiting requests, or did not answer),
+ * which is never read as either answer.
+ */
+export type ProviderFormatAnswer = 'answers' | 'does-not-answer' | 'unknown';
+
+/**
+ * The format each engine Station can route through a proxy needs. Routing
+ * exists for Claude Code and Codex only; no other engine has an entry.
+ */
+export const ENGINE_PROXY_FORMAT = {
+  claude: 'anthropic-messages',
+  codex: 'openai-responses',
+} as const satisfies Record<string, ProviderApiFormat>;
 
 /**
  * What checking a provider that is not saved yet observed
@@ -869,6 +904,13 @@ export interface ConnectionPreSaveCheck {
    * with a `reason` saying so, until a model is named.
    */
   modelListHidden?: true;
+  /**
+   * Which request formats the address answers. Present only when the check was
+   * asked to detect them (`config.apiFormat: "detect"`) and the provider
+   * passed. Each answer is an enumerated value read off an HTTP status, never
+   * text the server sent.
+   */
+  formats?: Record<ProviderApiFormat, ProviderFormatAnswer>;
   /**
    * `sent`: one short message was answered. `failed`: it was refused or
    * errored. `not-sent`: there was no model to send it to, or the catalogue
@@ -1015,6 +1057,14 @@ export interface ModelConnectionConfig extends ConnectionConfig {
 export interface AgentConnectionView extends ConnectionConfig {
   id: EngineConnectionId;
   kind: 'agent';
+  /** Absent for an explicit Add or an older Station that did not record who added it. */
+  addedBy?: 'station';
+  config: ConnectionConfig['config'] & {
+    engineId?: unknown;
+    executionClass?: unknown;
+    /** Saved environment variable names, including empty-string masks. */
+    envConfigured?: string[];
+  };
   /**
    * User-facing placement for an engine connection.
    *

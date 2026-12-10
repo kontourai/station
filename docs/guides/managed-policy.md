@@ -383,19 +383,20 @@ Without `remote`:
   are refused there (`repair-network-local-only`).
 - **Nothing new can pair.** Pairing codes, access requests, relay setup and
   invitations, personal access tokens and Tailscale Serve setup
-  (`station environment offer --tailscale`) are refused. Nearby discovery
+  (`station environment offer --tailscale`, and **Make reachable on my
+  tailnet** in Connect a device) are refused. Nearby discovery
   stays off and cannot be turned on. **Connect a device** in the Station
   menu, on the Station page and under Add a computer is disabled and shows the
   policy's message, with a **Get help** link when the policy has a support
   link.
 - **Devices paired earlier are suspended, not revoked.** Their credentials,
   relay links and personal access tokens stop working, and they get no
-  notifications. Paired devices lists each one as, for example,
+  notifications. Devices with access lists each one as, for example,
   "Suspended by Example Corp’s policy", and Station logs at startup how many devices,
   relay links and tokens are suspended. Nothing is deleted or revoked, so
   **removing the policy re-enables every one of them** at the next start.
   The policy is not a way to cut off a lost or compromised device: revoke
-  that device under Paired devices, before or after installing the policy.
+  that device under Devices with access, before or after installing the policy.
   Station keeps no record of earlier runs, so it does not log when lifting
   the policy restores them.
 - **Discord commands are refused.** The Discord integration connects out to

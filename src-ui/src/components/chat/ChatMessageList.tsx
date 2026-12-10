@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { conversationAccessFor } from '../../connections/station-connection';
 import { chatBelongsToStation } from '../../connections/station-state';
 import { useAgents } from '../../contexts/AgentsContext';
@@ -35,6 +36,7 @@ import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { hasChatMessageHash } from '../../lib/chat-message-link';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { scaledPx } from '../../lib/font-preferences';
 import type { ChatMessage, ChatSession } from '../../types';
 import type { SavedAnswerQuote } from '../../utils/answer-quotes';
 import { visibleChildWorkNoticeKey } from '../../utils/child-work-display';
@@ -2093,8 +2095,22 @@ function ChatMessageListComponent({
       performance.now() - echo.at <= PROGRAMMATIC_SCROLL_ECHO_MS &&
       Math.abs(target.scrollTop - echo.top) <= PROGRAMMATIC_SCROLL_ECHO_PX
     ) {
-      if (!readerActing()) lastKnownScrollTopRef.current = target.scrollTop;
-      else if (readerPositionKey && isUserScrolledUpRef.current) {
+      if (!readerActing()) {
+        // A virtualizer correction can land after the resize observer pins the
+        // tail. Reconcile the resulting offset before treating it as settled.
+        if (
+          virtualized &&
+          !isUserScrolledUpRef.current &&
+          !readerHoldRef.current &&
+          !messageRevealPending.current &&
+          !approvalRevealRowId &&
+          target.scrollHeight - target.scrollTop - target.clientHeight > 1
+        ) {
+          writeProgrammaticScroll(target, target.scrollHeight);
+        } else {
+          lastKnownScrollTopRef.current = target.scrollTop;
+        }
+      } else if (readerPositionKey && isUserScrolledUpRef.current) {
         const anchor = captureChatScrollAnchor(target);
         if (anchor) visibleAnchorRef.current = anchor;
       }
@@ -3043,13 +3059,18 @@ function ChatMessageListComponent({
   );
 
   const readingAwayFromLatest = readerAway && !scrollingToBottom;
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const canShowDownControls =
+    chatWorkspace ||
     !touchTurnControls ||
     !turnNavigation ||
     turnViewport.latestPromptBelowViewport;
   const scrollToBottomControl =
     readingAwayFromLatest && canShowDownControls ? (
-      <ScrollToBottomButton onClick={handleScrollToBottom} />
+      <ScrollToBottomButton
+        onClick={handleScrollToBottom}
+        labelled={chatWorkspace}
+      />
     ) : null;
   const scrollControls = scrollToBottomControl;
 
@@ -3163,7 +3184,7 @@ function ChatMessageListComponent({
                 aria-label="Conversation transcript"
                 data-chat-session-id={activeSession.id}
                 aria-live="polite"
-                style={{ fontSize: `${fontSize}px` }}
+                style={{ fontSize: scaledPx(fontSize) }}
                 onScroll={externalScrollContainerRef ? undefined : handleScroll}
                 onWheel={externalScrollContainerRef ? undefined : onReaderInput}
                 onTouchStart={
@@ -3384,6 +3405,7 @@ function ChatMessageListComponent({
                   touchControls={touchTurnControls}
                   touchStepsShown={readingAwayFromLatest}
                   touchNextStepShown={canShowDownControls}
+                  showStepButtons={!chatWorkspace}
                   conversationId={activeSession.conversationId!}
                   activeStartVisible={turnViewport.activeStartVisible}
                   onAnnounceStep={announceIndexedTurnStep}

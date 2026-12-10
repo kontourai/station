@@ -252,6 +252,15 @@ vi.mock('@kontourai/station-sdk', () => ({
   useRegistryLayoutActionMutation: () => makeMutation('layouts'),
   usePluginRegistryInstallMutation: () => makeMutation('plugins'),
   usePluginsQuery: () => ({ data: installedPluginRows }),
+  // #5462: the install path places an installed app through these. Placement
+  // has its own tests (`plugin-management-view-model.test.tsx`); here the host
+  // offers neither app kind, so nothing is placed.
+  useFeaturePreviewsQuery: () => ({ data: [] }),
+  usePluginLayoutAppsCapability: () => ({ data: false }),
+  usePluginPaneAppsCapability: () => ({ data: false }),
+  useAddPluginLayoutAppMutation: () => ({ mutateAsync: vi.fn() }),
+  useAddPluginPaneAppMutation: () => ({ mutateAsync: vi.fn() }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutateAsync: vi.fn() }),
   usePluginRegistryPreviewMutation: () => ({
     isPending: false,
     variables: undefined,
@@ -776,8 +785,8 @@ describe('RegistryView', () => {
     ).toBeNull();
   });
 
-  test('shows layout lifecycle truth and enables a disabled starter', () => {
-    render(<RegistryView initialTab="layouts" />);
+  test('refreshes the inspected layout after enabling the disabled starter', () => {
+    const view = render(<RegistryView initialTab="layouts" />);
 
     const detail = screen.getByTestId('registry-detail');
     expect(within(detail).getByText('Coding')).toBeTruthy();
@@ -794,6 +803,28 @@ describe('RegistryView', () => {
       action: 'enable',
       tab: 'layouts',
     });
+
+    const tasks = registryItems.layouts[1]!;
+    registryItems.layouts[1] = {
+      ...tasks,
+      lifecycle: { state: 'installed' },
+      enabled: true,
+    };
+    try {
+      view.rerender(<RegistryView initialTab="layouts" />);
+      expect(within(detail).getByText('Tasks')).toBeTruthy();
+      expect(
+        within(detail).getByText('installed', { exact: true }),
+      ).toBeTruthy();
+      expect(
+        within(detail).getByRole('button', { name: 'Disable' }),
+      ).toBeTruthy();
+      expect(
+        within(detail).queryByRole('button', { name: 'Enable' }),
+      ).toBeNull();
+    } finally {
+      registryItems.layouts[1] = tasks;
+    }
   });
 
   test('shows in-app empty-state guidance, not a terminal command', () => {

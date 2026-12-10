@@ -36,7 +36,7 @@ const fieldRowStyle: React.CSSProperties = {
   justifyContent: 'space-between',
   gap: 12,
   padding: '4px 0',
-  fontSize: 13,
+  fontSize: 'var(--st-body)',
 };
 
 const fieldLabelStyle: React.CSSProperties = {
@@ -149,7 +149,7 @@ export default function ReportProblemDialog({
       <p
         style={{
           margin: '10px 0 6px',
-          fontSize: 12,
+          fontSize: 'var(--st-meta)',
           fontWeight: 600,
           color: 'var(--text-muted)',
           textTransform: 'uppercase',
@@ -159,7 +159,13 @@ export default function ReportProblemDialog({
         Recent console errors and warnings
       </p>
       {context.consoleEntries.length === 0 ? (
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
+        <p
+          style={{
+            margin: 0,
+            fontSize: 'var(--st-body)',
+            color: 'var(--text-muted)',
+          }}
+        >
           None captured.
         </p>
       ) : (
@@ -175,7 +181,7 @@ export default function ReportProblemDialog({
             border: '1px solid var(--border-primary)',
             borderRadius: 6,
             fontFamily: 'var(--font-mono)',
-            fontSize: 11,
+            fontSize: 'var(--st-label)',
           }}
         >
           {context.consoleEntries.map((entry, index) => (
@@ -194,7 +200,11 @@ export default function ReportProblemDialog({
       )}
 
       <p
-        style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--text-muted)' }}
+        style={{
+          margin: '10px 0 0',
+          fontSize: 'var(--st-meta)',
+          color: 'var(--text-muted)',
+        }}
       >
         Screenshots are not captured automatically. If one would help, take it
         yourself and attach it to the GitHub issue — the issue form reminds you

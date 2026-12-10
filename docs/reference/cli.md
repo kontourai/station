@@ -917,7 +917,7 @@ station config set <key> <value> [--offline]
 | Argument | Description |
 |----------|-------------|
 | `<key>` | A top-level configuration field, e.g. `registryUrl`. |
-| `<value>` | `true`/`false` become booleans, all-digit values become numbers, and other values stay strings. `null` is retained for registry-nullable fields and clears other accepted fields. |
+| `<value>` | `true`/`false` become booleans, all-digit values become numbers, and other values stay strings. `null` is retained for registry-nullable fields and clears other accepted fields. A setting that holds an object or an array (`agentConnections`, `templateVariables`) takes it as JSON; see below. |
 | `--offline` | Skip the live Station route and write `config/app.json` directly. A setting the installed [managed policy](../guides/managed-policy.md#settings) locks is refused, as it is by the live route, and so are `firstRun` and `newChatDefault`, which only their own routes write. |
 
 `config get <key>` prints `(not set)` for an absent key.
@@ -927,6 +927,20 @@ station config
 station config get registryUrl
 station config set registryUrl https://example.com/registry.json
 station config set registryUrl null      # unset
+```
+
+A setting that holds an object or an array takes its value as JSON, quoted for
+your shell. `templateVariables` and `publicTelemetryRegistries` take an array;
+every other such setting takes an object. A value that is not valid JSON, or is
+the other shape, is refused before anything is sent or written. A setting whose
+schema also allows a plain name keeps taking it bare: `distributionProfile`
+accepts `standard` or `minimal` as is, or a JSON object for an organization
+profile.
+
+```bash
+station config set agentConnections '{"claude":{"enabled":true}}'
+station config set templateVariables '[{"key":"team","type":"static","value":"platform"}]'
+station config set distributionProfile minimal
 ```
 
 **`config set` writes through Station's live `PUT /config/app` route by
@@ -947,6 +961,8 @@ failure it prints a notice and shows the local home's file instead, with the
 installed managed policy's locks and defaults applied and the same managed
 note (`config get --offline` reads it this way directly); that is not a
 reading of the unavailable target Station's configuration.
+Every read mode shows the names of saved engine environment variables in
+`envConfigured` and keeps their values private.
 
 A mistyped action is a failure, not a listing: `station config sett` exits
 non-zero and names the valid actions.
@@ -1469,6 +1485,52 @@ Each row has the Session id, status word, whether a turn is running, its
 Project, title, worktree branch or folder, and any active work claims.
 Sessions on another Station or SSH Environment are never listed. It needs the
 same `session-cli-reads` Feature Preview as `sessions wait`.
+
+### `milestones`
+
+Learn which of your own chats ended a turn or need you, without asking each
+one (#5868): one line per milestone. For the Station's operator.
+
+```
+station milestones --project=<slug> [--after=<cursor>] [--limit=<n>] [--json]
+station milestones --project=<slug> --follow [--interval=<seconds>] [--after=<cursor>] [--json]
+```
+
+It is a read you repeat. Station answers each read at once and holds nothing
+open. A line is a kind (`turn.finished`, `turn.stopped`, `turn.failed` or
+`person.needed`), the Session and the time. A Stop is one line, whenever you
+read (a turn that ends again after more than 200 of its own events shows
+twice). Lines carry ids and times only: no text, title, name or conversation.
+`station sessions digest` says what happened. Pull request feedback is not in
+it.
+
+- Without `--follow`, it prints one page after `--after` (at most `--limit`,
+  default 50, maximum 100) and the cursor to continue from. Without `--after`
+  it reads from now: no lines, and the cursor to start from.
+- `--follow` asks again after `--interval` seconds (default 5, from 1 to 3600)
+  whenever it has reached the end of the record, and at once while there is
+  more, printing each milestone once. A read that does not answer in 30 seconds
+  ends it. It ends with Ctrl-C (exit 130), or with one short line and a
+  non-zero exit when Station refuses (the credential no longer reads, it is
+  no longer the operator's, the Project is not found, the cursor is not one
+  Station gave), when a read times out (the whole read, 30 seconds), when a
+  page says there is more and does not move on, when an answer is not a page,
+  or when this Station has no such route. Only a read that fails for the
+  network, or answers `408`, `429` or `5xx`, is tried again after the interval;
+  the exception is an answer that says who may read, which ends it whatever its
+  status (a `503` `authentication_unavailable` ends it, other server errors are
+  asked again).
+- `--project` is required: the Project whose chats are read.
+
+Only the operator may read it: the operator's own credential, or one of their
+own devices. Any other credential is refused (`insufficient_scope`). A cursor
+is opaque and good on this Station only. The feed covers the events still in
+Station's live record: a milestone whose chat was archived before you read it
+is not returned, and a chat attached from outside Station is not in the feed
+yet. The command needs the `milestone-feed` Feature Preview
+(Settings → Advanced → Feature previews). With the preview off, or on a hosted
+Station, there is no such route and the command says so in one line. Agents in
+Station do not read the feed.
 
 ### `board` and `boards`
 
@@ -2402,6 +2464,41 @@ Without `--start`/`--end`, `station monitoring events` streams live monitoring
 events as JSON lines. `--limit` applies to a bounded read only — passing it
 alone does not turn the live stream into a historical query.
 
+### `setup-bundle`
+
+On a personal Station, enable **Portable setup bundles** under **Settings →
+Advanced → Feature previews** and use the Station operator's authenticated CLI
+profile. Export names the records to include. List each selection as a
+comma-separated set of slugs or Skill names.
+
+```bash
+station setup-bundle export team.station-setup.json --name="Team starter" \
+  --projects=dispatch --agents=helper --skills=guide --schedules=daily
+station setup-bundle preview team.station-setup.json
+station setup-bundle import team.station-setup.json
+```
+
+Preview reports creations, existing entries, conflicts, Agent tool names and
+warnings without writing records. Both preview and import accept `--conflict-policy=overwrite`
+for explicit updates. To require that the file, policy and plan still match
+your preview, pass its `digest` as `--expected-plan-digest=<digest>` to import.
+Existing records are skipped by default. A missing
+Layout can be added to an existing Project. Conflicts block writes. If a write
+fails after others complete, the import reports the completed entries and exits
+nonzero. Preview again before retrying. Imported schedules are disabled, even
+when the source schedule was enabled. New Projects inherit the Station’s
+workspace default. A worktree default requires a checkout, so preview warns
+when import will set a new Project to shared workspace mode.
+
+Bundles carry Project goals and starter briefs, basic native Layout
+declarations, Agent instructions and named references, Skill Markdown, and
+recurring built-in schedules. Project Skill references travel through their
+Agents. The format excludes accounts, connection settings, checkout paths,
+plugin layouts, scripts, schedule run history and conversations. Export
+redacts recognizable credentials in authored text. Review free text for private
+material before sharing it. The CLI creates the export file exclusively and
+refuses to replace an existing file.
+
 ### `schedule`
 
 ```
@@ -2442,6 +2539,7 @@ intentionally API-only.
 station automation deliveries [--limit=<1-200>]
 station automation episodes [--limit=<1-200>]
 station automation retry-episode <rule-id> <episode-id>
+station automation answer-step <run-id> <wait-id> <choice-id>
 station automation sources
 station automation source-create --data=<json>|--file=<path>
 station automation source-enable <source-id> [--expected-fingerprint=<sha256>]
@@ -2481,7 +2579,8 @@ stopped the Agent's turn (any other stop reads `failed`). Each row's `decisions`
 `suppressed` (with a reason) for an `observe` rule, `intent-retained` or
 `suppressed` for a `live` one, plus the rule name, action kind, Project, Agent
 and episode id. `polls` retains partial coverage and failed observations with
-their last poll time and cursor; missing coverage is not success.
+their last poll time, cursor and next due time (from the source's current
+interval); missing coverage is not success.
 
 `sources` and `rules` print the configuration with its
 `configurationFingerprint`. `source-create` creates a disabled `github-poll`
@@ -2501,6 +2600,15 @@ it.
 rule's current policy; it is refused for an indeterminate episode, one with
 pending or running work, an event older than 72 hours, or a rule that may not
 act now.
+
+`answer-step` records your choice at a stepped run's open question (the
+**Automation steps** Feature Preview): the run then continues with its next
+step or stops, as the choice says. The run id, the open question's wait id
+and the choice ids are on the Task (`automation.steps` in
+`GET /api/tasks/<task-id>`: `runId`, `question.waitId`,
+`question.choices`). The wait id names the question being answered, so an
+answer meant for an earlier question is refused instead of answering the
+next one. Like every automation change it needs the operator in person.
 
 ### `runs`
 
@@ -2652,6 +2760,10 @@ station acp connections update <id> --data=<json> [--api-base=<url>]
 station acp connections delete <id> [--api-base=<url>]
 station acp connections reconnect <id> [--api-base=<url>]
 ```
+
+For `connections update`, omit `args` or send an empty array to retain saved
+launch arguments. Send a nonempty array to replace them or include
+`"argsClearRequested": true` in the JSON to clear them.
 
 `commands`/`command-options` read the ACP provider's slash-command list via
 `GET /api/orchestration/providers/acp/commands` — a provider-keyed route
@@ -2867,7 +2979,7 @@ unfinished until the service has been started to finish it, or one that needs
 an operator until the restore has succeeded.
 
 A device connected to such a server can start the same update: open the
-sidebar's **Updates** panel → **Connected server** → **Check for server
+sidebar's **Updates** panel → the server's card → **Check for server
 updates**, or the same control in Settings → System → Connected Station
 server. This fetches the signed
 public manifest the install records (`manifestUrl` in
@@ -3181,7 +3293,7 @@ release-specific and must not contain the Station home.
 Start the application server and UI. Builds automatically on first run if `dist-server/` or `dist-ui/` are missing.
 
 ```
-station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force] [--allow-default-home-clean] [--build] [--watch] [--home=<dir>] [--base=<dir>] [--temp-home] [--instance=<name>] [--log[=<path>]] [--allowed-origin=<origin>]...
+station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force] [--allow-default-home-clean] [--build] [--safe-mode] [--watch] [--home=<dir>] [--base=<dir>] [--temp-home] [--instance=<name>] [--log[=<path>]] [--allowed-origin=<origin>]...
 ```
 
 | Flag | Default | Description |
@@ -3193,6 +3305,7 @@ station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force
 | `--force` | — | Skip the confirmation prompt for destructive cleanup |
 | `--allow-default-home-clean` | — | Required together with `--force` to delete the selected default runtime home |
 | `--build` | — | Force rebuild before starting (even if dist exists) |
+| `--safe-mode` | — | Start the shell in [Safe mode](../guides/plugins.md#safe-mode) with plugin browser code paused. The operator can leave Safe mode from the recovery screen. |
 | `--watch` | — | Development mode: server under `tsx watch`, UI as the Vite dev server proxying to it; loopback only, builds nothing. See [Development](../guides/development.md#running-a-second-station-in-development-mode) |
 | `--home=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | Runtime home for this instance — isolated **and** persistent. It never changes shared profiles; cannot be combined with `--temp-home` or `--base` |
 | `--base=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | The same runtime-only setting as `--home` |
@@ -3409,7 +3522,7 @@ station environment operator passkeys approve <code> [--device=<id-prefix>] [--a
 station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]
 station environment operator passkeys revoke <passkey-id> [--api-base=<loopback-url>|--station=<name>]
 station environment access list [--api-base=<loopback-url>|--station=<name>]
-station environment access approve [<request-id-or-offer-id>|--latest] [--scope=<scope,…>] [--force] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]
+station environment access approve <request-id> [--number=<six digits> --force] [--scope=<scope,…>] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]
 station environment access deny [<request-id-or-offer-id>|--latest] [--force] [--api-base=<loopback-url>|--station=<name>]
 station environment access devices [--json] [--api-base=<url>|--station=<name>]
 station environment access scope <device-id|id-prefix|name> (--add=<scope,…>|--remove=<scope,…>|--set=<scope,…>) [--dry-run] [--api-base=<url>|--station=<name>]
@@ -3444,7 +3557,9 @@ station environment peers remove <environment-id>
   only non-secret reset metadata; run the explicit credential show command to
   bootstrap a client afterward.
 - `environment offer` discovers the active local Station through its
-  owner-validated local service record, verifies the loopback listener's identity and
+  owner-validated local service record (`<home>/runtime/active-local.json`,
+  written by `station start` and by the desktop app's own Station, and removed
+  when either stops), verifies the loopback listener's identity and
   proof before sending the operator credential, then creates the existing
   device-pairing offer and prints its expiry, short manual pairing code, plaintext
   `station-pairing:v1:` payload, and terminal QR. `--client-channel` selects the
@@ -3452,25 +3567,34 @@ station environment peers remove <environment-id>
   and other unsupported client channels are refused before local identity or
   network work, including with `--payload-only`, which prints only the raw offer.
   A loopback offer is explicitly
-  not reachable from a phone; it does not guess or advertise a LAN address.
+  not reachable from a phone; it does not guess or advertise a LAN address,
+  and says to rerun with `--tailscale` or `--advertise-url=<url>`.
   Under a [managed policy](../guides/managed-policy.md#network-exposure)
   without `remote` clients, `--tailscale` is refused before any `tailscale`
   command runs, and the server refuses the offer itself.
-  `--tailscale` reads the active machine's MagicDNS name and HTTPS Serve status,
-  refuses a foreign or unrecognized HTTPS mapping, and then publishes only
-  the already-validated loopback listener origin as `https://<magicdns>`.
-  `--tailscale-serve-port` selects a strict port from 1 through 65535 (default
-  443) and requires `--tailscale`; the selected port is used for the endpoint,
-  mapping, and manual teardown guidance. Before minting a Tailscale offer, the
-  CLI probes the verified local host with the published Origin. If the host
-  refuses that Origin, it prints the exact `--allowed-origin=<https-origin>`
-  startup setting to apply and asks you to restart the instance. It does not
-  change the allowlist or remove the Serve mapping automatically. An explicit
+  `--tailscale` runs Tailscale from the macOS app bundle
+  (`/Applications/Tailscale.app`) or `tailscale` on PATH, as the server does,
+  reads the active machine's MagicDNS name and HTTPS Serve status, never
+  overwrites a foreign or unrecognized HTTPS mapping, and publishes only the
+  already-validated loopback listener origin. Without
+  `--tailscale-serve-port` it reuses an HTTPS address that already serves this
+  Station, and otherwise takes the first of ports 443, 8443, 8444, 8445 and
+  10000 that is free (443 gives `https://<magicdns>`); when that is not 443 it
+  prints which port it chose and why. `--tailscale-serve-port` selects one
+  strict port from 1 through 65535 and requires `--tailscale`; a mapping on
+  that port that is not this Station is refused. The chosen port is used for
+  the endpoint, mapping, and manual teardown guidance. Before minting a
+  Tailscale offer, the CLI probes the verified local host with the published
+  Origin. Station accepts its own Serve address by itself when that address
+  serves only this Station and Funnel is off; if it still refuses, the CLI
+  names the address to add under **Station › Devices with access › Allowed
+  addresses**. It does not change that list or remove the Serve mapping
+  automatically. An explicit
   remote `--advertise-url` is described as operator-managed reachability rather
   than loopback; test it from the joining Device. Offer expiry
   never changes Serve and Station never enables Funnel. The printed QR and
   link grant **Standard** (`orchestration:read orchestration:operate
-  terminal:operate`), the same grant the **Paired devices** panel offers.
+  terminal:operate`), the same grant the **Devices with access** panel offers.
   Preapproved invitations cannot carry protected management or consent scopes
   such as `relay:manage`, `access:approve` or `consent:decide`; those permissions
   need their separate operator promotion. Running commands and full Device
@@ -3492,12 +3616,13 @@ station environment peers remove <environment-id>
   secret-free saved Station (`--station=<name>` chooses the name). Afterwards
   `station chat --station=<name>` authenticates with no further flags.
   `--force` re-pairs an already-paired endpoint instead of reporting it
-  already paired. For a loopback origin it prints the approve
-  command with an explicit `--api-base` of that address, so a host whose saved
-  default is another Station cannot answer it. For any other origin (a proxied
-  https address whose port is not the Station's own) it prints no command: it
-  says to approve on the host's Station page, under "Devices asking for
-  access". While waiting, a host that answers `429 rate_limited` is
+  already paired. It prints the six-digit number and the approve command,
+  which asks the operator for that number. For a loopback origin the command
+  carries an explicit `--api-base` of that address, so a host whose saved
+  default is another Station cannot answer it; for any other origin (a proxied
+  https address whose port is not the Station's own) it names no port, and
+  the host's Notifications or Station › Devices with access approve it too.
+  While waiting, a host that answers `429 rate_limited` is
   not a refusal: the CLI waits as long as the host's `Retry-After` says, or
   backs off (4 s, 8 s, 16 s, then 30 s) when it sent none, says when it will
   check again, and never waits past `--timeout`: once the budget is spent no
@@ -4991,7 +5116,7 @@ project or saved-default Station. Explicit `--station`, `--api-base` and
 Use the same `STATION_HOME` and CLI channel as the running host. Discovery does
 not authorize a remote Station or replace the local identity/proof checks.
 
-`station environment access approve <request-id> --api-base=http://127.0.0.1:<port>` requires the selected Station home (`STATION_HOME` or its saved local binding). The packaged client uses the same read-only record validation and listener challenge proof as the host. Non-interactive approval still requires `--force`; ordinary interactive use asks for confirmation.
+`station environment access approve <request-id> --api-base=http://127.0.0.1:<port>` requires the selected Station home (`STATION_HOME` or its saved local binding). The packaged client uses the same read-only record validation and listener challenge proof as the host. The interactive command asks for the six digits shown on the requesting device. Enter a blank line to cancel. Non-interactive approval requires both `--number` and `--force`. Name the request by ID when several are waiting. A wrong six-digit entry turns that request down.
 
 
 ### Recognize a verified person across devices
@@ -5000,7 +5125,7 @@ On the computer operating the Station, run
 `station environment access approve <request-id> --bind-person` to explicitly
 bind a verified Tailscale pairing request to that person. The CLI verifies the
 local Station before presenting its operator credential, and the confirmation
-names the verified subject. Non-interactive use also requires `--force`.
+names the verified subject. Type the number shown on the requesting device. Non-interactive use requires `--number` and `--force`.
 
 The option is valid only for approval of a server-verified identity. It adds no
 Project membership or device scope. Without it, approval remains device-only.

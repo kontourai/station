@@ -29,7 +29,11 @@ from 30 seconds to five minutes; a tray failure does not tear down the service.
 
 Background launches leave the main window hidden. A normal app launch or an
 explicit window action still reveals it through the existing startup-readiness
-authority. Closing the main window keeps the tray alive. Explicitly choosing
+authority. Closing the main window keeps the tray alive. Use **Quit Station**
+in the tray on desktop. On Windows and Linux, **Quit Station** also appears in
+the command palette and shortcut list with the default chord **Ctrl+Q**. The
+macOS application menu keeps **Quit** and **⌘Q**.
+
 Quit pauses automatic tray restoration for the current service run; opening
 the app or restarting the service enables it again. After logout, the next
 service run can therefore restore the tray. Station does not fight a deliberate
@@ -77,6 +81,15 @@ The running, stopped, and unhealthy tray silhouettes are embedded PNG template
 assets. macOS decodes the dedicated `@2x` variants for a sharp menubar icon;
 Linux and Windows decode the matching 1x variants. Menu and icon mutations are
 marshalled through Tauri's main thread.
+
+## Pending access requests
+
+Choose **Review** from the notification or the tray's pending request dialog.
+Station opens that request in **Devices with access** on its local Station.
+An account-linked request opens its own passkey review flow. Type the number
+shown on the requesting device to approve. The tray dialog also offers
+**Deny** and **Not now**. If the request is gone when you choose **Review**, the
+tray tells you it expired or was already handled.
 
 ## Menu and endpoint actions
 

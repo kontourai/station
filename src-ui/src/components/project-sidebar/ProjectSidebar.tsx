@@ -12,6 +12,7 @@ import {
 } from '@kontourai/station-shared/return-focus';
 import {
   Component,
+  type CSSProperties,
   memo,
   type ReactNode,
   type RefObject,
@@ -21,6 +22,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { buildInfo } from '../../build-info';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -38,6 +40,7 @@ import {
 } from '../../hooks/sectionFocusIntent';
 import { useBranding } from '../../hooks/useBranding';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
+import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
@@ -53,6 +56,7 @@ import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { HomeGlyph, WarningGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryPlacementProvider } from '../LazyBoundary';
+import { ResizeEdge } from '../ResizeEdge';
 import {
   Empty,
   HeldReadNote,
@@ -60,6 +64,7 @@ import {
   SkeletonList,
   useRetainedReadFailure,
 } from '../state';
+import { ChatSidebarSlot } from './chat-sidebar-slots';
 import { ProjectSidebarHeader } from './ProjectSidebarHeader';
 import { ProjectSidebarNav } from './ProjectSidebarNav';
 import { ProjectSidebarRow } from './ProjectSidebarRow';
@@ -68,6 +73,14 @@ import { useProjectListReorder } from './useProjectListReorder';
 import { useProjectSidebarState } from './useProjectSidebarState';
 import { buildSidebarClassName } from './utils';
 import './ProjectSidebar.css';
+
+// The expanded sidebar's default width is `calc(var(--k-space-5) * 9)`
+// (ProjectSidebar.css) at the kit's 24px unit. A width dragged on this device
+// replaces it (`projectSidebarWidth`); the bounds keep the labels readable and
+// the page usable.
+const SIDEBAR_DEFAULT_WIDTH = 216;
+const SIDEBAR_MIN_WIDTH = 180;
+const sidebarMaxWidth = () => Math.min(480, window.innerWidth * 0.4);
 
 // #5064: the Waiting on you count runs in its own chunk, only while the
 // project-overview preview is on, so the sidebar's first paint reads no
@@ -256,12 +269,19 @@ function ProjectSidebarImpl() {
     [sessions, agents, projectSlugs],
   );
   const {
-    effectiveCollapsed,
+    effectiveCollapsed: sidebarCollapsed,
     isMobile,
     mobileOpen,
     mobileTriggerRef,
     setMobileOpen,
   } = useProjectSidebarState();
+  const { enabled: chatWorkspace, foldSidebar } = useChatWorkspacePreview();
+  const effectiveCollapsed = sidebarCollapsed || foldSidebar;
+  const sidebarWidth = usePanelWidthSetting(SIDEBAR_DEFAULT_WIDTH);
+  const [resizing, setResizing] = useState(false);
+  // The resize edge belongs to the expanded desktop sidebar: the collapsed
+  // rail has a fixed width and the phone drawer is not a column.
+  const showProjectChats = chatWorkspace && !isMobile && !effectiveCollapsed;
   // One set of props for every part the quiet chunk draws.
   const quietProps = {
     collapsed: effectiveCollapsed,
@@ -420,6 +440,14 @@ function ProjectSidebarImpl() {
             aria-hidden={navigationHidden ? true : undefined}
             inert={navigationHidden}
             onKeyDown={handleNavigationKeyDown}
+            data-resizing={resizing || undefined}
+            style={
+              showProjectChats && sidebarWidth.width !== null
+                ? ({
+                    '--sidebar-width': `${Math.max(SIDEBAR_MIN_WIDTH, Math.min(sidebarWidth.width, sidebarMaxWidth()))}px`,
+                  } as CSSProperties)
+                : undefined
+            }
           >
             <ProjectSidebarHeader
               appName={appName}
@@ -520,6 +548,7 @@ function ProjectSidebarImpl() {
                   </svg>
                 </button>
               </div>
+              {showProjectChats && <ChatSidebarSlot name="tools" />}
               {offlineNothingHeld && !effectiveCollapsed ? (
                 <HeldReadNote since={0} />
               ) : null}
@@ -603,6 +632,7 @@ function ProjectSidebarImpl() {
                         : null
                     }
                     collapsed={effectiveCollapsed}
+                    showProjectChats={showProjectChats}
                     onNavigate={
                       isMobile ? () => setMobileOpen(false) : undefined
                     }
@@ -628,6 +658,7 @@ function ProjectSidebarImpl() {
                     }
                   />
                 )}
+              {showProjectChats && <ChatSidebarSlot name="ungrouped" />}
               {archivedCount > 0 && !effectiveCollapsed && (
                 <DisclosureToggle
                   className="sidebar__archived-toggle"
@@ -675,6 +706,19 @@ function ProjectSidebarImpl() {
               pending={null}
               surface={{ id: 'sidebar-account', label: 'account' }}
             />
+            {showProjectChats && (
+              <ResizeEdge
+                label="Resize sidebar"
+                edge="end"
+                size={sidebarWidth.size}
+                min={SIDEBAR_MIN_WIDTH}
+                max={sidebarMaxWidth}
+                defaultSize={SIDEBAR_DEFAULT_WIDTH}
+                onResize={sidebarWidth.onResize}
+                onCommit={sidebarWidth.onCommit}
+                onDragStateChange={setResizing}
+              />
+            )}
           </nav>
         </LazyBoundaryPlacementProvider>
       </NavigationFocusSnapshot>

@@ -85,6 +85,137 @@ export async function createPersonalLayout(
   return (await unwrapOrThrow(response)) as LayoutConfig;
 }
 
+/** Which installed plugin pane to add as the caller's own app. */
+export interface PluginPaneAppInput {
+  plugin: string;
+  paneId: string;
+}
+
+/**
+ * `POST /api/me/layouts/from-plugin-pane` (#6000) — add an installed
+ * plugin's pane that needs no project as the caller's own app. Answers the
+ * Board that renders it; adding the same pane again answers the one it
+ * already made. Gate the call on the `pluginPaneApps` capability.
+ */
+export async function addPluginPaneApp(
+  apiBase: string,
+  body: PluginPaneAppInput,
+  opts?: ClientRequestOptions,
+): Promise<LayoutConfig> {
+  const response = await mutateJson(
+    `${apiBase}/api/me/layouts/from-plugin-pane`,
+    'POST',
+    opts,
+    body,
+  );
+  return (await unwrapOrThrow(response)) as LayoutConfig;
+}
+
+/** Which installed plugin layout to add as the caller's own app. */
+export interface PluginLayoutAppInput {
+  plugin: string;
+  /** Needed only when the plugin declares more than one layout. */
+  layoutSlug?: string;
+}
+
+/**
+ * `POST /api/me/layouts/from-plugin-layout` (#5462) — add an installed
+ * plugin's layout that needs no project as the caller's own app. Answers the
+ * Board that renders it; adding the same layout again answers the one it
+ * already made. Gate the call on the `pluginLayoutApps` capability.
+ */
+export async function addPluginLayoutApp(
+  apiBase: string,
+  body: PluginLayoutAppInput,
+  opts?: ClientRequestOptions,
+): Promise<LayoutConfig> {
+  const response = await mutateJson(
+    `${apiBase}/api/me/layouts/from-plugin-layout`,
+    'POST',
+    opts,
+    body,
+  );
+  return (await unwrapOrThrow(response)) as LayoutConfig;
+}
+
+/**
+ * `POST /api/me/layouts/reorder` (#5463): stores the order of the caller's
+ * apps and answers every slug in its new order. Gate the call on the
+ * `personalAppOrder` capability.
+ */
+export async function reorderPersonalLayouts(
+  apiBase: string,
+  slugs: readonly string[],
+  opts?: ClientRequestOptions,
+): Promise<string[]> {
+  const response = await mutateJson(
+    `${apiBase}/api/me/layouts/reorder`,
+    'POST',
+    opts,
+    { slugs },
+  );
+  return (await unwrapOrThrow(response)) as string[];
+}
+
+/** One of the caller's apps named in the question before removing a plugin. */
+export interface PluginPaneAppBoard {
+  slug: string;
+  name: string;
+}
+
+/**
+ * The caller's apps made from a plugin's panes (#6086): `remove` lists the
+ * unchanged ones removing the plugin also takes away, `keep` the ones the
+ * person renamed or gave more tabs, which stay.
+ */
+export interface PluginPaneAppBoards {
+  plugin: string;
+  remove: PluginPaneAppBoard[];
+  keep: PluginPaneAppBoard[];
+}
+
+/** What `removePluginPaneApps` took away and what it left. */
+export interface PluginPaneAppRemoval {
+  plugin: string;
+  removed: string[];
+  kept: string[];
+}
+
+/**
+ * `GET /api/me/layouts/from-plugin-pane/boards?plugin=` (#6086). Gate the
+ * call on the `pluginPaneAppRemoval` capability.
+ */
+export async function listPluginPaneAppBoards(
+  apiBase: string,
+  plugin: string,
+  opts?: ClientRequestOptions,
+): Promise<PluginPaneAppBoards> {
+  const response = await getJson(
+    `${apiBase}/api/me/layouts/from-plugin-pane/boards?plugin=${encodeURIComponent(plugin)}`,
+    opts,
+  );
+  return (await unwrapOrThrow(response)) as PluginPaneAppBoards;
+}
+
+/**
+ * `POST /api/me/layouts/from-plugin-pane/remove` (#6086): remove the named
+ * apps made from a plugin's panes that are still unchanged. Gate the call on
+ * the `pluginPaneAppRemoval` capability.
+ */
+export async function removePluginPaneApps(
+  apiBase: string,
+  body: { plugin: string; slugs: string[] },
+  opts?: ClientRequestOptions,
+): Promise<PluginPaneAppRemoval> {
+  const response = await mutateJson(
+    `${apiBase}/api/me/layouts/from-plugin-pane/remove`,
+    'POST',
+    opts,
+    body,
+  );
+  return (await unwrapOrThrow(response)) as PluginPaneAppRemoval;
+}
+
 /** `PUT /api/me/layouts/:layoutSlug` — patch a Board; omitted fields stay. */
 export async function updatePersonalLayout(
   apiBase: string,

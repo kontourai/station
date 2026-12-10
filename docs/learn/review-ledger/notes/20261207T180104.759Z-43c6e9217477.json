@@ -1,0 +1,35 @@
+{
+  "revision": "68a3ae5d2b9cfb58dff609a3b845594db7c6a785",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the new phone sample steps against MobileWelcomeBoundary, the local sample workspace and the browser pairing gate. The phone app offers local sample data and the browser guides users to connect to a Station.","inputs":["docs/user/getting-started.md","src-ui/src/components/MobileWelcomeBoundary.tsx"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the direct pairing recovery warning and browser address handoff. The warning stays visible when local recovery storage is unavailable, and the handoff sends no access request.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the direct pairing recovery warning and browser address handoff. The warning stays visible when local recovery storage is unavailable, and the handoff sends no access request.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the direct pairing recovery warning and browser address handoff. The warning stays visible when local recovery storage is unavailable, and the handoff sends no access request.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the direct pairing recovery warning and browser address handoff. The warning stays visible when local recovery storage is unavailable, and the handoff sends no access request.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"README.md","note":"Checked the native phone welcome and its application boundary. The sample opens with local data before a Station is saved. Connection entry and saved-Station recovery retain their existing owners.","inputs":["src-ui/src/components/MobileWelcomeBoundary.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the native phone welcome and its application boundary. The sample opens with local data before a Station is saved. Connection entry and saved-Station recovery retain their existing owners.","inputs":["src-ui/src/components/MobileWelcomeBoundary.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the native phone welcome and its application boundary. The sample opens with local data before a Station is saved. Connection entry and saved-Station recovery retain their existing owners.","inputs":["src-ui/src/components/MobileWelcomeBoundary.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the browser welcome against the Connect design. It offers a pairing code form and access handoff. The sample entry belongs to the native phone welcome.","inputs":["src-ui/src/components/GuidedConnect.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the existing engine_proxy_unavailable mapping. The independent test pins its provider_error family and retry disposition.","inputs":["packages/contracts/src/__tests__/provider-failure.test.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the browser fixture against the Connect flow. It uses a code from the fixture Station and retains assertions for HTTP consent, approval, saved access, explicit selection and removal.","inputs":["tests/connect-modal.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the browser fixture against the Connect flow. It uses a code from the fixture Station and retains assertions for HTTP consent, approval, saved access, explicit selection and removal.","inputs":["tests/connect-modal.spec.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the HTTP consent capture fixture against the Connect flow. It supplies a pairing code and checks the visible unchecked consent and disabled Connect button.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the HTTP consent capture fixture against the Connect flow. It supplies a pairing code and checks the visible unchecked consent and disabled Connect button.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the HTTP consent capture fixture against the Connect flow. It supplies a pairing code and checks the visible unchecked consent and disabled Connect button.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

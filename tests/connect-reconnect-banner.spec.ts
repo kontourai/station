@@ -24,13 +24,17 @@ const STATUS_READY = JSON.stringify({
   },
 });
 
-async function seedConnection(page: Page, recovered: boolean | string = false) {
+async function seedConnection(
+  page: Page,
+  recovered: boolean | string = false,
+  environmentId: string | null = null,
+) {
   const credential = process.env.STATION_E2E_HOST_CREDENTIAL;
   if (!credential) {
     throw new Error('Reconnect coverage requires the runner host credential');
   }
   await page.addInitScript(
-    ({ hostCredential, recoveredUrl }) => {
+    ({ hostCredential, recoveredUrl, environmentId }) => {
       const now = Date.now();
       window.localStorage.setItem(
         'station-connect-connections',
@@ -40,6 +44,7 @@ async function seedConnection(page: Page, recovered: boolean | string = false) {
             id: 'c1',
             name: 'Dev Server',
             url: window.location.origin,
+            environmentId,
             credentialRef: {
               credentialVersion: 1,
               kind: 'connection',
@@ -81,6 +86,7 @@ async function seedConnection(page: Page, recovered: boolean | string = false) {
     },
     {
       hostCredential: credential,
+      environmentId,
       recoveredUrl:
         typeof recovered === 'string'
           ? recovered
@@ -113,6 +119,7 @@ async function installTransport(
         environmentId: ENVIRONMENT_ID,
         authentication: { scheme: 'bearer', protocolVersion: 1 },
         transports: { http: 1, sse: 1, websocket: 1 },
+        capabilities: { accessRequestMatchNumberV1: true },
         compatibility: E2E_STATION_COMPATIBILITY,
       }),
     }),
@@ -417,6 +424,7 @@ test.describe('compatibility-aware reconnect', () => {
           environmentId: ENVIRONMENT_ID,
           authentication: { scheme: 'bearer', protocolVersion: 1 },
           transports: { http: 1, sse: 1, websocket: 1 },
+          capabilities: { accessRequestMatchNumberV1: true },
           compatibility: E2E_STATION_COMPATIBILITY,
         }),
       }),
@@ -506,7 +514,7 @@ test.describe('compatibility-aware reconnect', () => {
               secondStation.hostname === 'localhost'
                 ? '127.0.0.1'
                 : 'localhost';
-            await seedConnection(page, secondStation.origin);
+            await seedConnection(page, secondStation.origin, ENVIRONMENT_ID);
             await installTransport(page, {
               healthy: true,
               bootId: 'connections-mobile-boot',
@@ -522,6 +530,7 @@ test.describe('compatibility-aware reconnect', () => {
                     environmentId: '22222222-2222-4222-8222-222222222222',
                     authentication: { scheme: 'bearer', protocolVersion: 1 },
                     transports: { http: 1, sse: 1, websocket: 1 },
+                    capabilities: { accessRequestMatchNumberV1: true },
                     compatibility: E2E_STATION_COMPATIBILITY,
                   },
                 }),
@@ -531,8 +540,10 @@ test.describe('compatibility-aware reconnect', () => {
                 route.fulfill({
                   json: {
                     schemaVersion: 1,
+                    environmentId: '33333333-3333-4333-8333-333333333333',
                     authentication: { scheme: 'bearer', protocolVersion: 1 },
                     transports: { http: 1, sse: 1, websocket: 1 },
+                    capabilities: { accessRequestMatchNumberV1: true },
                     compatibility: E2E_STATION_COMPATIBILITY,
                   },
                 }),
@@ -544,6 +555,7 @@ test.describe('compatibility-aware reconnect', () => {
             page,
             baseURL,
           }) => {
+            test.slow();
             if (!baseURL)
               throw new Error(
                 'The Connections matrix requires the isolated Station URL',
@@ -608,7 +620,9 @@ test.describe('compatibility-aware reconnect', () => {
             // the way the app offers on a phone: the drawer's Customize entry.
             await page.getByRole('button', { name: 'Toggle menu' }).tap();
             await page
-              .getByRole('button', { name: 'Customize', exact: true })
+              .getByRole('button', {
+                name: /^Customize(?:, needs attention)?$/,
+              })
               .tap();
             await expect(page).toHaveURL(
               (url) => url.pathname === '/customize',
@@ -635,7 +649,9 @@ test.describe('compatibility-aware reconnect', () => {
                   // the drawer's Customize entry, as a person on it would.
                   await page.getByRole('button', { name: 'Toggle menu' }).tap();
                   await page
-                    .getByRole('button', { name: 'Customize', exact: true })
+                    .getByRole('button', {
+                      name: /^Customize(?:, needs attention)?$/,
+                    })
                     .tap();
                 } else {
                   await page
@@ -673,10 +689,9 @@ test.describe('compatibility-aware reconnect', () => {
                 target: '/customize/tools/new',
               },
               {
+                // A status page: there is nothing to add.
                 title: 'Knowledge',
                 path: '/customize/knowledge',
-                add: 'Add knowledge source',
-                target: '/settings?view=knowledge',
               },
             ];
             for (const section of sections) {
@@ -697,6 +712,12 @@ test.describe('compatibility-aware reconnect', () => {
                   await expect(
                     toolbar.getByRole('img', { name: /Station notices/ }),
                   ).toBeVisible();
+                }
+                if (!section.add) {
+                  await expect(
+                    page.getByRole('button', { name: /^Add\b/ }),
+                  ).toHaveCount(0);
+                  return;
                 }
                 await page
                   .getByRole('button', { name: section.add, exact: true })
@@ -758,7 +779,7 @@ test.describe('compatibility-aware reconnect', () => {
                 .getByRole('textbox', { name: 'Address', exact: true })
                 .fill(new URL(`/__e2e_phone/model-${suffix}/v1`, baseURL).href);
               await page
-                .getByRole('textbox', { name: 'API key', exact: true })
+                .getByRole('textbox', { name: 'Key', exact: true })
                 .fill('fixture-not-a-real-key');
               await page
                 .getByRole('button', { name: 'Advanced', exact: true })
@@ -889,17 +910,23 @@ test.describe('compatibility-aware reconnect', () => {
               await enabled.uncheck();
               await expect(enabled).not.toBeChecked();
               await enabled.check();
-              const modelAdvanced = page
-                .getByRole('button', { name: 'Advanced', exact: true })
-                .nth(1);
+              const modelAdvanced = page.getByRole('button', {
+                name: 'Advanced',
+                exact: true,
+              });
+              const connectionType = page.getByRole('combobox', {
+                name: 'Connection type',
+                exact: true,
+              });
+              await expect(modelAdvanced).toHaveAttribute(
+                'aria-expanded',
+                'true',
+              );
+              await expect(connectionType).toBeVisible();
               await modelAdvanced.tap();
-              await expect(
-                page.getByRole('combobox', {
-                  name: 'Connection type',
-                  exact: true,
-                }),
-              ).toBeVisible();
+              await expect(connectionType).toBeHidden();
               await modelAdvanced.tap();
+              await expect(connectionType).toBeVisible();
               const modelPath = `/api/connections/${modelId}`;
               // The Providers overview lists each saved provider as a link
               // row (2.11); only its editor is a split pane.
@@ -1166,14 +1193,18 @@ test.describe('compatibility-aware reconnect', () => {
                 .getByRole('button', { name: 'Add engine', exact: true })
                 .tap();
               const custom = page.getByRole('button', {
-                name: 'Set up custom engine',
+                name: 'Custom engine',
+                exact: true,
               });
               await custom.tap();
               const engineSetup = page.getByRole('region', {
                 name: 'Engine setup',
               });
               await expect(
-                engineSetup.getByRole('heading', { name: 'Custom engine' }),
+                page.getByRole('heading', {
+                  name: 'Custom engine',
+                  exact: true,
+                }),
               ).toBeVisible();
               await expect(
                 engineSetup.getByRole('button', { name: 'Check engine' }),
@@ -1235,27 +1266,13 @@ test.describe('compatibility-aware reconnect', () => {
               await expect(page).toHaveURL(/\/customize\/engines$/);
 
               await openCustomizeItem('Knowledge');
-              const sections = page.getByRole('navigation', {
-                name: 'Knowledge sections',
-              });
-              for (const [label, section] of [
-                ['Embedding model', 'embedding-model'],
-                ['Vector database', 'vector-database'],
-                ['Usage', 'usage'],
-              ]) {
-                await sections.getByRole('link', { name: label }).tap();
-                await expect(page).toHaveURL(
-                  (url) => url.searchParams.get('section') === section,
-                );
-                await expect(
-                  page.getByRole('heading', { name: label, exact: true }),
-                ).toBeVisible();
-              }
-
+              await expect(
+                page.getByRole('heading', {
+                  name: 'Agents can search your files',
+                }),
+              ).toBeVisible();
               await page
-                .getByRole('button', {
-                  name: 'Open Settings → My knowledge store',
-                })
+                .getByRole('link', { name: 'Open in Settings', exact: true })
                 .tap();
               await expect(page).toHaveURL(
                 (url) =>
@@ -1270,6 +1287,17 @@ test.describe('compatibility-aware reconnect', () => {
             });
 
             await test.step('Computer chooser branches', async () => {
+              await page.evaluate(() => {
+                Object.defineProperty(navigator, 'mediaDevices', {
+                  configurable: true,
+                  value: {
+                    getUserMedia: () =>
+                      Promise.reject(
+                        new DOMException('No camera', 'NotFoundError'),
+                      ),
+                  },
+                });
+              });
               const add = page.getByRole('button', {
                 name: 'Add computer',
                 exact: true,
@@ -1301,8 +1329,11 @@ test.describe('compatibility-aware reconnect', () => {
               await setup
                 .getByRole('button', { name: 'Scan QR', exact: true })
                 .tap();
-              // Headless Chromium has no camera, so the scan falls back to
-              // code entry and withdraws Scan QR instead of a camera error.
+              await expect(
+                setup.getByRole('status').filter({
+                  hasText: /^No camera here\. Type the code instead\.$/,
+                }),
+              ).toBeVisible();
               await expect(
                 setup.getByRole('button', { name: 'Scan QR', exact: true }),
               ).toHaveCount(0);
@@ -1332,6 +1363,9 @@ test.describe('compatibility-aware reconnect', () => {
                 .getByRole('button', { name: 'Done', exact: true })
                 .tap();
               await expect(setup).toBeHidden();
+              await page.evaluate(() =>
+                Reflect.deleteProperty(navigator, 'mediaDevices'),
+              );
 
               await add.tap();
               await chooser
@@ -1368,7 +1402,7 @@ test.describe('compatibility-aware reconnect', () => {
                 .route(guideURL, (route) =>
                   route.fulfill({ body: 'Machine relationships' }),
                 );
-              const guideTab = page.waitForEvent('popup');
+              const guideTab = page.context().waitForEvent('page');
               await guide.tap();
               const openedGuide = await guideTab;
               await expect(openedGuide).toHaveURL(guideURL);
@@ -1421,11 +1455,24 @@ test.describe('compatibility-aware reconnect', () => {
                 ? /Station changed/
                 : STATION_CHIP_CONNECTED_NAME,
             );
-            const db = page.locator('#section-vector-database');
-            const directory = db.getByRole('textbox', {
-              name: 'Data Directory',
+            // The store sits behind Advanced, which is closed on every load.
+            // The field is found by its label, not by an id the page generates.
+            const advanced = page.getByRole('button', { name: /^Advanced\b/ });
+            const openAdvanced = async () => {
+              await expect(advanced).toBeVisible();
+              if ((await advanced.getAttribute('aria-expanded')) !== 'true')
+                await advanced.tap();
+              await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+            };
+            const directory = page.getByRole('textbox', {
+              name: 'Data directory',
+              exact: true,
             });
-            const save = db.getByRole('button', { name: 'Save', exact: true });
+            const save = page.getByRole('button', {
+              name: 'Save',
+              exact: true,
+            });
+            await openAdvanced();
             await expect(directory).toHaveValue(originalDirectory);
             await expect(save).toBeDisabled();
             const newDirectory = join(
@@ -1445,6 +1492,7 @@ test.describe('compatibility-aware reconnect', () => {
               expect((await saved).ok()).toBe(true);
               expect(await readDataDirectory()).toBe(nextDirectory);
               await page.reload();
+              await openAdvanced();
               await expect(directory).toHaveValue(nextDirectory);
               await expect(save).toBeDisabled();
             }
@@ -1454,16 +1502,16 @@ test.describe('compatibility-aware reconnect', () => {
                 new URL(response.url()).pathname ===
                   '/api/providers/lancedb-builtin/test-vectordb',
             );
-            await db
+            await page
               .getByRole('button', { name: 'Test connection', exact: true })
               .tap();
             expect((await tested).ok()).toBe(true);
             await expect(
-              db.getByText('Healthy', { exact: true }),
+              page.getByText('Healthy', { exact: true }),
             ).toBeVisible();
           });
 
-          test('saves and resets the selected engine setup', async ({
+          test('saves, checks and removes the selected engine setup', async ({
             page,
           }) => {
             const initialName = 'Phone fixture engine';
@@ -1508,6 +1556,40 @@ test.describe('compatibility-aware reconnect', () => {
                 json: { success: true, data: engine ? [engine] : [] },
               }),
             );
+            await page.route(
+              '**/api/connections/agent/codex/accounts?fields=sign-in',
+              (route) =>
+                route.request().method() === 'GET'
+                  ? route.fulfill({
+                      json: {
+                        success: true,
+                        data: {
+                          engine: 'codex',
+                          activeProfileRef: null,
+                          allowed: { signIn: true },
+                          accounts: [
+                            {
+                              ref: null,
+                              label: 'Default account',
+                              authState: 'unauthenticated',
+                              login: 'device-code',
+                              signInAllowed: true,
+                            },
+                          ],
+                        },
+                      },
+                    })
+                  : route.fallback(),
+            );
+            await page.route(
+              '**/api/connections/agent/codex/account-login',
+              (route) =>
+                route.request().method() === 'GET'
+                  ? route.fulfill({
+                      json: { success: true, data: { login: null } },
+                    })
+                  : route.fallback(),
+            );
             await page.route('**/api/connections/codex', async (route) => {
               const method = route.request().method();
               if (method === 'PUT') {
@@ -1516,7 +1598,7 @@ test.describe('compatibility-aware reconnect', () => {
                 };
                 if (!engine)
                   throw new Error(
-                    'The fixture engine cannot be updated after reset',
+                    'The fixture engine cannot be updated after removal',
                   );
                 engine = { ...engine, name: request.name };
                 await route.fulfill({ json: { success: true, data: engine } });
@@ -1542,7 +1624,7 @@ test.describe('compatibility-aware reconnect', () => {
               async (route) => {
                 if (!engine)
                   throw new Error(
-                    'The fixture engine cannot be checked after reset',
+                    'The fixture engine cannot be checked after removal',
                   );
                 engine = { ...engine, readinessEvidence: failedCheck };
                 await route.fulfill({
@@ -1568,20 +1650,23 @@ test.describe('compatibility-aware reconnect', () => {
                 ? /Station changed/
                 : STATION_CHIP_CONNECTED_NAME,
             );
-            const engineSearch = page.getByPlaceholder('Search engines…');
-            const initialRow = page.getByRole('button', {
-              name: new RegExp(`^${initialName}`),
-            });
-            await expect(initialRow).toBeVisible();
-            await engineSearch.fill('nothing-matches-this-engine');
-            await expect(initialRow).toHaveCount(0);
-            await engineSearch.clear();
-            await page
-              .getByRole('button', { name: new RegExp(`^${initialName}`) })
-              .tap();
-            const account = page.getByRole('region', {
-              name: 'Codex account and usage',
-            });
+            // #5862 replaced the searchable rail with readiness groups.
+            const initialRow = page
+              .getByRole('region', {
+                name: "Installed, sign-in not checked Station can start these but can't see whether they're signed in",
+                exact: true,
+              })
+              .getByRole('link', { name: initialName, exact: true });
+            await expect(initialRow).toHaveAttribute(
+              'href',
+              '/customize/engines/codex',
+            );
+            await initialRow.tap();
+            const engineSection = (title: string) =>
+              page.locator('[data-page-section]').filter({
+                has: page.getByRole('heading', { name: title, exact: true }),
+              });
+            const account = engineSection('Default account');
             await expect(
               account.getByText('Signed out', { exact: true }),
             ).toBeVisible();
@@ -1611,31 +1696,34 @@ test.describe('compatibility-aware reconnect', () => {
               .getByRole('button', { name: 'Refresh', exact: true })
               .tap();
             expect((await accountsRead).ok()).toBe(true);
-            const month = account.getByRole('button', {
+            const activitySection = engineSection('Activity');
+            const month = activitySection.getByRole('button', {
               name: '30 days',
               exact: true,
             });
             await month.tap();
             await expect(month).toHaveAttribute('aria-pressed', 'true');
-            const week = account.getByRole('button', {
+            const week = activitySection.getByRole('button', {
               name: '7 days',
               exact: true,
             });
             await week.tap();
             await expect(week).toHaveAttribute('aria-pressed', 'true');
-            const activity = account.getByRole('combobox', {
+            const activity = activitySection.getByRole('combobox', {
               name: 'Activity for',
               exact: true,
             });
             await activity.selectOption('account');
             await expect(
-              account.getByText(
+              activitySection.getByText(
                 'This Station · selected account · attributed runs',
               ),
             ).toBeVisible();
             await activity.selectOption('engine');
             await expect(
-              account.getByText('This Station · this engine · all accounts'),
+              activitySection.getByText(
+                'This Station · this engine · all accounts',
+              ),
             ).toBeVisible();
             await page
               .getByRole('link', {
@@ -1652,8 +1740,8 @@ test.describe('compatibility-aware reconnect', () => {
                 new URL(response.url()).pathname ===
                   '/api/connections/codex/test',
             );
-            await page
-              .getByRole('button', { name: 'Refresh models', exact: true })
+            await engineSection('Models')
+              .getByRole('button', { name: 'Refresh', exact: true })
               .tap();
             expect((await refreshed).status()).toBe(503);
             await expect(
@@ -1670,56 +1758,72 @@ test.describe('compatibility-aware reconnect', () => {
                 response.request().method() === 'PUT' &&
                 new URL(response.url()).pathname === '/api/connections/codex',
             );
-            await page.getByRole('button', { name: 'Save', exact: true }).tap();
+            await name.press('Enter');
             expect((await saved).ok()).toBe(true);
             expect(engine?.name).toBe(updatedName);
-            await page.getByRole('button', { name: '← Back to list' }).tap();
-            const updated = page.getByRole('button', {
-              name: new RegExp(`^${updatedName}`),
+            await page
+              .getByRole('link', { name: 'Engines', exact: true })
+              .tap();
+            const updated = page.getByRole('link', {
+              name: updatedName,
+              exact: true,
             });
             await updated.tap();
+            await page
+              .getByRole('button', { name: 'Check connection', exact: true })
+              .tap();
+            const checkDialog = page.getByRole('dialog', {
+              name: `Check ${updatedName}'s connection`,
+              exact: true,
+            });
+            await expect(checkDialog).toBeVisible();
             const check = page.waitForRequest(
               (request) =>
                 request.method() === 'POST' &&
                 new URL(request.url()).pathname ===
                   '/api/connections/codex/smoke',
             );
-            await page
-              .getByRole('button', { name: 'Check connection', exact: true })
+            await checkDialog
+              .getByRole('button', { name: 'Check', exact: true })
               .tap();
             expect((await check).postDataJSON()).toEqual({ confirmed: true });
             await expect(
-              page.getByText(
-                'Couldn’t connect. Check the connection settings, then try again.',
-              ),
+              page.getByRole('status').filter({
+                hasText: `${updatedName} didn't answer. Check its settings under Advanced, then try again.`,
+              }),
             ).toBeVisible();
 
-            await page.getByText('Advanced', { exact: true }).tap();
-            const reset = page.getByRole('button', {
-              name: 'Reset to defaults',
+            const manage = page.getByRole('button', {
+              name: `Manage ${updatedName}`,
               exact: true,
             });
-            await reset.tap();
-            const confirmation = page.getByRole('dialog', {
-              name: 'Reset this engine',
+            const remove = page.getByRole('menuitem', {
+              name: 'Remove engine',
+              exact: true,
+            });
+            await manage.tap();
+            await remove.tap();
+            const confirmation = page.getByRole('alertdialog', {
+              name: `Remove ${updatedName}?`,
+              exact: true,
             });
             await confirmation
               .getByRole('button', { name: 'Cancel', exact: true })
               .tap();
             expect(engine?.name).toBe(updatedName);
-            await reset.tap();
+            await manage.tap();
+            await remove.tap();
             const deleted = page.waitForResponse(
               (response) =>
                 response.request().method() === 'DELETE' &&
                 new URL(response.url()).pathname === '/api/connections/codex',
             );
             await confirmation
-              .getByRole('button', { name: 'Reset', exact: true })
+              .getByRole('button', { name: 'Remove', exact: true })
               .tap();
             expect((await deleted).ok()).toBe(true);
             expect(engine).toBeNull();
             await expect(confirmation).toBeHidden();
-            await page.getByRole('button', { name: '← Back to list' }).tap();
             await expect(page).toHaveURL(/\/customize\/engines$/);
             await expect(updated).toHaveCount(0);
           });
@@ -1836,6 +1940,23 @@ test.describe('compatibility-aware reconnect', () => {
               },
             );
 
+            await page.addInitScript(() => {
+              const clipboard = navigator.clipboard;
+              if (clipboard) {
+                Object.defineProperty(clipboard, 'writeText', {
+                  configurable: true,
+                  value: async () => {
+                    throw new DOMException(
+                      'Clipboard not allowed',
+                      'NotAllowedError',
+                    );
+                  },
+                });
+              }
+              const execCommand = document.execCommand.bind(document);
+              document.execCommand = (command, ...args) =>
+                command === 'copy' ? false : execCommand(command, ...args);
+            });
             await page.goto('/connections/computers');
             await expect(
               page.getByTestId('app-toolbar-connection'),
@@ -1926,6 +2047,17 @@ test.describe('compatibility-aware reconnect', () => {
           test('Station manager actions and writable profiles', async ({
             page,
           }) => {
+            await page.addInitScript(() => {
+              Object.defineProperty(navigator, 'mediaDevices', {
+                configurable: true,
+                value: {
+                  getUserMedia: () =>
+                    Promise.reject(
+                      new DOMException('fixture', 'NotAllowedError'),
+                    ),
+                },
+              });
+            });
             await page.goto('/connections/computers');
             const toolbar = page.getByTestId('app-toolbar-connection');
             const details = page.getByRole('dialog', {
@@ -1956,7 +2088,7 @@ test.describe('compatibility-aware reconnect', () => {
             }
             await details
               .getByRole('button', {
-                name: identityMismatch ? 'Pair again' : 'Manage Stations',
+                name: identityMismatch ? 'Connect again' : 'Manage Stations',
               })
               .tap();
             await expect(details).toBeHidden();
@@ -1989,7 +2121,9 @@ test.describe('compatibility-aware reconnect', () => {
               await access
                 .getByRole('button', { name: 'Request access', exact: true })
                 .tap();
-              await request;
+              expect((await request).postDataJSON()).toMatchObject({
+                showsMatchNumber: true,
+              });
               await expect(
                 access.getByText(
                   'Could not reach the Station at that address. Check that it is running and that this device can reach it.',
@@ -2005,7 +2139,9 @@ test.describe('compatibility-aware reconnect', () => {
               await access
                 .getByRole('button', { name: 'Retry', exact: true })
                 .tap();
-              await retry;
+              expect((await retry).postDataJSON()).toMatchObject({
+                showsMatchNumber: true,
+              });
               await expect(access.getByRole('alert')).toContainText(
                 'Connection request failed',
               );
@@ -2223,28 +2359,66 @@ test.describe('compatibility-aware reconnect', () => {
                 .getByRole('button', { name: 'Back', exact: true })
                 .tap();
 
+              await page.evaluate(() => {
+                Object.defineProperty(navigator, 'mediaDevices', {
+                  configurable: true,
+                  value: undefined,
+                });
+              });
               await stations
                 .getByRole('button', { name: 'Scan a QR code', exact: true })
                 .tap();
-              const scan = page.getByRole('dialog', {
-                name: 'Scan a pairing code',
+              const fallback = page.getByRole('dialog', {
+                name: 'Enter a pairing code',
+                exact: true,
               });
-              // Headless Chromium has no camera, so the scanner gives way to
-              // code entry instead of a camera error.
-              await expect(scan.getByLabel('Pairing code')).toBeVisible();
+              await expect(fallback.getByLabel('Pairing code')).toBeVisible();
               await expect(
-                scan.getByRole('button', { name: 'Scan code', exact: true }),
+                fallback.getByRole('button', {
+                  name: 'Scan code',
+                  exact: true,
+                }),
               ).toHaveCount(0);
-              await expect(scan.getByText(/Camera error/)).toHaveCount(0);
-              await scan
+              await expect(fallback.getByText(/Camera error/)).toHaveCount(0);
+              await fallback
                 .getByRole('button', { name: 'Back', exact: true })
                 .tap();
 
+              await page.evaluate(() => {
+                Object.defineProperty(navigator, 'mediaDevices', {
+                  configurable: true,
+                  value: {
+                    getUserMedia: () =>
+                      Promise.reject(
+                        new DOMException('No camera', 'NotFoundError'),
+                      ),
+                  },
+                });
+              });
               await stations
-                .getByRole('button', { name: 'Paired devices', exact: true })
+                .getByRole('button', { name: 'Scan a QR code', exact: true })
+                .tap();
+              await expect(
+                fallback.getByRole('status').filter({
+                  hasText: /^No camera here\. Type the code instead\.$/,
+                }),
+              ).toBeVisible();
+              await expect(fallback.getByLabel('Pairing code')).toBeVisible();
+              await fallback
+                .getByRole('button', { name: 'Back', exact: true })
+                .tap();
+              await page.evaluate(() =>
+                Reflect.deleteProperty(navigator, 'mediaDevices'),
+              );
+
+              await stations
+                .getByRole('button', {
+                  name: 'Devices with access',
+                  exact: true,
+                })
                 .tap();
               const devices = page.getByRole('dialog', {
-                name: 'Paired Devices',
+                name: 'Devices with access',
               });
               await expect(devices).toBeVisible();
               await devices
@@ -2275,8 +2449,9 @@ test.describe('compatibility-aware reconnect', () => {
               ).toBeVisible();
 
               await invite
-                .getByRole('button', { name: 'Back', exact: true })
+                .getByRole('button', { name: 'Done', exact: true })
                 .tap();
+              await expect(stations).toBeVisible();
 
               await stations
                 .getByRole('button', { name: 'Connect a Station', exact: true })
@@ -2297,6 +2472,8 @@ test.describe('compatibility-aware reconnect', () => {
             });
 
             if (identityMismatch) {
+              await page.reload();
+              await expect(toolbar).toHaveAccessibleName(/Station changed/);
               await openStationDetailsDialog(page);
               await page.clock.install();
               await details

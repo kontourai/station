@@ -19,11 +19,32 @@
   border: 1px solid color-mix(in srgb, var(--border-primary) 55%, transparent);
   border-radius: var(--radius-overlay);
   box-shadow: var(--elevation-overlay);
-  width: min(640px, calc(100vw - 32px));
-  max-height: 60vh;
+  /* Wide enough for Go to's two columns (`navigation-22`). */
+  width: min(680px, calc(100vw - 32px));
+  max-height: min(720px, 80vh);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* On a phone the palette is a bottom sheet at 86% height, one column, with
+   44px rows and no footer (`navigation-22`). A class, set from the same
+   viewport test the rest of the shell uses, not a page-local media query. */
+.command-palette-overlay--sheet {
+  align-items: flex-end;
+  padding-top: 0;
+}
+
+.command-palette--sheet {
+  width: 100%;
+  height: 86dvh;
+  max-height: 86dvh;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.command-palette--sheet .command-palette__option {
+  min-block-size: 44px;
 }
 
 .command-palette__input-row {
@@ -65,7 +86,7 @@
   outline: none;
   background: transparent;
   color: var(--text-primary);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
 }
 
 .command-palette__search-field .command-palette__input:focus-visible {
@@ -94,18 +115,39 @@
   color: var(--text-tertiary);
 }
 
+/* Go to and Actions are short rows, so they run in two columns where there is
+   room, left to right and then down (the order the arrow keys walk). */
+.command-palette__group-rows {
+  margin: 0;
+  /* Inset, so the active row's highlight is a rounded block that stops short of
+     the palette's edge and of the other column's. The option takes the same
+     amount off its own padding, so labels stay where the headings are. */
+  padding: 0 var(--k-space-2);
+  list-style: none;
+}
+
+.command-palette__group-rows--columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .command-palette__option {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px;
+  padding: 8px calc(14px - var(--k-space-2));
+  border-radius: var(--k-radius-sm);
   cursor: pointer;
   color: var(--text-primary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
+/* The palette rests on the panel, so the active row uses the panel's own hover
+   step, the same mix as --bg-hover-panel (index.css), written from the
+   canonical tokens the style gate asks for. --bg-hover mixes into the page
+   background and disappears on a dark panel (station#3305). */
 .command-palette__option--active {
-  background: var(--bg-hover, var(--bg-tertiary));
+  background: color-mix(in srgb, var(--k-text) 8%, var(--k-panel));
 }
 
 .command-palette__option-icon {
@@ -134,17 +176,6 @@
   color: var(--text-tertiary);
 }
 
-.command-palette__option-shortcut {
-  flex: 0 0 auto;
-  padding: 2px 6px;
-  border: 1px solid var(--k-line);
-  border-radius: 4px;
-  background: var(--k-panel-raised);
-  color: var(--k-text-muted);
-  font-family: var(--k-font-mono);
-  font-size: var(--k-text-sm);
-}
-
 .command-palette__pane-notice {
   display: grid;
   gap: 4px;
@@ -163,7 +194,26 @@
   font-size: var(--k-text-sm);
 }
 
-/* #4694: the palette's own keys (not rendered for a coarse pointer). */
+/* The one keycap: a row's chord, the Esc hint at the search field's end and the
+   footer's keys. Its line is tight, so with its border it is shorter than the
+   row's own text line and a row with a chord is the height of a row without
+   one (the font's normal line made it two pixels taller). */
+.command-palette__key {
+  flex: 0 0 auto;
+  min-width: 1.5em;
+  padding: 0 var(--k-space-1);
+  line-height: 1;
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-panel-raised);
+  color: var(--k-text-muted);
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
+  text-align: center;
+}
+
+/* The palette's own keys, its footer (not rendered for a coarse pointer or on
+   a phone). */
 .command-palette__legend {
   display: flex;
   flex-wrap: wrap;
@@ -182,13 +232,6 @@
   gap: var(--k-space-1);
 }
 
-.command-palette__legend kbd {
-  min-width: 1.5em;
-  padding: 0 var(--k-space-1);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  background: var(--k-panel-raised);
-  font-family: var(--k-font-mono);
-  font-size: var(--k-text-sm);
-  text-align: center;
+.command-palette__legend-end {
+  margin-inline-start: auto;
 }

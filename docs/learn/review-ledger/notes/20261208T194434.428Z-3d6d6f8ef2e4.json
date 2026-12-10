@@ -1,0 +1,7 @@
+{
+  "revision": "d9a69cc993931dfdc884b524b060fb79ca94745b",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Added the plugin-agent-engine-choice preview row; checked against the runtime-routes bind, the install route gate and that registry installs and the Update action pass no engine choice.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "8fff6292019237e1c04cbe987867c5555b9bc51d",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"connections.md and ConnectStationDialog changes only widen which pasted/scanned pairing codes the dialog reads; the direction/authority/persistence distinctions here are unaffected. No prose change.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]}
+  ]
+}

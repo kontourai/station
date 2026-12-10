@@ -185,11 +185,13 @@ the reusable environment credential:
    docker compose exec station ./station environment access list
    ```
 
-3. Approve the exact request ID shown:
+3. Approve the exact request ID using the six digits shown on the requesting device:
 
    ```bash
-   docker compose exec station ./station environment access approve <request-id> --force
+   docker compose exec station ./station environment access approve <request-id>
    ```
+
+   A script needs both `--number <six-digits>` and `--force`.
 
 On successful completion the browser receives a revocable HttpOnly Device
 session and can reconnect. A paired browser is not automatically an approver:
@@ -197,7 +199,7 @@ approval requires the route's current operator/local-home authority,
 owner-device standing, or an
 explicitly promoted `access:approve` Device (one tied to a person only while
 that person's Station group is Admin). Use the connection manager's
-**Paired devices** view to revoke access. Registration, successful enrollment
+**Devices with access** view to remove access. Registration, successful enrollment
 and an authenticated subsequent request are separate observations.
 
 The production Compose file is intentionally not a source-mounted development
@@ -832,7 +834,10 @@ app and approval mappings distinct and preserve other applications' listeners.
 With LAN publication enabled, the preview can advertise a single discovered
 HTTPS app origin as Nearby Stations TXT `appOrigin`. Native discovery treats it
 only as an untrusted address hint after validating the resolved private LAN
-endpoint; rejected hints retain the legacy LAN URL. It grants no trust or
+endpoint; rejected hints retain the legacy LAN URL. A loopback-only Station,
+such as the desktop app, advertises only through this hint, with
+`transport=https`; such an advertisement has no LAN URL to fall back to. See
+[loopback-only hosts](connections.md#loopback-only-hosts). It grants no trust or
 consent and does not bypass Request Access or the identity handshake. Physical
 Android/iOS validation is still needed for multicast visibility, OS permissions,
 TLS, lifecycle and pairing; unit tests do not qualify those journeys or native
@@ -923,11 +928,11 @@ credential:
 ./station environment access approve <request-id>
 ```
 
-The second command asks for confirmation and uses the host credential only over
-loopback. The phone receives a revocable HttpOnly device session and reconnects
+The second command prompts for the six digits displayed on the phone and uses
+the host credential only over loopback. The phone receives a revocable HttpOnly device session and reconnects
 automatically. If several requests are waiting, use the exact ID shown by
-`access list`; `--latest` is an explicit convenience. Noninteractive SSH also
-requires `--force`. For a non-default instance, export the same `STATION_HOME`
+`access list`; `--latest` is an explicit convenience. Noninteractive SSH requires both
+`--number <six-digits>` and `--force`. For a non-default instance, export the same `STATION_HOME`
 and `STATION_PORT` used at startup (or pass the matching loopback `--api-base`)
 before running either command. The CLI verifies the Station's nonce/HMAC proof
 before it sends authorization, so a wrong local port fails closed.

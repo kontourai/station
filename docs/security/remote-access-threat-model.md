@@ -23,11 +23,31 @@ can read remote tokens directly. Remote MCP
 proxy delivery does not provide encryption at rest or protection from same-user
 filesystem access. See [connected accounts](../guides/connections.md#connect-an-oauth-mcp-server-to-an-agent).
 
+Engine environment values and ACP launch arguments are withheld from the
+connection and Settings responses that paired clients, the CLI and Station
+Control can read. The host's launch settings and offline home backups carry
+the original values needed for restore. Engine processes can read the values
+passed to them and can include them in their own output. A connection or
+Settings save can keep saved environment values while removing entries.
+Changing or adding an entry, the engine type, or the selected launch target
+requires supplying the values again. Changing the sign-in namespace requires
+engine sign-in permission.
+
 ## Nearby discovery and interrupted exchange
 
 Opt-in DNS-SD publication exposes a service name, actual bound API port and
 private IPv4 address with TXT `v=1`, `transport=http`, plus an optional canonical
 HTTPS DNS `appOrigin` under the default-off dynamic publication preview.
+A loopback-only listener publishes only with that preview and exactly one owned
+HTTPS app origin: TXT `transport=https`, that origin's port, and the LAN address
+records of this computer. This reveals the node's tailnet MagicDNS name to the
+local network, on any Wi-Fi the computer joins (the setting's description says
+so); nothing listens at the advertised LAN address, and clients connect only to
+`appOrigin`. Withdrawal follows only an answered Tailscale lookup: one that
+fails, times out or finds Tailscale offline keeps the current advertisement, so
+the hint can outlive a removed mapping or Funnel turning on until Tailscale
+answers again. It stays a hint: Origin admission reads ownership on its own (an
+answer trusted for at most 1 second) and fails closed.
 Its local-operator setting does not widen the listener or firewall.
 DNS-SD names, address records and HTTPS app-origin hints are
 untrusted hints; a malicious LAN advertiser can supply a plausible name.
@@ -35,7 +55,7 @@ Selection enters host approval and identity verification before access or a
 saved connection, with exact-origin unencrypted consent for HTTP. Browsers do
 not scan subnets. Native iOS and Android 14+ use the
 system service browser, with bounded foreground scans and cancellation.
-Windows uses the native DNS-SD provider only after the selected, already-authorized
+Windows and macOS desktop use the native DNS-SD provider only after the selected, already-authorized
 Station admits preparation and browsing under the separate, default-off
 `desktop-nearby` Feature Preview. Admission checks that controller's exact origin;
 an advertisement never supplies credential authority. Disabling or unavailable
@@ -268,6 +288,33 @@ Origin and authentication are independent controls:
 configure proxy attestation, grant network access, or replace the bearer
 credential.
 
+An **allowed address** the operator adds from the Station page is weaker than
+that and is kept apart from it: it is **bearer-only**. The origin policy hands
+it to the credential-free pairing requests (the code request, the bearer
+exchange and the address check) and to any other request that carries an
+`Authorization` bearer. A bearer is never ambient: only script that already
+holds a device's own token can send it, so a page on a listed address gains
+nothing the device did not already have. The `Cookie` header is removed from
+such a request before any reader sees it, deployment-account authentication
+never runs for it, and its CORS answer never carries
+`Access-Control-Allow-Credentials`. A same-origin browser read names no
+`Origin`, so the address the request was sent to (the `Host` the browser used,
+or the one Station's own proxy attested) is judged by the same rule at the same
+boundary; a protected request with only a cookie there is refused. The WebSocket
+listeners (voice included, for a loopback peer and for an off-host peer that
+holds a valid bearer), the cookie exchange, the access request and every change
+to the list read the plain policy and refuse it, even when the page is on the
+very address the request reached. A browser upgrade to the voice socket is
+admitted only when its `Origin` is positively one of Station's own (configured,
+built-in or Station-owned Serve), for a peer of either class, so an address that
+was added and then removed is refused as well. An upgrade that names no origin
+comes from a non-browser caller and keeps the credential handshake. A change to the list made with the operator session cookie
+must come from one of Station's own pages. The address check answers one
+boolean, is rate limited before any origin is read, skips account
+authentication, and has one CORS owner that never allows credentials. The
+operator approves each device, and a code is single-use, so listing an address
+grants a page no authority a device holding the token did not have.
+
 Every origin decision reads one policy (`StationOriginPolicy`): the HTTP origin
 gates, the pairing provenance check, the credential-free WebSocket origin
 verifier, and the sign-in origin picker. Configured origins are checked first;
@@ -468,6 +515,9 @@ fences a provider start that outlives the designation change. That exception doe
 not permit an operator or Device credential in a URL. Inbound webhooks verify
 their named HMAC token, timestamp and nonce; an attachment stage grant authorizes
 only its exact short-lived upload.
+
+- Session reads, relay responses and event streams disclose input-request links and tool-server sign-in URLs only to a current caller who can answer the Session request.
+- Connection quota reads require the current `access:manage` grant before the engine is asked for account usage and again before Station returns the result.
 
 The voice listener still accepts its direct-loopback business path without
 the remote first-frame credential check. Browser-shaped upgrades
@@ -1066,9 +1116,11 @@ a preapproved bearer invitation bypasses the later decision where protected
 promotion would be reviewed. `coding:exec` and `approval:full-access` remain
 available as explicit Device-use grants. A leaked invitation can be redeemed by
 its first holder; use request-time approval when the operator needs to identify the recipient
-before granting access. Default API offers and unsolicited access requests
-retain request-time confirmation. Host CLI invitations and the pairing panel
-explicitly select approval at creation.
+before granting access. Default API offers, unsolicited access requests, and
+**Connect a device** use request-time confirmation. Publishing the Station on
+the tailnet or entering another address in that panel still requires the
+approver to type the device's matching number. The host CLI can explicitly
+approve at creation.
 
 Two other paths do not go through the preset selector at all, and both
 default to the historical four-token grant rather than Standard:
@@ -1355,7 +1407,11 @@ on the host (`ui-bootstrap`):
   the host browser's limits: device grants only, never a delegation, never a
   protected administration or consent scope
   (`isProtectedPairingPromotionScope`, and the existing `access:devices` and
-  `home:control` refusals);
+  `home:control` refusals). Its ingress admits the reachability leaves
+  (`/api/pairing/reachability` and `/tailnet`, `/tailnet/remove`), but the
+  route refuses it: changing this computer's Tailscale Serve needs the
+  operator credential or a credential held on this computer
+  ([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device));
 - the [Paired Station chat bridge](../design/chat-composer.md#paired-station-foreground-chats)'s
   enumerated mutations under `/api/environments/peers/:id/chat-api`, matched by
   the shared [method/path/body policy](../../src-server/routes/environments/peer-chat-policy.ts) in
@@ -1633,6 +1689,12 @@ folder as the Station OS user, with that user's keys. Its family tiers
 (`orchestration:read`/`orchestration:operate`) are necessary but not
 sufficient, so the handlers narrow further (owner decision, 2026-09-23):
 
+- **Project membership grants no coding workspace access.** The
+  [Project-folder resolver](../../src-server/routes/projects/coding.ts) returns
+  `404 Project not found` to an account member before looking up the Project,
+  regardless of admission. A missing or failing membership resolver or an
+  account credential that resolves to no caller receives the same response.
+  The account-bound device allowlist can refuse the request earlier.
 - **`POST /api/coding/exec` needs a per-device grant.** It stays at
   `orchestration:operate`, and a paired device ALSO needs `coding:exec`, an
   `operator-promotion` token: in no preset and never in the default grant, so
@@ -2201,6 +2263,27 @@ authenticating, from `GET /api/inference/manifest`. Advertising participation
 publicly would let any LAN or tailnet scanner enumerate which of the owner's
 machines have GPUs.
 
+### Local model gateway and language servers
+
+The `local-v1-gateway` preview admits the three exact model gateway paths
+through runtime HTTP admission. All require a current `inference:invoke`
+bearer grant, a directly connected loopback socket, and a loopback Host.
+Forwarding evidence, cookie-only authentication, internal attestation, and
+general personal access tokens cannot authorize the gateway. The Anthropic
+API key header carries a Station credential and goes through the same
+verification as a bearer. An enabled gateway can spend credits on the default
+models of configured connections. Station resolves the model again at
+execution, and gateway responses and observations omit provider credentials.
+
+The `lsp-code-intelligence` preview uses the native Project turn's private
+workspace binding. The operator chooses an absolute server command and a root
+that resolves to the session workspace in the Station process environment. Tool callers
+cannot select either one. Station confines requested files and returned
+navigation locations to the bound workspace and owns the server trees.
+The server runs as the Station user, so binaries, plugins and workspace
+configuration must all be trusted by the operator. See
+[gateway and language server setup](../reference/local-v1-gateway.md).
+
 ### SSH environment host alias, and the host key that actually gates it (station#1144, revised)
 
 `POST /api/environments/ssh` (`SshEnvironmentService#add`, mirrored by the
@@ -2365,6 +2448,43 @@ exists to prevent. Disclosed test coverage: the real-process test uses
 `pgrep`/`ps` and genuine POSIX process groups and proves only that path; the
 platform SELECTION is unit-tested with a mocked platform, and no run on a
 real Windows host backs the `taskkill` behaviour itself.
+
+### Matching numbers on access requests
+
+A requester controls its device label and can send a look-alike request while a
+person is connecting their own device. The receiving Station assigns six random
+decimal digits, including leading zeros, to each request that waits for human
+approval. The Station keeps values distinct across pending requests and recently
+decided requests until their original expiry, at most five minutes. Only the
+requester’s response carries the value. Approver lists, notifications, attention
+items and consent reads expose the request and its entry requirement.
+
+An approver types the digits displayed on the device. The Station establishes
+approval authority before comparing and requires deny authority before a
+mismatch can turn a request down. A complete entry gets one comparison against
+the pending request. A correct entry approves it and a wrong entry ends it.
+Missing or malformed input leaves the request pending. Operator sessions and
+account-bound reviews collect the digits on the separate consent origin. They
+verify the session, origin, nonce and fresh passkey assertion before comparing.
+At commit they recheck the session, target and the passkey used for the
+assertion. An account-bound review also revalidates the provider session
+before these final checks. A mismatch records a bounded audit outcome
+and is reported only to an exchange with the matching request and proof.
+
+Waiting delegation requests follow the same rule. Preapproved offers and
+provider-verified relay enrollment retain their distinct approval paths.
+A requester that cannot display a number is refused before a waiting request
+is created. Current clients check the Station’s capability before starting a
+new access request. An older requester can still redeem a preapproved code from a current Station.
+Older approvers receive a refusal when they attempt a human approval without
+entry. A requester with a saved numberless request can update and start again.
+
+The match depends on the approver taking the digits from the device in front
+of them. A trusted approver can still type digits supplied by an attacker.
+A transport attacker who can rewrite the requester’s response can also obtain
+its exchange proof. The number check does not establish transport integrity.
+See [pairing service](../../src-server/services/ssh/device-pairing-service.ts)
+and [operator device access](../design/operator-device-access.md).
 
 ### Historical pairing approval finding (pre-station#2051, station#1490)
 

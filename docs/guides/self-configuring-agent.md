@@ -64,6 +64,25 @@ connection supports tool servers. Preview starts Chromium and publishing stores 
 and respect the engine's approval policy. The [visual replies guide](../user/html-replies.md)
 owns limits, theme variables, Chromium prerequisites and page deletion semantics.
 
+## Add Station tools from a chat
+
+With the **Station tools from chat** Feature Preview (`chat-station-tools`) on,
+a chat's More menu offers **Add Station tools** when its Agent does not attach
+`station-control`. It attaches the server to that Agent through
+`POST /agents/:slug/tools` and, when the Agent has no `tools.mcpLoading` yet,
+sets it to `on-demand`, so Claude loads each tool's definition only when it
+needs one. The change is to the Agent, so every chat that uses it is affected.
+
+A running Claude chat that a person owns gains the server before its next
+message: Station re-resolves the Agent the way a start does and adds the same
+per-Session `station-control` a start would, with the same tool selection and
+network narrowing. A Session no person owns (agent-started, delegated or
+unowned) never gains it mid-run. If the add cannot be confirmed, the message
+still sends, the chat shows one warning
+(`agent_station_tools_unavailable`) and that Session does not try again; a new
+chat starts with the tools. Other engines get the tools in new chats. Station
+Instructions are not added mid-run.
+
 ## What `station-control` gives you
 
 `station-control` is the built-in MCP server for platform management. It exposes tools such as:
@@ -255,11 +274,10 @@ space, as dispatch does.
 `open` or `settled`. The filter uses the same person-scoped settlement record
 as the inbox. It applies to the returned inventory page of Station-owned
 conversations. Check `hasMore` even on an empty filtered page and pass
-`nextCursor` when available. On a personal Station, start with the default
-listing to include recent file-only conversations. If it reports more history
-without a cursor, call again with `source: "runtime"` to page indexed
-conversations. Keep the same Agent, source and inbox filter on each page.
-Runtime pages omit file-only conversations. Device-local snoozes and filters
+`nextCursor` when available. For a full personal inbox sweep, page
+`source: "runtime"` and `source: "store"`, then deduplicate by conversation ID.
+Keep the same Agent, source and inbox filter on each page. The default
+listing returns a single compatibility page. Device-local snoozes and filters
 do not affect this result. Filtering requires the **Open and Settled inbox** preview.
 
 `settle_conversation` takes a `conversationId` and `settled` (`true` settles,

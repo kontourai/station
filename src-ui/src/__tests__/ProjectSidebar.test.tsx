@@ -90,7 +90,6 @@ const {
   projects,
   sessions,
   boards,
-  boardCreateSpy,
   platformProfile,
   branding,
   projectsRead,
@@ -114,7 +113,6 @@ const {
   sessions: [] as Array<Record<string, unknown>>,
   boards: [] as Array<{ slug: string; name: string }>,
   /** Shared, so a test can observe the section acting while it renders nothing. */
-  boardCreateSpy: vi.fn(),
   platformProfile: {
     isTauri: false,
     productName: undefined as string | undefined,
@@ -274,18 +272,21 @@ vi.mock('@kontourai/station-sdk', () => ({
   useACPConnectionRegistryQuery: () => ({ data: [] }),
   usePersonalLayoutsQuery: () => ({ data: boards }),
   useCreatePersonalLayoutMutation: () => ({
-    mutate: boardCreateSpy,
+    mutate: vi.fn(),
     isPending: false,
   }),
   useUpdatePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   useDeletePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   usePromotePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
+  usePersonalAppOrderCapability: () => ({ data: undefined }),
+  useReorderPersonalLayoutsMutation: () => ({ mutate: () => {} }),
+  usePluginsQuery: () => ({ data: [] }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
 }));
 
 import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
-import { requestNewBoard } from '../components/project-sidebar/new-board-events';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
@@ -314,13 +315,27 @@ const appearanceHook = (id: string) =>
 // LazyBoundary catches it, and the panel renders its error alert where the
 // section belongs (#2084/#2095). Retries are off so a failing fetch settles in
 // one tick instead of holding the test open.
-function renderSidebar(ui: ReactElement) {
+function renderSidebar(ui: ReactElement, preview = false) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <KeyboardShortcutsProvider>{ui}</KeyboardShortcutsProvider>
+      <KeyboardShortcutsProvider>
+        {preview ? (
+          <ChatWorkspacePreviewContext.Provider
+            value={resolveChatWorkspaceGeometry(
+              window.innerWidth,
+              DEFAULT_DEVICE_REGION_ARRANGEMENT,
+              { projectSidebarWidth: null, projectSidebarCollapsed: false },
+            )}
+          >
+            {ui}
+          </ChatWorkspacePreviewContext.Provider>
+        ) : (
+          ui
+        )}
+      </KeyboardShortcutsProvider>
     </QueryClientProvider>,
   );
 }
@@ -334,7 +349,6 @@ function resetState() {
   sessions.length = 0;
   boards.length = 0;
   featurePreviews.length = 0;
-  boardCreateSpy.mockClear();
   projectsRead.error = null;
   projectsRead.errorUpdatedAt = 0;
   projectsRead.dataUpdatedAt = 0;
@@ -683,20 +697,6 @@ describe('ProjectSidebar Boards section mounts (#2062)', () => {
     // Named separately from the positive assertion: a future change that
     // renders the section AND an alert somewhere else in the panel is still a
     // broken panel, and the positive check alone would not say so.
-    expect(document.querySelector('.lazy-boundary__error')).toBeNull();
-  });
-
-  test('answers the palette’s New Board through the mounted section, which has no plus of its own', async () => {
-    resetState();
-    renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('button', { name: 'Discover' });
-    expect(screen.queryByRole('button', { name: 'New Board' })).toBeNull();
-    act(() => requestNewBoard());
-    expect(boardCreateSpy).toHaveBeenCalledWith({
-      slug: 'untitled-board',
-      name: 'Untitled Board',
-    });
-    expect(screen.getByText('Apps')).toBeTruthy();
     expect(document.querySelector('.lazy-boundary__error')).toBeNull();
   });
 });
@@ -1260,3 +1260,65 @@ test('an open project popup is retired when the rail becomes a closed mobile dra
     vi.unstubAllGlobals();
   }
 });
+
+describe('ProjectSidebar resize edge', () => {
+  const sidebar = () =>
+    screen.getByRole('navigation', { name: 'Primary navigation' });
+
+  test('an expanded desktop sidebar has a named separator, and a key press saves the width on this device', () => {
+    resetState();
+    renderSidebar(<ProjectSidebar />, true);
+    const edge = screen.getByRole('separator', { name: 'Resize sidebar' });
+    expect(edge.getAttribute('aria-valuenow')).toBe('216');
+    expect(edge.getAttribute('aria-valuemin')).toBe('180');
+
+    fireEvent.keyDown(edge, { key: 'ArrowRight' });
+
+    expect(deviceSettingsStore.get('projectSidebarWidth')).toBe(232);
+    expect(sidebar().style.getPropertyValue('--sidebar-width')).toBe('232px');
+  });
+
+  test('a saved width is the sidebar’s width on the next visit, and double-click clears it to the default', () => {
+    resetState();
+    deviceSettingsStore.set('projectSidebarWidth', 300);
+    renderSidebar(<ProjectSidebar />, true);
+    expect(sidebar().style.getPropertyValue('--sidebar-width')).toBe('300px');
+
+    fireEvent.doubleClick(
+      screen.getByRole('separator', { name: 'Resize sidebar' }),
+    );
+
+    expect(deviceSettingsStore.get('projectSidebarWidth')).toBeNull();
+    expect(sidebar().style.getPropertyValue('--sidebar-width')).toBe('');
+  });
+
+  test('the collapsed rail keeps its fixed width and has no edge, whatever width was saved', () => {
+    resetState();
+    deviceSettingsStore.set('projectSidebarWidth', 300);
+    deviceSettingsStore.set('projectSidebarCollapsed', true);
+    renderSidebar(<ProjectSidebar />, true);
+
+    expect(
+      screen.queryByRole('separator', { name: 'Resize sidebar' }),
+    ).toBeNull();
+    expect(sidebar().style.getPropertyValue('--sidebar-width')).toBe('');
+    expect(sidebar().className).toContain('sidebar--collapsed');
+  });
+
+  test('the phone’s drawer has no edge', () => {
+    resetState();
+    presentation.isMobile = true;
+    try {
+      renderSidebar(<ProjectSidebar />, true);
+      expect(
+        screen.queryByRole('separator', { name: 'Resize sidebar' }),
+      ).toBeNull();
+    } finally {
+      presentation.isMobile = false;
+    }
+  });
+});
+
+import { resolveChatWorkspaceGeometry } from '../app-shell/ChatWorkspaceGeometrySource';
+import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
+import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';

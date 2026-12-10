@@ -38,6 +38,7 @@ interface UseChatDockActiveChatSyncArgs {
   beginOpen?: () => {
     current: () => boolean;
     isCurrent: () => boolean;
+    shouldRetry?: () => boolean;
     beforeFocus: () => boolean;
     finish: () => void;
   };
@@ -76,6 +77,7 @@ export function useChatDockActiveChatSync({
   } | null>(null);
   const attemptRef = useRef<{
     activeChat: string;
+    apiBase: string;
     attemptKeys: string[];
     readerCurrent?: () => boolean;
   } | null>(null);
@@ -129,8 +131,11 @@ export function useChatDockActiveChatSync({
       takeNotificationChat(activeChat);
       return;
     }
-    if (attemptRef.current?.activeChat !== activeChat) {
-      attemptRef.current = { activeChat, attemptKeys: [] };
+    if (
+      attemptRef.current?.activeChat !== activeChat ||
+      attemptRef.current.apiBase !== apiBase
+    ) {
+      attemptRef.current = { activeChat, apiBase, attemptKeys: [] };
     }
     const attempt = attemptRef.current;
     // A retry may renew transport work, never a superseded reader selection.
@@ -151,8 +156,15 @@ export function useChatDockActiveChatSync({
     setPendingChat(activeChat);
     const requestGeneration = ++requestGenerationRef.current;
     let cancelled = false;
+    let completed = false;
     const request = beginOpenRef.current?.();
     attempt.readerCurrent = request?.current;
+    const releaseAttempt = () => {
+      attempt.attemptKeys = attempt.attemptKeys.filter(
+        (key) => key !== attemptKey,
+      );
+      attempt.readerCurrent = undefined;
+    };
     const isCurrent = () =>
       !cancelled &&
       requestGeneration === requestGenerationRef.current &&
@@ -330,14 +342,25 @@ export function useChatDockActiveChatSync({
         if (status === 401) takeNotificationChat(activeChat);
         else reportFailedNotificationOpen('unreachable');
       } finally {
+        if (!cancelled) {
+          completed = true;
+          if (isCurrent() && retryTimer === undefined) setPendingChat(null);
+          else if (
+            requestGeneration === requestGenerationRef.current &&
+            !hydratedLocally() &&
+            request?.shouldRetry?.()
+          ) {
+            releaseAttempt();
+            setLookupRetryGeneration((generation) => generation + 1);
+          }
+        }
         request?.finish();
-        // A scheduled retry is still opening this chat.
-        if (isCurrent() && retryTimer === undefined) setPendingChat(null);
       }
     })();
 
     return () => {
       cancelled = true;
+      if (!completed) releaseAttempt();
       request?.finish();
       if (retryTimer !== undefined) clearTimeout(retryTimer);
     };

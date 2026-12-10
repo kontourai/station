@@ -1249,6 +1249,46 @@ by owner boundary over widening a slow file. Weighted capacity planning and
 the resource manifest stay the scheduling authority — this disclosure is
 review evidence, not a separate budget system.
 
+### Source size ratchet
+
+Run `npm run source-size:ratchet` from the repository root. The
+pre-push static gate runs it for changes to either source tree or to the
+gate itself. `gate:ui-contracts` also runs it as part of `verify:static`.
+
+The ratchet counts physical lines in tracked JavaScript, TypeScript and
+stylesheets under `src-ui/src` and `src-server`, excluding tests, fixtures and
+generated sources. It uses the TypeScript syntax tree to measure declarations,
+methods, and callbacks, including nested functions. The default ceilings are
+1,000 lines per file and 700 per function. Larger sources have individual
+ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.json).
+
+- **Advisory (`"enforced": false`).** Overages appear in the logs and the
+  build continues, including for PRs already armed when the ratchet lands.
+  `npm run source-size:ratchet -- --update` records current sizes, including
+  increases.
+- **Enforced (`"enforced": true`).** Overages fail the check. After shrinking
+  a large file or function, run the same update command to lower its ceiling
+  or drop its entry if it fits the default. If a necessary edit adds lines
+  to a file at its ceiling, remove or extract at least as many lines. An
+  extraction into newly written code still uses the default ceilings.
+  The gate compares proposed ceilings with the common ancestor of the branch
+  and `origin/main` once that ancestor has enforcement enabled. A
+  `Baseline` row flags a proposed ceiling above what the ancestor permits.
+  If the log says the comparison was skipped, fetch `origin/main` and
+  enough history to resolve the common ancestor.
+
+Stage file renames and moved code so Git and the scanner can see their new
+paths. A Git-detected rename carries the file ceiling over, and a uniquely
+identified function can carry its ceiling to another file when its old
+definition is removed. Run the update command to record the new paths. In
+enforced mode those moves inherit the previous ceilings.
+
+The owner enables enforcement in a follow-up PR when the queue is ready.
+Merge current `origin/main`, run the update command while still in advisory
+mode, set `"enforced": true`, and commit both changes together. Run the
+ratchet again to verify the refreshed snapshot. The advisory base allows
+that refresh, and subsequent branches inherit shrink-only ceilings.
+
 ### Pre-push orchestration transfer gate
 
 `.githooks/pre-push` runs `scripts/check-prepush-orchestration-transfer.mjs`
@@ -1542,11 +1582,11 @@ validated exact coordinator, target, and guard PID/start identities; a wrapper
 start that was not already known remains `null`. Environment, arguments, command
 paths, and raw unredacted output are outside this diagnostic. The record locates
 the missing proof barrier; it does not claim the underlying Windows failure is
-fixed. The [owned-command runner](../../scripts/lib/owned-process.mjs) accepts
-an observed wrapper `exit` after Job settlement, or its existing `close`
-observation. Windows can emit `exit` without
-`close` after IPC disconnect. Wrapper exit alone never proves Job settlement or
-output completion; the command's guard, EOF and drain barriers still apply.
+fixed. The [owned-command runner](../../scripts/lib/owned-process.mjs) observes
+wrapper exit even when Windows omits `close` or `disconnect`. It gives pending
+IPC delivery a bounded window after exit and reports a command failure if the
+launcher provides no result. Job settlement still requires proof from the
+guard and output barriers or an explicit abort acknowledgement.
 
 ### Unified usability feedback
 
@@ -1689,15 +1729,18 @@ Chromium on the measured host already rasterizes through software
 SwiftShader/Vulkan by default. What had been diagnosed as residual
 sub-pixel rasterization jitter (station#4464) turned out, on closer
 inspection of the diff images, to be a genuine content race instead: the
-Customize list's counts and dots (`useIntegrationsQuery` /
-`GET /integrations`, `useGlobalKnowledgeStatusQuery` /
-`GET /api/knowledge/status`, `useSkillsQuery` / `GET /api/system/skills`) can
+Customize list's counts (`useIntegrationsQuery` /
+`GET /integrations`, `useSkillsQuery` / `GET /api/system/skills`) and the
+summaries on the landing, Providers and Knowledge screens
+(`useGlobalKnowledgeStatusQuery` / `GET /api/knowledge/status`) can
 still be mid-fetch when any of the Customize screens is shot, because TanStack Query's default
 `staleTime: 0` re-fetches on every fresh mount rather than trusting an
 earlier screen's cached value. `armConnectionsHubBadgeSettle` in
 `tests/screenshots.spec.ts` arms a `page.waitForResponse` for those endpoints
 before each of those screens' `page.goto` and awaits it before the
-shot. With both fixes in place, repeated full captures compared bit-for-bit
+shot. A screen waits for the knowledge status only when it reads it (the landing,
+Providers, Knowledge and the phone landing); Engines and Tools do not, and waiting for a
+response a screen never makes would pay the whole 15s on every run. With both fixes in place, repeated full captures compared bit-for-bit
 identical across every screen, including `motion-reduced-notification`
 (previously the one hand-marked `volatile: true` exception) — its
 `volatile` marker has been removed.
@@ -2569,8 +2612,10 @@ whole test run.
   pool's `queue/` directory, and only the earliest N live tickets may claim a
   slot. A ticket whose waiter died is removed by the next reader.
 - The wait is bounded. After `STATION_HEAVY_CHECK_SLOT_WAIT_MS` (default 30
-  minutes) the check fails with exit status 1 and names the holders. It never
-  passes without running.
+  minutes) the slot runner exits with status 1 and names the holders. For a
+  slotted pre-push step, the hook reports an infrastructure failure, prints
+  the reproduction command, and refuses the push. A check that reaches a
+  finding prints its own guidance and also refuses the push.
 - A slotted check started inside another one (for example `test:focused`
   inside `docs:truth:gate`) runs under its ancestor's slot and prints one line
   naming it. `STATION_HEAVY_CHECK_SLOT_HELD` names the holder's exact claim

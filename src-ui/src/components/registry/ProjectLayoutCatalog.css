@@ -60,7 +60,7 @@
 }
 
 .project-layout-catalog__info strong {
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   font-weight: 600;
 }
 

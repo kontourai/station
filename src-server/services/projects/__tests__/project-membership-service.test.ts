@@ -375,6 +375,50 @@ describe('Project membership through revision and administration routes', () => 
     expect(privateProject.slug).toBe('private');
   });
 
+  test('catalogue admissions keep readable Projects when another membership ends during revalidation', async () => {
+    const h = await harness();
+    const other = await h.projects.createProject({
+      name: 'Other shared Project',
+      slug: 'other',
+    });
+    const revoked = await h.service.enable('example', h.project.id, h.access);
+    const retained = await h.service.enable('other', other.id, h.access);
+    const revokedOffer = await h.service.invite(
+      revoked.scope,
+      invitation(),
+      h.access,
+    );
+    const retainedOffer = await h.service.invite(
+      retained.scope,
+      invitation(),
+      h.access,
+    );
+    h.setActor(invitee);
+    await h.service.accept(revokedOffer.token, h.access);
+    await h.service.accept(retainedOffer.token, h.access);
+
+    const readScopes = h.service.readableProjectScopes.bind(h.service);
+    vi.spyOn(h.service, 'readableProjectScopes').mockImplementationOnce(
+      async (authority) => {
+        const scopes = await readScopes(authority);
+        expect(scopes).toEqual([revoked.scope, retained.scope]);
+        h.store.changeMember(revoked.scope, owner, invitee.id, 1, {
+          role: 'viewer',
+          status: 'revoked',
+        });
+        return scopes;
+      },
+    );
+    await expect(
+      h.service.readableProjectAdmissions(h.access),
+    ).resolves.toEqual([
+      {
+        scope: retained.scope,
+        member: h.store.require(retained.scope, invitee, 'view'),
+      },
+    ]);
+  });
+
   test('a same-slug replacement with new membership cannot release the old Project response', async () => {
     const h = await harness();
     const view = await h.service.enable('example', h.project.id, h.access);

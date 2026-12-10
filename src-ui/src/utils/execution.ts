@@ -104,7 +104,7 @@ export function prerequisiteStatusLabel(status: string): string {
 export function prerequisiteChip(
   item: { id: string; status: string; category: string },
   engineOn: boolean,
-): { label: string; tone: 'ok' | 'error' | 'neutral' } {
+): { label: string; tone: 'positive' | 'negative' | 'neutral' } {
   if (
     !engineOn &&
     item.status === 'error' &&
@@ -114,7 +114,7 @@ export function prerequisiteChip(
     return { label: 'Not checked', tone: 'neutral' };
   return {
     label: prerequisiteStatusLabel(item.status),
-    tone: item.status === 'installed' ? 'ok' : 'error',
+    tone: item.status === 'installed' ? 'positive' : 'negative',
   };
 }
 

@@ -53,6 +53,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppConfig } from '@kontourai/station-contracts/config';
+import { projectAgentConnectionEnvironments } from '@kontourai/station-contracts/connection';
 import {
   APP_SETTINGS_REGISTRY,
   NULLABLE_APP_CONFIG_KEYS,
@@ -145,14 +146,99 @@ export function writeConfigFileAtomically(
   });
 }
 
-/** Booleans and all-digit strings parse; everything else stays a string. `"null"` is handled by the caller (an explicit clear, not a stored string). */
-function parseConfigValue(value: string): unknown {
+/**
+ * Booleans and all-digit strings parse; a composite setting is JSON where its
+ * value is an object or an array, and keeps a bare string where its schema
+ * allows one; everything else stays a string. `"null"` is handled by the caller
+ * (an explicit clear, not a stored string).
+ */
+function parseConfigValue(key: string, value: string): unknown {
   if (value === 'true') return true;
   if (value === 'false') return false;
   if (value === 'null') return null;
   if (/^\d+$/.test(value)) return parseInt(value, 10);
-  return value;
+  const shape = compositeShape(key);
+  if (!shape) return value;
+  // A setting with a string arm (`distributionProfile minimal`) takes its bare
+  // name as it always did; only a value written as an object is parsed.
+  if (shape === 'name-or-object' && !/^\s*[{"]/.test(value)) return value;
+  const sentence =
+    shape === 'name-or-object'
+      ? `${key} takes a built-in profile name (standard or minimal) or a JSON object`
+      : `${key} takes a JSON ${shape}`;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new Error(`${sentence}. That value is not valid JSON.`);
+  }
+  const isArray = Array.isArray(parsed);
+  const isObject = typeof parsed === 'object' && parsed !== null && !isArray;
+  const fits =
+    shape === 'array'
+      ? isArray
+      : isObject || (shape === 'name-or-object' && typeof parsed === 'string');
+  if (!fits) throw new Error(`${sentence}. That value is not one.`);
+  return parsed;
 }
+
+/**
+ * What a composite setting's value is written as. Everything the registry holds
+ * opaquely is a JSON object except the settings named here; a test checks this
+ * against the config schema for every composite setting.
+ */
+const COMPOSITE_SHAPE_EXCEPTIONS: Readonly<
+  Record<string, 'array' | 'name-or-object'>
+> = {
+  templateVariables: 'array',
+  publicTelemetryRegistries: 'array',
+  distributionProfile: 'name-or-object',
+};
+
+function compositeShape(
+  key: string,
+): 'object' | 'array' | 'name-or-object' | undefined {
+  const composite =
+    APP_SETTINGS_REGISTRY.find((candidate) => candidate.key === key)?.descriptor
+      .kind === 'composite';
+  return composite ? (COMPOSITE_SHAPE_EXCEPTIONS[key] ?? 'object') : undefined;
+}
+
+/**
+ * The engines whose proxy route an `agentConnections` value would set or
+ * replace, against the route the stored file already has. An unchanged route is
+ * not one: writing back what is already there asks nothing new.
+ */
+function changedEngineProxyRoutes(stored: unknown, next: unknown): string[] {
+  const routeOf = (connections: unknown, engine: string): unknown => {
+    if (!connections || typeof connections !== 'object') return undefined;
+    const entry = (connections as Record<string, unknown>)[engine];
+    const config =
+      entry && typeof entry === 'object'
+        ? (entry as { config?: unknown }).config
+        : undefined;
+    return config && typeof config === 'object'
+      ? (config as { proxyConnectionId?: unknown }).proxyConnectionId
+      : undefined;
+  };
+  if (!next || typeof next !== 'object') return [];
+  return Object.keys(next).filter((engine) => {
+    const route = routeOf(next, engine);
+    return (
+      typeof route === 'string' &&
+      route !== '' &&
+      route !== routeOf(stored, engine)
+    );
+  });
+}
+
+/**
+ * An engine's proxy route is saved only after Station has asked the proxy for
+ * the engine's format, and an offline write cannot ask. It is refused, and the
+ * live command is named instead.
+ */
+const OFFLINE_ENGINE_ROUTE_REFUSAL =
+  'An engine proxy route cannot be written offline: Station checks that the proxy answers the engine’s format before it saves the route, and an offline write cannot ask. Start Station and run station config set agentConnections <json> without --offline, or choose the proxy on the engine’s page under Providers.';
 
 function printIgnoredKeysWarning(ignored: readonly IgnoredKey[]): void {
   if (ignored.length === 0) return;
@@ -340,12 +426,18 @@ function writeConfigOffline(key: string, rawValue: string): void {
   const routeWritten = routeWrittenKeyRefusal({ [key]: true });
   if (routeWritten) throw new Error(routeWritten);
   const config = loadConfigFile();
-  const parsedValue = parseConfigValue(rawValue);
+  const parsedValue = parseConfigValue(key, rawValue);
   const { accepted, ignored, violations } = sanitizeAppConfigUpdate({
     [key]: parsedValue,
   });
   if (violations.length > 0) {
     throw violationsError(violations);
+  }
+  if (
+    key === 'agentConnections' &&
+    changedEngineProxyRoutes(config[key], accepted[key]).length > 0
+  ) {
+    throw new Error(OFFLINE_ENGINE_ROUTE_REFUSAL);
   }
   printIgnoredKeysWarning(ignored);
   // #4517: a locked key is refused; its own locked value writes nothing.
@@ -386,7 +478,7 @@ export async function configSet(
 
   const resolved = resolveApiBaseDetailed(parsed);
   configureApiCredential(parsed, resolved.apiBase);
-  const parsedValue = parseConfigValue(value);
+  const parsedValue = parseConfigValue(key, value);
 
   let result: UpdateAppConfigEnvelope;
   try {
@@ -452,7 +544,17 @@ function printConfigFromFile(key?: string): void {
   // defaults applied; the file itself is not changed. The note is the live
   // read's, from the same installed policy.
   const { config, provenance } = appConfigOffline(loadConfigFile());
-  printConfigValue(config, key);
+  printConfigValue(
+    Object.hasOwn(config, 'agentConnections')
+      ? {
+          ...config,
+          agentConnections: projectAgentConnectionEnvironments(
+            config.agentConnections,
+          ),
+        }
+      : config,
+    key,
+  );
   const note = key ? describeProvenanceNote(key, provenance) : undefined;
   if (note) console.error(`  (${note})`);
 }

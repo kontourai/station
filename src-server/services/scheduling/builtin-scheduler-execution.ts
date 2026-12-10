@@ -33,6 +33,7 @@ export interface SchedulerExecutionDeps {
   maxAttempts: number;
   startedAt: string;
   receipt: SchedulerDispatchReceipt;
+  refusal?: string;
   turnAdapter: ScheduledTurnAdapter;
   /**
    * Runs a job that has a `target`. Absent: this Station cannot run a turn in
@@ -137,6 +138,7 @@ export async function executeSchedulerJobAttempt({
   id,
   startedAt,
   receipt,
+  refusal,
   turnAdapter,
   conversationRuns,
   lastSuccessAt,
@@ -197,28 +199,30 @@ export async function executeSchedulerJobAttempt({
     }, timeoutMs);
     let turn: ScheduledTurnOutcome;
     try {
-      const invocation: Promise<ScheduledTurnOutcome> = job.target
-        ? invokeConversationTarget({
-            job,
-            receipt,
-            conversationRuns,
-            lastSuccessAt,
-            onConversationStarted,
-            onHandedOff,
-            signal: controller.signal,
-          })
-        : turnAdapter.invoke({
-            agentSlug: agent,
-            prompt: job.prompt,
-            receipt,
-            approval: 'unattended-deny',
-            principal: {
-              kind: 'scheduled-job',
-              jobId: receipt.jobId,
-              runId: receipt.id,
-            },
-            signal: controller.signal,
-          });
+      const invocation: Promise<ScheduledTurnOutcome> = refusal
+        ? Promise.resolve({ kind: 'definitely-not-invoked', error: refusal })
+        : job.target
+          ? invokeConversationTarget({
+              job,
+              receipt,
+              conversationRuns,
+              lastSuccessAt,
+              onConversationStarted,
+              onHandedOff,
+              signal: controller.signal,
+            })
+          : turnAdapter.invoke({
+              agentSlug: agent,
+              prompt: job.prompt,
+              receipt,
+              approval: 'unattended-deny',
+              principal: {
+                kind: 'scheduled-job',
+                jobId: receipt.jobId,
+                runId: receipt.id,
+              },
+              signal: controller.signal,
+            });
       const raced = await Promise.race([
         invocation.then((outcome) => ({ kind: 'outcome' as const, outcome })),
         timedOut.then(() => ({ kind: 'timed-out' as const })),

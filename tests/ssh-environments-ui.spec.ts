@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { installVisualViewportFixture } from './helpers/visual-viewport';
 
@@ -327,6 +328,7 @@ async function seedRoutes(page: Page, initial: Environment[] = []) {
 
     await route.fulfill(json({ success: true, data: [] }));
   });
+  await mockShellRecoveryStatus(page);
 
   await page.route('**/config/app', async (route) => {
     await route.fulfill(
@@ -468,11 +470,11 @@ test.describe('SSH execution environments', () => {
     await expect(row.locator('.connections-computers__state')).toHaveText(
       'Ready',
     );
-    await expect(
-      page
-        .locator('.page__actions')
-        .getByRole('button', { name: 'Add computer', exact: true }),
-    ).toBeVisible();
+    const addComputer = page.getByRole('button', {
+      name: 'Add computer',
+      exact: true,
+    });
+    await expect(addComputer).toBeVisible();
     // The loopback forward address is never printed for an SSH computer: its
     // detail is `<hostAlias> · <remoteProjectPath>`
     // (`views/connections-hub/computer-rows.ts`), and nothing in that

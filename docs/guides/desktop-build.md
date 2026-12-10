@@ -27,10 +27,12 @@ Updating has three separate steps:
 
 1. **Download.** Open **Updates** in the sidebar, including its collapsed
    rail or mobile drawer, to review app and connected-server updates in one
-   panel. Its **Desktop app** section offers **Download update**; the same
-   controls remain in Settings → System → **Desktop app updates**. The
-   **Automatic desktop app download** setting (Never, After 24 hours, Immediately; default
-   After 24 hours) decides when it downloads without a click; the 24-hour clock
+   panel. Its app row offers one button that follows the update (**Check
+   now**, **Download**, **Restart to update**); the same controls remain in
+   Settings → System → **Desktop app updates**. The download policy (Updates:
+   **Download updates** with Automatically, After 24 hours, Never; Settings:
+   **Automatic desktop app download**; default After 24 hours) decides when it
+   downloads without a click; the 24-hour clock
    starts when that version is first seen and survives restarts. A manual
    download always works. Downloading shows byte progress and never restarts
    anything. The download is written to the app's cache directory with its
@@ -84,15 +86,15 @@ match. Supported services download first, then offer a confirmed restart or
 **When idle**. The existing server observer keeps following an accepted
 request if the panel is closed. Browser and mobile devices can open this
 server section, and mobile app release links appear in the same panel.
-The server section also shows its installed version’s changelog. App and server
+**Release notes** shows the installed and offered versions' changelogs. App and server
 upgrades can each open a changelog once; server presentation is remembered per
 endpoint and instance, and the app prompt takes precedence when both are pending.
 The first observation of each server records its version without a popup.
 
-**Update policies and details** opens Settings. **Automatic server download**
+**Update settings** opens Settings. In Settings, **Automatic server download**
 appears within the connected server’s card when that server supports staging
-updates from a release archive. Source-installation and manual host guidance remain reachable
-from the server section; see [update mechanisms](nightly.md#update-checks-in-settings-source-check-vs-release-check).
+updates from a release archive. Manual host guidance remains in the server
+section, and source-installation details appear there with Developer tools on; see [update mechanisms](nightly.md#update-checks-in-settings-source-check-vs-release-check).
 
 Updating a separately running server remains a separate operation. Its source
 checkout/build-stamp provenance does not establish the installed desktop app's
@@ -572,6 +574,23 @@ widen them to make a build or plugin test pass.
 This contract does not prove code signing, notarization, installer
 publication, auto-update delivery, or mobile packaging. Those require their
 own release and real-device evidence.
+
+## Desktop window chrome
+
+Windows draws the caption in Station's toolbar or the open right dock header.
+The main window and pop-outs retain native resize borders and a shadow. The main
+window has a 440 logical-pixel minimum width to fit the toolbar and caption.
+Startup and recovery screens use a shared drag strip until the toolbar mounts.
+A transparent Win32 hit target over Maximize gives Windows 11 the native Snap
+Layouts hover target. The renderer republishes its bounds when the window
+resizes or changes display scale. Close follows Tauri's normal close request.
+Windows and Linux have no application menu bar. Linux keeps its native window
+frame and macOS keeps its overlay title bar and application menu.
+
+On Windows and Linux, **Ctrl+Q** and the command palette's **Quit Station**
+use the same companion shutdown path and error dialog as tray Quit.
+Development and Nightly builds use WebView2’s **F12** shortcut on Windows.
+On Linux, Station opens DevTools with **Ctrl+Shift+I**.
 
 ## Packaged Browser Preview fixture (macOS)
 

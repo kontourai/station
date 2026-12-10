@@ -601,6 +601,8 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       await sendSlashMessage(input);
       expect(addEphemeralMessageMock).toHaveBeenCalledWith(sessionId, {
         role: 'system',
+        // Command output answers what was typed: the next send clears it.
+        endsWhen: 'next-send',
         content: expect.stringContaining(diagnostic),
       });
       expect(sendExecutionMessageMock).not.toHaveBeenCalled();
@@ -1911,6 +1913,57 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     // The request acknowledgement does not pretend the streamed turn is done;
     // turn.completed on the global orchestration SSE moves this to idle.
     expect(activeChatsStore.getSnapshot()[sessionId].status).toBe('sending');
+  });
+
+  it('a send the person makes clears notices about their last action and keeps failures', async () => {
+    activeChatsStore.addEphemeralMessage(sessionId, {
+      role: 'system',
+      endsWhen: 'next-send',
+      content: 'Model selected: **GPT**',
+    });
+    activeChatsStore.addEphemeralMessage(sessionId, {
+      role: 'system',
+      endsWhen: 'dismissed',
+      sendFailure: true,
+      content: 'Not sent: the engine refused it',
+    });
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, 'hello');
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+    expect(
+      activeChatsStore
+        .getSnapshot()
+        [sessionId]?.ephemeralMessages?.map((m) => m.content),
+    ).toEqual(['Not sent: the engine refused it']);
+  });
+
+  it('an outbox replay is not the person sending and leaves their notices alone', async () => {
+    activeChatsStore.addEphemeralMessage(sessionId, {
+      role: 'system',
+      endsWhen: 'next-send',
+      content: 'Approval mode set to **Ask**',
+    });
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(
+        sessionId,
+        'codex',
+        undefined,
+        'replayed',
+        [],
+        undefined,
+        undefined,
+        { dispatch: true } as never,
+      );
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+    expect(
+      activeChatsStore
+        .getSnapshot()
+        [sessionId]?.ephemeralMessages?.map((m) => m.content),
+    ).toEqual(['Approval mode set to **Ask**']);
   });
 
   /**

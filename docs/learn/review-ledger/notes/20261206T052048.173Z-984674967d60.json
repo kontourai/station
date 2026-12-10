@@ -1,0 +1,89 @@
+{
+  "revision": "010e9e22f7e39312d0ba23d0cf42c945f7b8b55d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Edited in this change: the saved fork context paragraph now says a side chat appends nothing to its source's stream and is read from its saved context row, indexed by source. Re-read it against event-store.ts (publishConversationForkContext, readConversationForkProvenanceBatch) and the migration at this commit; it holds.","inputs":["docs/architecture/module-map.md","src-server/domain/migrations/020-conversation-fork-context.ts","src-server/routes/orchestration/__tests__/conversation-fork.qualification.test.ts","src-server/services/orchestration/event-store.ts","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Edited in this change: the side chats row, /side and the back link are unavailable with files or quotes in the composer and inside a side chat. Re-read the paragraph against ChatDock.tsx, sideChat.ts and useSlashCommandHandler.ts at this commit; it holds. The rest of the document was not changed by this delta.","inputs":["docs/design/chat-composer.md","packages/contracts/src/orchestration.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/glossary.md","note":"Edited in this change: the Side chat entry says nothing is recorded on the parent and that a side chat has no side chats. Re-read it against the fork route and event store at this commit; it holds.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/guides/commands.md","note":"Edited in this change: /side is read as the line is submitted, before any engine's own handling (ACP included), keeps the line until the side chat holds the question, and sends it literally. Re-read against useSlashCommandHandler.ts, side-chat-command.ts and dispatch.ts (which no longer handles /side) at this commit; it holds.","inputs":["docs/guides/commands.md","src-ui/src/__tests__/useActiveChatSessionMessaging.test.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useSlashCommandHandler.ts","src-ui/src/slashCommands/dispatch.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Edited in this change: the fork body paragraph says a side chat appends nothing to the source's stream and a side chat of a side chat is 409 conversation_fork_side_chat_of_side_chat. Re-read against conversations.ts and the contract's CONVERSATION_FORK_REFUSAL_CODES at this commit; it holds.","inputs":["docs/reference/api.md","src-server/routes/chat/conversations.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Edited in this change: forkConversation's relation option now notes the sideChatOfSideChat refusal. Re-read against packages/sdk/src/client/conversations.ts and the contract at this commit; it holds.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Edited in this change: a side chat is recorded on the side chat alone, so the source keeps its events, history time and archive state and still lists its side chats. Re-read against the store test that archives a source and publishes a side chat; it holds.","inputs":["docs/reference/session-api.md","src-server/domain/migrations/020-conversation-fork-context.ts","src-server/routes/orchestration/__tests__/conversation-fork.qualification.test.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited in this change: the side question section now says the replay is of the chat's text and a very long chat is read in part, the question is sent as written, the line leaves the composer only once the side chat is open, attachments make it unavailable, one level only, and a waiting message keeps the side chat. Re-read each sentence against the dock tests and code at this commit; it holds.","inputs":["docs/user/getting-started.md","src-server/routes/chat/conversations.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Edited in this change: the preview row says the first message re-reads the chat's text (a very long chat in part). Re-read against the seed bound in conversation-fork-context.ts; it holds.","inputs":["docs/user/settings.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Read what changed: the glossary's Side chat entry. This map does not define fork, side chat or the parent relation; searched it for them and found nothing to update.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Read what changed: the glossary's Side chat entry. This file does not define fork, side chat or the parent relation; searched it for them and found nothing to update.","inputs":["CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Read the delta in useActiveChatSessionMessaging.ts (a literalText option, and an outbox replay no longer re-reads its text as a slash command) and session-api.md. The ADR's claims about routing managed chat through orchestration and the flag do not describe slash handling or replay; searched it and found nothing to update.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Read the delta in the contracts orchestration module: fork provenance gains optional fields and a refusal code. The ADR is about answerability decoration of session summaries; searched it for fork provenance and refusal codes and found nothing it states that changed.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Read the commands.md delta. The review's mentions of literal substitution concern skill variable substitution, not /side or literal messages; searched it for slash handling of side chats and found nothing to update.","inputs":["docs/architecture/abstraction-review.md","docs/guides/commands.md"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Read the delta in the fork qualification test. The context's claims about fork and conversation continuity (saved context, replay seed, first send) hold: a side chat uses the same saved context and first send; only its provenance record differs, described in module-map.md.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/routes/orchestration/__tests__/conversation-fork.qualification.test.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Read the useActiveChatSessionMessaging.ts delta (literalText; replay not re-read as a command). The design's claims concern the render_component bridge phases and do not mention slash handling or outbox replay; nothing to update.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Read the event-store.ts delta: a side chat's fork is not appended as an event; it is read from its saved context row, and publishing a side chat marks the context ready without an event. The ledger migration document describes event ledger layout and migration order, not fork provenance; searched it and found nothing it states that changed.","inputs":["docs/design/event-store-ledger-migration.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Read the event-store.ts delta. The cited claims concern mcpAppResourceUri stamping at ingress and prompts as slash commands (/<server>:<prompt>), which are unchanged: a /side line is read before them only while the preview is on, and a /server:prompt line is not /side.","inputs":["docs/design/mcp-ui-host.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Read the useActiveChatSessionMessaging.ts delta and the dock delta. Re-read the claims about the saved draft being let go once the outbox holds a message, replay and Discard: unchanged. New: an outbox replay is sent as it stands without being re-read as a slash command, and closing a side chat asks the outbox before discarding; neither contradicts the document.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Read the ChatDock.tsx delta (side chat actions bound to the submitting chat, discard asks the outbox, Add to chat writes through the composer's draft owner). The pane-relationship claims it makes about the dock and panes are unaffected; nothing to update.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Read the ChatDock.tsx, event-store.ts and contracts deltas. Searched for the dock's placement, collapse and draft claims: the dock's placement and chrome are unchanged. The saved-draft sentence at its end still holds.","inputs":["docs/design/placement.md","packages/contracts/src/orchestration.ts","src-server/services/orchestration/event-store.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Read the event-store.ts delta. The document's claims concern project task room history reads, which this change does not touch (a side chat no longer appends to its source's stream, which room history does not read); nothing to update.","inputs":["docs/design/project-task-room-history.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Read the event-store.ts delta. The document's claims concern revision-bound evidence rows and their saves; none concerns fork facts or provenance. Nothing to update.","inputs":["docs/design/revision-bound-evidence.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Read the useActiveChatSessionMessaging.ts delta. The cited claims concern settings Save/Discard patterns, not message sending; nothing to update.","inputs":["docs/design/settings-architecture.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Read the dock test delta. The claims about the per-chat Station connection and saved-message controls are unchanged; a side chat is only started from a chat of this Station and refuses a chat that is no longer the one on screen.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Read the api.md delta (fork body paragraph). The terminal design does not describe the fork route; nothing to update.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Read the settings.md delta (the side chats row's cost sentence). The guide's cost guidance is general and does not name side chats; the row's statement that a first message re-reads the chat's text agrees with it.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Read the settings.md delta. The guide describes how previews work, not the list of them; nothing to update.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the api.md and sdk.md deltas (fork body relation, the side chat of side chat refusal). The guide's fork-related sentences describe forkConversation and idempotency and still hold.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Read the event-store.ts delta. The guide's claims concern diagnostics, retention of telemetry and archives of other stores; none describes fork provenance or conversation retention. Nothing to update.","inputs":["docs/guides/monitoring.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Read the ChatDock.tsx delta. The guide's claims about touch targets, the short dock and composer actions are unchanged; the side chat row uses the existing menu item class.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Read the contracts orchestration delta (fork provenance fields, a refusal code). The guide's claims concern agents configuring Station; none describes fork provenance. Nothing to update.","inputs":["docs/guides/self-configuring-agent.md","packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read the event-store.ts and ChatDock.tsx deltas. Searched the reference for fork, side chat, slash command, draft and outbox claims: the hits are config keys and defaults that this change does not touch, so nothing to update.","inputs":["docs/reference/config.md","src-server/services/orchestration/event-store.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Read the contracts delta: ConversationForkProvenance gains optional branchPointTurnId, sourceSessionId and continuation (it already returned them), CONVERSATION_FORK_REFUSAL_CODES gains sideChatOfSideChat, and the shipped contract has the relation marker. The module table row for orchestration still describes the module; nothing else to update.","inputs":["docs/reference/contracts.md","packages/contracts/src/orchestration.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Read the useActiveChatSessionMessaging.ts and useChatInput.ts deltas. The reference's claims about skill experience sends (preserveComposer, draft handling) are unchanged: the new literalText option is separate and does not touch the visual skill path.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Read the regenerated shipped topics: the Corpus bundle digest and the topics for the edited documents changed with this change. The reference describes how the corpus is built and checked, which did not change.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Read the ChatDock.tsx delta. The concepts page's description of chats, the dock and forks is unchanged; side chats are described in getting-started.md.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Read the ChatDock.tsx delta. The page's Discard and draft claims are about Boards, not chats; nothing to update.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Read the event-store.ts delta. Monument's context concerns session boundaries and native fork effects; the native fork path is unchanged (a side chat is a replay fork only).","inputs":["packages/monument/CONTEXT.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Read the event-store.ts delta. The README's claims about the session boundary and native fork effects are unchanged; the native fork publication path was not touched.","inputs":["packages/monument/README.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Read the sdk.md delta. The agent instructions for the SDK are unchanged in substance: the new relation option is additive and optional, and a changeset covers contracts and SDK.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/README.md","note":"Read the useActiveChatSessionMessaging.ts delta. The README's claims about the SDK's chat hooks and conversation client are unchanged; the new literalText option is internal to the UI hook.","inputs":["packages/sdk/README.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]}
+  ]
+}

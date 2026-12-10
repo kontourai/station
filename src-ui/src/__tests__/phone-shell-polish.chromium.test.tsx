@@ -7,7 +7,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
-import { keepMeridiem } from '../utils/relativeTime';
+import { keepMeridiem } from '../utils/runTime';
 
 /**
  * Shell polish that only a real layout can show, measured with the real

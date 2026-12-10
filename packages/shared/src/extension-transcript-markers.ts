@@ -24,17 +24,34 @@ import {
 export type ExtensionTranscriptMarkerKind =
   | 'context-compacted'
   | 'conversation-rewound'
-  | 'workload-command-oom-killed';
+  | 'workload-command-oom-killed'
+  | 'background-task-finished'
+  | 'background-task-failed'
+  | 'background-task-stopped'
+  | 'background-task-update';
 
 /** The Station session source that mints the tuple. */
 export type ExtensionTranscriptMarkerEmitter =
   | 'codex-rollout-session-source'
   | 'grok-session-source'
-  | 'codex-adapter-transport';
+  | 'codex-adapter-transport'
+  | 'acp-adapter-events'
+  | 'claude-transcript-session-source';
+
+export const CLAUDE_TRANSCRIPT_NAMESPACE = 'claude-transcript';
 
 /** Station's own workload notices (`codex-adapter-transport.ts`). */
 export const WORKLOAD_TRANSCRIPT_NAMESPACE = 'station-workload';
 export const WORKLOAD_COMMAND_OOM_KILLED_TYPE = 'command-oom-killed';
+
+/**
+ * Station's record of a Kiro compaction that finished (`acp-adapter-events.ts`).
+ * Kiro reports `_kiro.dev/compaction/status` twice, `status.type` `started`
+ * then `completed` (kiro-cli 3.8.2 v2 engine, live probe, station#5963); the
+ * marker is minted for the completed report only.
+ */
+export const KIRO_ACP_TRANSCRIPT_NAMESPACE = 'kiro-acp';
+export const KIRO_ACP_CONTEXT_COMPACTED_TYPE = 'context-compacted';
 
 export interface ExtensionTranscriptMarkerSource {
   readonly namespace: string;
@@ -67,6 +84,22 @@ export const EXTENSION_TRANSCRIPT_MARKER_TEXT: Readonly<
       "A command was killed for exceeding the engine's workload memory budget",
     duringTurn:
       "A command was killed during this turn for exceeding the engine's workload memory budget",
+  }),
+  'background-task-finished': Object.freeze({
+    betweenTurns: 'Background task finished',
+    duringTurn: 'Background task finished',
+  }),
+  'background-task-failed': Object.freeze({
+    betweenTurns: 'Background task failed',
+    duringTurn: 'Background task failed',
+  }),
+  'background-task-stopped': Object.freeze({
+    betweenTurns: 'Background task stopped',
+    duringTurn: 'Background task stopped',
+  }),
+  'background-task-update': Object.freeze({
+    betweenTurns: 'Background task update',
+    duringTurn: 'Background task update',
   }),
 });
 
@@ -107,6 +140,38 @@ const DECLARED_EXTENSION_TRANSCRIPT_MARKERS = [
     marker: 'workload-command-oom-killed',
     emitter: 'codex-adapter-transport',
   },
+  {
+    // `acp-adapter-events.ts`: a Kiro `_kiro.dev/compaction/status` report
+    // whose `status.type` is `completed`. Never an engine's own method.
+    namespace: 'kiro-acp',
+    type: 'context-compacted',
+    marker: 'context-compacted',
+    emitter: 'acp-adapter-events',
+  },
+  {
+    namespace: CLAUDE_TRANSCRIPT_NAMESPACE,
+    type: 'background-task-finished',
+    marker: 'background-task-finished',
+    emitter: 'claude-transcript-session-source',
+  },
+  {
+    namespace: CLAUDE_TRANSCRIPT_NAMESPACE,
+    type: 'background-task-failed',
+    marker: 'background-task-failed',
+    emitter: 'claude-transcript-session-source',
+  },
+  {
+    namespace: CLAUDE_TRANSCRIPT_NAMESPACE,
+    type: 'background-task-stopped',
+    marker: 'background-task-stopped',
+    emitter: 'claude-transcript-session-source',
+  },
+  {
+    namespace: CLAUDE_TRANSCRIPT_NAMESPACE,
+    type: 'background-task-update',
+    marker: 'background-task-update',
+    emitter: 'claude-transcript-session-source',
+  },
 ] as const satisfies readonly ExtensionTranscriptMarkerSource[];
 
 export const EXTENSION_TRANSCRIPT_MARKERS: readonly ExtensionTranscriptMarkerSource[] =
@@ -115,6 +180,13 @@ export const EXTENSION_TRANSCRIPT_MARKERS: readonly ExtensionTranscriptMarkerSou
       Object.freeze({ ...entry }),
     ),
   );
+
+/**
+ * Every namespace a marker tuple uses. Station's own sources mint these; an
+ * engine extension notification in one of them would be a forged marker.
+ */
+export const STATION_MINTED_TRANSCRIPT_NAMESPACES: ReadonlySet<string> =
+  new Set(EXTENSION_TRANSCRIPT_MARKERS.map((entry) => entry.namespace));
 
 /** The marker kind for an exact `(namespace, type)` tuple, or undefined. */
 export function extensionTranscriptMarker(

@@ -302,8 +302,8 @@ registerCommand(
       );
 
       const html = `
-      <div style="font-family: system-ui, -apple-system, sans-serif; font-size: 14px;">
-        <strong style="font-size: 16px;">Conversation Statistics</strong><br/><br/>
+      <div style="font-family: var(--font-sans); font-size: var(--st-prose);">
+        <strong style="font-size: var(--st-heading);">Conversation Statistics</strong><br/><br/>
         
         ${
           stats.contextWindowPercentage !== undefined
@@ -353,7 +353,7 @@ registerCommand(
             Total LLM Consumption
           </summary>
           <div style="padding: 12px 8px;">
-            <span style="color: var(--text-muted); font-size: 12px;">${consumptionNote}</span><br/>
+            <span style="color: var(--text-muted); font-size: var(--st-meta);">${consumptionNote}</span><br/>
             <div style="margin-top: 8px;">
               ${consumptionRows}
             </div>
@@ -393,8 +393,8 @@ registerCommand(
                 .map(
                   ([modelId, modelData]: [string, any]) => `
                 <div style="margin-bottom: 12px; padding: 8px; background: var(--bg-tertiary); border-radius: 4px;">
-                  <div style="font-family: monospace; font-size: 12px; margin-bottom: 8px;">${escapeHtml(modelId)}</div>
-                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 13px;">
+                  <div style="font-family: var(--font-mono); font-size: var(--st-meta); margin-bottom: 8px;">${escapeHtml(modelId)}</div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: var(--st-body);">
                     <div>
                       <strong>Consumed</strong><br/>
                       In: ${formatMeasuredTokens(modelData.inputTokens)}<br/>
@@ -419,7 +419,7 @@ registerCommand(
         }
         ${
           unreportedNote
-            ? `<div style="color: var(--text-muted); font-size: 12px; margin-bottom: 12px;">${escapeHtml(unreportedNote)}</div>`
+            ? `<div style="color: var(--text-muted); font-size: var(--st-meta); margin-bottom: 12px;">${escapeHtml(unreportedNote)}</div>`
             : ''
         }
       </div>

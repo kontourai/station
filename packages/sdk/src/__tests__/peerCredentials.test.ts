@@ -64,11 +64,20 @@ describe('Peer credentials SDK domain (station#settings-revamp slice 5)', () => 
     );
   });
 
-  it('surfaces a generic failure when the response is not ok and carries no error message (e.g. a 403 from a non-operator caller)', async () => {
-    mockJsonResponse({ success: false }, false);
+  it.each(['json', 'text'])(
+    'keeps the status of a %s access refusal without an envelope message',
+    async (format) => {
+      const response =
+        format === 'json'
+          ? Response.json({ success: false }, { status: 403 })
+          : new Response('Forbidden', { status: 403 });
+      vi.mocked(fetch).mockResolvedValue(response);
 
-    await expect(fetchPeerCredentials()).rejects.toThrow(
-      'Peer credentials request failed',
-    );
-  });
+      await expect(fetchPeerCredentials()).rejects.toMatchObject({
+        name: 'StationHttpError',
+        status: 403,
+        message: 'Peer credentials request failed',
+      });
+    },
+  );
 });

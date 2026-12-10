@@ -360,6 +360,15 @@ bound to that account, and an account session cannot use operator authority.
 Other providers retain their existing ingress agreement checks. Without an
 account session, WhoIs attribution is unchanged.
 
+A page on an address the operator only added to the Station's allowed addresses
+never reaches this layer: its code request, its bearer exchange and its bearer
+requests skip account authentication, so no account cookie is read and none can
+answer them with an account-specific refusal or name an account on a pairing
+request. That includes a same-origin read, which names no `Origin`: the address
+it was sent to decides, and a protected request there with only a cookie is
+refused. The address check (`GET .../pairing/address-status`) skips it for every
+page. A configured origin keeps account pairing exactly as above.
+
 Application and native continuations do not use this cookie-only ingress override.
 They retain their independently admitted proof, stored grant, Device/alias or
 native target, and current provider session, including during SDK bootstrap pairing.
@@ -600,6 +609,10 @@ The [gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts),
 own these separate checks. This is source admission, not a physical/native
 operator or released Nightly journey receipt.
 
+An account-bound Device with `orchestration:read` can read the kept worktrees
+of its account's chats in an admitted Project. The list has no cleanup
+commands or Discard action for that Device.
+
 #### Invited administrators through the API
 
 An accepted Project administrator can read `GET /api/projects/:slug/access`
@@ -741,7 +754,7 @@ opens the accepted Project from the signed-in account’s current catalogue. A
 Task invitation carries its publication ID through local sign-in and browser
 approval. The recipient sees the brief first and can reply there or in Chat.
 A new browser starts with read access. For replies the owner must also grant
-the browser **Participate in shared Projects** under Paired devices. The recipient can
+the browser **Participate in shared Projects** under Devices with access. The recipient can
 then choose **Check reply access**. Bookmarking the open Task preserves its
 destination. Reopening checks the current Project and exact publication again.
 It rechecks the exact signed-in principal around each read, removes stale query

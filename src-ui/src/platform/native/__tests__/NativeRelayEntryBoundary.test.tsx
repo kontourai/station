@@ -154,9 +154,6 @@ vi.mock('../../../contexts/AnalyticsContext', () => ({
 vi.mock('../../../contexts/ConversationsContext', () => ({
   ConversationsProvider: Through,
 }));
-vi.mock('../../../contexts/KeyboardShortcutsContext', () => ({
-  KeyboardShortcutsProvider: Through,
-}));
 vi.mock('../../../contexts/MessageContextContext', () => ({
   MessageContextContext: Through,
 }));
@@ -264,6 +261,9 @@ vi.mock('../../../App', () => ({
     entry.operator();
     return <div>Operator workspace</div>;
   },
+}));
+vi.mock('../../../app-shell/ShellBootBoundary', () => ({
+  ShellBootBoundary: Through,
 }));
 function expectOperatorProviderPlacement() {
   const workspace = screen.getByText('Operator workspace');

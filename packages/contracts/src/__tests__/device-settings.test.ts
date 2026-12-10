@@ -16,8 +16,13 @@ import {
   DEVICE_SETTINGS_REGISTRY,
   DIRECT_MANIPULATION_DEVICE_KEYS,
   extractPriorDeviceSettingsRoot,
+  FONT_CHOICE_PATTERN,
   INBOX_SECTION_IDS,
   PREFERENCE_DEVICE_KEYS,
+  TEXT_SIZE_DEFAULT,
+  TEXT_SIZE_MAX,
+  TEXT_SIZE_MIN,
+  TEXT_SIZE_STEPS,
 } from '../device-settings.js';
 
 describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
@@ -37,6 +42,68 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
           ? 'account'
           : 'device',
       );
+    }
+  });
+
+  test('text size and the two fonts are per device, never portable to an account', () => {
+    for (const key of ['textSize', 'interfaceFont', 'codeFont'] as const) {
+      expect(ACCOUNT_PREFERENCE_KEYS).not.toContain(key);
+      expect(
+        DEVICE_SETTINGS_REGISTRY.find((definition) => definition.key === key)
+          ?.scope,
+      ).toBe('device');
+      // Chosen in a form, so "Restore device defaults" restores them.
+      expect(PREFERENCE_DEVICE_KEYS).toContain(key);
+    }
+  });
+
+  test('text size is a whole percent in range and every step the page offers is valid', () => {
+    const size = DEVICE_SETTINGS_REGISTRY.find(
+      (definition) => definition.key === 'textSize',
+    );
+    expect(size?.descriptor).toEqual({
+      kind: 'number',
+      integer: true,
+      min: TEXT_SIZE_MIN,
+      max: TEXT_SIZE_MAX,
+    });
+    expect(TEXT_SIZE_MIN).toBeLessThan(TEXT_SIZE_DEFAULT);
+    expect(TEXT_SIZE_MAX).toBeGreaterThan(TEXT_SIZE_DEFAULT);
+    for (const step of TEXT_SIZE_STEPS) {
+      expect(Number.isInteger(step)).toBe(true);
+      expect(step).toBeGreaterThanOrEqual(TEXT_SIZE_MIN);
+      expect(step).toBeLessThanOrEqual(TEXT_SIZE_MAX);
+    }
+  });
+
+  test('a font choice is a preset id or custom: and a bounded name', () => {
+    const pattern = new RegExp(FONT_CHOICE_PATTERN);
+    for (const ok of [
+      'default',
+      'system',
+      'serif',
+      'custom:Fira Code',
+      `custom:${'A'.repeat(64)}`,
+    ])
+      expect(pattern.test(ok), ok).toBe(true);
+    for (const bad of [
+      '',
+      'custom:',
+      `custom:${'A'.repeat(65)}`,
+      'custom:a\nb',
+      'Fira Code',
+      'x',
+    ])
+      expect(pattern.test(bad), JSON.stringify(bad)).toBe(false);
+    for (const key of ['interfaceFont', 'codeFont']) {
+      const definition = DEVICE_SETTINGS_REGISTRY.find(
+        (entry) => entry.key === key,
+      );
+      expect(definition?.descriptor).toEqual({
+        kind: 'string',
+        pattern: FONT_CHOICE_PATTERN,
+      });
+      expect(definition?.defaultValue).toBe('default');
     }
   });
 
@@ -161,12 +228,16 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'chatDockAutoHide',
         'chatDockHeight',
         'chatDockWidth',
+
         'diffStyle',
         'diffWrap',
         'inboxScope',
+        'inboxStatus',
         'inboxOpen',
         'inboxSections',
+        'chatDetailsCollapsed',
         'projectSidebarCollapsed',
+        'projectSidebarWidth',
         'deviceFoldBentView',
         'deviceFoldTurnToFit',
         'onboardingSetupDismissed',
@@ -198,6 +269,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'experimentalStationUpdatesEnabled',
         'experimentalSheetGesturesEnabled',
         'experimentalInboxRowActionsEnabled',
+        'experimentalLinkedPullRequestsEnabled',
         // station#4525 — the chat dock's remembered project binding.
         'chatDockProjectSlug',
         // #928 D — which surface occupies which region on this device.
@@ -216,6 +288,10 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         // #4692 — density and motion, synced per account.
         'density',
         'motion',
+        // Text size and the two fonts, per device only.
+        'textSize',
+        'interfaceFont',
+        'codeFont',
         // #3994 — terminal screen reader mode, off by default.
         'terminalScreenReader',
       ].sort(),
@@ -239,6 +315,10 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
     // #4692: Comfortable (13px) is the default; motion follows the device.
     expect(byKey.get('density')).toBe('comfortable');
     expect(byKey.get('motion')).toBe('system');
+    // 100% and Station's own fonts change nothing about an existing install.
+    expect(byKey.get('textSize')).toBe(100);
+    expect(byKey.get('interfaceFont')).toBe('default');
+    expect(byKey.get('codeFont')).toBe('default');
     expect(byKey.get('hapticsEnabled')).toBe(true);
     expect(byKey.get('terminalScreenReader')).toBe(false);
     expect(byKey.get('featureSettings')).toEqual({

@@ -1,0 +1,7 @@
+{
+  "revision": "a7845cff6238cec634cb01a10ed846106c402930",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"The recovery page uses a fixed save failure label. Installed plugin inspection, recovery writes and the leave action continue to use the documented caller and auth checks.","inputs":["src-ui/src/views/SafeModeView.tsx"]}
+  ]
+}

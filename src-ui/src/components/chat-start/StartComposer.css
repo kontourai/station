@@ -212,11 +212,31 @@
 .start-composer__chip--attention {
   border-color: var(--k-caution);
 }
-.start-composer__chip--skill {
+.start-composer__chips[data-several-models] {
+  flex-wrap: wrap;
+}
+.start-composer__chip--removable {
   padding-left: var(--k-space-3);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   font-size: var(--k-text-sm);
+}
+.start-composer__chip--extra-model .start-composer__chip-text {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.start-composer__chips[data-several-models] .start-composer__chip-remove {
+  flex: none;
+}
+.start-composer__model-row {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.start-composer__add-model {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
 }
 .start-composer__chip-remove {
   display: inline-flex;
@@ -243,11 +263,14 @@
   justify-content: center;
   gap: var(--k-space-2);
 }
-/* Why Start is not pressable yet, beside Start itself (nothing installed). */
+/* Keep the reason beside the disabled Start. */
 .start-composer__start-reason {
   align-self: center;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+.start-composer__box > .start-composer__start-reason {
+  align-self: flex-end;
 }
 /* A failed read or start under the composer: the warning tone, with its
    retry on the same line when one fits. The attribute outranks the start

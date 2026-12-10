@@ -121,7 +121,7 @@ On a phone: The product's shared dialog, which every Station dialog uses on a ph
 
 On a phone: A sticky 48px Connect button, a 10-box code field (one text input), and the steps above the fold.
 
-1. **One primary route: scan the QR with the phone's own camera. The link carries the pairing offer and the existing deep-link exchange does the rest.** Today Pair with a code opens on a camera error. The in-app camera is never the first thing shown. _(layout; slice 2.6)_
+1. **One primary route: scan the QR with the phone's own camera. The link carries the pairing offer and the existing deep-link exchange does the rest.** Today Pair with a code opens on a camera error. The in-app camera is never the first thing shown. Amended while building: the first step reads "open the Station menu at the top right and choose Connect a device" on every width; the mobile render's "Connections → Devices" is superseded. _(layout; slice 2.6)_
 2. **A typed code plus address is the fallback.** A code alone cannot locate a Station, and today the address is hidden under "Enter manually". _(layout; slice 2.6)_
 3. **"Ask for access" moves to a secondary row.** On a fresh install, Request access failed with "This Station does not allow access requests from this app address." _(layout; slice 2.6)_
 4. **The sample workspace is a single text link, in the native phone app only, and without its tour.** It exists for App Store review. It is useless in a desktop browser. _(layout; slice 2.6)_
@@ -130,23 +130,25 @@ On a phone: A sticky 48px Connect button, a 10-box code field (one text input), 
 
 On a phone: The "Found Studio Mac…" sentence wraps as one sentence.
 
-1. **The address is checked as soon as it is typed ("Found Studio Mac, and it accepts this device's address"), before the code is spent.** Needs an address-status check that a browser can read from another origin. Today a forbidden address is a 403 that browser rules may hide. _(server work, backend check first; slice 2.6)_
-2. **The device name is editable, with a neutral default.** _(new screen state; slice 2.6)_
+1. **The address is checked as soon as it is typed ("Found Studio Mac, and it accepts this device's address"), before the code is spent.** Needs an address-status check that a browser can read from another origin. Today a forbidden address is a 403 that browser rules may hide. Amended while building: the check is a public GET that answers any page with one yes or no, and never names the Station, so the note reads "Found the Station, and it accepts this device’s address." Connect stays disabled until the address is accepted, and the address is asked again when the code is sent. A Station too old to answer is not checked, and Connect is allowed. "No answer" is its own state. "Accepted" means a code from this page will not be refused for its address. _(server work, backend check first; slice 2.6)_
+2. **The device name is editable, with a neutral default.** Amended while building: the field is asked once the address is accepted, below the check, as "Name this device"; a countdown shows only for a scanned code that carries its expiry, never for a typed one. _(new screen state; slice 2.6)_
 
 ### `first-run-11` Address blocked
 
-1. **The headline says what is wrong and that the code is unused.** Today the only message is "This Station does not allow access requests from this app address.", and its only remedy is a command-line flag. _(copy; slice 2.6)_
+1. **The headline says what is wrong and that the code is unused.** Today the only message is "This Station does not allow access requests from this app address.", and its only remedy is a command-line flag. Amended while building: the headline is "This Station can’t accept this page yet"; the check never names the Station, so it cannot be named here. The render's "Connections → Devices → Allowed addresses" reads "Station › Devices with access › Allowed addresses". _(copy; slice 2.6)_
 2. **Two fixes: scan the QR, or allow this address on the host under Station › Devices with access › Allowed addresses.** Scanning opens Station from its own address. The allowed-address list is set only through environment variables or the command line today. A host screen for it is new, and needs a backend check. _(new screen state, server work, backend check first; slice 2.6)_
 3. **A copy-this-address row, so the person can complete the second fix.** _(new screen state; slice 2.6)_
 
 ### `first-run-12` Device connected
 
-1. **An explicit success screen says what the device can and cannot do.** Today the device shows nothing after pairing. The can and cannot lists need the real permission names, and "Standard" is unexplained today. _(new screen state, backend check first; slice 2.6)_
+1. **An explicit success screen says what the device can and cannot do.** Today the device shows nothing after pairing. The can and cannot lists need the real permission names, and "Standard" is unexplained today. Amended while building: the screen appears after a typed code, a scanned link and an approved access request, and its access names and lines come from one table the access pickers share. The renders' "Connections → Devices" reads "Station › Devices with access". _(new screen state, backend check first; slice 2.6)_
 
 ### `first-run-13` Request access, waiting
 
-1. **A matching number on both screens.** It guards against spoofing when the host approves in one tap. This is new server data plus UI. _(server work, new screen state; slice 2.7)_
-2. **The screen says where the host will see the request: notifications, and the top of Station › Devices with access.** The Devices list already shows pending requests. Notifications need a backend check. _(copy, backend check first; slice 2.7)_
+1. **Whoever approves types the device’s number.** A wrong number turns the request down. The Station chooses the number, and live requests never share one. _(server work, new screen state; slice 2.7)_
+2. **The screen says where the host will see the request.** Requests reach Notifications and the top of Station › Devices with access. _(copy; slice 2.7)_
+
+Post-pairing requests for more access are tracked in [#1939](https://github.com/kontourai/station/issues/1939).
 
 ## Feature calls
 
@@ -164,7 +166,7 @@ On a phone: The "Found Studio Mac…" sentence wraps as one sentence.
 | Import existing setup | Simplify | Moves to Skills and is renamed to what it does: Codex prompts only. |
 | Unpaired sample workspace | Hide for the first release | Only in the native phone app, without its tour. The App Store reason is real, but it is useless in a desktop browser. |
 | Pair with a code | Simplify | Code plus address with a pre-check. Camera only where supported. |
-| Request access | Keep | Secondary. It works once the address is allowed, and now explains itself. |
+| Request access | Keep | Secondary. It shows a number that whoever approves types on the Station. |
 | "Open in the Station app", "Other ways to connect" and broker invitation | Hide for the first release | Behind the Station page on the host. SSH and broker routes are hidden for v1. They are not first-run decisions. |
 | Pair a Device dialog | Simplify | Same capability, relaid out so it is readable. |
 

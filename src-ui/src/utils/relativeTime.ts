@@ -160,46 +160,6 @@ export function messageTime(at: number, now: number): string {
 }
 
 /**
- * A run's moment in the reader's own zone, the one formatter for the schedule
- * surfaces (the automation row, its facts, the run table and the project
- * schedule list). Named parts say how precise it is: `weekday` ("Fri"),
- * `date` ("20 Nov"; day and month in the reader's order) and `zone` (a
- * short zone label, for an instant read beside a rule stated in another zone).
- * Always the hour and minute. A schedule's own zone is a different question
- * and stays with the schedule rule.
- */
-export function runInstant(
-  at: number,
-  parts: { weekday?: boolean; date?: boolean; zone?: boolean } = {},
-): string {
-  const date = new Date(at);
-  if (Number.isNaN(date.getTime())) return 'Invalid Date';
-  return date.toLocaleString(undefined, {
-    ...(parts.weekday ? { weekday: 'short' } : {}),
-    ...(parts.date ? { day: 'numeric', month: 'short' } : {}),
-    hour: 'numeric',
-    minute: '2-digit',
-    ...(parts.zone ? { timeZoneName: 'short' } : {}),
-  });
-}
-
-/**
- * A time and its AM or PM, joined by a no-break space (code point 0xA0), so a
- * narrow row breaks at its separators and never between "8:00" and "AM".
- * Apply it where the text is drawn, not to a string other code compares.
- */
-export function keepMeridiem(text: string): string {
-  return text.replace(/\s([AP]M)\b/gi, `${String.fromCharCode(0xa0)}$1`);
-}
-
-/** How long a run took: "2 min", or seconds for a run under a minute. */
-export function durationText(secs: number | undefined): string {
-  if (secs === undefined || !Number.isFinite(secs)) return '—';
-  if (secs < 60) return `${Math.max(0, Math.round(secs))} sec`;
-  return `${Math.round(secs / 60)} min`;
-}
-
-/**
  * "2m ago" / "just now": the sentence form, for prose that needs a clause
  * ("checked just now"). The compact work row also uses this wording
  * to distinguish recency from its elapsed and scheduled clocks.
@@ -235,14 +195,12 @@ export function relativeTimeAgoFromIso(
 /**
  * The one elapsed-duration format, distinct from relative timestamps:
  * `12s` under a minute, then `4m 10s`, then `1h 4m` (`2h` on the hour). How long
- * a turn has run, how long a run has been quiet — every row, card, strip and
- * sentence that says how long something has lasted reads it here, so the
- * same item never reads "4m 10s" on one surface and "4m" on another.
- * Live clocks retain seconds under an hour.
+ * a turn has run or been quiet. The compact and spoken row formats show
+ * whole minutes once a minute has elapsed.
  */
 export function formatDuration(
   elapsedMs: number,
-  mode: 'live' | 'coarse' = 'live',
+  mode: 'live' | 'coarse' | 'compact' | 'spoken' = 'live',
 ): string {
   const seconds = Number.isFinite(elapsedMs)
     ? Math.max(0, Math.floor(elapsedMs / 1000))
@@ -255,10 +213,24 @@ export function formatDuration(
     const hours = Math.round(minutes / 60);
     return `about ${hours} hour${hours === 1 ? '' : 's'}`;
   }
-  if (seconds < 60) return `${seconds}s`;
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
+  if (mode === 'spoken') {
+    if (minutes === 0) return durationUnit(seconds, 'second');
+    if (hours === 0) return durationUnit(minutes, 'minute');
+    const hoursText = durationUnit(hours, 'hour');
+    return rest === 0
+      ? hoursText
+      : `${hoursText} ${durationUnit(rest, 'minute')}`;
+  }
+  if (minutes === 0) return `${seconds}s`;
+  if (hours === 0) {
+    return mode === 'compact' ? `${minutes}m` : `${minutes}m ${seconds % 60}s`;
+  }
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+}
+
+function durationUnit(value: number, unit: string): string {
+  return `${value} ${unit}${value === 1 ? '' : 's'}`;
 }

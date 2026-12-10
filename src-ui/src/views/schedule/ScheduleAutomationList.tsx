@@ -16,7 +16,7 @@ import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
-import { keepMeridiem } from '../../utils/relativeTime';
+import { keepMeridiem } from '../../utils/runTime';
 import { RunNowOutcome } from './AutomationActions';
 import {
   automationAgentSlug,

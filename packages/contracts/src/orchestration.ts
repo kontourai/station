@@ -132,6 +132,17 @@ export const ATTACHED_SOURCE_ACTIVE_WINDOW_MS = 5 * 60_000;
 
 export const EXTERNAL_SESSION_HISTORY_PREVIEW = 'external-session-history';
 
+/** The Feature Preview that offers side chats (`relation: 'side-chat'` forks). */
+export const SIDE_CHATS_PREVIEW = 'side-chats';
+
+/**
+ * What a fork is to its source beyond a copy. `side-chat`: a question asked
+ * beside the source conversation, in its Project, and nested under it in a
+ * History list. Absent (every fork recorded before this, and every ordinary
+ * fork): an ordinary fork.
+ */
+export type ConversationForkRelation = 'side-chat';
+
 export interface ExternalSessionHistoryEntry {
   id: string;
   provider: string;
@@ -1358,7 +1369,13 @@ export interface OrchestrationEngineStartWaitFrame {
   pendingStart?: true;
 }
 
+export interface WorkspaceFileCollision {
+  otherSessionId: string;
+  paths: string[];
+}
+
 export interface OrchestrationSessionSummary extends ProviderSession {
+  workspaceFileCollisions?: WorkspaceFileCollision[];
   /** Soonest armed check-back in this conversation; approval proposals are excluded. */
   nextWakeUpAt?: string;
   /** Aggregate owned execution activity; the parent's own event fold is retained. */
@@ -2003,6 +2020,12 @@ export const CONVERSATION_FORK_REFUSAL_CODES = Object.freeze({
   sourceAgentMismatch: 'conversation_fork_source_agent_mismatch',
   /** The idempotency key already names a different request or a deleted fork (409). */
   idempotencyConflict: 'conversation_fork_idempotency_conflict',
+  /** A side chat was asked of a conversation that is itself a side chat (409). */
+  sideChatOfSideChat: 'conversation_fork_side_chat_of_side_chat',
+  /** The conversation already has the most side chats it may have (409). */
+  sideChatLimit: 'conversation_fork_side_chat_limit',
+  /** A side chat names a Project other than its source's (409). */
+  sideChatOtherProject: 'conversation_fork_side_chat_other_project',
 } as const);
 export type ConversationForkRefusalCode =
   (typeof CONVERSATION_FORK_REFUSAL_CODES)[keyof typeof CONVERSATION_FORK_REFUSAL_CODES];
@@ -2569,6 +2592,21 @@ export interface ConversationForkProvenance {
   targetConversationId: string;
   targetAgent: string;
   forkedAt: string;
+  branchPointTurnId?: string;
+  sourceSessionId?: string;
+  continuation?: 'native' | 'replay-seed';
+  /**
+   * Absent on an ordinary fork and on older hosts. Where the fork is a side
+   * chat, the conversation list rows and the conversation point read carry it,
+   * and only while the Side chats preview is on. `read_conversation` and every
+   * other read of fork provenance are an ordinary fork's and never carry it.
+   * With the preview off those two reads do not look at side chats at all, so a
+   * side chat has no fork facts in them (`read_conversation`'s provenance still
+   * names its parent, without the marker). A side chat's fact carries
+   * `branchPointTurnId` but not `sourceSessionId`: both are optional here, and
+   * no list reader uses the second.
+   */
+  relation?: ConversationForkRelation;
 }
 
 /** Bounded exact-answer text for user-selected quotation, never evidence standing. */
