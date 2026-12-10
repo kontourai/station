@@ -284,7 +284,7 @@ function ComposerModeSheetContent({
                         <Tag>Managed</Tag>
                       </>
                     ) : null}
-                  </strong>
+                  </strong>{' '}
                   <small>{option.description}</small>
                 </span>
                 <span
