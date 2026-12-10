@@ -7,12 +7,13 @@ const fixture = `
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ConnectionsProvider } from '@kontourai/station-connect';
 import { ChatsSplit } from './src-ui/src/components/chat-dock/ChatsSplit';
 import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcutsContext';
 const noop = () => {};
 createRoot(document.getElementById('root')).render(
   <QueryClientProvider client={new QueryClient()}>
-    <KeyboardShortcutsProvider>
+    <ConnectionsProvider defaultUrl={location.origin}><KeyboardShortcutsProvider>
       <main className="chat-dock__workspace">
         <ChatsSplit
           items={[{ id: 'review', kind: 'chat', title: 'Review the change',
@@ -24,7 +25,7 @@ createRoot(document.getElementById('root')).render(
         />
         <article className="chat-dock__conversation-surface">Current reader</article>
       </main>
-    </KeyboardShortcutsProvider>
+    </KeyboardShortcutsProvider></ConnectionsProvider>
   </QueryClientProvider>,
 );
 `;

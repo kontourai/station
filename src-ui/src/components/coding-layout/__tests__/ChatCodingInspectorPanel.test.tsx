@@ -35,9 +35,10 @@ vi.mock('@kontourai/station-sdk/client/checkpoint-restore', () => ({
     session: string,
     turn: string,
   ) =>
-    ({ 'old:first': '+First patch', 'current:second': '+Second patch' })[
-      `${session}:${turn}`
-    ],
+    new Map([
+      ['old:first', '+First patch'],
+      ['current:second', '+Second patch'],
+    ]).get(`${session}:${turn}`),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'https://station.example' }),
@@ -84,6 +85,9 @@ vi.mock('@kontourai/station-sdk/conversation-pull-request-links', () => ({
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'parallel-worktree', enabled: true }],
+  }),
   useConversationUsageTreeQuery: () => ({
     data: {
       total: {
