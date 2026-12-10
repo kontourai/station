@@ -37,7 +37,9 @@ import { runAsStationServer } from '../../../security/station-server-scope.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
 import { createProjectKeptWorktreeReader } from '../../../services/projects/project-kept-worktrees.js';
+import { createProjectWorktreeSizer } from '../../../services/projects/project-worktree-sizes.js';
 import { executeExecutionTargetMessage } from '../../../tools/station-control-delegation.js';
+import { createWorktreeFilesystemBudget } from '../../../utils/worktree-fs-budget.js';
 import { StationRuntime } from '../station-runtime.js';
 
 const makeTempDir = trackTempDirs();
@@ -219,6 +221,7 @@ describe('Project worktrees through the chat route', () => {
         current: () => true,
       }),
     );
+    const filesystemBudget = createWorktreeFilesystemBudget();
     app.route(
       '/api/projects',
       createProjectWorktreeRoutes({
@@ -235,7 +238,13 @@ describe('Project worktrees through the chat route', () => {
           sessionReadAuthorityFromRequest(owner, undefined, undefined),
         canReadUnrecorded: () => true,
         canReachDiscard: () => true,
+        sizesPreview: { select: ({ disabled }) => disabled() },
+        worktreeSizes: createProjectWorktreeSizer(
+          filesystemBudget,
+          () => false,
+        ),
         readWorktrees: createProjectKeptWorktreeReader({
+          filesystemBudget,
           orchestrationService: service,
           eventStore: store!,
           settlements: runtime['worktreeOutputSettlements']!,
