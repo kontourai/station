@@ -707,6 +707,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     TEMP_VIA_FIXTURE,
   'src-server/providers/app-home/__tests__/app-home-profiles.test.ts':
     TEMP_VIA_FIXTURE,
+  'src-server/routes/orchestration/__tests__/task-dispatch-worktree-isolation.routes.test.ts':
+    'snapshots Git worktree records in its tracked temporary repository to verify that refused dispatch leaves them unchanged',
   'src-server/routes/orchestration/__tests__/tasks.routes.test.ts':
     TEMP_VIA_FIXTURE,
   'src-server/routes/orchestration/__tests__/engine-matrix.integration.test.ts':
