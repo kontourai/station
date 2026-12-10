@@ -15,6 +15,7 @@
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { _setApiBase } from '@kontourai/station-sdk';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -33,11 +34,7 @@ vi.mock('../contexts/AgentsContext', () => ({
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://localhost:3242' }),
-  useHostRequestAuthorityScope: () => ({
-    apiBase: 'http://localhost:3242',
-    authorityKey: 'approval-review-fixture',
-    isCurrent: () => true,
-  }),
+  useHostRequestAuthorityScope: () => requestScope,
 }));
 vi.mock('../contexts/ToastContext', () => ({
   useToast: () => ({ showToast: vi.fn(), dismissToast: vi.fn() }),
@@ -102,6 +99,11 @@ import { useActiveChatTranscript } from '../hooks/orchestration/useActiveChatTra
 import type { ChatSession } from '../types';
 
 const API_BASE = 'http://localhost:3242';
+const requestScope = {
+  apiBase: API_BASE,
+  authorityKey: 'approval-review-fixture',
+  isCurrent: () => true,
+};
 let queryClient: QueryClient;
 
 /** The chat tab: a conversation whose CURRENT child is `claude-child-b`. */
@@ -339,6 +341,10 @@ describe('#2316 inline approval card', () => {
       },
     });
     windowEvents.current.push(permission, question);
+    setClientCredentialResolver(() => ({
+      origin: API_BASE,
+      requestAuthority: requestScope,
+    }));
     const calls = stubFetch((call) =>
       Response.json({
         success: true,
@@ -397,6 +403,7 @@ describe('#2316 inline approval card', () => {
         }),
       );
     } finally {
+      setClientCredentialResolver(undefined);
       forgetApprovalAnswer('claude-child-b', permissionId);
       forgetApprovalAnswer('claude-child-b', 'req-review-question');
     }

@@ -885,15 +885,19 @@ without enlarging its target. The desktop header exposes **Hide chats** and
 
 Pending tool permissions feed Needs approval; questions and forms feed Needs
 answer. Permission takes priority when both wait. The action opens the
-conversation's request sheet. Opening the sheet asks Station about each
+chat's request sheet. The Chat workspace preview also shows decisions on the
+first approval card and offers **Review all** when several approvals are waiting.
+Opening the sheet asks Station about each
 request it lists and drops any already settled, from the sheet and the pill
 alike; a failed check keeps the request. While a reconnect replays missed
 events, the sheet and the pill hold what they showed (at most five seconds),
 so requests opened and resolved in the gap do not run the count up and down.
-With two or more permissions waiting, the sheet's pinned actions offer
-**Allow all (N)** and, in its menu, **Allow these tools for this session**
-(each listed request's own per-tool grant, not "Allow everything for this
-session"); each answer is its own authority check, and one refusal does not stop the rest.
+With two or more eligible approvals waiting, the sheet can allow them once
+or apply the grants offered by each request. In the preview, the person
+chooses which approvals to include. **For this session** also offers
+**Allow everything for this session** when a selected request offers it and
+the selection belongs to a single session. Each answer keeps its own authority
+check. Questions keep their individual answer controls.
 An in-flight decision shows on its chosen button (Allowing…, Denying…) with no
 status sentence. Background work keeps the pill visible after the
 main turn ends, using the server count and oldest reported start. Failed history or
