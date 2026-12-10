@@ -1,0 +1,7 @@
+{
+  "revision": "cab3f7f2f6f6b1e15c0ea1ff884ee66ad3d83995",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"#6116 review: activeChats is still one per-tab sessionStorage list; switchStation now keeps only the active saved connection's chats in it and stashes others per connection (activeChats.station:<id>). Draft, queue, reload and per-Station draft claims still hold; unsent host-chat input survives a switch in memory as before.","inputs":["src-ui/src/contexts/active-chats-store.ts"]}
+  ]
+}
