@@ -310,6 +310,43 @@ describe('Connect Station grant composition', () => {
     setClientCredentialResolver(undefined);
   });
 
+  test('an empty nearby search offers scanning and a pairing code in place', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn(() => new Promise(() => {})) },
+    });
+    const unregister = registerConnectionCandidateProvider({
+      id: 'test.nearby-empty',
+      discover: async () => [],
+    });
+    const view = mount();
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Nearby Stations' }));
+      await screen.findByText('No Stations found.');
+      fireEvent.click(screen.getByRole('button', { name: 'Scan a QR code' }));
+      expect(
+        screen
+          .getByRole('button', { name: 'Scan QR' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(wire.qrScanner).toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Nearby Stations' }));
+      await screen.findByText('No Stations found.');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Enter a pairing code' }),
+      );
+      expect(
+        screen
+          .getByRole('button', { name: 'Pairing code' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(wire.compatibility).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      unregister();
+    }
+  });
+
   test('offers desktop Nearby only after the selected Station admits it, asking on each open and Station change', async () => {
     const answers: Array<(admitted: boolean) => void> = [];
     const discover = vi.fn(async () => []);

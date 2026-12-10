@@ -6117,6 +6117,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         ? undefined
                         : activeOrchestrationSession?.modelRoute?.label
                     }
+                    sentFromApp={
+                      showNewChatModal || showOpeningIdentity
+                        ? undefined
+                        : activeSession?.sentFromApp
+                    }
                     inboxToolsHostRef={setMobileInboxToolsHost}
                     showDrawerToggle={false}
                     showConnection={false}
@@ -6388,6 +6393,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             activeOrchestrationSession?.modelRoute?.label
                           }
                           inputOrigin={activeOrchestrationSession?.inputOrigin}
+                          sentFromApp={activeSession.sentFromApp}
                           reportedStartThreadId={
                             hostBound
                               ? activeOrchestrationSession?.threadId
