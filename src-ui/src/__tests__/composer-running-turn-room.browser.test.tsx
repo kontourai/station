@@ -98,7 +98,8 @@ function runningTurn(
                   triggerRef: actionsTrigger, commandLauncherDisabled: false, commandLauncherShortcut: '',
                   onOpenDelegation: noop, onOpenCommandLauncher: noop,
                 }}
-                autopilot={<button type="button" aria-label="Autopilot off" className="choice-trigger autopilot-chip">
+                autopilot={<button type="button" aria-label="Autopilot off" className="choice-trigger autopilot-chip"
+                  ${differentDefault ? 'style={{minInlineSize:112}}' : ''}>
                   <span className="autopilot-chip__dot" />
                   <span className="autopilot-chip__label">Autopilot</span>
                   <svg className="choice-caret" width="12" height="12" />
@@ -273,6 +274,27 @@ test.each([
       expect((await send.boundingBox())?.y, JSON.stringify(buttons)).toBe(
         (await setup.boundingBox())?.y,
       );
+      if (workspace) {
+        const model = row.getByRole('button', {
+          name: /with extended context/,
+        });
+        const stop = row.getByRole('button', { name: /^Stop/ });
+        expect((await model.boundingBox())?.y).toBe(
+          (await setup.boundingBox())?.y,
+        );
+        expect((await stop.boundingBox())?.y).toBe(
+          (await setup.boundingBox())?.y,
+        );
+        expect(
+          await model
+            .locator('.composer-choice__value')
+            .evaluate(
+              (label) =>
+                label.scrollWidth > label.clientWidth &&
+                getComputedStyle(label).textOverflow === 'ellipsis',
+            ),
+        ).toBe(true);
+      }
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
