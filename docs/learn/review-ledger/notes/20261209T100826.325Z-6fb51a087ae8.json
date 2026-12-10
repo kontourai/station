@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"StationPeoplePanel empty text now points at Station › Devices with access instead of Computers; monitoring claims unaffected.","inputs":["docs/guides/monitoring.md","src-ui/src/components/profile/StationPeoplePanel.tsx"]}
+  ]
+}

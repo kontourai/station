@@ -169,7 +169,7 @@ describe('tool-call batches in their first frame', () => {
     });
     expect(shape(view.container)).toEqual({ standalone: 0, batches: 1 });
     expect(view.container.textContent).toContain('2 tool calls');
-    expect(view.container.textContent).not.toContain('Unable to load');
+    expect(view.container.textContent).not.toContain("Couldn't load");
     await act(async () => {
       fireEvent.click(
         view.container.querySelector<HTMLElement>('.tool-call-batch__summary')!,

@@ -105,7 +105,7 @@ describe('Connection Manager paired devices', () => {
     // The device inventory also retains its pairing entry point.
     fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));
     expect(
-      screen.getByRole('heading', { name: 'Connect a phone or computer' }),
+      screen.getByRole('heading', { name: 'Connect a device' }),
     ).toBeTruthy();
     // Let the pairing panel's own first poll settle inside the test.
     await screen.findByRole('button', { name: 'Create pairing code' });

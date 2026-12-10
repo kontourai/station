@@ -749,7 +749,7 @@ servers have no license list.
 
 ## People and setup access
 
-Open **People** on the Station page (**Settings → Devices → Open the Station
+Open **People** on the Station page (**Settings → Pairing → Open the Station
 page**) to see who can connect. If your Device has limited access, the page
 directs you to the Station operator. Importing Codex
 prompts from **Skills** also requires permission. Ask the Station operator for

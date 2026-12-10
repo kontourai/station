@@ -227,6 +227,7 @@ export function HomeSurface({
       workLoading={model.workLoading}
       workDegraded={model.workDegraded}
       workError={model.workError}
+      workHeld={model.workHeld}
       agents={model.agents}
       remoteReadError={model.remoteReadError}
       remoteUnavailable={model.remoteUnavailable}

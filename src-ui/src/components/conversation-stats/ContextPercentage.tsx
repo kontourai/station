@@ -144,7 +144,7 @@ export function ChatDetailsUsage() {
     return (
       <ErrorState
         variant="compact"
-        title="Could not load chat usage"
+        title="Couldn't load chat usage"
         action={<Button onClick={() => void refetch()}>Retry</Button>}
       />
     );

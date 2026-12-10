@@ -5,10 +5,13 @@ import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
   evaluate,
+  evaluatePrimary,
   flattenBaselineRows,
   groupBaselineEntries,
   LABELLED_ACTION_CAP,
   loweredBaseline,
+  loweredPrimaryViews,
+  scanPrimarySource,
   scanSource,
 } from '../button-cap-ratchet.mjs';
 
@@ -24,6 +27,7 @@ function runGate(
   files: Record<string, string>,
   baselineRows: Record<string, number[]> = {},
   extraArgs: string[] = [],
+  extraBaseline: Record<string, unknown> = {},
 ) {
   const root = tempDir('button-cap-');
   const tree = join(root, 'tree');
@@ -34,7 +38,10 @@ function runGate(
   const baseline = join(root, 'baseline.json');
   writeFileSync(
     baseline,
-    JSON.stringify({ rows: flattenBaselineRows(baselineRows) }),
+    JSON.stringify({
+      rows: flattenBaselineRows(baselineRows),
+      ...extraBaseline,
+    }),
   );
   const result = spawnSync(
     process.execPath,
@@ -610,5 +617,135 @@ describe('button-cap baseline comparison', () => {
     expect(loweredBaseline(rows(3), { k: [4, 3] })).toEqual({ k: [3] });
     expect(loweredBaseline(rows(3), {})).toEqual({});
     expect(loweredBaseline([], { k: [4] })).toEqual({});
+  });
+});
+
+describe('one primary button per route view', () => {
+  const view = (body: string) => `
+import { Button } from '../components/Button';
+import { ActionRow } from '../components/ActionRow';
+import { Dialog } from '../components/Dialog';
+export function ReportView({ busy, ready }) {
+  ${body}
+}`;
+  const count = (body: string, file = 'src-ui/src/views/ReportView.tsx') =>
+    scanPrimarySource(file, view(body))[0]?.count ?? 0;
+
+  test('two filled buttons in one view are over the cap', () => {
+    expect(
+      count(`return (<div>
+        <Button variant="primary">New</Button>
+        <Button variant="primary">Add</Button>
+      </div>);`),
+    ).toBe(2);
+  });
+
+  test('an ActionRow slot counts as the row primary', () => {
+    expect(
+      count(`return (<div>
+        <ActionRow overflowLabel="More" primary={<Button variant="primary">Save</Button>} />
+        <Button variant="primary">Add</Button>
+      </div>);`),
+    ).toBe(2);
+  });
+
+  test('alternatives and early returns are one primary, not a sum', () => {
+    expect(
+      count(`if (busy) return <Button variant="primary">Wait</Button>;
+      return (<div>{ready ? <Button variant="primary">Go</Button> : <Button variant="primary">Retry</Button>}</div>);`),
+    ).toBe(0);
+  });
+
+  test('a dialog inside the view is its own surface', () => {
+    expect(
+      count(`return (<div>
+        <Button variant="primary">Save</Button>
+        <Dialog title="x" closeLabel="Close" onClose={() => {}} footer={<Button variant="primary">Confirm</Button>}>body</Dialog>
+      </div>);`),
+    ).toBe(0);
+  });
+
+  test('a secondary button and a file outside views and pages are not counted', () => {
+    expect(
+      count(
+        `return (<div><Button>One</Button><Button variant="secondary">Two</Button></div>);`,
+      ),
+    ).toBe(0);
+    expect(
+      count(
+        `return (<div><Button variant="primary">A</Button><Button variant="primary">B</Button></div>);`,
+        'src-ui/src/components/Toolbar.tsx',
+      ),
+    ).toBe(0);
+  });
+
+  test('a view already over the cap may not grow, and a new one fails', () => {
+    expect(
+      evaluatePrimary([{ file: 'src-ui/src/views/A.tsx', count: 3 }], {
+        'src-ui/src/views/A.tsx': 2,
+      }).grown,
+    ).toHaveLength(1);
+    expect(
+      evaluatePrimary([{ file: 'src-ui/src/views/B.tsx', count: 2 }], {}).grown,
+    ).toHaveLength(1);
+    expect(
+      evaluatePrimary([{ file: 'src-ui/src/views/A.tsx', count: 2 }], {
+        'src-ui/src/views/A.tsx': 2,
+      }).grown,
+    ).toHaveLength(0);
+  });
+
+  test('a switch that returns one primary per arm counts one, not their sum', () => {
+    const body = `switch (ready) {
+      case 'a':
+        return (<div><Button variant="primary">Next</Button></div>);
+      case 'b':
+        return (<div><Button variant="primary">Finish</Button></div>);
+      default:
+        return null;
+    }`;
+    expect(count(body)).toBe(0);
+    expect(
+      count(`switch (ready) {
+      case 'a':
+        return (<div><Button variant="primary">Next</Button><Button variant="primary">Skip</Button></div>);
+      default:
+        return null;
+    }`),
+    ).toBe(2);
+  });
+
+  test('--record lowers a view that shrank, drops one that conforms, and never adds one', () => {
+    expect(
+      loweredPrimaryViews(
+        [
+          { file: 'src/views/A.tsx', count: 2 },
+          { file: 'src/views/Unrecorded.tsx', count: 2 },
+          { file: 'src/views/Grew.tsx', count: 5 },
+        ],
+        {
+          'src/views/A.tsx': 3,
+          'src/views/Gone.tsx': 2,
+          'src/views/Grew.tsx': 3,
+        },
+      ),
+    ).toEqual({ 'src/views/A.tsx': 2 });
+  });
+
+  test('the gate itself persists the reduced count and empties the allowance of a conforming view', () => {
+    const view = (primaries: number) => `
+import { Button } from '../components/Button';
+export function Page() {
+  return (<div>${'<Button variant="primary">Go</Button>'.repeat(primaries)}</div>);
+}`;
+    const reduced = runGate(
+      { 'views/A.tsx': view(2), 'views/B.tsx': view(1) },
+      {},
+      ['--record'],
+      { primaryViews: { 'views/A.tsx': 3, 'views/B.tsx': 2 } },
+    );
+    expect(reduced.status).toBe(0);
+    // A is still over the cap and keeps its lower count; B conforms and goes.
+    expect(reduced.baseline().primaryViews).toEqual({ 'views/A.tsx': 2 });
   });
 });

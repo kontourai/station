@@ -737,7 +737,7 @@ function App({
         address={activeConnectionUrl || API_BASE}
       />
     ) : homeSurface.status === 'error' ? (
-      <HomeRouteError source={homeSurface.source} onRetry={retryHomeSurface} />
+      <HomeRouteError onRetry={retryHomeSurface} />
     ) : (
       routedView
     );
@@ -973,27 +973,14 @@ function HomeRouteHostUnavailable({
   );
 }
 
-function HomeRouteError({
-  source,
-  onRetry,
-}: {
-  source: 'projects' | 'first-project-layouts';
-  onRetry: () => void;
-}) {
-  const description =
-    source === 'projects'
-      ? 'Station could not load your projects.'
-      : "Station could not load the first project's layouts.";
-
+function HomeRouteError({ onRetry }: { onRetry: () => void }) {
+  // The sidebar names what failed ("Couldn't load projects"); Home, the whole
+  // pane, says it once and offers the one Retry.
   return (
     <ErrorState
-      title="Could not load your workspace"
-      description={description}
-      action={
-        <button type="button" onClick={onRetry}>
-          Retry
-        </button>
-      }
+      variant="prominent"
+      title="Couldn't load your workspace"
+      onRetry={onRetry}
     />
   );
 }

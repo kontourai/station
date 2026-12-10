@@ -404,30 +404,67 @@ The legacy aliases for the same jobs point at the roles in `index.css`:
 `--success-*`, `--error-*`, `--warning-*` and `--health-*` at the five tones,
 `--shadow-*` at the two elevations and `--radius-*` at the three radii. The
 `--text-*` size names are retired: a stylesheet reads the type role, and
-`ui-css-slop` refuses a literal size or family (below). The one exception is the colour themes: the
-catalog still writes its own `--error-*`, `--success-*`, `--warning-*` and
-`--health-*` values for each flavor (13 properties in
-[color-theme-catalog.ts](../../src-ui/src/lib/color-theme-catalog.ts)), and a
-generated theme sheet loads after `index.css`, so under a named theme a rule
-that still reads an old status name gets the catalog's tuned value while a
-`StatusChip` gets the role tone. Both clear the same contrast rules, but the
-hue can differ a little. The entries go when the last reader of the old names
-does; `npm run lint:component-style` already refuses new readers. New CSS reads
-`--st-*`; that gate counts the old names, and `npm run ui-css-slop:ratchet`
-counts literal weights, radii and shadows (also inside a `var()` fallback and a
-`font` shorthand); neither count may rise. Sizes and families are stricter,
-because a literal one ignores the Text size, Interface font and Code font
-settings: a `px`, `rem` or viewport `font-size`, a size keyword (`x-large`,
-`larger`), viewport-only math (`calc(2vw + 1vh)`; `clamp(var(--st-hero), 4vw, …)`
-is fine, because a role bounds it), in a stylesheet or inline in `.ts` and
-`.tsx` (style objects, CSS strings, `el.style.*` and `setProperty`), and a `font-family` that is not a family token (`--k-font-ui` or
-`--k-font-mono`; the older `--font-sans` and `--font-mono` are accepted where
-they already are), fail with no baseline, and `--update` never records one. An
-`em` or `%` size follows its parent's role, so it is counted in the baseline
-and only shrinks. The few exceptions are exact entries, each with its reason, in
-`FONT_SIZE_ALLOWED` and `INLINE_FONT_SIZE_ALLOWED` in
+`ui-css-slop` refuses a literal size or family (below). A colour theme moves
+the status names through the kit roles it already sets (`--k-positive`,
+`--k-caution`, `--k-negative`, `--k-active` and the text ramp), so a rule that
+still reads an old status name and a `StatusChip` resolve the same tone under
+every theme. The catalog no longer writes a status value of its own. The old
+names go when the last reader does; `npm run lint:component-style` already
+refuses new readers. New CSS reads `--st-*`; that gate counts the old names,
+and `npm run ui-css-slop:ratchet` counts literal weights, radii and shadows
+(also inside a `var()` fallback and a `font` shorthand); neither count may rise.
+Sizes and families are stricter, because a literal one ignores the Text size,
+Interface font and Code font settings: a `px`, `rem` or viewport `font-size`, a
+size keyword (`x-large`, `larger`), viewport-only math (`calc(2vw + 1vh)`;
+`clamp(var(--st-hero), 4vw, …)` is fine, because a role bounds it), in a
+stylesheet or inline in `.ts` and `.tsx` (style objects, CSS strings,
+`el.style.*` and `setProperty`), and a `font-family` that is not a family token
+(`--k-font-ui` or `--k-font-mono`; the older `--font-sans` and `--font-mono` are
+accepted where they already are), fail with no baseline, and `--update` never
+records one. An `em` or `%` size follows its parent's role, so it is counted in
+the baseline and only shrinks. The few exceptions are exact entries, each with
+its reason, in `FONT_SIZE_ALLOWED` and `INLINE_FONT_SIZE_ALLOWED` in
 [ui-css-slop.mjs](../../scripts/ui-css-slop.mjs). The pane packages are held to
 the same type rules.
+
+The text on a tone's soft fill (a callout's title and body) is `--st-on-soft`,
+the page's text pulled toward `CanvasText`. In a low-contrast theme the soft fill
+darkens the page under its own text, so the plain text role fails there (Tokyo
+Night day measured 4.27:1 on the warning fill).
+
+An overlay is one surface: a menu, a popover, a dialog, a sheet or a toast
+reads `--st-overlay` (the panel in a light scheme, the raised panel in a dark
+one), `--st-line`, `--st-radius-card` and `--st-elev-2`. That includes every
+feature-specific dialog skin, such as New Project, the automation form's host
+and the request and handoff dialogs: a skin sets its own width and layout, never
+its own fill, line, radius or shadow.
+[menu-overlay-surface.chromium.test.tsx](../../src-ui/src/__tests__/menu-overlay-surface.chromium.test.tsx)
+reads every `panelClassName` a component hands to a dialog surface and checks the
+computed result in a real engine, in both themes, so a new skin that repaints
+the page canvas fails there rather than in review. A menu item is 30px, and 44px
+on a touch screen, with a destructive item in `--st-danger-ink`.
+
+Controls: the segmented control is a sunken track with a surface thumb (the
+schedule mode tabs use it too), the switch takes `--st-accent` only when on, and
+a navigation row (the sidebar, Customize and the Settings rail) is `NavRow`: 32px,
+44px on a touch screen, a soft selected fill. A strip that switches views is a
+tab: an underline in the accent under the current tab, no fill (`.page__tab`).
+Every native `select` and `.editor-select` has no OS chrome and draws the one
+caret (`select` in `index.css`), a faint V about 10 by 5 as an inline SVG in two
+inks. The kit `Select` draws the same V with borders in `--st-text-faint`
+(`styles/control-recipes.css`), and a `.choice-trigger` draws it as an icon, so a
+form that mixes them shows one caret. Two limits are accepted: the SVG keeps the
+default faint ink under a colour theme (the kit Select's caret follows the
+theme), and its light ink is keyed on `:root[data-theme="light"]`. Under forced
+colours the native select goes back to the system control with no drawn caret, in
+both schemes. The picker chip in a composer is one line, 28px: its caption is in
+the accessible name and is not drawn.
+
+A transient toast shows one link action: the explicit actions, then navigation,
+then Troubleshoot, in that order, and every one after the first is in the card's
+menu. A page callout offers at most one link action; `lint:component-style`
+refuses a new callout with a primary button or a second control
+(`callout-action`).
 
 The state ink is the tone pulled toward the mode's own text colour (`CanvasText`),
 not toward `--k-text`: a theme whose text is only just legible on its page, such

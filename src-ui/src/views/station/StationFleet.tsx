@@ -618,7 +618,7 @@ export default function StationFleet() {
       {(peerReadFailed || ssh.isError) && (
         <ErrorState
           variant="compact"
-          title="Some Stations could not be loaded"
+          title="Couldn't load some Stations"
           action={
             <Button
               onClick={() => {

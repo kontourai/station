@@ -50,7 +50,7 @@ export function ActivityTimeline() {
   if (isError) {
     return (
       <ErrorState
-        title="Could not load activity"
+        title="Couldn't load activity"
         description={describeReadFailure(error)}
         action={
           <button type="button" onClick={() => refetch()}>

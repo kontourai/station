@@ -1,5 +1,6 @@
 import type { PairedDevice } from '@kontourai/station-contracts';
 import type { PairingScope } from '@kontourai/station-contracts/environment-security';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { useState } from 'react';
 import {
   describeDelegationStanding,
@@ -153,10 +154,10 @@ function DeviceRow({
                 type="button"
                 disabled={busy}
                 onClick={() => setConfirming(true)}
-                aria-label={`Remove ${device.name}`}
+                aria-label={`${PAIRING_LABELS.removeDevice} ${device.name}`}
                 className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline"
               >
-                Remove
+                {PAIRING_LABELS.removeDevice}
               </button>
             </>
           )}

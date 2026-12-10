@@ -4,7 +4,7 @@ import {
   type SchedulerJob,
   type SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
-import { runLinkLogId } from '../../components/scheduler/runLink';
+import { occurrenceOf, runLinkLogId } from '../../components/scheduler/runLink';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 
 /** Runs the page's strip and log show. */
@@ -44,16 +44,6 @@ function idsOf(run: RunSummary): string[] {
     ...(typeof legacy === 'string' ? [legacy] : []),
     ...(run.outputRef?.artifactId ? [run.outputRef.artifactId] : []),
   ];
-}
-
-/** A run's occurrence: its row id without the attempt suffix. */
-function occurrenceOf(run: RunSummary): string {
-  const logId =
-    typeof run.metadata?.legacyLogId === 'string'
-      ? run.metadata.legacyLogId
-      : run.runId;
-  const suffix = `-${run.attempt}`;
-  return logId.endsWith(suffix) ? logId.slice(0, -suffix.length) : logId;
 }
 
 function outcomeOf(run: RunSummary): PageRunOutcome {
@@ -280,11 +270,4 @@ export function taskIdFromRunOutput(content: string): string | null {
   } catch {
     return null;
   }
-}
-
-/** "2 min", or seconds for a run under a minute. */
-export function durationText(secs: number | undefined): string {
-  if (secs === undefined || !Number.isFinite(secs)) return '—';
-  if (secs < 60) return `${Math.max(0, Math.round(secs))} sec`;
-  return `${Math.round(secs / 60)} min`;
 }

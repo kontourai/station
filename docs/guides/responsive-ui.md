@@ -98,7 +98,40 @@ the same node and captures a new return-focus target. The approval sheet uses
 this lifecycle so dismissal cannot reset an in-flight answer.
 
 Give the surface an accessible name. Do not add a second document Escape
-listener, backdrop handler, focus trap or mount-time input focus. On a phone,
+listener, backdrop handler, focus trap or mount-time input focus.
+
+A dialog, a confirmation or a phone sheet opens through `Dialog` or
+`ResponsiveDialogSurface`, never a hand-built overlay: the command launcher, the
+delegation dialog, the share picker, the layout
+picker, the request and learning-source inspectors and the Active work phone
+sheet all do. Their scrim, panel and header come from `Dialog`; a sheet that
+owns its own header (Active work) adds `responsive-sheet` to its overlay class.
+The keyboard contract lives in
+[`packages/shared/src/return-focus.ts`](../../packages/shared/src/return-focus.ts):
+`handleSurfaceKey` (Escape dismisses, Tab wraps over `tabStops`, a key something
+nearer already handled is left alone), the dismissal stack, and the
+`captureReturnFocus` and `restoreReturnFocus` walk. The SDK's
+`useDialogFocusTrap` (`AutoSelectModal`, `AuthStatusBadge`) calls
+`handleSurfaceKey`. The shell's `ResponsiveDialogSurface` handles Escape and Tab
+itself, on its own panel, and shares the dismissal stack and the focus
+primitives with the SDK, so the two cannot drift on what dismisses first or
+where focus goes back. Escape goes to the innermost open surface: every dialog,
+sheet and menu registers in one stack in `return-focus.ts`
+(`enterDismissLayer`), and only the top layer dismisses, so a menu inside a
+dialog closes first whichever of the two parents hosts it. A popover or menu
+closes on Escape through `useMenuFocus`, and a key a nearer surface marked
+handled is not closed twice. The desktop bell and Help are non-modal popovers:
+Tab past the last item closes them and focus moves to the next element in page
+order, never to `body`; the phone bell sheet stays modal and keeps its Tab trap.
+When the whole return chain is gone, focus falls to the page's `main` landmark.
+A control that is disabled or removed while it holds focus (a primary button
+that goes off while its write is pending) would leave focus on `body`, where
+the surface's Escape and Tab handlers never run, so the panel takes focus and
+the feature may then move it somewhere better, as a taken schedule name moves it
+to the Name field.
+`return-focus.ts` is safe to call with no DOM. Package stylesheets take their stacking
+from the `--layer-*` tokens, with a literal fallback for a host that lacks them
+(`layer-tokens.test.ts` scans the SDK too). On a phone,
 automatic input focus should follow an explicit request to type, rather than
 summoning the keyboard when a person opened a chooser. `dismissible={false}`
 suppresses the shared dismissal paths; the feature still owns a meaningful
@@ -476,7 +509,14 @@ it refuses activation. A row with neither `primary` nor `secondary` shows the
 first word of `overflowLabel` beside the `⋯` ("Manage ⋯" for "Manage Kiro
 CLI"), which is then the row's one labelled action. The row's buttons and the trigger have an always-on 44px
 hit area, and the trigger takes the height of the buttons beside it, so a row
-needs no page-local responsive rule for its touch targets.
+needs no page-local responsive rule for its touch targets. A row's write
+outcome (a `WriteOutcome` chip) goes in its `status` slot: the slot is the
+row's first item, beside the action that was used, and where a header stacks
+(phone width) it takes its own line under the buttons. A chip's own action
+(Check, Retry) is a link-tone button and does not count toward the two
+labelled actions. A `PageRow` takes the same chip in its
+`outcome` slot. The rules for both live in the shared `@media` blocks of
+`index.css` and `page-layout.css`.
 
 The menu is
 [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx),
@@ -502,6 +542,23 @@ component and element, never by line. A recorded row that shrinks only prints
 a note; `--record` lowers the baseline and refuses to raise it or add a row.
 `--report` lists every row over the cap with its labels. A baseline entry
 with a `reason` is one the scan misreads; one without is a row still to fold.
+
+The same script holds **one filled button per route view**. In a file under
+`views/` or `pages/` (not a dialog), the most one component can return may hold
+a single explicit primary: a `Button` with `variant="primary"` or a `button`
+with a `--primary` class, wherever it is written, including inside an
+`ActionRow` slot (`primary={<Button variant="primary">…</Button>}`). The arms of a ternary and early returns are
+alternatives, a `Dialog` or `ConfirmModal` inside the file is its own surface,
+and the other actions are secondary or sit in the overflow. The baseline's
+`primaryViews` (file: count) is empty and may not take an entry; `--record`
+lowers a recorded count and drops a view that conforms. The scan reads one
+component's own source: a primary a child component renders is not counted
+beside the parent's, so check such a view by eye. An `ActionRow` `primary` slot
+does not set a variant, so it is not a filled button by itself: only the two
+explicit forms count here, a `Button` with `variant="primary"` and a native
+`button` with a `--primary` class. Slot counting belongs to the labelled-
+action row cap above, where the `primary` and `secondary` slots each count as a
+labelled action.
 
 The scan reads source structure, not layout. It does not see actions assembled
 from an array or split across components, anchors styled as buttons, whether

@@ -118,6 +118,22 @@ const loadConnectStationDialog = () =>
   }));
 
 const PAIRING_APPROVAL_BANNER_ID = 'chrome:onboarding:pairing-approval';
+
+/**
+ * Which phone app a pairing QR code opens (#6048). The desktop app knows its
+ * own channel. A browser page has none, so it asks the Station it is
+ * connected to: a Nightly Station's own pages make Nightly links, which is the
+ * app a person running Nightly on the computer most likely has on the phone.
+ * Anything else, including an older Station that reports no channel, makes
+ * links for the released app. The person can still change it under the code.
+ */
+export function pairingAppChannel(
+  profile: { isTauri: boolean; channel?: 'stable' | 'dev' | 'nightly' },
+  stationBuildChannel: string | undefined,
+): 'stable' | 'nightly' {
+  const channel = profile.isTauri ? profile.channel : stationBuildChannel;
+  return channel === 'nightly' ? 'nightly' : 'stable';
+}
 /**
  * Module-scope loaders (archive#2605 keeps these out of render), handed to
  * `LazyBoundary` rather than `lazy` directly: a rejected import is cached
@@ -135,7 +151,7 @@ const loadBundledServiceBanner = () =>
   }));
 
 export function OnboardingGate({ children }: { children: ReactNode }) {
-  const { refetch } = useSystemStatus();
+  const { data: systemStatus, refetch } = useSystemStatus();
   const { apiBase, activeConnection, connections } = useConnections();
   const activeHealth = useConnectionStatus({
     checkHealth: checkServerHealth,
@@ -212,7 +228,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     void restoreHeldPairingExchanges().then(({ status, held }) => {
       if (!disposed && status !== 'available')
         setPairingLinkError(
-          'Previous pairing attempts could not be fully recovered. Check paired devices on the computer before creating another invitation.',
+          'Previous pairing attempts could not be fully recovered. Check Devices with access on the computer before creating another invitation.',
         );
       if (!disposed && held[0])
         setPendingExchange((current) => current ?? held[0]);
@@ -879,9 +895,10 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           navigationStore.runNavigationGuards(proceed)
         }
         checkCompatibility={checkHostCompatibility}
-        pairingClientChannel={
-          profile.channel === 'dev' ? 'stable' : profile.channel
-        }
+        pairingClientChannel={pairingAppChannel(
+          profile,
+          systemStatus?.build?.channel,
+        )}
         onConnectStation={() => {
           setShowModal(false);
           setStationSetup({ mode: 'connect-station' });

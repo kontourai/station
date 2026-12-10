@@ -1,0 +1,7 @@
+{
+  "revision": "96ad6f46408a31458a51e52cdd1209c7aace2f15",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Reviewed the merged page: the invitation panel paragraph keeps main's matching-number steps with this change's Camera app, Opens line and Change wording; the focusOnOpen paragraph matches JoinDevicePairingPanel.","inputs":["docs/reference/connect.md"]}
+  ]
+}

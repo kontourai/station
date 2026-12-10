@@ -252,12 +252,12 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
               ),
             ),
           ).toEqual([
-            'Dismiss notifications (3)',
+            '1 more notification · View all',
+            'Dismiss all',
             'Dismiss notification',
             'Retry',
             'Dismiss notification',
             'Open chat',
-            'Dismiss notification',
           ]);
 
           const failures: string[] = [];
@@ -277,14 +277,25 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
               );
               continue;
             }
-            if (box.height < MIN_TOUCH_TARGET_PX) {
+            // The hit box: the drawn box, or the invisible `::before` that
+            // carries the 44px floor (a ghost icon button draws smaller).
+            const hit = await control.evaluate((element) => {
+              const before = getComputedStyle(element, '::before');
+              return {
+                width: Number.parseFloat(before.width) || 0,
+                height: Number.parseFloat(before.height) || 0,
+              };
+            });
+            const hitHeight = Math.max(box.height, hit.height);
+            const hitWidth = Math.max(box.width, hit.width);
+            if (hitHeight < MIN_TOUCH_TARGET_PX) {
               failures.push(
-                `${label}: height ${box.height}px < ${MIN_TOUCH_TARGET_PX}px floor`,
+                `${label}: height ${hitHeight}px < ${MIN_TOUCH_TARGET_PX}px floor`,
               );
             }
-            if (box.width < MIN_TOUCH_TARGET_PX) {
+            if (hitWidth < MIN_TOUCH_TARGET_PX) {
               failures.push(
-                `${label}: width ${box.width}px < ${MIN_TOUCH_TARGET_PX}px floor`,
+                `${label}: width ${hitWidth}px < ${MIN_TOUCH_TARGET_PX}px floor`,
               );
             }
           }
@@ -368,8 +379,76 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
       return `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1.0" /><style>${buildFixtureCss()}</style></head><body>${markup}</body></html>`;
     }
 
+    test('on a phone the one link starts where the message starts, and the menu is a ghost icon with a 44px hit area', async () => {
+      const now = Date.now();
+      notifications = [
+        {
+          id: 'align:error',
+          message: 'Nightly sync failed',
+          type: 'error',
+          timestamp: now,
+          dismissed: false,
+          actions: [
+            { label: 'Runs', onClick: () => {} },
+            { label: 'Mute', onClick: () => {} },
+          ],
+        },
+      ];
+      const { container, unmount } = render(<NotificationContainer />);
+      const markup = container.innerHTML;
+      unmount();
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      });
+      try {
+        await page.setContent(
+          `<!doctype html><html data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1.0" /><style>${buildFixtureCss()}</style></head><body>${markup}</body></html>`,
+        );
+        const m = await page.evaluate(() => {
+          const rect = (selector: string) =>
+            (
+              document.querySelector(selector) as HTMLElement
+            ).getBoundingClientRect();
+          const menu = document.querySelector(
+            '.toast-card__more',
+          ) as HTMLElement;
+          const style = getComputedStyle(menu);
+          const hit = getComputedStyle(menu, '::before');
+          return {
+            message: rect('.toast-card__message').left,
+            link: rect('.toast-card__action--link').left,
+            linkWidth: rect('.toast-card__action--link').width,
+            actionsWidth: rect('.toast-card__actions').width,
+            menuBorder: style.borderTopWidth,
+            menuBackground: style.backgroundColor,
+            menuHeight: menu.getBoundingClientRect().height,
+            hitWidth: Number.parseFloat(hit.width),
+            hitHeight: Number.parseFloat(hit.height),
+            control: Number.parseFloat(
+              getComputedStyle(document.documentElement).getPropertyValue(
+                '--st-control-h-sm',
+              ),
+            ),
+          };
+        });
+        expect(m.link).toBeCloseTo(m.message, 0);
+        // Not stretched across the row: a link is as wide as its words.
+        expect(m.linkWidth).toBeLessThan(m.actionsWidth / 2);
+        expect(m.menuBorder).toBe('0px');
+        expect(m.menuBackground).toBe('rgba(0, 0, 0, 0)');
+        expect(m.hitWidth).toBeGreaterThanOrEqual(44);
+        expect(m.hitHeight).toBeGreaterThanOrEqual(44);
+        // On a phone --st-control-h-sm is 32px: the drawn box is that, the hit area 44px.
+        expect(m.menuHeight).toBe(m.control);
+      } finally {
+        await page.close();
+      }
+    });
+
     for (const theme of ['dark', 'light'] as const) {
-      test(`a warning toast is toned, labelled and tight at 390px (${theme})`, async () => {
+      test(`a warning toast carries its tone on the icon alone and is tight at 390px (${theme})`, async () => {
         const page = await browser.newPage({
           viewport: { width: 390, height: 844 },
           hasTouch: true,
@@ -386,33 +465,40 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
               const style = getComputedStyle(element);
               return {
                 background: style.backgroundImage + style.backgroundColor,
-                tone: style.borderInlineStartColor,
+                border: `${style.borderTopWidth} ${style.borderTopColor}`,
+                borderStart: style.borderInlineStartWidth,
                 paddingBottom: Number.parseFloat(style.paddingBottom),
                 belowMessage:
                   element.getBoundingClientRect().bottom - message.bottom,
               };
             };
-            const label = document.querySelector(
-              '.toast-card--warning .toast-card__severity',
+            const icon = document.querySelector<HTMLElement>(
+              '.toast-card--warning .toast-card__icon',
             );
             return {
-              page: getComputedStyle(document.body).backgroundColor,
               info: card('.toast-card:not(.toast-card--warning)'),
               warning: card('.toast-card--warning'),
-              label: label?.textContent,
-              labelColor: label ? getComputedStyle(label).color : undefined,
-              labelHasMark: Boolean(label?.querySelector('svg')),
+              message: document.querySelector(
+                '.toast-card--warning .toast-card__message',
+              )?.textContent,
+              iconName: icon?.getAttribute('aria-label'),
+              iconColor: icon ? getComputedStyle(icon).color : undefined,
+              iconHasMark: Boolean(icon?.querySelector('svg')),
+              bodyColor: getComputedStyle(
+                document.querySelector('.toast-card--warning')!,
+              ).color,
             };
           });
-          // Toned: not the page's background, and not a plain toast's.
-          expect(measured.warning.background).not.toContain(measured.page);
-          expect(measured.warning.background).not.toBe(
-            measured.info.background,
-          );
-          // Labelled in the tone, with its mark: color reinforces the text.
-          expect(measured.label).toBe('Warning:');
-          expect(measured.labelHasMark).toBe(true);
-          expect(measured.labelColor).toBe(measured.warning.tone);
+          // Tone is the icon only: the card is the overlay surface, the same
+          // fill and border as a plain toast's, with no tone stripe.
+          expect(measured.warning.background).toBe(measured.info.background);
+          expect(measured.warning.border).toBe(measured.info.border);
+          expect(measured.warning.borderStart).toBe(measured.info.borderStart);
+          // No word before the message; the icon is named and carries the tone.
+          expect(measured.message).toBe('Project config was not loaded.');
+          expect(measured.iconName).toBe('Warning');
+          expect(measured.iconHasMark).toBe(true);
+          expect(measured.iconColor).not.toBe(measured.bodyColor);
           // Tight: no more below a one-line message than the card's padding.
           for (const card of [measured.info, measured.warning]) {
             expect(card.belowMessage).toBeLessThanOrEqual(

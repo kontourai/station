@@ -88,7 +88,7 @@ export function SettingsPageRow({
                 entry?.scope === 'account' && account.status === 'loading'
                   ? 'Account preferences are loading.'
                   : entry?.scope === 'account' && account.status === 'error'
-                    ? 'Account preferences could not be loaded.'
+                    ? "Couldn't load your account preferences."
                     : undefined
               }
             />

@@ -708,7 +708,7 @@ describe('session context card visibility follows the dock body width', () => {
       fixture.surfaceWidth = 1200;
       renderDock();
       if (state === 'failed')
-        await screen.findByText('Unable to load this part of Station.');
+        await screen.findByText("Couldn't load this part of Station.");
       else
         await act(async () => {
           await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1122,7 +1122,7 @@ describe('the card owns what it shows, so the More menu drops it', () => {
     fixture.cardChunk = 'failed';
     fixture.surfaceWidth = 1200;
     renderDock();
-    await screen.findByText('Unable to load this part of Station.');
+    await screen.findByText("Couldn't load this part of Station.");
     const rows = menuRows();
     expect(rows).toContain('Copy chat ID');
     expect(rows.some((row) => row.startsWith('Background tasks'))).toBe(true);
@@ -1623,7 +1623,7 @@ describe('the chat’s own worktree', () => {
       });
       renderDock(client);
       if (!phone)
-        await screen.findByText('Unable to load this part of Station.');
+        await screen.findByText("Couldn't load this part of Station.");
       const menuButton = await screen.findByRole('button', {
         name: phone ? 'Chat actions' : /^More dock actions/,
       });

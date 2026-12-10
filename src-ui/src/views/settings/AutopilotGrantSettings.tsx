@@ -6,9 +6,9 @@ import {
 } from '@kontourai/station-contracts/autopilot';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { authenticatedFetch, getJson } from '@kontourai/station-sdk/client';
-import { Empty } from '@kontourai/ui/react';
+import { Empty, Select } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ArrowDownGlyph } from '../../components/icons/Glyph';
 import { PageSection } from '../../components/PageSection';
@@ -336,6 +336,7 @@ function AutopilotControls({
     String(AUTOPILOT_DEFAULT_DURATION_SECONDS),
   );
   const [confirmingUser, setConfirmingUser] = useState(false);
+  const durationId = useId();
   const client = useQueryClient();
   const key = [
     'autopilot-grants',
@@ -408,7 +409,7 @@ function AutopilotControls({
       {grants.isPending && <SkeletonBlock />}
       {grants.isError && previewEnabled && (
         <ErrorState
-          title="Unable to load autopilot grants"
+          title="Couldn't load autopilot grants"
           description={userFacingErrorMessage(grants.error)}
           action={<Button onClick={() => void grants.refetch()}>Retry</Button>}
         />
@@ -465,9 +466,10 @@ function AutopilotControls({
             mutate.mutate({ kind: 'enable-user', selection: duration });
           }}
         >
-          <label>
+          <label htmlFor={durationId}>
             Duration{' '}
-            <select
+            <Select
+              id={durationId}
               name="duration"
               value={duration}
               onChange={(event) => {
@@ -480,7 +482,7 @@ function AutopilotControls({
                   {option.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           {confirmingUser ? (
             <>

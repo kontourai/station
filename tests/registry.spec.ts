@@ -467,7 +467,7 @@ test.describe('Catalogue pages', () => {
     await expect(card).toBeVisible();
 
     await card.getByRole('button', { name: 'Review Demo Layout' }).click();
-    await page.getByRole('button', { name: 'Confirm Install' }).click();
+    await page.getByRole('button', { name: 'Install', exact: true }).click();
     await expect(page.getByText('Installed Demo Layout')).toBeVisible();
     await expect(card.getByText('Added', { exact: true })).toBeVisible();
 

@@ -8,6 +8,8 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { describe, expect, test } from 'vitest';
 import {
+  automationCreatedLabel,
+  automationCreatedOn,
   automationFlag,
   automationStatus,
   nextRunText,
@@ -199,5 +201,101 @@ describe('outcomesSummary', () => {
     expect(
       outcomesSummary(job({ recentOutcomes: { outcomes: [], more: false } })),
     ).toBe('No runs yet');
+  });
+});
+
+describe('automationCreatedOn', () => {
+  const made = (name: string, createdAt: string) =>
+    job({
+      name: name.toLowerCase().replace(/\W+/g, '-'),
+      displayName: name,
+      createdAt,
+    });
+  const label = (item: SchedulerJob) => item.displayName ?? item.name;
+  const now = Date.parse('2026-12-05T12:00:00Z');
+
+  test('a name nothing else shares carries no date', () => {
+    const only = made('Digest', '2026-12-01T12:00:00Z');
+    expect(automationCreatedOn(only, [only], label, now)).toBeNull();
+  });
+
+  test('the same name on different days reads by day', () => {
+    const a = made('Weekly brief', '2026-11-01T12:00:00Z');
+    const b = made('weekly brief', '2026-11-20T12:00:00Z');
+    expect(automationCreatedOn(a, [a, b], label, now)).toBe('Created Nov 1');
+    expect(automationCreatedOn(b, [a, b], label, now)).toBe('Created Nov 20');
+  });
+
+  test('the same name on the same day adds the time, so two rows differ', () => {
+    const a = made('Audit', '2026-12-05T10:15:00Z');
+    const b = made('Audit', '2026-12-05T15:42:00Z');
+    const first = automationCreatedOn(a, [a, b], label, now);
+    const second = automationCreatedOn(b, [a, b], label, now);
+    expect(first).not.toBe(second);
+    expect(first).toMatch(/^Created Dec 5, \d{1,2}:\d{2}/);
+    expect(second).toMatch(/^Created Dec 5, \d{1,2}:\d{2}/);
+  });
+
+  test('two made in the same minute are told apart by the second', () => {
+    const a = made('Audit', '2026-12-05T10:15:07Z');
+    const b = made('Audit', '2026-12-05T10:15:41Z');
+    const first = automationCreatedOn(a, [a, b], label, now);
+    const second = automationCreatedOn(b, [a, b], label, now);
+    expect(first).not.toBe(second);
+    // The second, and no ordinal: the seconds already tell them apart.
+    expect(first).toMatch(/^Created Dec 5, \d{1,2}:15:07\s?[AP]M$/);
+    expect(second).toMatch(/^Created Dec 5, \d{1,2}:15:41\s?[AP]M$/);
+  });
+
+  test('two made in the very same second are told apart by an ordinal, in creation order', () => {
+    const a = made('Audit', '2026-12-05T10:15:07Z');
+    const b = made('Audit', '2026-12-05T10:15:07Z');
+    const first = automationCreatedOn(a, [a, b], label, now);
+    const second = automationCreatedOn(b, [a, b], label, now);
+    expect(first).not.toBe(second);
+    expect(first).toMatch(/ #1$/);
+    expect(second).toMatch(/ #2$/);
+  });
+
+  test('precision is added only where the short labels collide', () => {
+    const early = made('Audit', '2026-12-04T10:15:07Z');
+    const a = made('Audit', '2026-12-05T10:15:00Z');
+    const b = made('Audit', '2026-12-05T11:30:00Z');
+    expect(automationCreatedOn(early, [early, a, b], label, now)).toBe(
+      'Created Dec 4',
+    );
+    expect(automationCreatedOn(a, [early, a, b], label, now)).toMatch(
+      /^Created Dec 5, \d{1,2}:\d{2}\s?[AP]M$/,
+    );
+  });
+
+  test('one made in an earlier year adds the year, and nothing is ever relative', () => {
+    const a = made('Audit', '2025-12-05T12:00:00Z');
+    const b = made('Audit', '2026-12-04T12:00:00Z');
+    expect(automationCreatedOn(a, [a, b], label, now)).toBe(
+      'Created Dec 5, 2025',
+    );
+    expect(automationCreatedOn(b, [a, b], label, now)).not.toMatch(
+      /ago|today/i,
+    );
+  });
+});
+
+describe('automationCreatedLabel', () => {
+  const now = Date.parse('2026-12-05T12:00:00Z');
+
+  test("an automation's own page says its creation in the list's form, never relative", () => {
+    expect(
+      automationCreatedLabel(job({ createdAt: '2026-12-05T11:59:00Z' }), now),
+    ).toBe('Created Dec 5');
+    expect(
+      automationCreatedLabel(job({ createdAt: '2025-03-02T12:00:00Z' }), now),
+    ).toBe('Created Mar 2, 2025');
+  });
+
+  test('says nothing when Station recorded no usable creation time', () => {
+    expect(
+      automationCreatedLabel(job({ createdAt: 'not a date' }), now),
+    ).toBeUndefined();
   });
 });

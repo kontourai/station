@@ -288,7 +288,7 @@ test.describe('Schedule run history', () => {
       await waitForDockToSettle(page);
       await runs.getByRole('button', { name: 'Output' }).click();
       await expect(
-        page.getByRole('dialog', { name: 'daily-report — Run Output' }),
+        page.getByRole('dialog', { name: 'daily-report — Run output' }),
       ).toBeVisible();
       await expect(
         page.getByText('Daily report output from opaque run ref'),
@@ -385,7 +385,7 @@ test.describe('Schedule run history', () => {
     // line is about the dialog (`JobDetail` names it `<name> — Run Output`).
     await expect(
       page
-        .getByRole('dialog', { name: 'daily-report — Run Output' })
+        .getByRole('dialog', { name: 'daily-report — Run output' })
         .getByText('Agent connection was refused'),
     ).toBeVisible();
   });

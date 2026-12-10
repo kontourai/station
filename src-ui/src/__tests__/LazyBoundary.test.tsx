@@ -55,7 +55,7 @@ describe('LazyBoundary', () => {
     );
 
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Unable to load this part of Station.',
+      "Couldn't load this part of Station.",
     );
     fireEvent.click(screen.getByRole('button', { name: 'Composer action' }));
     expect(composerClick).toHaveBeenCalledOnce();

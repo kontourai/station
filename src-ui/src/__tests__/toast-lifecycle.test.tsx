@@ -72,12 +72,14 @@ const mount = () =>
 const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
 test('overflow waits to become visible before its expiration starts', () => {
-  for (const message of ['Waiting', 'Third', 'Second', 'First'])
+  // A desktop shows two cards (toast-stack-layout), so the third waits.
+  for (const message of ['Waiting', 'Second', 'First'])
     toastStore.show(message, undefined, 1000);
   advance(30000);
   mount();
   expect(
-    screen.getByRole('button', { name: '1 more notifications · View all' }),
+    // One waiting toast is "1 more notification", in the singular.
+    screen.getByRole('button', { name: '1 more notification · View all' }),
   ).toBeTruthy();
   expect(screen.queryByText('Waiting')).toBeNull();
   advance(1000);
@@ -211,7 +213,8 @@ test('operation updates and explicit groups replace actions; old completions can
       actions: [{ label: 'Retry current', onClick: latest }],
     });
   });
-  expect(screen.getByText('Repeated 2 times')).toBeTruthy();
+  // The repeat is the compact "×2", named in words for assistive tech.
+  expect(screen.getByRole('img', { name: 'repeated 2 times' })).toBeTruthy();
   expect(screen.queryByText('Retry stale')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry current' }));
   expect(stale).not.toHaveBeenCalled();

@@ -132,7 +132,7 @@ function ArchiveList({
   if (query.isError)
     return (
       <ErrorState
-        title="Couldn’t load third-party history"
+        title="Couldn't load third-party history"
         description="Check the Station connection and try again."
         action={<Button onClick={() => void query.refetch()}>Retry</Button>}
       />

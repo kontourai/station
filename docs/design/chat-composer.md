@@ -960,7 +960,11 @@ releases them. Other conversations and Station authorities remain independent. H
 Retry refreshes the capability observation before reloading. The desktop
 inbox overflow offers Refresh, which reconnects the same stream and re-reads the
 session list and conversation inventory; a failed read shows a direct retry
-and says the rows are the last known list.
+beside the rows already held, only when trying again can help (a refusal such
+as a denied or missing authority offers none, and the overflow's Refresh and the
+phone's pull to refresh follow the same rule). While the device is offline the
+list says **Offline** instead of a failure, with **from {time}** only when rows
+are held.
 
 A conversation's pane offers only what this caller can do there, as the
 server's open read for that conversation reports it. When it says this caller
@@ -1473,6 +1477,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   apply to new interactive chats; saving a future default is explicit.
 - New-chat and running-chat selectors use `ComposerChoice` for the caption,
   value, optional Agent icon, and chevron; picker behavior stays with each caller.
+  In the tool row a chip is one 28px line (44px on touch): the caption is in the
+  accessible name and is not drawn.
   Agent, Model, and approval mode share control geometry and chevrons. Values size
   naturally and truncate with an ellipsis before the chevron, never under it;
   Model does not stretch into unused space. Both composers share the horizontal
@@ -1627,7 +1633,9 @@ retained local messages. A matching server-held copy replaces the local row.
 Waiting rows appear in send order with the next item highlighted. Pending
 steers appear in the transcript. Reads are silent: polling, turn-fact
 invalidation and focus or reconnect update the list. If the inbox cannot be
-read, the list offers Retry.
+read, the list offers Retry (none after a refusal retrying cannot change). A
+list with no chats says **No chats yet**; a filter that hides every chat says
+**Nothing matches this filter** with **Show all**.
 
 Server-held actions use the original message identity and Station's placement
 and authority checks. The sender can edit a waiting message, swap it with an

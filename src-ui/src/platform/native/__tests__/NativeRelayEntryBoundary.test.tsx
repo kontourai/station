@@ -223,6 +223,19 @@ vi.mock('../../../components/DeferredCapabilityBoundary', () => ({
 vi.mock('../../../components/OnboardingGate', () => ({
   OnboardingGate: () => <div data-testid="entry-recovery-controls" />,
 }));
+// Code pairing reaches the connect package's own ConnectionsProvider hook,
+// which the exported useConnections mock above cannot replace; the welcome
+// boundary's pairing behavior is covered in MobileWelcomeBoundary.test.tsx.
+vi.mock('../../../components/useCodePairing', () => ({
+  useCodePairing: () => ({
+    paired: null,
+    pairingError: undefined,
+    setPairingError: () => {},
+    succeeded: () => {},
+    handlePaired: async () => {},
+    dismissPaired: () => {},
+  }),
+}));
 vi.mock('../../../components/BrandingThemeBridge', () => ({
   BrandingThemeBridge: () => null,
 }));

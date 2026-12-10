@@ -459,7 +459,7 @@ export function FileTreePanel({
         )}
         {loadError && (
           <ErrorState
-            title="Could not load files"
+            title="Couldn't load files"
             description={loadError}
             variant="compact"
             action={

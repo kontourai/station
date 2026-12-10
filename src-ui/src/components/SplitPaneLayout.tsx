@@ -1409,7 +1409,7 @@ export function SplitPaneLayout({
           ) : error && items.length === 0 ? (
             <ErrorState
               variant="compact"
-              title={listErrorTitle ?? `Unable to load ${label}`}
+              title={listErrorTitle ?? `Couldn't load ${label}`}
               description={describeReadFailure(error)}
               action={
                 onRetry ? (
