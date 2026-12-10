@@ -358,10 +358,16 @@ export function createConnectionRoutes(
   });
 
   app.get('/:id/quota', async (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    const current = () => options.requestCurrent?.(c.req.raw) === true;
+    const refused = () =>
+      c.json({ error: { code: 'insufficient_scope' } }, 403);
+    if (!current()) return refused();
     try {
       const data = await connectionService.readQuotaSnapshot(param(c, 'id'));
-      return c.json(data);
+      return current() ? c.json(data) : refused();
     } catch (error: unknown) {
+      if (!current()) return refused();
       const message = errorMessage(error);
       return c.json(
         { success: false, error: message },

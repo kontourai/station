@@ -4,7 +4,10 @@ import {
   type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
-import { inputRequestFromRequestEvent } from '@kontourai/station-shared/input-request';
+import {
+  inputRequestFromRequestEvent,
+  inputRequestUrlFromRequestEvent,
+} from '@kontourai/station-shared/input-request';
 import type { EventStore } from './event-store.js';
 import { presentOpenRequest } from './request-presentation.js';
 
@@ -160,6 +163,7 @@ export function readCurrentInputRequest(
   store: Pick<EventStore, 'readCurrentRequestEvent'> | undefined,
   reference: AttentionRequestReference,
   provider?: string,
+  options?: { includeLink: boolean },
 ): RequestOpenedEvent | null {
   if (!store) return null;
   try {
@@ -179,7 +183,8 @@ export function readCurrentInputRequest(
       event.requestId !== reference.requestId ||
       event.provider !== current.event.provider ||
       (provider !== undefined && event.provider !== provider) ||
-      !inputRequestReference(event, reference.threadId)
+      (!inputRequestReference(event, reference.threadId) &&
+        !(options?.includeLink && inputRequestUrlFromRequestEvent(event)))
     )
       return null;
     return event;

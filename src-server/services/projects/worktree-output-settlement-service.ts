@@ -25,7 +25,6 @@ import type {
 import { readPullRequestByIdentity } from '../pull-requests/pull-request-identity-read.js';
 import {
   cleanupPolicyForTerminalState,
-  folderLeftDetail,
   type SessionWorktreeDiscard,
   type SessionWorktreeInspection,
   sessionExitWorktreeMetadata,
@@ -44,7 +43,7 @@ export type WorktreeOutputSettlementResult =
   | {
       kind: 'refused';
       reason: WorktreeOutputSettlementRefusal;
-      detail: string;
+      detail?: string;
       /** The record that stands in the way, when one does. */
       settlement?: WorktreeOutputSettlement;
     };
@@ -76,6 +75,18 @@ interface SettleInput {
 }
 
 type InspectInput = Pick<SettleInput, 'sessionId' | 'metadata'>;
+type RefusedInspection = {
+  kind: 'refused';
+  result: WorktreeOutputSettlementResult;
+};
+type PresentInspection = Extract<
+  SessionWorktreeInspection,
+  { kind: 'present' }
+>;
+type MissingFolderInspection = Extract<
+  SessionWorktreeInspection,
+  { kind: 'folder-missing' }
+>;
 
 /** The request key every cleanup-policy record carries; one per Session. */
 const CLEANUP_REQUEST_KEY = 'cleanup-policy';
@@ -88,12 +99,12 @@ const DEFAULT_FORGE_DEADLINE_MS = 30_000;
 
 const refused = (
   reason: WorktreeOutputSettlementRefusal,
-  detail: string,
+  detail?: string,
   settlement?: WorktreeOutputSettlement,
 ): WorktreeOutputSettlementResult => ({
   kind: 'refused',
   reason,
-  detail,
+  ...(detail === undefined ? {} : { detail }),
   ...(settlement ? { settlement } : {}),
 });
 
@@ -120,6 +131,7 @@ const DISCARD_REFUSAL: Record<
 > = {
   ...INSPECTION_REFUSAL,
   'uncommitted-changes': 'uncommitted-changes',
+  submodules: 'worktree-has-submodules',
   'branch-moved': 'branch-moved',
   'branch-checked-out-elsewhere': 'branch-checked-out-elsewhere',
   'folder-left': 'folder-left-behind',
@@ -274,15 +286,41 @@ export class WorktreeOutputSettlementService {
   inspectForDiscard(input: InspectInput): Promise<WorktreeDiscardInspection> {
     // In the Session's queue, so it never reads a folder a discard is removing.
     return this.queue.run(input.sessionId, async () => {
-      const inspection = await this.inspect(input);
+      const inspection = await this.inspect(input, true);
+      if (inspection.kind === 'folder-missing') {
+        const pending = this.deps.store.read(input.sessionId)?.record;
+        const head =
+          inspection.head ??
+          (pending?.state === 'pending' ? pending.headCommit : undefined);
+        return {
+          state: 'missing',
+          folderMissing: true,
+          ...(!inspection.registered && !head && pending?.state !== 'pending'
+            ? { nothingLeftToDiscard: true }
+            : {}),
+          ...(head ? { head } : {}),
+          turnRunning:
+            this.deps.isWorkspaceBusy?.(input.metadata.path) === true,
+          branchCheckedOutElsewhere: inspection.checkedOutElsewhere,
+          containsSubmodules: inspection.containsSubmodules,
+        };
+      }
       if (inspection.kind === 'refused') {
         const refusal = inspection.result;
         if (refusal.kind !== 'refused') return { state: 'missing' };
-        if (await this.leftBehind(input, refusal.reason))
+        if (
+          this.deps.store.read(input.sessionId)?.record.state === 'pending' &&
+          (refusal.reason === 'worktree-missing' ||
+            refusal.reason === 'worktree-replaced')
+        )
           return { state: 'left-behind' };
         return refusal.reason === 'worktree-missing'
           ? { state: 'missing' }
-          : { state: 'unreadable', detail: refusal.detail };
+          : {
+              state: 'unreadable',
+              detail:
+                refusal.detail ?? 'Station could not inspect this worktree.',
+            };
       }
       // A branch with no commit of its own has none to lose, whatever its
       // base names.
@@ -303,6 +341,7 @@ export class WorktreeOutputSettlementService {
         head: inspection.head,
         uncommittedChanges: inspection.dirty,
         ignoredFiles: inspection.ignoredEntries,
+        containsSubmodules: inspection.containsSubmodules,
         commitsNotOnBase: ownCommits
           ? compared
             ? compared.kind === 'not-contained'
@@ -313,26 +352,6 @@ export class WorktreeOutputSettlementService {
         branchCheckedOutElsewhere: inspection.checkedOutElsewhere,
       };
     });
-  }
-
-  /**
-   * Whether a discard that began left its folder on disk: Git no longer
-   * lists the folder as this Session's worktree, or it has lost the `.git`
-   * file that made it one, and it is still there. Only asked while a discard
-   * is pending; before one begins, such a folder is simply not a worktree.
-   */
-  private async leftBehind(
-    input: InspectInput,
-    reason: WorktreeOutputSettlementRefusal,
-  ): Promise<boolean> {
-    if (this.deps.store.read(input.sessionId)?.record.state !== 'pending')
-      return false;
-    if (reason === 'worktree-replaced') return true;
-    if (reason !== 'worktree-missing') return false;
-    const observed = await this.deps.worktrees
-      .observeSessionWorktree(input.metadata)
-      .catch(() => undefined);
-    return observed?.worktree === 'present';
   }
 
   /**
@@ -411,7 +430,9 @@ export class WorktreeOutputSettlementService {
     if (this.deps.isWorkspaceBusy?.(input.metadata.path))
       return refused(
         'session-running',
-        "A turn is running in the Session's worktree; settle it once the Session is idle.",
+        input.request.outcome === 'discarded'
+          ? undefined
+          : "A turn is running in the Session's worktree; settle it once the Session is idle.",
       );
     if (existing) {
       const pending = await this.resolvePending(input, existing, digest);
@@ -469,6 +490,13 @@ export class WorktreeOutputSettlementService {
         'A discard of this worktree started and has not been recorded yet; only completing it can settle this Session.',
         record,
       );
+    if (!sameKey && input.request.expectedHead) {
+      const head = await this.deps.worktrees.readSessionBranchHead(
+        input.metadata,
+      );
+      if (head && head !== input.request.expectedHead)
+        return refused('branch-moved');
+    }
     if (!input.stillAuthorized()) return AUTHORITY_CHANGED;
     return this.completeDiscard(
       input.metadata,
@@ -497,27 +525,24 @@ export class WorktreeOutputSettlementService {
     request: Extract<WorktreeOutputSettlementRequest, { outcome: 'discarded' }>,
     digest: string,
   ): Promise<WorktreeOutputSettlementResult> {
-    const inspection = await this.inspect(input);
+    const inspection = await this.inspect(input, true);
     if (inspection.kind === 'refused') return inspection.result;
+    if (inspection.containsSubmodules)
+      return refused('worktree-has-submodules');
+    const head = inspection.head;
+    if (!head)
+      return refused(
+        'worktree-missing',
+        'The worktree and its branch are already gone.',
+      );
     if (inspection.checkedOutElsewhere)
-      return refused(
-        'branch-checked-out-elsewhere',
-        `Branch ${input.metadata.branch} is checked out in another checkout; nothing was removed.`,
-      );
-    if (
-      request.expectedHead !== undefined &&
-      request.expectedHead !== inspection.head
-    )
-      return refused(
-        'branch-moved',
-        `Branch ${input.metadata.branch} has a commit that was not there when this discard was confirmed; nothing was removed.`,
-      );
-    const accept = request.acceptUncommittedLoss === true;
-    if (inspection.dirty && !accept)
-      return refused(
-        'uncommitted-changes',
-        'The worktree has uncommitted or untracked changes; send acceptUncommittedLoss to discard them.',
-      );
+      return refused('branch-checked-out-elsewhere');
+    if (request.expectedHead !== undefined && request.expectedHead !== head)
+      return refused('branch-moved');
+    const accept =
+      inspection.kind === 'present' && request.acceptUncommittedLoss === true;
+    if (inspection.kind === 'present' && inspection.dirty && !accept)
+      return refused('uncommitted-changes');
     if (!input.stillAuthorized()) return AUTHORITY_CHANGED;
     const pending = this.deps.store.insert({
       requestDigest: digest,
@@ -528,9 +553,11 @@ export class WorktreeOutputSettlementService {
         outcome: 'discarded',
         actor: input.actor,
         requestKey: request.requestKey,
-        headCommit: inspection.head,
+        headCommit: head,
         evidence: {
-          hadUncommittedChanges: inspection.dirty,
+          ...(inspection.kind === 'present'
+            ? { hadUncommittedChanges: inspection.dirty }
+            : { folderAlreadyMissing: true }),
           acceptedUncommittedLoss: accept,
         },
         requestedAt: this.now().toISOString(),
@@ -570,8 +597,7 @@ export class WorktreeOutputSettlementService {
       // A discard already began here. A folder that is no longer a checkout
       // is then what its own removal left, not "something else": say what
       // the person can do about it.
-      if (result.reason === 'replaced')
-        return refused('folder-left-behind', folderLeftDetail(metadata.path));
+      if (result.reason === 'replaced') return refused('folder-left-behind');
       return refused(DISCARD_REFUSAL[result.reason], result.detail);
     }
     const settled = this.deps.store.settlePending({
@@ -579,10 +605,16 @@ export class WorktreeOutputSettlementService {
       requestKey: record.requestKey,
       evidence: {
         ...record.evidence,
-        hadUncommittedChanges:
-          record.evidence.hadUncommittedChanges === true ||
-          result.hadUncommittedChanges,
-        ignoredEntries: result.ignoredEntries,
+        ...(result.hadUncommittedChanges !== undefined
+          ? {
+              hadUncommittedChanges:
+                record.evidence.hadUncommittedChanges === true ||
+                result.hadUncommittedChanges,
+            }
+          : {}),
+        ...(result.ignoredEntries !== undefined
+          ? { ignoredEntries: result.ignoredEntries }
+          : {}),
         removedWorktree: result.removedWorktree,
         removedBranch: result.removedBranch,
         ...(result.branchKept ? { branchKept: result.branchKept } : {}),
@@ -695,15 +727,21 @@ export class WorktreeOutputSettlementService {
     });
   }
 
+  private inspect(
+    input: InspectInput,
+  ): Promise<PresentInspection | RefusedInspection>;
+  private inspect(
+    input: InspectInput,
+    allowMissingFolder: true,
+  ): Promise<PresentInspection | MissingFolderInspection | RefusedInspection>;
   private async inspect(
     input: InspectInput,
-  ): Promise<
-    | Extract<SessionWorktreeInspection, { kind: 'present' }>
-    | { kind: 'refused'; result: WorktreeOutputSettlementResult }
-  > {
+    allowMissingFolder = false,
+  ): Promise<PresentInspection | MissingFolderInspection | RefusedInspection> {
     const inspection = await this.deps.worktrees.inspectSessionWorktree(
       input.metadata,
       input.sessionId,
+      allowMissingFolder,
     );
     if (inspection.kind === 'missing')
       return {
