@@ -146,12 +146,14 @@
   resize: vertical;
 }
 .start-composer--compact .start-composer__input {
+  --composer-input-padding-block: var(--k-space-1);
   min-height: 44px;
+  padding-block: var(--composer-input-padding-block);
 }
 @supports (field-sizing: content) {
   .start-composer--compact .start-composer__input {
     field-sizing: content;
-    max-height: calc(5lh + 2 * var(--k-space-2));
+    max-height: calc(5lh + 2 * var(--composer-input-padding-block));
     overflow-y: auto;
   }
 }

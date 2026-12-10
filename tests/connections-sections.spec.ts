@@ -637,23 +637,44 @@ test.describe('Customize page', () => {
     };
     await seedRoutes(page, { integrations: [builtin, userServer] });
 
-    await page.goto('/customize/tools/station-docs');
-    await expect(
-      page.getByRole('heading', { name: /Station Docs/ }),
-    ).toBeVisible();
-    await page
-      .getByRole('button', { name: 'More tool server actions' })
-      .click();
-    await expect(
-      page.getByRole('menuitem', { name: 'Turn off' }),
-    ).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Remove' })).toHaveCount(0);
+    await page.goto('/customize/tools');
+    const open = async (name: string, slug: string) => {
+      await page.getByRole('button', { name, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/customize/tools/${slug}$`));
+      await expect(
+        page.getByRole('heading', { name, exact: true }),
+      ).toBeVisible();
+    };
+    const moreActions = page.getByRole('button', {
+      name: 'More tool server actions',
+      exact: true,
+    });
+    const actions = page.getByRole('menu', {
+      name: 'More tool server actions',
+      exact: true,
+    });
+    const remove = actions.getByRole('menuitem', {
+      name: 'Remove',
+      exact: true,
+    });
+    const builtInTag = page.getByText('Built into Station', { exact: true });
 
-    await page.goto('/customize/tools/browser-tools');
-    await page
-      .getByRole('button', { name: 'More tool server actions' })
-      .click();
-    await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeVisible();
+    await open('Station Docs', 'station-docs');
+    await expect(builtInTag).toBeVisible();
+    await moreActions.click();
+    await expect(
+      actions.getByRole('menuitem', { name: 'Turn off' }),
+    ).toBeVisible();
+    await expect(remove).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(actions).toBeHidden();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/customize\/tools$/);
+    await open('Browser Tools', 'browser-tools');
+    await expect(builtInTag).toHaveCount(0);
+    await moreActions.click();
+    await expect(remove).toBeVisible();
   });
 });
 

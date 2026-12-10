@@ -583,6 +583,22 @@ describe('the quiet sidebar', () => {
     expect(screen.queryByRole('button', { name: 'Browse apps' })).toBeNull();
   });
 
+  test('closing Apps after New Board returns focus to the Browse apps launcher', async () => {
+    state.previews = [{ id: 'apps-library', enabled: true }];
+    renderSidebar();
+    const browse = await screen.findByRole('button', { name: 'Browse apps' });
+    (await settingsRow()).focus();
+    fireEvent.click(browse);
+    const library = await screen.findByRole('dialog', { name: 'Apps' });
+    fireEvent.click(within(library).getByRole('button', { name: 'New Board' }));
+    const editor = await screen.findByRole('dialog', { name: 'New Board' });
+    fireEvent.keyDown(editor, { key: 'Escape' });
+    fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Apps' }), {
+      key: 'Escape',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(browse));
+  });
+
   test('an app row whose name is cut off carries it as a tooltip, and only then', async () => {
     state.boards = [
       { id: 'b1', slug: 'release-desk', name: 'Release desk for the quarter' },

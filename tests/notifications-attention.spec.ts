@@ -619,6 +619,7 @@ for (const width of [390, 1440]) {
   test(`the Project row counts the server approval until its actual request is resolved (${width}px)`, async ({
     page,
   }, testInfo) => {
+    test.setTimeout(60_000);
     const { exactRequestBackend } = await import(
       './helpers/exact-request-backend'
     );

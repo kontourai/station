@@ -35,6 +35,7 @@ export function RemovePluginModal({
   pluginName,
   retainsData = false,
   proposal = null,
+  returnFocusTarget,
   onCancel,
   onConfirm,
 }: {
@@ -46,6 +47,7 @@ export function RemovePluginModal({
   retainsData?: boolean;
   /** An agent's removal proposal being completed, shown for provenance. */
   proposal?: PluginLifecycleProposal | null;
+  returnFocusTarget?: HTMLElement | null;
   onCancel: () => void;
   /** `appSlugs`: the apps named to go with the plugin. */
   onConfirm: (appSlugs: string[]) => void;
@@ -66,6 +68,7 @@ export function RemovePluginModal({
     <ResponsiveDialogSurface
       layer="dialog"
       onClose={onCancel}
+      returnFocusTarget={returnFocusTarget}
       ariaLabelledBy="remove-plugin-title"
       overlayClassName="plugins__confirm-overlay"
       panelClassName="plugins__confirm"

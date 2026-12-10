@@ -240,9 +240,19 @@ test.describe('MCP UI layout tabs', () => {
     await expect(
       page.getByText('Mocked tool catalog does not expose UI metadata.'),
     ).toBeVisible();
-    await expect(page.getByText('ref: demo-server/visual-tool')).toBeVisible();
-    await expect(page.getByText('server: demo-server')).toBeVisible();
-    await expect(page.getByText('tool: visual-tool')).toBeVisible();
+    const details = page.getByRole('region', {
+      name: 'MCP UI details',
+      exact: true,
+    });
+    await expect(
+      details.getByText('Reference: demo-server/visual-tool', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      details.getByText('Server: demo-server', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      details.getByText('Tool: visual-tool', { exact: true }),
+    ).toBeVisible();
 
     await page.getByRole('button', { name: 'Overview' }).click();
     await expect(

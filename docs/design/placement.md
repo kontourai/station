@@ -2272,9 +2272,10 @@ keyboard shortcut hints.
 
 The run strip appears below the header during a turn. Stop takes the Send
 position, and Queue submits the next message when the running chat can accept
-one. Latest returns to the bottom of the transcript. Message actions appear
-on hover or focus on desktop and remain visible on touch. Event replay is
-in More under Developer when Developer tools are enabled.
+one. The down arrow beside the status returns to the bottom of the
+transcript. On touch it has a 44-pixel target.
+Message actions appear on hover or focus on desktop and remain visible on
+touch. Event replay is in More under Developer when Developer tools are enabled.
 
 The preview is off by default. Turn it on in **Settings → Advanced → Feature
 previews → Chat workspace**.

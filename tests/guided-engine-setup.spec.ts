@@ -196,6 +196,11 @@ for (const width of [390, 1440]) {
         review.locator('code').getByText('reviewed-installer'),
       ).toBeVisible();
       await expect.poll(() => installerStarts).toBe(0);
+      await review.evaluate((panel) =>
+        Promise.all(
+          panel.getAnimations().map((animation) => animation.finished),
+        ),
+      );
       const box = await review.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.x).toBeGreaterThanOrEqual(0);

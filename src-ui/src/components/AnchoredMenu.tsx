@@ -2,6 +2,7 @@ import {
   type CSSProperties,
   type HTMLAttributes,
   type RefObject,
+  useCallback,
   useContext,
   useLayoutEffect,
   useMemo,
@@ -73,6 +74,11 @@ export function AnchoredMenu({
     () => anchorRef ?? { current: anchor ?? null },
     [anchorRef, anchor],
   );
+  const focusHandoff = useRef<HTMLElement | null>(null);
+  const retainHandoffFocus = useCallback(
+    (target: Node) => target === focusHandoff.current,
+    [],
+  );
   const { containerRef: menuRef, dismissOnEscape } = useMenuFocusHandlers(
     open,
     onClose,
@@ -80,6 +86,7 @@ export function AnchoredMenu({
     {
       anchorRef: opener,
       retainAnchorFocus,
+      retainFocus: retainHandoffFocus,
       returnFocusTarget,
       focusOnOpen: role !== 'tooltip',
       dismissOnOutsidePress: !backdropLabel,
@@ -268,7 +275,12 @@ export function AnchoredMenu({
               )
                 return;
               // The next surface captures focus before the menu's cleanup runs.
-              trigger.focus({ preventScroll: true });
+              focusHandoff.current = trigger;
+              try {
+                trigger.focus({ preventScroll: true });
+              } finally {
+                focusHandoff.current = null;
+              }
               requestAnimationFrame(() => {
                 if (
                   document.activeElement === trigger &&

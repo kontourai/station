@@ -1415,10 +1415,10 @@ test.describe('Connections CRUD', () => {
     // The counts come from one derivation
     // (`views/connections-hub/connection-section-signals.ts`), so this also
     // pins that nothing was invented in the Customize list: the loaded,
-    // empty engine list reads 0, while the one provider still reads 1.
+    // empty engine list has no count chip, while the one provider reads 1.
     const customizeList = page.getByRole('navigation', { name: 'Customize' });
     await expect(
-      customizeList.getByRole('link', { name: /^Engines 0\b/ }),
+      customizeList.getByRole('link', { name: 'Engines', exact: true }),
     ).toBeVisible();
     await expect(
       customizeList.getByRole('link', { name: 'Providers 1', exact: true }),
@@ -1702,7 +1702,11 @@ test.describe('Connections CRUD', () => {
     ).toBeVisible();
     expect(requests).toEqual(['saved', 'checked']);
     await page.getByRole('button', { name: 'Close add tool server' }).click();
-    await page.goto('/customize/tools/fixture-reports');
+    await expect(dialog).toBeHidden();
+    await page
+      .getByRole('button', { name: 'Fixture Reports', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/customize\/tools\/fixture-reports$/);
     await page
       .getByRole('button', { name: 'More tool server actions' })
       .click();
@@ -1715,6 +1719,10 @@ test.describe('Connections CRUD', () => {
       .getByRole('button', { name: 'Remove', exact: true })
       .click();
     await expect.poll(() => requests).toEqual(['saved', 'checked', 'removed']);
+    await expect(page).toHaveURL(/\/customize\/tools$/);
+    await expect(
+      page.getByRole('button', { name: 'Fixture Reports', exact: true }),
+    ).toHaveCount(0);
   });
 
   for (const viewport of [
@@ -1755,6 +1763,11 @@ test.describe('Connections CRUD', () => {
         exact: true,
       });
       await expect(cancel).toBeFocused();
+      await confirmation.evaluate((panel) =>
+        Promise.all(
+          panel.getAnimations().map((animation) => animation.finished),
+        ),
+      );
       const remove = confirmation.getByRole('button', {
         name: 'Remove',
         exact: true,
@@ -1776,6 +1789,17 @@ test.describe('Connections CRUD', () => {
       ).toBe(true);
       await cancel.click();
       await expect(confirmation).toBeHidden();
+      await expect(secrets).toBeVisible();
+      const checked = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname ===
+            '/api/integrations/filesystem-tools/reconnect',
+      );
+      await page
+        .getByRole('button', { name: 'Check now', exact: true })
+        .click();
+      expect((await checked).ok()).toBe(true);
     });
   }
 
