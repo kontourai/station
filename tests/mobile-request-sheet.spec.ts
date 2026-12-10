@@ -602,6 +602,7 @@ test.describe('Mobile request sheet (#3331)', () => {
     test(`grouped approvals auto-open, wrap commands/errors, and reopen from status at ${width}px`, async ({
       page,
     }, testInfo) => {
+      await page.clock.install();
       const command = `printf '${'long-command-'.repeat(24)}'\nprintf 'second line'`;
       const second = {
         ...APPROVAL_EVENTS[2],
@@ -675,6 +676,8 @@ test.describe('Mobile request sheet (#3331)', () => {
           }),
         });
       });
+      // This journey checks manual recovery. Leave the scheduled retries idle.
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
       await dialog.getByRole('button', { name: 'Allow once' }).first().click();
       const error = dialog.getByRole('alert');
       await expect(error).toContainText('Delivery is not confirmed');
@@ -732,6 +735,7 @@ test.describe('Mobile request sheet (#3331)', () => {
         success: true,
         data: { state: 'open', reference, canRespond: true },
       });
+      await page.clock.resume();
       await expect(
         dialog.getByRole('button', { name: 'Allow once' }).first(),
       ).toBeEnabled();
