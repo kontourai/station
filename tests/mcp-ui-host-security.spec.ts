@@ -328,15 +328,21 @@ test.describe('MCP-UI host security containment', () => {
 
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
-    await page.goto('/');
-    await page.setContent(`
-      <iframe
-        name="opaque-host"
-        sandbox="allow-scripts"
-        srcdoc="<iframe name='proxy' title='proxy'></iframe><iframe name='sibling' title='sibling'></iframe>"
-      ></iframe>
-      <iframe name="origin-mismatch" title="origin mismatch"></iframe>
-    `);
+    const fixturePath = '/mcp-ui-opaque-host-fixture';
+    await page.route(`**${fixturePath}`, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html>
+          <iframe
+            name="opaque-host"
+            sandbox="allow-scripts"
+            srcdoc="<iframe name='proxy' title='proxy'></iframe><iframe name='sibling' title='sibling'></iframe>"
+          ></iframe>
+          <iframe name="origin-mismatch" title="origin mismatch"></iframe>
+        `,
+      }),
+    );
+    await page.goto(fixturePath);
     const opaqueHost = page.frame({ name: 'opaque-host' });
     if (!opaqueHost) throw new Error('opaque host frame unavailable');
     await opaqueHost.evaluate(() => {
