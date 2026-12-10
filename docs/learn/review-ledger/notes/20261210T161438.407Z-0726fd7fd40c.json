@@ -1,0 +1,13 @@
+{
+  "revision": "50a57537aa8ea7df6f1e94b970ed8e807ab75d6d",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The Knowledge index and viewer use the shared Dialog surface. The index footer follows the shared action layout, and the viewer body scrolls within the panel. The responsive inventories now point to those owners.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/guides/theming.md","note":"The Knowledge index and viewer use the shared Dialog surface. The index footer follows the shared action layout, and the viewer body scrolls within the panel. The responsive inventories now point to those owners.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/backend.md","note":"The Knowledge index and viewer use the shared Dialog surface. The index footer follows the shared action layout, and the viewer body scrolls within the panel. The responsive inventories now point to those owners.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The Knowledge index and viewer use the shared Dialog surface. The index footer follows the shared action layout, and the viewer body scrolls within the panel. The responsive inventories now point to those owners.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json"]}
+  ]
+}
