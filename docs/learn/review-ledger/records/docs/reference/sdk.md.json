@@ -914,7 +914,13 @@
 
     "packages/sdk/src/monitoring-queries.ts",
 
-    "packages/sdk/src/system-request-helpers.ts"
+    "packages/sdk/src/system-request-helpers.ts",
+
+    "packages/sdk/src/work-lanes.ts",
+
+    "packages/sdk/src/standing-agent-inventory.ts",
+
+    "src-ui/src/views/home/usePluginWorkLanes.ts"
   ],
 
   "checks": [
