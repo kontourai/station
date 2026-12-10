@@ -335,7 +335,7 @@ const projectFixture: ProjectConfig = {
   name: 'Demo Project',
   icon: 'D',
   description: 'Demo project description',
-  workingDirectory: '/Users/me/dev/demo',
+  workingDirectory: '/workspace/demo',
   defaultModel: 'openai:gpt-5',
   agents: [agentId('codex')],
   createdAt: '2026-07-07T12:00:00.000Z',
@@ -399,7 +399,7 @@ describe('stale checkout warning', () => {
     upstream: 'origin/main',
     behind: 183,
     ahead: 0,
-    updateCommand: 'git -C /Users/me/dev/demo pull --ff-only',
+    updateCommand: 'git -C /workspace/demo pull --ff-only',
     checkedAt: '2026-10-28T12:00:00.000Z',
   };
   const enablePreview = () => {
@@ -425,7 +425,7 @@ describe('stale checkout warning', () => {
       'Checkout is 183 commits behind origin/main',
     );
     expect(notice.textContent).toContain(
-      'git -C /Users/me/dev/demo pull --ff-only',
+      'git -C /workspace/demo pull --ff-only',
     );
     expect(notice.textContent).not.toContain('will refuse');
   });
