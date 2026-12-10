@@ -8,9 +8,16 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { PermissionRequestModal } from '../components/modals/PermissionRequestModal';
+import { Button } from '../components/Button';
+import { Dialog } from '../components/Dialog';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useNativeConsentBroker } from '../platform/native/useNativeConsentBroker';
+
+const loadPermissionRequest = () =>
+  import('../components/modals/PermissionRequestModal').then((module) => ({
+    default: module.PermissionRequestModal,
+  }));
 
 // ── Types ──────────────────────────────────────────────
 
@@ -272,10 +279,34 @@ export function PermissionManager({ children }: { children: ReactNode }) {
     <PermissionContext.Provider value={value}>
       {children}
       {pending && (
-        <PermissionRequestModal
-          request={pending}
-          onApprove={handleApprove}
-          onDeny={handleDeny}
+        <LazyBoundary
+          load={loadPermissionRequest}
+          componentProps={{
+            request: pending,
+            onApprove: handleApprove,
+            onDeny: handleDeny,
+          }}
+          pending={null}
+          unavailable={(retry) => (
+            <Dialog
+              title="Couldn't load the permission prompt"
+              closeLabel="Cancel permission request"
+              onClose={handleDeny}
+              size="sm"
+              footer={
+                <>
+                  <Button variant="secondary" onClick={handleDeny}>
+                    Cancel
+                  </Button>
+                  <Button onClick={retry}>Retry</Button>
+                </>
+              }
+            >
+              <p>
+                Try loading the prompt again to review the requested access.
+              </p>
+            </Dialog>
+          )}
         />
       )}
     </PermissionContext.Provider>
