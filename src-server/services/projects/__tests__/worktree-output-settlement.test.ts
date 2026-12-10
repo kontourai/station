@@ -423,6 +423,38 @@ describe('automatic worktree operations with local submodule commits', () => {
     ).toBe(head);
   });
 
+  test('preserves a stale Task record while its containing folder is offline', async () => {
+    const { parent, repo } = fixture();
+    const worktrees = new WorktreeProvisioningService();
+    const provisionAt = (worktreeBaseDir: string) =>
+      worktrees.provisionForTask({
+        repoPath: repo,
+        taskId: 'task-a',
+        providerKind: 'codex',
+        isolation: { mode: 'worktree', policy: { worktreeBaseDir } },
+      });
+    const previous = join(parent, 'previous');
+    const { metadata } = await provisionAt(previous);
+    const record = git(metadata.path, 'rev-parse', '--absolute-git-dir');
+    const index = readFileSync(join(record, 'index'));
+    const branch = git(metadata.path, 'rev-parse', 'HEAD');
+    const offline = join(parent, 'offline');
+    renameSync(previous, offline);
+
+    await expect(provisionAt(join(parent, 'next'))).rejects.toMatchObject({
+      code: 'task-worktree-parent-unavailable',
+      worktreePath: metadata.path,
+    });
+    expect(git(repo, 'worktree', 'list', '--porcelain')).toContain(
+      metadata.path,
+    );
+    expect(git(repo, 'rev-parse', metadata.branch)).toBe(branch);
+    expect(readFileSync(join(record, 'index'))).toEqual(index);
+    expect(
+      readFileSync(join(offline, basename(metadata.path), 'README.md'), 'utf8'),
+    ).toBe('project\n');
+  });
+
   test.each([false, true])(
     'replaces an unlocked stale Task record and preserves a locked one (locked: %s)',
     async (locked) => {
@@ -1781,7 +1813,8 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
     const route = settlementRoute(service, a.metadata);
     expect(await route.inspect()).toMatchObject({
       state: 'folder-not-worktree',
-      leftByDiscard: true,
+      pathKind: 'file-or-link',
+      leftByDiscard: false,
       head: null,
     });
     git(repo, 'update-ref', ref, a.head, '');
@@ -3051,29 +3084,42 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
     );
   });
 
-  test('branch-only discard keeps a checkout that switched to another branch', async () => {
-    const { repo, service } = fixture();
-    const a = await sessionWorktree(repo, 'session-a');
-    git(a.metadata.path, 'switch', '-c', 'personal');
-    const file = join(a.metadata.path, 'personal.txt');
-    writeFileSync(file, 'work in progress');
-    const route = settlementRoute(service, a.metadata);
-    expect(await route.inspect()).toMatchObject({
-      state: 'folder-not-worktree',
-      head: a.head,
-    });
-    const response = await route.discard('leave-checkout', a.head, undefined, {
-      leaveFolder: true,
-    });
-    expect(response.status).toBe(201);
-    expect(branchExists(repo, a.metadata.branch)).toBe(false);
-    expect(git(a.metadata.path, 'branch', '--show-current')).toBe('personal');
-    expect(readFileSync(file, 'utf8')).toBe('work in progress');
-    expect(service.read('session-a')?.evidence).toMatchObject({
-      registrationLeft: true,
-      leftFolder: true,
-    });
-  });
+  test.each(['personal', 'detached'] as const)(
+    'branch-only discard keeps the %s checkout registered at the path',
+    async (checkout) => {
+      const { repo, service } = fixture();
+      const a = await sessionWorktree(repo, 'session-a');
+      const change =
+        checkout === 'detached' ? ['--detach', a.head] : ['-c', checkout];
+      git(a.metadata.path, 'switch', ...change);
+      const file = join(a.metadata.path, 'personal.txt');
+      writeFileSync(file, 'work in progress');
+      const route = settlementRoute(service, a.metadata);
+      expect(await route.inspect()).toMatchObject({
+        state: 'folder-not-worktree',
+        head: a.head,
+      });
+      const response = await route.discard(
+        'leave-checkout',
+        a.head,
+        undefined,
+        {
+          leaveFolder: true,
+        },
+      );
+      expect(response.status).toBe(201);
+      expect(branchExists(repo, a.metadata.branch)).toBe(false);
+      expect(git(a.metadata.path, 'branch', '--show-current')).toBe(
+        checkout === 'detached' ? '' : checkout,
+      );
+      expect(git(a.metadata.path, 'rev-parse', 'HEAD')).toBe(a.head);
+      expect(readFileSync(file, 'utf8')).toBe('work in progress');
+      expect(service.read('session-a')?.evidence).toMatchObject({
+        registrationLeft: true,
+        leftFolder: true,
+      });
+    },
+  );
 
   test('branch-only discard refuses when the real worktree is intact', async () => {
     const { repo, service } = fixture();
@@ -3242,6 +3288,52 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
             ['add', 'remove', 'prune'].some((action) => args.includes(action))),
       ),
     ).toBe(false);
+  });
+
+  test('a missing checkout that returns during discard keeps its folder and branch', async () => {
+    const runner = new SpawnGitCommandRunner();
+    const commands: string[][] = [];
+    let returnCheckout: (() => void) | undefined;
+    const worktrees = new WorktreeProvisioningService({
+      run: (args, options) => {
+        commands.push(args);
+        if (
+          returnCheckout &&
+          args.includes('symbolic-ref') &&
+          service.read('session-a')?.state === 'pending'
+        ) {
+          returnCheckout();
+          returnCheckout = undefined;
+        }
+        return runner.run(args, options);
+      },
+    });
+    const { repo, parent, service } = fixture({ worktrees });
+    const a = await sessionWorktree(repo, 'session-a');
+    const offline = join(parent, 'offline');
+    renameSync(a.metadata.path, offline);
+    const route = settlementRoute(service, a.metadata);
+    expect(await route.inspect()).toMatchObject({
+      state: 'missing',
+      folderMissing: true,
+      head: a.head,
+    });
+    returnCheckout = () => renameSync(offline, a.metadata.path);
+
+    const result = await route.discard('returned', a.head);
+
+    expect(result.status).toBe(409);
+    expect(await result.json()).toMatchObject({
+      code: 'worktree-path-returned',
+    });
+    expect(git(a.metadata.path, 'rev-parse', 'HEAD')).toBe(a.head);
+    expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
+    expect(
+      commands.some(
+        (args) => args.includes('worktree') && args.includes('remove'),
+      ),
+    ).toBe(false);
+    expect(service.read('session-a')).toBeUndefined();
   });
 
   test('a branch-only choice becomes an ordinary discard if the folder was removed', async () => {
