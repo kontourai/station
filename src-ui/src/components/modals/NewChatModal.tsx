@@ -2582,7 +2582,11 @@ export function NewChatModal({
               />
             )}
             {startRecovery?.action && (
-              <Button variant="link" onClick={startRecovery.action.onClick}>
+              <Button
+                variant="ghost"
+                tone="link"
+                onClick={startRecovery.action.onClick}
+              >
                 {startRecovery.action.label}
               </Button>
             )}
