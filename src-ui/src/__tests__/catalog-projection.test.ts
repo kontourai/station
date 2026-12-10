@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { DEVICE_SETTINGS_REGISTRY } from '@kontourai/station-contracts/device-settings';
 import { APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
 import { expect, test } from 'vitest';
@@ -7,15 +6,10 @@ import {
   SETTINGS_CATALOG,
   SETTINGS_SECTIONS,
 } from '../views/settings/settings-catalog';
+import beforeRegistry from './fixtures/preference-catalog-before-registry.jsonl?raw';
 
 test('legacy catalog entries retain their metadata and relative order', () => {
-  const fixture = readFileSync(
-    new URL(
-      './fixtures/preference-catalog-before-registry.jsonl',
-      import.meta.url,
-    ),
-    'utf8',
-  )
+  const fixture = beforeRegistry
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line));

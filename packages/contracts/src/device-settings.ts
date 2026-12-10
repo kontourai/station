@@ -1535,6 +1535,8 @@ export const DIRECT_MANIPULATION_DEVICE_KEYS = [
  * control shows.
  */
 export const PREFERENCE_DEVICE_KEYS = [
+  'interruptions',
+  'snoozeShortcuts',
   'theme',
   'accentColor',
   'colorTheme',
