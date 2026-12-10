@@ -52,6 +52,8 @@ import '../chat/chat.css';
 import '../control-surfaces.css';
 import './StartComposer.css';
 
+import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
+
 const SessionModelPicker = React.lazy(() =>
   import('../session/SessionModelPicker').then((module) => ({
     default: module.SessionModelPicker,
@@ -528,7 +530,7 @@ export function StartModelPicker({
   return (
     <ResponsiveDialogSurface
       layer={layer}
-      ariaLabel="Model"
+      ariaLabel={AGENT_MODEL_LABEL}
       ariaLabelledBy={titleId}
       onClose={onClose}
       historyMode="entry"
@@ -602,7 +604,7 @@ function StationScopedModelPicker(
   return (
     <ResponsiveDialogSurface
       layer={props.layer}
-      ariaLabel="Engine & model"
+      ariaLabel={AGENT_MODEL_LABEL}
       ariaLabelledBy={titleId}
       onClose={props.onClose}
       historyMode="entry"
@@ -665,6 +667,7 @@ function StationScopedModelPicker(
             </>
           }
           models={models}
+          agentEngineScoped
           loading={remote ? catalog.loading : props.loading}
           providers={modelPickerProviders(models, props.modelConnections)}
           currentProviderId={
@@ -672,7 +675,9 @@ function StationScopedModelPicker(
             (remote ? undefined : props.defaultModel?.providerId)
           }
           currentModel={props.choice?.modelId}
-          currentExecutionAgentId={props.choice?.executionAgentId}
+          currentExecutionAgentId={
+            remote ? catalog.profileExecutionAgentId : undefined
+          }
           defaultModel={props.defaultModel?.id ?? undefined}
           defaultSourceLabel={modelResetSourceLabel(
             props.defaultModel?.source,

@@ -249,11 +249,11 @@ async function engineChip() {
   if (trigger.getAttribute('aria-expanded') !== 'true')
     fireEvent.click(trigger);
   const button = await screen.findByRole('button', {
-    name: /^Engine & model:/,
+    name: /^Agent & model:/,
   });
   const panel = button.closest('.composer-run-panel');
   // The caption's own text node is the engine, its span the move hint; the
-  // short hint is the Run setup trigger's, shown while the panel is closed.
+  // short hint is the Agent & model trigger's, shown while the panel is closed.
   const describedBy = trigger.getAttribute('aria-describedby');
   return {
     button,
@@ -262,7 +262,7 @@ async function engineChip() {
       panel
         ?.querySelector('.chat-input__chip-caption-engine')
         ?.textContent?.replace(/^(Current engine: |Previous engine: )/, '') ??
-      'Engine & model',
+      'Agent & model',
     hint:
       panel?.querySelector('.chat-input__engine-moved')?.textContent ?? null,
     shortHint:
@@ -396,7 +396,7 @@ describe('ChatDockBody composer engine chip', () => {
       { id: 'opencode', name: 'OpenCode' },
     );
     const { button, engine, hint } = await engineChip();
-    expect(engine).toBe('Engine & model');
+    expect(engine).toBe('Agent & model');
     expect(hint).toBeNull();
     expect(button.getAttribute('aria-label')).not.toMatch(
       /Custom engine|Agent now uses/,
@@ -441,7 +441,7 @@ describe('ChatDockBody composer engine chip', () => {
       name: 'OpenCode',
     });
     const { engine } = await engineChip();
-    expect(engine).toBe('Engine & model');
+    expect(engine).toBe('Agent & model');
   });
 
   test('a conversation override is judged against its execution Agent', async () => {
@@ -656,7 +656,7 @@ describe('ChatDockBody composer engine chip', () => {
       const { engine, header } = await renderUnloaded(
         buildSession({ provider: 'claude' } as Partial<ChatSession>),
       );
-      expect(engine).toBe('Engine & model');
+      expect(engine).toBe('Agent & model');
       expect(header).toBeNull();
     });
 
@@ -677,7 +677,7 @@ describe('ChatDockBody composer engine chip', () => {
           }),
         ),
       );
-      expect(engine).toBe('Engine & model');
+      expect(engine).toBe('Agent & model');
       expect(header).toBeNull();
     });
   });

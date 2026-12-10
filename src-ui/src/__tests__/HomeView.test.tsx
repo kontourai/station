@@ -1148,7 +1148,7 @@ describe('HomeView', () => {
     ['gpt-5.4', 'gpt-5.4', 'Codex · gpt-5.4'],
     ['Model not reported', 'Codex', 'Codex'],
   ])(
-    'the compact start composer names the default selection (%s) on Run setup',
+    'the compact start composer names the default selection (%s) on Agent & model',
     (modelLabel, expected, accessibleName) => {
       fixtures.defaultModelLabel = modelLabel;
       fixtures.sessions = [workSession()];

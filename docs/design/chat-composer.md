@@ -46,7 +46,7 @@ and hover title, and the touch target stays at least 44px. The existing setup
 owner opens above the toolbar on desktop and as a bottom sheet on phones.
 
 With **Chat workspace** on, the model has its own chip. At composer widths of
-420px or less, Run setup folds to its marks and caret. A dot signals that the
+420px or less, Chat settings folds to its marks and caret. A dot signals that the
 Agent default differs, and the accessible description and open panel still
 name the session engine and Agent default.
 
@@ -416,16 +416,18 @@ connection. Returning to an earlier Session of the selected Agent can resume
 its engine context when Station verifies the original binding and engine
 support.
 
-With the Chat workspace preview enabled, the reply composer's model chip opens a
-searchable picker anchored to the chip on desktop and in a sheet on phones. It
-uses the current engine's catalog for changes within this chat and shows
-thinking effort on the selected model. The other engines appear under one
-**New chat** action. A compatible Agent uses the existing handoff flow.
+With the Chat workspace preview enabled, the reply composer’s **Agent & model**
+chip opens a searchable picker anchored to the chip on desktop and in a sheet
+on phones. The agent choices open the existing handoff flow.
 
-New chat, the default reply composer and the handoff dialog use the shared model picker.
-Their catalogs prefer the executing engine's models; another engine's profile
-aliases are not offered. Handoff runtime settings are retained with the exact
-request when a lost response requires a safe retry.
+Start and reply composers use `SessionModelPicker`. An agent-bound picker
+uses the catalog for that agent’s engine. **Favorites**, **Recent**, **All**,
+and search share that scope. The picker counts saved favorites it found on
+other engines, which stay saved for those engines’ pickers. **Effort** lists
+the levels the selected model reports. **Speed** is offered when the model
+reports multiple service tiers. The unscoped picker retains its provider rail.
+Handoff runtime settings stay with the exact request when a lost response
+requires a safe retry.
 On an engine override, **Use Agent defaults** returns to the authored engine and
 model through that handoff when the switch is open. Whenever it is not, the
 picker's reset is disabled with the reason (the open resolution's refusal reads
@@ -1395,7 +1397,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    blocks arming and no grant is active. The reply controls wrap when space is tight
    so each button stays reachable.
 
-### 3.1 Provider and model picker
+<a id="31-provider-and-model-picker"></a>
+
+### 3.1 Agent & model
 
 - Chat replies, Home and dock starts share one **Agent & model** button, with the
   Agent and engine marks and a compact model label (Agent · model when no
@@ -1414,8 +1418,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   approval states and engine-owned approval disclosures are preserved.
   When the Agent name is visible it truncates first to keep the model visible
   inside the button; the full values remain accessible.
-  Once a chat has a Session, the Engine & model
-  caption names the engine that Session runs on (its own connection for a generic ACP
+  Once a chat has a Session, the Agent & model
+  control names the engine that Session runs on (its own connection for a generic ACP
   engine), not the Agent's current connection: repointing an Agent does not move an
   open Session, and only a successor Session starts on the new engine. A
   model override the requested engine cannot apply per turn also starts a successor on
@@ -1429,8 +1433,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   engine's product and claims no move. When the Agent now points elsewhere, the caption
   marks the Agent row. The stacked engine icon opens the current engine and Agent default. On narrow phones a dot replaces the text badge.
   The picker identifies the connection in scope. Saving a model choice says
-  "Model selected" while the engine has yet to serve a turn. The closed Run
-  setup trigger says "Default differs" (see Agent & model in the composer toolbar). Once the Session's
+  "Model selected" while the engine has yet to serve a turn. The closed composer
+  settings trigger says "Default differs" (see Agent & model in the composer toolbar). Once the Session's
   engine binding has ended (`exited`, `closed`, `dead` or `error`), the caption says
   "Next turn on …", because the next turn starts a successor
   there. Since the closed trigger has no room for a destination name, the composer also
@@ -1448,10 +1452,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   effort keeps it open. The reset names the default it restores by its source
   (**Use project default**, **Use agent default**), or **Use source turn** for
   a fork's own Agent, never the choice it clears.
-- Search spans all ready Providers. A compact rail exposes Favorites, All, and
-  each Provider without teaching internal connection categories.
-- Unavailable Providers explain their status and are disabled. They can never
-  create a new invalid chat selection.
+- Agent-bound search spans the selected engine. The **All** collection shows
+  its model count. Change agents to see another engine’s models. The unscoped
+  picker retains provider navigation and shows why unavailable routes are disabled.
 - Favorites, recents, hidden models, and explicit order use one versioned
   account preference on this Station when signed in, with a device-local fallback.
   Pending actions compose locally; a stale composite replacement is refused

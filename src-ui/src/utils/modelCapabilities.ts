@@ -298,7 +298,7 @@ export function effortLabel(value: string): string {
 }
 
 /**
- * The reasoning effort a run requests, as the Run setup trigger names it.
+ * The reasoning effort a run requests, as the composer settings trigger names it.
  * Undefined when nothing was requested or the model does not report that
  * level: the engine's own default then applies, and a chip never names a
  * level it cannot know.

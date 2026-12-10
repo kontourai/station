@@ -6,7 +6,7 @@ import { deviceSettingsStub } from './device-settings-browser-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // Controls that need an API provider are stubbed; the four chips on the row
-// (Agent, Engine & model, Mode, Approval) are the real components.
+// (Agent, Agent & model, Mode, Approval) are the real components.
 const composerControls = ({
   autopilot = false,
   workspace = autopilot,
@@ -150,7 +150,7 @@ async function runningTurnGeometry(input: string, width = 390) {
   }
 }
 
-test('an empty phone draft during a turn gives Send/Steer room to Run setup', async () => {
+test('an empty phone draft during a turn gives Send/Steer room to Agent & model', async () => {
   const empty = await runningTurnGeometry('');
   const typed = await runningTurnGeometry('a follow-up');
   // Nothing to send or steer yet: the hidden group takes no room at all.
@@ -173,7 +173,7 @@ test('the desktop split button puts Send after a wider mode control', async () =
   expect(desktop.overflows).toBe(false);
 });
 
-test('Autopilot, Model and Run setup remain reachable in a busy phone composer', async () => {
+test('Autopilot, Agent & model and Chat settings remain reachable in a busy phone composer', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(
     runningTurn('A follow-up', 390, true),
     [deviceSettingsStub, composerControls({ autopilot: true })],
@@ -186,8 +186,8 @@ test('Autopilot, Model and Run setup remain reachable in a busy phone composer',
     const row = page.locator('.chat-controls-row');
     const buttons = [
       row.getByRole('button', { name: 'Autopilot off' }),
-      row.getByRole('button', { name: /^Engine & model/ }),
-      row.getByRole('button', { name: 'Run setup' }),
+      row.getByRole('button', { name: /^Agent & model/ }),
+      row.getByRole('button', { name: 'Chat settings' }),
     ];
     for (const button of buttons) {
       const box = (await button.boundingBox())!;
@@ -238,7 +238,7 @@ test.each([
       const row = page.locator('.chat-controls-row');
       const setup = row.getByRole('button', {
         name: workspace
-          ? /^Run setup.*Default differs/
+          ? /^Chat settings.*Default differs/
           : /with extended context/,
       });
       const send = row.locator('.chat-input__send-btn');
