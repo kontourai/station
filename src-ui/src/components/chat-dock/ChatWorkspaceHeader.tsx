@@ -34,22 +34,26 @@ import {
 } from '../icons/Glyph';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import type { ChatWorkspaceAction } from './chatHeaderActions';
+import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 import './ChatWorkspaceHeader.css';
 
 interface ChatWorkspaceHeaderProps {
   chrome: DockShellChrome;
   title: string;
   meta?: string;
+  parentChat?: SideChatParentLink;
   isMobile: boolean;
   fullscreen: boolean;
-  switcherOpen: boolean;
-  switcherId: string;
-  switcherTrigger: RefObject<HTMLButtonElement | null>;
-  onSwitchChat: () => void;
+  paletteOpen: boolean;
+  paletteId: string;
+  paletteAnchor: RefObject<HTMLDivElement | null>;
+  onSwitchChat: (opener: HTMLElement) => void;
   onBack: () => void;
   details?: {
     status: { word: string; text: string; tone: string } | null;
     open: boolean;
+    inline?: boolean;
+    controlsId?: string;
     trigger: RefObject<HTMLButtonElement | null>;
     onOpen: (trigger: HTMLElement) => void;
   };
@@ -60,6 +64,8 @@ interface ChatWorkspaceHeaderProps {
 const glyphs: Record<string, typeof InfoGlyph> = {
   'new-chat': NewChatGlyph,
   'open-chats': InboxGlyph,
+  'open-in-chats': InboxGlyph,
+  'open-in-dock': SidebarGlyph,
   'panel-files': DiffGlyph,
   'browse-turns': TimeGlyph,
   'event-replay': TimeGlyph,
@@ -68,6 +74,7 @@ const glyphs: Record<string, typeof InfoGlyph> = {
   'chat-settings': SettingsGlyph,
   rename: EditGlyph,
   fork: BranchGlyph,
+  'open-side-chat': BranchGlyph,
   'tool-details': CodeGlyph,
   reasoning: BrainGlyph,
   'close-chat': CloseGlyph,
@@ -120,7 +127,8 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
           key: 'chats',
           label: 'Chats',
           glyph: <InboxGlyph />,
-          expanded: props.switcherOpen,
+          haspopup: 'dialog',
+          expanded: props.paletteOpen,
           onSelect: props.onSwitchChat,
         },
       ];
@@ -146,7 +154,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
           key: 'details',
           label: 'Details',
           glyph: <InfoGlyph />,
-          haspopup: 'dialog',
+          haspopup: details.inline ? undefined : 'dialog',
           expanded: details.open,
           shortcut: detailsShortcut || undefined,
           onSelect: details.onOpen,
@@ -263,38 +271,47 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
           type="button"
           className="chat-workspace-header__chats"
           aria-label={isMobile ? 'Back to Chats' : 'Chats'}
-          aria-expanded={isMobile ? undefined : props.switcherOpen}
+          aria-haspopup={isMobile ? undefined : 'dialog'}
+          aria-expanded={isMobile ? undefined : props.paletteOpen}
           aria-controls={
-            isMobile || !props.switcherOpen ? undefined : props.switcherId
+            isMobile || !props.paletteOpen ? undefined : props.paletteId
           }
           data-reveal-chat=""
-          onClick={isMobile ? props.onBack : props.onSwitchChat}
+          onClick={
+            isMobile
+              ? props.onBack
+              : (event) => props.onSwitchChat(event.currentTarget)
+          }
         >
           {isMobile ? <ArrowLeftGlyph /> : <SidebarGlyph />}
         </button>
       )}
-      <div className="chat-workspace-header__title-zone">
+      {props.parentChat && (
+        <div className="chat-workspace-header__leading">
+          <SideChatBackLink parent={props.parentChat} />
+        </div>
+      )}
+      <div
+        className="chat-workspace-header__title-zone"
+        ref={props.paletteAnchor}
+      >
         {childTrail ? (
           <div className="chat-workspace-header__child">{childTrail}</div>
-        ) : isMobile ? (
-          <div className="chat-workspace-header__title">
-            <span>{props.title}</span>
-            {props.meta && <small>{props.meta}</small>}
-          </div>
         ) : (
           <button
-            ref={props.switcherTrigger}
             type="button"
             className="chat-workspace-header__title"
             aria-label={`Switch chat: ${props.title}`}
-            aria-expanded={props.switcherOpen}
-            aria-controls={props.switcherOpen ? props.switcherId : undefined}
+            aria-haspopup="dialog"
+            aria-expanded={props.paletteOpen}
+            aria-controls={props.paletteOpen ? props.paletteId : undefined}
             data-working-chat-origin=""
             data-reveal-chat=""
-            onClick={props.onSwitchChat}
+            onClick={(event) => props.onSwitchChat(event.currentTarget)}
           >
             <span>{props.title}</span>
-            <ArrowDownGlyph />
+            {isMobile && props.meta && <small>{props.meta}</small>}
+            {!isMobile && <ArrowDownGlyph />}
           </button>
         )}
         {details && (
@@ -302,13 +319,14 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             ref={details.trigger}
             type="button"
             className="chat-workspace-header__status"
-            data-compact={model.compactStatus || undefined}
+            data-compact={isMobile || model.compactStatus || undefined}
             data-tone={details.status?.tone}
             aria-label={
               details.status ? `Details: ${details.status.text}` : 'Details'
             }
             aria-expanded={details.open}
-            aria-haspopup="dialog"
+            aria-controls={details.controlsId}
+            aria-haspopup={details.inline ? undefined : 'dialog'}
             title={
               details.status ? `This chat: ${details.status.text}` : 'This chat'
             }
@@ -318,7 +336,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
               className="chat-workspace-header__status-dot"
               aria-hidden="true"
             />
-            {!model.compactStatus && (
+            {!isMobile && !model.compactStatus && (
               <span>{details.status?.word ?? 'Details'}</span>
             )}
           </button>
@@ -362,13 +380,18 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         {model.docked && (
           <button
             type="button"
+            className="chat-workspace-header__dock-toggle"
             aria-label={chrome.isDockOpen ? 'Hide chat' : 'Show chat'}
+            aria-expanded={chrome.isDockOpen}
             title={chrome.isDockOpen ? 'Hide chat' : 'Show chat'}
+            // The chevron points the way the dock will move: toward its edge
+            // while open, back out of it while collapsed. The button carries
+            // the state, since a glyph renders no attributes of its own.
+            data-placement={chrome.effectiveDockSlotPlacement}
+            data-collapsed={chrome.isDockOpen ? undefined : ''}
             onClick={() => chrome.setRegionOpen(!chrome.isDockOpen)}
           >
-            <ArrowDownGlyph
-              data-placement={chrome.effectiveDockSlotPlacement}
-            />
+            <ArrowDownGlyph />
           </button>
         )}
       </div>

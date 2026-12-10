@@ -68,6 +68,20 @@ const COMPACT_SIDE_BAR_WIDTH = 400;
 const TOGGLE_EXEMPT =
   'a, button, [role="button"], [role="link"], [role="tab"], input, select, textarea, [data-dock-toggle-shield]';
 
+/**
+ * Whether a click on the bar began on a control the bar's own toggle must
+ * leave alone. Read from the event's dispatch path, not `target.closest`: a
+ * control's own handler can re-render it before the click bubbles here, and
+ * when that swaps the pressed glyph (Maximize becomes Restore size) the
+ * target is detached and `closest` finds no button. The bar then took the
+ * press as its own and collapsed the dock the control had just maximized.
+ */
+function startedOnToggleExemptControl(event: Event): boolean {
+  return event
+    .composedPath()
+    .some((node) => node instanceof Element && node.matches(TOGGLE_EXEMPT));
+}
+
 function RegionAddGlyph() {
   return (
     <svg
@@ -874,11 +888,7 @@ export function RegionChromeBar({
       }
     };
     const onClick = (event: MouseEvent) => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest(TOGGLE_EXEMPT)
-      )
-        return;
+      if (startedOnToggleExemptControl(event)) return;
       applyDockSnap(isDockOpen ? 'collapsed' : 'half');
     };
     if (!isDockOpen && selectedSurfaceId === 'chat')

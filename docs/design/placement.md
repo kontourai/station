@@ -122,6 +122,16 @@ height below the app toolbar. Resize controls keep their saved sizes within
 the space available. A vertical separator uses 16px arrow steps, and
 double-click restores its default. The app toolbar stays above the workspace.
 
+The preview adds **Chats** to the sidebar. The `/chats` route gives the shared
+conversation pane the full height below the app toolbar. Opening a conversation
+from the list selects `/chats/<id>` and creates a browser history entry. Starting
+the first chat from the empty route, closing the selected chat, and resolving its
+canonical address replace the current entry. A link that cannot open offers Retry.
+The chat header's **Details** and **Changes** controls activate the inspector.
+**Files** and **Terminal** use the chat's working folder. Switching chats detaches
+the terminal view and the shell keeps running. On narrow screens
+the same panel opens on demand.
+
 **Layer 1: shell regions.** The shell owns four fixed slots: `main`, `left`,
 `right`, `bottom` (`REGION_IDS`, `src-ui/src/regions/region-model.ts`). Each
 holds registered **surfaces** — `RegionState.panes`, in tab order, with
@@ -274,9 +284,41 @@ every other route. These rules make it a region rather than a special case
     name is not mistaken for its earlier self), so an entry the browser makes at
     the very address the layer was opened on (the fragment changed and then set
     back) is still a new entry. A fragment entry is stamped when a traversal
-    first lands on it. Back from a fragment entry returns to the
-    layer's own entry; the next Back dismisses it. A retained phone reader
-    registers its own Back step at the selected destination, below new dialogs.
+    first lands on it. Back from a fragment entry returns to the entry it came
+    from. Back past the layer's own entry dismisses it. A retained phone
+    reader registers its own Back step at the selected destination, below new
+    dialogs.
+
+    When a fragment change follows a transcript chat link in that same phone
+    reader, the navigation store asks the layer to recognize the new entry
+    against the linked chat's page before notifying subscribers. One history
+    write gives the entry the reader's marker, a fragment stamp, the
+    transcript-link flag and its own navigation index. The store advances
+    its index and drops discarded Forward destinations after the write
+    succeeds. Back removes the fragment and keeps the linked chat. Further
+    Back presses return to the originating chat and then to Inbox. The marker
+    lets another transcript link continue the same reader and lets a reload
+    reattach on the fragment. Closing the reader on either the link or the
+    fragment removes the marker and preserves that entry's index. The dock
+    uses the linked chat's index to choose the slide direction, so a fragment
+    change alone does not leave a slide pending.
+
+    Fragments on ordinary reader entries get the layer stamp alone. A
+    lightweight section push preserves the layer marker and its traversal
+    stamps. It borrows the navigation index and drops the indexed-entry and
+    reader source-index fields. Closing the reader on that copy assigns a new
+    index so Back can consult a registered navigation guard.
+
+    **Known limits**
+
+    - A dialog stacked above a linked reader owns its fragment. The dialog
+      stays open, and the reader underneath can fall back to the source chat.
+    - **Back to Chats** on a linked fragment shows Chats and leaves the history
+      entry in place. The first browser Back removes the fragment. Chats stays
+      on screen.
+    - In browsers that cannot report entry positions, Back, Forward, Back
+      after closing a linked fragment can skip the linked chat on the last
+      Back and land on the source chat.
 
     Where the browser reports where entries sit (the Navigation API), two more
     rules apply. A traversal that lands below a layer's own entry (a jump of
@@ -1478,7 +1520,8 @@ terminal belongs under the conversation that is driving it), Files stays on
 the left (`coding:file-browser`), and everything else that is not Home
 defaults to the right: Activity, Agents, Device, Diff, and the
 instance-keyed families (`pr:`, `file-preview:`, `browser-preview:`, `board:`,
-`layout:` and, since #3964, `plugin-pane:`). A plugin-opened terminal
+`layout:`, `plugin-pane:`, and `visual-reply:`). The visual reply tab starts
+on the right when the transcript offers **Open beside**. A plugin-opened terminal
 (`terminal-pane:`) defaults to the bottom, with the Coding terminal. Home's only placement is
 `main`. The table is pinned in `region-model.test.ts`, so a later change to
 any entry is an argued edit rather than a drift.

@@ -344,7 +344,9 @@
 
     "src-ui/src/components/home/FoundEngines.tsx",
 
-    "src-ui/src/views/settings/AboutYouSettings.tsx"
+    "src-ui/src/views/settings/AboutYouSettings.tsx",
+
+    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"
   ],
 
   "checks": [

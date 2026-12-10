@@ -1097,6 +1097,12 @@ legacy unscoped callers keep their existing behavior. See the
 [review HTTP contract](api.md#review-an-immutable-task-output) for authority,
 idempotency, compatibility and the meaning of reviewer acceptance.
 
+On a Station offering **Visual reply actions**, the React-free client accepts
+`createTaskOutputClient(apiBase, taskId, {htmlReply}, options?)` to keep the
+published page as a Task output with an `html-reply` source. `pinBoardWidget(apiBase, {reference, htmlReply},
+options?)` pins a reference to the same page. Both calls use the captured
+request scope and the Station checks current access to the page and destination.
+
 ### Task room attachments
 
 Account-bound Devices admitted to a shared Task room can use the existing room
@@ -2171,6 +2177,10 @@ explicit captured scope. The generic wrapper does not add authority, validate a
 response, or partition an arbitrary caller-supplied key. Follow each operation's
 scope contract rather than assuming every SDK query is interchangeable.
 
+The outbound peer inventory (`usePeerCredentialsQuery`) uses the configured
+Station. A refused HTTP response carries its status in `StationHttpError`.
+For remote callers, this inventory requires the `access:manage` grant.
+
 ### Remote session history
 
 `fetchRemoteSessionHistory(environmentId, threadId, { cursor?, turnLimit? },
@@ -2296,6 +2306,17 @@ was added before. It invalidates `['me', 'layouts']`. The server refuses a pane
 that needs a project, a plugin the caller cannot see, and every call while the
 `pane-apps` Feature Preview is off. `isWorkspacePaneAppScreen` from the Pane
 subpath says which panes qualify.
+
+### `usePluginLayoutAppsCapability(enabled?)` and `useAddPluginLayoutAppMutation(options?)`
+
+`usePluginLayoutAppsCapability()` reads whether the host advertises
+`pluginLayoutApps`, with the same `null` meaning as above.
+`useAddPluginLayoutAppMutation()` posts `{ plugin, layoutSlug? }` to
+`/api/me/layouts/from-plugin-layout` (client: `addPluginLayoutApp`) and
+answers the caller's Board made from that plugin layout, the one it already
+made when the layout was added before. It invalidates `['me', 'layouts']`. The
+server refuses a layout that needs a repository, a plugin the caller cannot
+see, and every call while the `pane-apps` Feature Preview is off.
 
 ### `useConversationsQuery(agentSlug: string | undefined, config?)`
 
@@ -3942,6 +3963,12 @@ Fetches provider override state for a plugin. Disabled when `pluginName` is unde
 
 Installs a plugin from a source URL. Invalidates plugins, layouts, and agents caches on success.
 
+Optional `agentEngines` names the engine connection each contributed Agent
+runs on (`null`: Station's own engine), for Agents whose preview component
+carries `engine`. Send it only when `usePluginAgentEnginesCapability()`
+returns `true`: `false` is a host without the field, `null` an unreadable
+handshake. See [install](api.md#install-plugin).
+
 For verified registry acquisitions, carry the preview's optional
 `registryTrustRevision` in root and dependency consent. The normal SDK/CLI/UI
 paths forward it as an opaque precondition. A preview dependency's
@@ -4150,6 +4177,11 @@ skip decisions; the mutation does not create approval on the caller's behalf.
 const { mutate } = usePluginRegistryInstallMutation();
 mutate({ id: 'my-plugin', action: 'install', consent: reviewedConsent, skip: reviewedSkips });
 ```
+
+Optional `agentEngines` works as on `usePluginInstallMutation()`. Send it only
+when `usePluginRegistryAgentEnginesCapability()` returns `true` (`false`: a
+host whose registry install drops it; `null`: an unreadable handshake). See
+[registry install](api.md#install-plugin-from-registry).
 
 ### `useReloadPluginsMutation()`
 
@@ -6349,6 +6381,10 @@ own these stages.
 
 ## Package lifecycle results
 
+`listPlugins` reports `browserDisabled: true` for an installed plugin whose
+browser code was disabled in [Safe mode](../guides/plugins.md#safe-mode).
+`hasBundle` describes the installed artifact.
+
 `listPlugins` also reports optional `installationReadiness`: `ready`,
 `pending` (with `recovery: "review"`: the plugin is not active), or `unavailable`.
 A row also carries `activationInFlight: true` while this server is still
@@ -6809,6 +6845,31 @@ it changes nothing in what the read returns (see the [API reference](api.md#keep
 The [client](../../packages/sdk/src/client/conversation-pull-request-links.ts)
 and [route/store boundary](../../src-server/routes/pull-requests/conversation-pull-request-links.ts)
 own explicit links separately from provider-derived or Task-kept references.
+
+## Worktree settlement
+
+`@kontourai/station-sdk/project-worktrees` exports
+`getProjectWorktrees(apiBase, slug, options?)`. It reads a Project's kept chat
+worktrees, which ones the caller may discard, the other linked checkouts the
+caller may see, and whether the repository checks were complete.
+See the [client](../../packages/sdk/src/client/project-worktrees.ts).
+
+`@kontourai/station-sdk/worktree-settlement` reads the worktree a chat holds
+and discards it. `getSessionWorktreeSettlement(apiBase, sessionId, options)`
+returns `{settlement, worktree}`; with `inspect: true` it also returns
+`inspection`, what a discard would lose now, which makes Station run Git.
+`containsSubmodules` means the host blocks the discard and returns
+`blockedDetail` for display. When a folder is already missing, use the
+inspection's `head` if present and show that its uncommitted state is unknown.
+`discardSessionWorktree(apiBase, sessionId, {requestKey, expectedHead,
+acceptUncommittedLoss})` removes the folder and the branch; only a signed-in
+person may, a retry reuses its `requestKey`, and a host with submodule data
+refuses with `worktree-has-submodules`. Use `discardRefusalMessage(error)`
+to show the sentence only when a verified Station reply marked it for display.
+Any Session of the chat names
+the worktree. Pass the captured `requestScope` in the request options. See
+[Session worktree settlement](api.md#session-worktree-settlement) and the
+[client](../../packages/sdk/src/client/worktree-settlement.ts).
 
 ## Pull request agent feedback
 

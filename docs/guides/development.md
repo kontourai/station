@@ -1248,14 +1248,17 @@ Station's wrapper:
 node scripts/run-veritas-readiness.mjs --changed-from origin/main --changed-to HEAD
 ```
 
-Veritas diffs `--changed-from A --changed-to B` as the two-point range `A..B`.
-Once `origin/main` moves past the branch's base, that range includes files
-from newer `main` that the worktree doesn't have, and readiness fails with
-`ENOENT`. The wrapper replaces a `--changed-from` ref that is not an ancestor
-of `--changed-to` with their `git merge-base` (the `A...B` base) and passes an
-ancestor such as an explicit base SHA through unchanged. Calling
-`npx --no @kontourai/veritas readiness --changed-from origin/main` directly
-skips that step, so pass `$(git merge-base origin/main HEAD)` there instead.
+Veritas uses the two-point range `A..B` for `--changed-from A --changed-to B`.
+If `origin/main` advances beyond the branch's base, that range can include
+changes from newer `main` that the branch never made. The wrapper uses the
+merge base when the two refs have diverged and passes an ancestor such as an
+explicit base SHA through unchanged. When invoking Veritas directly, pass
+`--changed-from "$(git merge-base origin/main HEAD)"`.
+
+Veritas 1.12.4 handles deleted paths during readiness even when a directory
+replaces a deleted file or a file replaces the parent directory of a deleted
+child. Readiness keeps those deletions in scope for boundary checks and
+continues scanning new or modified files for content rules.
 
 `npm run ci:fast` runs affected tests
 against `STATION_CI_FAST_BASE` first, then fixed runtime, lockfile, workflow,

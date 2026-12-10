@@ -1,0 +1,15 @@
+{
+  "revision": "9185f1a1d84c6799241ee810c46d294a3e09f978",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Checked the linked terminal socket transport section. The Board pin name reservation leaves that API contract and anchor intact.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API and SDK reference links and their integration evidence requirements against the visual reply entries. The reserved Board widget prefix and typed HTML source leave the integration route and evidence requirements intact.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the ordinary pin request schema for the reserved html-reply: prefix and followed the visual reply pin and Task output handlers for scope, authorization and download behavior.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the React-free create call returns the Task output record with an html-reply source, that the strict Task output parser admits that source alongside workspace-file, and that draft availability stays local to the transcript view.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/task-outputs.ts","src-ui/src/components/chat/PublishedHtmlReply.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK reference routing and public client declaration. The HTML source is part of the existing Task output contract and the client continues to consume it through the contracts package.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

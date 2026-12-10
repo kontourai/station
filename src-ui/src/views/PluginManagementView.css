@@ -739,6 +739,12 @@
 .plugins__registry-item--skipped {
   opacity: 0.5;
 }
+.plugins__registry-item--engine {
+  flex-wrap: wrap;
+}
+.plugins__preview-agent-engine {
+  flex-basis: 100%;
+}
 .plugins__preview-label {
   display: flex;
   align-items: center;
@@ -1041,4 +1047,29 @@
 .plugins__reinstall-permissions {
   margin: 0 0 6px;
   padding-left: 1.25rem;
+}
+
+/* ── Install review: where it goes and permissions (#5462) ── */
+.plugins__preview-placement,
+.plugins__preview-permissions {
+  display: grid;
+  gap: var(--k-space-2);
+  margin-top: var(--k-space-3);
+}
+.plugins__preview-heading {
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  font-weight: 600;
+  margin: 0;
+}
+.plugins__preview-note {
+  color: var(--k-text-muted);
+  margin: 0;
+}
+.plugins__preview-permission-list {
+  display: grid;
+  gap: var(--k-space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }

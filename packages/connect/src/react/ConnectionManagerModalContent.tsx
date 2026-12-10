@@ -264,6 +264,24 @@ export function ConnectionManagerModalContent({
     restorePairingCodeFocusRef.current = false;
     pairingCodeTriggerRef.current?.focus();
   }, [panel]);
+  // The dialog mounts its content only while open, so each open asks again.
+  // The Stations page stays mounted, so it also asks again whenever the
+  // window regains focus or becomes visible (a preview turned on or off
+  // elsewhere). Both ask again when the selected Station changes.
+  const [pageVisibilityEpoch, setPageVisibilityEpoch] = useState(0);
+  useEffect(() => {
+    if (!isPage) return;
+    const reask = () => {
+      if (document.visibilityState !== 'hidden')
+        setPageVisibilityEpoch((epoch) => epoch + 1);
+    };
+    window.addEventListener('focus', reask);
+    document.addEventListener('visibilitychange', reask);
+    return () => {
+      window.removeEventListener('focus', reask);
+      document.removeEventListener('visibilitychange', reask);
+    };
+  }, [isPage]);
   const {
     discovering,
     candidates,
@@ -271,7 +289,9 @@ export function ConnectionManagerModalContent({
     providerCount,
     refresh: refreshCandidates,
     cancel: cancelCandidates,
-  } = useConnectionCandidates();
+  } = useConnectionCandidates({
+    availabilityKey: `${activeConnection?.id ?? ''}${isPage ? `#${pageVisibilityEpoch}` : ''}`,
+  });
   useEffect(() => {
     if (panel !== 'discover') return;
     refreshCandidates();

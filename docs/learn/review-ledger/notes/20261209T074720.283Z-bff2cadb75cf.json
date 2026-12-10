@@ -1,0 +1,65 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/api.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"The only change in src-desktop/src/lib.rs widens the station-discovery plugin registration and desktop_discovery module cfg from Windows to Windows and macOS. Checked each citing page: none besides the separately reviewed Nearby owners makes a claim about that registration, so their statements are unaffected.","inputs":["src-desktop/src/lib.rs"]}
+  ]
+}

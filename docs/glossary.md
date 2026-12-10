@@ -429,12 +429,10 @@ retired names.
 > tab groups and splits; a pane or page may hold **panels**. The user's choices
 > across all of that are the **arrangement**.
 
-## Shell kernel and distribution manifests (designed, not built)
+## Shell kernel and distribution manifests
 
 These terms name accepted design in
 [design/shell-plugins-distributions.md](design/shell-plugins-distributions.md).
-Nothing computes them yet except where an entry says so. Use them only for
-that design until their slices ship.
 
 - **Distribution** — always qualify it. **Release distribution** is how Station
   binaries reach users: trains and channels
@@ -455,9 +453,10 @@ that design until their slices ship.
   default filler. Today's Home-role grant is the existing partial case
   ([`workspace-home-role.ts`](../packages/contracts/src/workspace-home-role.ts)).
 - **Safe mode** — a kernel boot state that loads no plugin browser code and
-  shows sign-in, Settings and the plugin manager. It is not built. It is
-  unrelated to the `--safe-mode` flag that `station triage` passes to the
-  Claude CLI.
+  gives the Station operator access to installed-plugin recovery.
+  [Safe mode guide](guides/plugins.md#safe-mode)
+  [`station triage`](../packages/cli/src/commands/triage.ts) passes its own
+  `--safe-mode` flag to the Claude CLI for the triage subprocess.
 - **Layout subject** — the project a Layout is *about*, separate from its
   owner (`LayoutOwner`). A project layout's subject is its project; a Board
   has none; a personal project layout is principal-owned with a project
@@ -535,7 +534,7 @@ release delivery.
 | This device's saved binding to one Station | **Station** (verbs: Add / Edit / **Forget**) |
 | A project's named view | **Layout** |
 | Something installable with a screen of its own | **App**: **Apps › Discover** finds them and **Apps › Library** manages what is installed. Not the Project's **Library** of files. "Plugin" stays the packaging and developer word |
-| The sidebar section after Projects | **Apps**: one row for each Layout you own, each with its own icon, then **Discover**, which opens **Apps › Discover**. Today's Boards are such Layouts, so both meanings of Apps are one: things with a screen of their own. |
+| The sidebar section after Projects | **Apps**: one row for each Layout you own, each with its own icon, then **Discover**, which opens **Apps › Discover**. Today's Boards are such Layouts, so both meanings of Apps are one: things with a screen of their own. An installed app reaches a row through **Add to my apps** on its detail or **Where it goes** in its install review; chat steps about plugins say "app" too ("Proposed adding an app"). |
 | An MCP server that provides tools | **Tool server** |
 | A catalogue of one kind of installable thing (skills, tool servers, layouts) | **Browse <kind>** ("Browse skills"), a page opened from where that kind is used. Not "Registry" |
 | A place at the edge of the window a surface can occupy | **Region** |

@@ -1,0 +1,27 @@
+{
+  "revision": "eb7769dc9e162bd8930f117eb426d80d5ed47eb7",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the Chat workspace preview setting against the shared sidebar and phone filter, device settings registry and device reset plan. A chosen status is saved on the device, and Restore device defaults restores All statuses.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the chat status classification against the cited device settings, placement and reset rules. The sidebar and phone read the same device preference. The reset plan uses its registered All statuses default when the saved selection differs.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the chat status classification against the cited device settings, placement and reset rules. The sidebar and phone read the same device preference. The reset plan uses its registered All statuses default when the saved selection differs.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Reviewed the chat status classification against the cited device settings, placement and reset rules. The sidebar and phone read the same device preference. The reset plan uses its registered All statuses default when the saved selection differs.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the chat status classification against the cited device settings, placement and reset rules. The sidebar and phone read the same device preference. The reset plan uses its registered All statuses default when the saved selection differs.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the chat status classification against the cited device settings, placement and reset rules. The sidebar and phone read the same device preference. The reset plan uses its registered All statuses default when the saved selection differs.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the public preview table alongside the Preview and agent-efficiency guides. The added entry describes the device-local chat status choice and its reset behavior under the existing Chat workspace preview.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the public preview table alongside the Preview and agent-efficiency guides. The added entry describes the device-local chat status choice and its reset behavior under the existing Chat workspace preview.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the mounted Chats inspector test. The harness settles the real lazy import before checking the same Details, Changes and failed route recovery behavior.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the mounted Chats inspector test. The harness settles the real lazy import before checking the same Details, Changes and failed route recovery behavior.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the mounted Chats inspector test. The harness settles the real lazy import before checking the same Details, Changes and failed route recovery behavior.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}

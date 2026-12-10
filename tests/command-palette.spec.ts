@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 function json(body: unknown, status = 200) {
   return {
@@ -145,6 +146,7 @@ async function seedRoutes(page: Page) {
 
     await route.fulfill(json({ success: true, data: [] }));
   });
+  await mockShellRecoveryStatus(page);
 }
 
 test.describe('Command palette', () => {

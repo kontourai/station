@@ -12,6 +12,7 @@ import {
   type LayoutComponent,
 } from '@kontourai/station-sdk';
 import { createElement } from 'react';
+import { shellAdmitsPluginBundles } from '../app-shell/shellBootAdmission';
 import { isolatedPluginLayout } from '../components/plugins/isolatedPluginLayout';
 import type { PluginFrameHostProps } from '../components/plugins/PluginFrameHost';
 import { nativePlatformPromise } from '../platform/native';
@@ -102,7 +103,11 @@ function prefetchStylesheet(
   };
 }
 
-export type PluginRegistryLoadState = 'loading' | 'ready' | 'degraded';
+export type PluginRegistryLoadState =
+  | 'loading'
+  | 'ready'
+  | 'degraded'
+  | 'paused';
 export type PluginRegistrySettledLoadState = Exclude<
   PluginRegistryLoadState,
   'loading'
@@ -299,6 +304,7 @@ export class PluginRegistry {
     private readonly platformPromise: PromiseLike<{
       readonly platform: 'web' | 'tauri';
     }> = nativePlatformPromise,
+    private readonly admitsBundles: () => boolean = () => true,
   ) {}
 
   subscribe = (listener: () => void) => {
@@ -334,6 +340,10 @@ export class PluginRegistry {
   }
 
   async initialize(): Promise<PluginRegistrySettledLoadState> {
+    if (!this.admitsBundles()) {
+      this.setLoadStatus('paused');
+      return 'paused';
+    }
     const apiBase = this.apiBase;
     const apiBaseGeneration = this.apiBaseGeneration;
     const signal = this.apiBaseAbortController.signal;
@@ -395,6 +405,7 @@ export class PluginRegistry {
       let allBundlesLoaded = true;
       const installable = (plugin: any) =>
         plugin.hasBundle &&
+        plugin.browserDisabled !== true &&
         (plugin.installationReadiness === undefined ||
           plugin.installationReadiness?.state === 'ready');
       const prefetchedCss =
@@ -402,6 +413,7 @@ export class PluginRegistry {
           ? new Map<string, PrefetchedStylesheet>()
           : this.prefetchBundles(plugins.filter(installable), apiBase, signal);
       for (const plugin of plugins) {
+        if (!this.admitsBundles()) break;
         if (!installable(plugin)) continue;
         if (remoteBrowserIsolation || remoteNativeIsolation) {
           if (!this.registerIsolatedPlugin(plugin, registryGeneration)) {
@@ -490,7 +502,7 @@ export class PluginRegistry {
   retryUnavailableInventory(): void {
     // Every load clears the flag before its first await, so this also refuses
     // to start a re-read beside a load in flight.
-    if (!this.inventoryRetryable) return;
+    if (!this.admitsBundles() || !this.inventoryRetryable) return;
     if (this.healthyProbesToSkip > 0) {
       this.healthyProbesToSkip -= 1;
       return;
@@ -583,6 +595,7 @@ export class PluginRegistry {
     apiBaseGeneration: number,
   ): boolean {
     return (
+      this.admitsBundles() &&
       this.apiBase === apiBase &&
       this.apiBaseGeneration === apiBaseGeneration &&
       (isLoopbackPluginOrigin(apiBase) ||
@@ -863,12 +876,12 @@ export class PluginRegistry {
     desktopDelivery = false,
     prefetched?: PrefetchedStylesheet,
   ): Promise<void> {
+    if (
+      signal.aborted ||
+      !this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration)
+    )
+      return;
     if (desktopDelivery) {
-      if (
-        signal.aborted ||
-        !this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration)
-      )
-        return;
       const link = document.createElement('link');
       link.rel = 'stylesheet';
       link.referrerPolicy = 'no-referrer';
@@ -962,6 +975,9 @@ export class PluginRegistry {
     registrationKey: string;
     signal: AbortSignal;
   }): Promise<PluginDraftBundle> {
+    if (!this.admitsBundles()) {
+      throw new Error('Plugin bundles are disabled during shell recovery.');
+    }
     if (!(await this.executesBundlesInProcess())) {
       throw new Error('Plugin drafts do not run on this connection.');
     }
@@ -1009,6 +1025,10 @@ export class PluginRegistry {
 
   /** Reload — re-fetch plugin list and load any new bundles */
   reload(): Promise<PluginRegistrySettledLoadState> {
+    if (!this.admitsBundles()) {
+      this.setLoadStatus('paused');
+      return Promise.resolve('paused');
+    }
     if (this.reloadInFlight) {
       // Every caller gets a fresh pass behind the running one: its read may
       // predate an install or a recovery. Behind a background re-read, show
@@ -1076,6 +1096,10 @@ export class PluginRegistry {
     // rather than trusting whatever the window holds.
     delete (window as any).__station_ai_plugins;
     const loadState = await this.initialize();
+    if (!this.admitsBundles()) {
+      this.setLoadStatus('paused');
+      return 'paused';
+    }
     if (this.failure !== 'registry-unavailable')
       this.resetHealthyProbeBackoff();
     // A pass queued behind a background re-read reports the outcome; showing
@@ -1239,4 +1263,7 @@ export class PluginRegistry {
   }
 }
 
-export const pluginRegistry = new PluginRegistry();
+export const pluginRegistry = new PluginRegistry(
+  nativePlatformPromise,
+  shellAdmitsPluginBundles,
+);

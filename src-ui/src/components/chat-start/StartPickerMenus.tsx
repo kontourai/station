@@ -7,6 +7,7 @@ import {
 } from '../../hooks/useExecutionStationCatalog';
 import type { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import type { useStartSelection } from '../../hooks/useStartSelection';
+import type { SelectableModel } from '../../utils/modelCapabilities';
 import type { AgentFixRoute } from '../AgentReadinessCell';
 import { agentFixRoute } from '../AgentReadinessCell';
 import { LazyBoundary } from '../LazyBoundary';
@@ -29,7 +30,13 @@ const loadNewProjectModal = () =>
   }));
 
 export type StartPickerMenu = {
-  kind: 'agents' | 'project' | 'create-project' | 'model' | 'station';
+  kind:
+    | 'agents'
+    | 'project'
+    | 'create-project'
+    | 'model'
+    | 'add-model'
+    | 'station';
   trigger: HTMLElement | null;
   agentSlug?: string;
 };
@@ -49,6 +56,7 @@ export function StartPickerMenus({
   enablePending,
   interactionDisabled,
   onChooseProject,
+  addModel,
   canCreateProject = true,
   projectOverride,
   icons,
@@ -68,6 +76,10 @@ export function StartPickerMenus({
   enablePending: boolean;
   interactionDisabled?: boolean;
   onChooseProject: (context: string) => void;
+  addModel?: {
+    unavailableReason: (model: SelectableModel) => string | undefined;
+    onChoose: (model: SelectableModel) => void;
+  };
   canCreateProject?: boolean;
   projectOverride?: {
     options: ComponentProps<typeof StartProjectMenu>['options'];
@@ -221,18 +233,37 @@ export function StartPickerMenus({
         onClose={close}
       />
     );
+  const pickerProps = {
+    anchor: menu.trigger,
+    layer,
+    models: executionModelsForAgent(agent),
+    loading: modelsLoading,
+    modelConnections,
+    onClose: close,
+  };
+  if (menu.kind === 'add-model') {
+    if (!addModel) return null;
+    return (
+      <StartModelPicker
+        {...pickerProps}
+        models={pickerProps.models.map((model) => {
+          const unavailableReason = addModel.unavailableReason(model);
+          return unavailableReason
+            ? { ...model, available: false, unavailableReason }
+            : model;
+        })}
+        onSelect={addModel.onChoose}
+      />
+    );
+  }
   return (
     <StartModelPicker
+      {...pickerProps}
       profile={agent}
       projectSelected={Boolean(viewModel.selectedProject)}
       onEnvironmentChange={(environmentId) =>
         start.setExecutionEnvironment(agent, environmentId)
       }
-      anchor={menu.trigger}
-      layer={layer}
-      models={executionModelsForAgent(agent)}
-      loading={modelsLoading}
-      modelConnections={modelConnections}
       choice={start.modelChoiceFor(agent)}
       defaultModel={defaultEffectiveModelForAgent(agent)}
       onSelect={(model) => start.chooseModel(agent, model)}
@@ -240,7 +271,6 @@ export function StartPickerMenus({
       onRuntimeOptionChange={(key, value) =>
         start.setRuntimeOption(agent, key, value)
       }
-      onClose={close}
     />
   );
 }

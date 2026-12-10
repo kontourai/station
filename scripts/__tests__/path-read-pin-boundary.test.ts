@@ -238,6 +238,11 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   // __fixtures__/, and its only readFileSync is that host's pid file in the
   // temp home it spawns into. No repository source to pin.
   'packages/supervisor/src/__tests__/workloads.test.ts',
+  // #6048: its module-anchored reads are the CLI's `logical.test` TLS
+  // certificate and key under fixtures/, for a real HTTPS probe target. No
+  // repository source to pin; its import of tailscale-serve-exposure.ts
+  // selects it for source changes.
+  'src-server/services/connections/__tests__/tailscale-serve-exposure.test.ts',
   // Device hosts: these read only their own fixtures (real OpenSSH
   // transcripts, anchored to the test file) or, for the resolver, walk the
   // server source tree to prove a structural rule. Neither names a source
@@ -720,6 +725,9 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'git ls-files inside the temporary project it creates',
   'src-server/runtime/conversation/__tests__/runtime-event-log.test.ts':
     WRAPS_FS,
+  // Snapshots the three coding checkouts created under trackTempDirs.
+  'src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts':
+    TEMP_VIA_FIXTURE,
   'src-server/services/plugins/__tests__/example-manifest-fields.test.ts':
     'walks examples/; its examples/** edge selects it',
   'src-server/services/projects/__tests__/plugin-publish-service.test.ts':

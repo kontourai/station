@@ -30,6 +30,7 @@ import {
 } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
+  type ForegroundMessageReceipt,
   readConversationInboxHead,
   submitConversationSteer,
 } from '@kontourai/station-sdk/client';
@@ -433,8 +434,15 @@ export function useSendMessage(
          * and a refusal puts nothing back in it.
          */
         preserveComposer?: boolean;
+        /** The person's original text when this caller already prepared the send. */
+        restoreDraft?: string;
         /** Form ownership observes admission without inferring delivery from the legacy return value. */
         onAdmission?: (status: SendAdmission) => void;
+        onAccepted?: (receipt: ForegroundMessageReceipt) => void;
+        /** A foreground request was explicitly refused by Station. */
+        onStationRefusal?: () => void;
+        onAuthError?: () => void;
+        onForegroundRequest?: () => void;
         /**
          * Called once this send's text is durable in the outbox, before its
          * request is made: the composer's saved draft may be let go then.
@@ -607,7 +615,9 @@ export function useSendMessage(
       const leaveComposer = preserveComposer || options?.dispatch !== undefined;
       // What a refusal restores to an empty composer: nothing, for a message
       // the composer does not hold.
-      const submittedDraft = leaveComposer ? '' : content;
+      const submittedDraft = leaveComposer
+        ? ''
+        : (options?.restoreDraft ?? content);
       const experienceDraft =
         options?.dispatch || preserveComposer
           ? undefined
@@ -1396,6 +1406,7 @@ export function useSendMessage(
           automaticBackground: Boolean(options?.dispatch),
           onRequest: () => {
             requestMade = true;
+            options?.onForegroundRequest?.();
           },
           signal: abortController.signal,
           skillExperience: sourceStart,
@@ -1607,6 +1618,7 @@ export function useSendMessage(
           invalidate(conversationQueries.inventory().queryKey);
         }
         options?.onAdmission?.('accepted');
+        options?.onAccepted?.(receipt);
         onActiveSessionChange?.(sessionId);
         return options?.dispatch
           ? ({
@@ -2141,7 +2153,13 @@ export function useSendMessage(
         // Error observers are diagnostic. Classification and user-visible
         // evidence above remain authoritative if one of them throws.
         try {
-          onError?.(err);
+          if (
+            options?.onAuthError &&
+            err.status === 401 &&
+            stationAnswered(err)
+          )
+            options.onAuthError();
+          else onError?.(err);
         } catch {
           // Intentional isolation: do not let an observer cause replay.
         }
@@ -2333,6 +2351,14 @@ export function useSendMessage(
             reason: translated.title,
           } satisfies OutboundDispatchTransportResult;
         }
+        if (
+          options?.onStationRefusal &&
+          stationAnswered(err) &&
+          err.status !== undefined &&
+          err.status >= 400 &&
+          err.status < 500
+        )
+          options.onStationRefusal();
         options?.onAdmission?.(
           isProvablyNotSent(err) ? 'not-invoked' : 'indeterminate',
         );

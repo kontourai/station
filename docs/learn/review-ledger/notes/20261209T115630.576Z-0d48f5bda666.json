@@ -1,0 +1,49 @@
+{
+  "revision": "5bea28995a8d96c2a61fbb3ed7ae487a38f70286",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the merged preview description against both the routed Chats workspace and its palette. The title, sidebar search, Ctrl+O and Ctrl+Enter use the same palette behavior across the workspace and dock. The desktop project list and phone status groups use the shared saved filter.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the desktop sidebar chat list, title-triggered palette and phone status instructions against the combined preview. The default dock list instructions still apply when the preview is off.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the Chats destination through preview loading, route selection and shell placement. App keeps the lazy geometry source while the Chats route owns the center and suspends the ambient Chat dock. The sidebar slots remain shared with the routed pane.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed the Chats destination through preview loading, route selection and shell placement. App keeps the lazy geometry source while the Chats route owns the center and suspends the ambient Chat dock. The sidebar slots remain shared with the routed pane.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the Chats destination through preview loading, route selection and shell placement. App keeps the lazy geometry source while the Chats route owns the center and suspends the ambient Chat dock. The sidebar slots remain shared with the routed pane.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the Chats destination through preview loading, route selection and shell placement. App keeps the lazy geometry source while the Chats route owns the center and suspends the ambient Chat dock. The sidebar slots remain shared with the routed pane.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the merged conversation owners. On Chats the header and Project sidebar share the palette. Selection stays in Chats, Open in dock uses the dock destination, and the phone Back action keeps the route history behavior. The Details, Changes, Files and Terminal inspector, side-chat parent link and model controls retain their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the merged conversation owners. On Chats the header and Project sidebar share the palette. Selection stays in Chats, Open in dock uses the dock destination, and the phone Back action keeps the route history behavior. The Details, Changes, Files and Terminal inspector, side-chat parent link and model controls retain their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the merged conversation owners. On Chats the header and Project sidebar share the palette. Selection stays in Chats, Open in dock uses the dock destination, and the phone Back action keeps the route history behavior. The Details, Changes, Files and Terminal inspector, side-chat parent link and model controls retain their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the merged conversation owners. On Chats the header and Project sidebar share the palette. Selection stays in Chats, Open in dock uses the dock destination, and the phone Back action keeps the route history behavior. The Details, Changes, Files and Terminal inspector, side-chat parent link and model controls retain their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the merged conversation owners. On Chats the header and Project sidebar share the palette. Selection stays in Chats, Open in dock uses the dock destination, and the phone Back action keeps the route history behavior. The Details, Changes, Files and Terminal inspector, side-chat parent link and model controls retain their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the merged conversation owners. On Chats the header and Project sidebar share the palette. Selection stays in Chats, Open in dock uses the dock destination, and the phone Back action keeps the route history behavior. The Details, Changes, Files and Terminal inspector, side-chat parent link and model controls retain their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the merged conversation owners. On Chats the header and Project sidebar share the palette. Selection stays in Chats, Open in dock uses the dock destination, and the phone Back action keeps the route history behavior. The Details, Changes, Files and Terminal inspector, side-chat parent link and model controls retain their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the merged conversation owners. On Chats the header and Project sidebar share the palette. Selection stays in Chats, Open in dock uses the dock destination, and the phone Back action keeps the route history behavior. The Details, Changes, Files and Terminal inspector, side-chat parent link and model controls retain their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the merged conversation owners. On Chats the header and Project sidebar share the palette. Selection stays in Chats, Open in dock uses the dock destination, and the phone Back action keeps the route history behavior. The Details, Changes, Files and Terminal inspector, side-chat parent link and model controls retain their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the merged responsive inventory. The header title opens the shared palette and retains the side-chat parent link and touch targets. The Chat model popover footer retains its own entry.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the merged responsive inventory. The header title opens the shared palette and retains the side-chat parent link and touch targets. The Chat model popover footer retains its own entry.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the merged responsive inventory. The header title opens the shared palette and retains the side-chat parent link and touch targets. The Chat model popover footer retains its own entry.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the merged responsive inventory. The header title opens the shared palette and retains the side-chat parent link and touch targets. The Chat model popover footer retains its own entry.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the mounted preview header test. More opens the shared Open chat dialog, the preview-off header still exposes Chat settings, and the real Chats route hydration, Back and inspector tests keep their existing assertions.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the mounted preview header test. More opens the shared Open chat dialog, the preview-off header still exposes Chat settings, and the real Chats route hydration, Back and inspector tests keep their existing assertions.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the mounted preview header test. More opens the shared Open chat dialog, the preview-off header still exposes Chat settings, and the real Chats route hydration, Back and inspector tests keep their existing assertions.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}

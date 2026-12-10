@@ -22,6 +22,7 @@
 
 import {
   AUTOMATION_ACTION_KINDS,
+  AUTOMATION_EXECUTION_LIMITS,
   type AutomationActionsUnavailable,
   type AutomationDeliveryRecord,
   type AutomationEpisodeRecord,
@@ -176,6 +177,15 @@ const dispatchRuleOf = <Action extends z.ZodTypeAny>(action: Action) =>
         .object({
           keyFields: z.array(z.string().max(64)).max(8),
           closeOn: matcher.optional(),
+          // #5570: a standing Task the rule reopens for later episodes. The
+          // store checks the pairing (a close matcher, a dispatch-task
+          // action, completeOnRecovery only beside a standing Task).
+          recurringTaskId: z
+            .string()
+            .min(1)
+            .max(AUTOMATION_EXECUTION_LIMITS.maxIdLength)
+            .optional(),
+          completeOnRecovery: z.boolean().optional(),
           maxAttempts: z.number().int().positive(),
         })
         .strict()
