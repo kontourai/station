@@ -323,7 +323,7 @@ test.describe('Notifications hierarchy', () => {
       );
       await expect(
         page
-          .getByRole('log', { name: 'Conversation transcript' })
+          .getByTestId('chat-dock-mobile-header')
           .getByText(approvalConversations[id], { exact: true }),
       ).toBeVisible();
     };
