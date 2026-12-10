@@ -260,12 +260,17 @@ export function managedEngineEnvironmentLocked(engine: string): boolean {
 }
 
 /**
- * The pinned executable for an engine whose executable Station chooses
- * (Claude, Codex, Muse: found by name on the PATH). The user names none, so
- * a pin applies whether or not it is locked.
+ * The pinned executable the administrator owns, for an engine whose executable
+ * Station chooses (Claude, Codex, Muse, Copilot SDK): set only when the entry
+ * is `locked: true`. A user's own program choice is refused, and replaced at
+ * launch, only for this one. An unlocked pin only fills what the connection
+ * leaves unset, so `resolveEngineProgram` reads it from the pin itself.
  */
-export function managedEngineBinaryPath(engine: string): string | undefined {
-  return managedEnginePin(engine)?.binaryPath;
+export function managedEngineBinaryPathLocked(
+  engine: string,
+): string | undefined {
+  const pin = managedEnginePin(engine);
+  return pin?.locked === true ? pin.binaryPath : undefined;
 }
 
 export interface EngineLaunch<Env> {
@@ -278,8 +283,11 @@ export interface EngineLaunch<Env> {
  * One engine spawn with the policy's pinned fields merged in. `owner` says
  * whose the command and arguments are:
  *
- * - `station`: Station chose them (Claude, Codex, Muse). A pinned binary
- *   replaces the command, and pinned arguments follow Station's own.
+ * - `station`: Station chose them (Claude, Codex, Muse, Copilot SDK). A
+ *   locked pinned binary replaces the command; an unlocked one was already
+ *   offered to the launch as the fallback behind the connection's own path
+ *   (`resolveEngineProgram`), so it is not applied again here. Pinned
+ *   arguments follow Station's own.
  * - `user`: the connection's (an ACP command and its arguments). A locked
  *   pin replaces each field it sets; an unlocked one fills only a field the
  *   connection left empty (an ACP connection always names a command, so an
@@ -304,8 +312,7 @@ export function managedEngineLaunch<
   const pin = managedEnginePin(engine);
   if (!pin) return launch;
   let { command, args } = launch;
-  if (pin.binaryPath !== undefined && (owner === 'station' || pin.locked))
-    command = pin.binaryPath;
+  if (pin.binaryPath !== undefined && pin.locked) command = pin.binaryPath;
   if (pin.launchArgs !== undefined) {
     if (owner === 'station') args = [...args, ...pin.launchArgs];
     else if (pin.locked || args.length === 0) args = [...pin.launchArgs];
