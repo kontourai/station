@@ -1,0 +1,80 @@
+import type { StandingAgentRecord } from '@kontourai/station-contracts/standing-agents';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import { Button } from '../../components/Button';
+import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  useStandingAgentDetails,
+  useStandingAgentMutation,
+} from './useStandingAgents';
+
+export function StandingAgentChannels({
+  agent,
+  scope,
+}: {
+  agent: StandingAgentRecord;
+  scope: ApiRequestScope;
+}) {
+  const available = agent.home.started && agent.host.kind === 'local';
+  const query = useStandingAgentDetails(scope, agent.id, 'channels', available);
+  const mutation = useStandingAgentMutation(scope);
+
+  return (
+    <section className="content-stack">
+      <h2>Reach from</h2>
+      {!available ? (
+        <p>Open the home chat on its Station to manage channels.</p>
+      ) : null}
+      {available && query.isPending ? <SkeletonList /> : null}
+      {query.isError ? (
+        <ErrorState
+          title="Channels unavailable"
+          description={describeStationFailure(query.error).body}
+          variant="compact"
+          action={<Button onClick={() => void query.refetch()}>Retry</Button>}
+        />
+      ) : null}
+      {query.data?.length === 0 ? (
+        <Empty label="No channels configured for this chat" />
+      ) : null}
+      {query.data?.map(({ id, kind, label, state, bound }) => (
+        <div
+          className="standing-agent-routine content-stack"
+          key={`${kind}:${id}`}
+        >
+          <strong>{label}</strong>
+          <p>
+            {state === 'disabled'
+              ? 'Disabled'
+              : state === 'unauthorized'
+                ? 'Access required'
+                : bound
+                  ? 'Bound'
+                  : 'Available'}
+          </p>
+          <Button
+            className="standing-agent-channel-action"
+            aria-label={`${bound ? 'Unbind' : 'Bind'} ${label}`}
+            disabled={mutation.isPending || (!bound && state !== 'available')}
+            onClick={() =>
+              mutation.mutate({
+                method: bound ? 'DELETE' : 'POST',
+                path: `/${encodeURIComponent(agent.id)}/channels`,
+                body: { id, kind },
+              })
+            }
+          >
+            {bound ? 'Unbind' : 'Bind'}
+          </Button>
+        </div>
+      ))}
+      {mutation.error ? (
+        <ErrorState
+          title="Could not update channel"
+          description={describeStationFailure(mutation.error).body}
+          variant="compact"
+        />
+      ) : null}
+    </section>
+  );
+}

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { type Schedule, validateSchedule } from '@kontourai/ephemeris';
+import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-webhook';
 import {
   AUTOMATION_RUN_POLICY,
   SCHEDULER_EXECUTION_LIMITS,
@@ -2056,6 +2057,15 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (opts.cron !== undefined && opts.schedule !== undefined) {
       throw new Error('Use either cron or schedule, not both');
     }
+    if (
+      opts.eventTrigger !== undefined &&
+      (opts.eventTrigger.kind !== 'inbound-webhook' ||
+        !isInboundWebhookTokenId(opts.eventTrigger.tokenId) ||
+        opts.cron !== undefined ||
+        opts.schedule !== undefined ||
+        opts.target?.kind !== 'conversation')
+    )
+      throw new Error('An event trigger requires a conversation and no timer');
     if (opts.monitor) {
       // Validate at the durable configuration boundary, not after a timer
       // wakes. This also keeps the fixed-host/SSRF policy out of UI-only code.
@@ -2076,6 +2086,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
       ...(displayName ? { displayName } : {}),
       cron: opts.cron,
       schedule,
+      ...(opts.eventTrigger ? { eventTrigger: opts.eventTrigger } : {}),
       prompt: opts.prompt,
       // A monitor has exactly one Task-Agent authority: monitor.agentId.
       // Never persist a second scheduler-level agent that could diverge.
@@ -2114,6 +2125,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
               displayName,
               cron: opts.cron,
               schedule,
+              eventTrigger: opts.eventTrigger,
               prompt: opts.prompt,
               agent: opts.agent,
               // What the job will do, defaults applied: an omitted field and
@@ -2404,6 +2416,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
       throw new Error(PROJECT_JOB_EXCLUSIVE_MESSAGE);
   }
 
+  containsClaimedJob(runId: string): boolean {
+    const found = this.ledger.containsClaimedJob(runId);
+    return found.kind === 'available' && found.value;
+  }
+
   /** #5069: why a manual run of this job is refused now, if it is. */
   private heldRunRefusal(target: string): string | undefined {
     const predicate = this.heldJobPredicate();
@@ -2536,6 +2553,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     target: string,
     expectedJobId?: string,
     requestKey?: string,
+    eventTokenId?: string,
   ): Promise<SchedulerManualRunReceipt> {
     const held = this.heldRunRefusal(target);
     if (held) throw new Error(held);
@@ -2544,6 +2562,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
       Date.now(),
       expectedJobId,
       requestKey,
+      eventTokenId,
     );
     if (claimed.kind === 'unavailable') throw storageError(claimed);
     // The same key again is the same run: answered as it stands, never

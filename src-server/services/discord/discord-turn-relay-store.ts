@@ -9,6 +9,7 @@ interface DiscordTurnRelay {
   discordUserId: string;
   guildId: string;
   channelId: string;
+  standingAgentId?: string;
 }
 
 const FILE_NAME = 'discord-turn-relays.json';
@@ -21,7 +22,9 @@ function isRelay(value: unknown): value is DiscordTurnRelay {
     isNonEmptyString(relay.sessionId) &&
     isNonEmptyString(relay.discordUserId) &&
     isNonEmptyString(relay.guildId) &&
-    isNonEmptyString(relay.channelId)
+    isNonEmptyString(relay.channelId) &&
+    (relay.standingAgentId === undefined ||
+      isNonEmptyString(relay.standingAgentId))
   );
 }
 

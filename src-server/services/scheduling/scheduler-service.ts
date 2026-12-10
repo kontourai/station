@@ -337,6 +337,19 @@ export class SchedulerService {
       : p.runJob(target);
   }
 
+  runWebhookEvent(job: SchedulerJob, tokenId: string) {
+    return this.builtin.runJob(
+      job.name,
+      job.unattendedPrincipal?.jobId,
+      undefined,
+      tokenId,
+    );
+  }
+
+  containsClaimedBuiltinJob(runId: string): boolean {
+    return this.builtin.containsClaimedJob(runId);
+  }
+
   prepareStarterManualIntent(operationId: string): PreparedStarterScheduledRun {
     return this.builtin.prepareStarterManualIntent(operationId);
   }

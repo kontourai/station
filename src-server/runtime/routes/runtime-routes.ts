@@ -760,6 +760,7 @@ import {
 } from '../../security/allowed-addresses.js';
 import { BoundedAttemptBudget } from '../../security/bounded-attempt-budget.js';
 import { bindFullAccessRefusalIdentity } from '../../security/full-access-refusal.js';
+import { webhookAutomationsAllowedByManagedPolicy } from '../../security/managed-capability-limits.js';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import { NativeDeviceRequestAuthority } from '../../security/native-device-request-authority.js';
 import { isDefinitelyOffBox } from '../../security/off-box-peer.js';
@@ -996,6 +997,7 @@ import {
   sessionSenderIdentity,
 } from '../../services/orchestration/session-sender-identity.js';
 import { createSessionWorkItemModule } from '../../services/orchestration/session-work-item-module.js';
+import { inspectStandingAgentPeer } from '../../services/orchestration/standing-agent-peer.js';
 import {
   StandingAgentError,
   StandingAgentsService,
@@ -1169,6 +1171,7 @@ import {
   TelemetryConsentRecoveryPendingError,
   type UsageTelemetryService,
 } from '../../services/usage-telemetry-service.js';
+import { InboundWebhookAuthorizationService } from '../../services/webhooks/inbound-webhook-authorization.js';
 import { InboundWebhookConfigurationStore } from '../../services/webhooks/inbound-webhook-store.js';
 import { FlowAgentsWorkItemProvider } from '../../services/work-item-providers/flow-agents-work-item-provider.js';
 import {
@@ -1466,7 +1469,13 @@ export interface ConfigureRuntimeRoutesContext {
   bindPullRequestWatchPolicy?: (
     policy: import('../agents/pre-tool-policy.js').PullRequestWatchPolicy,
   ) => void;
-  discordGateway?: Pick<DiscordGatewayService, 'getGatewayStatus'>;
+  discordGateway?: Pick<DiscordGatewayService, 'getGatewayStatus'> &
+    Partial<
+      Pick<
+        DiscordGatewayService,
+        'standingAgentChannels' | 'setStandingAgentAdmission'
+      >
+    >;
   retainProjectRoomRuntime?: (runtime: { close(): Promise<void> }) => void;
   relayInvitationOwner?: RelayInvitationOwner;
   projectMembership?: ProjectMembershipService;
@@ -7644,23 +7653,6 @@ export function configureRuntimeRoutes(
     }),
     logger: context.logger,
   });
-  // Deliberately mounted at its own literal family: pairing-route-scopes.ts
-  // records `/api/webhooks` and its HMAC-token leaf separately, so tunnel
-  // exposure cannot turn an unmapped path into an authentication bypass.
-  context.app.route(
-    '/api/webhooks',
-    createInboundWebhookRoutes({
-      homeDir: context.configLoader.getProjectHomeDir(),
-      logger: context.logger,
-      startTurn: stationServerEntry(
-        createWebhookTurnStarter({
-          readAuthorityFor: readAuthorityForExecution,
-          orchestrationService: context.orchestrationService,
-          remoteStations,
-        }),
-      ),
-    }),
-  );
   // Current-host composer staging is intentionally process-local: unfinished
   // uploads expire on restart rather than becoming a durable hidden queue.
   const attachmentStaging = new AttachmentStagingService();
@@ -7779,6 +7771,11 @@ export function configureRuntimeRoutes(
     description:
       'Set up named agents with home chats, memory notes and routines. Starting a chat or running a routine can use model credits.',
   });
+  const inboundWebhooks = new InboundWebhookAuthorizationService(
+    context.configLoader.getProjectHomeDir(),
+    undefined,
+    context.logger,
+  );
   const standingAgents = new StandingAgentsService({
     homeDir: context.configLoader.getProjectHomeDir(),
     scheduler: () => threadInbox && projectScheduler,
@@ -7798,6 +7795,26 @@ export function configureRuntimeRoutes(
         id: peer.environmentId,
         name: peer.label ?? peer.environmentId,
       })),
+    peerStatus: (agent) =>
+      inspectStandingAgentPeer(
+        agent,
+        context.environmentSecurityService.devicePairing.environmentId(),
+        peerCredentialStore,
+        peerReadiness,
+      ),
+    webhookSources: () =>
+      webhookAutomationsAllowedByManagedPolicy()
+        ? inboundWebhooks.routineSources()
+        : [],
+    channels: (conversationId, userId) =>
+      context.discordGateway?.standingAgentChannels?.(conversationId, userId) ??
+      [],
+    ownsHome: (conversationId, userId) =>
+      context.orchestrationService.sessionRecordedOwnerId(
+        context.orchestrationService.currentConversationSessionId(
+          conversationId,
+        ),
+      ) === userId,
     start: stationServerEntry(async (agent, { userId, recheck }) => {
       const conversationId = agent.home.conversationId;
       let forwarder: typeof remoteStations | undefined;
@@ -7853,6 +7870,33 @@ export function configureRuntimeRoutes(
         );
     }),
   });
+
+  context.discordGateway?.setStandingAgentAdmission?.((...input) =>
+    standingAgents.channelAdmission(...input),
+  );
+  // Deliberately mounted at its own literal family: pairing-route-scopes.ts
+  // records `/api/webhooks` and its HMAC-token leaf separately, so tunnel
+  // exposure cannot turn an unmapped path into an authentication bypass.
+  context.app.route(
+    '/api/webhooks',
+    createInboundWebhookRoutes({
+      homeDir: context.configLoader.getProjectHomeDir(),
+      logger: context.logger,
+      authorization: inboundWebhooks,
+      wakeRoutine: stationServerEntry(async (routineId, tokenId) =>
+        isHostedTenantExecutionRequired()
+          ? undefined
+          : standingAgents.wakeWebhookRoutine(routineId, tokenId),
+      ),
+      startTurn: stationServerEntry(
+        createWebhookTurnStarter({
+          readAuthorityFor: readAuthorityForExecution,
+          orchestrationService: context.orchestrationService,
+          remoteStations,
+        }),
+      ),
+    }),
+  );
 
   /** The fold, ownership and bus ports both durable deliveries read. */
   function conversationDeliveryPorts(eventStore: EventStore) {

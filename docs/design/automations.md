@@ -28,6 +28,10 @@
 > described below. An isolated repair/publication API preview is also available; broader sources and full management UI remain proposed. They extend
 > the same Automations surface.
 
+> A Standing Agent routine can use the same signed inbound webhook endpoint.
+> The operator binds one credential to one routine, which wakes its existing
+> home conversation through the scheduler. See [routine setup and signing](../guides/inbound-webhooks.md#wake-a-standing-agent-routine).
+
 Status: **proposal.** It extends the existing
 [inbound webhook](../../src-server/routes/webhooks/inbound-webhooks.ts) and
 [scheduler](../../packages/contracts/src/scheduler.ts) paths with one model:
@@ -1038,7 +1042,7 @@ Four findings shape the design.
    [`agent-hooks.ts`](../../src-server/runtime/agents/agent-hooks.ts) is the
    agent lifecycle and tool-approval layer, and git hooks and Claude hooks
    use the word too. This feature is named **Automations**.
-4. **Webhook turns are ephemeral today.** `listSessionReadModel` excludes
+4. **New chats started by webhooks are ephemeral.** `listSessionReadModel` excludes
    them and they raise no card alerts (see
    [notification delivery](notification-delivery.md)). A repair must be a
    durable, visible Task, which is the path the external monitor already
@@ -1060,7 +1064,8 @@ Four findings shape the design.
   it entered by. Before Telltale commits the replay key, Station checks the
   payload shape and the token's grants (bound to the token its own lookup
   returned) and emits only the fields it uses; a refusal releases the key.
-  Station then starts the turn and answers 202 only after the turn starts.
+  For a new chat, Station answers 202 after the turn starts. For a Standing
+  Agent routine, the response includes the scheduler's outcome for the run.
   [Authorization](../../src-server/services/webhooks/inbound-webhook-authorization.ts)
   supplies Telltale's credential, replay and audit bindings and keeps the
   grant check.

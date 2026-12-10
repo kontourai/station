@@ -1,5 +1,6 @@
 import type {
   StandingAgentInventory,
+  StandingAgentPlacement,
   StandingAgentRecord,
   StandingAgentRoutineRun,
 } from '@kontourai/station-contracts/standing-agents';
@@ -11,7 +12,9 @@ import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { StandingAgentChannels } from './StandingAgentChannels';
 import {
+  useStandingAgentDetails,
   useStandingAgentMutation,
   useStandingAgentRoutines,
 } from './useStandingAgents';
@@ -31,9 +34,7 @@ export function StandingAgentInspector({
 }) {
   const id = useId();
   const [edited, setEdited] =
-    useState<
-      Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory' | 'channels'>
-    >();
+    useState<Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory'>>();
   const fields = edited ?? agent;
   const mutation = useStandingAgentMutation(scope);
   const hostId = agent.host.kind === 'peer' ? agent.host.stationId : null;
@@ -41,9 +42,16 @@ export function StandingAgentInspector({
     ? (peers.find((peer) => peer.id === hostId)?.name ?? hostId)
     : 'This Station';
 
+  const placement = useStandingAgentDetails(
+    scope,
+    agent.id,
+    'placement',
+    hostId !== null,
+  );
+
   const edit = (next: Partial<typeof fields>) => {
-    const { name, instructions, memory, channels } = fields;
-    setEdited({ name, instructions, memory, channels, ...next });
+    const { name, instructions, memory } = fields;
+    setEdited({ name, instructions, memory, ...next });
     onDirty(true);
   };
 
@@ -96,6 +104,19 @@ export function StandingAgentInspector({
           <h2>Runs on</h2>
           <p>{hostName}</p>
           <p>{agent.agentSlug}</p>
+          {hostId && placement.isPending ? <SkeletonList /> : null}
+          {placement.data?.status === 'peer_authorized' ? (
+            <p role="status">Connected to peer</p>
+          ) : null}
+          {placement.isError ? (
+            <ErrorState
+              title="Could not check peer Station"
+              variant="compact"
+              action={
+                <Button onClick={() => void placement.refetch()}>Retry</Button>
+              }
+            />
+          ) : null}
         </section>
         <section className="content-stack">
           <h2>Memory</h2>
@@ -148,70 +169,6 @@ export function StandingAgentInspector({
             Add memory note
           </Button>
         </section>
-        <section className="content-stack">
-          <h2>Reach from</h2>
-          <p>Saved channel references</p>
-          {fields.channels.map((channel, index) => (
-            <div className="content-stack" key={index}>
-              <Field
-                label={`Channel ${index + 1} type`}
-                htmlFor={`${id}-channel-kind-${index}`}
-              >
-                <input
-                  id={`${id}-channel-kind-${index}`}
-                  required
-                  maxLength={100}
-                  value={channel.kind}
-                  onChange={(event) =>
-                    edit({
-                      channels: fields.channels.map((row, i) =>
-                        i === index
-                          ? { ...row, kind: event.target.value }
-                          : row,
-                      ),
-                    })
-                  }
-                />
-              </Field>
-              <Field
-                label={`Channel ${index + 1} reference`}
-                htmlFor={`${id}-channel-ref-${index}`}
-              >
-                <input
-                  id={`${id}-channel-ref-${index}`}
-                  required
-                  maxLength={512}
-                  value={channel.id}
-                  onChange={(event) =>
-                    edit({
-                      channels: fields.channels.map((row, i) =>
-                        i === index ? { ...row, id: event.target.value } : row,
-                      ),
-                    })
-                  }
-                />
-              </Field>
-              <Button
-                aria-label={`Remove channel reference ${index + 1}`}
-                onClick={() =>
-                  edit({
-                    channels: fields.channels.filter((_, i) => i !== index),
-                  })
-                }
-              >
-                Remove channel
-              </Button>
-            </div>
-          ))}
-          <Button
-            disabled={fields.channels.length >= 16}
-            onClick={() =>
-              edit({ channels: [...fields.channels, { kind: '', id: '' }] })
-            }
-          >
-            Add channel reference
-          </Button>
-        </section>
         {mutation.error ? (
           <ErrorState
             title="Could not save changes"
@@ -227,7 +184,12 @@ export function StandingAgentInspector({
           Save changes
         </Button>
       </form>
-      <StandingAgentRoutines scope={scope} agent={agent} />
+      <StandingAgentRoutines
+        scope={scope}
+        agent={agent}
+        placement={placement.data}
+      />
+      <StandingAgentChannels scope={scope} agent={agent} />
       <Button onClick={onDelete}>Remove standing agent</Button>
     </aside>
   );
@@ -236,19 +198,29 @@ export function StandingAgentInspector({
 function StandingAgentRoutines({
   scope,
   agent,
+  placement,
 }: {
   scope: ApiRequestScope;
   agent: StandingAgentRecord;
+  placement?: StandingAgentPlacement;
 }) {
   const id = useId();
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
   const [cron, setCron] = useState('');
+  const [trigger, setTrigger] = useState('schedule');
+  const [tokenId, setTokenId] = useState('');
   const [prompt, setPrompt] = useState('');
   const [feedback, setFeedback] =
     useState<StandingAgentRoutineRun['outcome']>();
   const available = agent.home.started && agent.host.kind === 'local';
   const query = useStandingAgentRoutines(scope, agent.id, available);
+  const eventSources = useStandingAgentDetails(
+    scope,
+    agent.id,
+    'event-sources',
+    available && showForm,
+  );
   const mutation = useStandingAgentMutation<StandingAgentRoutineRun | null>(
     scope,
   );
@@ -276,6 +248,14 @@ function StandingAgentRoutines({
             >
               <strong>{routine.name}</strong>
               {routine.cron ? <p>{routine.cron} UTC</p> : null}
+              {routine.eventTrigger ? (
+                <dl>
+                  <dt>Webhook credential</dt>
+                  <dd>{routine.eventTrigger.tokenId}</dd>
+                  <dt>Routine ID</dt>
+                  <dd>{routine.id}</dd>
+                </dl>
+              ) : null}
               <ActionRow
                 overflowLabel={`Routine actions for ${routine.name}`}
                 overflow={[
@@ -307,7 +287,7 @@ function StandingAgentRoutines({
                         });
                       }}
                     />
-                    Scheduled
+                    {routine.eventTrigger ? 'Enabled' : 'Scheduled'}
                   </label>
                 }
                 primary={
@@ -359,12 +339,25 @@ function StandingAgentRoutines({
                 event.preventDefault();
                 setFeedback(undefined);
                 mutation.mutate(
-                  { method: 'POST', path, body: { name, cron, prompt } },
+                  {
+                    method: 'POST',
+                    path,
+                    body:
+                      trigger === 'webhook'
+                        ? {
+                            name,
+                            prompt,
+                            eventTrigger: { kind: 'inbound-webhook', tokenId },
+                          }
+                        : { name, cron, prompt },
+                  },
                   {
                     onSuccess: () => {
                       setShowForm(false);
                       setName('');
                       setCron('');
+                      setTokenId('');
+                      setTrigger('schedule');
                       setPrompt('');
                     },
                   },
@@ -380,16 +373,58 @@ function StandingAgentRoutines({
                   onChange={(event) => setName(event.target.value)}
                 />
               </Field>
-              <Field label="Cron schedule (UTC)" htmlFor={`${id}-cron`}>
-                <input
-                  id={`${id}-cron`}
-                  required
-                  maxLength={200}
-                  placeholder="0 9 * * 1-5"
-                  value={cron}
-                  onChange={(event) => setCron(event.target.value)}
+              {eventSources.isError ? (
+                <ErrorState
+                  title="Webhook sources unavailable"
+                  variant="compact"
+                  action={
+                    <Button onClick={() => void eventSources.refetch()}>
+                      Retry
+                    </Button>
+                  }
                 />
-              </Field>
+              ) : null}
+              {eventSources.data?.length ? (
+                <Field label="Trigger" htmlFor={`${id}-trigger`}>
+                  <select
+                    id={`${id}-trigger`}
+                    value={trigger}
+                    onChange={(event) => setTrigger(event.target.value)}
+                  >
+                    <option value="schedule">Schedule</option>
+                    <option value="webhook">Signed webhook</option>
+                  </select>
+                </Field>
+              ) : null}
+              {trigger === 'webhook' ? (
+                <Field label="Webhook credential" htmlFor={`${id}-token`}>
+                  <select
+                    id={`${id}-token`}
+                    value={tokenId}
+                    required
+                    onChange={(event) => setTokenId(event.target.value)}
+                  >
+                    <option value="">Choose a credential</option>
+                    {eventSources.data?.map(({ id, name }) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              ) : (
+                <Field label="Cron schedule (UTC)" htmlFor={`${id}-cron`}>
+                  <input
+                    id={`${id}-cron`}
+                    required
+                    maxLength={200}
+                    placeholder="0 9 * * 1-5"
+                    value={cron}
+                    onChange={(event) => setCron(event.target.value)}
+                  />
+                </Field>
+              )}
+
               <Field
                 label="What should this routine do?"
                 htmlFor={`${id}-prompt`}
@@ -431,7 +466,7 @@ function StandingAgentRoutines({
       ) : (
         <p>
           {agent.host.kind === 'peer'
-            ? 'Manage routines on the Station that owns this chat.'
+            ? (placement?.reason ?? 'Checking the peer Station…')
             : 'Start the home chat to add routines.'}
         </p>
       )}

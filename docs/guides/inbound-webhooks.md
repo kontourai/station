@@ -3,7 +3,8 @@
 An inbound webhook lets another program start a Station turn with a signed
 HTTP request: a CI job, a script or an internal service can ask a named Agent
 to work on a message. Each caller gets its own named token and secret, and each
-token may start only the Agents and Projects it is granted.
+token may start only the Agents and Projects it is granted. A token can
+also be enabled for a specific Standing Agent routine.
 
 There is no Settings page, API or CLI for creating webhooks. An operator writes
 one private JSON file in the Station home. Station re-reads that file on every
@@ -25,8 +26,8 @@ Code: [the route](../../src-server/routes/webhooks/inbound-webhooks.ts), the
 [authorization and stores](../../src-server/services/webhooks/) that
 Telltale verifies with, and the
 [configuration contract](../../packages/contracts/src/inbound-webhook.ts).
-Automations that react to events from GitHub and other services are a separate
-[proposal](../design/automations.md) and are not built.
+[GitHub event Automations](../design/automations.md) have their own sources
+and grants.
 
 ## Configure a token
 
@@ -58,6 +59,7 @@ user (`chmod 600`):
 | `tokens[].secret` | The HMAC secret, at least 32 characters. It is stored in this file and never returned by any API. |
 | `tokens[].revokedAt` | Present means the token is revoked. |
 | `tokens[].starts[]` | What the token may start. `agentId` must match the request's `agent` exactly. `projectSlug` must match the request's `project`; a grant without `projectSlug` allows only requests that name no Project. An absent or empty list allows nothing. |
+| `tokens[].standingAgentRoutines` | Set to `true` to let the operator select the token when creating a Standing Agent routine. Omit it to disallow routine wakes. |
 
 If the file is invalid, any secret is shorter than 32 characters, or a token
 id breaks the format above or contains a secret, Station refuses every webhook
@@ -94,8 +96,8 @@ curl -sS -X POST "$STATION/api/webhooks/inbound" \
   --data-binary "$body"
 ```
 
-The body is a JSON object with `agent`, `message` and an optional `project`;
-other fields are ignored.
+To start a new chat, send `agent` and `message` with an optional `project`.
+Station ignores extra fields apart from the reserved `standingAgentRoutine`.
 The message is sent to the Agent as written; there is no templating, except
 that a webhook token's secret appearing in it is replaced with `[redacted]`. The turn
 runs on this Station, in the Project's workspace when `project` is given.
@@ -106,6 +108,26 @@ address. Station does not provide public ingress for webhooks, and the
 [remote-access threat model](../security/remote-access-threat-model.md)
 rejects public tunnels, so callers are normally on the same machine, network or
 tailnet.
+
+## Wake a Standing Agent routine
+
+Enable the Standing Agents preview. In the inspector of an existing local
+home chat, add a routine and choose **Signed webhook**. Select a credential
+with `standingAgentRoutines: true`, save the routine, and turn on **Enabled**.
+Copy its **Routine ID** from the inspector.
+
+Use the same endpoint, headers and signing procedure with this body:
+
+```json
+{"standingAgentRoutine":"<routine ID>"}
+```
+
+The request uses the routine's saved prompt and contains only the routine
+ID. Station requires the exact credential bound to the routine. A disabled
+preview, paused routine, removed routine, or home chat with **Full access**
+refuses the wake. A `202` response carries the scheduler's `outcome` and,
+when available, `runId`. Use the outcome to check whether it completed.
+The run appears in Automations and uses the existing home conversation.
 
 ## What the turn is
 

@@ -16,6 +16,17 @@ export interface InboundWebhookToken {
   secret: string;
   revokedAt?: string;
   starts?: InboundWebhookStartGrant[];
+  /** A person must also bind this exact credential to the routine. */
+  standingAgentRoutines?: boolean;
+}
+
+export type InboundWebhookEventTrigger = {
+  kind: 'inbound-webhook';
+  tokenId: string;
+};
+
+export function isInboundWebhookTokenId(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 }
 
 /** Private Station-home configuration for the inbound webhook listener. */

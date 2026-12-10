@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type {
-  InboundWebhookConfiguration,
-  InboundWebhookStartGrant,
+import {
+  type InboundWebhookConfiguration,
+  type InboundWebhookStartGrant,
+  isInboundWebhookTokenId,
 } from '@kontourai/station-contracts/inbound-webhook';
 import type {
   Clock,
@@ -26,11 +27,6 @@ import {
  * first stale instant.
  */
 export const INBOUND_WEBHOOK_REPLAY_WINDOW_SECONDS = 300;
-
-/** Station's token-id format; Telltale's own check also admits `.`. */
-function safeTokenId(value: string | undefined): string | undefined {
-  return value && /^[A-Za-z0-9_-]{1,128}$/.test(value) ? value : undefined;
-}
 
 function grantAllows(
   grants: readonly InboundWebhookStartGrant[] | undefined,
@@ -134,7 +130,7 @@ export class InboundWebhookAuthorizationService {
    */
   lookup(presented: string): WebhookLookup {
     const request = requests.getStore();
-    const tokenId = safeTokenId(presented);
+    const tokenId = isInboundWebhookTokenId(presented) ? presented : undefined;
     let configuration: InboundWebhookConfiguration;
     try {
       configuration = this.config.read();
@@ -197,6 +193,21 @@ export class InboundWebhookAuthorizationService {
       grantAllows(token.starts, agentId, projectSlug)
       ? undefined
       : 'forbidden_start';
+  }
+
+  routineSources(): { id: string; name: string }[] {
+    const configuration = this.config.read();
+    if (configuration.enabled !== true) return [];
+    const seen = new Set<string>();
+    return (configuration.tokens ?? [])
+      .filter((token) => {
+        if (seen.has(token.id)) return false;
+        seen.add(token.id);
+        return (
+          token.standingAgentRoutines === true && token.revokedAt === undefined
+        );
+      })
+      .map(({ id, name }) => ({ id, name }));
   }
 
   /** Records a refusal Station made after Telltale accepted the request. */
