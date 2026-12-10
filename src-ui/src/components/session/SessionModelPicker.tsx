@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
+import { ENGINE_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   updateModelPickerPreferences,
@@ -46,6 +46,7 @@ const FavoriteGlyph = glyph(
 
 interface SessionModelPickerProps {
   models: SelectableModel[];
+  title?: string;
   /** Keep dialog keyboard/focus behavior while its resolved catalog is pending. */
   loading?: boolean;
   stale?: boolean;
@@ -85,6 +86,7 @@ export function formatContextWindow(tokens: number): string {
 }
 
 export function SessionModelPicker({
+  title,
   models,
   loading = false,
   stale = false,
@@ -206,9 +208,36 @@ export function SessionModelPicker({
     icon: <TimeGlyph />,
     available: true,
   };
+  const pickerProviders = agentEngineScoped
+    ? providers.filter((provider) =>
+        scopedModels.some((model) => model.providerId === provider.id),
+      )
+    : providers;
+  const providerChoices = (
+    agentEngineScoped && pickerProviders.length < 2 ? [] : pickerProviders
+  ).map((provider) => {
+    const model = scopedModels.find(
+      (entry) =>
+        entry.providerId === provider.id ||
+        entry.executionAgentId === provider.id,
+    );
+    return {
+      ...provider,
+      icon: (
+        <ModelIcon
+          model={{
+            id: provider.id,
+            name: provider.name,
+            providerType: model?.providerType,
+          }}
+          size={20}
+        />
+      ),
+    };
+  });
   const navigationChoices: (ModelProviderOption & { icon: ReactNode })[] =
     agentEngineScoped
-      ? [favoritesChoice, recentChoice, allModelsChoice]
+      ? [favoritesChoice, recentChoice, allModelsChoice, ...providerChoices]
       : [
           allModelsChoice,
           favoritesChoice,
@@ -226,26 +255,7 @@ export function SessionModelPicker({
                 },
               ]
             : []),
-          ...providers.map((provider) => {
-            const model = models.find(
-              (entry) =>
-                entry.providerId === provider.id ||
-                entry.executionAgentId === provider.id,
-            );
-            return {
-              ...provider,
-              icon: (
-                <ModelIcon
-                  model={{
-                    id: provider.id,
-                    name: provider.name,
-                    providerType: model?.providerType,
-                  }}
-                  size={20}
-                />
-              ),
-            };
-          }),
+          ...providerChoices,
         ];
   const filters = useMemo(
     () => [
@@ -494,7 +504,12 @@ export function SessionModelPicker({
       onClose={onClose}
       returnFocusTarget={returnFocusTarget}
       hostTitleId={hostTitleId}
-      title={AGENT_MODEL_LABEL}
+      title={
+        title ??
+        (stationControl || models.some((model) => model.executionAgentId)
+          ? ENGINE_MODEL_LABEL
+          : 'Model')
+      }
     >
       {agentControl}
       {pickerFooter}

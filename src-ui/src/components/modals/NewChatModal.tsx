@@ -51,6 +51,7 @@ import {
   trackRecentAgent,
 } from '../../hooks/useRecentAgents';
 import { clearDeclinedNewChatDefault } from '../../hooks/useRecordNewChatDefault';
+import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 import {
   useBindStartProject,
   useStartSelection,
@@ -400,6 +401,7 @@ export function NewChatModal({
   const automaticMode = startWithDefault && !showChatOptions;
   // Visual skills are a Feature Preview: off, nothing here offers or fetches them.
   const previewFlags = useSurfaceVisibilityFlags();
+  const chatWorkspace = previewFlags.has('chat-workspace');
   const visualSkillsEnabled = previewFlags.has(VISUAL_SKILLS_PREVIEW_ID);
   const experienceInventory = useSkillExperienceInventoryQuery({
     enabled: visualSkillsEnabled && !automaticMode,
@@ -2864,6 +2866,7 @@ export function NewChatModal({
             <React.Suspense
               fallback={
                 <ModelPickerDialogFrame
+                  title={chatWorkspace ? AGENT_MODEL_LABEL : undefined}
                   onClose={() => setModelPickerAgent(null)}
                   returnFocusTarget={modelPickerTrigger.current}
                 >
@@ -2872,9 +2875,10 @@ export function NewChatModal({
               }
             >
               <SessionModelPicker
+                title={chatWorkspace ? AGENT_MODEL_LABEL : undefined}
                 returnFocusTarget={modelPickerTrigger.current}
                 models={modelPickerModels}
-                agentEngineScoped={previewFlags.has('chat-workspace')}
+                agentEngineScoped={chatWorkspace}
                 loading={modelPickerLoading}
                 providers={pickerProviders}
                 currentProviderId={

@@ -159,7 +159,9 @@ test.each([false, true])(
       </QueryClientProvider>,
     );
     const picker = within(
-      screen.getByRole('dialog', { name: 'Agent & model' }),
+      screen.getByRole('dialog', {
+        name: enabled ? 'Agent & model' : 'Engine & model',
+      }),
     );
     await picker.findByRole('searchbox');
     expect(
@@ -205,7 +207,7 @@ test('the Station control remains inside the picker dismissal and focus boundary
   fireEvent.pointerDown(station);
   expect(onClose).not.toHaveBeenCalled();
   expect(
-    screen.getByRole('dialog', { name: 'Agent & model' }).contains(station),
+    screen.getByRole('dialog', { name: 'Engine & model' }).contains(station),
   ).toBe(true);
   // #4403: one dialog, named by its visible title, not a dialog in a dialog.
   expect(screen.getAllByRole('dialog')).toHaveLength(1);

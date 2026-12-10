@@ -3953,7 +3953,7 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
       await trigger.click();
       await expect(
         page.getByRole('dialog', {
-          name: 'Agent & model options',
+          name: 'Agent & model',
           exact: true,
         }),
       ).toBeVisible();

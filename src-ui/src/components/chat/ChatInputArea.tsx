@@ -19,6 +19,7 @@ import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { setShortcutContext } from '../../contexts/KeyboardShortcutsContext';
 import {
   AGENT_MODEL_LABEL,
+  ENGINE_MODEL_LABEL,
   useAgentModelLabel,
 } from '../../hooks/useAgentModelLabel';
 import { hasUploadsInFlight } from '../../hooks/useComposerAttachments';
@@ -1086,16 +1087,23 @@ export function ChatInputArea({
       : `Session engine: ${executionEngineLabel ?? 'engine unknown'}. Agent default: ${agentEngineMove.to}.`
     : undefined;
   const modelAccessibleLabel = [
-    `${AGENT_MODEL_LABEL}:`,
-    setupAgentLabel,
+    `${chatWorkspace ? AGENT_MODEL_LABEL : ENGINE_MODEL_LABEL}:`,
+    chatWorkspace ? setupAgentLabel : undefined,
     executionEngineLabel,
-    modelProviderLabel !== executionEngineLabel
+    chatWorkspace && modelProviderLabel !== executionEngineLabel
       ? modelProviderLabel
       : undefined,
     modelLabel,
+    !chatWorkspace
+      ? `${executionEngineLabel ?? ENGINE_MODEL_LABEL} ${modelLabel}`
+      : undefined,
     agentEngineMoveSentence,
     currentExecutionAgentId ? 'Conversation override.' : undefined,
-    modelIdentity && modelIdentity !== modelLabel ? modelIdentity : undefined,
+    chatWorkspace
+      ? modelIdentity !== modelLabel && modelIdentity
+      : modelProviderLabel
+        ? `${modelProviderLabel} — ${modelIdentity ?? modelLabel}`
+        : (modelIdentity ?? modelLabel),
     modelSource !== 'unknown'
       ? `(${modelSourceLabel(modelSource)})`
       : undefined,
@@ -1565,7 +1573,7 @@ export function ChatInputArea({
       {!childReply && modelPickerOpen && (
         <ResponsiveDialogSurface
           layer="popover"
-          ariaLabel={AGENT_MODEL_LABEL}
+          ariaLabel={chatWorkspace ? AGENT_MODEL_LABEL : 'Model'}
           ariaLabelledBy={modelPickerTitleId}
           onClose={closeModel}
           historyMode="entry"
@@ -1594,7 +1602,7 @@ export function ChatInputArea({
               fallback={
                 <div className="session-model-picker__loading">
                   <span id={modelPickerTitleId} className="sr-only">
-                    {AGENT_MODEL_LABEL}
+                    {chatWorkspace ? AGENT_MODEL_LABEL : 'Model'}
                   </span>
                   <SkeletonList
                     count={3}
@@ -1605,6 +1613,7 @@ export function ChatInputArea({
               }
             >
               <SessionModelPicker
+                title={chatWorkspace ? AGENT_MODEL_LABEL : undefined}
                 hostTitleId={modelPickerTitleId}
                 agentControl={modelAgentControl}
                 favoriteCatalog={modelFavoriteCatalog}
@@ -2356,9 +2365,7 @@ export function ChatInputArea({
               closeHandle={runSetupClose}
               textareaRef={textareaRef}
               label={chatWorkspace ? 'Chat settings' : agentModelLabel}
-              panelLabel={
-                chatWorkspace ? 'Chat settings' : `${AGENT_MODEL_LABEL} options`
-              }
+              panelLabel={chatWorkspace ? 'Chat settings' : undefined}
               effort={effortLabel}
               icon={agentIcon}
               engineId={engineId}
@@ -2519,7 +2526,7 @@ export function ChatInputArea({
                   title={modelAccessibleLabel}
                   caption={
                     <>
-                      {AGENT_MODEL_LABEL}
+                      Model
                       {!agentEngineMove && executionEngineLabel && (
                         <>
                           {' · '}

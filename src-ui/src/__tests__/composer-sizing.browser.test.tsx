@@ -453,7 +453,7 @@ test.each([320, 390])(
         await page.getByTestId('run-setup-trigger').tap();
         await reset.waitFor();
         await page
-          .getByRole('dialog', { name: 'Agent & model options' })
+          .getByRole('dialog', { name: 'Agent & model' })
           .evaluate(async (panel) => {
             await Promise.all(
               panel
@@ -575,7 +575,7 @@ test('Agent & model keeps touch focus, restores focus during model selection, an
     await page.addStyleTag({ content: cascade });
     const draft = page.locator('textarea');
     const trigger = page.getByTestId('run-setup-trigger');
-    const setup = page.getByRole('dialog', { name: 'Agent & model options' });
+    const setup = page.getByRole('dialog', { name: 'Agent & model' });
     await draft.tap();
     await trigger.tap();
     await setup.waitFor();
@@ -592,9 +592,9 @@ test('Agent & model keeps touch focus, restores focus during model selection, an
       await draft.evaluate((node) => node === document.activeElement),
     ).toBe(true);
 
-    await setup.getByRole('button', { name: /^Agent & model:/ }).tap();
+    await setup.getByRole('button', { name: /^Engine & model:/ }).tap();
     const picker = page.getByRole('dialog', {
-      name: 'Agent & model',
+      name: 'Model',
       exact: true,
     });
     await picker.getByRole('button', { name: 'GPT-5.6', exact: true }).tap();

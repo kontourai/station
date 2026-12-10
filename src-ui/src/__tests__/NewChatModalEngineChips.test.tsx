@@ -266,6 +266,8 @@ describe('NewChatModal engine chips', () => {
     'preserves the exact provider choice for launch with Chat workspace %s',
     async (chatWorkspace) => {
       previews.chatWorkspace = chatWorkspace;
+      const pickerTitle = chatWorkspace ? 'Agent & model' : 'Model';
+      const effortTitle = chatWorkspace ? 'Effort' : 'Thinking effort';
       const onSelect = vi.fn();
       render(
         <NewChatModal
@@ -284,9 +286,7 @@ describe('NewChatModal engine chips', () => {
       expect(
         await screen.findByRole('searchbox', { name: 'Search models' }),
       ).toBeTruthy();
-      const picker = within(
-        screen.getByRole('dialog', { name: 'Agent & model' }),
-      );
+      const picker = within(screen.getByRole('dialog', { name: pickerTitle }));
       const collections = within(
         picker.getByRole('navigation', { name: 'Model collections' }),
       );
@@ -304,21 +304,27 @@ describe('NewChatModal engine chips', () => {
           .getByRole('button', { name: /^Shared model · Provider two/ })
           .getAttribute('aria-current'),
       ).toBe('true');
-      expect(screen.queryByRole('group', { name: 'Effort' })).toBeNull();
+      expect(picker.queryByRole('group', { name: effortTitle })).toBeNull();
+      fireEvent.click(
+        collections.getByRole('button', { name: 'Provider one' }),
+      );
+      expect(
+        picker.queryByRole('button', { name: /^Shared model · Provider two/ }),
+      ).toBeNull();
       fireEvent.click(
         screen.getByRole('button', { name: /^Shared model · Provider one/ }),
       );
       // Choosing a Model finishes the picker, as it does in a chat's composer.
       await waitFor(() =>
-        expect(
-          screen.queryByRole('dialog', { name: 'Agent & model' }),
-        ).toBeNull(),
+        expect(screen.queryByRole('dialog', { name: pickerTitle })).toBeNull(),
       );
 
       fireEvent.click(
         screen.getByRole('button', { name: /Model: Shared model/ }),
       );
-      await screen.findByRole('dialog', { name: 'Agent & model' });
+      const reopened = within(
+        await screen.findByRole('dialog', { name: pickerTitle }),
+      );
       // The reset names the default's source, never the choice it clears.
       expect(
         screen.getByRole('button', { name: 'Use agent default' }),
@@ -327,17 +333,22 @@ describe('NewChatModal engine chips', () => {
         screen.queryByRole('button', { name: /session override/ }),
       ).toBeNull();
       // An effort change keeps the picker open.
-      fireEvent.click(screen.getByRole('radio', { name: 'High' }));
+      const effort = within(
+        await reopened.findByRole('group', { name: effortTitle, exact: true }),
+      );
+      fireEvent.click(effort.getByRole('radio', { name: 'High' }));
+      expect(screen.getByRole('dialog', { name: pickerTitle })).toBeTruthy();
+      fireEvent.click(reopened.getByRole('button', { name: 'Provider two' }));
       expect(
-        screen.getByRole('dialog', { name: 'Agent & model' }),
-      ).toBeTruthy();
+        reopened.queryByRole('button', {
+          name: /^Shared model · Provider one/,
+        }),
+      ).toBeNull();
       fireEvent.click(
         screen.getByRole('button', { name: /^Shared model · Provider two/ }),
       );
       await waitFor(() =>
-        expect(
-          screen.queryByRole('dialog', { name: 'Agent & model' }),
-        ).toBeNull(),
+        expect(screen.queryByRole('dialog', { name: pickerTitle })).toBeNull(),
       );
       fireEvent.click(
         document.querySelector(

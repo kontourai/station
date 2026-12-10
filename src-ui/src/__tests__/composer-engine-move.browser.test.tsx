@@ -456,12 +456,12 @@ test('a phone composer\'s Agent & model trigger keeps "Default differs" whole wh
     // Default differs, with nothing wider than the sheet and nothing clipped.
     await trigger.click();
     const sheet = page.getByRole('dialog', {
-      name: 'Agent & model options',
+      name: 'Agent & model',
     });
     await sheet.waitFor();
     for (const name of [
       /^Agent: /,
-      /^Agent & model: /,
+      /^Engine & model: /,
       /^Session mode: /,
       /^Approval: /,
     ])
@@ -508,7 +508,7 @@ test('the Agent & model sheet puts even a short move on its own line', async () 
   );
   try {
     await page.getByTestId('run-setup-trigger').click();
-    await page.getByRole('dialog', { name: 'Agent & model options' }).waitFor();
+    await page.getByRole('dialog', { name: 'Agent & model' }).waitFor();
     await page.getByLabel(/^Engine details/).click();
     expect(
       await page

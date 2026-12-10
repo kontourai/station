@@ -249,7 +249,7 @@ async function engineChip() {
   if (trigger.getAttribute('aria-expanded') !== 'true')
     fireEvent.click(trigger);
   const button = await screen.findByRole('button', {
-    name: /^Agent & model:/,
+    name: /^Engine & model:/,
   });
   const panel = button.closest('.composer-run-panel');
   // The caption's own text node is the engine, its span the move hint; the
