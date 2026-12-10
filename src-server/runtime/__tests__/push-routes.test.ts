@@ -117,9 +117,14 @@ async function pairDevice(
     proof: offer.challenge,
     deviceName: name,
   });
-  harness.pairing.confirmRequest(req.requestId, {
-    kind: 'presented-credential',
-  });
+  harness.pairing.confirmRequest(
+    req.requestId,
+    {
+      kind: 'presented-credential',
+    },
+    undefined,
+    { matchNumber: req.matchNumber, mayDeny: true },
+  );
   return harness.pairing.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,
@@ -212,6 +217,7 @@ describe('push routes', () => {
       request.requestId,
       { kind: 'presented-credential' },
       { principalId: 'human:tailscale-serve:casey', kind: 'verified-ingress' },
+      { matchNumber: request.matchNumber, mayDeny: true },
     );
     const casey = harness.pairing.exchange({
       offerId: offer.offerId,

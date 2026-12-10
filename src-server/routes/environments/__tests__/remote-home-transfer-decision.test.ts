@@ -79,9 +79,14 @@ function pair(
     proof: offer.challenge,
     deviceName: name,
   });
-  security.devicePairing.confirmRequest(request.requestId, {
-    kind: 'presented-credential',
-  });
+  security.devicePairing.confirmRequest(
+    request.requestId,
+    {
+      kind: 'presented-credential',
+    },
+    undefined,
+    { matchNumber: request.matchNumber, mayDeny: true },
+  );
   return security.devicePairing.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,

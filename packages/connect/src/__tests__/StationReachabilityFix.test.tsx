@@ -39,7 +39,7 @@ function station(
     body: { status: 'removed' },
   },
 ) {
-  const created: string[] = [];
+  const created: { endpoint: string; approval: unknown }[] = [];
   const posted: string[] = [];
   const removed: unknown[] = [];
   let published: string[] = [];
@@ -85,8 +85,9 @@ function station(
         const body = JSON.parse(String(init.body)) as {
           endpoint: string;
           scope: string;
+          approval?: unknown;
         };
-        created.push(body.endpoint);
+        created.push({ endpoint: body.endpoint, approval: body.approval });
         return json(
           {
             protocolVersion: 1,
@@ -152,12 +153,30 @@ describe('Connect a device: no reachable address (#6048)', () => {
     );
     expect(await screen.findByTestId('pairing-qr')).toBeTruthy();
     expect(posted).toHaveLength(1);
-    expect(created).toEqual([`https://${HOST}:8444`]);
+    expect(created).toEqual([
+      { endpoint: `https://${HOST}:8444`, approval: 'on-request' },
+    ]);
     // One route: its address sits whole under the code, with no choice to
     // make, rather than a one-item radio list beside it.
     expect(screen.getByText(`https://${HOST}:8444`)).toBeTruthy();
     expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.queryByText('Reach this Station through')).toBeNull();
+  });
+
+  test('Use another address still creates a code that requires approval', async () => {
+    const { request, posted, created } = station({ code: 'not-published' });
+    renderPanel(request);
+    fireEvent.click(await screen.findByText('Use another address'));
+    const endpoint = 'https://manual.example.test';
+    fireEvent.change(screen.getByLabelText('Pairing endpoint'), {
+      target: { value: endpoint },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Create pairing code' }),
+    );
+    await screen.findByTestId('pairing-qr');
+    expect(posted).toEqual([]);
+    expect(created).toEqual([{ endpoint, approval: 'on-request' }]);
   });
 
   const stranded = {

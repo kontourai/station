@@ -241,7 +241,12 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
         proof: offer.challenge,
         deviceName: name,
       });
-      pairing.confirmRequest(pending.requestId, { ...operatorApproval });
+      pairing.confirmRequest(
+        pending.requestId,
+        { ...operatorApproval },
+        undefined,
+        { matchNumber: pending.matchNumber, mayDeny: true },
+      );
       return pairing.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,

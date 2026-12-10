@@ -88,6 +88,7 @@ function pair(
           kind: 'verified-ingress',
         }
       : undefined,
+    { matchNumber: request.matchNumber, mayDeny: true },
   );
   return pairing.exchange({
     offerId: offer.offerId,

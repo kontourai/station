@@ -230,8 +230,9 @@ be on your tailnet. Otherwise the computer says it can't be reached directly:
 scan its QR code or enter a pairing code instead. If nothing is found, the phone
 lists why: the computer isn't advertising, it only accepts local connections,
 the phone is on a different or guest Wi-Fi, or you reach it only over Tailscale,
-which local discovery can't see. Select the intended computer, confirm the exact address and any
-unencrypted HTTP warning, request access, and approve on the computer. Android
+which local discovery can't see. Select the intended computer, confirm the exact
+address and any unencrypted HTTP warning and request access. On the computer,
+review the request and type the six digits shown on the phone. Android
 versions before Android 14 offer QR and manual address entry instead. Browser
 clients do not browse the local network. Choose **Enter Station address** to
 type an address when discovery is unavailable or finds nothing.
@@ -263,8 +264,9 @@ this browser.
 
 A browser opened with the host's one-time sign-in link can create invitations
 and manage paired devices. Choose Read-only, Standard or Full device access
-before creating the invitation;
-anyone holding it can pair once before it expires, without another approval.
+before creating the invitation. When the phone requests access, review the
+device and type the six digits shown on the phone. The same approval applies
+when you make the Station reachable on your tailnet.
 Cancel an unused invitation to prevent it being redeemed. Revoking a paired
 device removes access it already received.
 

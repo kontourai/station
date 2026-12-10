@@ -118,9 +118,14 @@ async function harness(
     proof: offer.challenge,
     deviceName: 'iPhone',
   });
-  pairing.confirmRequest(pairingRequest.requestId, {
-    kind: 'presented-credential',
-  });
+  pairing.confirmRequest(
+    pairingRequest.requestId,
+    {
+      kind: 'presented-credential',
+    },
+    undefined,
+    { matchNumber: pairingRequest.matchNumber, mayDeny: true },
+  );
   const deviceId = pairing.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,

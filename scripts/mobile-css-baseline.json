@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 101,
+  "pageLocalMediaQueryCeiling": 100,
   "pageLocal": {
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
@@ -24,10 +24,6 @@
     "src-ui/src/components/TasksLayout.css": {
       "count": 1,
       "reason": "One tighter page gutter at 640px."
-    },
-    "src-ui/src/components/ChoiceTile.css": {
-      "count": 1,
-      "reason": "One block: `@media (forced-colors: active)`, a CAPABILITY query rather than responsive layout (the same shape as Toggle.css). The shared choice tile draws its own selected dot as a background, which forced colours repaint as Canvas, so a chosen tile read the same as an unchosen one until this block painted the dot in Highlight. It belongs to the one component whose state it keeps readable; no layout primitive owns forced colors."
     },
     "src-ui/src/components/Toggle.css": {
       "count": 2,

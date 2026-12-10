@@ -4,6 +4,8 @@ import {
   decodeDevicePairingPayload,
   hasCameraApi,
   JoinDevicePairingPanel,
+  MatchNumber,
+  MatchNumberApprovalLocations,
   normalizeHostInput,
   type PendingPairingExchange,
   QRScanner,
@@ -15,7 +17,10 @@ import {
 } from '@kontourai/station-connect';
 import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts';
 import type { PeerEnrollment } from '@kontourai/station-contracts/environment-security';
-import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
+import {
+  pairingApprovalCopy,
+  pairingStateCopy,
+} from '@kontourai/station-contracts/pairing-copy';
 import {
   useCancelPeerEnrollmentMutation,
   useCompletePeerEnrollmentMutation,
@@ -24,7 +29,7 @@ import {
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useMutation } from '@tanstack/react-query';
+import { type Query, useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -353,21 +358,25 @@ export function ConnectStationDialog({
       },
     });
   };
+  const start = useStartPeerEnrollmentMutation(controller.apiBase, scope);
   const peerStatus = usePeerEnrollmentQuery(
     controller.apiBase,
     reservation,
     scope,
     {
-      enabled: Boolean(reservation) && peerAvailable,
-      refetchInterval:
-        enrollment?.status === 'connected' || enrollment?.status === 'cancelled'
-          ? undefined
-          : 3_000,
+      enabled: Boolean(reservation) && peerAvailable && !start.isPending,
+      refetchInterval: (query: Query<PeerEnrollment>) => {
+        const status = query.state.data?.status ?? enrollment?.status;
+        return status === 'connected' ||
+          status === 'cancelled' ||
+          status === 'mismatch'
+          ? false
+          : 3_000;
+      },
     },
   );
   const observed =
     stale || peerStatus.isError ? undefined : (peerStatus.data ?? enrollment);
-  const start = useStartPeerEnrollmentMutation(controller.apiBase, scope);
   const complete = useCompletePeerEnrollmentMutation(controller.apiBase, scope);
   const cancel = useCancelPeerEnrollmentMutation(controller.apiBase, scope);
   const acceptEnrollment = (result: PeerEnrollment) => {
@@ -376,14 +385,13 @@ export function ConnectStationDialog({
     complete.reset();
     cancel.reset();
   };
-  const requestPeer = () => {
+  const requestPeer = (id = reservation ?? randomCorrelationId()) => {
     if (!destination || !peerAvailable) {
       setError(
         'Station access changed. Reopen setup from the original Station.',
       );
       return;
     }
-    const id = reservation ?? randomCorrelationId();
     try {
       sessionStorage.setItem(
         reservationKey(destination),
@@ -395,6 +403,7 @@ export function ConnectStationDialog({
       );
       return;
     }
+    if (id !== reservation) setEnrollment(undefined);
     setReservation(id);
     start.mutate(
       {
@@ -474,6 +483,19 @@ export function ConnectStationDialog({
   };
   const close = () => onClose();
   const status = observed?.status;
+  const peerNumber =
+    status === 'pending' && observed && observed.expiresAt > Date.now()
+      ? observed.matchNumber
+      : undefined;
+  const peerWaitingCopy = pairingStateCopy(
+    'waiting-for-approval',
+    destination?.label,
+    { matchNumber: peerNumber },
+  );
+  const peerMismatch =
+    status === 'mismatch'
+      ? pairingStateCopy('mismatch-access-request', destination?.label)
+      : undefined;
   const peerNeedsRetry = !observed;
   const peerBusy = start.isPending || complete.isPending || cancel.isPending;
   const peerAuthorityRefused = [
@@ -522,11 +544,27 @@ export function ConnectStationDialog({
       <aside className="connect-station-status" aria-live="polite">
         <span>
           {destination?.label}:{' '}
-          {status === 'connected'
-            ? 'Peer access approved'
-            : status === 'pending'
-              ? 'Waiting for peer approval'
-              : (status ?? 'Request outcome unknown')}
+          {status === 'pending' ? (
+            <>
+              <span
+                aria-hidden={
+                  peerWaitingCopy.matchNumberDescription ? true : undefined
+                }
+              >
+                {peerWaitingCopy.shortMessage ?? peerWaitingCopy.title}
+              </span>
+              {peerWaitingCopy.matchNumberDescription && (
+                <span className="sr-only">
+                  {peerWaitingCopy.title}.{' '}
+                  {peerWaitingCopy.matchNumberDescription}
+                </span>
+              )}
+            </>
+          ) : status === 'connected' ? (
+            'Peer access approved'
+          ) : (
+            (peerMismatch?.title ?? status ?? 'Request outcome unknown')
+          )}
         </span>
         <Button onClick={onReopen}>Review Station connection</Button>
       </aside>
@@ -788,25 +826,45 @@ export function ConnectStationDialog({
                 <h3>
                   {controller.name} → {destination.label}
                 </h3>
-                <p role="status">
-                  {peerAuthorityRefused
-                    ? `Peer setup needs operator access on ${controller.name}.`
-                    : status === 'connected'
-                      ? 'Peer access approved.'
-                      : status === 'pending'
-                        ? 'Waiting for approval from the destination’s operator session or host CLI. This device can’t approve itself.'
-                        : status === 'outcome-unknown' || !status
-                          ? 'Request outcome unknown. Check it before starting a new one.'
-                          : `Peer setup: ${status}.`}
-                </p>
-                {observed?.error ? <p role="alert">{observed.error}</p> : null}
+                {peerMismatch && !peerAuthorityRefused ? (
+                  <div role="alert">
+                    <strong>{peerMismatch.title}</strong>
+                    <p>{peerMismatch.message}</p>
+                  </div>
+                ) : (
+                  <p role="status">
+                    {peerAuthorityRefused
+                      ? `Peer setup needs operator access on ${controller.name}.`
+                      : status === 'connected'
+                        ? 'Peer access approved.'
+                        : status === 'pending'
+                          ? 'Waiting for ' + destination.label + ' to approve.'
+                          : status === 'outcome-unknown' || !status
+                            ? 'Request outcome unknown. Check it before starting a new one.'
+                            : `Peer setup: ${status}.`}
+                  </p>
+                )}
+                {peerNumber && (
+                  <>
+                    <MatchNumber
+                      value={peerNumber}
+                      note={pairingApprovalCopy.numberNote}
+                    />
+                    <MatchNumberApprovalLocations
+                      stationName={destination.label}
+                    />
+                  </>
+                )}
+                {observed?.error && !peerMismatch ? (
+                  <p role="alert">{observed.error}</p>
+                ) : null}
                 {peerStatus.error && !peerAuthorityRefused ? (
                   <p role="alert">
                     Couldn't read the request status. Peer setup needs a trusted
                     operator session on {controller.name}.
                   </p>
                 ) : null}
-                {observed && !peerAuthorityRefused ? (
+                {observed && !peerMismatch && !peerAuthorityRefused ? (
                   <p>Approval expires: {formatDateTime(observed.expiresAt)}</p>
                 ) : null}
                 {peerNeedsRetry && !peerAuthorityRefused ? (
@@ -822,7 +880,18 @@ export function ConnectStationDialog({
                     request.
                   </p>
                 ) : null}
-                {status !== 'connected' && status !== 'cancelled' ? (
+                {peerMismatch ? (
+                  <Button
+                    variant="primary"
+                    className="connect-station-peer-retry"
+                    disabled={
+                      peerBusy || !peerAvailable || peerAuthorityRefused
+                    }
+                    onClick={() => requestPeer(randomCorrelationId())}
+                  >
+                    Ask again
+                  </Button>
+                ) : status !== 'connected' && status !== 'cancelled' ? (
                   <ActionRow
                     label="Peer request actions"
                     overflowLabel="More peer request actions"
@@ -830,7 +899,7 @@ export function ConnectStationDialog({
                       peerNeedsRetry ? (
                         <Button
                           disabled={peerBusy || !peerAvailable}
-                          onClick={requestPeer}
+                          onClick={() => requestPeer()}
                         >
                           Retry this same request
                         </Button>
@@ -1086,6 +1155,7 @@ function DeviceRequestStatus({
                 ? 'waiting-for-code-approval'
                 : 'waiting-for-approval',
               label,
+              { matchNumber: approval.matchNumber },
             ).message
           : `This request to ${label} has ended. Stations shows what happened.`}
     </p>
