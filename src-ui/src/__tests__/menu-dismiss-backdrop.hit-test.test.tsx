@@ -330,6 +330,7 @@ const REPO_ROOT = resolve(HERE, '../../../');
 const INDEX_CSS_PATH = resolve(HERE, '../index.css');
 const CONTROL_CSS_PATH = resolve(HERE, '../components/control-surfaces.css');
 const CHAT_CSS_PATH = resolve(HERE, '../components/chat/chat.css');
+const ANCHORED_MENU_CSS_PATH = resolve(HERE, '../components/AnchoredMenu.css');
 const HEADER_MENU_CSS_PATH = resolve(
   HERE,
   '../components/header/HeaderMenu.css',
@@ -508,6 +509,7 @@ function buildFixtureCss(): string {
     resolveCssImports(CONTROL_CSS_PATH),
     resolveCssImports(CHAT_CSS_PATH),
     resolveCssImports(HEADER_MENU_CSS_PATH),
+    resolveCssImports(ANCHORED_MENU_CSS_PATH),
     resolveCssImports(REGION_CHOOSER_CSS_PATH),
     resolveCssImports(SIDEBAR_CSS_PATH),
     resolveCssImports(SIDEBAR_FOOTER_CSS_PATH),
@@ -651,13 +653,12 @@ async function renderShellMarkup(
       </div>
       {/* Mounted after the app, as `main.tsx` mounts it. */}
       {shape.pendingApproval && (
-        <NavigationProvider>
-          <ToastProvider>
-            <NotificationContainer />
-          </ToastProvider>
-        </NavigationProvider>
+        <ToastProvider>
+          <NotificationContainer />
+        </ToastProvider>
       )}
     </div>,
+    { wrapper: NavigationProvider },
   );
 
   if (geometry) {
