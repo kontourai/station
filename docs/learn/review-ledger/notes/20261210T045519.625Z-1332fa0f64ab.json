@@ -1,0 +1,29 @@
+{
+  "revision": "a16ca6cef7eaf85282f5d4ac7b2055ec089c0fa4",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Review detail handoff. The Project route supplies the display name while Review retains its slug-scoped reads.","inputs":["docs/architecture/module-map.md","src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the legacy Coding handoff. The shell uses the destination Project for header chrome and the pending skeleton until the dock fallback replaces the URL.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked that Review details use the Project display name while pending items, decisions and receipts keep their existing identifiers and access scope.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the Review detail display name against the Project route and recorded review reads. The title comes from the admitted Project record.","inputs":["docs/contexts/operations/CONTEXT.md","src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed the scoped Chats fallback and preview read. The Project fallback now supplies the destination chrome during navigation.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the Review fixture around the split-pane transition. It waits for the mobile detail and checks the visible list back control before capture.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the Project route handoff and pending outlet layout. The retired Coding address still opens the ordinary Project dock when Chats is disabled.","inputs":["docs/design/placement.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the desktop Project creation fixture. Its pointer action now checks the Project Settings control while the success notification is visible.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-lifecycle.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the Project Review capture assertions. The phone frame requires one visible back control and the pending detail uses the Project display name.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the inbox action and its contract comment. The per-Project override applies to agent notifications and Station preferences govern system delivery.","inputs":["docs/guides/web-push-notifications.md","packages/contracts/src/notification-preferences.ts","src-ui/src/App.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the Project Review screenshot fixture. It asserts visible navigation and display text through the existing scoped inputs.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the Project capture changes. The new assertions concern phone Review navigation and the displayed Project name in fixture data.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}
