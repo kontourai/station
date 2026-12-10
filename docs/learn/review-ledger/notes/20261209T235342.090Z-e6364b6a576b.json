@@ -1,0 +1,15 @@
+{
+  "revision": "244e628a881b7c3f2ce980ba7bda61b143dc7b8f",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Reviewed the attached-session import, settings, usage, session API, and saved conversation guidance against the Claude transcript owner. Typed and SDK prompts still start turns when they contain a pasted task notice. Provider notices still use the existing read-only import and event envelope, with no change to source authority or usage attribution.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the attached-session import, settings, usage, session API, and saved conversation guidance against the Claude transcript owner. Typed and SDK prompts still start turns when they contain a pasted task notice. Provider notices still use the existing read-only import and event envelope, with no change to source authority or usage attribution.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the attached-session import, settings, usage, session API, and saved conversation guidance against the Claude transcript owner. Typed and SDK prompts still start turns when they contain a pasted task notice. Provider notices still use the existing read-only import and event envelope, with no change to source authority or usage attribution.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the attached-session import, settings, usage, session API, and saved conversation guidance against the Claude transcript owner. Typed and SDK prompts still start turns when they contain a pasted task notice. Provider notices still use the existing read-only import and event envelope, with no change to source authority or usage attribution.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the attached-session import, settings, usage, session API, and saved conversation guidance against the Claude transcript owner. Typed and SDK prompts still start turns when they contain a pasted task notice. Provider notices still use the existing read-only import and event envelope, with no change to source authority or usage attribution.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]}
+  ]
+}
