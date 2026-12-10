@@ -650,7 +650,7 @@ function MessageBubbleComponent({
       : undefined;
   // If session lineage names an Agent that has since been deleted, `rowAgent`
   // preserves its durable id and an identicon seed instead of borrowing the
-  // current Agent's name/icon. Only a legacy single-session transcript may
+  // chat's Agent’s name/icon. Only a legacy single-session transcript may
   // use the threaded session display name as its historical fallback.
   const attributionAgentName =
     msg.agentDisplayName ??

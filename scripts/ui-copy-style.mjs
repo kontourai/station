@@ -314,4 +314,33 @@ function main() {
   if (added.length) process.exitCode = 1;
 }
 
-if (invokedDirectly(import.meta.url)) main();
+function hasRetiredAgentModelCopy(root = process.cwd()) {
+  const retired =
+    /\b(?:Engine\s+(?:&|&amp;)\s+model|Run\s+setup|Current\s+Agent)\b/i;
+  let found = false;
+  for (const file of uiCopyFiles(root)) {
+    if (!file.startsWith('src-ui/')) continue;
+    const ast = parseUiSource(file, readFileSync(resolve(root, file), 'utf8'));
+    function retiredText(node) {
+      if (
+        ts.isStringLiteralLike(node) ||
+        ts.isJsxText(node) ||
+        ts.isTemplateLiteralToken(node)
+      )
+        return node.text.match(retired)?.[0];
+      return ts.forEachChild(node, retiredText);
+    }
+    const match = retiredText(ast);
+    if (!match) continue;
+    console.error(
+      `${file}: retired agent and model copy "${match}". Use "Agent & model" for the picker.`,
+    );
+    found = true;
+  }
+  return found;
+}
+
+if (invokedDirectly(import.meta.url)) {
+  if (hasRetiredAgentModelCopy()) process.exitCode = 1;
+  else main();
+}

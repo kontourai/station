@@ -2874,6 +2874,7 @@ export function NewChatModal({
               <SessionModelPicker
                 returnFocusTarget={modelPickerTrigger.current}
                 models={modelPickerModels}
+                agentEngineScoped
                 loading={modelPickerLoading}
                 providers={pickerProviders}
                 currentProviderId={

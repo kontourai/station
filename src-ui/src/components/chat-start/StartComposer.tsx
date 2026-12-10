@@ -13,6 +13,7 @@ import {
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useOptionalPreview } from '../../contexts/PreviewContext';
+import { selectAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useFileAttachment } from '../../hooks/useFileAttachment';
 import { useDockSlotDevice } from '../../hooks/useIsMobile';
@@ -234,9 +235,10 @@ export interface StartContextItem {
 function startAgentChipText(chip: StartAgentChip): string {
   if (chip.status === 'loading') return '';
   if (!chip.agent) return 'Choose agent';
-  return chip.modelLabel && chip.modelLabel !== MODEL_NOT_REPORTED
-    ? `${chip.agent.name} · ${chip.modelLabel}`
-    : chip.agent.name;
+  return selectAgentModelLabel({
+    agent: chip.agent.name,
+    model: chip.modelLabel,
+  }).label;
 }
 
 /** The project chip's words for No project. */

@@ -6,7 +6,7 @@ import { deviceSettingsStub } from './device-settings-browser-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // Controls that need an API provider are stubbed; the four chips on the row
-// (Agent, Engine & model, Mode, Approval) are the real components.
+// (Agent, Agent & model, Mode, Approval) are the real components.
 const controls = (fullToolbar = false): Plugin => ({
   name: 'composer-controls',
   setup(builder) {
@@ -159,7 +159,7 @@ function unclipped(selector: string) {
   };
 }
 
-test('a phone composer shows the next-turn destination in full above its Run setup trigger', async () => {
+test('a phone composer shows the next-turn destination in full above its Agent & model trigger', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(composer(true), [
     deviceSettingsStub,
     controls(),
@@ -167,7 +167,7 @@ test('a phone composer shows the next-turn destination in full above its Run set
   try {
     await page.waitForSelector('textarea');
     expect(errors).toEqual([]);
-    // The row carries the Run setup trigger, whose closed panel keeps the
+    // The row carries the Agent & model trigger, whose closed panel keeps the
     // four real controls mounted (the Mode one loads lazily).
     await page.waitForFunction(
       () =>
@@ -200,13 +200,13 @@ test('a phone composer shows the next-turn destination in full above its Run set
   }
 });
 
-/** Mount `composer`, with the app's design tokens, until Run setup is ready. */
+/** Mount `composer`, with the app's design tokens, until Agent & model is ready. */
 async function mounted(source: string, fullToolbar = false) {
   const fixture = await scrollBrowserFixture(source, [
     deviceSettingsStub,
     controls(fullToolbar),
   ]);
-  // Design tokens: the row and the Run setup sheet at their real widths.
+  // Design tokens: the row and the Agent & model sheet at their real widths.
   await fixture.page.addStyleTag({
     content: resolveCssImports(resolve('src-ui/src/index.css')),
   });
@@ -222,7 +222,7 @@ async function mounted(source: string, fullToolbar = false) {
   return fixture;
 }
 
-test('the narrow Chat workspace composer keeps Run setup and Send in separate touch targets', async () => {
+test('the narrow Chat workspace composer keeps Agent & model and Send in separate touch targets', async () => {
   const { browser, page, errors } = await mounted(
     composer(false, {
       preview: true,
@@ -234,14 +234,14 @@ test('the narrow Chat workspace composer keeps Run setup and Send in separate to
     const row = page.locator('.chat-controls-row');
     const message = page.getByRole('textbox', { name: 'Message' });
     const setup = row.getByRole('button', {
-      name: /^Run setup.*Default differs/,
+      name: /^Chat settings.*Default differs/,
     });
     const send = row.getByRole('button', { name: 'Send', exact: true });
     await row.getByRole('button', { name: 'Attach files' }).waitFor();
     await row.getByRole('button', { name: 'Speak message' }).waitFor();
     await row.getByRole('button', { name: 'Composer actions' }).waitFor();
     await row.getByRole('button', { name: 'More draft options' }).waitFor();
-    await row.getByRole('button', { name: /^Engine & model:/ }).waitFor();
+    await row.getByRole('button', { name: /^Agent & model:/ }).waitFor();
 
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 844 });
@@ -297,7 +297,7 @@ test('the narrow Chat workspace composer keeps Run setup and Send in separate to
     }
 
     await setup.click();
-    const dialog = page.getByRole('dialog', { name: 'Agent & model' });
+    const dialog = page.getByRole('dialog', { name: 'Agent & model options' });
     await dialog.getByLabel(/Engine differs from Agent default/).click();
     expect(
       await dialog
@@ -341,7 +341,7 @@ function closedTrigger() {
   };
 }
 
-test('a phone composer\'s Run setup trigger keeps "Default differs" whole while its label gives way', async () => {
+test('a phone composer\'s Agent & model trigger keeps "Default differs" whole while its label gives way', async () => {
   const { browser, page, errors } = await mounted(
     // A model id too long for the row, so the label has to give way.
     composer(false, {
@@ -367,7 +367,7 @@ test('a phone composer\'s Run setup trigger keeps "Default differs" whole while 
       }
     }
     expect(await page.locator('.chat-input__next-turn-notice').count()).toBe(0);
-    // With Run setup closed, its trigger says the Default differs, at every phone
+    // With Agent & model closed, its trigger says the Default differs, at every phone
     // width: where the label collapses to marks (320, 360) and where it shows.
     for (const width of [320, 360, 390]) {
       await page.setViewportSize({ width, height: 844 });
@@ -433,12 +433,12 @@ test('a phone composer\'s Run setup trigger keeps "Default differs" whole while 
     // Default differs, with nothing wider than the sheet and nothing clipped.
     await trigger.click();
     const sheet = page.getByRole('dialog', {
-      name: 'Agent & model',
+      name: 'Agent & model options',
     });
     await sheet.waitFor();
     for (const name of [
       /^Agent: /,
-      /^Engine & model: /,
+      /^Agent & model: /,
       /^Session mode: /,
       /^Approval: /,
     ])
@@ -478,14 +478,14 @@ test('a phone composer\'s Run setup trigger keeps "Default differs" whole while 
   }
 });
 
-test('the Run setup sheet puts even a short move on its own line', async () => {
+test('the Agent & model sheet puts even a short move on its own line', async () => {
   // "Agent default: Codex" would fit beside the engine name.
   const { browser, page, errors } = await mounted(
     composer(false, { to: 'Codex' }),
   );
   try {
     await page.getByTestId('run-setup-trigger').click();
-    await page.getByRole('dialog', { name: 'Agent & model' }).waitFor();
+    await page.getByRole('dialog', { name: 'Agent & model options' }).waitFor();
     await page.getByLabel(/^Engine details/).click();
     expect(
       await page

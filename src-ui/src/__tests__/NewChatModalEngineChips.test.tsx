@@ -272,13 +272,15 @@ describe('NewChatModal engine chips', () => {
       screen.getByRole('button', { name: /Model: shared-model/ }),
     );
 
-    expect(await screen.findByRole('dialog', { name: 'Model' })).toBeTruthy();
+    expect(
+      await screen.findByRole('dialog', { name: 'Agent & model' }),
+    ).toBeTruthy();
     expect(
       await screen.findByRole('searchbox', { name: 'Search models' }),
     ).toBeTruthy();
     expect(
       screen
-        .getByRole('button', { name: 'All models' })
+        .getByRole('button', { name: 'All 2' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
     expect(
@@ -286,20 +288,21 @@ describe('NewChatModal engine chips', () => {
         .getByRole('button', { name: /^Shared model · Provider two/ })
         .getAttribute('aria-current'),
     ).toBe('true');
-    expect(screen.queryByRole('group', { name: 'Thinking effort' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Provider one' }));
+    expect(screen.queryByRole('group', { name: 'Effort' })).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: /^Shared model · Provider one/ }),
     );
     // Choosing a Model finishes the picker, as it does in a chat's composer.
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Model' })).toBeNull(),
+      expect(
+        screen.queryByRole('dialog', { name: 'Agent & model' }),
+      ).toBeNull(),
     );
 
     fireEvent.click(
       screen.getByRole('button', { name: /Model: Shared model/ }),
     );
-    await screen.findByRole('dialog', { name: 'Model' });
+    await screen.findByRole('dialog', { name: 'Agent & model' });
     // The reset names the default's source, never the choice it clears.
     expect(
       screen.getByRole('button', { name: 'Use agent default' }),
@@ -309,13 +312,14 @@ describe('NewChatModal engine chips', () => {
     ).toBeNull();
     // An effort change keeps the picker open.
     fireEvent.click(screen.getByRole('radio', { name: 'High' }));
-    expect(screen.getByRole('dialog', { name: 'Model' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Provider two' }));
+    expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: /^Shared model · Provider two/ }),
     );
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Model' })).toBeNull(),
+      expect(
+        screen.queryByRole('dialog', { name: 'Agent & model' }),
+      ).toBeNull(),
     );
     fireEvent.click(
       document.querySelector(

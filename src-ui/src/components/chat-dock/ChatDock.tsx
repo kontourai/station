@@ -3067,15 +3067,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             selectedProjectSlug: activeSession.projectSlug,
             selectedProjectAgentFilter:
               executionSelection.selectedProjectConfig?.agents,
-          }).filter(
-            (agent) =>
-              agent.slug === activeSession.agentSlug ||
-              (activeSession.executionMode === EXECUTION_MODE.STATION
-                ? agent.engineId === 'station'
-                : !!activeSession.agentConnectionId &&
-                  agent.execution?.agentConnectionId ===
-                    activeSession.agentConnectionId),
-          ),
+          }),
           onSelect: (agent: AgentData) => {
             chatInput.handleModelClose();
             openConversationHandoff(chatInput.textareaRef.current, agent.slug);

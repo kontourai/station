@@ -9,6 +9,7 @@ import {
   useId,
   useRef,
 } from 'react';
+import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
 import { ResponsiveDialogHeader } from '../ResponsiveDialogSurface';
@@ -21,7 +22,7 @@ import { ResponsiveDialogHeader } from '../ResponsiveDialogSurface';
  */
 export function ModelPickerDialogFrame({
   children,
-  title = 'Model',
+  title = AGENT_MODEL_LABEL,
   onClose,
   returnFocusTarget,
   hostTitleId,
@@ -79,11 +80,14 @@ export function ModelPickerDialogFrame({
       }
     };
     document.addEventListener('pointerdown', handlePointerDown);
-    const focusable = panelRef.current?.querySelector<HTMLElement>(
-      window.matchMedia(MOBILE_MEDIA_QUERY).matches
-        ? 'button:not(:disabled), input:not(:disabled), select:not(:disabled)'
-        : 'input:not(:disabled), button:not(:disabled)',
-    );
+    const preferSearch = !window.matchMedia(MOBILE_MEDIA_QUERY).matches;
+    const focusable =
+      (preferSearch
+        ? panel?.querySelector<HTMLElement>('input[type="search"]')
+        : null) ??
+      panel?.querySelector<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), select:not(:disabled)',
+      );
     focusable?.focus();
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown);
