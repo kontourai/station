@@ -2175,7 +2175,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       isCurrent: (start) =>
         activeSessionId === start.sessionId &&
         start.several?.isCurrent() !== false &&
-        (!start.authority || start.authority === requestAuthority),
+        (!start.authority ||
+          (!!requestAuthority &&
+            stationIdentityKey(start.authority) ===
+              stationIdentityKey(requestAuthority))),
       isReady: (start) => start.authority?.isCurrent() !== false,
       abandon: (start, reason) => {
         setPendingGoalSend(null);
