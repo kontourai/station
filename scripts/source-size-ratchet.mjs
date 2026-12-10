@@ -46,8 +46,13 @@ function functionName(node, source) {
   if (ts.isCallExpression(parent)) {
     const callee = parent.expression;
     const name = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
-    if (ts.isIdentifier(name))
-      return `${name.text} callback ${parent.arguments.indexOf(node) + 1}`;
+    if (ts.isIdentifier(name)) {
+      const [first] = parent.arguments;
+      const call = ts.isStringLiteralLike(first)
+        ? `${name.text}(${JSON.stringify(first.text)})`
+        : name.text;
+      return `${call} callback ${parent.arguments.indexOf(node) + 1}`;
+    }
   }
   return '<anonymous>';
 }

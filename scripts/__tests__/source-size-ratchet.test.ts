@@ -136,6 +136,20 @@ describe('source size ratchet', () => {
     );
   });
 
+  it('keeps a route callback ceiling when an earlier route is added', () => {
+    const key = `${serverPath} > get("/existing") callback 2`;
+    const f = fixture({ files: {}, functions: { [key]: 701 } });
+    const body = '  void 0;\n'.repeat(699);
+    const existingRoute = `app.get('/existing', () => {\n${body}});\n`;
+    f.write(serverPath, existingRoute);
+    const before = f.run();
+    expect(before.status, before.stderr).toBe(0);
+
+    f.write(serverPath, `app.get('/new', () => true);\n${existingRoute}`);
+    const after = f.run();
+    expect(after.status, after.stderr).toBe(0);
+  });
+
   it('accepts shrinkage and leaves the baseline alone in check mode', () => {
     const f = fixture({
       files: { [uiPath]: 1004 },
