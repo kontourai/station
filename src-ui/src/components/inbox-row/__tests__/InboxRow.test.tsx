@@ -180,16 +180,6 @@ function describedText(): string {
     .join(' ');
 }
 
-const SILENCE = {
-  lastProgressEventAt: '2026-09-30T09:55:15.000Z',
-  progressSilence: {
-    detectedAt: '2026-09-30T10:00:15.000Z',
-    windowMs: 300_000,
-    silentSinceEventAt: '2026-09-30T09:55:15.000Z',
-    provider: 'claude',
-  },
-} satisfies OrchestrationSessionSummary['turnProgress'];
-
 const FAILED = {
   lifecycleState: 'failed',
   hasActiveTurn: false,
@@ -294,8 +284,10 @@ describe('the row says exactly what the ladder says', () => {
     expect(healthyTone).toBe('active');
     healthy.unmount();
 
-    renderRow(rowFor({ turnProgress: SILENCE }));
-    expect(statusText()).toBe('No progress · Bash · 6m 0s');
+    const now = Date.parse('2026-09-30T10:06:05.000Z');
+    vi.setSystemTime(now);
+    renderRow(rowFor(FOLD_FIXTURES.silentRun.summary), { now });
+    expect(statusText()).toBe('No progress · 6m · quiet 6m');
     expect(screen.getByTestId('inbox-row-status').dataset.tone).toBe('caution');
     expect(glyphPath()).toBeTruthy();
     expect(glyphPath()).not.toBe(healthyGlyph);
