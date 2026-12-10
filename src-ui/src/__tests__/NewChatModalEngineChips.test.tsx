@@ -281,12 +281,12 @@ describe('NewChatModal engine chips', () => {
         screen.getByRole('button', { name: /Model: shared-model/ }),
       );
 
-      const picker = within(
-        await screen.findByRole('dialog', { name: 'Agent & model' }),
-      );
       expect(
-        picker.getByRole('searchbox', { name: 'Search models' }),
+        await screen.findByRole('searchbox', { name: 'Search models' }),
       ).toBeTruthy();
+      const picker = within(
+        screen.getByRole('dialog', { name: 'Agent & model' }),
+      );
       const collections = within(
         picker.getByRole('navigation', { name: 'Model collections' }),
       );

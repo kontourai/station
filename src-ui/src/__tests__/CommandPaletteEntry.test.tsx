@@ -72,7 +72,8 @@ vi.mock('@kontourai/station-sdk/workspace-pane', () => ({
 
 const navigateMock = vi.fn();
 const setProjectMock = vi.fn();
-vi.mock('../contexts/NavigationContext', () => ({
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
   useNavigation: () => ({
     navigate: navigateMock,
     setProject: setProjectMock,
