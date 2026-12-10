@@ -3421,6 +3421,47 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
     });
   });
 
+  test('leaves a detached bisect and the branch it will return to', async () => {
+    const { repo, service } = fixture();
+    const a = await sessionWorktree(repo, 'session-a');
+    const base = git(repo, 'rev-parse', 'main');
+    for (const index of [1, 2, 3]) {
+      git(
+        a.metadata.path,
+        'commit',
+        '--allow-empty',
+        '-m',
+        `Bisect fixture ${index}`,
+      );
+    }
+    const head = git(a.metadata.path, 'rev-parse', 'HEAD');
+    git(a.metadata.path, 'bisect', 'start', head, base);
+    expect(git(a.metadata.path, 'branch', '--show-current')).toBe('');
+    const route = settlementRoute(service, a.metadata);
+    expect(await route.inspect()).toMatchObject({
+      state: 'folder-not-worktree',
+      head,
+    });
+
+    const result = await route.discard('bisect', head, undefined, {
+      leaveFolder: true,
+    });
+
+    expect(result.status).toBe(201);
+    expect(branchExists(repo, a.metadata.branch)).toBe(true);
+    expect(service.read('session-a')?.evidence).toMatchObject({
+      leftFolder: true,
+      registrationLeft: true,
+      removedBranch: false,
+      branchKept: 'bisect-in-progress',
+    });
+    git(a.metadata.path, 'bisect', 'reset');
+    expect(git(a.metadata.path, 'branch', '--show-current')).toBe(
+      a.metadata.branch,
+    );
+    expect(git(a.metadata.path, 'rev-parse', 'HEAD')).toBe(head);
+  });
+
   test('restores the recorded branch when another checkout appears at deletion', async () => {
     const runner = new SpawnGitCommandRunner();
     let onDelete: (() => void) | undefined;
