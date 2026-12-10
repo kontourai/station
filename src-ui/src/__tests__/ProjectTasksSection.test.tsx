@@ -449,6 +449,7 @@ describe('ProjectTasksSection', () => {
       expect(updateTaskStatus).toHaveBeenCalledExactlyOnceWith({
         taskId: 'task-1',
         status: 'done',
+        requestScope: expect.objectContaining({ authorityKey: 'owner' }),
       }),
     );
     expect(invalidateQueries).toHaveBeenCalledWith({

@@ -1,0 +1,23 @@
+{
+  "revision": "fcdba2872f524f292b577e61d84c7717e22f28e5",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Compared the dispatch link lookup before and after the runtime compatibility fix. It selects the same last matching Task dispatch and follows the server-reported current execution. Existing Task views and approval authority remain applicable.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Compared the dispatch link lookup before and after the runtime compatibility fix. It selects the same last matching Task dispatch and follows the server-reported current execution. Existing Task views and approval authority remain applicable.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Compared the dispatch link lookup before and after the runtime compatibility fix. It selects the same last matching Task dispatch and follows the server-reported current execution. Existing Task views and approval authority remain applicable.","inputs":["docs/glossary.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked Starter navigation and provider-row metadata after restoring the shared Tag import. The compatibility fix preserves last-dispatch selection and the existing Task launch journey.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the dispatch link lookup before and after the runtime compatibility fix. It selects the same last matching Task dispatch and follows the server-reported current execution. Existing Task views and approval authority remain applicable.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the dispatch link lookup before and after the runtime compatibility fix. It selects the same last matching Task dispatch and follows the server-reported current execution. Existing Task views and approval authority remain applicable.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Compared the dispatch link lookup before and after the runtime compatibility fix. It selects the same last matching Task dispatch and follows the server-reported current execution. Existing Task views and approval authority remain applicable.","inputs":["docs/user/concepts.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the dispatch link lookup before and after the runtime compatibility fix. It selects the same last matching Task dispatch and follows the server-reported current execution. Existing Task views and approval authority remain applicable.","inputs":["docs/user/settings.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the equivalent last-dispatch lookup against this historical Task capture. Capture bytes, dates and revision remain historical.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}
