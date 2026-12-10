@@ -258,8 +258,8 @@ summary compaction. Changing the switch affects the next turn.
 ### Inspect context and cache
 
 Enable **Context and cache inspector** on a personal Station and open the
-context meter in a Station Agent chat. The stats panel refreshes while open
-and shows the latest observed model step for the current turn. The token
+Usage tab from the context meter in a Station Agent chat. **Context and cache**
+refreshes while Usage is open and shows the latest observed model step for the current turn. The token
 breakdown estimates prompt parts independently of the provider's token count.
 Delegated work counts delegation tool content included in the prompt. The
 child conversation's own model usage remains in the usage tree.

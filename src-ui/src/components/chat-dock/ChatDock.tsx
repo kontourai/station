@@ -5863,6 +5863,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           apiBase,
           modelName: activeChatModelLabel ?? undefined,
           poll: inspectorTab === 'usage',
+          cachePreview: previewFlags.has('context-cache-inspector'),
         })
       : undefined;
   const pane = (

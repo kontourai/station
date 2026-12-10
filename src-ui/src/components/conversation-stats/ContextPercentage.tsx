@@ -17,6 +17,7 @@ import {
 } from './ChatUsageAccount';
 import { ChatContextMeter } from './ChatUsageContext';
 import { ChatUsageInventory } from './ChatUsageInventory';
+import { ContextCacheInspector } from './ContextCacheInspector';
 import { ConversationUsage } from './ConversationUsage';
 import { formatReportedCost, getContextWindowColor } from './utils';
 import './ContextPercentage.css';
@@ -41,6 +42,7 @@ interface ChatUsageSource extends ContextPercentageSource {
   engineName?: string;
   modelName?: string;
   poll?: boolean;
+  showContextCache?: boolean;
 }
 
 interface ContextPercentageProps extends ContextPercentageSource {
@@ -249,6 +251,13 @@ export function ChatDetailsUsage() {
       ) : null}
       {(sparse || !reportsStats) && scope && threadId && (
         <ChatUsageInventory scope={scope} sessionId={threadId} />
+      )}
+      {usage.source.showContextCache && scope && (
+        <ContextCacheInspector
+          apiBase={apiBase}
+          conversationId={conversationId}
+          requestScope={scope}
+        />
       )}
     </div>
   );
