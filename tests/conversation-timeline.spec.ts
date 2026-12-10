@@ -18,6 +18,62 @@ const json = (data: unknown) => ({
   body: JSON.stringify({ success: true, data }),
 });
 
+async function mockTimelineReads(
+  page: Page,
+  conversationId: string,
+  turns: LongSessionEvent[][],
+) {
+  await page.route(
+    `**/api/orchestration/sessions/${conversationId}/worktree-settlement`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(json({ settlement: null, worktree: null }))
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
+    `**/api/orchestration/agent-schedule/${conversationId}`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(json({ wakeUps: [], jobProposals: [], jobs: [] }))
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
+    `**/api/orchestration/session-reads/${conversationId}/turn-directory?*`,
+    (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      const query = new URL(route.request().url()).searchParams;
+      const offset = Number(query.get('cursor') ?? 0);
+      const limit = Number(query.get('turnLimit') ?? 100);
+      return route.fulfill(
+        json({
+          session: { conversationId, turnCount: turns.length },
+          turns: turns
+            .slice()
+            .reverse()
+            .slice(offset, offset + limit)
+            .map(([started]) => ({
+              turnId: started.turnId,
+              startedAt: started.createdAt,
+              request: started.prompt,
+              outcome: 'completed',
+            })),
+          nextCursor:
+            offset + limit < turns.length ? String(offset + limit) : null,
+        }),
+      );
+    },
+  );
+  await page.route('**/api/terminal/runs?*', (route) => {
+    const id = new URL(route.request().url()).searchParams.get(
+      'conversationId',
+    );
+    if (route.request().method() !== 'GET' || id !== conversationId)
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill(json({ runs: [] }));
+  });
+}
+
 async function mockTimelineSessionInventory(
   page: Page,
   entries: {
@@ -296,6 +352,7 @@ test('conversation timeline restores a checkpoint with bounded refusal copy', as
     },
   );
 
+  await mockTimelineReads(page, 'restore-chat', restoreTurns);
   await page.goto('/?dock=open&maximize=true&chat=restore-chat');
   const restoreAnswer = page
     .locator('[id="transcript-message-turn-29-started%3Aassistant"]')
@@ -455,6 +512,7 @@ test('conversation timeline crosses execution history, preserves the live draft,
     },
   );
 
+  await mockTimelineReads(page, 'conversation-timeline', currentTurns);
   await page.goto('/?dock=open&maximize=true&chat=conversation-timeline');
   const composer = page.locator('textarea[placeholder*="Type a message"]');
   await composer.fill('Keep this live draft');
