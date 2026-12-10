@@ -593,11 +593,14 @@ export async function addDirectReceiver(page: Page, receiver: LiveStation) {
     requestId: string;
     matchNumber: string;
   };
+  const shownNumber = `${matchNumber.slice(0, 3)} ${matchNumber.slice(3)}`;
   await expect(
-    setup.getByText(`${matchNumber.slice(0, 3)} ${matchNumber.slice(3)}`, {
-      exact: true,
-    }),
-  ).toBeVisible();
+    setup
+      .getByRole('status')
+      .filter({ hasText: /^Waiting for the code to be approved on / }),
+  ).toHaveText(
+    `Waiting for the code to be approved on ${receiver.api}. Your number is ${shownNumber}.`,
+  );
   await setup.getByRole('button', { name: 'Done', exact: true }).click();
   await openStationDetailsDialog(page);
   const details = page.getByRole('dialog', {
