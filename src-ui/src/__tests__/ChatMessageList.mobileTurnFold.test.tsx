@@ -12,6 +12,7 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { OrchestrationCommand } from '@kontourai/station-contracts/orchestration';
 import { _setApiBase } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import {
   cleanup,
@@ -412,6 +413,7 @@ describe('transcript: one work row per settled turn', () => {
         method: 'request.opened',
         requestId: 'req-1',
         requestType: 'approval',
+        allowedDecisions: approvalDecisions(),
         title: 'Allow Bash',
         payload: {
           toolName: 'Bash',
