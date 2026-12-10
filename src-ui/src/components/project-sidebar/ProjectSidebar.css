@@ -101,12 +101,8 @@
    `display: none` on the brand block can win: an inline style on a
    descendant of a hidden ancestor is harmless, but an inline style on the
    block itself is what leaked the wordmark into the 48px rail (#1795). */
-.sidebar__channel-badge {
-  display: block;
-  margin-top: 0;
+.sidebar__brand-name > .tag {
   color: var(--k-brand);
-  font-size: var(--k-text-sm);
-  text-transform: capitalize;
 }
 
 .sidebar--collapsed .sidebar__brand-name {

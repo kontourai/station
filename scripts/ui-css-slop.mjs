@@ -70,6 +70,8 @@
  * Ratchet semantics match ui-copy-length: the gate fails only when a file's
  * count for a kind grows or a new file appears with findings. A shrinking
  * count passes and prints a hint to tighten the baseline with `--update`.
+ * Chip class roots have their own file/name baseline, which `--update` can
+ * only shrink.
  *
  *   node scripts/ui-css-slop.mjs            # check
  *   node scripts/ui-css-slop.mjs --update   # rewrite the baseline
@@ -94,6 +96,7 @@ const TYPE_KINDS = new Set([
   'font-family-literal',
 ]);
 const BASELINE_PATH = 'scripts/ui-css-slop-baseline.json';
+const CHIP_ROOTS_BASELINE_PATH = 'scripts/ui-chip-roots-baseline.json';
 const EXCLUDED_FILE =
   /(?:^|\/)(?:__tests__|__fixtures__|__mocks__|node_modules|dist)\/|(?:^|\/)(?:tokens|fonts)\.css$|\.generated\.css$|\.(?:test|spec)\.[jt]sx?$/;
 
@@ -428,6 +431,24 @@ export function inspectCssSlop(source, file) {
   return findings;
 }
 
+function inspectChipRoots(source) {
+  const roots = new Set();
+  const css = source.replace(
+    /\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g,
+    ' ',
+  );
+  for (const [, prelude] of css.matchAll(/(?:^|[{};])([^{};]+)(?=\{)/g)) {
+    if (prelude.trimStart().startsWith('@')) continue;
+    const selector = prelude.replace(/\[[^\]]*\]/g, '');
+    for (const [, name] of selector.matchAll(/\.([\w-]+)/g)) {
+      const root = name.match(/^([\w-]+?-(?:pill|badge|chip))(?=$|--|__)/)?.[1];
+      if (root && root !== 'status-pill' && root !== 'count-pill')
+        roots.add(root);
+    }
+  }
+  return Object.fromEntries([...roots].sort().map((root) => [root, 1]));
+}
+
 /**
  * Inline text sizes in script: a React `fontSize: 13` or `fontSize: '0.8rem'`,
  * and a `font-size: 13px` inside a CSS string. Only literal values count: a
@@ -546,6 +567,7 @@ export function cssSlopFiles(root) {
 export function cssSlopInventory(root = process.cwd()) {
   const counts = {};
   const declarations = {};
+  const chipRoots = {};
   const record = (file, findings) => {
     const typeOnly = TYPE_ONLY_ROOTS.some((prefix) =>
       file.startsWith(`${prefix}/`),
@@ -560,18 +582,19 @@ export function cssSlopInventory(root = process.cwd()) {
     }
   };
   const { css, script } = cssSlopFiles(root);
-  for (const file of css)
-    record(
-      file,
-      inspectCssSlop(readFileSync(resolve(root, file), 'utf8'), file),
-    );
+  for (const file of css) {
+    const source = readFileSync(resolve(root, file), 'utf8');
+    record(file, inspectCssSlop(source, file));
+    const roots = inspectChipRoots(source);
+    if (Object.keys(roots).length) chipRoots[file] = roots;
+  }
   for (const file of script)
     if (!INLINE_FONT_SIZE_ALLOWED.has(file))
       record(
         file,
         inspectInlineFontSizes(readFileSync(resolve(root, file), 'utf8')),
       );
-  return { counts, declarations };
+  return { counts, declarations, chipRoots };
 }
 
 /**
@@ -592,8 +615,43 @@ export function strictFindings(counts) {
   );
 }
 
+function checkChipRoots(chipRoots, update) {
+  const baseline = JSON.parse(readFileSync(CHIP_ROOTS_BASELINE_PATH, 'utf8'));
+  if (baseline.version !== 1)
+    throw new Error('Unsupported UI chip roots baseline version');
+  const { added, reduced } = compareUiCopy(
+    chipRoots,
+    baseline.files,
+    'UI chip roots',
+  );
+  for (const { file, key } of added)
+    console.error(
+      `${file}: new chip CSS root .${key}. Use StatusChip, Tag or Count.`,
+    );
+  if (added.length) return false;
+  if (update && reduced.length) {
+    writeFileSync(
+      CHIP_ROOTS_BASELINE_PATH,
+      `${JSON.stringify({ version: 1, files: chipRoots }, null, 2)}\n`,
+    );
+  }
+  const total = Object.values(chipRoots).reduce(
+    (sum, roots) => sum + Object.keys(roots).length,
+    0,
+  );
+  console.log(
+    `UI chip roots: ${total} inherited stylesheet/root pairs, ${reduced.length} removed since baseline.`,
+  );
+  return true;
+}
+
 function main() {
-  const { counts, declarations } = cssSlopInventory();
+  const { counts, declarations, chipRoots } = cssSlopInventory();
+  const update = process.argv.includes('--update');
+  if (!checkChipRoots(chipRoots, update)) {
+    process.exitCode = 1;
+    if (update) return;
+  }
   const strict = strictFindings(counts);
   if (strict.length) {
     for (const finding of strict) {
@@ -608,13 +666,13 @@ function main() {
     );
     process.exitCode = 1;
     // Never recorded: the baseline holds none of these kinds.
-    if (process.argv.includes('--update')) return;
+    if (update) return;
     for (const { file, key } of strict) {
       delete counts[file][key];
       if (!Object.keys(counts[file]).length) delete counts[file];
     }
   }
-  if (process.argv.includes('--update')) {
+  if (update) {
     const total = Object.values(counts)
       .flatMap((byKind) => Object.values(byKind))
       .reduce((sum, count) => sum + count, 0);

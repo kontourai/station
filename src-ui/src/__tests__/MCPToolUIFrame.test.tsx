@@ -1030,7 +1030,7 @@ describe('MCPToolUIFrame', () => {
     renderFrame({ ref: 'bad-ref' });
 
     expect(screen.getByText('Invalid MCP UI reference')).toBeTruthy();
-    expect(screen.getByText('ref: bad-ref')).toBeTruthy();
+    expect(screen.getByText('Reference: bad-ref')).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -1090,7 +1090,7 @@ describe('MCPToolUIFrame', () => {
     });
 
     expect(await screen.findByText('MCP UI resource missing')).toBeTruthy();
-    expect(screen.getByText('fallback: DefaultLayout')).toBeTruthy();
+    expect(screen.getByText('Fallback: DefaultLayout')).toBeTruthy();
     expect(screen.getByText('Open fallback')).toBeTruthy();
   });
 

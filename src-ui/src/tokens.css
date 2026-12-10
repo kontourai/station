@@ -202,6 +202,7 @@
   --st-meta: calc(12px * var(--st-font-scale));
   /* The uppercase label above a live list. */
   --st-label: calc(11px * var(--st-font-scale));
+  --st-chip-label-min: 11px;
   /* Chat answers and the composer's text box read at a size above the body. */
   --st-prose: calc(14px * var(--st-font-scale));
   /* The smallest size a phone text field may use without the browser

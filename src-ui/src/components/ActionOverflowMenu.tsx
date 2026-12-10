@@ -13,6 +13,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useMenuFocus } from '../hooks/useMenuFocus';
+import { Count } from './Count';
 import { CheckGlyph } from './icons/Glyph';
 import { hostLayerOf, OverlayLayerContext } from './overlay-layer';
 import {
@@ -531,9 +532,11 @@ export function ActionOverflowMenu({
       >
         {only.label}
         {badgeCount > 0 && (
-          <span className="chat-dock__more-badge" aria-hidden="true">
-            {badgeCount}
-          </span>
+          <Count
+            value={badgeCount}
+            className="chat-dock__more-badge"
+            aria-hidden
+          />
         )}
       </button>
     );
@@ -698,9 +701,11 @@ export function ActionOverflowMenu({
         {triggerText}
         <span aria-hidden="true">{triggerGlyph ?? '⋯'}</span>
         {badgeCount > 0 ? (
-          <span className="chat-dock__more-badge" aria-hidden="true">
-            {badgeCount}
-          </span>
+          <Count
+            value={badgeCount}
+            className="chat-dock__more-badge"
+            aria-hidden
+          />
         ) : status ? (
           <span className="action-overflow__status-dot" aria-hidden="true" />
         ) : null}

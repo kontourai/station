@@ -159,7 +159,7 @@ test('an unreported start and unreported usage render absent, not as zero', () =
   // The model's absence is said once; the kind follows. No usage clause.
   expect(meta).toBe('Model not reported · Subagent');
   // The status column carries the status alone: no start, so no elapsed.
-  expect(statusColumn(container)?.textContent).toBe('Running');
+  expect(statusColumn(container)?.textContent).toBe('Working');
   expect(statusColumn(container)?.querySelector('small')).toBeNull();
   expect(container.textContent).not.toMatch(/0 tokens|0s|tool use/);
 });

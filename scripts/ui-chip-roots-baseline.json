@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "files": {
+    "src-ui/src/components/SplitPaneLayout.css": {
+      "split-pane__item-name-badge": 1
+    },
+    "src-ui/src/components/badges/AchievementsBadge.css": {
+      "achievement-unlocked-badge": 1
+    },
+    "src-ui/src/components/badges/AttributionChip.css": {
+      "attribution-chip": 1
+    },
+    "src-ui/src/components/badges/EngineChip.css": {
+      "engine-chip": 1
+    },
+    "src-ui/src/components/chat-dock/ChatDockInboxPanel.css": {
+      "chat-dock-inbox__scope-badge": 1
+    },
+    "src-ui/src/components/chat-dock/ChatWorkspaceLists.css": {
+      "sidebar__layout-chip": 1
+    },
+    "src-ui/src/components/chat-dock/SessionContextChip.css": {
+      "session-context-chip": 1
+    },
+    "src-ui/src/components/chat-start/AgentPickerRow.css": {
+      "engine-chip": 1
+    },
+    "src-ui/src/components/chat-start/StartComposer.css": {
+      "start-composer__context-chip": 1
+    },
+    "src-ui/src/components/chat/ChatLinkChip.css": {
+      "chat-link-chip": 1
+    },
+    "src-ui/src/components/chat/chat.css": {
+      "attribution-chip": 1,
+      "message__model-badge": 1,
+      "message__rewound-badge": 1
+    },
+    "src-ui/src/components/coding-layout/CodingLayout.css": {
+      "workflow-plan-panel__step-badge": 1
+    },
+    "src-ui/src/components/control-surfaces.css": {
+      "answer-basis-chip": 1,
+      "app-toolbar__notification-badge": 1,
+      "autopilot-chip": 1,
+      "chat-input__approval-chip": 1,
+      "chat-status-pill": 1
+    },
+    "src-ui/src/components/monitoring/InsightsDashboard.css": {
+      "insights-pill": 1
+    },
+    "src-ui/src/components/project-sidebar/ProjectSidebar.css": {
+      "sidebar__layout-chip": 1
+    },
+    "src-ui/src/components/refresh/ListRefresh.css": {
+      "list-refresh__ring-badge": 1
+    },
+    "src-ui/src/components/scheduler/JobDetail.css": {
+      "schedule__status-pill": 1
+    },
+    "src-ui/src/components/status/live-status.css": {
+      "chat-status-pill": 1,
+      "voice-pill": 1
+    },
+    "src-ui/src/components/voice/VoicePill.css": {
+      "voice-pill": 1
+    },
+    "src-ui/src/index.css": {
+      "acp-badge": 1,
+      "chat-dock__filter-pill": 1,
+      "chat-dock__more-badge": 1,
+      "chat-status-pill": 1,
+      "choice-trigger--chip": 1,
+      "engine-chip": 1,
+      "git-badge": 1,
+      "new-chat-modal__draft-chip": 1,
+      "new-chat-modal__no-cwd-badge": 1,
+      "session-context-chip": 1,
+      "user-detail-badge-pill": 1
+    },
+    "src-ui/src/pages/NotificationsPage.css": {
+      "notifications-page__category-chip": 1
+    },
+    "src-ui/src/pages/ProfilePage.css": {
+      "profile-badge": 1
+    },
+    "src-ui/src/views/MonitoringWidgets.css": {
+      "pill-badge": 1,
+      "status-badge": 1,
+      "tool-badge": 1,
+      "trace-pill": 1
+    },
+    "src-ui/src/views/ProjectPage.css": {
+      "git-badge": 1,
+      "project-page__git-badge": 1,
+      "project-page__task-row-chip": 1
+    },
+    "src-ui/src/views/SettingsView.css": {
+      "provenance-badge": 1,
+      "settings__save-pill": 1
+    },
+    "src-ui/src/views/TaskWorkspaceView.css": {
+      "task-room-status-pill": 1
+    },
+    "src-ui/src/views/editor-layout.css": {
+      "engine-chip": 1
+    },
+    "src-ui/src/views/page-layout.css": {
+      "page__meta-pill": 1
+    },
+    "src-ui/src/views/settings/AutopilotPostureControl.css": {
+      "autopilot-chip": 1
+    },
+    "src-ui/src/views/task-workspace/review/TaskReviewLayout.css": {
+      "review-chip": 1
+    }
+  }
+}
