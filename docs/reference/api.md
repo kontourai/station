@@ -180,12 +180,15 @@ A `present` inspection has `head`, `uncommittedChanges`, and `ignoredFiles`.
 It also has `commitsNotOnBase`, `baseBranch`, `turnRunning`, and
 `branchCheckedOutElsewhere`. A branch with new commits and no comparable base
 has `commitsNotOnBase: null`. The plain read uses only Station's records.
-Station runs Git for inspection, one read at a time for a Session. When Git holds submodule data for
-the worktree, inspection returns `containsSubmodules: true` and a
-server-authored `blockedDetail`. A running turn or a branch checked out
-elsewhere also has a `blockedDetail`. When the folder itself is gone,
+Station runs Git for inspection, one read at a time for a Session. When Git
+holds submodule data for the worktree, inspection returns
+`containsSubmodules: true` and a server-authored `blockedDetail`.
+A running turn or a branch checked out elsewhere also has a `blockedDetail`. When the folder itself is gone,
 `missing` includes `folderMissing: true` and the branch `head` if available.
 Use that head as `expectedHead` when confirming or finishing a discard.
+A missing folder with a Git lock has `locked: true` and a `blockedDetail`.
+A present folder whose branch is gone has `state: 'missing'` and a
+`blockedDetail`, with no `folderMissing` flag.
 `nothingLeftToDiscard: true` means the folder, its Git record, and the
 branch are absent and there is no pending discard to finish. When
 `canClearRecord: true` is also present, the host supports `expectedAbsent`.
@@ -250,6 +253,8 @@ own worktree, or `authority-changed`) with a `code` such as
 `branch-moved`, `branch-unreadable`, `removal-failed`, `folder-left-behind`,
 `worktree-path-not-a-directory`, `worktree-replaced`, `folder-is-worktree`,
 `discard-not-empty`,
+`worktree-other-branch`,
+`worktree-detached`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal
@@ -1134,6 +1139,15 @@ Project checkout. `kept: {reason, at, detail?}` says why a finished Task's
 worktree was not removed (`policy`, `uncommitted`, `unpushed`,
 `session-running` or `failed`). See [Task dispatch](../design/task-dispatcher.md#workspace-isolation)
 (#4507).
+
+`POST /api/tasks/:taskId/dispatch` returns 400 for a Task worktree refusal.
+A previous worktree blocked by `task-worktree-locked`,
+`task-worktree-has-submodules`, or `task-worktree-create-unfinished` has a
+separate `details.worktreePath` field. The board-intent route returns 409
+with the same code and details for these refusals. Station can also report
+`task-worktree-project-dirty`, `task-worktree-path-occupied`,
+`task-worktree-branch-in-use`, `task-worktree-base-unavailable`, or
+`task-worktree-repository-config` when preparing the checkout.
 
 `GET /api/tasks?projectId=` carries the same `taskWorktree` (or
 `taskWorktreeUnknown: true` when the worktree record cannot be read and a

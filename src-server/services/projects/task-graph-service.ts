@@ -148,7 +148,7 @@ import {
 } from './task-worktree-store.js';
 import {
   defaultTaskWorktreePath,
-  TaskPreviousWorktreeError,
+  WorktreePreparationError,
   WorktreeProvisioningService,
   type WorktreeTerminalState,
 } from './worktree-provisioning-service.js';
@@ -4909,14 +4909,11 @@ export class TaskGraphService {
           try {
             worktree = await this.provisionTaskWorktree(task.id, agentStart);
           } catch (error) {
-            if (error instanceof TaskPreviousWorktreeError)
+            if (error instanceof WorktreePreparationError)
               return {
                 kind: 'refused' as const,
-                reason: error.message,
-                worktreeRefusal: {
-                  code: error.code,
-                  worktreePath: error.worktreePath,
-                },
+                reason: error.taskMessage,
+                worktreeRefusal: error.refusal,
               };
             return {
               kind: 'refused' as const,
@@ -4960,10 +4957,12 @@ export class TaskGraphService {
               };
             } catch (error) {
               throw new TaskDispatchStartRefusedError(
-                errorMessage(error),
+                error instanceof WorktreePreparationError
+                  ? error.taskMessage
+                  : errorMessage(error),
                 undefined,
-                error instanceof TaskPreviousWorktreeError
-                  ? { code: error.code, worktreePath: error.worktreePath }
+                error instanceof WorktreePreparationError
+                  ? error.refusal
                   : undefined,
               );
             }

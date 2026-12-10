@@ -222,7 +222,11 @@ Dispatch refuses before it would clear the record or use Git to replace
 the checkout at the same path. Station checks all stale records for locks
 and submodule data before clearing any of them. A locked record stays in
 Git even when its drive is offline. Station uses plain Git removal for an
-unlocked, missing checkout once the checks pass.
+unlocked, missing checkout once the checks pass. Station adds a replacement
+with a plain Git add. Git receives SIGTERM first when creation times out so
+it can clean up. If a checkout still has Git's initializing lock, Station
+refuses to adopt it. An operator can check the folder and use
+`git worktree remove --force --force` before dispatching again.
 
 **Cleanup policy.** Session-exit cleanup records
 `cleaned-up-without-decision` only when it removed the worktree and no

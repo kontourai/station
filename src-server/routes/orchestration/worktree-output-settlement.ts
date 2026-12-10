@@ -110,9 +110,9 @@ const DISCARD_REFUSAL_COPY: Partial<
   'discard-not-empty':
     'There is still something to discard. Close this and open Discard again.',
   'worktree-other-branch':
-    'Git lists this folder as a worktree on another branch. Switch it back to its branch, then discard again.',
+    "Git lists a different branch name here. Rename the branch back or switch to the chat's branch, then open Discard.",
   'worktree-detached':
-    'Git lists this folder as a worktree with no branch checked out. Finish any rebase, then switch back to its branch and discard again.',
+    "Git lists this folder with no branch checked out. Finish any rebase or bisect, then switch back to the chat's branch.",
   'worktree-path-not-a-directory':
     'Something other than a folder is at this worktree’s path. Move it, then discard again.',
   'settlement-pending':
@@ -255,7 +255,10 @@ export function createWorktreeOutputSettlementRoutes(deps: {
         ? await settlements.inspectForDiscard({ sessionId: owner, metadata })
         : undefined;
     const blocker = inspection && discardBlocker(inspection);
-    const blockedDetail = blocker && DISCARD_REFUSAL_COPY[blocker];
+    const blockedDetail =
+      inspection?.state === 'missing' && inspection.locked
+        ? REMOVAL_FAILED.locked
+        : blocker && DISCARD_REFUSAL_COPY[blocker];
     return c.json(
       {
         success: true,

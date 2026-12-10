@@ -638,6 +638,16 @@ show what **Start** will use:
   [**Prompt links**](settings.md#feature-previews) is on; with both off there
   is no **⋯**.
 
+With [**Start on several models**](settings.md#feature-previews) enabled, open
+**Agent & model** in the chat dock and choose **Add model** next to **Model**.
+In a worktree Project on this Station, you can pick up to four models for
+the same request. If the current branch has no commit, make a first commit
+to use **Add model**.
+Station starts them in order. Each accepted chat must confirm its own
+worktree before Station starts another. Each chat bills separately. If you
+pick permissions, Add model only offers engines that can use them. Reloading
+the page drops any starts Station has yet to send and shows no notice.
+
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;
 **Runs on <Station>** sits below the message box.
@@ -1810,6 +1820,14 @@ holds submodule data, save it before using the removal command above. If the
 worktree is locked, reconnect its drive. Otherwise, if you are ready to remove
 its Git record, unlock it with `git worktree unlock` using the shown path.
 Then dispatch the Task again.
+
+If Git did not finish creating the Task's worktree, Station leaves it in place.
+Check the folder for anything you want to keep. When you are ready, remove it
+with Git and dispatch again. Use the worktree path shown in Details.
+
+```bash
+git -C "/path/to/repository" worktree remove --force --force "/path/to/worktree"
+```
 
 You can also open **Project settings → Chat workspace → Kept worktrees** to
 open a chat or discard its worktree. Other linked checkouts leave out Project

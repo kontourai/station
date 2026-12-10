@@ -276,6 +276,8 @@ export type WorktreeDiscardInspection =
       state: 'missing';
       /** The folder itself is absent, including when Git still lists it. */
       folderMissing?: true;
+      /** Git still lists the worktree with a lock. */
+      locked?: true;
       /** The folder, its Git record, and the branch are gone. */
       nothingLeftToDiscard?: true;
       /** This host can settle the record without changing Git. */

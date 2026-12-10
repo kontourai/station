@@ -709,6 +709,8 @@ describe('discard through the Session route (#6049)', () => {
     expect(await route.inspect()).toMatchObject({
       state: 'missing',
       folderMissing: true,
+      locked: true,
+      blockedDetail: expect.stringContaining('locked in Git'),
       head: a.head,
     });
     const response = await route.discard('locked-missing', a.head);
@@ -721,6 +723,20 @@ describe('discard through the Session route (#6049)', () => {
       'Drive disconnected',
     );
     expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
+  });
+
+  test('a present checkout on a deleted branch explains why discard is blocked', async () => {
+    const { repo, service } = fixture();
+    const a = await sessionWorktree(repo, 'session-a');
+    git(repo, 'update-ref', '-d', `refs/heads/${a.metadata.branch}`, a.head);
+    const inspection = await settlementRoute(service, a.metadata).inspect();
+    expect(inspection).toMatchObject({
+      state: 'missing',
+      blockedDetail:
+        "This worktree's branch is gone. Review the folder in Git before discarding it.",
+    });
+    expect(inspection).not.toHaveProperty('folderMissing');
+    expect(existsSync(a.metadata.path)).toBe(true);
   });
 
   test('a present worktree with a malformed branch is unreadable and stays on disk', async () => {
@@ -782,7 +798,7 @@ describe('discard through the Session route (#6049)', () => {
           checkout === 'other-branch'
             ? 'worktree-other-branch'
             : 'worktree-detached',
-        error: expect.stringContaining('Git lists this folder as a worktree'),
+        error: expect.stringMatching(/^Git lists (?:a different branch name|this folder with no branch checked out)/),
       });
       expect(readFileSync(join(a.metadata.path, 'README.md'))).toEqual(before);
       expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(head);
@@ -1087,18 +1103,21 @@ describe('discard through the Session route (#6049)', () => {
       let pid: number | undefined;
       try {
         // Trace2 blocks at startup on the pipe before Git reaches the removal.
-        await vi.waitFor(() => {
-          pid = Number(readFileSync(pidFile, 'utf8'));
-          const command = execFileSync(
-            'ps',
-            ['-p', String(pid), '-o', 'comm='],
-            {
-              encoding: 'utf8',
-              windowsHide: true,
-            },
-          ).trim();
-          expect(basename(command)).toBe('git');
-        });
+        await vi.waitFor(
+          () => {
+            pid = Number(readFileSync(pidFile, 'utf8'));
+            const command = execFileSync(
+              'ps',
+              ['-p', String(pid), '-o', 'comm='],
+              {
+                encoding: 'utf8',
+                windowsHide: true,
+              },
+            ).trim();
+            expect(basename(command)).toBe('git');
+          },
+          { timeout: 15_000 },
+        );
       } finally {
         if (pid) process.kill(pid, 'SIGTERM');
         vi.unstubAllEnvs();

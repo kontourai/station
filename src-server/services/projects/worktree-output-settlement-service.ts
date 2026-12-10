@@ -296,6 +296,7 @@ export class WorktreeOutputSettlementService {
         return {
           state: 'missing',
           folderMissing: true,
+          ...(inspection.locked ? { locked: true } : {}),
           ...(!inspection.pathListed &&
           !head &&
           !inspection.checkedOutElsewhere &&
@@ -312,7 +313,11 @@ export class WorktreeOutputSettlementService {
         const refusal = inspection.result;
         if (refusal.kind !== 'refused') return { state: 'missing' };
         return refusal.reason === 'worktree-missing'
-          ? { state: 'missing' }
+          ? {
+              state: 'missing',
+              blockedDetail:
+                "This worktree's branch is gone. Review the folder in Git before discarding it.",
+            }
           : {
               state: 'unreadable',
               detail:
