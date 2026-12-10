@@ -1,9 +1,14 @@
+import {
+  StationHttpError,
+  useConversationUsageTreeQuery,
+} from '@kontourai/station-sdk';
 import { createContext, type ReactNode, useContext, useEffect } from 'react';
 import type { StationConnection } from '../../connections/station-connection';
 import type { ChatLiveUsage } from '../../contexts/active-chats-state';
 import { useStats } from '../../contexts/StatsContext';
 import { Button } from '../Button';
 import { ErrorState, SkeletonList } from '../state';
+import { ConversationUsage } from './ConversationUsage';
 import { formatReportedCost, getContextWindowColor } from './utils';
 import './ContextPercentage.css';
 
@@ -115,6 +120,7 @@ function useContextMeter(
 const ChatUsageContext = createContext<{
   source: ContextPercentageSource;
   meter: ReturnType<typeof useContextMeter>;
+  readTarget: StationConnection | null;
 } | null>(null);
 
 export function SharedChatUsage({
@@ -128,16 +134,29 @@ export function SharedChatUsage({
 }) {
   const meter = useContextMeter(source ?? {}, readTarget);
   return (
-    <ChatUsageContext.Provider value={source ? { source, meter } : null}>
+    <ChatUsageContext.Provider
+      value={source ? { source, meter, readTarget } : null}
+    >
       {children}
     </ChatUsageContext.Provider>
   );
 }
 
 export function ChatDetailsUsage() {
-  const usage = useContext(ChatUsageContext)?.meter;
+  const usage = useContext(ChatUsageContext);
+  const relay =
+    usage?.readTarget?.routeKind === 'relay' ? usage.readTarget : undefined;
+  const tree = useConversationUsageTreeQuery(
+    usage?.source.conversationId ?? '',
+    usage?.source.apiBase ?? '',
+    {
+      enabled: Boolean(usage) && !relay,
+      readTarget: usage?.readTarget ?? undefined,
+    },
+  );
+  if (relay) return <p>Usage for this chat stays on {relay.stationName}.</p>;
   if (!usage) return <>Usage unavailable</>;
-  const { percentage, stats, loading, error, refetch } = usage;
+  const { percentage, stats, loading, error, refetch } = usage.meter;
   if (percentage === null && !stats && loading)
     return <SkeletonList count={1} label="Loading chat usage" />;
   if (percentage === null && !stats && error)
@@ -149,6 +168,13 @@ export function ChatDetailsUsage() {
       />
     );
   if (percentage === null && !stats) return <>Usage unavailable</>;
+  const contextTokens =
+    usage.source.liveUsage?.contextTokens ?? stats?.contextTokens;
+  const contextWindow = usage.source.liveUsage?.contextWindowTokens;
+  const treeError =
+    tree.error instanceof StationHttpError && tree.error.status === 404
+      ? undefined
+      : tree.error;
   return (
     <>
       {percentage !== null && (
@@ -160,26 +186,22 @@ export function ChatDetailsUsage() {
             value={Math.min(100, percentage)}
             aria-label="Context used"
           />
-          <span>{Math.round(percentage)}%</span>
+          <span>
+            {Math.round(percentage)}% full
+            {contextTokens !== undefined &&
+              contextWindow !== undefined &&
+              ` · ${contextTokens.toLocaleString()} of ${contextWindow.toLocaleString()} tokens`}
+          </span>
         </div>
       )}
       {stats && (
-        <dl className="chat-details-usage__totals">
-          <div>
-            <dt>Turns</dt>
-            <dd>{stats.turns}</dd>
-          </div>
-          <div>
-            <dt>Tool calls</dt>
-            <dd>{stats.toolCalls}</dd>
-          </div>
-          {stats.totalTokens !== undefined && (
-            <div>
-              <dt>Tokens</dt>
-              <dd>{stats.totalTokens.toLocaleString()}</dd>
-            </div>
-          )}
-        </dl>
+        <ConversationUsage
+          stats={stats}
+          tree={tree.data}
+          treeError={treeError}
+          treeLoading={tree.isLoading}
+          retryTree={() => void tree.refetch()}
+        />
       )}
     </>
   );
