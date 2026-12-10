@@ -1,6 +1,7 @@
+import type { AttentionRequestInspection } from '@kontourai/station-contracts/attention';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { monitorBrowserHealth } from './helpers/browser-health';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { installKeyboardEmulation } from './helpers/keyboard-emulation';
 import {
   emitMockOrchestrationEvent,
@@ -609,12 +610,44 @@ test.describe('Mobile request sheet (#3331)', () => {
         title: 'Approve second command',
         payload: { toolName: 'shell_exec', toolInput: { command } },
       };
-      const posted = await openChatWith(
-        page,
-        [...APPROVAL_EVENTS, second],
-        { width, height: 844 },
-        true,
-      );
+      const reference = {
+        threadId: 'session-1',
+        requestId: 'approval-1',
+        requestEventId: 'evt-approval-1',
+      };
+      const inspectionUrl = `**/api/orchestration/sessions/${reference.threadId}/requests/${reference.requestId}?eventId=${reference.requestEventId}`;
+      let decisionIsAnswerable = false;
+      await page.route(inspectionUrl, (route) => {
+        if (route.request().method() !== 'GET')
+          return rejectUnexpectedFixtureRequest(route);
+        const data: AttentionRequestInspection = decisionIsAnswerable
+          ? {
+              state: 'open',
+              reference,
+              canRespond: true,
+              requiresAnswers: false,
+              requestType: 'approval',
+              provider: 'codex',
+              openedAt: '2026-04-05T12:00:02.000Z',
+              answerability: { answerable: true },
+              title: 'Approve Bash',
+            }
+          : {
+              state: 'unavailable',
+              reference,
+              message: 'The decision could not be inspected.',
+            };
+        return route.fulfill({ json: { success: true, data } });
+      });
+      const [, posted] = await Promise.all([
+        page.waitForResponse(inspectionUrl),
+        openChatWith(
+          page,
+          [...APPROVAL_EVENTS, second],
+          { width, height: 844 },
+          true,
+        ),
+      ]);
       const dialog = page.getByRole('dialog', { name: 'Needs approval (2)' });
       await expect(dialog).toBeVisible();
       await settled(dialog);
@@ -630,38 +663,6 @@ test.describe('Mobile request sheet (#3331)', () => {
             (element) => element.scrollWidth <= element.clientWidth + 1,
           ),
       ).toBe(true);
-      let inspectPending = false;
-      await page.route(
-        '**/api/orchestration/sessions/session-1/requests/approval-1?*',
-        (route) =>
-          route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-              success: true,
-              data: {
-                state: inspectPending ? 'open' : 'unavailable',
-                ...(inspectPending
-                  ? {
-                      canRespond: true,
-                      requiresAnswers: false,
-                      requestType: 'approval',
-                      provider: 'codex',
-                      openedAt: '2026-10-09T00:00:00.000Z',
-                      answerability: { answerable: true },
-                      title: 'Approve Bash',
-                    }
-                  : {}),
-                reference: {
-                  threadId: 'session-1',
-                  requestId: 'approval-1',
-                  requestEventId: 'evt-approval-1',
-                },
-                message: 'The decision could not be inspected.',
-              },
-            }),
-          }),
-      );
       await page.route('**/api/orchestration/commands', async (route) => {
         posted.push(route.request().postDataJSON());
         await route.fulfill({
@@ -710,13 +711,27 @@ test.describe('Mobile request sheet (#3331)', () => {
       const recovery = page.getByRole('alert').filter({
         hasText: 'A decision needs attention.',
       });
-      await recovery.getByRole('button', { name: 'Open approvals' }).click();
+      const [reopenedInspection] = await Promise.all([
+        page.waitForResponse(inspectionUrl),
+        recovery.getByRole('button', { name: 'Open approvals' }).click(),
+      ]);
+      expect(await reopenedInspection.json()).toMatchObject({
+        success: true,
+        data: { state: 'unavailable' },
+      });
       await expect(dialog).toBeVisible();
       await expect(
         dialog.getByRole('button', { name: 'Allow once' }).first(),
       ).toBeDisabled();
-      inspectPending = true;
-      await dialog.getByRole('button', { name: 'Check status' }).click();
+      decisionIsAnswerable = true;
+      const [manualInspection] = await Promise.all([
+        page.waitForResponse(inspectionUrl),
+        dialog.getByRole('button', { name: 'Check status' }).click(),
+      ]);
+      expect(await manualInspection.json()).toMatchObject({
+        success: true,
+        data: { state: 'open', reference, canRespond: true },
+      });
       await expect(
         dialog.getByRole('button', { name: 'Allow once' }).first(),
       ).toBeEnabled();
