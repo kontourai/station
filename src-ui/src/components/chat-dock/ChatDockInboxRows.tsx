@@ -107,6 +107,8 @@ import '../ActionOverflowMenu.css';
 
 const SETTLED_PAGE_SIZE = 20;
 
+export { UnconfirmedDeliveryFlag };
+
 /**
  * kontourai/station#3312 — the one inbox, two chromes split.
  *

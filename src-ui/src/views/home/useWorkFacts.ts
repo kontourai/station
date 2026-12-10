@@ -1,6 +1,6 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
-import { useOpenChatStatus } from '../../contexts/open-chat-status';
+import { useOpenChatStatus } from '../../contexts/open-chats-store';
 import type { HomeWorkItem } from './home-view-model';
 import { buildWorkFacts, type WorkFactsById } from './work-facts';
 

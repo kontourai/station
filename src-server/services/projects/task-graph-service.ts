@@ -207,6 +207,8 @@ export interface TaskReferenceCommitAuthorization {
   ): boolean;
 }
 
+export class TaskStatusNotFoundError extends Error {}
+
 export class TaskStatusLockedError extends Error {
   constructor() {
     super('Task dispatch is being established; status is locked');
@@ -3164,7 +3166,7 @@ export class TaskGraphService {
   ): Promise<TaskRecord> {
     const updated = await this.mutateStore((data) => {
       const task = data.tasks.find((item) => item.id === taskId);
-      if (!task) throw new Error(`Task not found: ${taskId}`);
+      if (!task) throw new TaskStatusNotFoundError('Task not found.');
       if (task.dispatchReservation) {
         throw new TaskStatusLockedError();
       }

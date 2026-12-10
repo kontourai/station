@@ -27,12 +27,15 @@ import { TaskBoardControl } from '../views/project-page/TaskBoardControls';
 import { TaskPullRequestChip } from '../views/project-page/TaskPullRequestChip';
 import type { TaskStatusPresentation } from '../views/project-page/taskStatusPresentation';
 import type { TaskBoardModel } from '../views/project-page/useTaskBoardModel';
+import { useConfirmTerminalStatus } from '../views/task-workspace/useConfirmTerminalStatus';
+import { useTaskStatusWrite } from '../views/task-workspace/useTaskStatusWrite';
 import { Button } from './Button';
 import { Count } from './Count';
+import { UnconfirmedDeliveryFlag } from './chat-dock/ChatDockInboxRows';
 import { DisclosureToggle } from './DisclosureToggle';
-import { UnconfirmedDeliveryFlag } from './inbox-row/UnconfirmedDeliveryFlag';
 import { Empty } from './state';
 import { Tag } from './Tag';
+import { WriteOutcome } from './WriteOutcome';
 import './ProjectTaskBoard.css';
 
 /** A focused element's place on a card, so focus returns to the same one. */
@@ -59,7 +62,10 @@ export interface ProjectTaskBoardProps
   notice?: ReactNode;
   onOpenTask(taskId: string): void;
   onOpenPullRequest?(fact: TaskPullRequestFact): void;
-  onAction(taskId: string, action: TaskNextAction): void;
+  onAction(
+    taskId: string,
+    action: Exclude<TaskNextAction, { kind: 'mark-done' }>,
+  ): void;
 }
 
 export function ProjectTaskBoard({
@@ -198,6 +204,7 @@ export function ProjectTaskBoard({
       onFocusCapture={rememberFocus}
       onBlurCapture={forgetFocus}
       className="project-task-board"
+      data-phone={phone || undefined}
       data-layout={list ? 'list' : swipe ? 'swipe' : 'board'}
     >
       {notice}
@@ -242,7 +249,11 @@ export function ProjectTaskBoard({
               inert={swipe && activeLane !== id}
               aria-label={label}
             >
-              <h3 className="project-task-board__lane-header">
+              <h3
+                className={
+                  swipe ? 'sr-only' : 'project-task-board__lane-header'
+                }
+              >
                 {label} <Count value={taskIds.length} />
               </h3>
               {shown.length ? (
@@ -313,9 +324,12 @@ function TaskShelf({
       >
         {label} · <Count value={count} quiet />
         {waiting > 0 && (
-          <span role="status" aria-label={`${waiting} waiting on you`}>
-            <Count value={waiting} attention />
-          </span>
+          <>
+            {' · '}
+            <span aria-label={`${waiting} waiting on you`}>
+              <Count value={waiting} attention />
+            </span>
+          </>
         )}
       </DisclosureToggle>
       <div id={id} hidden={!open}>
@@ -351,6 +365,7 @@ function TaskCard({
   onAction: ProjectTaskBoardProps['onAction'];
 }) {
   const id = useId();
+  const titleId = `${id}-title`;
   const href = `/tasks/${encodeURIComponent(task.id)}`;
   const branch = task.taskWorktree?.branch;
   const factTime = parseEpochMs(derivation.factTime);
@@ -391,7 +406,9 @@ function TaskCard({
       }}
     >
       {list ? (
-        <span className="task-card__title">{task.title}</span>
+        <span className="task-card__title" id={titleId}>
+          {task.title}
+        </span>
       ) : (
         <a
           className="task-card__title"
@@ -414,6 +431,7 @@ function TaskCard({
           facts={derivation.evidence.pullRequests}
           onOpen={onOpenPullRequest}
           tabIndex={list ? undefined : -1}
+          describedBy={list ? titleId : undefined}
         />
       )}
       {turns?.length ? (
@@ -440,7 +458,9 @@ function TaskCard({
               <span>{relativeTime(factTime, Date.now())}</span>
             )}
           </p>
-          {action.kind !== 'open-task' || action.label !== 'Open Task' ? (
+          {action.kind === 'mark-done' ? (
+            <MarkTaskDone task={task} />
+          ) : action.kind !== 'open-task' || action.label !== 'Open Task' ? (
             <span className="task-card__action">
               <Button
                 size="sm"
@@ -490,4 +510,35 @@ function useWaitingAnnouncement(
       );
   }, [derivations, tasks, settled]);
   return message;
+}
+
+function MarkTaskDone({ task }: { task: TaskListRecord }) {
+  const status = useTaskStatusWrite(task);
+  const terminal = useConfirmTerminalStatus();
+
+  return (
+    <span className="task-card__action">
+      <Button
+        size="sm"
+        tabIndex={-1}
+        pending={status.pending}
+        disabled={status.state.kind === 'unconfirmed'}
+        aria-label={`Mark done ${task.title}`}
+        onClick={() =>
+          terminal.confirmStatusChange(
+            'done',
+            () => void status.run({ from: task.status, to: 'done' }),
+          )
+        }
+      >
+        Mark done
+      </Button>
+      <WriteOutcome
+        state={status.state}
+        onCheck={() => void status.check()}
+        onRetry={() => void status.retry()}
+      />
+      {terminal.modal}
+    </span>
+  );
 }

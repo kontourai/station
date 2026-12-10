@@ -667,16 +667,14 @@ function TaskWorkspaceContent({
   );
   const agents = useAgents();
   const task = graph.task;
-  const dispatchSessionIds = graph.links.flatMap((link) =>
-    link.source === 'dispatch' &&
-    link.relationType === 'spawned_session' &&
-    link.sourceType === 'task' &&
-    link.sourceId === task.id &&
-    link.targetType === 'session'
-      ? [link.targetId]
-      : [],
-  );
-  const dispatchSessionId = dispatchSessionIds.at(-1);
+  const dispatchSessionId = graph.links.findLast(
+    (link) =>
+      link.source === 'dispatch' &&
+      link.relationType === 'spawned_session' &&
+      link.sourceType === 'task' &&
+      link.sourceId === task.id &&
+      link.targetType === 'session',
+  )?.targetId;
   const effectiveTask = useMemo(
     () =>
       task.sessionId || !dispatchSessionId
@@ -854,16 +852,12 @@ function TaskWorkspaceContent({
         aria-labelledby="task-tab-Overview"
       >
         <div className="page-columns__main">
-          {tab === 'Overview' &&
-            execution &&
-            execution !== 'unreadable' &&
-            (execution.threadId === task.sessionId ||
-              dispatchSessionIds.includes(execution.threadId)) && (
-              <TaskPendingApproval
-                session={execution}
-                scope={requestScope ?? undefined}
-              />
-            )}
+          {tab === 'Overview' && execution && execution !== 'unreadable' && (
+            <TaskPendingApproval
+              session={execution}
+              scope={requestScope ?? undefined}
+            />
+          )}
           {/* #5869: a Needs you row opens here, so a stepped automation's
               open question is answerable first. */}
           {graph.task.automation?.steps?.question ? (

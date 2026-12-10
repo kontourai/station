@@ -1,10 +1,16 @@
 import {
   canTransitionTaskStatus,
+  TASK_STATUSES,
   type TaskRecord,
-  type TaskStatus,
   taskStatusLabel,
 } from '@kontourai/station-contracts/task-graph';
-import type { TaskLaneDerivation } from '@kontourai/station-contracts/task-lane';
+import {
+  TASK_BOARD_LANES,
+  TASK_BOARD_SHELVES,
+  type TaskLaneDerivation,
+  taskBoardGroupLabel,
+  taskBoardPlacement,
+} from '@kontourai/station-contracts/task-lane';
 import { mutateJson, readEnvelopeOrThrow } from '@kontourai/station-sdk';
 import {
   refetchAuthoritativeProjectTaskRoomDocument,
@@ -38,28 +44,6 @@ import type { TaskStatusPresentation } from '../project-page/taskStatusPresentat
 import { useTaskPullRequestOpen } from '../project-page/useTaskPullRequestOpen';
 import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
 import { useTaskStatusWrite } from './useTaskStatusWrite';
-
-const statusGroups: readonly (readonly TaskStatus[])[] = [
-  ['todo', 'ready'],
-  ['in_progress'],
-  ['review', 'verification'],
-  ['done'],
-  ['blocked'],
-  ['triage'],
-  ['canceled'],
-];
-
-const statusTone = {
-  todo: 'neutral',
-  ready: 'neutral',
-  triage: 'neutral',
-  in_progress: 'active',
-  blocked: 'caution',
-  review: 'neutral',
-  verification: 'neutral',
-  done: 'positive',
-  canceled: 'neutral',
-} as const;
 
 export function TaskRoomHeader({
   task,
@@ -266,44 +250,50 @@ function TaskStatusControl({ task }: { task: TaskRecord }) {
   const terminal = useConfirmTerminalStatus();
   const label = taskStatusLabel(task.status);
   const ended = task.status === 'done' || task.status === 'canceled';
-  const moves = statusGroups.flatMap((group) => {
-    const target = group.find((candidate) =>
-      canTransitionTaskStatus(task.status, candidate),
-    );
-    if (!target || taskStatusLabel(target) === label) return [];
-    return [
-      {
-        key: target,
-        label: taskStatusLabel(target),
-        onSelect: () => {
-          const apply = () =>
-            void status.run({ from: task.status, to: target });
-          if (target === 'done' || target === 'canceled')
-            terminal.confirmStatusChange(target, apply);
-          else apply();
+  const placement = taskBoardPlacement(task.status);
+  const currentGroup =
+    placement.kind === 'lane' ? placement.lane : placement.shelf;
+  const moves = [...TASK_BOARD_LANES, ...TASK_BOARD_SHELVES].flatMap(
+    (group) => {
+      const target = TASK_STATUSES.find(
+        (candidate) =>
+          taskStatusLabel(candidate) === taskBoardGroupLabel(group) &&
+          canTransitionTaskStatus(task.status, candidate),
+      );
+      if (!target || taskStatusLabel(target) === label) return [];
+      return [
+        {
+          key: target,
+          label: taskStatusLabel(target),
+          onSelect: () => {
+            const apply = () =>
+              void status.run({ from: task.status, to: target });
+            if (target === 'done' || target === 'canceled')
+              terminal.confirmStatusChange(target, apply);
+            else apply();
+          },
         },
-      },
-    ];
-  });
+      ];
+    },
+  );
   return (
-    <span
-      className="task-room-status"
-      data-status-tone={statusTone[task.status]}
-    >
+    <div className="task-room-status" data-status-group={currentGroup}>
       {task.statusLocked ? (
-        <span title="Status can't change while this Task starts.">
-          <Button disabled>Starting…</Button>
-        </span>
+        <StatusReason reason="Status can't change while this Task starts.">
+          <StatusChip tone="neutral">Starting…</StatusChip>
+        </StatusReason>
       ) : ended ? (
-        <span
-          title={
+        <StatusReason
+          reason={
             task.status === 'done'
               ? "A done Task can't be moved back."
               : "A canceled Task can't be moved back."
           }
         >
-          <StatusChip tone={statusTone[task.status]}>{label}</StatusChip>
-        </span>
+          <StatusChip tone={currentGroup === 'done' ? 'positive' : 'neutral'}>
+            {label}
+          </StatusChip>
+        </StatusReason>
       ) : (
         <ActionOverflowMenu
           label={`Status: ${label}. Change status`}
@@ -321,7 +311,22 @@ function TaskStatusControl({ task }: { task: TaskRecord }) {
         onRetry={() => void status.retry()}
       />
       {terminal.modal}
-    </span>
+    </div>
+  );
+}
+
+function StatusReason({
+  reason,
+  children,
+}: {
+  reason: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <details className="task-room-status-reason">
+      <summary>{children}</summary>
+      <p>{reason}</p>
+    </details>
   );
 }
 
@@ -333,6 +338,7 @@ export function TaskRoomRail({
   onBrief(): void;
 }) {
   const scope = useHostRequestAuthorityScope();
+  const phone = useIsMobile();
   const document = useProjectTaskRoomDocumentQuery(task.id);
   const plan = usePlanProjectTaskRoomEditMutation(task.id);
   const commit = useSubmitProjectTaskRoomBatchMutation(task.id);
@@ -455,9 +461,17 @@ export function TaskRoomRail({
     }
   }
   return (
-    <PageSection className="task-room-rail-content">
+    <PageSection
+      className="task-room-rail-content"
+      bodyClassName="task-room-rail-content__body"
+      title="Goal"
+      actions={
+        <Button onClick={onBrief} size="sm">
+          Edit plan
+        </Button>
+      }
+    >
       <section>
-        <h3>Goal</h3>
         {goal ? (
           <div className="task-room-goal">
             <LazyMarkdown
@@ -471,11 +485,8 @@ export function TaskRoomRail({
         ) : (
           <p>Add the goal to the plan.</p>
         )}
-        <Button onClick={onBrief} size="sm">
-          Edit plan
-        </Button>
       </section>
-      <section>
+      <section data-phone={phone || undefined}>
         <h3>Done when</h3>
         {checklistNotice && <p role="status">{checklistNotice}</p>}
         {checklist.length ? (

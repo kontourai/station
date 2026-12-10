@@ -4,7 +4,7 @@ import type {
 } from '@kontourai/station-contracts/project-membership';
 
 type Fix =
-  | 'station-people'
+  | 'sharing-settings'
   | 'project-people'
   | 'retry'
   | { signInUrl: string };
@@ -35,8 +35,8 @@ export function shareAvailability({
   if (enablement?.enable === 'unavailable')
     return {
       kind: 'disabled',
-      reason: 'Sharing needs people added to this Station first.',
-      fix: 'station-people',
+      reason: "Sharing isn't available from here.",
+      fix: 'sharing-settings',
     };
   if (access?.sharing === 'off') {
     if (enablement?.enable === 'operator-sign-in') {

@@ -15,8 +15,7 @@
   min-width: 0;
 }
 
-.project-tasks-section__controls[data-phone] button,
-.task-board-control button {
+.project-tasks-section__controls[data-phone] button {
   min-height: 44px;
 }
 
@@ -31,19 +30,17 @@
 }
 
 .task-board-control {
-  display: flex;
-  gap: var(--k-space-1);
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+}
+
+.project-task-board[data-layout="swipe"] .task-board-control {
   overflow-x: auto;
 }
 
-.task-board-control button {
-  flex-shrink: 0;
+.project-task-board[data-layout="swipe"] .segmented__option {
+  min-height: 44px;
 }
 
-.project-tasks-section__controls[data-phone] .project-tasks-section__needs-you {
-  order: -1;
+.project-tasks-section__needs-you {
+  white-space: nowrap;
 }

@@ -9,9 +9,11 @@ export function TaskPullRequestChip({
   facts,
   onOpen,
   tabIndex,
+  describedBy,
 }: {
   facts: readonly TaskPullRequestFact[];
   tabIndex?: number;
+  describedBy?: string;
   onOpen: (fact: TaskPullRequestFact) => void;
 }) {
   const fact = facts[0];
@@ -22,6 +24,7 @@ export function TaskPullRequestChip({
       type="button"
       className="task-pr-chip"
       tabIndex={tabIndex}
+      aria-describedby={describedBy}
       onClick={() => onOpen(fact)}
     >
       <StatusChip tone={TASK_TONE[tone].badge}>

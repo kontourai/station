@@ -1,17 +1,22 @@
 import {
+  TASK_STATUSES,
   type TaskRecord,
   type TaskStatus,
   taskStatusLabel,
 } from '@kontourai/station-contracts/task-graph';
 import {
   fetchTask,
-  StationHttpError,
   taskQueries,
+  useQueryClient,
   useUpdateTaskStatusMutation,
 } from '@kontourai/station-sdk';
-import { useQueryClient } from '@tanstack/react-query';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
+
+function transitionRefusal(from: TaskStatus, to: TaskStatus) {
+  return `This Task can't move from ${taskStatusLabel(from)} to ${taskStatusLabel(to)}.`;
+}
 
 export function useTaskStatusWrite(task: TaskRecord) {
   const scope = useHostRequestAuthorityScope();
@@ -42,7 +47,13 @@ export function useTaskStatusWrite(task: TaskRecord) {
           error.code === 'task_status_locked'
             ? "Status can't change while this Task starts."
             : error.code === 'task_status_transition_refused'
-              ? `This Task can't move from ${taskStatusLabel(input.from)} to ${taskStatusLabel(input.to)}.`
+              ? transitionRefusal(
+                  TASK_STATUSES.find(
+                    (from) =>
+                      transitionRefusal(from, input.to) === error.message,
+                  ) ?? input.from,
+                  input.to,
+                )
               : 'Station refused the status change.',
         retryable: error.code === 'task_status_locked',
       };

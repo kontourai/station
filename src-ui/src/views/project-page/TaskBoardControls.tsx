@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Button } from '../../components/Button';
+import '../../components/Segmented.css';
 
 export function TaskBoardControl<T extends string>({
   label,
@@ -13,17 +13,17 @@ export function TaskBoardControl<T extends string>({
   onChange(id: T): void;
 }) {
   return (
-    <fieldset className="task-board-control" aria-label={label}>
+    <fieldset className="segmented task-board-control" aria-label={label}>
       {options.map(({ id, label }) => (
-        <Button
+        <button
+          type="button"
           key={id}
-          size="sm"
-          active={id === selected}
+          className="segmented__option"
           aria-pressed={id === selected}
           onClick={() => onChange(id)}
         >
           {label}
-        </Button>
+        </button>
       ))}
     </fieldset>
   );

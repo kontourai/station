@@ -17,7 +17,6 @@ import {
   useStartTaskFromWorkItemMutation,
   useTaskClaimQuery,
   useTasksQuery,
-  useUpdateTaskStatusMutation,
   useWorkItemClaimQuery,
   useWorkItemsQuery,
 } from '@kontourai/station-sdk';
@@ -36,7 +35,6 @@ import {
   SkeletonBlock,
   SkeletonList,
 } from '../../components/state';
-import { Tag } from '../../components/Tag';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { toastStore } from '../../contexts/ToastContext';
@@ -48,7 +46,6 @@ import { browserStarterWorkOperationStore } from '../../lib/starter-work-operati
 import { requestTaskShaping } from '../../lib/task-shaping';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
-import { useConfirmTerminalStatus } from '../task-workspace/useConfirmTerminalStatus';
 import { ProviderItemDetail, TaskDetailPane } from './ProjectTaskDetail';
 import { TaskBoardControl } from './TaskBoardControls';
 import { ProjectPullRequestRollup } from './TaskPullRequestRollup';
@@ -155,7 +152,6 @@ export function ProjectTasksSection({
   const needsYou = TASK_FILTER_PARAMS.get(params.get('filter')) ?? false;
   const selectedLane = TASK_LANE_PARAMS.get(params.get('lane'));
   const agentSummaries = useAgents();
-  const terminal = useConfirmTerminalStatus();
   const starterId =
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('starter')
@@ -208,7 +204,6 @@ export function ProjectTasksSection({
   const [selectedProviderItemId, setSelectedProviderItemId] = useState('');
   const createTaskMutation = useCreateTaskMutation();
   const dispatchTaskMutation = useDispatchTaskMutation();
-  const updateTaskStatusMutation = useUpdateTaskStatusMutation();
   const launchStarterMutation = useLaunchStartTaskStarterMutation();
   const startFromWorkItemMutation = useStartTaskFromWorkItemMutation();
   const [startFromWorkItemError, setStartFromWorkItemError] = useState('');
@@ -422,18 +417,10 @@ export function ProjectTasksSection({
   /** A card's one next action (derived Task lanes). */
   async function runTaskAction(
     taskId: string,
-    action: TaskNextAction,
-    confirmed = false,
+    action: Exclude<TaskNextAction, { kind: 'mark-done' }>,
   ) {
     const task = tasksById.get(taskId);
     if (!task) return;
-    if (action.kind === 'mark-done' && !confirmed) {
-      terminal.confirmStatusChange(
-        'done',
-        () => void runTaskAction(taskId, action, true),
-      );
-      return;
-    }
     switch (action.kind) {
       case 'open-task':
         openTask(taskId);
@@ -447,30 +434,20 @@ export function ProjectTasksSection({
       case 'open-pull-request':
         openPullRequest(action.pullRequest, action.url);
         return;
-      case 'mark-done':
       case 'dispatch': {
         setPendingTaskIds((ids) => new Set(ids).add(taskId));
         try {
-          if (action.kind === 'mark-done')
-            await updateTaskStatusMutation.mutateAsync({
-              taskId,
-              status: 'done',
-            });
-          else {
-            // The pending mark above is this action's own; a second Dispatch
-            // is the only thing it must not count against itself.
-            const target = dispatchTarget(
-              task,
-              task.id === selectedTaskId ? taskClaim : undefined,
-              dispatchTaskMutation.isPending,
-            );
-            if (target)
-              await dispatchTaskMutation.mutateAsync(dispatchInput(target));
-          }
+          const target = dispatchTarget(
+            task,
+            task.id === selectedTaskId ? taskClaim : undefined,
+            dispatchTaskMutation.isPending,
+          );
+          if (target)
+            await dispatchTaskMutation.mutateAsync(dispatchInput(target));
           await invalidateTasks(taskId);
         } catch (error) {
           toastStore.show(
-            `${action.kind === 'mark-done' ? 'Couldn’t mark the Task done.' : 'Couldn’t start the Task.'} ${describeReadFailure(error)}`,
+            `Couldn’t start the Task. ${describeReadFailure(error)}`,
           );
         } finally {
           setPendingTaskIds((ids) => {
@@ -543,6 +520,31 @@ export function ProjectTasksSection({
     setSelectedProviderItemId(itemId);
   }
 
+  const presentationControl = onPresentationChange && (
+    <TaskBoardControl
+      label="Show Tasks as"
+      selected={presentation}
+      options={[
+        { id: 'board', label: 'Board' },
+        { id: 'list', label: 'List' },
+      ]}
+      onChange={onPresentationChange}
+    />
+  );
+  const needsYouControl = onFilterChange &&
+    (board.waitingCount > 0 || needsYou) && (
+      <Button
+        size="sm"
+        active={needsYou}
+        className="project-tasks-section__needs-you"
+        title="Show only Tasks waiting on you"
+        aria-pressed={needsYou}
+        onClick={() => onFilterChange(!needsYou)}
+      >
+        Needs you · <Count value={board.waitingCount} quiet />
+      </Button>
+    );
+
   return (
     <PageSection
       className="project-tasks-section"
@@ -551,31 +553,9 @@ export function ProjectTasksSection({
           className="project-tasks-section__controls"
           data-phone={phone || undefined}
         >
-          {onPresentationChange && (
-            <TaskBoardControl
-              label="Show Tasks as"
-              selected={presentation}
-              options={[
-                { id: 'board', label: 'Board' },
-                { id: 'list', label: 'List' },
-              ]}
-              onChange={onPresentationChange}
-            />
-          )}
-          {onFilterChange && (board.waitingCount > 0 || needsYou) && (
-            <Button
-              size="sm"
-              active={needsYou}
-              className="project-tasks-section__needs-you"
-              aria-label="Show only Tasks waiting on you"
-              aria-pressed={needsYou}
-              onClick={() => onFilterChange(!needsYou)}
-            >
-              <Tag>
-                Needs you · <Count value={board.waitingCount} quiet />
-              </Tag>
-            </Button>
-          )}
+          {phone && needsYouControl}
+          {presentationControl}
+          {!phone && needsYouControl}
           {(starterId !== 'start-task' ||
             starterLaunchProblem === 'retry-state-corrupt') && (
             <Button
@@ -769,7 +749,6 @@ export function ProjectTasksSection({
           </TaskDetailPane>
         )}
       </div>
-      {terminal.modal}
     </PageSection>
   );
 }

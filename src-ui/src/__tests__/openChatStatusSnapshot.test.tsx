@@ -10,8 +10,10 @@ import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activeChatsStore } from '../contexts/active-chats-store';
-import { openChatStatusSnapshot } from '../contexts/open-chat-status';
-import { useOpenChatInbox } from '../contexts/open-chats-store';
+import {
+  openChatStatusSnapshot,
+  useOpenChatInbox,
+} from '../contexts/open-chats-store';
 import type { AgentSummary } from '../types';
 import { buildActiveChatTaskItems } from '../views/home/home-view-model';
 

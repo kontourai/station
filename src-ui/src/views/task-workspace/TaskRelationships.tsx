@@ -155,8 +155,7 @@ function Subtasks({
   }
   if (existingOnly && children.data?.children.length === 0) return null;
   return (
-    <section className="task-relationships" aria-label="Subtasks">
-      <h2>Subtasks</h2>
+    <PageSection className="task-relationships" title="Subtasks" region>
       {children.isLoading && (
         <SkeletonList count={2} label="Loading subtasks" />
       )}
@@ -236,7 +235,7 @@ function Subtasks({
           </Button>
         </p>
       )}
-    </section>
+    </PageSection>
   );
 }
 

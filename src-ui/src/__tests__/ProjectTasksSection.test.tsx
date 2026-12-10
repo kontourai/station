@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   fireEvent,
   render,
@@ -9,6 +10,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -181,6 +183,14 @@ vi.mock('../contexts/useOpenInRegion', () => ({
   useOpenPullRequestInRegion: () => openPullRequest,
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
+vi.mock('../contexts/ApiBaseContext', async (original) => ({
+  ...(await original<object>()),
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'owner',
+    isCurrent: () => true,
+  }),
+}));
 
 vi.mock('@kontourai/station-sdk', () => ({
   useFeaturePreviewsQuery: () => ({ data: [] }),
@@ -476,9 +486,11 @@ describe('ProjectTasksSection', () => {
     }
     render(<Addressed />);
     expect(screen.getByRole('link', { name: 'Quiet Task' })).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Show only Tasks waiting on you' }),
-    );
+    const needsYou = screen.getByRole('button', {
+      name: 'Needs you · 1',
+      description: 'Show only Tasks waiting on you',
+    });
+    fireEvent.click(needsYou);
     expect(screen.queryByRole('link', { name: 'Quiet Task' })).toBeNull();
     expect(
       within(screen.getByRole('region', { name: 'In progress' })).getByText(
@@ -491,6 +503,43 @@ describe('ProjectTasksSection', () => {
     ).toBeTruthy();
     expect(screen.queryByText('Quiet Task')).toBeNull();
     expect(screen.queryByRole('button', { name: /Refresh Tasks/i })).toBeNull();
+  });
+
+  test('phone keyboard order follows Needs you, Board, List and New task', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    try {
+      tasks[0] = { ...tasks[0], status: 'in_progress', sessionId: 'run-1' };
+      sessions = [
+        summary('run-1', {
+          lifecycleState: 'review_pending',
+          pendingReview: true,
+        }),
+      ];
+      render(
+        <ProjectTasksSection
+          slug="project-alpha"
+          presentation="board"
+          onFilterChange={() => {}}
+          onPresentationChange={() => {}}
+        />,
+      );
+      const user = userEvent.setup();
+      for (const name of ['Needs you · 1', 'Board', 'List', 'New task']) {
+        await user.tab();
+        expect(document.activeElement).toBe(
+          screen.getByRole('button', { name, exact: true }),
+        );
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   test('the phone ignores an unknown lane and filter from the address', () => {
@@ -520,6 +569,56 @@ describe('ProjectTasksSection', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  test('board Mark done asks before writing and shows the fixed refusal inline', async () => {
+    tasks[0] = { ...tasks[0], status: 'in_progress' };
+    pullRequestFacts = {
+      'task-1': [
+        {
+          provider: 'github',
+          host: 'github.com',
+          repository: { owner: 'fixture', name: 'release' },
+          ref: '12',
+          url: 'https://example.test/pull/12',
+          observedAt: '2026-05-03T00:10:00.000Z',
+          status: {
+            state: 'current',
+            pullRequestState: 'MERGED',
+            mergeability: 'mergeable',
+          },
+        },
+      ],
+    };
+    updateTaskStatus.mockRejectedValueOnce(
+      new StationHttpError(409, "This Task can't move from Blocked to Done.", {
+        code: 'task_status_transition_refused',
+        persisted: false,
+      }),
+    );
+    render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
+    const card = screen.getByRole('article');
+    const markDone = within(card).getByRole('button', {
+      name: 'Mark done Existing task',
+    });
+    fireEvent.click(markDone);
+    expect(
+      screen.getByRole('dialog', { name: 'Mark this Task done?' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(updateTaskStatus).not.toHaveBeenCalled();
+    fireEvent.click(markDone);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mark done', exact: true }),
+    );
+    expect(await within(card).findByText('Not saved')).toBeTruthy();
+    expect(
+      within(card).getByText(/This Task can't move from Blocked to Done/),
+    ).toBeTruthy();
+    expect(updateTaskStatus).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ taskId: 'task-1', status: 'done' }),
+    );
+    expect(showToast).not.toHaveBeenCalled();
   });
 
   test('a non-HTTPS PR cannot open an external window', () => {

@@ -183,6 +183,40 @@ test('header edits the title and offers only permitted status transitions, shari
   fireEvent.click(screen.getByRole('menuitem', { name: 'Task details' }));
   expect(details).toHaveBeenCalledOnce();
 });
+test('Cancel from the status menu keeps the Task until confirmed', async () => {
+  mount(
+    <TaskRoomHeader
+      task={task}
+      projectId="project-1"
+      projectSlug="project"
+      onDetails={() => {}}
+    />,
+  );
+  const chooseCancel = () => {
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Status: In progress. Change status',
+      }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Canceled' }));
+  };
+  chooseCancel();
+  expect(
+    screen.getByRole('alertdialog', { name: 'Cancel this Task?' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Keep Task' }));
+  expect(mocks.status).not.toHaveBeenCalled();
+  chooseCancel();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel Task' }));
+  await waitFor(() =>
+    expect(mocks.status).toHaveBeenCalledExactlyOnceWith({
+      taskId: task.id,
+      status: 'canceled',
+      requestScope: expect.objectContaining({ apiBase: 'http://station' }),
+    }),
+  );
+});
+
 test('Goal and Done when come from the plan and checking an item writes the exact plan', async () => {
   const brief = vi.fn();
   mocks.refresh.mockResolvedValue({
@@ -275,7 +309,7 @@ test('a checklist edit cannot settle after its Station connection changes', asyn
   expect(mocks.commit).not.toHaveBeenCalled();
 });
 
-test('Done is a static chip and a reservation locks the menu', () => {
+test('Done and Starting explain why the status cannot change', () => {
   const header = (overrides: Partial<TaskRecord>) => (
     <TaskRoomHeader
       task={{ ...task, ...overrides }}
@@ -287,12 +321,15 @@ test('Done is a static chip and a reservation locks the menu', () => {
   const done = mount(header({ status: 'done' }));
   expect(screen.getByText('Done')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Status:/ })).toBeNull();
+  fireEvent.click(screen.getByText('Done'));
+  expect(screen.getByText("A done Task can't be moved back.")).toBeTruthy();
   done.unmount();
   mount(header({ statusLocked: true }));
+  expect(screen.queryByRole('button', { name: /^Status:/ })).toBeNull();
+  fireEvent.click(screen.getByText('Starting…'));
   expect(
-    (screen.getByRole('button', { name: 'Starting…' }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
+    screen.getByText("Status can't change while this Task starts."),
+  ).toBeTruthy();
 });
 
 test('a non-persisted transition refusal reports Not saved and keeps the status', async () => {

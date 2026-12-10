@@ -14,7 +14,7 @@ import {
   unshareProjectTask,
 } from '@kontourai/station-sdk/project-shared-tasks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { WriteOutcome } from '../../components/WriteOutcome';
@@ -22,7 +22,6 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { AccessSection } from '../project-settings/AccessSection';
-import { stationSectionPath } from '../station/station-sections';
 import { shareAvailability } from './taskShareAvailability';
 
 export function ProjectTaskSharingControl({
@@ -75,6 +74,7 @@ function ProjectTaskSharingControlInner({
   const [invitingShare, setInvitingShare] = useState<string>();
   const [reasonOpen, setReasonOpen] = useState(false);
   const reasonId = useId();
+  const reasonButton = useRef<HTMLButtonElement>(null);
   const access = useProjectAccess(slug, authority).query;
   const enablement = useProjectSharingEnablement(slug, authority);
   const key = [
@@ -177,27 +177,33 @@ function ProjectTaskSharingControlInner({
           if (!event.currentTarget.contains(event.relatedTarget))
             setReasonOpen(false);
         }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !reasonOpen) return;
+          event.stopPropagation();
+          reasonButton.current?.focus();
+          setReasonOpen(false);
+        }}
       >
         <Button
+          ref={reasonButton}
           aria-disabled="true"
+          aria-controls={`${reasonId}-popover`}
           aria-describedby={reasonId}
           aria-expanded={reasonOpen}
           onFocus={() => setReasonOpen(true)}
           onClick={() => setReasonOpen(true)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') setReasonOpen(false);
-          }}
         >
           {compact ? 'Share' : 'Share Task'}
         </Button>
         <section
+          id={`${reasonId}-popover`}
           className="task-room-share__popover"
           aria-label="Why sharing is unavailable"
           hidden={!reasonOpen}
         >
           <p id={reasonId}>{reason}</p>
-          {fix === 'station-people' && (
-            <a href={stationSectionPath('people')}>Station › People</a>
+          {fix === 'sharing-settings' && (
+            <a href="/settings?view=system">Sharing settings</a>
           )}
           {fix === 'project-people' && (
             <a

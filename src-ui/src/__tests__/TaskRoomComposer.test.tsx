@@ -360,12 +360,41 @@ test('slash commands change real Task status through its existing mutation path'
     expect(mocks.status).toHaveBeenCalledWith({
       taskId: props.taskId,
       status: 'review',
-      apiBase: mocks.scope.apiBase,
+      requestScope: mocks.scope,
     }),
   );
   expect(mocks.agent).not.toHaveBeenCalled();
   expect(mocks.message).not.toHaveBeenCalled();
 });
+
+test.each([
+  ['/done', 'done', 'Mark this Task done?', 'Not now', 'Mark done'],
+  ['/cancel', 'canceled', 'Cancel this Task?', 'Keep Task', 'Cancel Task'],
+] as const)(
+  '%s waits for confirmation before changing Task status',
+  async (command, status, title, dismiss, confirm) => {
+    mocks.status.mockResolvedValue({ status });
+    render(<TaskRoomComposer {...props} />);
+    const composer = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(composer, { target: { value: command } });
+    fireEvent.keyDown(composer, { key: 'Enter' });
+    expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
+    expect(mocks.status).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: dismiss }));
+    expect(composer.value).toBe(command);
+    expect(mocks.status).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(composer, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('button', { name: confirm }));
+    await waitFor(() => expect(composer.value).toBe(''));
+    expect(mocks.status).toHaveBeenCalledExactlyOnceWith({
+      taskId: props.taskId,
+      status,
+      requestScope: mocks.scope,
+    });
+    expect(mocks.message).not.toHaveBeenCalled();
+  },
+);
 
 test('a message acknowledgement preserves text entered for the next message', async () => {
   let acknowledge!: (value: unknown) => void;
@@ -759,7 +788,7 @@ test('slash status changes rely on the server system line without a second compo
     expect(mocks.status).toHaveBeenCalledWith({
       taskId: 'task-1',
       status: 'review',
-      apiBase: 'http://station.test',
+      requestScope: mocks.scope,
     }),
   );
   expect(screen.queryByText(/Status →/)).toBeNull();

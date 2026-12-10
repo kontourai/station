@@ -153,6 +153,30 @@ describe('ProjectTaskSharingControl', () => {
     expect(share).not.toHaveBeenCalled();
   });
 
+  test('unavailable enablement points to Sharing settings', async () => {
+    sharingReads.enablement = { enable: 'unavailable' };
+    getPublication.mockResolvedValue(unshared);
+    render(
+      <ProjectTaskSharingControl
+        slug="example"
+        projectId="project-1"
+        task={task}
+        compact
+      />,
+      { wrapper: wrapper() },
+    );
+    fireEvent.focus(screen.getByRole('button', { name: 'Share' }));
+    expect(
+      await screen.findByText("Sharing isn't available from here."),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: 'Sharing settings' })
+        .getAttribute('href'),
+    ).toBe('/settings?view=system');
+    expect(share).not.toHaveBeenCalled();
+  });
+
   test.each([false, true])(
     'recovers a temporary sharing read failure (compact=%s)',
     async (compact) => {

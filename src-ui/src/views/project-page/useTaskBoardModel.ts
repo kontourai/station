@@ -17,7 +17,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { chatBelongsToStation } from '../../connections/station-state';
-import { useOpenChatStatus } from '../../contexts/open-chat-status';
+import { useOpenChatStatus } from '../../contexts/open-chats-store';
 import type { AgentSummary } from '../../types';
 import { taskSessionDeliveryTurns, type WorkFacts } from '../home/work-facts';
 import {

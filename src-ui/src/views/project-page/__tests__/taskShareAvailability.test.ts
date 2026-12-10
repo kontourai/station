@@ -25,8 +25,8 @@ test.each<[string, Partial<Input>, ReturnType<typeof shareAvailability>]>([
     { enablement: { enable: 'unavailable' } },
     {
       kind: 'disabled',
-      reason: 'Sharing needs people added to this Station first.',
-      fix: 'station-people',
+      reason: "Sharing isn't available from here.",
+      fix: 'sharing-settings',
     },
   ],
   [

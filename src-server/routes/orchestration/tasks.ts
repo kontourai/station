@@ -101,6 +101,7 @@ import {
   type TaskReferenceCommitAuthorization,
   TaskReferenceRejectedError,
   TaskStatusLockedError,
+  TaskStatusNotFoundError,
   TaskStatusTransitionRefusedError,
   TaskWorkItemTakenError,
 } from '../../services/projects/task-graph-service.js';
@@ -2727,9 +2728,14 @@ export function createTaskRoutes(
           },
           409,
         );
+      if (error instanceof TaskStatusNotFoundError)
+        return c.json({ success: false, error: 'Task not found.' }, 404);
+      options.logger?.error('Task status update failed', {
+        error: errorMessage(error),
+      });
       return c.json(
         { success: false, error: 'Task status is unavailable.' },
-        400,
+        500,
       );
     }
   });

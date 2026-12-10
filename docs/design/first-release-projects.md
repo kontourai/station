@@ -154,13 +154,13 @@ On a phone: The view tabs scroll. "+" is hidden on phone, and adding views is a 
 On a phone: The status button goes full width (44px), with Share and ⋯ beside it. Tabs scroll. The approval card stays first.
 
 1. **One status button ("● In progress ▾") offers only allowed transitions. The line under the title adds the agent state ("Waiting on you") separately.** Done and Canceled have static status chips. Mark done and Cancel ask first. _(layout; slice 3.8)_
-2. **On the operator Task page, a disabled Share explains why and offers the available fix.** The reason uses the sharing enablement, access refusal and publication reads. Member Tasks have no Share control. _(copy; slice 3.8)_
+2. **On the operator Task page, a disabled Share explains why and offers the available fix.** The reason uses the sharing enablement, access refusal and publication reads. The reason opens next to Share. Member Tasks have no Share control. _(copy; slice 3.8)_
 
    | Sharing read | What Share offers |
    | --- | --- |
    | Checking | Wait for the reads |
    | Enablement unsupported | Update Station |
-   | Enablement unavailable | Station › People |
+   | Enablement unavailable | "Sharing isn't available from here." · **Sharing settings** (`/settings?view=system`) |
    | Sharing off, direct enablement | Project settings › People |
    | Sharing off, operator sign-in | Sign in through a verified HTTP or HTTPS link |
    | Sharing off, passkey required | Project settings › People |

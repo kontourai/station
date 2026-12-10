@@ -81,4 +81,18 @@ test('a forbidden move and a reserved Task give fixed, non-persisted 409 refusal
   const projected = await current.json();
   expect(projected).toMatchObject({ data: { task: { statusLocked: true } } });
   expect(projected).not.toHaveProperty('data.task.dispatchReservation');
+
+  const missing = await change('missing-fixture');
+  expect(missing.status).toBe(404);
+  expect(await missing.json()).toEqual({
+    success: false,
+    error: 'Task not found.',
+  });
+  writeFileSync(path, 'invalid task graph fixture');
+  const unavailable = await change(starting.id);
+  expect(unavailable.status).toBe(500);
+  expect(await unavailable.json()).toEqual({
+    success: false,
+    error: 'Task status is unavailable.',
+  });
 });

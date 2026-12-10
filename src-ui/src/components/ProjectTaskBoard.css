@@ -32,6 +32,11 @@
   scroll-snap-align: start;
 }
 
+.project-task-board[data-layout="swipe"] .project-task-board__lane[inert] {
+  contain: size;
+  overflow: clip;
+}
+
 .project-task-board__lane {
   display: grid;
   align-content: start;
@@ -110,12 +115,12 @@
   cursor: pointer;
 }
 
-.project-task-board[data-layout="swipe"] button,
-.project-task-board[data-layout="swipe"] a {
+.project-task-board[data-phone] button,
+.project-task-board[data-phone] a {
   min-height: 44px;
 }
 
-.project-task-board[data-layout="swipe"] .task-card__title {
-  display: flex;
+.project-task-board[data-phone] .task-card a {
+  display: inline-flex;
   align-items: center;
 }

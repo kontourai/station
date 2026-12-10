@@ -3021,12 +3021,14 @@ describe('TaskWorkspaceView', () => {
     expect(screen.queryByTestId('task-write-back-section')).toBeNull();
   });
 
-  test.each([false, true])(
-    'the Task shows and answers only its own execution approval (own request: %s)',
-    async (ownRequest) => {
+  test.each(['unrelated', 'original', 'successor'] as const)(
+    'the Task shows and answers only its current execution approval (%s event)',
+    async (source) => {
+      const current =
+        source === 'successor' ? 'session-successor' : 'session-alpha';
       taskSessionSummaries = [
         {
-          threadId: 'session-alpha',
+          threadId: current,
           provider: 'claude',
           status: 'ready',
           controlMode: 'station-owned',
@@ -3051,17 +3053,27 @@ describe('TaskWorkspaceView', () => {
         title: 'Run a fixture action',
         payload: { toolName: 'Bash', command: 'printf fixture' },
       } as const;
-      taskExecutionEvents = ownRequest
-        ? [
-            event,
-            {
-              ...event,
-              threadId: 'session-alpha',
-              eventId: 'approval-task',
-              requestId: 'request-task',
-            },
-          ]
-        : [event];
+      if (source === 'successor') {
+        taskSessionSummaries.push({
+          ...taskSessionSummaries[0]!,
+          threadId: 'session-alpha',
+          currentSessionId: current,
+          lifecycleState: 'completed',
+          pendingReview: false,
+        });
+      }
+      taskExecutionEvents =
+        source !== 'unrelated'
+          ? [
+              event,
+              {
+                ...event,
+                threadId: current,
+                eventId: 'approval-task',
+                requestId: 'request-task',
+              },
+            ]
+          : [event];
       setClientCredentialResolver(() => ({
         origin: taskWorkspaceAuthorityScope.apiBase,
         requestAuthority: taskWorkspaceAuthorityScope,
@@ -3091,7 +3103,7 @@ describe('TaskWorkspaceView', () => {
           openDetails: false,
         });
         expect(screen.getByText('Waiting on you')).toBeTruthy();
-        if (!ownRequest) {
+        if (source === 'unrelated') {
           expect(
             screen.queryByRole('region', { name: 'Approvals waiting on you' }),
           ).toBeNull();
@@ -3117,7 +3129,7 @@ describe('TaskWorkspaceView', () => {
           expect(command).toHaveBeenCalledExactlyOnceWith(
             expect.objectContaining({
               type: 'respondToRequest',
-              threadId: 'session-alpha',
+              threadId: current,
               requestId: 'request-task',
               expectedRequestEventId: 'approval-task',
               decision: 'accept',
