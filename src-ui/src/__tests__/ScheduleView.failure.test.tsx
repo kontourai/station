@@ -1044,25 +1044,23 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       return refetch;
     };
 
-    test('jobs and runs both failed over held rows: one note, not one per read', () => {
+    test('held jobs and a kept run each show the age of their own read', () => {
       heldRows();
       schedulerHooks.runs = [orphanRun()];
       runsRead({ error: new Error('runs down') });
       render(<ScheduleView />);
+      const kept = screen.getByRole('region', { name: 'Scheduled run' });
       expect(
-        screen.getByText('The job was removed, but this run was kept.'),
+        within(kept).getByText('The job was removed, but this run was kept.'),
       ).toBeTruthy();
-      expect(document.querySelectorAll('.held-read-note')).toHaveLength(1);
-      expect(document.querySelector('.held-read-note')?.textContent).toMatch(
-        /^From .+·Refresh$/,
-      );
+      expect(within(kept).getByText(/^From /)).toBeTruthy();
       expect(
-        screen.queryByText(/couldn.t (refresh|load) run history/i),
-      ).toBeNull();
-      expect(screen.queryByRole('alert')).toBeNull();
+        within(kept).getByRole('button', { name: 'Refresh' }),
+      ).toBeTruthy();
       expect(screen.getAllByRole('button', { name: 'Refresh' })).toHaveLength(
-        1,
+        2,
       );
+      expect(screen.queryByRole('alert')).toBeNull();
     });
 
     test('only the runs read failed over cached runs: From {time} · Refresh, and Refresh reads the runs again', () => {

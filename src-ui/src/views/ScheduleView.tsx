@@ -383,7 +383,11 @@ export function ScheduleView() {
           )}
 
           {exactRun && !matchedDeepLinkedJob && (
-            <PageSection title="Scheduled run" className="automations-section">
+            <PageSection
+              region
+              title="Scheduled run"
+              className="automations-section"
+            >
               <HeldReadNote
                 since={runsQuery.dataUpdatedAt}
                 failed={runsFailure?.held}
