@@ -2,16 +2,15 @@ import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type {
   ChildUsageRelation,
-  ThreadUsageEstimatedCost,
   ThreadUsageFigures,
   ThreadUsageNode,
-  ThreadUsageReportedCost,
   ThreadUsageTree,
 } from '@kontourai/station-contracts/thread-usage-tree';
 import { useState } from 'react';
 import { formatDuration } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { describeReadFailure } from '../state';
+import { formatCostBuckets } from './cost-buckets';
 import './ThreadUsageBreakdown.css';
 
 /**
@@ -60,36 +59,6 @@ function describeCacheInclusion(
     default:
       return undefined;
   }
-}
-
-function formatMoney(amount: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: amount > 0 && amount < 0.01 ? 4 : 2,
-    }).format(amount);
-  } catch {
-    // A currency code Intl does not know is still shown, never dropped.
-    return `${amount.toFixed(2)} ${currency}`;
-  }
-}
-
-function formatCostBuckets(
-  reported: readonly ThreadUsageReportedCost[] | undefined,
-  estimated: readonly ThreadUsageEstimatedCost[] | undefined,
-): string | undefined {
-  const parts = [
-    ...(reported ?? []).map(
-      (bucket) => `${formatMoney(bucket.amount, bucket.currency)} reported`,
-    ),
-    ...(estimated ?? []).map(
-      (bucket) => `~${formatMoney(bucket.amount, bucket.currency)} estimated`,
-    ),
-  ];
-  // Listed side by side, never joined with "+": these amounts are not
-  // summable with each other.
-  return parts.length > 0 ? parts.join(' · ') : undefined;
 }
 
 function figureParts(own: ThreadUsageFigures | undefined): string[] {

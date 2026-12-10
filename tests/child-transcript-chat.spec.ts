@@ -484,18 +484,18 @@ test('tool success has readable contrast in active, parent and child chat cards'
   /**
    * The parent's one call is a card in the transcript ("Read guide.md"); the
    * child's several calls fold into one summary line ("Read 1 file, ran 1
-   * search, …") that opens their cards in a sheet.
+   * search, …") that expands their cards inside the transcript.
    */
   const successContrast = async ({ batched = false } = {}) => {
     const transcript = page.getByRole('log', {
       name: 'Conversation transcript',
     });
     let cards = transcript;
+    const summary = transcript.locator('.tool-call-batch__summary').first();
     if (batched) {
-      const summary = transcript.locator('.tool-call-batch__summary').first();
       await expect(summary).toBeVisible();
       await summary.click();
-      cards = page.locator('.tool-call-batch-sheet__panel');
+      cards = transcript.locator('.tool-call-batch__details:visible');
     }
     const call = cards.locator('.tool-call').first();
     // A cold first load mounts the transcript's chunks before the card.
@@ -507,9 +507,7 @@ test('tool success has readable contrast in active, parent and child chat cards'
     await expect(footer).toContainText('Success');
     const ratio = await contrastRatio(footer);
     if (batched) {
-      await page
-        .getByRole('button', { name: 'Close tool call details' })
-        .click();
+      await summary.click();
       await expect(cards).toBeHidden();
     }
     return ratio;

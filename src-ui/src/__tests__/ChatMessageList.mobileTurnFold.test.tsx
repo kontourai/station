@@ -5,7 +5,7 @@
  * through the real client seam: canonical runtime events → the shared
  * transcript projection (`useActiveChatTranscript`) → `ChatMessageList` →
  * `MessageBubble` → `MessageContent` (`foldWork`) → `ToolCallBatch` and its
- * sheet. The content parts are whatever the projection produces for these
+ * inline disclosure. The content parts are whatever the projection produces for these
  * events; nothing here hand-builds a message.
  */
 
@@ -75,6 +75,10 @@ vi.mock('../hooks/orchestration/useSessionEventWindow', () => ({
   }),
 }));
 
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { ChatMessageList } from '../components/chat/ChatMessageList';
 import { preloadToolCallBatch } from '../components/chat/ToolCallBatchBoundary';
 import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
@@ -266,9 +270,20 @@ describe('transcript: one work row per settled turn', () => {
     fireEvent.click(
       answerRow().querySelector<HTMLElement>('.tool-call-batch__summary')!,
     );
-    const sheet = await screen.findByRole('dialog');
-    const between = await within(sheet).findByText(/BETWEEN:/);
-    const labels = [...sheet.querySelectorAll('.tool-call__label')].map(
+    const row = answerRow();
+    const between = await within(row).findByText(/BETWEEN:/);
+    expect(within(row).getByText(/INTENT:/)).toBeTruthy();
+    expect(within(row).getByText(/OUTCOME:/)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(row).getByText('exit 2')).toBeTruthy();
+    expect(within(row).getByText('8s')).toBeTruthy();
+    const start = row.querySelector(
+      'time[datetime="2026-10-06T09:00:03.000Z"]',
+    );
+    expect(start?.textContent).toBe(
+      messageTime(Date.parse('2026-10-06T09:00:03.000Z'), Date.now()),
+    );
+    const labels = [...row.querySelectorAll('.tool-call__label')].map(
       (el) => el.textContent,
     );
     expect(labels).toEqual([
@@ -277,12 +292,12 @@ describe('transcript: one work row per settled turn', () => {
       'Ran npm run typecheck:ui',
       'Ran npm run typecheck:ui',
     ]);
-    const readRow = within(sheet)
+    const readRow = within(row)
       .getByText('Read useVisualViewport.ts')
-      .closest('.tool-call-batch-sheet__row')!;
-    const editRow = within(sheet)
+      .closest('.tool-call-batch__row')!;
+    const editRow = within(row)
       .getByText('Edited ChatInput.tsx')
-      .closest('.tool-call-batch-sheet__row')!;
+      .closest('.tool-call-batch__row')!;
     expect(
       readRow.compareDocumentPosition(between) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -354,9 +369,15 @@ describe('transcript: one work row per settled turn', () => {
     ).toBeTruthy();
     expect(within(row).queryByText('Looking at the caller.')).toBeNull();
     fireEvent.click(summary);
-    const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).getByText('Looking at the caller.')).toBeTruthy();
-    expect(within(sheet).queryByText('Review the change')).toBeNull();
+    const details = document.getElementById(
+      summary.getAttribute('aria-controls') ?? '',
+    );
+    expect(details).not.toBeNull();
+    if (!details) throw new Error('expected inline tool group details');
+    expect(
+      await within(details).findByText('Looking at the caller.'),
+    ).toBeTruthy();
+    expect(within(details).queryByText('Review the change')).toBeNull();
   });
 
   test('the open turn keeps its streamed shape until it settles', async () => {
@@ -372,6 +393,104 @@ describe('transcript: one work row per settled turn', () => {
     await waitFor(() => expect(screen.getByText(/OUTCOME:/)).toBeTruthy());
     expect(within(answerRow()).getByText(/BETWEEN:/)).toBeTruthy();
   });
+
+  test.each([
+    ['estimate', undefined, '$0.24 est.'],
+    ['reported cost', { amount: 0.12, unit: 'USD', scope: 'turn' }, '$0.12'],
+  ])(
+    'shows the reply signature only on settlement, with its %s',
+    async (_source, reportedCost, expectedCost) => {
+      const turnId = 'signature';
+      const provider = 'claude';
+      const model = 'claude-opus-4-5';
+      windowEvents.current = [
+        runtimeEvent({
+          method: 'turn.started',
+          turnId,
+          provider,
+          prompt: 'Summarize the update',
+        }),
+        runtimeEvent({
+          method: 'content.text-delta',
+          turnId,
+          provider,
+          itemId: 'signature-text',
+          delta: 'The update is ready.',
+        }),
+        runtimeEvent({
+          method: 'token-usage.updated',
+          turnId,
+          provider,
+          promptTokens: 1_000,
+          completionTokens: 500,
+          totalTokens: 1_500,
+          reportedCost,
+          reportedCostUsd: 7,
+          pricingSnapshot: {
+            id: 'captured-price',
+            provider,
+            model,
+            capturedAt: '2026-10-06T09:00:01.000Z',
+            currency: 'USD',
+            inputPerMillion: 40,
+            outputPerMillion: 400,
+          },
+        }),
+      ];
+      const tree = (live: boolean) => (
+        <ChatWorkspacePreviewContext.Provider
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
+        >
+          <ActiveChatsProvider>
+            <TranscriptHarness
+              session={chatSession(
+                live
+                  ? {
+                      status: 'sending',
+                      orchestrationTurnOpen: true,
+                      openTurnId: turnId,
+                    }
+                  : {},
+              )}
+            />
+          </ActiveChatsProvider>
+        </ChatWorkspacePreviewContext.Provider>
+      );
+      const view = render(tree(true));
+      await screen.findByText('The update is ready.');
+      expect(
+        screen.queryByRole('group', { name: 'Reply signature' }),
+      ).toBeNull();
+
+      windowEvents.current = [
+        ...windowEvents.current,
+        runtimeEvent({
+          method: 'turn.completed',
+          turnId,
+          provider,
+          finishReason: 'stop',
+          createdAt: '2026-10-06T09:01:53.000Z',
+          metadata: { reportedModel: model },
+        }),
+      ];
+      view.rerender(tree(false));
+
+      const signature = await screen.findByRole('group', {
+        name: 'Reply signature',
+      });
+      expect(within(signature).getByText('Opus 4.5')).toBeTruthy();
+      expect(within(signature).getByText('1,500 tokens')).toBeTruthy();
+      expect(within(signature).getByText(expectedCost)).toBeTruthy();
+      expect(within(signature).getByText('1m 52s')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'More answer actions' }),
+      );
+      expect(
+        await screen.findByRole('menuitem', { name: 'Answer details' }),
+      ).toBeTruthy();
+    },
+  );
 
   test('a call still waiting on a grant stays visible and answers its request through the sheet outside the fold', async () => {
     const answers: Array<{ url: string; method: string; body: unknown }> = [];

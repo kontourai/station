@@ -4,7 +4,10 @@ import {
   PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY,
   STATION_INSTRUCTIONS_TURN_METADATA_KEY,
 } from '@kontourai/station-contracts/provider';
-import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import type {
+  CanonicalRuntimeEvent,
+  EngineReportedCost,
+} from '@kontourai/station-contracts/runtime-events';
 import {
   TURN_ENGINE_DISPLAY_NAME_METADATA_KEY,
   TURN_PROVENANCE_ENVELOPE_VERSION,
@@ -20,6 +23,7 @@ import {
   type TurnProvenanceTrustReportRef,
   type TurnProvenanceUnavailableReason,
   type TurnProvenanceUsage,
+  type TurnReplyMetrics,
 } from '@kontourai/station-contracts/turn-provenance';
 import {
   CONTEXT_INJECTION_METADATA_KEY,
@@ -27,6 +31,9 @@ import {
   parseTurnProvenanceStationInstructions,
   type TurnProvenanceContextInjection,
 } from '@kontourai/station-contracts/turn-provenance-context';
+import { addEstimatedCost } from './thread-usage-tree.js';
+import { providerCostScope } from './usage-fold.js';
+import { priceUsageObservation } from './usage-pricing-snapshot.js';
 import { providerUsageScope } from './usage-semantics.js';
 
 /**
@@ -262,6 +269,105 @@ function toolsSlot(
   };
 }
 
+function measuredAmount(value: number | undefined): value is number {
+  return value !== undefined && Number.isFinite(value) && value >= 0;
+}
+
+function estimatedTurnCosts(
+  events: TurnAccumulator['usageEvents'],
+): TurnReplyMetrics['estimatedCost'] {
+  const estimates: NonNullable<TurnReplyMetrics['estimatedCost']> = [];
+  const pricedEvents = new Set<string>();
+  for (const event of events) {
+    const tokens = {
+      inputTokens: event.promptTokens,
+      outputTokens: event.completionTokens,
+      cacheReadTokens: event.cacheReadTokens,
+      cacheWriteTokens: event.cacheWriteTokens,
+    };
+    if (Object.values(tokens).every((value) => value === undefined)) continue;
+    if (pricedEvents.has(event.eventId)) continue;
+    pricedEvents.add(event.eventId);
+    const snapshot = event.pricingSnapshot;
+    if (
+      !snapshot ||
+      providerUsageScope(event.provider) !== 'per-turn' ||
+      Object.values(tokens).some(
+        (value) => value !== undefined && !measuredAmount(value),
+      )
+    )
+      return undefined;
+    const { estimatedCost } = priceUsageObservation(
+      {
+        provider: event.provider,
+        model: snapshot.model,
+        occurredAt: event.createdAt,
+        route: event.servingRoute,
+        reasoningTokens: event.reasoningTokens,
+        ...tokens,
+      },
+      snapshot,
+    );
+    // A partial price would understate the reply's total.
+    if (!estimatedCost || !measuredAmount(estimatedCost.amount))
+      return undefined;
+    const { pricingSnapshotObservedAt, ...cost } = estimatedCost;
+    addEstimatedCost(estimates, {
+      ...cost,
+      pricingSnapshotCapturedAt: pricingSnapshotObservedAt,
+    });
+  }
+  return estimates.length ? estimates : undefined;
+}
+
+function replyMetrics(
+  accumulator: TurnAccumulator,
+  terminal: NonNullable<TurnAccumulator['terminal']>,
+): TurnReplyMetrics | undefined {
+  const start =
+    accumulator.started?.provider === terminal.provider
+      ? Date.parse(accumulator.started.createdAt)
+      : NaN;
+  const elapsed = Date.parse(terminal.createdAt) - start;
+  const durationMs = measuredAmount(elapsed) ? elapsed : undefined;
+  const events = accumulator.usageEvents.filter(
+    (event) => event.provider === terminal.provider,
+  );
+  const reported = events.reduce<EngineReportedCost | undefined>(
+    (latest, { reportedCost }) =>
+      reportedCost?.scope === 'turn' &&
+      measuredAmount(reportedCost.amount) &&
+      reportedCost.unit.trim()
+        ? reportedCost
+        : latest,
+    undefined,
+  );
+  const legacyAmounts =
+    providerCostScope(terminal.provider) === 'per-turn'
+      ? events.flatMap((event) =>
+          measuredAmount(event.reportedCostUsd) ? [event.reportedCostUsd] : [],
+        )
+      : [];
+  const reportedCost = reported
+    ? [{ amount: reported.amount, currency: reported.unit }]
+    : legacyAmounts.length
+      ? [
+          {
+            amount: legacyAmounts.reduce((sum, amount) => sum + amount, 0),
+            currency: 'USD',
+          },
+        ]
+      : undefined;
+  const estimatedCost = reportedCost ? undefined : estimatedTurnCosts(events);
+  return durationMs === undefined && !reportedCost && !estimatedCost
+    ? undefined
+    : {
+        ...(durationMs === undefined ? {} : { durationMs }),
+        ...(reportedCost ? { reportedCost } : {}),
+        ...(estimatedCost ? { estimatedCost } : {}),
+      };
+}
+
 /**
  * Sums the figures this turn's own usage events reported.
  *
@@ -475,12 +581,14 @@ export function assembleTurnProvenanceEnvelopes(
     const accumulator = byTurn.get(key);
     const terminal = accumulator?.terminal;
     if (!accumulator || !terminal) continue;
+    const metrics = replyMetrics(accumulator, terminal);
     envelopes.push({
       envelopeVersion: TURN_PROVENANCE_ENVELOPE_VERSION,
       sessionId: terminal.threadId,
       turnId: terminal.turnId,
       outcome: terminal.method === 'turn.completed' ? 'completed' : 'aborted',
       observedAt: terminal.createdAt,
+      ...(metrics ? { replyMetrics: metrics } : {}),
       engine: engineSlot(accumulator, terminal),
       requestedModel: modelSlot(accumulator, 'effectiveModel'),
       reportedModel: modelSlot(accumulator, 'reportedModel'),

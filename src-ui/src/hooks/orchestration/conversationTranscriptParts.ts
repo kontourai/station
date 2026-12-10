@@ -50,6 +50,9 @@ export function conversationPartToContentParts(
     isError: part.isError,
     progressMessage: part.progressMessage,
     ...(part.startedAt !== undefined ? { startedAt: part.startedAt } : {}),
+    ...(part.completedAt !== undefined
+      ? { completedAt: part.completedAt }
+      : {}),
     runtimeError: part.runtimeError,
     runtimeErrorCode: part.runtimeErrorCode,
     needsApproval: part.needsApproval,

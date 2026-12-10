@@ -21,7 +21,7 @@ function runFor(parts: ToolCallLike[]): ToolCallRun {
   return block;
 }
 
-// The production renderer, so the sheet's rows are real rows.
+// The production renderer, so expanded calls are real transcript rows.
 const renderCall = (part: ToolCallLike, index: number) => (
   <ToolCallDisplay key={index} toolCall={part as never} />
 );
@@ -306,7 +306,7 @@ describe('ToolCallBatch — live child rows', () => {
     ).toBe('true');
   });
 
-  test('every running call is highlighted in the opened list too', async () => {
+  test('every running call is highlighted in the opened list too', () => {
     render(
       <ToolCallBatch
         run={runFor([
@@ -318,12 +318,50 @@ describe('ToolCallBatch — live child rows', () => {
       />,
     );
     fireEvent.click(summaryButton());
-    const sheet = await screen.findByRole('dialog');
-    const active = sheet.querySelectorAll('.tool-call__label--active');
+    const active = document.querySelectorAll('.tool-call__label--active');
     expect([...active].map((label) => label.textContent)).toEqual([
       'Running step b',
       'Running step c',
     ]);
+  });
+
+  test('an expanded running group keeps the live call last when earlier calls are revealed', () => {
+    const { container } = render(
+      <ToolCallBatch
+        run={runFor([
+          command('a', 'completed'),
+          command('live', 'running'),
+          command('b', 'completed'),
+          command('c', 'completed'),
+          command('d', 'completed'),
+        ])}
+        renderCall={renderCall}
+      />,
+    );
+    const summary = screen.getByRole('button', {
+      name: /5 commands · 4 done · 1 running/,
+    });
+    fireEvent.click(summary);
+    const labels = () =>
+      [...container.querySelectorAll('.tool-call__label')].map(
+        (label) => label.textContent,
+      );
+
+    expect(labels()).toEqual(['Ran step c', 'Ran step d', 'Running step live']);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show 2 earlier calls' }),
+    );
+    expect(labels()).toEqual([
+      'Ran step a',
+      'Ran step b',
+      'Ran step c',
+      'Ran step d',
+      'Running step live',
+    ]);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Hide 2 earlier calls' }),
+    );
+    expect(screen.queryByText('Ran step a')).toBeNull();
   });
 
   test('a running row shows its elapsed time only after ten seconds', () => {

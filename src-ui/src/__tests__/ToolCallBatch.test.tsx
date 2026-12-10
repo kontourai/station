@@ -103,23 +103,18 @@ describe.each(['streaming', 'settled', 'folded'] as const)(
       expect(screen.getByText('The answer')).toBeTruthy();
       expect(screen.queryByText('Compare the available sources')).toBeNull();
       fireEvent.click(summary);
-      expect(
-        await screen.findByRole('heading', {
-          name: 'Read source.ts · 1 reasoning step',
-        }),
-      ).toBeTruthy();
+      expect(summary.getAttribute('aria-expanded')).toBe('true');
       fireEvent.click(
         screen.getByRole('button', { name: /Reasoning · 4 words/ }),
       );
       expect(screen.getByText('Compare the available sources')).toBeTruthy();
       expect(screen.getByText('Read source.ts')).toBeTruthy();
-      const rows = screen.getByRole('dialog').textContent ?? '';
+      const rows = summary.parentElement?.textContent ?? '';
       expect(rows.indexOf('Compare the available sources')).toBeLessThan(
         rows.lastIndexOf('Read source.ts'),
       );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Close tool call details' }),
-      );
+      fireEvent.click(summary);
+      expect(screen.queryByText('Compare the available sources')).toBeNull();
     });
 
     test('hidden reasoning leaves a solo tool inline without exposing a step count', async () => {
@@ -195,36 +190,6 @@ describe('ToolCallBatch', () => {
     expect(await screen.findByTestId('tool-call-detail-0')).toBeTruthy();
     expect(screen.getByTestId('tool-call-detail-1')).toBeTruthy();
     expect(screen.getByTestId('tool-call-detail-2')).toBeTruthy();
-  });
-
-  test('the sheet close button is a real button with an accessible name', async () => {
-    const run = runFor([
-      {
-        type: 'tool-invocation',
-        toolCallId: 'a',
-        toolName: 'Read',
-        args: { file_path: 'a.ts' },
-        state: 'completed',
-      },
-      {
-        type: 'tool-invocation',
-        toolCallId: 'b',
-        toolName: 'Bash',
-        args: { command: 'npm test' },
-        state: 'completed',
-      },
-    ]);
-    const summary = classifyToolCallRun(run).summary;
-
-    render(<ToolCallBatch run={run} renderCall={renderCall} />);
-    fireEvent.click(screen.getByRole('button', { name: summary }));
-    await screen.findByTestId('tool-call-detail-0');
-
-    const closeButton = screen.getByRole('button', {
-      name: 'Close tool call details',
-    });
-    expect(closeButton).toBeTruthy();
-    expect(closeButton.tagName).toBe('BUTTON');
   });
 
   test('a single-call run renders the plain call detail with no batch button', () => {
@@ -647,7 +612,7 @@ test('a collapsed batch discloses a cancelled call without being opened', () => 
   expect(screen.getByRole('button').textContent).not.toMatch(/edited/i);
 });
 
-test('a live batch button keeps the inventory and progress count; the sheet titles the inventory', async () => {
+test('a live batch button keeps the inventory and progress count when expanded', async () => {
   const run = runFor([
     {
       type: 'tool-invocation',
@@ -664,21 +629,14 @@ test('a live batch button keeps the inventory and progress count; the sheet titl
       state: 'running',
     },
   ]);
-  const group = classifyToolCallRun(run);
-
   render(<ToolCallBatch run={run} renderCall={renderCall} />);
 
-  fireEvent.click(
-    screen.getByRole('button', {
-      name: (name) => name.startsWith(group.summary),
-    }),
-  );
+  const summary = screen.getByRole('button', {
+    name: '1 file read, 1 command · 1 done · 1 running',
+  });
+  fireEvent.click(summary);
   expect(await screen.findByTestId('tool-call-detail-0')).toBeTruthy();
-  expect(
-    screen.getByRole('heading', { name: group.aggregateSummary }),
-  ).toBeTruthy();
-  expect(group.summary).toBe('1 file read, 1 command · 1 done · 1 running');
-  expect(group.aggregateSummary).toBe('1 file read, 1 command');
+  expect(summary.getAttribute('aria-expanded')).toBe('true');
 });
 
 test('a collapsed in-progress streaming batch shows the call progress on its live child row, not a second indicator', async () => {
