@@ -224,9 +224,9 @@ and submodule data before clearing any of them. A locked record stays in
 Git even when its drive is offline. Station uses plain Git removal for an
 unlocked, missing checkout once the checks pass. Station adds a replacement
 with a plain Git add. On POSIX, Git receives SIGTERM first when creation
-times out so it can clean up. A checkout with Git's initializing lock and
-no index is refused. A Git lock on a complete checkout still lets Station
-use it. An operator can check the unfinished folder and use
+times out so it can clean up. Station refuses adoption, reuse and
+continuation when Git's record shows an initializing lock and no index.
+Station can use a complete checkout that a person locked. An operator can check the unfinished folder and use
 `git worktree remove --force --force` before dispatching again.
 
 **Cleanup policy.** Session-exit cleanup records

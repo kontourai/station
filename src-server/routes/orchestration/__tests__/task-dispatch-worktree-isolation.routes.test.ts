@@ -15,8 +15,8 @@ import { once } from 'node:events';
 import {
   existsSync,
   mkdirSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -781,7 +781,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
       );
       const tip = git(path, 'rev-parse', 'HEAD').trim();
       if (locked)
-        git(workspace, 'worktree', 'lock', '--reason', 'External drive', path);
+        git(workspace, 'worktree', 'lock', '--reason', 'initializing', path);
       const files = [
         'HEAD',
         'index',

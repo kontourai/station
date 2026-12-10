@@ -187,7 +187,7 @@ A running turn or a branch checked out elsewhere also has a `blockedDetail`. Whe
 Use that head as `expectedHead` when confirming or finishing a discard.
 A worktree with a Git lock has `locked: true` and a `blockedDetail`, even
 when the folder is missing. If Git supplies a lock reason, `lockReason`
-carries that text separately.
+carries that text separately, shortened to 200 characters where needed.
 A present folder whose branch is gone has `state: 'missing'` and a
 `blockedDetail`, with no `folderMissing` flag.
 `nothingLeftToDiscard: true` means the folder, its Git record, and the

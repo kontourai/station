@@ -193,10 +193,12 @@ function inspectionLock(entry: WorktreeListEntry | undefined): {
   lockReason?: string;
 } {
   if (!entry?.locked) return {};
-  return {
-    locked: true,
-    ...(entry.lockReason ? { lockReason: entry.lockReason } : {}),
-  };
+  const reason = entry.lockReason?.replace(/\s+/gu, ' ').trim();
+  if (!reason) return { locked: true };
+  const characters = Array.from(reason);
+  const lockReason =
+    characters.length > 200 ? `${characters.slice(0, 199).join('')}…` : reason;
+  return { locked: true, lockReason };
 }
 
 /** #4771: a Session worktree's state, read for a settlement. */
@@ -383,7 +385,7 @@ export class WorktreePreparationError extends Error {
   }
 }
 
-export class TaskPreviousWorktreeError extends WorktreePreparationError {
+class TaskPreviousWorktreeError extends WorktreePreparationError {
   constructor(
     readonly code:
       | 'task-worktree-locked'
@@ -395,31 +397,12 @@ export class TaskPreviousWorktreeError extends WorktreePreparationError {
   }
 }
 
-async function isUnfinishedWorktreeAdd(
-  entry: WorktreeListEntry,
-  commonDir: string,
-): Promise<boolean> {
-  if (!entry.locked || entry.lockReason !== 'initializing') return false;
-  const dotGit = join(entry.path, '.git');
-  const stat = lstatSync(dotGit, { bigint: true, throwIfNoEntry: false });
-  const layout = stat?.isFile()
-    ? await locateGitDirectories(entry.path, dotGit, stat)
-    : null;
-  return (
-    layout?.commonDir !== commonDir ||
-    !lstatOrMissing(join(layout.gitDir, 'index'))?.isFile()
-  );
-}
-
-function taskWorktreeLockError(
-  entry: WorktreeListEntry,
-): TaskPreviousWorktreeError {
-  return new TaskPreviousWorktreeError(
-    entry.lockReason?.trim() === 'initializing'
-      ? 'task-worktree-create-unfinished'
-      : 'task-worktree-locked',
-    entry.path,
-  );
+export class SessionWorktreeAddUnfinishedError extends Error {
+  constructor() {
+    super(
+      'Git did not finish creating this chat’s worktree. Remove the unfinished worktree with Git, then start again.',
+    );
+  }
 }
 
 function gitRefusedLockedWorktree(stderr: string): boolean {
@@ -1032,7 +1015,8 @@ export class WorktreeProvisioningService {
       run: (args, runOptions) =>
         withinDeadline(
           git.run(args, { ...runOptions, timeoutMs }),
-          timeoutMs + (usesWorktreeAddGrace(args) ? GROUP_KILL_GRACE_MS : 0),
+          timeoutMs +
+            (usesWorktreeAddGrace(args) ? 2 * GROUP_KILL_GRACE_MS : 0),
           `git ${gitSubcommand(args)}`,
         ),
     };
@@ -1051,7 +1035,7 @@ export class WorktreeProvisioningService {
     ownerThreadId: string,
   ): Promise<void> {
     assertWorktreeMetadataSessionBinding(metadata, ownerThreadId);
-    await this.assertRegisteredCleanupTarget(metadata);
+    await this.assertRecordedWorktreeReady(metadata);
   }
 
   /** #4507: read-only proof that a Task's recorded worktree is still its own. */
@@ -1060,7 +1044,7 @@ export class WorktreeProvisioningService {
     taskId: string,
   ): Promise<void> {
     assertWorktreeMetadataTaskBinding(metadata, taskId);
-    await this.assertRegisteredCleanupTarget(metadata);
+    await this.assertRecordedWorktreeReady(metadata);
   }
 
   /**
@@ -1080,7 +1064,7 @@ export class WorktreeProvisioningService {
       // the Task undispatchable. One that exists must still be git's own
       // registration on its branch.
       if (existsSync(request.recorded.path)) {
-        await this.assertRegisteredCleanupTarget(request.recorded);
+        await this.assertRecordedWorktreeReady(request.recorded);
         return { metadata: request.recorded, provenance: 'reused' };
       }
     }
@@ -1120,7 +1104,15 @@ export class WorktreeProvisioningService {
       ? [...found.staleElsewhere, found.staleOwnRecord]
       : found.staleElsewhere;
     for (const stale of staleRecords) {
-      if (stale.locked) throw taskWorktreeLockError(stale);
+      if (stale.locked) {
+        await this.assertWorktreeAddFinished(
+          stale,
+          found.repoRoot,
+          owner,
+          found.commonDir,
+        );
+        throw new TaskPreviousWorktreeError('task-worktree-locked', stale.path);
+      }
       if (lstatOrMissing(stale.path))
         throw new Error('The previous Task worktree is back on disk.');
       if (
@@ -2266,12 +2258,54 @@ export class WorktreeProvisioningService {
    */
   private async assertRegisteredCleanupTarget(
     metadata: WorktreeSessionMetadata,
-  ): Promise<void> {
-    if (!(await this.cleanupTargetRegistered(metadata))) {
+  ): Promise<WorktreeListEntry> {
+    const { registered, atPath } = await this.branchCheckouts(metadata);
+    if (!registered || !atPath) {
       throw new Error(
         'Worktree cleanup target is not registered to its session branch',
       );
     }
+    return atPath;
+  }
+
+  private async assertRecordedWorktreeReady(
+    metadata: WorktreeSessionMetadata,
+  ): Promise<void> {
+    const entry = await this.assertRegisteredCleanupTarget(metadata);
+    await this.assertWorktreeAddFinished(
+      entry,
+      metadata.repoPath,
+      metadata.owner,
+    );
+  }
+
+  private async assertWorktreeAddFinished(
+    entry: WorktreeListEntry,
+    repoPath: string,
+    owner: WorktreeTaskOwner | undefined,
+    commonDir?: string,
+  ): Promise<void> {
+    if (!entry.locked || entry.lockReason !== 'initializing') return;
+    commonDir ??= (
+      await this.git.run([
+        '-C',
+        repoPath,
+        'rev-parse',
+        '--path-format=absolute',
+        '--git-common-dir',
+      ])
+    ).stdout.trim();
+    const records = await registeredWorktreeRecords(commonDir, entry.path);
+    if (
+      records.some((record) => lstatOrMissing(join(record, 'index'))?.isFile())
+    )
+      return;
+    if (owner)
+      throw new TaskPreviousWorktreeError(
+        'task-worktree-create-unfinished',
+        entry.path,
+      );
+    throw new SessionWorktreeAddUnfinishedError();
   }
 
   /**
@@ -2449,12 +2483,12 @@ export class WorktreeProvisioningService {
       };
       const entry = own.find((entry) => entry.path === expectedPath);
       if (!existsSync(worktreePath) || !entry) return absent;
-      if (await isUnfinishedWorktreeAdd(entry, repository.commonDir)) {
-        if (owner) throw taskWorktreeLockError(entry);
-        throw new Error(
-          'Git did not finish creating this chat’s worktree. Remove the unfinished worktree with Git, then start again.',
-        );
-      }
+      await this.assertWorktreeAddFinished(
+        entry,
+        repoRoot,
+        owner,
+        repository.commonDir,
+      );
       return {
         kind: 'registered',
         ...(owner

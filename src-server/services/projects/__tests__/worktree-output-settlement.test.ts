@@ -254,8 +254,12 @@ function settlementRoute(
   };
 }
 
-/** Only the removal command needs instrumentation. Every invocation execs real Git. */
-function traceGitRemoval(parent: string, setup: string) {
+/** Instrument one worktree command before it execs real Git. */
+function traceGitCommand(
+  parent: string,
+  subcommand: 'add' | 'remove',
+  setup: string,
+) {
   const gitPath = execFileSync('/bin/sh', ['-c', 'command -v git'], {
     encoding: 'utf8',
     windowsHide: true,
@@ -266,7 +270,7 @@ function traceGitRemoval(parent: string, setup: string) {
     join(bin, 'git'),
     `#!/bin/sh
 case " $* " in
-  *" worktree remove "*) ${setup} ;;
+  *" worktree ${subcommand} "*) ${setup} ;;
 esac
 exec "$STATION_TEST_REAL_GIT" "$@"
 `,
@@ -465,6 +469,43 @@ describe('automatic worktree operations with local submodule commits', () => {
       expect(records).not.toContain(metadata.path);
       expect(records).toContain(result.metadata.path);
       expect(records).not.toContain('locked');
+    },
+  );
+
+  test.skipIf(process.platform === 'win32')(
+    'Task provisioning observes the hard stop when Git ignores SIGTERM',
+    async () => {
+      const { parent, repo } = fixture();
+      const fifo = join(parent, 'git-add-trace');
+      const pidFile = join(parent, 'git-add-pid');
+      execFileSync('mkfifo', [fifo], { windowsHide: true });
+      vi.stubEnv('STATION_TEST_GIT_TRACE', fifo);
+      vi.stubEnv('STATION_TEST_GIT_PID', pidFile);
+      traceGitCommand(
+        parent,
+        'add',
+        'trap "" TERM; export GIT_TRACE2_EVENT="$STATION_TEST_GIT_TRACE"; printf "%s" "$$" > "$STATION_TEST_GIT_PID"',
+      );
+      try {
+        const worktrees = new WorktreeProvisioningService(
+          undefined,
+          undefined,
+          {
+            commandTimeoutMs: 3_000,
+          },
+        );
+        await expect(
+          worktrees.provisionForTask({
+            repoPath: repo,
+            taskId: 'task-a',
+            providerKind: 'codex',
+            isolation: { mode: 'worktree' },
+          }),
+        ).rejects.toThrow(/git .*worktree add .*failed with SIGKILL/);
+        expect(readFileSync(pidFile, 'utf8')).toMatch(/^\d+$/);
+      } finally {
+        vi.unstubAllEnvs();
+      }
     },
   );
 
@@ -678,14 +719,8 @@ describe('discard through the Session route (#6049)', () => {
       const { repo, service } = fixture();
       const a = await sessionWorktree(repo, 'session-a');
       const record = git(a.metadata.path, 'rev-parse', '--absolute-git-dir');
-      git(
-        repo,
-        'worktree',
-        'lock',
-        '--reason',
-        'External drive',
-        a.metadata.path,
-      );
+      const reason = `<strong>External drive</strong>\n${'🚗'.repeat(200)}`;
+      git(repo, 'worktree', 'lock', '--reason', reason, a.metadata.path);
       const files = ['locked', 'index', 'HEAD', join('logs', 'HEAD')];
       const before = files.map((file) => readFileSync(join(record, file)));
       if (state === 'missing') rmSync(a.metadata.path, { recursive: true });
@@ -696,7 +731,7 @@ describe('discard through the Session route (#6049)', () => {
         state,
         ...(state === 'missing' ? { folderMissing: true } : {}),
         locked: true,
-        lockReason: 'External drive',
+        lockReason: `<strong>External drive</strong> ${'🚗'.repeat(167)}…`,
         blockedDetail: message,
         head: a.head,
       });
@@ -1081,8 +1116,9 @@ describe('discard through the Session route (#6049)', () => {
       execFileSync('mkfifo', [fifo], { windowsHide: true });
       vi.stubEnv('STATION_TEST_GIT_TRACE', fifo);
       vi.stubEnv('STATION_TEST_GIT_PID', pidFile);
-      traceGitRemoval(
+      traceGitCommand(
         parent,
+        'remove',
         'export GIT_TRACE2_EVENT="$STATION_TEST_GIT_TRACE"; printf "%s" "$$" > "$STATION_TEST_GIT_PID"',
       );
       const route = settlementRoute(service, a.metadata);
@@ -1137,8 +1173,9 @@ describe('discard through the Session route (#6049)', () => {
       vi.stubEnv('LANG', lang);
       vi.stubEnv('LC_ALL', undefined);
       vi.stubEnv('STATION_TEST_GIT_LOCALE', localeFile);
-      traceGitRemoval(
+      traceGitCommand(
         parent,
+        'remove',
         `printf "%s\\n%s" "\${LC_ALL-unset}" "$LANG" > "$STATION_TEST_GIT_LOCALE"`,
       );
       const route = settlementRoute(service, a.metadata);

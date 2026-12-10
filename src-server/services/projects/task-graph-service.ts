@@ -5029,7 +5029,13 @@ export class TaskGraphService {
                 worktree: agentStart.worktree,
               });
             } catch (error) {
-              throw new TaskDispatchStartRefusedError(errorMessage(error));
+              throw new TaskDispatchStartRefusedError(
+                errorMessage(error),
+                undefined,
+                error instanceof WorktreePreparationError
+                  ? error.refusal
+                  : undefined,
+              );
             }
           }
           await this.assertDispatchReservationProviderStarting(

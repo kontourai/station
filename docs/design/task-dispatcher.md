@@ -84,17 +84,18 @@ are committed or removed (the same rule foreground worktree chats follow).
 
 Provisioning is idempotent per Task:
 
-- a recorded worktree that still exists is reused once git confirms it is
-  registered on its branch;
+- Station reuses a recorded worktree on its registered branch if creation
+  finished;
 - a recorded worktree that is gone (removed by hand, or left behind when the
   repository moved) is provisioned again: the Task's own branch is checked
   out at its derived path, so its committed work comes back. Only that
   branch's unlocked worktree records without submodule data are cleared
   with Git. Station checks all candidates before clearing any of them.
   It refuses if the branch is still checked out elsewhere;
-- Station can adopt an unrecorded checkout at the derived path and branch
-  after checking that Git has no lock on it. An initializing lock means
-  Git did not finish creating the checkout;
+- Station adopts a complete, unrecorded checkout at the derived path and
+  branch, including one a person locked. An `initializing` lock and a
+  missing index in Git's record together mark an unfinished checkout.
+  Station refuses those checkouts during adoption, reuse and continuation;
 - otherwise one is created.
 
 The start moves to the worktree path and records it as `worktree` with
