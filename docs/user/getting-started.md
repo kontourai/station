@@ -1613,8 +1613,10 @@ issue; if the issue already has an open Task, Station opens that Task instead.
 
 After reload, an accepted card offers **Open Task**. The Task description is the Goal sentence. Its shared Task document keeps the complete accepted brief. If saving that document fails after creation, the proposal shows a recovery error: retry **Create Task** to finish saving the same Task.
 
-The Task opens as a chat room. Press Enter to send, or Shift+Enter for a new
-line; on a phone keyboard, Return adds a line and the round send button sends.
+The Task opens on **Overview**, where you can read its goal, checklist and
+Activity. Choose **Chat** to open the Task room. Press Enter to send, or
+Shift+Enter for a new line. On a phone, Return adds a line and the round send
+button sends.
 An unsent draft is kept for each room and thread in this tab. Messages from one
 person within a few minutes share one name and avatar, a divider marks each day,
 and agents have square avatars where people have round ones. New messages
@@ -1625,8 +1627,10 @@ history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
 with **Retry** and **Open run**. The Brief is shared with agent requests unless
-you turn off **Brief attached**. Saved answers appear in Results, with their
-source and evidence available through **Answer details**. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
+you turn off **Brief attached**. Kept answers appear in **Activity**. For the
+source and evidence, open **Answer details** in **Details**. For engines that
+can resume, idle agent threads remain available after restarting Station.
+Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.
 Existing guided starter links keep their focused title entry and dispatch receipt. If the Agent is unavailable, Station

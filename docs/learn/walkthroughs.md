@@ -14,9 +14,8 @@ files in the [review ledger](review-ledger/captures/docs/learn/media/).
 
 ## Projects and Tasks
 
-A Project gives work a workspace and a durable identity. Here, the Project
-contains a saved Task even though no Agent Session has started. That distinction
-matters: work can exist before an engine is ready to execute it.
+A Project gives work a workspace and a durable identity. This earlier Tasks
+layout shows a saved Task before any Agent Session starts.
 
 ![A Project Tasks view with one saved Task in Backlog.](media/project-with-task.png)
 
