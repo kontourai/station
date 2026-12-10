@@ -853,68 +853,70 @@ function TaskWorkspaceContent({
         id="task-panel-Overview"
         aria-labelledby="task-tab-Overview"
       >
-        {tab === 'Overview' &&
-          execution &&
-          execution !== 'unreadable' &&
-          (execution.threadId === task.sessionId ||
-            dispatchSessionIds.includes(execution.threadId)) && (
-            <TaskPendingApproval session={execution} />
-          )}
-        {/* #5869: a Needs you row opens here, so a stepped automation's
-            open question is answerable first. */}
-        {graph.task.automation?.steps?.question ? (
-          <WhenAutomationSteps>
-            <section
-              className="task-workspace__section"
-              aria-labelledby="task-automation-question"
-            >
-              <h3
-                id="task-automation-question"
-                className="task-workspace__section-title"
+        <div className="page-columns__main">
+          {tab === 'Overview' &&
+            execution &&
+            execution !== 'unreadable' &&
+            (execution.threadId === task.sessionId ||
+              dispatchSessionIds.includes(execution.threadId)) && (
+              <TaskPendingApproval session={execution} />
+            )}
+          {/* #5869: a Needs you row opens here, so a stepped automation's
+              open question is answerable first. */}
+          {graph.task.automation?.steps?.question ? (
+            <WhenAutomationSteps>
+              <section
+                className="task-workspace__section"
+                aria-labelledby="task-automation-question"
               >
-                Needs your answer
-              </h3>
-              <AutomationStepChoices
-                steps={graph.task.automation.steps}
-                showQuestion
-              />
-            </section>
-          </WhenAutomationSteps>
-        ) : null}
-        <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
-        <TaskActivityList graph={graph} sessions={model.sessionsById} />
-        <div ref={linkedChats}>
-          <TaskRelationships
-            task={task}
-            kind="work-chats"
-            sessions={model.sessionsById}
-            agents={agents}
-          />
-        </div>
-        {tab === 'Overview' && (
-          <TaskRelationships task={task} kind="children" existingOnly />
-        )}
-        {derivation?.evidence.pullRequests.length ? (
-          <TaskPullRequestWatchPanel task={task} />
-        ) : null}
-        <TaskResumeSection task={task} />
-        {reviewEnabled && (
-          <Suspense fallback={<SkeletonBlock label="Loading Timeline" />}>
-            <LazyTaskOverviewTimeline
-              taskId={graph.task.id}
-              taskCreatedAt={graph.task.createdAt}
-              visible={tab === 'Overview'}
-              onOpenCapture={(id) =>
-                updateParams({
-                  taskView: 'review',
-                  reviewKind: 'capture',
-                  reviewItem: id,
-                  reviewThread: null,
-                })
-              }
+                <h3
+                  id="task-automation-question"
+                  className="task-workspace__section-title"
+                >
+                  Needs your answer
+                </h3>
+                <AutomationStepChoices
+                  steps={graph.task.automation.steps}
+                  showQuestion
+                />
+              </section>
+            </WhenAutomationSteps>
+          ) : null}
+          <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
+          <TaskActivityList graph={graph} sessions={model.sessionsById} />
+          <div ref={linkedChats}>
+            <TaskRelationships
+              task={task}
+              kind="work-chats"
+              sessions={model.sessionsById}
+              agents={agents}
             />
-          </Suspense>
-        )}
+          </div>
+          {tab === 'Overview' && (
+            <TaskRelationships task={task} kind="children" existingOnly />
+          )}
+          {derivation?.evidence.pullRequests.length ? (
+            <TaskPullRequestWatchPanel task={task} />
+          ) : null}
+          <TaskResumeSection task={task} />
+          {reviewEnabled && (
+            <Suspense fallback={<SkeletonBlock label="Loading Timeline" />}>
+              <LazyTaskOverviewTimeline
+                taskId={graph.task.id}
+                taskCreatedAt={graph.task.createdAt}
+                visible={tab === 'Overview'}
+                onOpenCapture={(id) =>
+                  updateParams({
+                    taskView: 'review',
+                    reviewKind: 'capture',
+                    reviewItem: id,
+                    reviewThread: null,
+                  })
+                }
+              />
+            </Suspense>
+          )}
+        </div>
       </div>
       <div
         className="task-workspace__body"

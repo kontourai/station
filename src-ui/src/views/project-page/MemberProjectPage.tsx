@@ -49,7 +49,6 @@ export function MemberProjectPage({
 }) {
   const {
     destination,
-    selectDestination,
     room,
     openRoom,
     openThread,
@@ -133,23 +132,9 @@ export function MemberProjectPage({
                     project,
                     requestScope,
                     member: {
-                      tasks: sharedWork,
                       isCurrent: requestScope.isCurrent,
                     },
                     onOpenChannel: (id) => openFromList(() => openRoom(id)),
-                    onOpenTask: (id) => {
-                      if (!requestScope.isCurrent() || sharedWork.isError)
-                        return;
-                      const publication = sharedWork.data?.find(
-                        (item) => item.task.id === id,
-                      );
-                      if (!publication) return;
-                      openFromList(() => {
-                        setSelectedShareId(publication.shareId);
-                        selectDestination('tasks');
-                      });
-                    },
-                    onMoreTasks: () => selectDestination('tasks'),
                   }}
                 />
               )}

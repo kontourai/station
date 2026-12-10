@@ -1948,11 +1948,6 @@
   padding-block: var(--k-space-1);
 }
 
-.task-overview {
-  display: grid;
-  gap: var(--k-space-6);
-  align-content: start;
-}
 .task-overview[hidden] {
   display: none;
 }
@@ -2153,9 +2148,12 @@
 }
 
 .task-overview {
-  gap: var(--k-space-4);
   width: min(100%, 760px);
   margin-inline: auto;
+}
+
+.task-overview > .page-columns__main {
+  gap: var(--k-space-4);
 }
 
 .task-overview .task-room-rail-content > .page-section__body {

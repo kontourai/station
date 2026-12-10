@@ -569,7 +569,7 @@ export function ProjectTasksSection({
               onClick={() => onFilterChange(!needsYou)}
             >
               <Tag>
-                Needs you <Count value={board.waitingCount} quiet />
+                Needs you · <Count value={board.waitingCount} quiet />
               </Tag>
             </Button>
           )}

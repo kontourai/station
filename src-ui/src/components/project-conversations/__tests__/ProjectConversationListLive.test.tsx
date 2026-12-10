@@ -1,6 +1,5 @@
 /** @vitest-environment jsdom */
 
-import type { ProjectSharedTaskSummary } from '@kontourai/station-contracts/project-shared-task';
 import { _setApiBase } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -223,26 +222,6 @@ test('a message that lands while the stream is connecting still marks its row', 
 
 test('the member conversation list keeps channels and makes no Task reads', async () => {
   _setApiBase('https://operator-inventory.example');
-  const sharedAt = '2026-11-15T12:00:00Z';
-  const publications: ProjectSharedTaskSummary[] = [
-    [readableTask, 'Shared work room', '11111111-1111-4111-8111-111111111112'],
-    [
-      refusedTask,
-      'Unavailable work room',
-      '11111111-1111-4111-8111-111111111113',
-    ],
-  ].map(([id, title, shareId]) => ({
-    version: 'station.shared-project-task/v1',
-    project: {
-      stationId: 'station',
-      localProjectId: 'project-team',
-      localProjectSlug: 'team',
-      portableProjectId: 'portable-team',
-    },
-    task: { id, title, status: 'todo', createdAt: sharedAt },
-    sharedAt,
-    shareId,
-  }));
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -251,15 +230,7 @@ test('the member conversation list keeps channels and makes no Task reads', asyn
       <ProjectConversationList
         project={{ slug: 'team', id: 'project-team', name: 'Team' }}
         requestScope={{ apiBase: API, authorityKey: 'one' }}
-        member={{
-          tasks: {
-            data: publications,
-            isPending: false,
-            isError: false,
-            refetch: vi.fn(),
-          },
-          isCurrent: () => true,
-        }}
+        member={{ isCurrent: () => true }}
         variant="page"
         onOpenChannel={() => {}}
       />

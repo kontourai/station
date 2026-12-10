@@ -20,7 +20,8 @@ const app = `
     createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z',
   };
   const derived = deriveTaskLane({task, session: undefined, pullRequests: []});
-  createRoot(document.getElementById('root')).render(
+  document.addEventListener('mount-task-layout-fixture', () => {
+    createRoot(document.getElementById('root')).render(
     <ConnectionsProvider seedDefault={false}><NavigationProvider><QueryClientProvider client={new QueryClient()}>
       <PageFrame spec={{ title: 'Task', className: 'page-frame--workspace', body: 'fill' }} routeIdentity="fixture-task">
         <TaskRoomHeader task={task} projectId={task.projectId} projectSlug="fixture" derivation={derived} onDetails={() => {}} />
@@ -36,7 +37,8 @@ const app = `
         />
       </PageFrame>
     </QueryClientProvider></NavigationProvider></ConnectionsProvider>,
-  );
+    );
+  }, { once: true });
 `;
 
 test('on a phone the status and actions meet the touch floor and the selected lane fits', async () => {
@@ -78,6 +80,9 @@ test('on a phone the status and actions meet the touch floor and the selected la
     await page.addStyleTag({
       content: resolveCssImports(resolve('src-ui/src/index.css')),
     });
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event('mount-task-layout-fixture'));
+    });
     const status = page.getByRole('button', {
       name: 'Status: In review. Change status',
     });
@@ -92,11 +97,13 @@ test('on a phone the status and actions meet the touch floor and the selected la
     expect(shareBox?.y).toBe(statusBox?.y);
     expect(actionsBox?.y).toBe(statusBox?.y);
     expect(actionsBox?.width).toBeGreaterThanOrEqual(44);
-    expect(
-      await page
-        .getByRole('button', { name: 'In review 1' })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
+    await expect
+      .poll(() =>
+        page
+          .getByRole('button', { name: 'In review 1' })
+          .getAttribute('aria-pressed'),
+      )
+      .toBe('true');
     const lane = page.getByRole('region', { name: 'In review', exact: true });
     expect((await lane.boundingBox())?.width).toBeLessThanOrEqual(390);
     await page.getByRole('button', { name: 'Done 0' }).click();

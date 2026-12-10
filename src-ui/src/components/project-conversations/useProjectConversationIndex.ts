@@ -1,4 +1,3 @@
-import type { ProjectSharedTaskSummary } from '@kontourai/station-contracts/project-shared-task';
 import {
   fetchReadMarkerSummary,
   readMarkerQueries,
@@ -50,12 +49,6 @@ export interface ProjectConversationIndex {
 }
 
 export interface MemberConversationIndexSource {
-  tasks: {
-    data?: ProjectSharedTaskSummary[];
-    isPending: boolean;
-    isError: boolean;
-    refetch(): unknown;
-  };
   isCurrent(): boolean;
 }
 

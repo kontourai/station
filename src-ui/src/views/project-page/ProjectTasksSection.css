@@ -9,6 +9,7 @@
 
 .project-tasks-section__controls {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: var(--k-space-2);
   min-width: 0;
