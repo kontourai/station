@@ -6,7 +6,10 @@ import { Select } from '@kontourai/ui/react';
 import { EngineCapabilitySummary } from '../../components/acp-connections/EngineCapabilitySummary';
 import { InfoTip } from '../../components/InfoTip';
 import { navigationStore } from '../../contexts/navigation-store';
-import { connectionStatusLabel } from '../../utils/execution';
+import {
+  connectionStatusLabel,
+  isAgentConnectionSelectable,
+} from '../../utils/execution';
 import { settingsDeepLinkUrl } from '../settings/settings-deep-link';
 import type { AgentEditorFormProps, AgentFormData } from './types';
 
@@ -169,16 +172,35 @@ export function AgentEditorEngineSelection({
       >
         <option value="">Station</option>
         {selected && !cliOptions.some(({ id }) => id === selected) && (
-          <option value={selected}>
+          <option value={selected} disabled>
             {boundConnection?.name ?? 'Unavailable engine'}
           </option>
         )}
         {cliOptions.map((connection) => (
-          <option key={connection.id} value={connection.id}>
+          <option
+            key={connection.id}
+            value={connection.id}
+            disabled={!isAgentConnectionSelectable(connection)}
+          >
             {connection.name} · {connectionStatusLabel(connection.status)}
           </option>
         ))}
       </Select>
+      {selected && !isAgentConnectionSelectable(boundConnection) && (
+        <button
+          type="button"
+          className="agent-editor__capability-banner-action"
+          onClick={() =>
+            navigationStore.navigate(
+              boundConnection
+                ? `/customize/engines/${encodeURIComponent(boundConnection.id)}`
+                : '/customize/engines',
+            )
+          }
+        >
+          Set up engine
+        </button>
+      )}
     </div>
   );
 }
