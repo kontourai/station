@@ -149,6 +149,9 @@ const DISCARD_REFUSAL: Record<
   submodules: 'worktree-has-submodules',
   'branch-moved': 'branch-moved',
   'branch-checked-out-elsewhere': 'branch-checked-out-elsewhere',
+  'rebase-in-progress': 'rebase-in-progress',
+  'bisect-in-progress': 'bisect-in-progress',
+  'status-unavailable': 'worktree-status-unavailable',
   'folder-left': 'folder-left-behind',
   'folder-is-worktree': 'folder-is-worktree',
   'worktree-path-returned': 'worktree-path-returned',
@@ -309,6 +312,7 @@ export class WorktreeOutputSettlementService {
           ...(head ? { head } : {}),
           turnRunning,
           branchCheckedOutElsewhere: inspection.checkedOutElsewhere,
+          branchOperation: inspection.branchOperation,
           containsSubmodules: inspection.containsSubmodules,
         };
       }
@@ -349,6 +353,7 @@ export class WorktreeOutputSettlementService {
         baseBranch: compared?.baseBranch ?? null,
         turnRunning,
         branchCheckedOutElsewhere: inspection.checkedOutElsewhere,
+        branchOperation: inspection.branchOperation,
       };
       return inspection.kind === 'folder-not-worktree'
         ? {
@@ -582,8 +587,15 @@ export class WorktreeOutputSettlementService {
     if (inspection.kind === 'refused') return inspection.result;
     if (inspection.kind === 'present' && request.leaveFolder)
       return refused('folder-is-worktree');
-    if (inspection.kind === 'folder-not-worktree' && !request.leaveFolder)
-      return refused(DISCARD_REFUSAL[inspection.refusal]);
+    if (inspection.branchOperation) return refused(inspection.branchOperation);
+    if (inspection.kind === 'folder-not-worktree' && !request.leaveFolder) {
+      const pending = this.deps.store.read(input.sessionId)?.record;
+      return refused(
+        inspection.possibleLeftover && pending?.state === 'pending'
+          ? 'folder-left-behind'
+          : DISCARD_REFUSAL[inspection.refusal],
+      );
+    }
     if (
       inspection.kind !== 'folder-not-worktree' &&
       inspection.containsSubmodules
@@ -696,6 +708,7 @@ export class WorktreeOutputSettlementService {
       return refused(DISCARD_REFUSAL[result.reason], result.detail);
     }
     const evidence = { ...record.evidence };
+    if (result.leftFolder === false) delete evidence.leftFolderBy;
     if (result.leftFolder) {
       delete evidence.hadUncommittedChanges;
       delete evidence.ignoredEntries;

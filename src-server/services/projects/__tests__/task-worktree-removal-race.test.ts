@@ -14,6 +14,7 @@ import {
   mkdirSync,
   readlinkSync,
   realpathSync,
+  renameSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -106,6 +107,29 @@ describe('Task worktree removal races (#4507)', () => {
     expect(existsSync(metadata.path)).toBe(false);
     expect(git(other, 'branch', '--show-current').trim()).toBe(metadata.branch);
     expect(git(other, 'rev-parse', 'HEAD').trim()).toBe(tip);
+    expect(git(other, 'status', '--porcelain').trim()).toBe('');
+  });
+
+  test('Task finalization keeps a branch checked out on an offline drive', async () => {
+    const { parent, repo, metadata } = await taskWorktree();
+    const tip = git(metadata.path, 'rev-parse', 'HEAD').trim();
+    const other = join(parent, 'offline-task-checkout');
+    const unplugged = join(parent, 'unplugged');
+    git(repo, 'worktree', 'add', '--force', other, metadata.branch);
+    renameSync(other, unplugged);
+    const outcome = await new WorktreeProvisioningService().finalizeForTask({
+      metadata,
+      taskId: 'task-race',
+      terminalState: 'completed',
+    });
+    expect(() => git(repo, 'rev-parse', metadata.branch)).not.toThrow();
+    expect(git(repo, 'rev-parse', metadata.branch).trim()).toBe(tip);
+    expect(outcome).toMatchObject({
+      outcome: 'kept',
+      reason: 'checked-out-elsewhere',
+    });
+    expect(existsSync(metadata.path)).toBe(false);
+    renameSync(unplugged, other);
     expect(git(other, 'status', '--porcelain').trim()).toBe('');
   });
 
@@ -257,7 +281,7 @@ describe('Task worktree removal races (#4507)', () => {
       terminalState: 'completed',
     });
 
-    expect(outcome).toMatchObject({ outcome: 'kept', reason: 'failed' });
+    expect(outcome).toMatchObject({ outcome: 'kept', reason: 'unpushed' });
     expect(git(repo, 'branch', '--list', metadata.branch).trim()).not.toBe('');
   });
 

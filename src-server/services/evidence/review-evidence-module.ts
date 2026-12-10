@@ -61,6 +61,27 @@ export class ReviewProjectLockUnavailableError extends Error {
   }
 }
 
+export class ReviewWorkspaceCleanupError extends Error {
+  constructor(path: string, reason: string, cause: unknown) {
+    super(`Git kept the review worktree.\n${path}\n${reason}`.slice(0, 3900), {
+      cause,
+    });
+    this.name = 'ReviewWorkspaceCleanupError';
+  }
+}
+
+export class ReviewWorkspaceCapacityError extends Error {
+  constructor(paths: string[]) {
+    super(
+      `Review workspace capacity is exhausted by protected workspaces.\n${paths.join('\n')}`.slice(
+        0,
+        3900,
+      ),
+    );
+    this.name = 'ReviewWorkspaceCapacityError';
+  }
+}
+
 export interface ReadOnlyReviewWorkspace {
   readonly root: string;
   readonly target: ReviewGitTarget;
@@ -544,7 +565,10 @@ export class ReviewEvidenceModule {
         cleanup = {
           status: 'retained',
           reason:
-            'The isolated workspace was retained because a reviewer process did not confirm shutdown.',
+            `The reviewer did not confirm shutdown. Station kept its workspace.\n${workspace.root}`.slice(
+              0,
+              3900,
+            ),
         };
       } else {
         try {
@@ -555,7 +579,10 @@ export class ReviewEvidenceModule {
           this.#diagnostic('workspace.close', error, request);
           cleanup = {
             status: 'unavailable',
-            reason: 'The isolated review workspace could not be removed.',
+            reason:
+              error instanceof ReviewWorkspaceCleanupError
+                ? error.message
+                : 'The isolated review workspace could not be removed.',
           };
         }
       }
@@ -589,8 +616,12 @@ export class ReviewEvidenceModule {
         request,
         state,
         updatedAt: this.#now().toISOString(),
+        ...(error instanceof ReviewWorkspaceCapacityError
+          ? { failureReason: error.message }
+          : {}),
       });
       this.#record('run', state, operationStarted);
+
       return status;
     }
   }

@@ -334,6 +334,59 @@ exec "$STATION_TEST_REVIEW_GIT" "$@"
     await reopened.close();
   }, 20_000);
 
+  it('retries eight closed review worktrees after their local edits are removed', async () => {
+    const repo = await repository();
+    const coordination = join(repo.root, '..', `review-retry-${Date.now()}`);
+    roots.push(coordination);
+    const source = new GitReviewWorkspaceSource(
+      { workspace: () => repo.root },
+      coordination,
+    );
+    const target = {
+      kind: 'git-range' as const,
+      projectSlug: 'station',
+      baseRevision: repo.base,
+      headRevision: repo.head,
+    };
+    const leftovers: string[] = [];
+    for (let index = 0; index < 8; index++) {
+      const workspace = await source.open(target);
+      leftovers.push(workspace.root);
+      await writeFile(
+        join(workspace.root, 'local-notes.txt'),
+        'Keep these edits',
+      );
+      const failure = workspace.close();
+      await expect(failure).rejects.toThrow(workspace.root);
+      await expect(failure).rejects.toThrow(/modified or untracked/i);
+    }
+    const capacity = source.open(target);
+    await expect(capacity).rejects.toThrow(leftovers[0]);
+    await expect(capacity).rejects.toThrow(/modified or untracked/i);
+    for (const path of leftovers) {
+      expect(await readFile(join(path, 'local-notes.txt'), 'utf8')).toBe(
+        'Keep these edits',
+      );
+      await rm(join(path, 'local-notes.txt'));
+    }
+    const restarted = new GitReviewWorkspaceSource(
+      { workspace: () => repo.root },
+      coordination,
+    );
+    const ninth = await restarted.open(target);
+    const listed = (
+      await execGit(['-C', repo.root, 'worktree', 'list', '--porcelain'])
+    ).stdout;
+    for (const path of leftovers) {
+      expect(listed).not.toContain(path);
+      await expect(readFile(join(path, 'module.ts'))).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+    }
+    expect(listed).toContain(ninth.root);
+    await ninth.close();
+  }, 60_000);
+
   it('refuses a committed symlink finding instead of reading outside the Git head', async () => {
     const repo = await repository();
     const outside = join(repo.root, '..', `review-outside-${Date.now()}.ts`);

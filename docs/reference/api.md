@@ -134,8 +134,8 @@ and optional `unrecordedLimited`.
 
 - `kept` contains `conversationId`, `title`, `branch`, `path`,
   `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
-  `canDiscard`. If cleanup kept the worktree for Git-stored submodule
-  repositories, it also contains `cleanupPreservedReason: 'submodules'`.
+  `canDiscard`. `cleanupPreservedReason` can be `submodules`, `unsafe-config`,
+  or `status-unavailable` when cleanup preserved the worktree.
   `canDiscard` reflects the caller's Session mutation authority
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
@@ -248,7 +248,10 @@ or is checked out elsewhere. A retry can finish when the worktree is already
 gone. It records why Station kept the branch in `branchKept`. When a checkout
 starts during ref deletion,
 Station restores the ref at the recorded head if it is still absent. A branch
-used for a rebase or bisect is kept even if its checkout folder is offline.
+used for a rebase or bisect blocks a fresh discard before the pending record.
+This includes branches scheduled for update by a rebase. An offline checkout
+still protects its branch. If a different process recreates the ref before
+Station can restore it, Station keeps that ref and does not overwrite it.
 
 Send `leaveFolder: true` with `expectedHead` from a `folder-not-worktree`
 inspection. Omit `expectedHead` if that inspection has `head: null`.
@@ -278,7 +281,8 @@ own worktree, or `authority-changed`) with a `code` such as
 `already-settled`, `request-key-mismatch`, `settlement-pending`,
 `session-running`, `uncommitted-changes`, `worktree-has-submodules`,
 `branch-checked-out-elsewhere`,
-`branch-moved`, `branch-unreadable`, `removal-failed`, `folder-left-behind`,
+`branch-moved`, `branch-unreadable`, `rebase-in-progress`, `bisect-in-progress`,
+`worktree-status-unavailable`, `removal-failed`, `folder-left-behind`,
 `worktree-path-not-a-directory`, `worktree-replaced`, `folder-is-worktree`,
 `discard-not-empty`, `worktree-path-returned`, `worktree-other-branch`,
 `worktree-detached`,
@@ -8683,7 +8687,12 @@ promise to dispatch arbitrary reviewer engines.
 `receipt`, optional Flow-evidence attachment disposition, and cleanup result.
 Reviewer findings remain evidence input; the receipt is not approval, pass,
 exception, or gate completion. A cleanup result can retain the workspace when
-shutdown was not confirmed.
+shutdown was not confirmed. If Git refuses cleanup, the result names the path
+and gives Git's reason. Before reporting capacity exhaustion, Station
+retries review worktrees that it previously recorded as closed. It uses
+plain Git removal. The rejected review gives the path and reason for each
+worktree it could not remove. Workspaces with changes, submodules, locks or
+unconfirmed reviewer shutdown remain protected.
 
 The [SDK helper](../../packages/sdk/src/client/reviews.ts) defaults each HTTP
 request to 30 seconds. An explicit `409 review_request_conflict` is returned

@@ -1824,7 +1824,9 @@ If something else is at that path, choose **Leave folder, discard branch**.
 Use it for a folder you want to keep, a link or file, or another checkout.
 Station keeps the path and Git's worktree record. It removes the chat's branch
 only at the commit shown and only while no other folder has it checked out.
-If the branch is already gone, choose **Leave folder and finish**. If a checkout
+If the branch is already gone, choose **Leave folder and finish**. Finish or
+abort a rebase that uses the branch. If a bisect uses the branch, finish or
+reset it, then discard again. If a checkout
 of the chat's branch starts during the discard, Station restores the branch
 when it is still absent. The Workspace row says when the folder or branch
 was kept.
@@ -1845,11 +1847,13 @@ Open **Discard** again to remove the chat's branch and record the discard.
 
 While the folder is present, **Kept worktrees** labels a worktree
 **Kept for submodules** if cleanup preserved its submodule repositories.
+The list also explains when Git settings blocked cleanup or Station could
+not check for changes.
 
 Task dispatch can refuse when the previous folder is gone but Git still has
 its submodule repositories, the worktree is locked, or its parent folder
-is unavailable. If the previous drive is offline, reconnect it before retrying.
-**Project Tasks → List
+is unavailable. Reconnect an offline drive or recreate a parent folder that
+you deleted before dispatching again. **Project Tasks → List
 → Details** shows the previous worktree path after a refused dispatch. If Git
 holds submodule data, save it before using the removal command above. If the
 worktree is locked, reconnect its drive. Otherwise, if you are ready to remove

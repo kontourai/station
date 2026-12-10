@@ -1,7 +1,15 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync } from 'node:fs';
-import { lstat, mkdir, readdir, realpath } from 'node:fs/promises';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { mkdir, readdir, realpath } from 'node:fs/promises';
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
 import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
 import type {
   IndependentReviewRequest,
@@ -10,7 +18,10 @@ import type {
 } from '@kontourai/station-contracts/review-evidence';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { execGit } from '../../utils/git-exec.js';
-import { locateGitDirectories } from '../projects/git-directory-confinement.js';
+import { isRecord } from '../../utils/is-record.js';
+import { createLogger } from '../../utils/logger.js';
+import { JsonFileStore } from '../infra/json-store.js';
+import { linkedWorktreeLocation } from '../projects/git-directory-confinement.js';
 import {
   type LiveRepository,
   ownRepositoryGitArgs,
@@ -19,11 +30,14 @@ import {
 } from '../projects/git-read-repository.js';
 import { parseWorktreeList } from '../projects/worktree-list-porcelain.js';
 import { registeredWorktreeContainsSubmodules } from '../projects/worktree-provisioning-service.js';
-import type {
-  ReadOnlyReviewWorkspace,
-  ReviewWorkspaceSource,
+import {
+  type ReadOnlyReviewWorkspace,
+  ReviewWorkspaceCapacityError,
+  ReviewWorkspaceCleanupError,
+  type ReviewWorkspaceSource,
 } from './review-evidence-module.js';
 
+const logger = createLogger({ name: 'review-workspaces' });
 const GIT_SHA = /^[0-9a-f]{40}$/;
 const MAX_REVIEWED_FILE_BYTES = 4 * 1024 * 1024;
 const DEFAULT_MAX_REVIEW_WORKSPACES = 8;
@@ -48,6 +62,128 @@ export interface GitReviewRangeInspection {
   repositoryRoot: string;
   target: ReviewGitTarget;
   changes: GitReviewRangeChange[];
+}
+
+interface DetachedReviewCheckout {
+  root: string;
+  configuredWorkspace: string;
+  repoRoot: string;
+  commonDir: string;
+  gitDir: string;
+  recordStamp: string;
+  head: string;
+}
+
+type ClosedReviewCheckout = DetachedReviewCheckout & { reason: string };
+
+function gitRecordStamp(gitDir: string): string | undefined {
+  const info = lstatSync(gitDir, { bigint: true, throwIfNoEntry: false });
+  return info?.isDirectory()
+    ? `${info.dev}:${info.ino}:${info.birthtimeNs}`
+    : undefined;
+}
+
+function cleanupReason(error: unknown): string {
+  const reason =
+    error instanceof Error
+      ? 'stderr' in error && typeof error.stderr === 'string'
+        ? error.stderr.trim() ||
+          'Git did not finish removing the review worktree.'
+        : error.message
+      : 'Git could not check the review worktree.';
+  return reason
+    .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
+    .trim()
+    .slice(0, 600);
+}
+
+/** Kept outside the checkout so the record never makes plain Git removal dirty. */
+function closedReviewStore(base: string): JsonFileStore<unknown> {
+  return new JsonFileStore(
+    join(base, '.closed-review-worktrees.json'),
+    {},
+    {
+      maxReadBytes: 2 * 1024 * 1024,
+      durableAtomicWrite: true,
+    },
+  );
+}
+
+function readClosedReviews(
+  base: string,
+  store: JsonFileStore<unknown>,
+): Map<string, ClosedReviewCheckout> {
+  try {
+    const data = store.read();
+    const entries = new Map<string, ClosedReviewCheckout>();
+    if (!isRecord(data)) return entries;
+    for (const [name, value] of Object.entries(data)) {
+      if (
+        !/^review-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(name) ||
+        !isRecord(value)
+      )
+        continue;
+      const {
+        configuredWorkspace,
+        repoRoot,
+        commonDir,
+        gitDir,
+        recordStamp,
+        head,
+        reason,
+      } = value;
+      if (
+        typeof configuredWorkspace !== 'string' ||
+        !isAbsolute(configuredWorkspace) ||
+        typeof repoRoot !== 'string' ||
+        !isAbsolute(repoRoot) ||
+        typeof commonDir !== 'string' ||
+        !isAbsolute(commonDir) ||
+        typeof gitDir !== 'string' ||
+        dirname(gitDir) !== join(commonDir, 'worktrees') ||
+        typeof recordStamp !== 'string' ||
+        !/^\d+:\d+:\d+$/.test(recordStamp) ||
+        typeof head !== 'string' ||
+        !GIT_SHA.test(head) ||
+        typeof reason !== 'string'
+      )
+        continue;
+      const root = join(base, name);
+      entries.set(root, {
+        root,
+        configuredWorkspace,
+        repoRoot,
+        commonDir,
+        gitDir,
+        recordStamp,
+        head,
+        reason: reason.slice(0, 600),
+      });
+    }
+    return entries;
+  } catch {
+    // An unverified record cannot authorize scavenging a checkout.
+    logger.warn('Could not read closed review worktree records');
+    return new Map();
+  }
+}
+
+function writeClosedReviews(
+  store: JsonFileStore<unknown>,
+  reviews: Map<string, ClosedReviewCheckout>,
+): void {
+  try {
+    store.write(
+      Object.fromEntries(
+        Array.from(reviews, ([path, { root: _root, ...record }]) => [
+          basename(path),
+          record,
+        ]),
+      ),
+    );
+  } catch {
+    logger.warn('Could not save closed review worktree records');
+  }
 }
 
 export class GitReviewWorkspaceSource implements ReviewWorkspaceSource {
@@ -93,16 +229,29 @@ export class GitReviewWorkspaceSource implements ReviewWorkspaceSource {
     const workspaceRoot = join(canonicalBase, `review-${randomUUID()}`);
     assertContained(canonicalBase, workspaceRoot);
     const lockPath = join(canonicalBase, '.workspaces.mutation');
+    const closedStore = closedReviewStore(canonicalBase);
     const releaseAdmission = await acquireFileMutationLockAsync(lockPath);
-    let ownerCommonDir: string;
+    let checkout: DetachedReviewCheckout;
     try {
-      const retained = (await readdir(canonicalBase)).filter((name) =>
-        name.startsWith('review-'),
-      );
-      if (retained.length >= this.#maxWorkspaces) {
-        throw new Error(
-          'Review workspace capacity is exhausted by protected workspaces.',
+      const readRetained = async () =>
+        (await readdir(canonicalBase)).filter((name) =>
+          name.startsWith('review-'),
         );
+      let retained = await readRetained();
+      if (retained.length >= this.#maxWorkspaces) {
+        const leftovers = readClosedReviews(canonicalBase, closedStore);
+        if (leftovers.size > 0) {
+          await this.#retryLeftovers(leftovers);
+          writeClosedReviews(closedStore, leftovers);
+          retained = await readRetained();
+        }
+        if (retained.length >= this.#maxWorkspaces) {
+          const paths = retained.map((name) => {
+            const path = join(canonicalBase, name);
+            return `${path}: ${leftovers.get(path)?.reason ?? 'Reviewer shutdown could not be verified.'}`;
+          });
+          throw new ReviewWorkspaceCapacityError(paths);
+        }
       }
       // `worktree add` checks the head out, which runs a smudge filter the
       // repository's own config defines, as the operator. Refused by the
@@ -132,7 +281,6 @@ export class GitReviewWorkspaceSource implements ReviewWorkspaceSource {
             'Review target repository changed while it was checked.',
           );
         }
-        ownerCommonDir = live.commonDir;
         // execGit gives Git SIGTERM first on a timeout so it can clean up.
         await execGit(
           [
@@ -147,6 +295,26 @@ export class GitReviewWorkspaceSource implements ReviewWorkspaceSource {
         );
         try {
           await live.settleCreatedWorktree(workspaceRoot);
+          const link = await linkedWorktreeLocation(
+            workspaceRoot,
+            live.commonDir,
+          );
+          if (link.shape !== 'directory')
+            throw new Error(
+              'The review Git record did not lead back to its checkout.',
+            );
+          const recordStamp = gitRecordStamp(link.gitDir);
+          if (!recordStamp)
+            throw new Error('The review Git record was missing.');
+          checkout = {
+            root: workspaceRoot,
+            configuredWorkspace: resolve(configuredWorkspace),
+            repoRoot: canonicalRepoRoot,
+            commonDir: live.commonDir,
+            gitDir: link.gitDir,
+            recordStamp,
+            head: target.headSha,
+          };
         } catch (error) {
           throw new Error(
             `Created worktree preserved at ${workspaceRoot}: metadata could not be settled`,
@@ -160,6 +328,7 @@ export class GitReviewWorkspaceSource implements ReviewWorkspaceSource {
       await releaseAdmission();
     }
     let closed = false;
+
     return {
       root: workspaceRoot,
       target,
@@ -170,103 +339,111 @@ export class GitReviewWorkspaceSource implements ReviewWorkspaceSource {
         const releaseCleanup = await acquireFileMutationLockAsync(lockPath);
         try {
           if (closed) return;
-          const current = await requireLiveRepository(
-            configuredWorkspace,
-            configuredWorkspace,
-            { newWorktree: true },
-          );
-          try {
-            if (
-              current.top !== canonicalRepoRoot ||
-              current.commonDir !== ownerCommonDir
-            )
-              throw new Error(
-                'The review repository changed. Its worktree was kept.',
-              );
-            const gitOptions = {
-              cwd: current.top,
-              env: { ...current.env, GIT_NO_REPLACE_OBJECTS: '1' },
-              timeout: GIT_MUTATION_TIMEOUT_MS,
-            };
-            const listed = parseWorktreeList(
-              (
-                await execGit(
-                  [
-                    ...current.repoArgs,
-                    'worktree',
-                    'list',
-                    '--porcelain',
-                    '-z',
-                  ],
-                  gitOptions,
-                )
-              ).stdout,
-            ).find((entry) => entry.path === workspaceRoot);
-            const readFolder = () =>
-              lstatSync(workspaceRoot, { throwIfNoEntry: false });
-            const folder = readFolder();
-            if (!folder && !listed) {
-              closed = true;
-              return;
-            }
-            if (
-              !listed ||
-              listed.head !== target.headSha ||
-              listed.branch ||
-              (folder && !folder.isDirectory())
-            )
-              throw new Error(
-                'The review worktree changed. Its folder was kept.',
-              );
-            if (folder) {
-              const dotGit = join(workspaceRoot, '.git');
-              const dotGitEntry = await lstat(dotGit, { bigint: true });
-              const layout = dotGitEntry.isFile()
-                ? await locateGitDirectories(workspaceRoot, dotGit, dotGitEntry)
-                : null;
-              if (
-                !layout ||
-                layout.commonDir !== current.commonDir ||
-                dirname(layout.gitDir) !== join(current.commonDir, 'worktrees')
-              )
-                throw new Error(
-                  'The review worktree changed. Its folder was kept.',
-                );
-            }
-            if (
-              await registeredWorktreeContainsSubmodules(
-                current.commonDir,
-                workspaceRoot,
-              )
-            )
-              throw new Error(
-                'Git keeps submodule repositories for this review worktree. Its Git record was kept.',
-              );
-            if (!(await current.unchanged()))
-              throw new Error(
-                'The review repository changed. Its worktree was kept.',
-              );
-            await execGit(
-              [...current.repoArgs, 'worktree', 'remove', workspaceRoot],
-              {
-                ...gitOptions,
-                assertCurrent: () => {
-                  if (!folder && readFolder())
-                    throw new Error(
-                      'The review worktree returned. Its folder was kept.',
-                    );
-                },
-              },
-            );
-            closed = true;
-          } finally {
-            await current.dispose();
-          }
+          await this.#removeCheckout(checkout);
+          const leftovers = readClosedReviews(canonicalBase, closedStore);
+          if (leftovers.delete(workspaceRoot))
+            writeClosedReviews(closedStore, leftovers);
+          closed = true;
+        } catch (error) {
+          const reason = cleanupReason(error);
+          const leftovers = readClosedReviews(canonicalBase, closedStore);
+          leftovers.set(workspaceRoot, { ...checkout, reason });
+          writeClosedReviews(closedStore, leftovers);
+          throw new ReviewWorkspaceCleanupError(workspaceRoot, reason, error);
         } finally {
           await releaseCleanup();
         }
       },
     };
+  }
+
+  async #retryLeftovers(
+    leftovers: Map<string, ClosedReviewCheckout>,
+  ): Promise<void> {
+    for (const [path, checkout] of leftovers) {
+      try {
+        await this.#removeCheckout(checkout);
+        leftovers.delete(path);
+      } catch (error) {
+        checkout.reason = cleanupReason(error);
+      }
+    }
+  }
+
+  async #removeCheckout(checkout: DetachedReviewCheckout): Promise<void> {
+    const {
+      root,
+      configuredWorkspace,
+      repoRoot,
+      commonDir,
+      gitDir,
+      recordStamp,
+      head,
+    } = checkout;
+    const current = await requireLiveRepository(
+      configuredWorkspace,
+      configuredWorkspace,
+      { newWorktree: true },
+    );
+    try {
+      if (current.top !== repoRoot || current.commonDir !== commonDir)
+        throw new Error(
+          'The review repository changed. Its worktree was kept.',
+        );
+      const gitOptions = {
+        cwd: current.top,
+        env: { ...current.env, GIT_NO_REPLACE_OBJECTS: '1' },
+        timeout: GIT_MUTATION_TIMEOUT_MS,
+      };
+      const listed = parseWorktreeList(
+        (
+          await execGit(
+            [...current.repoArgs, 'worktree', 'list', '--porcelain', '-z'],
+            gitOptions,
+          )
+        ).stdout,
+      ).find((entry) => entry.path === root);
+      const readFolder = () => lstatSync(root, { throwIfNoEntry: false });
+      const folder = readFolder();
+      if (!folder && !listed) return;
+      const link =
+        folder?.isDirectory() &&
+        (await linkedWorktreeLocation(root, commonDir));
+      if (
+        !listed ||
+        gitRecordStamp(gitDir) !== recordStamp ||
+        listed.head !== head ||
+        listed.branch ||
+        (folder && !folder.isDirectory()) ||
+        (link && (link.shape !== 'directory' || link.gitDir !== gitDir))
+      )
+        throw new Error('The review worktree changed. Its folder was kept.');
+      if (await registeredWorktreeContainsSubmodules(commonDir, root))
+        throw new Error(
+          'Git keeps submodule repositories for this review worktree. Its Git record was kept.',
+        );
+      if (!(await current.unchanged()))
+        throw new Error(
+          'The review repository changed. Its worktree was kept.',
+        );
+      // The checkout is read-only for reviewers. Changes can still be the
+      // caller's work or recovery data, so the retry has no force option.
+      await execGit([...current.repoArgs, 'worktree', 'remove', root], {
+        ...gitOptions,
+        assertCurrent: () => {
+          if (gitRecordStamp(gitDir) !== recordStamp)
+            throw new Error(
+              'The review Git record changed. Its worktree was kept.',
+            );
+          if (!folder && readFolder())
+            throw new Error(
+              'The review worktree returned. Its folder was kept.',
+            );
+        },
+      });
+    } finally {
+      await current.dispose();
+    }
   }
 }
 

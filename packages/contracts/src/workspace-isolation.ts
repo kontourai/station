@@ -35,7 +35,14 @@ export function resolveWorkspaceIsolationMode(
 
 export type WorktreeCleanupPolicy = 'cleanup' | 'preserve';
 
-export type WorktreeCleanupPreservedReason = 'submodules';
+export type WorktreeCleanupPreservedReason =
+  | 'submodules'
+  | 'unsafe-config'
+  | 'status-unavailable';
+
+export type WorktreeBranchOperation =
+  | 'rebase-in-progress'
+  | 'bisect-in-progress';
 
 export interface WorktreeIsolationPolicy {
   branchPrefix?: string;
@@ -175,6 +182,7 @@ export interface WorktreeOutputSettlementEvidence {
    */
   branchKept?:
     | 'moved'
+    | 'recreated'
     | 'checked-out-elsewhere'
     | 'rebase-in-progress'
     | 'bisect-in-progress';
@@ -295,6 +303,7 @@ export type WorktreeDiscardInspection =
       blockedDetail?: string;
       turnRunning?: boolean;
       branchCheckedOutElsewhere?: boolean;
+      branchOperation?: WorktreeBranchOperation;
     }
   /**
    * A folder is still on disk and Git no longer lists it as this Session's
@@ -317,6 +326,7 @@ export type WorktreeDiscardInspection =
       leftByDiscard: boolean;
       pathKind: 'folder' | 'file-or-link';
       blockedDetail?: string;
+      branchOperation?: WorktreeBranchOperation;
     }
   | { state: 'unreadable'; detail: string }
   | {
@@ -324,6 +334,7 @@ export type WorktreeDiscardInspection =
       /** The branch head; send it back as `expectedHead`. */
       head: string;
       uncommittedChanges: boolean;
+      branchOperation?: WorktreeBranchOperation;
       /** Git lists this worktree with a lock. */
       locked?: true;
       /** The reason Git stored with the lock, for display. */
@@ -390,8 +401,10 @@ export type WorktreeOutputSettlementRefusal =
   | 'worktree-missing'
   | 'unsafe-repository-config'
   | 'uncommitted-changes'
+  | 'worktree-status-unavailable'
   | 'worktree-has-submodules'
   | 'branch-moved'
+  | WorktreeBranchOperation
   | 'branch-unreadable'
   /**
    * Git did not remove the worktree, and the answer's sentence says which

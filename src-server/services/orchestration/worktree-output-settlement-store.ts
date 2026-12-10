@@ -151,11 +151,16 @@ export function createSqliteWorktreeOutputSettlementStore(
           'SELECT reason FROM worktree_cleanup_preservations WHERE session_id = ?',
         )
         .get(sessionId) as { reason: unknown } | undefined;
-      return row?.reason === 'submodules' ? row.reason : undefined;
+      const reason = row?.reason;
+      return reason === 'submodules' ||
+        reason === 'unsafe-config' ||
+        reason === 'status-unavailable'
+        ? reason
+        : undefined;
     },
     recordCleanupPreservation: (sessionId, reason) => {
       db.prepare(
-        'INSERT OR IGNORE INTO worktree_cleanup_preservations (session_id, reason) VALUES (?, ?)',
+        'INSERT INTO worktree_cleanup_preservations (session_id, reason) VALUES (?, ?) ON CONFLICT (session_id) DO UPDATE SET reason = excluded.reason',
       ).run(sessionId, reason);
     },
     insert: (stored) =>

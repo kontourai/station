@@ -216,9 +216,11 @@ because Station could not observe the folder's last uncommitted state.
 When the path holds something other than the chat's worktree, `leaveFolder`
 allows discarding only its branch at the head shown. The contents and Git's
 worktree record stay. This includes a checkout on another branch or a
-detached checkout. A branch used by a rebase or bisect is kept. If another worktree
-checks out the branch during deletion, Station restores it at the recorded
-head while the ref is still absent. `expectedAbsent` clears an empty record
+detached checkout. If a rebase or bisect already uses the branch, Station
+refuses before it writes a pending decision. It also checks branches that a
+rebase is scheduled to update. A checkout on an offline drive still protects
+its branch. If another worktree starts using the branch during ref deletion,
+Station restores it at the recorded head while the ref is still absent. `expectedAbsent` clears an empty record
 after Station rechecks that the folder, Git's record, branch and a pending
 discard are all absent. Clearing the empty record writes no Git state.
 
@@ -233,8 +235,10 @@ Dispatch refuses before it would clear the record or use Git to replace
 the checkout at the same path. Station checks all stale records for locks
 and submodule data before clearing any of them. A locked record stays in
 Git even when its drive is offline. A stale Task record also stays while the
-checkout's parent directory is unavailable. Station checks the parent and
-then samples the checkout immediately before a plain Git removal. A missing
+checkout's parent directory is unavailable. This is a filesystem check.
+An empty mount point that remains after a drive is disconnected still looks
+like an accessible parent. Station checks the parent and samples the checkout
+immediately before a plain Git removal. A missing
 chat or review checkout is rechecked before launch as well. Git can still
 see a drive return after that final check. Station adds a replacement
 with a plain Git add. On POSIX, Git receives SIGTERM first when creation
@@ -257,8 +261,9 @@ at that head when it is still absent. Unlike a discard, it writes no intent firs
 crash between that removal and its record leaves no record. A cleanup policy
 that would remove the worktree does not run on a path that is a symlink or
 holds another repository; a preserve policy leaves it untouched. A worktree
-whose Git record holds submodule repositories is also preserved. Its typed
-reason is stored separately from the settlement and shown in Kept worktrees.
+whose Git record holds submodule repositories is also preserved. Cleanup also
+keeps it if the Git configuration is refused or Station cannot check for changes.
+Kept worktrees reads these reasons separately from the settlement.
 
 **A conversation's own worktree.** A conversation that starts in a Project
 whose mode is worktree is provisioned with the preserve policy. This covers

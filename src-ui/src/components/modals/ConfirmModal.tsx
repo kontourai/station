@@ -2,6 +2,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  useId,
   useLayoutEffect,
   useRef,
 } from 'react';
@@ -85,6 +86,7 @@ export function ConfirmModal({
   eyebrow,
   overlayClassName,
 }: ConfirmModalProps) {
+  const messageId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const confirmHeldFocus = useRef(false);
@@ -134,6 +136,7 @@ export function ConfirmModal({
     <div className="confirm-modal-portal" onPointerDown={containToPortal}>
       <Dialog
         title={title}
+        ariaDescribedBy={message ? messageId : undefined}
         {...(eyebrow ? { eyebrow } : {})}
         closeLabel={`Close ${title}`}
         onClose={onCancel}
@@ -189,7 +192,9 @@ export function ConfirmModal({
           </>
         }
       >
-        <p className="station-dialog__message">{message}</p>
+        <p id={messageId} className="station-dialog__message">
+          {message}
+        </p>
         {details}
         {error && (
           <p className="editor-error" role="alert">

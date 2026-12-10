@@ -19,6 +19,8 @@ import {
   type ReviewExecutionOutcome,
   ReviewProjectWorkspaceMissingError,
   type ReviewSelectionResolver,
+  ReviewWorkspaceCapacityError,
+  ReviewWorkspaceCleanupError,
   type ReviewWorkspaceSource,
 } from '../review-evidence-module.js';
 import { FileReviewReceiptStore } from '../review-receipt-store.js';
@@ -456,6 +458,42 @@ describe('ReviewEvidenceModule', () => {
       findings: [],
     });
     expect(JSON.stringify(receipt)).not.toContain('/Users/private');
+  });
+
+  it('records the Git cleanup path and reason without dropping completed review evidence', async () => {
+    const { module, close, workspace } = await harness();
+    const detail = 'Git refused to remove a locked worktree.';
+    close.mockRejectedValueOnce(
+      new ReviewWorkspaceCleanupError(
+        workspace.root,
+        detail,
+        new Error('internal error'),
+      ),
+    );
+    const result = await runCompleted(module, request);
+    expect(result.cleanup).toEqual({
+      status: 'unavailable',
+      reason: `Git kept the review worktree.\n${workspace.root}\n${detail}`,
+    });
+    expect(result.receipt.executions).not.toHaveLength(0);
+  });
+
+  it('records why a workspace capacity rejection occurred before opening a reviewer', async () => {
+    const { module, open, execute, workspace } = await harness();
+    const capacity = new ReviewWorkspaceCapacityError([
+      `${workspace.root}: Git has the worktree locked.`,
+    ]);
+    open.mockRejectedValueOnce(capacity);
+    const context = { requestedBy: { actorId: 'user:operator' } };
+    const result = await module.run(request, context);
+    expect(result).toMatchObject({
+      state: 'rejected',
+      failureReason: capacity.message,
+    });
+    expect(await module.run(request, context)).toMatchObject({
+      failureReason: capacity.message,
+    });
+    expect(execute).not.toHaveBeenCalled();
   });
 
   it('retains the workspace when an executor throws after its invocation boundary', async () => {

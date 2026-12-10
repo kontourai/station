@@ -120,11 +120,15 @@ export function WorktreeDiscardControl({
     forget();
   };
   const folderDetail = otherFolder
-    ? otherFolder.pathKind === 'file-or-link'
-      ? "Something that is not a folder is at this worktree's path. Station can leave it there and discard only the branch."
-      : otherFolder.leftByDiscard
-        ? 'Part of the folder is still on disk. Delete it and discard again, or leave it there and discard only the branch.'
-        : "Something other than this chat's worktree is at its path. Station can leave it there and discard only the branch."
+    ? !otherFolder.head
+      ? otherFolder.leftByDiscard
+        ? 'Part of the folder is still on disk, and its branch is gone. Station can leave it there and finish.'
+        : "Something other than this chat's worktree is at its path, and its branch is gone. Station can leave it there and finish."
+      : otherFolder.pathKind === 'file-or-link'
+        ? "Something that is not a folder is at this worktree's path. Station can leave it there and discard only the branch."
+        : otherFolder.leftByDiscard
+          ? 'Part of the folder is still on disk. Delete it and discard again, or leave it there and discard only the branch.'
+          : "Something other than this chat's worktree is at its path. Station can leave it there and discard only the branch."
     : undefined;
   const dialogMessage =
     blockedDetail ??
@@ -133,8 +137,8 @@ export function WorktreeDiscardControl({
       : (genericBlocked ??
         (otherFolder
           ? otherFolder.head
-            ? "Station removes only this chat's branch and leaves the folder. The chat cannot continue afterwards."
-            : "Station leaves what is at this worktree's path. The chat cannot continue afterwards."
+            ? "Station removes only this chat's branch and leaves the folder and Git's record of it. The chat cannot continue afterwards."
+            : 'Station leaves what is at the path and preserves any Git record of it. The chat cannot continue afterwards.'
           : missing
             ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
             : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')));
@@ -151,7 +155,15 @@ export function WorktreeDiscardControl({
       <ConfirmModal
         isOpen={deciding}
         variant="danger"
-        title="Discard this chat’s worktree?"
+        title={
+          otherFolder
+            ? otherFolder.head
+              ? 'Discard this chat’s branch?'
+              : 'Finish this discard?'
+            : clearRecord
+              ? 'Clear this worktree record?'
+              : 'Discard this chat’s worktree?'
+        }
         message={dialogMessage === refusalMessage ? '' : dialogMessage}
         details={
           inspection.isPending ? (

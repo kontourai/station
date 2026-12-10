@@ -1570,6 +1570,56 @@ describe('the chat’s own worktree', () => {
     ).not.toHaveProperty('expectedHead');
   });
 
+  test.each(['branch', 'branch-gone', 'bisect'] as const)(
+    'describes leaving the folder for %s before confirmation',
+    async (outcome) => {
+      fixture.authority = AUTHORITY;
+      fixture.worktree = kept;
+      const blocked =
+        'A bisect uses this branch. Finish or reset it, then discard again.';
+      fixture.worktreeInspection = {
+        state: 'folder-not-worktree',
+        head: outcome === 'branch-gone' ? null : present.head,
+        commitsNotOnBase: false,
+        baseBranch: 'main',
+        pathKind: 'folder',
+        leftByDiscard: false,
+        turnRunning: false,
+        branchCheckedOutElsewhere: false,
+        ...(outcome === 'bisect'
+          ? { branchOperation: 'bisect-in-progress', blockedDetail: blocked }
+          : {}),
+      };
+      const row = await worktreeRow();
+      fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+      const dialog = await screen.findByRole('alertdialog', {
+        name:
+          outcome === 'branch-gone'
+            ? 'Finish this discard?'
+            : 'Discard this chat’s branch?',
+        description:
+          outcome === 'bisect'
+            ? blocked
+            : /Station.*leaves.*path|Station.*leaves the folder/,
+      });
+      expect(document.activeElement).toBe(
+        within(dialog).getByRole('button', { name: 'Cancel' }),
+      );
+      if (outcome === 'branch-gone') {
+        expect(within(dialog).getByText(/its branch is gone/)).toBeTruthy();
+        expect(dialog.textContent).not.toContain('discard only the branch');
+      }
+      expect(
+        within(dialog).getByRole('button', {
+          name:
+            outcome === 'branch-gone'
+              ? 'Leave folder and finish'
+              : 'Leave folder, discard branch',
+        }),
+      ).toHaveProperty('disabled', outcome === 'bisect');
+    },
+  );
+
   test('a worktree that is already gone, with no discard started, cannot be discarded', async () => {
     fixture.authority = AUTHORITY;
     fixture.worktree = kept;

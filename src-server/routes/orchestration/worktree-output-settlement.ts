@@ -122,8 +122,14 @@ const DISCARD_REFUSAL_COPY: Partial<
   'session-running': 'A turn is running here. Wait for it to finish.',
   'uncommitted-changes':
     'The folder has uncommitted changes. Close this and open Discard again to review them.',
+  'worktree-status-unavailable':
+    'Station could not check the worktree for changes. Check its status in Git, then discard again.',
   'worktree-has-submodules':
     'Git keeps submodule repositories for this worktree, and Station does not remove those. Remove it with Git yourself, then discard again.',
+  'rebase-in-progress':
+    'A rebase uses this branch. Finish or abort it, then discard again.',
+  'bisect-in-progress':
+    'A bisect uses this branch. Finish or reset it, then discard again.',
   'branch-moved':
     'The branch changed since you opened Discard. Close this and open Discard again to review it.',
   'branch-checked-out-elsewhere':
@@ -139,6 +145,7 @@ function discardBlocker(
       ? 'worktree-other-branch'
       : 'worktree-detached';
   if (inspection.state === 'unreadable') return undefined;
+  if (inspection.branchOperation) return inspection.branchOperation;
   if ('containsSubmodules' in inspection && inspection.containsSubmodules)
     return 'worktree-has-submodules';
   if (inspection.turnRunning) return 'session-running';
@@ -169,8 +176,11 @@ const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
   'worktree-missing': 409,
   'unsafe-repository-config': 409,
   'uncommitted-changes': 409,
+  'worktree-status-unavailable': 409,
   'worktree-has-submodules': 409,
   'branch-moved': 409,
+  'rebase-in-progress': 409,
+  'bisect-in-progress': 409,
   'branch-unreadable': 409,
   'removal-failed': 409,
   'folder-left-behind': 409,
