@@ -1,0 +1,19 @@
+{
+  "revision": "1d2414d6532c3fdf4740af4cc26c4869e8cb3fd9",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"#5463 adds the per-person reorder route beside from-plugin-pane, checked against personal-layouts.ts and personal-layout-service.ts. Its App.tsx claim (waits for preview settings before opening Chats or Page not found) still matches chatsPreviewPending in App.tsx.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"#5463: persistent per-person order now exists behind the Plugin apps preview (POST /api/me/layouts/reorder); instance-shared Boards remain in #2997. The linked personal-boards.md gained the app menu paragraph, consistent with this page.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md"]},
+
+    {"path":"docs/glossary.md","note":"#5463 adds a row for an app row's menu, checked against ProjectSidebarBoards.tsx (items, Turn off absent) and the Sent from label in ChatDockActiveIdentity.tsx.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"#5463 adds the app row menu, app bar identity and Sent from paragraph, checked against ProjectSidebarBoards.tsx, PersonalBoardView.tsx, SDKAdapter.tsx and a live isolated Station with the Enterprise example.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/reference/api.md","note":"#5463 documents POST /api/me/layouts/reorder and the list order, checked against personal-layouts.ts, personal-layout-service.ts (orderBySlugs, reorder), file-storage-adapter.ts and personal-layouts-app-order.test.ts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"#5463 documents usePersonalAppOrderCapability, useReorderPersonalLayoutsMutation (optimistic order, rollback), LayoutHeader identity and the Sent from label, checked against personalLayouts.ts, LayoutHeader.tsx/.css and SDKAdapter.tsx.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/user/personal-boards.md","note":"#5463 adds the Plugin apps row menu, checked against ProjectSidebarBoards.tsx and verified live: own Boards keep Move to project, installed apps offer Add to a project as a view and About, Remove asks first with Undo.","inputs":["docs/user/personal-boards.md"]}
+  ]
+}

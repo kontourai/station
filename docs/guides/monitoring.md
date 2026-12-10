@@ -1146,6 +1146,21 @@ live in [the shared usage fold](../../packages/shared/src/usage-fold.ts); the
 [receipt fold](../../packages/shared/src/usage-rollup.ts) owns rollup grouping.
 The Muse serve fixture replay also exercises per-answer usage visibility.
 
+#### Usage by agent
+
+With the **Usage by agent** Feature Preview enabled, request
+`GET /api/analytics/usage-rollup?days=7&groupBy=agent` to group this Station's
+receipts by the Agent recorded at turn start. When an imported observation has
+no turn start, Station uses the assignment recorded by the time of observation.
+Station uses its current registry name when available. Otherwise it uses the
+latest Agent name recorded for included usage, then the Agent ID if no name
+was recorded. A Session that starts without an assignment has no Agent until
+one is recorded. Receipts without an assignment appear under **Unattributed**.
+For cumulative receipts, the retained observation determines the Agent bucket.
+Rows retain reported and estimated costs separately, including their currency
+and pricing snapshot buckets. The same observation window and coverage limits
+apply. This grouping reads this Station only.
+
 ### Task outcomes and reviewed retail value
 
 Usage receipts can carry separately attributed Task outcomes and optional

@@ -1260,6 +1260,12 @@ export function ConnectionManagerModalContent({
             setCandidateTarget({ url: candidate.url, name: candidate.name });
             go('request-access');
           }}
+          onScanQr={
+            hasCameraApi() && !noCameraFound
+              ? () => go('pair-device')
+              : undefined
+          }
+          onEnterPairingCode={() => go('pair-code')}
         />
       )}
     </>
