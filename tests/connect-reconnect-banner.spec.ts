@@ -2284,11 +2284,6 @@ test.describe('compatibility-aware reconnect', () => {
                 name: 'Enter a pairing code',
                 exact: true,
               });
-              await expect(
-                fallback.getByRole('status').filter({
-                  hasText: /^No camera here\. Type the code instead\.$/,
-                }),
-              ).toBeVisible();
               await expect(fallback.getByLabel('Pairing code')).toBeVisible();
               await expect(
                 fallback.getByRole('button', {
@@ -2300,6 +2295,33 @@ test.describe('compatibility-aware reconnect', () => {
               await fallback
                 .getByRole('button', { name: 'Back', exact: true })
                 .tap();
+
+              await page.evaluate(() => {
+                Object.defineProperty(navigator, 'mediaDevices', {
+                  configurable: true,
+                  value: {
+                    getUserMedia: () =>
+                      Promise.reject(
+                        new DOMException('No camera', 'NotFoundError'),
+                      ),
+                  },
+                });
+              });
+              await stations
+                .getByRole('button', { name: 'Scan a QR code', exact: true })
+                .tap();
+              await expect(
+                fallback.getByRole('status').filter({
+                  hasText: /^No camera here\. Type the code instead\.$/,
+                }),
+              ).toBeVisible();
+              await expect(fallback.getByLabel('Pairing code')).toBeVisible();
+              await fallback
+                .getByRole('button', { name: 'Back', exact: true })
+                .tap();
+              await page.evaluate(() =>
+                Reflect.deleteProperty(navigator, 'mediaDevices'),
+              );
 
               await stations
                 .getByRole('button', {
