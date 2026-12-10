@@ -900,7 +900,7 @@ describe('Config Routes', () => {
     }
     const loader = createMockConfigLoader();
     const app = createConfigRoutes(loader as any, mockLogger);
-    const saved = await app.request('/app', {
+    const saved = await withOperatorPrincipal(app).request('/app', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

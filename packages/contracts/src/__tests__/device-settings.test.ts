@@ -247,6 +247,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         // station#settings-revamp slice 4:
         'chatShowReasoning',
         'chatShowToolDetails',
+        'showEstimatedCosts',
         'chatFontSize',
         'dockSlotPlacement',
         // station#1954:

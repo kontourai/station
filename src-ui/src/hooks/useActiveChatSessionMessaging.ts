@@ -67,6 +67,7 @@ import {
   type ObservedAgentCatalog,
   observedEngine,
 } from '../lib/expectedEngine';
+import { stationIdentityKey } from '../lib/newChatIntent';
 import type {
   LiveOutboundDispatch,
   OutboundDispatchClaim,
@@ -1093,6 +1094,13 @@ export function useSendMessage(
         queueBusyFollowUp = true;
       }
       currentState = latestBeforeSend;
+      const startAutopilot = currentState?.startAutopilot;
+      if (startAutopilot && options?.dispatch) {
+        return {
+          kind: 'not-invoked',
+          reason: 'Send the first Autopilot turn from the chat.',
+        } satisfies OutboundDispatchTransportResult;
+      }
       const transaction = prepareSendTransaction({
         state: currentState,
         submittedDraft,
@@ -1188,6 +1196,7 @@ export function useSendMessage(
       let live: LiveOutboundDispatch | undefined;
       if (
         !options?.dispatch &&
+        !startAutopilot &&
         !sourceStart &&
         !mcpPromptOrigin &&
         !attachments?.length &&
@@ -1454,6 +1463,37 @@ export function useSendMessage(
             !dispatchInput.skillExperience &&
             dispatchInput.executionOnCurrentStation !== false,
         );
+        if (startAutopilot) {
+          if (
+            !requestScope?.isCurrent() ||
+            stationIdentityKey({
+              apiBase,
+              authorityKey: requestScope.authorityKey,
+            }) !== startAutopilot.stationKey ||
+            station.host !== true ||
+            !isFirstSend ||
+            queueBusyFollowUp ||
+            sourceStart ||
+            mcpPromptOrigin
+          ) {
+            throw new Error(
+              'Start Autopilot from the original Station in a new chat.',
+            );
+          }
+          const { armStartAutopilot } = await import('../lib/startAutopilot');
+          await armStartAutopilot(
+            apiBase,
+            sentConversationId,
+            startAutopilot.seconds,
+            {
+              requestScope,
+              signal: abortController.signal,
+            },
+          );
+          if (!requestScope.isCurrent())
+            throw new Error('The Station connection changed.');
+          updateChat(sessionId, { startAutopilot: undefined });
+        }
         if (queueBusyFollowUp && requestScope && !requestScope.isCurrent())
           throw new Error('The Station connection changed.');
         const queuedResult = queueBusyFollowUp
