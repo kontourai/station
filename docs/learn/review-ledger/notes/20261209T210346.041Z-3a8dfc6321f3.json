@@ -1,0 +1,7 @@
+{
+  "revision": "f3c2f1df22360be3bb1b1ae4eac125cf20ff2242",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the test's production runtime fixture and monitoring coverage. The added Session event-window case exercises operator sign-in-link delivery. The existing usage-rollup, owner-scope and monitoring event cases still use their established fixtures.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]}
+  ]
+}
