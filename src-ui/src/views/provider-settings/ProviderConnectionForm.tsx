@@ -1,4 +1,5 @@
 import { useAwsProfilesQuery } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import { Fragment, useId, useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConnectionReadinessNotice } from '../../components/connections/ConnectionReadinessNotice';
@@ -92,7 +93,7 @@ export function DefaultModelField({
         </label>
       )}
       {options.length > 0 ? (
-        <select
+        <Select
           id={id}
           className="editor-select"
           value={value}
@@ -104,7 +105,7 @@ export function DefaultModelField({
               {modelOptionLabel(model, true)}
             </option>
           ))}
-        </select>
+        </Select>
       ) : (
         <input
           id={id}
@@ -582,7 +583,7 @@ export function ProviderConnectionForm({
               Default model
             </label>
             {modelOptions.length > 0 ? (
-              <select
+              <Select
                 id="ollama-default-model"
                 className="editor-select"
                 value={(form.config.defaultModel as string) ?? ''}
@@ -596,7 +597,7 @@ export function ProviderConnectionForm({
                     {modelOptionLabel(model, true)}
                   </option>
                 ))}
-              </select>
+              </Select>
             ) : (
               <input
                 id="ollama-default-model"
@@ -759,7 +760,7 @@ export function ProviderConnectionForm({
             <label className="editor-label" htmlFor="bedrock-auth-mode">
               Authentication
             </label>
-            <select
+            <Select
               id="bedrock-auth-mode"
               className="editor-select"
               value={bedrockAuthMode}
@@ -772,7 +773,7 @@ export function ProviderConnectionForm({
               </option>
               <option value="profile">Named AWS profile</option>
               <option value="api-key">Bedrock API key</option>
-            </select>
+            </Select>
           </div>
 
           {bedrockAuthMode === 'profile' && (
@@ -791,7 +792,7 @@ export function ProviderConnectionForm({
                   }
                 />
               ) : awsProfilesQuery.data?.profiles.length ? (
-                <select
+                <Select
                   id="bedrock-profile"
                   className="editor-select"
                   value={(form.config.profile as string) ?? ''}
@@ -805,7 +806,7 @@ export function ProviderConnectionForm({
                       {name}
                     </option>
                   ))}
-                </select>
+                </Select>
               ) : (
                 <Empty
                   variant="compact"
@@ -986,7 +987,7 @@ export function ProviderConnectionForm({
             <label className="editor-label" htmlFor={providerTypeId}>
               Connection type
             </label>
-            <select
+            <Select
               id={providerTypeId}
               className="editor-select"
               value={form.type}
@@ -997,7 +998,7 @@ export function ProviderConnectionForm({
                   {option.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="editor-field">
             <span className="editor-label">Capabilities</span>
@@ -1018,7 +1019,7 @@ export function ProviderConnectionForm({
               <label className="editor-label" htmlFor={providerTypeId}>
                 Connection type
               </label>
-              <select
+              <Select
                 id={providerTypeId}
                 className="editor-select"
                 value={form.type}
@@ -1029,7 +1030,7 @@ export function ProviderConnectionForm({
                     {option.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="editor-field">
               <span className="editor-label">Capabilities</span>

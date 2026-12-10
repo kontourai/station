@@ -161,32 +161,17 @@ function stationProviders(providers: readonly ProviderConnection[]) {
   return { ready, failing, unchecked };
 }
 
-/**
- * What to do when nothing can start a chat: the engines' own way forward, then
- * Station's own engine. Once a provider is added the engine is waiting on its
- * check, not on one more provider, so the sentence says that and the link goes
- * to Providers.
- */
 export function nothingCanStartWords({
   everyEngineOff,
   providersAdded,
 }: {
   everyEngineOff: boolean;
   providersAdded: boolean;
-}): { sentence: string; providerLink: { label: string; to: string } } {
+}): string {
   const first = everyEngineOff ? 'Turn an engine on' : 'Sign in to an engine';
   return providersAdded
-    ? {
-        sentence: `${first}. Station's own engine runs once a provider passes its check.`,
-        providerLink: { label: 'Open Providers', to: '/customize/providers' },
-      }
-    : {
-        sentence: `${first}, or add a provider so Station's own engine can run.`,
-        providerLink: {
-          label: 'Add a provider',
-          to: '/customize/providers/new',
-        },
-      };
+    ? `${first}. Station's own engine runs once a provider passes its check.`
+    : `${first}, or add a provider so Station's own engine can run.`;
 }
 
 function lastTried(connection: AgentConnectionView): string | undefined {

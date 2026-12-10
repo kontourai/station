@@ -502,12 +502,10 @@ export function EnginesPage() {
                   label={
                     everyOff ? 'Every engine is off' : 'Nothing can run yet'
                   }
-                  description={
-                    nothingCanStartWords({
-                      everyEngineOff: everyOff,
-                      providersAdded: (providers.data?.length ?? 0) > 0,
-                    }).sentence
-                  }
+                  description={nothingCanStartWords({
+                    everyEngineOff: everyOff,
+                    providersAdded: (providers.data?.length ?? 0) > 0,
+                  })}
                 />
               ) : (
                 <PageGroupList>

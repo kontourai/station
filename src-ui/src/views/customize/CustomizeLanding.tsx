@@ -437,7 +437,7 @@ function NothingCanStartBanner() {
         </Button>
       }
     >
-      {words.sentence}
+      {words}
     </PageCallout>
   );
 }

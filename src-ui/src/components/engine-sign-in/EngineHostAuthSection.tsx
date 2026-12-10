@@ -9,6 +9,7 @@ import {
   useEngineHostAuthSignOutMutation,
   useManagedEngineInstallMutation,
 } from '@kontourai/station-sdk/engine-sign-in';
+import { Select } from '@kontourai/ui/react';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { openExternalLink } from '../../platform/openExternalLink';
@@ -338,7 +339,7 @@ export function EngineHostAuthSection({
               <label htmlFor={`host-auth-identity-${connectionId}`}>
                 Sign in with
               </label>
-              <select
+              <Select
                 id={`host-auth-identity-${connectionId}`}
                 value={identity}
                 disabled={!signInAllowed || !engineOn || running}
@@ -351,7 +352,7 @@ export function EngineHostAuthSection({
                 {hostAuth.identities.includes('social') && (
                   <option value="social">Google or GitHub</option>
                 )}
-              </select>
+              </Select>
               {identity === 'identity-center' && (
                 <>
                   <input

@@ -1027,9 +1027,10 @@ function AllowanceHistory({
   return (
     <div className="engine-account-overview__history">
       {windows.size > 0 && (
-        <label>
-          Limit
-          <select
+        <div>
+          <label htmlFor={`${tableId}-limit`}>Limit</label>
+          <Select
+            id={`${tableId}-limit`}
             value={id}
             onChange={(event) => setSelected(event.target.value)}
           >
@@ -1038,8 +1039,8 @@ function AllowanceHistory({
                 {label}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </div>
       )}
       {history.status === 'unavailable' ? (
         <p role="status">
@@ -1156,6 +1157,7 @@ function AllowanceHistory({
 }
 function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
   const [currency, setCurrency] = useState('USD');
+  const currencyId = useId();
   const [metric, setMetric] = useState<
     'auto' | 'tokens' | 'reported' | 'estimated'
   >('auto');
@@ -1296,9 +1298,10 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
         ))}
       </fieldset>
       {costAvailable && currencies.length > 1 && (
-        <label>
-          Currency
-          <select
+        <div>
+          <label htmlFor={currencyId}>Currency</label>
+          <Select
+            id={currencyId}
             value={chartCurrency}
             onChange={(event) => setCurrency(event.target.value)}
           >
@@ -1307,8 +1310,8 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
                 {item}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </div>
       )}
       {costAvailable && !chartCosts.length && (
         <small>No {costSource} cost observations in this period.</small>
