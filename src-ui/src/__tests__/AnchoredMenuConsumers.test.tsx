@@ -151,7 +151,12 @@ test('point-anchored actions navigate with arrows and return focus on dismissal'
   expect(screen.queryByRole('menu')).toBeNull();
   expect(document.activeElement).toBe(trigger);
   fireEvent.contextMenu(trigger);
-  await user.click(screen.getByRole('button', { name: 'Close menu' }));
+  const backdrop = screen.getByRole('button', { name: 'Close menu' });
+  fireEvent.pointerDown(backdrop, { button: 2, pointerId: 1 });
+  fireEvent.contextMenu(backdrop);
+  fireEvent.pointerUp(backdrop, { button: 2, pointerId: 1 });
+  expect(screen.getByRole('menu', { name: 'Resource actions' })).toBeTruthy();
+  await user.click(backdrop);
   expect(screen.queryByRole('menu')).toBeNull();
   expect(document.activeElement).toBe(trigger);
 });

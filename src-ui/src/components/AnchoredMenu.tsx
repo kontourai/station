@@ -203,7 +203,10 @@ export function AnchoredMenu({
             onPointerDown={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              pressedBackdrop.current = event.pointerId ?? 0;
+              // Context menus may open on the right-button press. Its release
+              // belongs to that gesture, even when it lands on our backdrop.
+              pressedBackdrop.current =
+                event.button > 0 ? null : (event.pointerId ?? 0);
             }}
             onPointerUp={(event) => {
               if (pressedBackdrop.current !== (event.pointerId ?? 0)) return;
