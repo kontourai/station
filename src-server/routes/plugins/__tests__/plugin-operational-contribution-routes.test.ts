@@ -80,6 +80,12 @@ function fixture() {
     browserRecovery: recovery,
     operationalContributions: service,
     packageMcpJournal: journal,
+    applyConfigurationMutation: () => {
+      throw new Error('Unexpected configuration mutation');
+    },
+    settleProviderAdapterRetirements: async () => {
+      throw new Error('Unexpected provider retirement');
+    },
     visibility: {
       service: new PluginVisibilityService(home),
       resolvePrincipal: () => caller,
