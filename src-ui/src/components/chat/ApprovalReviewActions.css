@@ -1,0 +1,67 @@
+.tool-call:has(.approval-review-card) {
+  padding: var(--k-space-2);
+  background: var(--st-warning-soft);
+  border: 1px solid var(--st-warning-line);
+  border-radius: var(--k-radius-md);
+}
+
+.tool-call:has(.approval-review-card) .tool-call__details {
+  margin-inline: 0;
+  background: var(--k-panel-raised);
+}
+
+.approval-review-card {
+  display: grid;
+  gap: var(--k-space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.approval-review-card > button {
+  justify-self: end;
+}
+
+.approval-review-card > .approval-decision-row {
+  display: flex;
+}
+
+.approval-review-card > .approval-decision-row > .button {
+  flex: 1 1 auto;
+}
+
+.approval-review-footer {
+  display: flex;
+  width: 100%;
+  gap: var(--k-space-2);
+}
+
+.approval-review-footer > button {
+  flex: 1 1 auto;
+}
+
+.approval-review-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  border-bottom: 1px solid var(--k-line);
+}
+
+.approval-review-row:has(.approval-review-row__select) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.approval-review-row__select {
+  display: grid;
+  place-items: center;
+  min-width: var(--st-touch);
+  min-height: var(--st-touch);
+  cursor: pointer;
+}
+
+.approval-review-card :is(.button, .action-overflow__trigger),
+.tool-call:has(.approval-review-card) button.tool-call__line,
+.approval-review-footer > button,
+.approval-review-row
+  :is(.button, .action-overflow__trigger, button.tool-call__line) {
+  min-height: var(--st-touch);
+}

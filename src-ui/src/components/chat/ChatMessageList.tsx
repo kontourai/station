@@ -517,6 +517,7 @@ function ChatMessageListComponent({
   }, [activeSession.id]);
   const { chatAnswerWidth } = useDeviceSettings();
   const target = useOptionalConversationConnection();
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const handleCopy = useCopyToClipboardToast();
   const handleToolApproval = useApprovalAnswering(apiBase);
   const pendingApprovalRequests = useMemo(
@@ -566,12 +567,15 @@ function ChatMessageListComponent({
               .map((item) => item.event)
               .filter((event) => Boolean(event.eventId)),
           ).filter(
-            (request) => !request.inputRequest && !request.inputRequestUrl,
+            (request) =>
+              chatWorkspace ||
+              (!request.inputRequest && !request.inputRequestUrl),
           ),
     [
       activeSession.replay,
       approvalEvents,
       approvalsHeld,
+      chatWorkspace,
       target?.record?.readOnly,
     ],
   );
@@ -3039,7 +3043,6 @@ function ChatMessageListComponent({
   );
 
   const readingAwayFromLatest = readerAway && !scrollingToBottom;
-  const chatWorkspace = useChatWorkspacePreview().enabled;
   const canShowDownControls =
     chatWorkspace ||
     !touchTurnControls ||
@@ -3076,6 +3079,7 @@ function ChatMessageListComponent({
     <ApprovalsHeldContext.Provider value={approvalsHeld}>
       <ApprovalSheetProvider
         apiBase={apiBase}
+        reviewInPlace={chatWorkspace}
         requests={sheetRequests}
         catchingUp={sheetCatchingUp}
         onCheck={async (request) => {
