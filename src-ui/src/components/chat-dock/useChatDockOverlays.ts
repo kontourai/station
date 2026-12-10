@@ -194,6 +194,7 @@ export function useChatDockOverlays({
   // this dock does.
   const keptNewChatText = useRef(new Map<string, string>());
   const startingDraftTexts = useRef(new Map<string, Set<string>>());
+  const activeDraftStart = useRef<{ text: string } | undefined>(undefined);
   const restoredStartScopes = useRef(new Set<string>());
   const keptNewChatTextFor = useCallback((scope: string) => {
     const text = keptNewChatText.current.get(scope);
@@ -206,8 +207,12 @@ export function useChatDockOverlays({
     if (reserved.has(text)) return undefined;
     reserved.add(text);
     startingDraftTexts.current.set(scope, reserved);
+    const draft = { text };
+    activeDraftStart.current = draft;
     return (outcome: 'sent' | 'unconfirmed' | 'keep-current' | 'restore') => {
       const kept = keptNewChatText.current.get(scope);
+      if (activeDraftStart.current === draft)
+        activeDraftStart.current = undefined;
       if (outcome !== 'unconfirmed') {
         reserved.delete(text);
         if (!reserved.size) startingDraftTexts.current.delete(scope);
@@ -259,6 +264,8 @@ export function useChatDockOverlays({
     ) => {
       const closingText = newChatDraftText.current;
       const scope = newChatScopeRef?.current ?? '';
+      const closingStart = activeDraftStart.current;
+      activeDraftStart.current = undefined;
       // A bound start is reported accepted only once its first send is admitted
       // (the dock takes the callback when it starts the chat, see
       // `takeNewChatBoundStart`). One still here when its draft closes as
@@ -274,6 +281,7 @@ export function useChatDockOverlays({
       } else if (closingText !== undefined) {
         if (
           closingText.trim() &&
+          closingText !== closingStart?.text &&
           !startingDraftTexts.current.get(scope)?.has(closingText)
         ) {
           keptNewChatText.current.set(scope, closingText);

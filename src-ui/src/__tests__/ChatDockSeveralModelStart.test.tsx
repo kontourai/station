@@ -728,7 +728,7 @@ test.each(['refused', 'unconfirmed'] as const)(
     );
     await screen.findByText(
       outcome === 'refused'
-        ? /separate folder.*draft/i
+        ? /couldn.t set up a separate folder/i
         : /start was not confirmed/i,
     );
     expect(draftField().value).toBe(message);
@@ -941,7 +941,7 @@ test('starts the same model twice with distinct thinking effort', async () => {
     screen.getByRole('button', { name: 'Remove model Model A · High' }),
   ).toBeTruthy();
   await openAddModel();
-  const picker = await screen.findByRole('dialog', { name: 'Model' });
+  const picker = await screen.findByRole('dialog', { name: 'Engine & model' });
   fireEvent.click(within(picker).getByRole('button', { name: /^Model A/ }));
   fireEvent.click(await within(picker).findByRole('radio', { name: 'High' }));
   expect(
@@ -949,7 +949,9 @@ test('starts the same model twice with distinct thinking effort', async () => {
       .disabled,
   ).toBe(true);
   expect(screen.getByText('Already chosen')).toBeTruthy();
-  fireEvent.keyDown(picker, { key: 'Escape' });
+  fireEvent.click(
+    within(picker).getByRole('button', { name: 'Close model picker' }),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
   await waitFor(() => expect(starts).toHaveLength(1));
   await act(async () => answer(0, 'worktree'));

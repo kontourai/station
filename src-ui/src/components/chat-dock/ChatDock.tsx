@@ -5480,8 +5480,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     const lifetime = severalStartLifetime.current;
     if (!lifetime) return;
     const settleText =
-      another &&
-      reserveNewChatText(starts[0]?.selection.projectSlug ?? '', draftText);
+      another && reserveNewChatText(newChatScopeRef.current, draftText);
     if (another && !settleText) {
       another.onResult('unconfirmed');
       return;
