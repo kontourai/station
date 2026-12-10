@@ -83,6 +83,7 @@ import { UnconfirmedDeliveryFlag } from '../inbox-row/UnconfirmedDeliveryFlag';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
 import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
+import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LazyBoundary } from '../LazyBoundary';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import {
@@ -104,6 +105,11 @@ import {
 import '../inbox-row/InboxRow.css';
 // The danger row treatment the sheet's Discard shares with every overflow.
 import '../ActionOverflowMenu.css';
+import { ChatRowCorners, ChatRowFacts } from '../inbox-row/ChatRowCorners';
+import {
+  ChatRowDetailsMenu,
+  useChatRowDetails,
+} from '../inbox-row/ChatRowDetails';
 
 const SETTLED_PAGE_SIZE = 20;
 
@@ -532,6 +538,7 @@ function InboxCommandButton({
 }
 
 interface InboxRowProps {
+  rowDetails?: ReturnType<typeof useChatRowDetails>;
   inlineApproval?: boolean;
   item: HomeWorkItem;
   chatList?: {
@@ -794,6 +801,7 @@ function InboxRowSummary({
   statusId: string;
   children: ReactNode;
 }) {
+  const quietSince = status.rung === 'quiet' ? status.since : undefined;
   return (
     <>
       <InboxRowTitle title={item.title} pinned={pinned} /> {children}{' '}
@@ -811,7 +819,14 @@ function InboxRowSummary({
               : status.word}
           </span>
         </span>{' '}
-        {status.since !== undefined ? (
+        {status.turnStartedAt !== undefined || quietSince !== undefined ? (
+          <WorkRunDuration
+            startedAt={status.turnStartedAt}
+            quietSince={quietSince}
+            className="inbox-row__elapsed"
+            descriptionId={`${statusId}-duration`}
+          />
+        ) : status.since !== undefined ? (
           <InboxRowDuration
             since={status.since}
             now={now}
@@ -820,7 +835,9 @@ function InboxRowSummary({
           />
         ) : status.rung === 'scheduled' && item.nextWakeUpAt ? (
           <span>Check at {clockTime(Date.parse(item.nextWakeUpAt), now)}</span>
-        ) : item.updatedAt > 0 ? (
+        ) : status.rung !== 'running' &&
+          status.childWorkCount === undefined &&
+          item.updatedAt > 0 ? (
           <span className="inbox-row__time">
             {relativeTime(
               status.rung === 'done' || status.rung === 'cutOff'
@@ -841,6 +858,7 @@ function InboxRowSummary({
 }
 
 export function InboxRow({
+  rowDetails,
   onCloseChat,
   item,
   chatList,
@@ -1204,12 +1222,19 @@ export function InboxRow({
   ]
     .filter(Boolean)
     .join(', ');
+  const quietSince = status.rung === 'quiet' ? status.since : undefined;
+  const hasRunDuration =
+    status.turnStartedAt !== undefined || quietSince !== undefined;
+  const showRelativeTime =
+    hasTime && status.rung !== 'running' && status.rung !== 'quiet';
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: hover/focus host for the metadata card; the keyboard paths are the row button (focus opens the card) and Escape (the card closes itself).
     <div
       className={[
         'chat-dock-inbox__row',
         'inbox-row',
+        rowDetails && 'chat-row',
+        rowDetails && actionsOnHold && 'chat-row--phone',
         `inbox-row--${size}`,
         chatList && 'inbox-row--chat-list',
         `inbox-row--${chrome}`,
@@ -1345,7 +1370,19 @@ export function InboxRow({
           chatList?.option ? (event) => event.preventDefault() : undefined
         }
         data-working-chat-origin={chatList && !chatList.option ? '' : undefined}
-        aria-describedby={describedBy}
+        aria-describedby={
+          rowDetails
+            ? [
+                explanation && reasonId,
+                (hasRunDuration || status.since !== undefined) && durationId,
+                facts?.unconfirmedDelivery && flagId,
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            : size === 'slim' && hasRunDuration
+              ? [describedBy, durationId].filter(Boolean).join(' ')
+              : describedBy
+        }
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         aria-current={isCurrent ? 'true' : undefined}
         onClick={() =>
@@ -1369,7 +1406,31 @@ export function InboxRow({
             {selectedIds.has(item.id) ? <CheckGlyph /> : null}
           </span>
         )}
-        {summary && size !== 'slim' ? (
+        {rowDetails ? (
+          <ChatRowCorners
+            item={item}
+            now={now}
+            status={status}
+            statusId={statusId}
+            reasonId={reasonId}
+            durationId={durationId}
+            facts={facts}
+            chips={chips}
+            station={remoteProject ? stationLabel : undefined}
+            title={<InboxRowTitle title={item.title} pinned={pinned} />}
+            project={
+              <InboxRowProjectLine
+                item={item}
+                statusId={statusId}
+                contextLabel={contextLabel}
+                projectIcon={projectIcon}
+                projectAccent={projectAccent}
+                folder={Boolean(directoryContext)}
+                hasUnsentDraft={hasUnsentDraft}
+              />
+            }
+          />
+        ) : summary && size !== 'slim' ? (
           <>
             <InboxRowSummary
               item={item}
@@ -1446,11 +1507,18 @@ export function InboxRow({
                 </span>
               )}
             </span>{' '}
-            {hasTime && (
-              <span className="inbox-row__time">
+            {hasRunDuration ? (
+              <WorkRunDuration
+                startedAt={status.turnStartedAt}
+                quietSince={quietSince}
+                className="inbox-row__time"
+                descriptionId={durationId}
+              />
+            ) : showRelativeTime ? (
+              <span className="inbox-row__time inbox-row__time--relative">
                 {relativeTime(item.updatedAt, now)}
               </span>
-            )}
+            ) : null}
           </>
         ) : (
           <>
@@ -1459,13 +1527,18 @@ export function InboxRow({
                 hover actions take over. */}
             <span className="inbox-row__headline">
               <InboxRowTitle title={item.title} pinned={pinned} />{' '}
-              {/* Never a fabricated duration: an item with no real
-                  timestamp shows no time. */}
-              {hasTime && (
+              {hasRunDuration ? (
+                <WorkRunDuration
+                  startedAt={status.turnStartedAt}
+                  quietSince={quietSince}
+                  className="inbox-row__time"
+                  descriptionId={durationId}
+                />
+              ) : showRelativeTime ? (
                 <span className="inbox-row__time">
                   {relativeTime(item.updatedAt, now)}
                 </span>
-              )}
+              ) : null}
             </span>{' '}
             <span className="inbox-row__state">
               <InboxRowStatusLine
@@ -1644,6 +1717,17 @@ export function InboxRow({
             }}
           />
         )}
+      {rowDetails && (
+        <ChatRowFacts
+          details={rowDetails}
+          item={item}
+          facts={facts}
+          identity={identity}
+          status={status}
+          phone={actionsOnHold}
+          canOpenPullRequest={!chatList && !actionsOnHold}
+        />
+      )}
     </div>
   );
 }
@@ -2014,6 +2098,7 @@ export function InboxGroupList({
   actionsInDetails,
   workFacts,
 }: InboxGroupListProps) {
+  const rowDetails = useChatRowDetails();
   const [expandedFamilies, setExpandedFamilies] = useState<ReadonlySet<string>>(
     new Set(),
   );
@@ -2150,6 +2235,7 @@ export function InboxGroupList({
       <InboxRow
         key={item.id}
         {...project}
+        rowDetails={rowDetails}
         compact
         onCloseChat={canCloseChat?.(item) ? onCloseChat : undefined}
         actionsOnHold={actionsOnHold}
@@ -2178,7 +2264,11 @@ export function InboxGroupList({
         facts={facts}
         detailsOpen={detailsFor === item.id}
         onDetailsOpenChange={(open) => setDetailsFor(open ? item.id : null)}
-        size={!actionsOnHold && SLIM_GROUPS.has(group.id) ? 'slim' : 'card'}
+        size={
+          !rowDetails && !actionsOnHold && SLIM_GROUPS.has(group.id)
+            ? 'slim'
+            : 'card'
+        }
         gitLocation={
           gitLocationByThreadId?.get(
             item.orchestrationThreadId ?? item.chatSessionId ?? '',
@@ -2279,6 +2369,9 @@ export function InboxGroupList({
     : undefined;
   return (
     <>
+      {rowDetails && visibleGroups.length > 0 && (
+        <ChatRowDetailsMenu details={rowDetails} />
+      )}
       {resolutionState.query.isError && (
         <ErrorState
           variant="compact"
