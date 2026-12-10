@@ -27,7 +27,9 @@ export async function setMcpUiBootConfig(
     const response = await route.fetch();
     const payload = (await response.json()) as {
       sections?: {
-        config?: { data?: { success?: boolean; data?: Record<string, unknown> } };
+        config?: {
+          data?: { success?: boolean; data?: Record<string, unknown> };
+        };
       };
     };
     const config = payload.sections?.config?.data;

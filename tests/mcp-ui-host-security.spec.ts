@@ -493,7 +493,10 @@ test.describe('MCP-UI host security containment', () => {
     // never ran or a route this frame's requests never reach, is why the
     // exfil route stayed cold.
     await expect
-      .poll(async () => (await readViewWitness(page, frameOrigin))?.violations ?? [])
+      .poll(
+        async () =>
+          (await readViewWitness(page, frameOrigin))?.violations ?? [],
+      )
       .toContainEqual({ blockedURI: BLOCKED_URL, directive: 'connect-src' });
     expect(hits.blocked).toBe(0);
   });

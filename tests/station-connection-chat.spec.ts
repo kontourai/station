@@ -188,7 +188,9 @@ test('owner Device chats through a real Station delegation and keeps target refu
     exact: true,
   });
   await expect(
-    pendingMessages.getByText('A pending message needs review', { exact: true }),
+    pendingMessages.getByText('A pending message needs review', {
+      exact: true,
+    }),
   ).toBeAttached();
   await pendingMessages
     .getByRole('button', { name: 'Check', exact: true })

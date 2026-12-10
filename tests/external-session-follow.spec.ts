@@ -65,7 +65,9 @@ async function returnToMobileChat(page: Page) {
   await dock
     .getByRole('button', { name: 'Actions for Chats', exact: true })
     .click();
-  await page.getByRole('menuitem', { name: 'Back to chat', exact: true }).click();
+  await page
+    .getByRole('menuitem', { name: 'Back to chat', exact: true })
+    .click();
 }
 
 test('enables external Codex continuation only after a completed source turn is observed', async ({
