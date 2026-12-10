@@ -142,6 +142,7 @@ test.each(['passive effect', 'layout effect', 'first update'] as const)(
           instanceId={'chat' as WorkspacePaneInstanceId}
           paneName="Chat"
           readFailureContext={() => ({
+            preferRetry: true,
             back: {
               label: 'Close this chat',
               onBack: () => {
