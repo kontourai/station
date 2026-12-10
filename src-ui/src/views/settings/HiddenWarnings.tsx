@@ -19,7 +19,9 @@ export function HiddenWarnings() {
       }
       description="Warnings come back when the condition changes."
     >
-      {!warnings.length && <Empty variant="compact" label="Nothing here yet" />}
+      {!warnings.length && (
+        <Empty variant="compact" label="No hidden warnings" />
+      )}
       {warnings.map(({ id, label, showAgain }) => (
         <PageRow
           key={id}
