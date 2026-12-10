@@ -107,6 +107,8 @@ const DISCARD_REFUSAL_COPY: Partial<
     "Something other than this chat's worktree is at its path. Open Discard again to leave it there and discard the branch.",
   'folder-is-worktree':
     "This chat's worktree is back at its path. Close this and open Discard again.",
+  'worktree-path-returned':
+    'Something is back at the worktree’s path. Close this and open Discard again.',
   'discard-not-empty':
     'There is still something to discard. Close this and open Discard again.',
   'worktree-other-branch':
@@ -155,6 +157,7 @@ const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
   'worktree-replaced': 409,
   'folder-is-worktree': 409,
   'discard-not-empty': 409,
+  'worktree-path-returned': 409,
   'repository-missing': 409,
   'base-detached': 409,
   'base-is-session-branch': 409,

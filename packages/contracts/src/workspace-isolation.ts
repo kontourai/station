@@ -368,6 +368,8 @@ export type WorktreeOutputSettlementRefusal =
   | 'worktree-replaced'
   /** A branch-only discard found the chat's own worktree at the path. */
   | 'folder-is-worktree'
+  /** An absent path reappeared before Git removal. */
+  | 'worktree-path-returned'
   /** A clear-record request found the folder, Git's record, branch, or a pending discard. */
   | 'discard-not-empty'
   /** The Session's repository is no longer at its recorded path. */

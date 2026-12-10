@@ -240,8 +240,9 @@ in it. A discard removes files the repository ignores without
 listed (`ignoredEntries`). When the folder is already gone at inspection,
 the record carries `folderAlreadyMissing: true`; its last uncommitted state
 and ignored files could not be read. If Git still lists that path on the
-chat's branch, Station removes the entry with `git worktree remove`. A worktree with
-submodule data is refused even when the folder is missing or
+chat's branch, Station removes the entry with `git worktree remove`. If the path
+comes back during the check, Station refuses with `worktree-path-returned`.
+A worktree with submodule data is refused even when the folder is missing or
 `acceptUncommittedLoss` is true. A fresh discard refuses a branch that moved
 or is checked out elsewhere. A retry can finish when the worktree is already
 gone. It records why Station kept the branch in `branchKept`. When a checkout
@@ -279,8 +280,7 @@ own worktree, or `authority-changed`) with a `code` such as
 `branch-checked-out-elsewhere`,
 `branch-moved`, `branch-unreadable`, `removal-failed`, `folder-left-behind`,
 `worktree-path-not-a-directory`, `worktree-replaced`, `folder-is-worktree`,
-`discard-not-empty`,
-`worktree-other-branch`,
+`discard-not-empty`, `worktree-path-returned`, `worktree-other-branch`,
 `worktree-detached`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
@@ -1169,7 +1169,8 @@ worktree was not removed (`policy`, `uncommitted`, `unpushed`,
 (#4507).
 
 The Task dispatch and board-intent routes return 409 for a Task worktree
-refusal. `task-worktree-locked`, `task-worktree-has-submodules` and
+refusal. `task-worktree-locked`, `task-worktree-has-submodules`,
+`task-worktree-parent-unavailable` and
 `task-worktree-create-unfinished` carry `details.worktreePath`.
 `task-worktree-project-dirty` carries up to three filenames in
 `details.changedPaths` and a `details.remainingChangedPathCount`.

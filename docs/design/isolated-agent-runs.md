@@ -221,8 +221,11 @@ Station preserves the old Git record when it holds submodule repositories.
 Dispatch refuses before it would clear the record or use Git to replace
 the checkout at the same path. Station checks all stale records for locks
 and submodule data before clearing any of them. A locked record stays in
-Git even when its drive is offline. Station uses plain Git removal for an
-unlocked, missing checkout once the checks pass. Station adds a replacement
+Git even when its drive is offline. A stale Task record also stays while the
+checkout's parent directory is unavailable. Station checks the parent and
+then samples the checkout immediately before a plain Git removal. A missing
+chat or review checkout is rechecked before launch as well. Git can still
+see a drive return after that final check. Station adds a replacement
 with a plain Git add. On POSIX, Git receives SIGTERM first when creation
 times out so it can clean up. Station refuses adoption, reuse and
 continuation when Git's record shows an initializing lock and no index.

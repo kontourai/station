@@ -292,6 +292,7 @@ export type SessionWorktreeDiscard =
         /** On disk, and not listed by Git as this Session's worktree. */
         | 'folder-left'
         | 'folder-is-worktree'
+        | 'worktree-path-returned'
         | DifferentCheckout
         | SessionWorktreeShapeRefusal;
       detail?: string;
@@ -322,6 +323,16 @@ function lstatOrMissing(path: string): Stats | undefined {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
   }
+}
+
+function assertTaskWorktreeStillMissing(folder: string): void {
+  if (!lstatOrMissing(dirname(folder))?.isDirectory())
+    throw new TaskPreviousWorktreeError(
+      'task-worktree-parent-unavailable',
+      folder,
+    );
+  if (lstatOrMissing(folder))
+    throw new Error('The previous Task worktree is back on disk.');
 }
 
 function recordContainsSubmodules(gitDir: string): boolean {
@@ -419,6 +430,8 @@ const UNCOMMITTED_REFUSAL = {
 } as const;
 
 const TASK_WORKTREE_REFUSALS = {
+  'task-worktree-parent-unavailable':
+    'Station cannot reach the folder that held the previous Task worktree. Reconnect its drive or check its path, then retry.',
   'task-worktree-locked':
     'Git has the previous Task worktree locked. Reconnect its drive or unlock it with git worktree unlock, then dispatch again.',
   'task-worktree-create-unfinished':
@@ -458,6 +471,7 @@ export class WorktreePreparationError extends Error {
 class TaskPreviousWorktreeError extends WorktreePreparationError {
   constructor(
     readonly code:
+      | 'task-worktree-parent-unavailable'
       | 'task-worktree-locked'
       | 'task-worktree-create-unfinished'
       | 'task-worktree-has-submodules',
@@ -1181,8 +1195,7 @@ export class WorktreeProvisioningService {
         );
         throw new TaskPreviousWorktreeError('task-worktree-locked', stale.path);
       }
-      if (lstatOrMissing(stale.path))
-        throw new Error('The previous Task worktree is back on disk.');
+      assertTaskWorktreeStillMissing(stale.path);
       if (
         await registeredWorktreeContainsSubmodules(found.commonDir, stale.path)
       )
@@ -1285,8 +1298,7 @@ export class WorktreeProvisioningService {
     });
     let result: GitCommandResult;
     try {
-      if (lstatOrMissing(folder))
-        throw new Error('The previous Task worktree is back on disk.');
+      assertTaskWorktreeStillMissing(folder);
       result = await this.git.run(
         [
           '-C',
@@ -1692,6 +1704,7 @@ export class WorktreeProvisioningService {
     expectedHead?: string;
     acceptUncommittedLoss: boolean;
     leaveFolder?: boolean;
+    folderAlreadyMissing?: boolean;
   }): Promise<SessionWorktreeDiscard> {
     const { metadata } = request;
     assertWorktreeMetadataSessionBinding(metadata, request.sessionId, true);
@@ -1701,6 +1714,8 @@ export class WorktreeProvisioningService {
     const checkouts = await this.branchCheckouts(metadata, true);
     const intact = shape === 'directory' && checkouts.registered;
     const folderMissing = shape === 'missing';
+    if (request.folderAlreadyMissing && !request.leaveFolder && !folderMissing)
+      return { kind: 'refused', reason: 'worktree-path-returned' };
     if (request.leaveFolder && intact)
       return { kind: 'refused', reason: 'folder-is-worktree' };
     if (!request.leaveFolder && !folderMissing && !intact)
@@ -1746,6 +1761,7 @@ export class WorktreeProvisioningService {
           repository,
           metadata,
           request.acceptUncommittedLoss,
+          folderMissing,
         );
         if (result.kind === 'refused') return result;
         removed = result;
@@ -1954,6 +1970,7 @@ export class WorktreeProvisioningService {
     repository: LiveRepository,
     metadata: WorktreeSessionMetadata,
     acceptUncommittedLoss: boolean,
+    mustStayMissing = false,
   ): Promise<
     | {
         kind: 'removed';
@@ -1968,6 +1985,8 @@ export class WorktreeProvisioningService {
     const removalShape = async () =>
       (await this.sessionWorktreeLocation(metadata)).shape;
     const initialShape = await removalShape();
+    if (mustStayMissing && initialShape !== 'missing')
+      return { kind: 'refused', reason: 'worktree-path-returned' };
     if (initialShape !== 'directory' && initialShape !== 'missing')
       return { kind: 'refused', reason: initialShape };
     let status: { dirty: boolean; ignoredEntries: number } | undefined;
@@ -2009,6 +2028,9 @@ export class WorktreeProvisioningService {
       );
     // Git checks populated submodules before checking for uncommitted files.
     // Without that check, --force would remove even a manually populated submodule.
+    // Git has no missing-only removal. Recheck with no await before launching it.
+    if (initialShape === 'missing' && lstatOrMissing(metadata.path))
+      return { kind: 'refused', reason: 'worktree-path-returned' };
     let removed = await remove(false);
     if (
       removed.code === 128 &&

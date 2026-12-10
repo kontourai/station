@@ -1847,7 +1847,9 @@ While the folder is present, **Kept worktrees** labels a worktree
 **Kept for submodules** if cleanup preserved its submodule repositories.
 
 Task dispatch can refuse when the previous folder is gone but Git still has
-its submodule repositories or the worktree is locked. **Project Tasks → List
+its submodule repositories, the worktree is locked, or its parent folder
+is unavailable. If the previous drive is offline, reconnect it before retrying.
+**Project Tasks → List
 → Details** shows the previous worktree path after a refused dispatch. If Git
 holds submodule data, save it before using the removal command above. If the
 worktree is locked, reconnect its drive. Otherwise, if you are ready to remove

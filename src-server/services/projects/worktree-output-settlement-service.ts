@@ -151,6 +151,7 @@ const DISCARD_REFUSAL: Record<
   'branch-checked-out-elsewhere': 'branch-checked-out-elsewhere',
   'folder-left': 'folder-left-behind',
   'folder-is-worktree': 'folder-is-worktree',
+  'worktree-path-returned': 'worktree-path-returned',
   'worktree-other-branch': 'worktree-other-branch',
   'worktree-detached': 'worktree-detached',
 };
@@ -679,6 +680,7 @@ export class WorktreeOutputSettlementService {
       acceptUncommittedLoss:
         !leaveFolder && record.evidence.acceptedUncommittedLoss === true,
       leaveFolder,
+      folderAlreadyMissing: record.evidence.folderAlreadyMissing,
     });
     if (result.kind === 'refused') {
       // A fresh branch-only refusal has no earlier removal to finish.

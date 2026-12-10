@@ -106,6 +106,7 @@ export function WorktreeDiscardControl({
     (discard.error.code === 'branch-moved' ||
       discard.error.code === 'worktree-replaced' ||
       discard.error.code === 'folder-is-worktree' ||
+      discard.error.code === 'worktree-path-returned' ||
       discard.error.code === 'discard-not-empty');
   const genericBlocked = losses.blocked
     ? inspection.isPending

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { lstatSync } from 'node:fs';
 import { lstat, mkdir, readdir, realpath } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
@@ -201,12 +202,9 @@ export class GitReviewWorkspaceSource implements ReviewWorkspaceSource {
                 )
               ).stdout,
             ).find((entry) => entry.path === workspaceRoot);
-            const folder = await lstat(workspaceRoot).catch(
-              (error: NodeJS.ErrnoException) => {
-                if (error.code === 'ENOENT') return undefined;
-                throw error;
-              },
-            );
+            const readFolder = () =>
+              lstatSync(workspaceRoot, { throwIfNoEntry: false });
+            const folder = readFolder();
             if (!folder && !listed) {
               closed = true;
               return;
@@ -250,7 +248,15 @@ export class GitReviewWorkspaceSource implements ReviewWorkspaceSource {
               );
             await execGit(
               [...current.repoArgs, 'worktree', 'remove', workspaceRoot],
-              gitOptions,
+              {
+                ...gitOptions,
+                assertCurrent: () => {
+                  if (!folder && readFolder())
+                    throw new Error(
+                      'The review worktree returned. Its folder was kept.',
+                    );
+                },
+              },
             );
             closed = true;
           } finally {
