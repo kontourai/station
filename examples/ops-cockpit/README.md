@@ -14,12 +14,12 @@ manifest uses legacy layout authoring so Station can install `layout.json`.
 
 ```sh
 cd examples/ops-cockpit
-npm run build
+station plugin build
 station plugin install .
 ```
 
-From a source checkout without `station` on `PATH`, build with
-`../../station plugin build`. Review the package and grant `layout.primaryChat`
+From the Station source checkout, `npm run build` uses its local CLI bootstrap.
+Review the package and grant `layout.primaryChat`
 if you want Chat centered in this layout. In **Settings → Advanced → Feature
 previews**, enable **Ops Cockpit** on the selected Station. Enable **Standing
 Agents** for the strip and **Open and Settled inbox** to see personal

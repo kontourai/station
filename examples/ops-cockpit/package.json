@@ -6,7 +6,7 @@
   "description": "Ops Cockpit reference layout for Station",
   "type": "module",
   "scripts": {
-    "build": "station plugin build"
+    "build": "../../station plugin build"
   },
   "peerDependencies": {
     "@kontourai/station-contracts": "^0.15.0",
