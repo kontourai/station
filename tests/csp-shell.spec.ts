@@ -2,15 +2,20 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import {
   UI_MIME_TYPES,
   UI_PROXY_BACKEND_PREFIXES,
   uiRequestHandler,
 } from '../packages/cli/src/commands/lifecycle';
 import { monitorBrowserHealth } from './helpers/browser-health';
+import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openStationsDialog } from './helpers/station-chrome';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  fulfillStationShellRead,
+  SHELL_FIXTURE_ENVIRONMENT_ID,
+} from './helpers/station-shell-fixtures';
 
 let uiServer: http.Server;
 let upstream: http.Server;
@@ -65,7 +70,7 @@ test('boots the built shell under CSP and opens its connection recovery UI', asy
   page,
 }) => {
   const browserHealth = await monitorBrowserHealth(page);
-  await page.addInitScript(() => {
+  await page.addInitScript((environmentId) => {
     window.localStorage.setItem(
       'station-connect-connections',
       JSON.stringify([
@@ -73,6 +78,7 @@ test('boots the built shell under CSP and opens its connection recovery UI', asy
           id: 'csp-local',
           name: 'CSP Station',
           url: window.location.origin,
+          environmentId,
           lastConnected: Date.now(),
         },
       ]),
@@ -81,9 +87,34 @@ test('boots the built shell under CSP and opens its connection recovery UI', asy
       'station-connect-connections-active',
       'csp-local',
     );
-  });
+  }, SHELL_FIXTURE_ENVIRONMENT_ID);
+  await page.route('**/.well-known/station/v1', (route) =>
+    route.fulfill({
+      json: {
+        schemaVersion: 1,
+        environmentId: SHELL_FIXTURE_ENVIRONMENT_ID,
+        authentication: { scheme: 'bearer', protocolVersion: 1 },
+        transports: { http: 1, sse: 1, websocket: 1 },
+        compatibility: E2E_STATION_COMPATIBILITY,
+        capabilities: {},
+      },
+    }),
+  );
   await page.route('**/api/**', async (route) => {
-    const pathname = new URL(route.request().url()).pathname;
+    const request = route.request();
+    if (request.method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === '/api/system/identity') {
+      return route.fulfill({
+        json: {
+          environmentId: SHELL_FIXTURE_ENVIRONMENT_ID,
+          instanceId: 'csp-fixture',
+          bootId: 'csp-fixture-boot',
+          sha: '1111111111111111111111111111111111111111',
+        },
+      });
+    }
     if (pathname === '/api/system/status') {
       await route.fulfill({
         json: {
@@ -116,9 +147,23 @@ test('boots the built shell under CSP and opens its connection recovery UI', asy
       });
       return;
     }
-    await route.fulfill({ json: { success: true, data: [] } });
+    if (pathname === '/api/pairing/endpoint-suggestions') {
+      return route.fulfill({
+        json: { endpoints: [], source: 'tailscale-serve' },
+      });
+    }
+    if (
+      [
+        '/api/environments/peers',
+        '/api/environments/ssh',
+        '/api/projects/csp/layouts',
+      ].includes(pathname)
+    ) {
+      return route.fulfill({ json: { success: true, data: [] } });
+    }
+    if (await fulfillStationShellRead(route)) return;
+    await rejectUnexpectedFixtureRequest(route);
   });
-  await mockShellRecoveryStatus(page, uiOrigin);
   await page.route('**/config/app', (route) =>
     route.fulfill({ json: { success: true, data: {} } }),
   );
