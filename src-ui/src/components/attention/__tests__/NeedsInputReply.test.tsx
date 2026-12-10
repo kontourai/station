@@ -5,10 +5,11 @@ import type {
 } from '@kontourai/station-contracts/attention';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { assert, beforeEach, expect, test, vi } from 'vitest';
 import { PreviewProvider } from '../../../contexts/PreviewContext';
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { NeedsInputReply } from '../NeedsInputReply';
+import inputReplyStyles from '../NeedsInputReply.css?inline';
 
 const api = vi.hoisted(() => ({ context: vi.fn(), send: vi.fn() }));
 vi.mock('@kontourai/station-sdk/input-reply', () => ({
@@ -79,6 +80,21 @@ beforeEach(() => {
   });
   api.send.mockReset();
 });
+test('an inline reply composer can grow inside an attention card', () => {
+  const style = document.createElement('style');
+  style.textContent = inputReplyStyles;
+  document.head.append(style);
+  try {
+    mount();
+    const composer = screen.getByRole('textbox').closest('.chat-input');
+    assert(composer);
+    expect(getComputedStyle(composer).maxHeight).toBe('none');
+    expect(getComputedStyle(composer).overflow).toBe('visible');
+  } finally {
+    style.remove();
+  }
+});
+
 test('real shared composer locks an uncertain draft and retries the identical bound answer', async () => {
   api.send
     .mockRejectedValueOnce(new TypeError('private_machine_connection_reset'))

@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
+import {
+  buildLongSessionTurns,
+  createLongSessionEventWindowHandler,
+} from './fixtures/long-session';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
+import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const now = new Date().toISOString();
@@ -28,6 +33,14 @@ test.describe('Notifications hierarchy', () => {
   test('projects concurrent attention without duplicate approval lifecycle cards', async ({
     page,
   }, testInfo) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('station:onboarding-setup-dismissed', '1');
+    });
+    const inputReference = {
+      threadId: 'thread-input',
+      requestId: 'choose-option',
+      requestEventId: 'opened-choose-option',
+    };
     let attention = [
       {
         id: 'approval:notif-1',
@@ -54,6 +67,8 @@ test.describe('Notifications hierarchy', () => {
         updatedAt: now,
         openHref: '/?surface=activity&session=thread-input',
         source: { threadId: 'thread-input' },
+        requestType: 'input',
+        inputReference,
       },
       {
         id: 'approval:notif-2',
@@ -93,6 +108,25 @@ test.describe('Notifications hierarchy', () => {
         body: JSON.stringify(systemStatus()),
       }),
     );
+    await page.route('**/api/agents', (route) => {
+      expect(route.request().method()).toBe('GET');
+      return route.fulfill({
+        json: {
+          success: true,
+          data: [
+            {
+              slug: 'station',
+              name: 'Station',
+              description: 'Owner of the fixture conversations',
+              source: 'local',
+              engineId: 'station',
+              available: true,
+              model: 'fixture',
+            },
+          ],
+        },
+      });
+    });
     await page.route('**/api/attention', (route) =>
       route.fulfill({
         status: 200,
@@ -165,24 +199,40 @@ test.describe('Notifications hierarchy', () => {
       });
     });
     await page.route(
-      '**/api/orchestration/chat/thread-input/continue',
-      async (route) => {
-        continuedTurnBodies.push(route.request().postDataJSON());
-        attention = attention.filter(
-          (item) => item.id !== 'needs_input:thread-input',
-        );
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(
-            foregroundMessageReceiptEnvelope({
+      '**/api/orchestration/sessions/thread-input/input-requests/choose-option?eventId=opened-choose-option',
+      (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: {
+              state: 'open',
+              reference: inputReference,
+              agentId: 'station',
               conversationId: 'thread-input',
-              agent: 'station',
-            }),
-          ),
-        });
-      },
+              provider: 'station-agent',
+              engineId: 'station-agent',
+              capabilities: [],
+            },
+          },
+        }),
     );
+    await page.route('**/api/orchestration/chat', async (route) => {
+      expect(route.request().method()).toBe('POST');
+      continuedTurnBodies.push(route.request().postDataJSON());
+      attention = attention.filter(
+        (item) => item.id !== 'needs_input:thread-input',
+      );
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          foregroundMessageReceiptEnvelope({
+            conversationId: 'thread-input',
+            agent: 'station',
+          }),
+        ),
+      });
+    });
 
     // A decision opens its bound conversation (#3516), so the two approvals'
     // conversations exist, in the lookup route's own envelope. An unmodeled
@@ -191,6 +241,63 @@ test.describe('Notifications hierarchy', () => {
       'thread-approval': 'Approval needed',
       'thread-approval-two': 'Second approval needed',
     };
+    for (const [id, title] of Object.entries(approvalConversations)) {
+      const turns = buildLongSessionTurns({
+        threadId: id,
+        provider: 'station-agent',
+        turnCount: 1,
+        replyText: () => title,
+      });
+      await mockRuntimeConversation(page, {
+        id,
+        agentSlug: 'station',
+        title,
+        provider: 'station-agent',
+        model: 'fixture',
+        canContinue: true,
+        turns: () => turns,
+      });
+    }
+    const reviewReply = 'The retained notes are ready for review.';
+    const reviewTurns = buildLongSessionTurns({
+      threadId: 'thread-review',
+      provider: 'codex',
+      turnCount: 1,
+      replyText: () => reviewReply,
+    });
+    const reviewEvents = reviewTurns.flat();
+    await page.route(
+      '**/api/orchestration/sessions/thread-review/event-window?*',
+      createLongSessionEventWindowHandler({
+        threadId: 'thread-review',
+        provider: 'codex',
+        availableTurns: () => reviewTurns,
+      }),
+    );
+    await page.route('**/api/orchestration/sessions/thread-review', (route) => {
+      expect(route.request().method()).toBe('GET');
+      return route.fulfill({
+        json: {
+          success: true,
+          data: {
+            session: {
+              threadId: 'thread-review',
+              displayTitle: 'Review pending',
+              provider: 'codex',
+              status: 'closed',
+              lifecycleState: 'review_pending',
+              controlMode: 'read-only-attached',
+              isLoaded: false,
+              isPersisted: true,
+              createdAt: now,
+              updatedAt: now,
+              eventCount: reviewEvents.length,
+            },
+            events: reviewEvents,
+          },
+        },
+      });
+    });
     await page.route(
       /\/api\/conversations\/thread-approval(-two)?$/,
       (route) => {
@@ -204,17 +311,39 @@ test.describe('Notifications hierarchy', () => {
               id,
               agentSlug: 'station',
               title: approvalConversations[id],
+              model: 'fixture',
             },
           }),
         });
       },
     );
-    const openedConversation = (id: string) =>
-      expect(page).toHaveURL(
+    const openedConversation = async (id: string) => {
+      await expect(page).toHaveURL(
         (url) => url.pathname === '/' && url.searchParams.get('chat') === id,
       );
+      await expect(
+        page
+          .getByRole('log', { name: 'Conversation transcript' })
+          .getByText(approvalConversations[id], { exact: true }),
+      ).toBeVisible();
+    };
+    const returnToNotifications = async () => {
+      await page.goBack();
+      await expect(page).toHaveURL(
+        (url) => url.pathname === '/' && !url.searchParams.has('chat'),
+      );
+      await expect(
+        page.getByRole('region', { name: 'Chats', exact: true }),
+      ).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/notifications$/);
+      await expect(
+        page.getByRole('heading', { name: 'Notifications', level: 1 }),
+      ).toBeVisible();
+    };
 
     await page.goto('/notifications');
+    await expect(page).toHaveURL(/\/notifications$/);
     await expect(
       page.getByRole('heading', { name: 'Notifications', level: 1 }),
     ).toBeVisible();
@@ -269,7 +398,6 @@ test.describe('Notifications hierarchy', () => {
       page.getByRole('button', { name: 'Allow once' }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Deny' })).toBeVisible();
-    await expect(page.getByLabel('Answer this request')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open session' })).toHaveCount(
       4,
     );
@@ -279,6 +407,13 @@ test.describe('Notifications hierarchy', () => {
     const inputCard = page
       .locator('article')
       .filter({ hasText: 'Input needed' });
+    const answer = inputCard.getByRole('textbox', {
+      name: 'Message',
+      exact: true,
+    });
+    await expect(answer).toBeVisible();
+    await expect(answer).toBeEditable();
+    await expect(answer).toHaveAttribute('placeholder', 'Answer this request');
     await expect(
       reviewCard.getByRole('link', { name: 'Open session' }),
     ).toHaveAttribute('href', '/?surface=activity&session=thread-review');
@@ -304,46 +439,45 @@ test.describe('Notifications hierarchy', () => {
       page.getByText('Second approval needed', { exact: true }),
     ).toHaveCount(1);
 
-    await page
-      .getByLabel('Answer this request')
-      .fill('Continue with the safe option.');
+    await answer.fill('Continue with the safe option.');
     const sendAnswer = page.getByRole('button', { name: 'Send answer' });
     await sendAnswer.evaluate((button) =>
-      button.scrollIntoView({ block: 'center' }),
+      button.scrollIntoView({ block: 'center', behavior: 'instant' }),
     );
-    expect(
-      await sendAnswer.evaluate((button) => {
-        const rect = button.getBoundingClientRect();
-        const topElement = document.elementFromPoint(
-          rect.left + rect.width / 2,
-          rect.top + rect.height / 2,
-        );
-        return topElement === button || button.contains(topElement);
-      }),
-    ).toBe(true);
+    await expect
+      .poll(() =>
+        sendAnswer.evaluate((button) => {
+          const rect = button.getBoundingClientRect();
+          const topElement = document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          );
+          return topElement === button || button.contains(topElement);
+        }),
+      )
+      .toBe(true);
     await sendAnswer.click();
     await expect
       .poll(() => continuedTurnBodies)
-      .toContainEqual({
-        message: 'Continue with the safe option.',
-      });
-    // Each decision opens the conversation it answered; Back returns to the
-    // inbox, where only the undecided approval is still asking.
+      .toEqual([
+        expect.objectContaining({
+          target: { agent: 'station', environment: { kind: 'current' } },
+          conversationId: 'thread-input',
+          expectedInputRequest: inputReference,
+          message: 'Continue with the safe option.',
+          clientTurnId: expect.any(String),
+        }),
+      ]);
+    // #5616 gives the mobile reader its own Back step through Chats.
     await page.getByRole('button', { name: 'Deny' }).click();
     await expect.poll(() => approvalActions).toContain('notif-1:decline');
     await openedConversation('thread-approval');
-    await page.goBack();
-    await expect(
-      page.getByRole('heading', { name: 'Notifications', level: 1 }),
-    ).toBeVisible();
+    await returnToNotifications();
     await expect(page.getByRole('button', { name: 'Deny' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Allow second' }).click();
     await expect.poll(() => approvalActions).toContain('notif-2:accept');
     await openedConversation('thread-approval-two');
-    await page.goBack();
-    await expect(
-      page.getByRole('heading', { name: 'Notifications', level: 1 }),
-    ).toBeVisible();
+    await returnToNotifications();
     await expect(
       page.getByRole('button', { name: 'Allow second' }),
     ).toHaveCount(0);
@@ -351,9 +485,7 @@ test.describe('Notifications hierarchy', () => {
       path: testInfo.outputPath('notifications-inbox-after.png'),
       fullPage: true,
     });
-    // On a phone the session opens in Activity as a layer over Chat (#2549):
-    // the link is consumed, the layer offers its way back to Chat, and its
-    // open state lives in the URL rather than leaving a bare `/`.
+    // #4904 sends legacy Activity links to the session's Chat reader.
     await reviewCard.getByRole('link', { name: 'Open session' }).click();
     await expect(page).toHaveURL(
       (url) =>
@@ -361,8 +493,11 @@ test.describe('Notifications hierarchy', () => {
         !url.searchParams.has('surface') &&
         !url.searchParams.has('session'),
     );
+    const dock = page.getByRole('region', { name: 'Chat dock', exact: true });
+    await expect(dock.getByText(reviewReply, { exact: true })).toBeVisible();
+    await dock.getByRole('button', { name: 'Chats', exact: true }).click();
     await expect(
-      page.getByRole('button', { name: 'Back to Chat', exact: true }),
+      page.getByRole('region', { name: 'Chats', exact: true }),
     ).toBeVisible();
   });
 });
