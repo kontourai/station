@@ -248,6 +248,8 @@ function settingsScopeDetail(
   switch (scope) {
     case 'station':
       return formatMessage('scopeStation', locale);
+    case 'project':
+      return formatMessage('scopeProject', locale);
     case 'defaults':
       return formatMessage('scopeDefaults', locale);
     case 'account':

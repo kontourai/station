@@ -844,6 +844,33 @@
       "configKey": "accentColor"
     },
     {
+      "id": "density",
+      "label": "Density",
+      "help": "Comfortable reads at a 13px base; Compact reads a little smaller, with 12px detail text.",
+      "scope": "account",
+      "section": "appearance",
+      "route": "/settings?view=appearance&highlight=density",
+      "configKey": "density"
+    },
+    {
+      "id": "motion",
+      "label": "Motion",
+      "help": "System follows this device’s reduced-motion setting; Reduced keeps animations to a minimum.",
+      "scope": "account",
+      "section": "appearance",
+      "route": "/settings?view=appearance&highlight=motion",
+      "configKey": "motion"
+    },
+    {
+      "id": "chat-answer-width",
+      "label": "Answer width",
+      "help": "Choose how much horizontal space assistant answers use.",
+      "scope": "account",
+      "section": "appearance",
+      "route": "/settings?view=appearance&highlight=chat-answer-width",
+      "configKey": "chatAnswerWidth"
+    },
+    {
       "id": "skill-shortcuts",
       "label": "Skill shortcuts",
       "help": "Skills on this device run from the keys assigned to them here.",

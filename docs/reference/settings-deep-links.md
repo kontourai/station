@@ -94,6 +94,9 @@ Moves so far:
   `/developer/config` path now redirects to `/settings` with no `view` at all,
   because a redirect cannot choose one of six.
 
+The `density`, `motion` and `chat-answer-width` links use the Settings URL
+format. Opening one takes you to its existing control on Appearance.
+
 ### Developer previews
 
 Advanced → Developer tools reveals independent, default-off device opt-ins:

@@ -6,6 +6,7 @@ import {
   INTERACTIVE_APPROVAL_ENGINES,
   type InteractiveApprovalEngine,
 } from '@kontourai/station-contracts/account-preferences';
+import { mergeInterruptionChoices } from '@kontourai/station-contracts/interruptions';
 
 export const DEFAULT_CHAT_SEND_MODE: ChatSendMode = 'queue';
 
@@ -57,6 +58,13 @@ export function applyAccountPreferencePatch(
         else if (pick !== undefined) modes[engine] = pick;
       }
       values.interactiveApprovalModes = modes;
+    } else if (key === 'interruptions' && patch.interruptions) {
+      const choices = mergeInterruptionChoices(
+        values.interruptions,
+        patch.interruptions,
+      );
+      if (Object.keys(choices).length) values.interruptions = choices;
+      else delete values.interruptions;
     } else Object.assign(values, { [key]: patch[key] });
   }
   return values;

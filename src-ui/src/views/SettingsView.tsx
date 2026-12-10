@@ -61,6 +61,7 @@ import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../contexts/DeviceSettingsContext';
+import { useNavigationActions } from '../contexts/NavigationContext';
 import {
   useScopedProjectQuery,
   useScopedProjectsQuery,
@@ -72,6 +73,7 @@ import { useLocale } from '../i18n/LocaleContext';
 import { DeviceSettingsImportVersionError } from '../lib/device-settings-store';
 import { prefersReducedMotion } from '../lib/reduced-motion';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
+import { PreferenceRow } from '../preferences/PreferenceRow';
 import type { AppConfig, NavigationView } from '../types';
 import {
   ANSWER_DELIVERY_OPTIONS,
@@ -261,8 +263,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     chatFontSize,
     chatReturnBehavior,
     featureSettings,
-    hapticsEnabled,
-    terminalScreenReader,
     developerToolsEnabled,
     confirmConversationDelete,
     // #2144 decision 2: these five had a device-settings contract row and no
@@ -438,6 +438,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       (section) => section.group === group && sectionVisible(section.id),
     );
 
+  const { navigate } = useNavigationActions();
   const [highlightRequest, setHighlightRequest] = useState(() => ({
     id: new URLSearchParams(window.location.search).get('highlight'),
     nonce: 0,
@@ -508,6 +509,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       setHighlightAnnouncement(
         formatSettingsMessage('unavailableDesktop', locale),
       );
+      return;
+    }
+    if (entry.destination === 'appearance') {
+      navigate('/appearance', { highlight }, { replace: true });
       return;
     }
     // A target owns its section. Clear only the local search filter (drafts
@@ -620,6 +625,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     };
   }, [
     highlightRequest,
+    navigate,
     isMobile,
     isDesktop,
     locale,
@@ -1570,9 +1576,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   <Section icon="◐" title="Appearance" id="section-appearance">
                     {/* Mode stays one click away here (and keeps ⌘H on this
                     page); color themes and accents live on Appearance. */}
-                    <PageRow
-                      {...settingsRow('theme')}
-                      description="Switch light and dark here. System mode and color themes are on the Appearance page."
+                    <PreferenceRow
+                      id="theme"
+                      presentation="settings"
                       control={
                         <span className="settings__appearance-controls">
                           <ThemeToggle />
@@ -1581,36 +1587,18 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       }
                     />
                     {isMobile && (
-                      <PageRow
-                        {...settingsRow('haptic-feedback')}
-                        description="Vibrate while replies stream and when you copy, pair, or confirm a destructive action."
-                        control={
-                          <Toggle
-                            checked={hapticsEnabled}
-                            onChange={(checked) =>
-                              setDeviceSetting('hapticsEnabled', checked)
-                            }
-                            label={settingsRow('haptic-feedback').title}
-                          />
-                        }
+                      <PreferenceRow
+                        id="haptic-feedback"
+                        presentation="settings"
                       />
                     )}
-                    <PageRow
-                      {...settingsRow('terminal-screen-reader')}
-                      description="Keep a text copy of each terminal for screen readers and announce new output."
-                      control={
-                        <Toggle
-                          checked={terminalScreenReader}
-                          onChange={(checked) =>
-                            setDeviceSetting('terminalScreenReader', checked)
-                          }
-                          label={settingsRow('terminal-screen-reader').title}
-                        />
-                      }
+                    <PreferenceRow
+                      id="terminal-screen-reader"
+                      presentation="settings"
                     />
-                    <PageRow
-                      {...settingsRow('accent-color')}
-                      description="Choose an accent on the Appearance page."
+                    <PreferenceRow
+                      id="accent-color"
+                      presentation="settings"
                       control={<OpenAppearanceButton forRow="Accent color" />}
                     />
                   </Section>

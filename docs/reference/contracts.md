@@ -1511,6 +1511,16 @@ preferences contain no credentials, Device grants or Project/Station policy.
 Interactive approval defaults are per engine; their presence does not authorize
 execution. Device-only keys are refused by the personal preferences route.
 
+[`@kontourai/station-contracts/interruptions`](../../packages/contracts/src/interruptions.ts)
+defines interruption kinds, delivery choices, default choices and snooze
+shortcut IDs. `interruptions` patches merge by kind. A member set to `null`
+clears that kind, and a top-level `null` clears the map. Approval and access
+requests accept `popup` and `bell`. `snoozeShortcuts` replaces the ordered list
+of one to four unique IDs. Both fields preserve well-formed IDs from newer
+clients. The [account store](../../src-server/services/identity/account-preferences.ts)
+persists these fields in a sibling document so older Station versions can
+still read the main preferences file.
+
 ## Native relay and account composition
 
 The [native relay link contract](../../packages/contracts/src/native-relay-link.ts)

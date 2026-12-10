@@ -550,6 +550,7 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
     // #2144 slice 6 item B: the Answer delivery row reads this.
     featureSettings: deviceFeatureSettings,
     hapticsEnabled: true,
+    terminalScreenReader: deviceDefault<boolean>('terminalScreenReader'),
     accentColor: null,
     developerToolsEnabled,
     // #2144 slice 6 item E: the Confirmations group (in Chat since #2182).
@@ -585,7 +586,7 @@ vi.mock('../contexts/NavigationContext', () => ({
   // those rows sit and where they point is covered by
   // `SettingsSectionNav.test.tsx` and `developer-reachable.test.ts`; here the
   // nav only has to mount.
-  useNavigationActions: () => ({ navigate: vi.fn() }),
+  useNavigationActions: () => ({ navigate: navigateMock }),
 }));
 vi.mock('../contexts/KeyboardShortcutsContext', () => {
   const store = {
@@ -805,6 +806,45 @@ describe('settings catalog completeness', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  test('migrated Settings rows match the pre-registry DOM', async () => {
+    isMobile = true;
+    window.history.replaceState({}, '', '/settings?view=appearance');
+    const appearance = await renderSettings();
+    for (const id of [
+      'theme',
+      'haptic-feedback',
+      'terminal-screen-reader',
+      'accent-color',
+    ]) {
+      const row = appearance.container.querySelector(`#${id}`);
+      expect(row, id).not.toBeNull();
+      expect(row!.outerHTML).toMatchSnapshot(id);
+    }
+    appearance.unmount();
+
+    window.history.replaceState({}, '', '/settings?view=notifications');
+    const notifications = await renderSettings();
+    await screen.findByTestId('notification-delivery');
+    const push = notifications.container.querySelector('#push-notifications');
+    expect(push).not.toBeNull();
+    expect(push!.outerHTML).toMatchSnapshot('notifications');
+  });
+
+  test('a new Appearance target opens the page that owns the control', async () => {
+    navigateMock.mockClear();
+    window.history.replaceState(
+      {},
+      '',
+      '/settings?view=appearance&highlight=density',
+    );
+    await renderSettings();
+    expect(navigateMock).toHaveBeenCalledWith(
+      '/appearance',
+      { highlight: 'density' },
+      { replace: true },
+    );
   });
 
   async function renderedCatalogIds(): Promise<string[]> {

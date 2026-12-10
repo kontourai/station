@@ -1,10 +1,8 @@
 import type {
-  DensityPreference,
   DeviceSettings,
-  MotionPreference,
   ThemePreference,
 } from '@kontourai/station-contracts/device-settings';
-import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { CheckGlyph } from '../components/icons/Glyph';
 import { PageCallout } from '../components/PageCallout';
@@ -44,7 +42,8 @@ import {
   type ColorThemeOption,
   type ColorThemeSwatch,
 } from '../lib/color-themes';
-import { resolveDensity, resolveMotion } from '../lib/display-preferences';
+import { appearanceDescriptors } from '../preferences/descriptors/appearance';
+import { PreferenceRow } from '../preferences/PreferenceRow';
 import { AccentColorPicker } from '../views/settings/AccentColorPicker';
 import { formatSettingsMessage } from '../views/settings/settings-catalog';
 import { CustomAppearanceSection } from './CustomAppearanceSection';
@@ -203,68 +202,6 @@ function ModeControl({
   );
 }
 
-/**
- * One choice as native radios sharing a name, styled like Mode: the browser
- * gives the group one tab stop and arrow-key movement, and each option keeps
- * the 44px hit area Mode's options have.
- */
-function SegmentedChoice<T extends string>({
-  name,
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  name: string;
-  label: string;
-  options: readonly { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="appearance-mode">
-      <div className="segmented" role="radiogroup" aria-label={label}>
-        {options.map((option) => (
-          <label
-            key={option.value}
-            className={`segmented__option appearance-mode__option${value === option.value ? ' is-selected' : ''}`}
-          >
-            <input
-              type="radio"
-              className="appearance__radio"
-              name={name}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-            />
-            {option.label}
-          </label>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-const ANSWER_WIDTH_OPTIONS: readonly {
-  value: 'comfortable' | 'wide' | 'full';
-  label: string;
-}[] = [
-  { value: 'comfortable', label: 'Comfortable' },
-  { value: 'wide', label: 'Wide' },
-  { value: 'full', label: 'Full width' },
-];
-
-const DENSITY_OPTIONS: readonly { value: DensityPreference; label: string }[] =
-  [
-    { value: 'comfortable', label: 'Comfortable' },
-    { value: 'compact', label: 'Compact' },
-  ];
-
-const MOTION_OPTIONS: readonly { value: MotionPreference; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'reduce', label: 'Reduced' },
-];
-
 const APPLIED_ATTRIBUTES = [
   COLOR_THEME_ATTRIBUTE,
   COLOR_THEME_FLAVOR_ATTRIBUTE,
@@ -325,6 +262,24 @@ function appliedKey(resolved: ResolvedColorTheme): string {
 }
 
 export function AppearancePage() {
+  useEffect(() => {
+    const highlight = new URLSearchParams(window.location.search).get(
+      'highlight',
+    );
+    if (
+      highlight !== 'chat-answer-width' &&
+      highlight !== 'density' &&
+      highlight !== 'motion'
+    )
+      return;
+    const label = appearanceDescriptors[highlight].label;
+    const target = document.querySelector<HTMLInputElement>(
+      `[role="radiogroup"][aria-label="${label}"] input:checked`,
+    );
+    target?.focus({ preventScroll: true });
+    target?.closest('.page-row')?.scrollIntoView?.({ block: 'center' });
+  }, []);
+
   const settings = useDeviceSettings();
   const { setDeviceSetting, setDeviceSettings } = useDeviceSettingsActions();
   const { locale } = useLocale();
@@ -418,18 +373,7 @@ export function AppearancePage() {
       </p>
 
       <PageSection className="appearance__section" title="Conversation">
-        <PageRow
-          title="Answer width"
-          description="Space available to assistant answers."
-        >
-          <SegmentedChoice
-            name="appearance-answer-width"
-            label="Answer width"
-            options={ANSWER_WIDTH_OPTIONS}
-            value={settings.chatAnswerWidth}
-            onChange={(width) => setDeviceSetting('chatAnswerWidth', width)}
-          />
-        </PageRow>
+        <PreferenceRow id="chat-answer-width" presentation="appearance" />
       </PageSection>
       <PageSection className="appearance__section">
         <PageRow
@@ -440,32 +384,8 @@ export function AppearancePage() {
       </PageSection>
 
       <PageSection className="appearance__section" title="Display">
-        <PageRow
-          title="Density"
-          description="Comfortable reads at 13px. Compact reads at 12.5px and tightens spacing to fit more."
-          control={
-            <SegmentedChoice
-              name="appearance-density"
-              label="Density"
-              options={DENSITY_OPTIONS}
-              value={resolveDensity(settings.density)}
-              onChange={(next) => setDeviceSetting('density', next)}
-            />
-          }
-        />
-        <PageRow
-          title="Motion"
-          description="System follows this device. Reduced keeps animation to a minimum."
-          control={
-            <SegmentedChoice
-              name="appearance-motion"
-              label="Motion"
-              options={MOTION_OPTIONS}
-              value={resolveMotion(settings.motion)}
-              onChange={(next) => setDeviceSetting('motion', next)}
-            />
-          }
-        />
+        <PreferenceRow id="density" presentation="appearance" />
+        <PreferenceRow id="motion" presentation="appearance" />
       </PageSection>
 
       <PageSection

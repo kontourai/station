@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { PREFERENCE_DESCRIPTORS } from '../preferences/descriptors';
 import {
   SETTINGS_CATALOG,
   settingsRow,
@@ -110,10 +111,13 @@ function settingsRowLiterals(
   const byId = new Map<string, string[]>();
   for (const file of files) {
     const source = readFileSync(`${ROOT}/${file}`, 'utf8');
-    for (const match of source.matchAll(/settingsRow\(\s*'([^']+)'\s*\)/g)) {
-      const existing = byId.get(match[1]);
+    for (const match of source.matchAll(
+      /settingsRow\(\s*'([^']+)'\s*\)|<PreferenceRow\s+id="([^"]+)"/g,
+    )) {
+      const id = match[1] ?? match[2];
+      const existing = byId.get(id);
       if (existing) existing.push(file);
-      else byId.set(match[1], [file]);
+      else byId.set(id, [file]);
     }
   }
   return byId;
@@ -147,8 +151,9 @@ describe('settingsRow literal coverage', () => {
   });
 
   test('every settingsRow literal names a catalog entry', () => {
+    const descriptorIds = new Set(PREFERENCE_DESCRIPTORS.map(({ id }) => id));
     const unknown = [...literals]
-      .filter(([id]) => !catalogIds.has(id))
+      .filter(([id]) => !catalogIds.has(id) && !descriptorIds.has(id))
       .map(([id, where]) => `${id} (${where.join(', ')})`);
     expect(unknown).toEqual([]);
   });

@@ -12,6 +12,10 @@
  * files.
  */
 
+import {
+  DEFAULT_SNOOZE_SHORTCUTS,
+  type InterruptionChoices,
+} from './interruptions.js';
 import { isObjectRecord } from './record-guard.js';
 import type { SettingValueDescriptor } from './settings-registry.js';
 
@@ -374,6 +378,8 @@ export const MOTION_PREFERENCES = [
 
 export interface DeviceSettings {
   theme: ThemePreference;
+  interruptions: InterruptionChoices;
+  snoozeShortcuts: string[];
   accentColor: string | null;
   /**
    * The color-theme family. Values arrive from storage, imports and the
@@ -1418,6 +1424,24 @@ export const DEVICE_SETTINGS_REGISTRY = [
       'Per layout and session: the side pane and its width, the lower panel’s open state and height, and whether Chats is visible.',
     // #2993: obsolete pre-release panel preferences reset to generic defaults.
     defaultValue: DEFAULT_LAYOUT_PANELS_RECORD,
+  }),
+  defineDeviceSetting({
+    key: 'interruptions',
+    scope: 'account',
+    descriptor: { kind: 'composite' },
+    label: 'Interruptions',
+    help: 'Choose how each kind of notification appears.',
+    description: 'Pop-up and bell choices by notification kind.',
+    defaultValue: {},
+  }),
+  defineDeviceSetting({
+    key: 'snoozeShortcuts',
+    scope: 'account',
+    descriptor: { kind: 'composite' },
+    label: 'Snooze shortcuts',
+    help: 'Choose the snooze times offered in your menus.',
+    description: 'Ordered snooze shortcut IDs.',
+    defaultValue: [...DEFAULT_SNOOZE_SHORTCUTS],
   }),
 ] as const satisfies readonly DeviceSettingDefinition[];
 

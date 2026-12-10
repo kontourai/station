@@ -43,6 +43,10 @@ import {
   normalizePriorShortcutBinding,
   priorStringList,
 } from '@kontourai/station-contracts/device-settings';
+import {
+  isInterruptionChoices,
+  isSnoozeShortcuts,
+} from '@kontourai/station-contracts/interruptions';
 import type { SettingValueDescriptor } from '@kontourai/station-contracts/settings-registry';
 import {
   parseRegionArrangementRecord,
@@ -478,6 +482,16 @@ function validateImportedValue<K extends keyof DeviceSettings>(
       return { valid: true, value: candidate as DeviceSettings[K] };
     }
     case 'composite': {
+      if (definition.key === 'snoozeShortcuts') {
+        return isSnoozeShortcuts(candidate)
+          ? { valid: true, value: candidate as DeviceSettings[K] }
+          : { valid: false };
+      }
+      if (definition.key === 'interruptions') {
+        return isInterruptionChoices(candidate)
+          ? { valid: true, value: candidate as DeviceSettings[K] }
+          : { valid: false };
+      }
       if (!isRecord(candidate)) return { valid: false };
 
       if (definition.key === 'featureSettings') {

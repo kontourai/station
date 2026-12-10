@@ -755,3 +755,144 @@ describe('account preference HTTP persistence', () => {
     expect(await readFile(path, 'utf8')).toBe('{broken');
   });
 });
+
+describe('interruption and snooze preferences', () => {
+  test('two devices can change different kinds and reset only the kind they name', async () => {
+    const f = await fixture();
+    const responses = await Promise.all([
+      f.call(
+        { interruptions: { 'chat-finished': 'popup' } },
+        { 'x-test-device': 'phone' },
+      ),
+      f.call(
+        { interruptions: { 'future-kind': 'off' } },
+        { 'x-test-device': 'desktop' },
+      ),
+    ]);
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    expect((await (await f.call()).json()).data.values.interruptions).toEqual({
+      'chat-finished': 'popup',
+      'future-kind': 'off',
+    });
+    const memberReset = await f.call({
+      interruptions: { 'chat-finished': null },
+    });
+    expect(memberReset.status).toBe(200);
+    expect((await memberReset.json()).data.values.interruptions).toEqual({
+      'future-kind': 'off',
+    });
+
+    const reset = await f.call({ interruptions: null });
+    expect(reset.status).toBe(200);
+    expect((await reset.json()).data.values).not.toHaveProperty(
+      'interruptions',
+    );
+  });
+
+  test.each([
+    { interruptions: { approval: 'off' } },
+    { interruptions: { 'access-request': 'off' } },
+    { interruptions: { 'Upper-case': 'bell' } },
+    { interruptions: { mention: 'silent' } },
+    {
+      interruptions: Object.fromEntries(
+        Array.from({ length: 33 }, (_, index) => [`kind-${index}`, 'bell']),
+      ),
+    },
+    { snoozeShortcuts: [] },
+    { snoozeShortcuts: ['next-week', 'next-week'] },
+    {
+      snoozeShortcuts: [
+        'in-1-hour',
+        'in-3-hours',
+        'this-evening',
+        'this-weekend',
+        'next-week',
+      ],
+    },
+    { snoozeShortcuts: ['Invalid'] },
+  ])('refuses invalid interruption or snooze choices %j', async (patch) => {
+    const f = await fixture();
+    expect(
+      (
+        await f.call({
+          interruptions: { mention: 'off' },
+          snoozeShortcuts: ['this-weekend'],
+        })
+      ).status,
+    ).toBe(200);
+    expect((await f.call(patch)).status).toBe(400);
+    expect((await (await f.call()).json()).data.values).toMatchObject({
+      interruptions: { mention: 'off' },
+      snoozeShortcuts: ['this-weekend'],
+    });
+  });
+
+  test('the 32-kind limit also applies across individually valid patches', async () => {
+    const f = await fixture();
+    const interruptions = Object.fromEntries(
+      Array.from({ length: 32 }, (_, index) => [`kind-${index}`, 'bell']),
+    );
+    expect((await f.call({ interruptions })).status).toBe(200);
+    expect((await f.call({ interruptions: { mention: 'off' } })).status).toBe(
+      400,
+    );
+    expect((await (await f.call()).json()).data.values.interruptions).toEqual(
+      interruptions,
+    );
+  });
+
+  test('the new keys survive restart in a sibling while the strict legacy reader still accepts the main file', async () => {
+    const f = await fixture();
+    expect((await f.call({ theme: 'dark' })).status).toBe(200);
+    const directory = join(f.home, 'config', 'account-preferences');
+    const [main] = await readdir(directory);
+    const mainPath = join(directory, main);
+    const before = await readFile(mainPath, 'utf8');
+    const first = await f.call({
+      interruptions: { 'monitor-result': 'popup' },
+      snoozeShortcuts: ['next-week', 'future-shortcut'],
+    });
+    expect(first.status).toBe(200);
+    const next = await f.call({
+      snoozeShortcuts: ['tomorrow-morning', 'future-shortcut'],
+    });
+    expect(next.status).toBe(200);
+    const restarted = new Hono().route('/api/me', f.build());
+    const response = await f.call(undefined, undefined, restarted);
+    expect(response.status).toBe(200);
+    const values = {
+      interruptions: { 'monitor-result': 'popup' },
+      snoozeShortcuts: ['tomorrow-morning', 'future-shortcut'],
+    };
+    expect((await response.json()).data.values).toMatchObject(values);
+
+    const mainBytes = await readFile(mainPath, 'utf8');
+    expect(mainBytes).toBe(before);
+    const legacy = z
+      .object({
+        schemaVersion: z.literal(1),
+        values: z.object({ theme: z.enum(['light', 'dark']) }).strict(),
+      })
+      .strict();
+    expect(legacy.parse(JSON.parse(mainBytes)).values).toEqual({
+      theme: 'dark',
+    });
+    expect(
+      JSON.parse(
+        await readFile(
+          join(directory, main.replace(/\.json$/, '.interruptions.json')),
+          'utf8',
+        ),
+      ),
+    ).toEqual({ schemaVersion: 1, values });
+    const reset = await f.call({ snoozeShortcuts: null });
+    expect(reset.status).toBe(200);
+    expect((await reset.json()).data.values).toMatchObject({
+      interruptions: values.interruptions,
+    });
+    expect((await (await f.call()).json()).data.values).not.toHaveProperty(
+      'snoozeShortcuts',
+    );
+  });
+});

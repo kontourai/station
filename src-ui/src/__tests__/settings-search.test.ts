@@ -271,3 +271,58 @@ describe('settings catalog search', () => {
     ).toContain('settings:plugin-visibility');
   });
 });
+
+describe('preference row matching', () => {
+  const preferenceSearch = { previews: new Set(['interruptions-and-search']) };
+  const ids = (query: string) =>
+    matchingSettingsRows(query, { preferenceSearch }).map(({ id }) => id);
+
+  test('dark mode ranks Theme first and mid-word fragments do not match it', () => {
+    expect(ids('dark mode')[0]).toBe('theme');
+    expect(ids('ark ode')).not.toContain('theme');
+    expect(matchingSettingsRows('dark mode').map(({ id }) => id)).not.toContain(
+      'theme',
+    );
+  });
+
+  test.each([
+    ['dnd', 'notification-delivery'],
+    ['density', 'density'],
+    ['motion', 'motion'],
+    ['Return in chat', 'chat-return-behavior'],
+  ])('finds %s on the %s row', (query, id) => {
+    expect(ids(query)).toContain(id);
+  });
+
+  test('all eleven interruption kinds match popup only when available', () => {
+    const interruptions = (rows: readonly { id: string }[]) =>
+      rows.filter(({ id }) => id.startsWith('interruption-'));
+    expect(
+      interruptions(matchingSettingsRows('popup', { preferenceSearch })),
+    ).toHaveLength(11);
+    expect(
+      interruptions(matchingSettingsRows('popup', { preferenceSearch: {} })),
+    ).toEqual([]);
+  });
+
+  test('operator and developer-only rows still require their access conditions', () => {
+    expect(ids('plugin visibility')).not.toContain('plugin-visibility');
+    expect(
+      matchingSettingsRows('plugin visibility', {
+        isOperator: true,
+        preferenceSearch,
+      }).map(({ id }) => id),
+    ).toContain('plugin-visibility');
+    const developer = SETTINGS_CATALOG.find(
+      ({ conditional }) => conditional === 'developer',
+    )!;
+    expect(ids(developer.title)).not.toContain(developer.id);
+    expect(
+      matchingSettingsRows(developer.title, {
+        developerToolsEnabled: true,
+        isOperator: true,
+        preferenceSearch,
+      }).map(({ id }) => id),
+    ).toContain(developer.id);
+  });
+});

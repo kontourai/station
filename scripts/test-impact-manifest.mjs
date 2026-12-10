@@ -742,6 +742,9 @@ export const UNMODELLED_INPUT_EDGES = Object.freeze([
   ...[
     'src-ui/src/views/settings/settings-catalog.ts',
     'src-ui/src/views/settings/settings-deep-link.ts',
+    'src-ui/src/preferences/catalog-projection.ts',
+    'src-ui/src/preferences/descriptors/**',
+    'packages/contracts/src/interruptions.ts',
     'packages/contracts/src/settings-registry.ts',
     'packages/contracts/src/device-settings.ts',
     'src-server/generated/settings-registry.json',

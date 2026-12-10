@@ -6,6 +6,7 @@ const SCOPES = {
     description: 'Saved to your account on this Station.',
   },
   device: { label: 'This device', description: 'Saved only on this device.' },
+  project: { label: 'Project', description: 'Saved for this project.' },
   station: { label: 'Station', description: 'Saved on the connected Station.' },
 } as const;
 

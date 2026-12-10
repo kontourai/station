@@ -128,6 +128,22 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
     assertNoImportsSurvive(styles);
   }, 60_000);
 
+  test('migrated Appearance controls match the pre-registry DOM', async () => {
+    const page = await open();
+    try {
+      for (const label of ['Answer width', 'Density', 'Motion']) {
+        const row = page.getByRole('radiogroup', { name: label, exact: true });
+        expect(
+          await row.evaluate(
+            (element) => element.closest('.page-row')?.outerHTML,
+          ),
+        ).toMatchSnapshot(label);
+      }
+    } finally {
+      await page.close();
+    }
+  });
+
   afterAll(async () => {
     await browser?.close();
   });

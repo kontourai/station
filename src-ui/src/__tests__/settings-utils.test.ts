@@ -117,6 +117,28 @@ describe('settings utils', () => {
       expect(deviceSettingsStore.get('diffWrap')).toBe(true);
     });
 
+    test('device fallback interruption and snooze choices round-trip through Export Settings', async () => {
+      const fallback = {
+        interruptions: { 'future-kind': 'bell' },
+        snoozeShortcuts: ['this-weekend', 'future-shortcut'],
+      } as const;
+      deviceSettingsStore.set('interruptions', fallback.interruptions);
+      deviceSettingsStore.set('snoozeShortcuts', [...fallback.snoozeShortcuts]);
+      const payload = buildSettingsExportPayload({} as AppConfig);
+      expect(payload.device.values).toMatchObject(fallback);
+      deviceSettingsStore.importEnvelope({ version: 3, values: {} });
+      expect(deviceSettingsStore.get('interruptions')).toEqual({});
+      expect(await parseImportedSettingsFile(jsonFile(payload))).toMatchObject({
+        droppedDeviceKeys: [],
+      });
+      expect(deviceSettingsStore.get('interruptions')).toEqual(
+        fallback.interruptions,
+      );
+      expect(deviceSettingsStore.get('snoozeShortcuts')).toEqual(
+        fallback.snoozeShortcuts,
+      );
+    });
+
     test('legacy 4-key _localStorage import lands on the matching device settings', async () => {
       const legacyFile = {
         region: 'us-west-2',

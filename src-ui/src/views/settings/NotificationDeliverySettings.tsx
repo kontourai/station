@@ -5,13 +5,12 @@ import {
   type NotificationPreferencesPatch,
 } from '@kontourai/station-contracts/notification-preferences';
 import {
-  useNotificationPreferencesQuery,
   usePairedDevicesQuery,
-  usePatchNotificationPreferencesMutation,
   useUpdateNotificationPreferencesMutation,
 } from '@kontourai/station-sdk';
 import { Button } from '../../components/Button';
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import { useNotificationPreferenceSources } from '../../preferences/adapters/notification-preferences';
 import { describeStationFailure } from '../../utils/stationFailure';
 
 const LEVELS: Array<{ value: AgentNotificationLevel; label: string }> = [
@@ -48,9 +47,8 @@ function browserTimeZone(): string | undefined {
  * that one field; there is no draft state to lose.
  */
 export default function NotificationDeliverySettings() {
-  const preferences = useNotificationPreferencesQuery();
+  const { preferences, patch } = useNotificationPreferenceSources();
   const update = useUpdateNotificationPreferencesMutation();
-  const patch = usePatchNotificationPreferencesMutation();
   const devices = usePairedDevicesQuery();
 
   if (preferences.isLoading) {

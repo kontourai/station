@@ -4,111 +4,22 @@ import type { IntlLocale } from '../../i18n/formatters';
 import { interpolate } from '../../i18n/LocaleContext';
 import { pseudoLocalize } from '../../i18n/pseudo';
 
-export type SettingsSectionId =
-  | 'account-preferences'
-  // #2182 dissolved 'station-config'. It was a card named after a FILE
-  // FORMAT that had collected sixteen unrelated controls — a permission
-  // screener beside a shell path beside a telemetry switch — and nobody
-  // could have guessed which of them lived there. Its rows moved to the
-  // sections named for what they decide; the id is gone, and a stale
-  // `?view=station-config` heals whenever the link carries a highlight.
-  | 'system'
-  | 'feature-previews'
-  | 'answer-shares'
-  // #4513: GitHub automation sources, rules, episodes and deliveries.
-  | 'github-automations'
-  | 'plugin-visibility'
-  // Configuration the Browser and Device panes keep out of their chrome.
-  | 'browser-devices'
-  // #1973: machines this Station runs simulators and emulators on over SSH.
-  | 'device-hosts'
-  | 'host-runtime'
-  | 'sources'
-  | 'telemetry'
-  | 'permissions'
-  | 'diagnostics'
-  // #2182: renamed from 'agent-defaults'. "Defaults" named a precedence
-  // rule and said nothing about what the rule applies TO; these are the
-  // values a new agent run inherits. Section ids are the one identity in
-  // this module that CAN move — `SettingsView` heals a stale `view=` from
-  // the row's own catalog entry whenever the link carries a highlight.
-  | 'agent-runs'
-  | 'appearance'
-  // #2144 slice 4: chat behaviour owns its rows now, rather than borrowing
-  // Appearance's. The only new section id this slice adds.
-  | 'chat'
-  | 'keyboard-shortcuts'
-  | 'notifications'
-  | 'voice'
-  | 'pairing'
-  // docs/design/station-routes.md: every address this device reaches the
-  // current Station on. Behind the Station routes preview.
-  | 'station-routes'
-  | 'developer-tools'
-  // The release-required app facts: version, open source notices, legal.
-  | 'about'
-  | 'knowledge';
+import { projectPreference } from '../../preferences/catalog-projection';
+import { PREFERENCE_DESCRIPTORS } from '../../preferences/descriptors';
+import { appearanceDescriptors } from '../../preferences/descriptors/appearance';
+import { pushNotifications } from '../../preferences/descriptors/notifications';
+import { searchPreferences } from '../../preferences/preference-search';
+import type {
+  SettingsCatalogEntry,
+  SettingsNavGroup,
+  SettingsSectionId,
+} from './settings-catalog-types';
 
-export interface SettingsCatalogEntry {
-  /** Stable URL and palette identity. Never derive this from visible copy. */
-  id: string;
-  title: string;
-  section: SettingsSectionId;
-  keywords?: readonly string[];
-  help?: string;
-  /** English-only discovery terms; stable across the render locale. */
-  searchKeywords?: readonly string[];
-  configKeys?: readonly string[];
-  /** The persistence authority that owns an edit, when this is editable. */
-  scope?:
-    | 'account'
-    | 'personal'
-    | 'station'
-    | 'defaults'
-    | 'device'
-    | 'mixed'
-    | 'temporary'
-    | 'informational';
-  /**
-   * The target exists only for the named runtime condition.
-   *
-   * `operator` (#2067) is not a device fact like the other two: the section
-   * renders only when the SERVER agrees the caller is the instance operator,
-   * which this module cannot know. It is therefore treated as false unless a
-   * caller positively supplies `isOperator`, so a collaborator's settings
-   * search cannot offer a jump to a section that will not be there. A caller
-   * that does know may pass it and get the entry back.
-   */
-  conditional?:
-    | 'mobile'
-    | 'desktop'
-    | 'operator'
-    | 'developer'
-    | 'experimental-trust'
-    | 'experimental-station-routes'
-    | 'chat-workspace';
-  /**
-   * Also shown only with Developer tools on, whatever `conditional` says. For
-   * a target that needs two facts at once (the operator, and the developer
-   * switch), which one `conditional` cannot say.
-   */
-  requiresDeveloperTools?: true;
-}
-
-/**
- * Which navigation group a section is listed under.
- *
- * IDs, not the words on screen: #2144 decision 6 renamed the groups a reader
- * sees ("This Station", "Control", "This device" — the last of which `SettingsView`
- * still keys as `you`) without moving a single section id, and it must be able
- * to do that again. `SettingsView` owns the mapping from
- * these ids to labels, and it is the only consumer — a group is a presentation
- * fact about the nav strip, never a persistence or authority fact. What
- * DECIDES a setting is the row's own `scope`, stated on the row (#2144
- * slice 3), and the two deliberately do not have to agree: an informational
- * Station-host reading and a saved Station setting can share a group.
- */
-export type SettingsNavGroup = 'this-station' | 'control' | 'you' | 'knowledge';
+export type {
+  SettingsCatalogEntry,
+  SettingsNavGroup,
+  SettingsSectionId,
+} from './settings-catalog-types';
 
 export const SETTINGS_SECTIONS = [
   { id: 'account-preferences', title: 'Your account', group: 'you' },
@@ -902,46 +813,6 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['confirm', 'confirmation', 'delete', 'undo', 'destructive'],
     configKeys: ['confirmConversationDelete'],
   },
-  // The theme and accent controls moved to the Appearance page. These two rows
-  // stay, as links there, so Settings search, the palette's Settings targets
-  // and recorded `highlight=theme` / `highlight=accent-color` links still land
-  // on a row that answers them. Each row's `configKeys` is only the key that
-  // row itself writes (Theme's mode toggle, the custom accent). "Use default"
-  // already reset only a row's first account key, so this changes what the
-  // rows claim (scope, search corpus, the key-to-row lookup), not what the
-  // button does. The color-theme keys are found through `searchKeywords`;
-  // nothing looks them up by key (only Station registry rows call
-  // `settingsCatalogEntryForConfigKey`), and they are reset on the Appearance
-  // page by choosing Station.
-  {
-    id: 'theme',
-    title: 'Theme',
-    section: 'appearance',
-    configKeys: ['theme'],
-    keywords: ['mode', 'dark', 'light', 'system', 'catppuccin'],
-    searchKeywords: ['color theme', 'flavor', 'palette', 'appearance'],
-  },
-  {
-    id: 'haptic-feedback',
-    title: 'Haptic feedback',
-    section: 'appearance',
-    configKeys: ['hapticsEnabled'],
-    conditional: 'mobile',
-  },
-  {
-    id: 'terminal-screen-reader',
-    title: 'Terminal screen reader mode',
-    section: 'appearance',
-    configKeys: ['terminalScreenReader'],
-    keywords: ['accessibility', 'a11y', 'voiceover', 'nvda', 'announce'],
-  },
-  {
-    id: 'accent-color',
-    title: 'Accent color',
-    section: 'appearance',
-    configKeys: ['accentColor'],
-    searchKeywords: ['named accent', 'theme accent', 'appearance'],
-  },
   {
     id: 'skill-shortcuts',
     title: 'Skill shortcuts',
@@ -955,13 +826,6 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'keyboard-shortcuts',
     configKeys: ['shortcutOverrides'],
     keywords: ['commands keys bindings customize'],
-  },
-  {
-    id: 'push-notifications',
-    title: 'Push notifications',
-    section: 'notifications',
-    configKeys: ['featureSettings'],
-    keywords: ['inbox alerts'],
   },
   {
     id: 'speech-to-text',
@@ -1072,12 +936,18 @@ const SETTINGS_CATALOG_SOURCE = [
   },
 ] as const satisfies readonly Omit<SettingsCatalogEntry, 'scope'>[];
 
-export type SettingsCatalogId = (typeof SETTINGS_CATALOG_SOURCE)[number]['id'];
+type LegacyCatalogId = (typeof SETTINGS_CATALOG_SOURCE)[number]['id'];
+type AppearancePreferenceId = keyof typeof appearanceDescriptors;
+export type SettingsCatalogId =
+  | LegacyCatalogId
+  | AppearancePreferenceId
+  | typeof pushNotifications.id;
 
 const SETTINGS_MESSAGES = {
   paletteTitle: 'Settings: {target}',
   paletteGroup: 'Settings',
   scopeStation: 'Saved to this Station.',
+  scopeProject: 'Saved for this project.',
   scopeDefaults: 'Saved as Station defaults.',
   scopeAccount:
     'Saved to your account on this Station when signed in; otherwise saved on this device.',
@@ -1239,22 +1109,32 @@ function scopeForEntry(
   return declared ?? scopeForKeylessSection(section);
 }
 
-/** Every entry has write authority metadata, derived once from its own key. */
-type SettingsCatalogWithScope = readonly (SettingsCatalogEntry & {
-  readonly id: SettingsCatalogId;
-  readonly scope: NonNullable<SettingsCatalogEntry['scope']>;
-})[];
+const PREFERENCE_ROWS_AFTER = {
+  'confirm-conversation-delete': Object.values(appearanceDescriptors),
+  'keyboard-shortcuts': [pushNotifications],
+} satisfies Partial<Record<LegacyCatalogId, readonly { id: string }[]>>;
 
-export const SETTINGS_CATALOG = SETTINGS_CATALOG_SOURCE.map((entry) => ({
-  ...entry,
-  // `configKeys` is absent from the literal type of every keyless row, and
-  // the source is a union, so read this through the declared shape.
-  scope: scopeForEntry(
-    entry.id,
-    entry.section,
-    (entry as Omit<SettingsCatalogEntry, 'scope'>).configKeys,
-  ),
-})) as SettingsCatalogWithScope;
+type CatalogRow = SettingsCatalogEntry & {
+  id: SettingsCatalogId;
+  scope: NonNullable<SettingsCatalogEntry['scope']>;
+};
+
+type LegacyCatalogRow = Omit<SettingsCatalogEntry, 'id' | 'scope'> & {
+  id: LegacyCatalogId;
+};
+
+export const SETTINGS_CATALOG: readonly CatalogRow[] =
+  SETTINGS_CATALOG_SOURCE.flatMap((entry: LegacyCatalogRow) => [
+    {
+      ...entry,
+      scope: scopeForEntry(entry.id, entry.section, entry.configKeys),
+    },
+    ...(entry.id in PREFERENCE_ROWS_AFTER
+      ? PREFERENCE_ROWS_AFTER[
+          entry.id as keyof typeof PREFERENCE_ROWS_AFTER
+        ].map((descriptor) => projectPreference(descriptor))
+      : []),
+  ]);
 
 export interface SettingsPaletteCommand {
   id: `settings:${SettingsCatalogId}`;
@@ -1272,6 +1152,16 @@ export interface SettingsPaletteCommand {
 const CATALOG_BY_ID = new Map<string, SettingsCatalogEntry>(
   SETTINGS_CATALOG.map((entry) => [entry.id, entry]),
 );
+const PREFERENCE_SEARCH_ROWS = new Map(
+  PREFERENCE_DESCRIPTORS.map((descriptor) => [
+    descriptor.id,
+    {
+      entry: projectPreference(descriptor, false),
+      availability: descriptor.availability,
+    },
+  ]),
+);
+
 const REGISTRY_BY_KEY = new Map(
   [...APP_SETTINGS_REGISTRY, ...DEVICE_SETTINGS_REGISTRY].map((entry) => [
     String(entry.key),
@@ -1341,11 +1231,40 @@ export function matchingSettingsRows(
     experimentalTrustEnabled?: boolean;
     experimentalStationRoutesEnabled?: boolean;
     chatWorkspaceEnabled?: boolean;
+    /** Row search is opt-in. Settings currently uses the section search. */
+    preferenceSearch?: {
+      previews?: ReadonlySet<string>;
+      platform?: 'mobile' | 'desktop';
+    };
   } = {},
 ): readonly SettingsCatalogEntry[] {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return [];
-  return SETTINGS_CATALOG.filter((entry) => {
+  const preferenceSearch = options.preferenceSearch;
+  const candidates = preferenceSearch
+    ? [
+        ...SETTINGS_CATALOG.map(
+          (entry) => PREFERENCE_SEARCH_ROWS.get(entry.id)?.entry ?? entry,
+        ),
+        ...[...PREFERENCE_SEARCH_ROWS.values()]
+          .filter(({ entry }) => !CATALOG_BY_ID.has(entry.id))
+          .map(({ entry }) => entry),
+      ]
+    : SETTINGS_CATALOG;
+  const available = candidates.filter((entry) => {
+    if (preferenceSearch) {
+      const availability = PREFERENCE_SEARCH_ROWS.get(entry.id)?.availability;
+      if (
+        availability?.previews?.some(
+          (id) => !preferenceSearch.previews?.has(id),
+        )
+      )
+        return false;
+      if (
+        preferenceSearch.platform &&
+        (entry.conditional === 'mobile' || entry.conditional === 'desktop') &&
+        entry.conditional !== preferenceSearch.platform
+      )
+        return false;
+    }
     if (
       (entry.conditional === 'developer' || entry.requiresDeveloperTools) &&
       options.developerToolsEnabled !== true
@@ -1366,28 +1285,23 @@ export function matchingSettingsRows(
     if (entry.conditional === 'operator' && options.isOperator !== true) {
       return false;
     }
-    // `help` is the sentence the row renders beside its control, so it is the
-    // phrasing somebody who remembers the CONSEQUENCE rather than the name
-    // will type ("agent run steps", not "defaultMaxTurns"). Searching the
-    // label and description but not the help text made the one sentence the
-    // UI actually shows the one sentence search could not find.
-    const registryText = registryDefinitionsFor(entry).flatMap((definition) => [
-      definition.label,
-      definition.description,
-      definition.help,
-    ]);
-    return [
-      entry.title,
-      entry.help,
-      ...(entry.keywords ?? []),
-      ...(entry.searchKeywords ?? []),
-      ...(entry.configKeys ?? []),
-      ...registryText,
-    ]
-      .join(' ')
-      .toLowerCase()
-      .includes(needle);
+    return true;
   });
+  return searchPreferences(
+    query,
+    available,
+    (entry) =>
+      registryDefinitionsFor(entry).flatMap((definition) => [
+        definition.label,
+        definition.description,
+        definition.help,
+      ]),
+    preferenceSearch
+      ? (entry) =>
+          SETTINGS_SECTIONS.find((section) => section.id === entry.section)
+            ?.title ?? ''
+      : undefined,
+  );
 }
 
 /**

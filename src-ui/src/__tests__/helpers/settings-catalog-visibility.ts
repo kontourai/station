@@ -17,6 +17,7 @@ export function visibleCatalogIds(options: {
   chatWorkspaceEnabled?: boolean;
 }) {
   return SETTINGS_CATALOG.filter((entry) => {
+    if (entry.destination) return false;
     // A target that needs Developer tools as well as its own condition.
     if (entry.requiresDeveloperTools && options.developerToolsEnabled !== true)
       return false;

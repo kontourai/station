@@ -5,6 +5,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import type { BooleanFeatureSetting } from '../../hooks/useFeatureSettings';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
+import { PreferenceRow } from '../../preferences/PreferenceRow';
 import { AgentActivitySetting } from './AgentActivitySetting';
 import { BrowserPushStatus } from './BrowserPushStatus';
 import { FeatureToggle, SettingsToggle } from './feature-toggle';
@@ -177,41 +178,51 @@ export function NotificationsSection() {
 
   return (
     <SettingsSection icon="◉" title="Notifications" id="section-notifications">
-      <div {...settingsRow('push-notifications')} tabIndex={-1}>
-        <SettingsToggle
-          className="settings__toggle-row"
-          checked={featureSettings.pushNotificationsEnabled}
-          onChange={() => toggleFeature('pushNotificationsEnabled')}
-          describedBy="notif-desc"
-          label={settingsRow('push-notifications').title}
-        >
-          <div>
-            <div className="settings__toggle-label">
-              {settingsRow('push-notifications').title}
-            </div>
-            <div className="settings__toggle-desc" id="notif-desc">
-              Turn off to unsubscribe this browser from Web Push.
-            </div>
+      <PreferenceRow
+        id="push-notifications"
+        render={({ title }) => (
+          <div {...settingsRow('push-notifications')} tabIndex={-1}>
+            <SettingsToggle
+              className="settings__toggle-row"
+              checked={featureSettings.pushNotificationsEnabled}
+              onChange={() => toggleFeature('pushNotificationsEnabled')}
+              describedBy="notif-desc"
+              label={title}
+            >
+              <div>
+                <div className="settings__toggle-label">{title}</div>
+                <div className="settings__toggle-desc" id="notif-desc">
+                  Turn off to unsubscribe this browser from Web Push.
+                </div>
+              </div>
+            </SettingsToggle>
+            <BrowserPushStatus />
+            {/* Native delivery is independent of browser push. */}
+            <AgentActivitySetting />
+            <PreferenceRow
+              id="notification-delivery"
+              control={
+                <LazyBoundary
+                  load={loadNotificationDeliverySettings}
+                  componentProps={{}}
+                  pending={null}
+                />
+              }
+            />
+            <PreferenceRow
+              id="notification-sounds"
+              render={() => <NotificationSoundSettings />}
+            />
+            <button
+              type="button"
+              className="button button--link settings__notifications-inbox-link"
+              onClick={() => navigate('/notifications')}
+            >
+              View the notifications inbox
+            </button>
           </div>
-        </SettingsToggle>
-        <BrowserPushStatus />
-        {/* Native (FCM) delivery to the Android app. Independent of the browser
-            push switch above, which a WebView cannot use. */}
-        <AgentActivitySetting />
-        <LazyBoundary
-          load={loadNotificationDeliverySettings}
-          componentProps={{}}
-          pending={null}
-        />
-        <NotificationSoundSettings />
-        <button
-          type="button"
-          className="button button--link settings__notifications-inbox-link"
-          onClick={() => navigate('/notifications')}
-        >
-          View the notifications inbox
-        </button>
-      </div>
+        )}
+      />
     </SettingsSection>
   );
 }

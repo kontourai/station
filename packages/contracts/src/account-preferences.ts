@@ -1,4 +1,5 @@
 import type { DeviceSettings } from './device-settings.js';
+import type { InterruptionChoice } from './interruptions.js';
 import type { ApprovalMode } from './provider.js';
 
 /** Portable choices; device capabilities, grants and geometry are deliberately absent. */
@@ -20,6 +21,8 @@ export const ACCOUNT_PREFERENCE_KEYS = [
   'confirmConversationDelete',
   'developerToolsEnabled',
   'modelPickerPreferences',
+  'interruptions',
+  'snoozeShortcuts',
 ] as const satisfies readonly (keyof DeviceSettings)[];
 
 export type PortableSettingKey = (typeof ACCOUNT_PREFERENCE_KEYS)[number];
@@ -82,9 +85,10 @@ export type AccountPreferences = Partial<
 export type AccountPreferencesPatch = {
   [K in Exclude<
     keyof AccountPreferences,
-    'interactiveApprovalModes' | 'customizePins'
+    'interactiveApprovalModes' | 'customizePins' | 'interruptions'
   >]?: AccountPreferences[K] | null;
 } & {
+  interruptions?: Record<string, InterruptionChoice | null> | null;
   interactiveApprovalModes?: Partial<
     Record<InteractiveApprovalEngine, 'ask' | 'auto' | 'never' | null>
   > | null;

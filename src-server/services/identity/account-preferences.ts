@@ -14,6 +14,15 @@ import {
   MOTION_PREFERENCES,
 } from '@kontourai/station-contracts/device-settings';
 import {
+  INTERRUPTION_CHOICES,
+  INTERRUPTION_PREFERENCE_ID,
+  isInterruptionChoices,
+  isSnoozeShortcuts,
+  MAX_INTERRUPTION_CHOICES,
+  mergeInterruptionChoices,
+  validInterruptionChoice,
+} from '@kontourai/station-contracts/interruptions';
+import {
   mutateJsonFile,
   readJsonFile,
 } from '@kontourai/station-shared/json-file-storage';
@@ -154,6 +163,28 @@ const pinOp = z.discriminatedUnion('op', [
     .strict(),
 ]);
 const pinsDocument = storedDocument({ customizePins: pinList });
+const interruptionId = z.string().regex(INTERRUPTION_PREFERENCE_ID);
+const interruptionChoice = z.enum(INTERRUPTION_CHOICES);
+const interruptionPatch = z
+  .record(interruptionId, interruptionChoice.nullable())
+  .refine((choices) => {
+    const entries = Object.entries(choices);
+    return (
+      entries.length <= MAX_INTERRUPTION_CHOICES &&
+      entries.every(
+        ([kind, choice]) =>
+          choice === null || validInterruptionChoice(kind, choice),
+      )
+    );
+  });
+const snoozeShortcutsSchema = z.array(interruptionId).refine(isSnoozeShortcuts);
+// Older servers parse the main preferences document strictly.
+const interruptionsDocument = storedDocument({
+  interruptions: z
+    .record(interruptionId, interruptionChoice)
+    .refine(isInterruptionChoices),
+  snoozeShortcuts: snoozeShortcutsSchema,
+});
 type StoredValues = Record<string, unknown>;
 function known(
   values: StoredValues,
@@ -182,6 +213,8 @@ const patchSchema = z
     chatDockAutoHide: fields.chatDockAutoHide.nullable().optional(),
     chatDefaultSendMode: z.enum(['queue', 'steer']).nullable().optional(),
     customizePinOp: pinOp.optional(),
+    interruptions: interruptionPatch.nullable().optional(),
+    snoozeShortcuts: snoozeShortcutsSchema.nullable().optional(),
     confirmConversationDelete: fields.confirmConversationDelete
       .nullable()
       .optional(),
@@ -271,8 +304,9 @@ export class AccountPreferencesStore {
     main: z.infer<typeof mainDocument>['values'],
     appearance: StoredValues,
     approval: z.infer<typeof approvalDocument>['values'],
-    chat: StoredValues = {},
-    pins: StoredValues = {},
+    chat: StoredValues,
+    pins: StoredValues,
+    interruptions: z.infer<typeof interruptionsDocument>['values'],
   ) {
     const modes = approval.interactiveApprovalModes;
     const additionalModes = modes
@@ -298,6 +332,7 @@ export class AccountPreferencesStore {
         // from one with none: an older server leaves the field out.
         customizePins: [] as string[],
         ...known(pins, ['customizePins']),
+        ...known(interruptions, ['interruptions', 'snoozeShortcuts']),
       } as AccountPreferencesView['values'],
     } satisfies AccountPreferencesView;
   }
@@ -320,6 +355,7 @@ export class AccountPreferencesStore {
       approval.values,
       chat.values,
       pins.values,
+      this.readInterruptions(owner).values,
     );
   }
 
@@ -332,6 +368,12 @@ export class AccountPreferencesStore {
   private readPins(owner: Owner) {
     return pinsDocument.parse(
       readJsonFile(this.path(owner, '.sidebar'), EMPTY, limits),
+    );
+  }
+
+  private readInterruptions(owner: Owner) {
+    return interruptionsDocument.parse(
+      readJsonFile(this.path(owner, '.interruptions'), EMPTY, limits),
     );
   }
 
@@ -362,7 +404,11 @@ export class AccountPreferencesStore {
     const approvalPatch: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(patch)) {
       if (key === 'interactiveApprovalDefault') approvalPatch[key] = value;
-      else if (key !== 'interactiveApprovalModes')
+      else if (
+        key !== 'interactiveApprovalModes' &&
+        key !== 'interruptions' &&
+        key !== 'snoozeShortcuts'
+      )
         (isAppearanceKey(key) ? appearancePatch : mainPatch)[key] = value;
     }
     const modes = patch.interactiveApprovalModes;
@@ -381,6 +427,39 @@ export class AccountPreferencesStore {
     }
     // Each document is mutated under its own lock, and only when the patch
     // names one of its keys; a read-only side is read, never rewritten.
+    const interruptions =
+      patch.interruptions === undefined && patch.snoozeShortcuts === undefined
+        ? this.readInterruptions(owner)
+        : await mutateJsonFile(
+            this.path(owner, '.interruptions'),
+            EMPTY as { schemaVersion: 1; values: StoredValues },
+            (raw) => {
+              const { values: current } = interruptionsDocument.parse(raw);
+              const changes: StoredValues = {};
+              if (patch.snoozeShortcuts !== undefined)
+                changes.snoozeShortcuts = patch.snoozeShortcuts;
+              if (patch.interruptions === null) changes.interruptions = null;
+              else if (
+                patch.interruptions &&
+                !(onlyMissing && Object.hasOwn(current, 'interruptions'))
+              ) {
+                const merged = mergeInterruptionChoices(
+                  current.interruptions,
+                  patch.interruptions,
+                );
+                if (!isInterruptionChoices(merged))
+                  throw new InvalidAccountPreferencesError();
+                changes.interruptions = Object.keys(merged).length
+                  ? merged
+                  : null;
+              }
+              return interruptionsDocument.parse({
+                schemaVersion: 1,
+                values: applyPatch(current, changes, onlyMissing),
+              });
+            },
+            limits,
+          );
     const main =
       Object.keys(mainPatch).length === 0
         ? mainDocument.parse(readJsonFile(this.path(owner), EMPTY, limits))
@@ -494,6 +573,7 @@ export class AccountPreferencesStore {
       approval.values,
       chat.values,
       pins.values,
+      interruptions.values,
     );
   }
 }
