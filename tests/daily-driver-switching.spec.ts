@@ -1244,17 +1244,25 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       await expectSettled(page);
 
       const answerAction = action === 'Regenerate';
+      const text = answerAction ? 'Second reply.' : 'Second prompt.';
       const turn = transcript.getByRole('article').filter({
-        has: page.getByText(answerAction ? 'Second reply.' : 'Second prompt.', {
-          exact: true,
-        }),
+        has: page.getByText(text, { exact: true }),
       });
-      await turn
-        .getByRole('button', {
-          name: answerAction ? 'More answer actions' : 'More message actions',
-        })
-        .press('Enter');
-      await page.getByRole('menuitem', { name: action }).click();
+      const actions = turn.getByRole('button', {
+        name: answerAction ? 'More answer actions' : 'More message actions',
+        exact: true,
+      });
+      const menuItem = page.getByRole('menuitem', {
+        name: action,
+        exact: true,
+      });
+      await expect(actions).toBeVisible();
+      await turn.getByText(text, { exact: true }).click({ button: 'right' });
+      await expect(menuItem).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(menuItem).toHaveCount(0);
+      await actions.press('Enter');
+      await menuItem.click();
 
       await expect
         .poll(() => new URL(page.url()).searchParams.get('chat'))

@@ -128,12 +128,15 @@ The transcript is never edited. See
 `GET /api/projects/:slug/worktrees` uses Project and Session read authority.
 A paired device needs `orchestration:read`. A signed-in Project member can
 read their chat worktrees on an account-bound device. Agents and Station
-Control callers receive a 404. The response is
-`{success: true, data: {kept, unrecorded, repositories, inventoryLimited, unrecordedLimited?}}`.
+Control callers receive a 404. The response contains `success` and `data`.
+The data fields are `kept`, `unrecorded`, `repositories`, `inventoryLimited`,
+and optional `unrecordedLimited`.
 
 - `kept` contains `conversationId`, `title`, `branch`, `path`,
   `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
-  `canDiscard`. The latter reflects the caller's Session mutation authority
+  `canDiscard`. If cleanup kept the worktree for Git-stored submodule
+  repositories, it also contains `cleanupPreservedReason: 'submodules'`.
+  `canDiscard` reflects the caller's Session mutation authority
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
   `not-checked` when Station reached the Git listing cap or could not find
@@ -184,26 +187,33 @@ The request does not wait for the size reader.
 
 ### Session worktree settlement
 
-`GET /api/orchestration/sessions/:threadId/worktree-settlement` returns
-`{success:true, data:{settlement, worktree}}`: the one
-[`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts),
-or `null`, and the worktree the conversation holds (`{path, branch, baseRef,
-createdAt}`), or `null` when it has none of its own. It uses Session read
-authority and the orchestration read scope. With `?inspect=1`, for a person
-and while no settlement is settled (none, or a discard that did not finish),
-`data.inspection` says what a discard would lose now
-(`WorktreeDiscardInspection`): `missing`, `left-behind` for a folder still on
-disk after a failed discard, `unreadable` with a detail, or
-`present` with the branch `head`, `uncommittedChanges`, `ignoredFiles` (the
-ignored paths a removal deletes), `commitsNotOnBase` (`null` when the branch
-has commits and the base names no branch to compare with), `baseBranch`,
-`turnRunning` and `branchCheckedOutElsewhere`. That read runs Git, one at a
-time for a Session; the plain read does not. When Git holds submodule data for
-the worktree, inspection returns `containsSubmodules: true` and a
-server-authored `blockedDetail`. A running turn or a branch checked out
-elsewhere also has a `blockedDetail`. When the folder itself is gone,
+`GET /api/orchestration/sessions/:threadId/worktree-settlement` uses Session
+read authority and the orchestration read scope. The response data contains
+a [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts)
+or `null`. It also contains `worktree` with `path`, `branch`, `baseRef`, and
+`createdAt`, or `null` if the conversation has no worktree of its own.
+
+A person can request `?inspect=1` while the worktree is open to a decision.
+This adds `data.inspection` (`WorktreeDiscardInspection`) with the current
+worktree state. `left-behind` means the folder is on disk without its Git record. `different-checkout` means Git still lists the folder
+on another branch or with no branch checked out. The other states are
+`missing`, `unreadable` with a detail, and `present`.
+
+A `present` inspection has `head`, `uncommittedChanges`, and `ignoredFiles`.
+It also has `commitsNotOnBase`, `baseBranch`, `turnRunning`, and
+`branchCheckedOutElsewhere`. A branch with new commits and no comparable base
+has `commitsNotOnBase: null`. The plain read uses only Station's records.
+Station runs Git for inspection, one read at a time for a Session. When Git
+holds submodule data for the worktree, inspection returns
+`containsSubmodules: true` and a server-authored `blockedDetail`.
+A running turn or a branch checked out elsewhere also has a `blockedDetail`. When the folder itself is gone,
 `missing` includes `folderMissing: true` and the branch `head` if available.
 Use that head as `expectedHead` when confirming or finishing a discard.
+A worktree with a Git lock has `locked: true` and a `blockedDetail`, even
+when the folder is missing. If Git supplies a lock reason, `lockReason`
+carries that text separately, shortened to 200 characters where needed.
+A present folder whose branch is gone has `state: 'missing'` and a
+`blockedDetail`, with no `folderMissing` flag.
 `nothingLeftToDiscard: true` means the folder, its Git record, and the
 branch are absent and there is no pending discard to finish.
 
@@ -249,8 +259,9 @@ own worktree, or `authority-changed`) with a `code` such as
 `already-settled`, `request-key-mismatch`, `settlement-pending`,
 `session-running`, `uncommitted-changes`, `worktree-has-submodules`,
 `branch-checked-out-elsewhere`,
-`branch-moved`, `removal-failed`, `folder-left-behind`,
-`worktree-path-not-a-directory`, `worktree-replaced`,
+`branch-moved`, `branch-unreadable`, `removal-failed`, `folder-left-behind`,
+`worktree-path-not-a-directory`, `worktree-replaced`, `worktree-other-branch`,
+`worktree-detached`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal
@@ -1135,6 +1146,15 @@ Project checkout. `kept: {reason, at, detail?}` says why a finished Task's
 worktree was not removed (`policy`, `uncommitted`, `unpushed`,
 `session-running` or `failed`). See [Task dispatch](../design/task-dispatcher.md#workspace-isolation)
 (#4507).
+
+`POST /api/tasks/:taskId/dispatch` returns 400 for a Task worktree refusal.
+A previous worktree blocked by `task-worktree-locked`,
+`task-worktree-has-submodules`, or `task-worktree-create-unfinished` has a
+separate `details.worktreePath` field. The board-intent route returns 409
+with the same code and details for these refusals. Station can also report
+`task-worktree-project-dirty`, `task-worktree-path-occupied`,
+`task-worktree-branch-in-use`, `task-worktree-base-unavailable`, or
+`task-worktree-repository-config` when preparing the checkout.
 
 `GET /api/tasks?projectId=` carries the same `taskWorktree` (or
 `taskWorktreeUnknown: true` when the worktree record cannot be read and a
@@ -9229,7 +9249,7 @@ own bearer and nothing else:
 
 Removing a stored address never removes a start-up one.
 
-- `GET /api/pairing/allowed-addresses` answers `{ addresses, limit, viewerCanChange }`. Each address is `{ origin, kind: 'own' | 'startup' | 'added', addedAt? }`; a stored address that is also one of Station's own is listed once, as `own` or `startup`. The operator credential, an operator session and a Device granted `access:devices` may read it; only the first two have `viewerCanChange: true`.
+- `GET /api/pairing/allowed-addresses` answers `{ addresses, limit, viewerCanChange }`. Each address is `{ origin, kind: 'own' | 'startup' | 'added', addedAt? }`; a stored address that is also one of Station's own is listed once, as `own` or `startup`. `own` includes a Tailscale Serve origin only when this Station owns it (every handler is Station, no Funnel, no TCP forward); a Serve origin shared with another app is not `own`, so the operator can add it. The operator credential, an operator session and a Device granted `access:devices` may read it; only the first two have `viewerCanChange: true`.
 - `POST /api/pairing/allowed-addresses` with `{ origin }` adds one. The origin is a bare `http:` or `https:` origin, checked as typed: a path, a query or fragment (even an empty `?` or `#`), user-info, a backslash, a percent-encoded or wildcard host, a trailing-dot host, a bad port or another scheme is 400 `invalid_address`. Case and a default port are normalised the way a browser writes `Origin`; one already allowed (including one of Station's own or set at start-up) is 409 `address_exists`; more than 32 stored is 409 `address_limit_reached`. The operator credential adds it (201). An operator session answers 202 `step_up_required` and adds it only after the passkey check commits. A change made with the operator session cookie must come from one of Station's own pages (403 `origin_forbidden` otherwise).
 - `POST /api/pairing/allowed-addresses/remove` with `{ origin }` removes a stored one (a start-up or own address is 409 `address_fixed`; an unknown one is 404 `address_not_found`). Removing only narrows access, so an operator session needs no passkey, but it too must come from one of Station's own pages.
 
@@ -9394,20 +9414,39 @@ revalidates the principal after lookup. Its raw JSON is
 `{ "endpoints": string[], "source": "tailscale-serve" }`, with at most eight
 canonical HTTPS origins, or an empty list when no mapping can be established.
 The daemon resolver checks this node's own Serve configuration against the
-Station API/UI-proxy port. This is configuration evidence, not phone reachability
-or approval; it does not enumerate other tailnet nodes, use allowed origins as
-mapping evidence or change Tailscale settings. The **Connect a device** step lists the
-HTTPS routes below and these Serve origins, and opens a code for request-time
-approval on the first one. A pairing code carries a secret and the phone's
-decoder accepts only HTTPS, so cleartext LAN or Tailscale IP routes and loopback
-are never offered. The offer service itself accepts private-network HTTP.
+Station API/UI-proxy port and returns only origins this Station owns: a
+listener shared with another app, a raw TCP forward or Funnel is left out,
+because a page there is refused as `Origin`. This is configuration evidence,
+not phone reachability or approval; it does not enumerate other tailnet nodes,
+use allowed origins as mapping evidence or change Tailscale settings. The web
+app now reads it only to learn whether this device may invite another
+(`useThisDeviceAccess`); **Connect a device** takes its addresses from the
+routes below, and opens a code for request-time approval on the first
+one.
+
+`POST /api/pairing/endpoint-check` with `{ "endpoint": string }` asks whether
+a typed HTTPS address answers as this Station before a code carries it. The
+host reads `<endpoint>/.well-known/station/v1` itself (no credentials, no
+redirects, a 5-second deadline for the whole read, 64 KiB cap) and answers
+`{ "endpoint": "<origin>", "result": "same-station" | "different-station" |
+"unreachable" }` with `Cache-Control: no-store`. It has the authority of
+`POST /api/pairing/offers` and refuses agents (`403`); an unauthenticated or
+revoked caller is `401`; plain HTTP, a loopback or unspecified host
+(`localhost`, 127/8, `::1`, `0.0.0.0`, `::` and their IPv4-mapped forms, the
+same `isLoopbackOrUnspecifiedHost` rule the panel applies), embedded
+credentials or a non-URL is `400`; more than four checks at once is `429`. A host without it
+answers `404`, and **Connect a device** then creates the code unchecked
+([Connections](../guides/connections.md#check-a-typed-address),
+[contract](../../packages/contracts/src/station-routes.ts)). A pairing code carries a secret and the phone's decoder accepts only
+HTTPS, so cleartext LAN or Tailscale IP routes and loopback are never offered.
+The offer service itself accepts private-network HTTP.
 
 `GET /api/system/routes` is a read-tier leaf any paired device may call. It
 answers `{ "environmentId": string, "routes": [{ "kind": "lan" | "tailscale" |
 "tailscale-https", "url": string }] }`: the private LAN and Tailscale addresses
 the API listener accepts on, with its port, the node's MagicDNS name on that
 port when the listener accepts on its Tailscale address, and the Tailscale Serve
-origins from the same resolver as above. A loopback-only listener reports no listener
+origins this Station owns, from the same resolver as above. A loopback-only listener reports no listener
 addresses. Hosted deployments answer `404` and the handshake omits the
 `connectionRoutes` capability. A client learns these as routes to the same
 saved Station and still checks each against the public handshake before use

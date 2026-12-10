@@ -297,6 +297,10 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
             ? `${sizeId}-${row.conversationId}`
             : undefined;
         const size = descriptionId ? sizeFor(row) : undefined;
+        const preservation = row.folderState === 'present' &&
+          row.cleanupPreservedReason === 'submodules' && (
+            <StatusChip>Kept for submodules</StatusChip>
+          );
         const describedBy =
           descriptionId &&
           [
@@ -333,7 +337,10 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
                   {relativeTimeAgoFromIso(row.lastActivityAt, now)}
                 </time>
                 {descriptionId && (
-                  <WorktreeSize id={descriptionId} size={size} />
+                  <span className="project-kept-worktrees__measure">
+                    <WorktreeSize id={descriptionId} size={size} />
+                    {preservation}
+                  </span>
                 )}
               </>
             }
@@ -342,6 +349,7 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
               <>
                 {running && <StatusChip running>Running</StatusChip>}
                 {status && <StatusChip tone="caution">{status}</StatusChip>}
+                {!descriptionId && preservation}
               </>
             }
             control={

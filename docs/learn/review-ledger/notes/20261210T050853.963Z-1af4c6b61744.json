@@ -1,0 +1,9 @@
+{
+  "revision": "f4bead3359cddcc1cc67cd2afa562d4f4d0fc4ad",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Verified the Enterprise lifecycle on an isolated Station with the real plugin sources and pinned contracts. Preview consent, both panes, Notes search and persistence, uninstall, and separately installed provider settings all execute.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/enterprise-pane-lifecycle.spec.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Verified the source build and real provider dependency preview and install. The browser fixture stages the example source with workspace contracts. The published author workflow still describes how to prepare separate dependencies.","inputs":["examples/enterprise-layout/README.md","tests/enterprise-pane-lifecycle.spec.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "9cd1ec8551c1bda9b578a9a070690a5fbfc22d24",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the 390px connection recovery and computer flow. Clipboard and fallback refusal are explicit fixtures. The diagnostic, exact SSH probe, persistence, connect, and confirmed removal remain required.","inputs":["tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}

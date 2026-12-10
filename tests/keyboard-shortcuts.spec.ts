@@ -77,6 +77,22 @@ async function seedRoutes(page: Page) {
       return;
     }
 
+    if (
+      path === '/api/terminal/history' &&
+      route.request().method() === 'GET'
+    ) {
+      return route.fulfill(
+        json({
+          success: true,
+          data: {
+            directory: '/fixture/terminals',
+            bytes: 0,
+            terminals: 0,
+            projects: [],
+          },
+        }),
+      );
+    }
     if (path === '/api/usage-telemetry/status') return route.fallback();
     if (await fulfillStationShellRead(route)) return;
     await route.fulfill(json({ success: true, data: [] }));
