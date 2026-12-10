@@ -9,6 +9,8 @@ test('plugin authoring entry points expose host and pane contracts', () => {
   expect(typeof sdk.useHost).toBe('function');
   expect(typeof sdk.useLaunchChat).toBe('function');
   expect(typeof createWorkspacePaneCatalog).toBe('function');
+  expect(typeof sdk.useWorkLanes).toBe('function');
+  expect(typeof sdk.useStandingAgentInventory).toBe('function');
 });
 
 test('app query subpaths retain compatibility without exposing app internals on the plugin barrel', () => {

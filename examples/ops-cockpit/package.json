@@ -1,0 +1,16 @@
+{
+  "name": "station-ops-cockpit",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Ops Cockpit reference layout for Station",
+  "type": "module",
+  "scripts": {
+    "build": "station plugin build"
+  },
+  "peerDependencies": {
+    "@kontourai/station-contracts": "^0.15.0",
+    "@kontourai/station-sdk": "^0.15.0",
+    "react": "^18.0.0 || ^19.0.0"
+  }
+}

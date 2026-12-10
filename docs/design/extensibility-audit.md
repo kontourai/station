@@ -38,10 +38,11 @@ no release, live provider, or device qualification claim.
 | Agent definitions, portable Skills, Skill experiences, commands, and prompt contributions | Supported in SDK | [Manifest contract](../../packages/contracts/src/plugin.ts), [portable loader](../../src-server/services/plugins/plugin-manifest-loader.ts), and [Skill experience host](../../packages/sdk/src/skill-experience-pane.ts). Station admits palette effects separately. |
 | Integration catalog, MCP tools and MCP Apps, providers, and trusted server modules | Supported in SDK | [Plugin guide](../guides/plugins.md#mcp-tool-access-from-plugin-ui), [provider interfaces](../guides/plugins.md#provider-interfaces), and [server modules](../guides/plugins.md#request-scoped-server-modules) describe the distinct gates for each contribution. |
 | Chat launch, streaming, conversation/session queries, summaries, goals, and outcomes | Supported in SDK | [React root](../../packages/sdk/src/index.ts), [React-free client](../../packages/sdk/src/client/index.ts), and [session inventory](../../packages/sdk/src/session-inventory.ts). Keep scope captured for sends and delayed requests. |
-| Default Chat composer, transcript, Inbox lanes, Home and Coding extraction | In progress (#2993) | [Coding capability map](shell-plugins-distributions.md#coding-capability-map-condensed) separates public hooks from product components. [Work facts and lane derivation](../../src-ui/src/views/home/work-status.ts) still live in the app. |
+| Default Chat composer, transcript, Inbox lanes, Home and Coding extraction | In progress (#2993) | [Coding capability map](shell-plugins-distributions.md#coding-capability-map-condensed) separates public hooks from product components. The [SDK work-lane read](../reference/sdk.md#work-lanes-and-standing-agents) projects the host's [canonical status](../../src-ui/src/views/home/work-status.ts) and lane partition. |
 | Turn execution, engine adapters, approval arbitration, session credentials, containment and recovery | Kernel-only by design | [Orchestration module map](../architecture/modules/orchestration.md), [approval contract](../../packages/contracts/src/task-approval.ts), and [runtime request security](../../src-server/security/runtime-request-security.ts) own attribution and execution. SDK clients can initiate authorized work and render results. |
 | Headless Agent authoring, local/remote engine and device status | Supported in SDK | [Agent entry](../../packages/sdk/src/agent/index.ts), [engine account entry](../../packages/sdk/src/engine-accounts.ts), and [mobile Device entry](../../packages/sdk/src/mobile-device.ts) provide distinct agent/client contracts. The device and engine owner still approve privileged operations. |
-| Standing Agent starter kits and operator enrollment projection | Planned seam | [#6043](https://github.com/kontourai/station/issues/6043) tracks Standing Agents. `agents` in the [manifest](../../packages/contracts/src/plugin.ts) currently declares installable Agent configurations. See the proposed template contract below. |
+| Standing Agent inventory | Supported in SDK | [The display projection](../reference/sdk.md#work-lanes-and-standing-agents) uses the caller's scoped Standing Agents read from [#6043](https://github.com/kontourai/station/issues/6043). |
+| Standing Agent starter kits and operator enrollment contributions | Planned seam | `agents` in the [manifest](../../packages/contracts/src/plugin.ts) declares installable Agent configurations. See the proposed template contract below. |
 | Projects, repositories, Git, file browsing/preview, environment selection, and Project Library | Supported in SDK | The [SDK root](../../packages/sdk/src/index.ts), [file preview](../../packages/sdk/src/workspace-file-preview.ts), [Project Library](../../packages/sdk/src/project-library.ts), and [Git reference](../reference/sdk.md#query-hooks) expose authorized reads and selected mutations. Binding and filesystem checks remain on the host. |
 | Default Coding file, diff, review, and evidence chrome | In progress (#2993) | SDK queries and pane intents supply parts of the journey. The [Coding map](shell-plugins-distributions.md#coding-capability-map-condensed) identifies the UI extraction and missing grants. |
 | Tasks, Task graph, work items, review, outputs, Basis, answer evidence, and checkpoints | Supported in SDK | [SDK root](../../packages/sdk/src/index.ts), [Task relationships](../../packages/sdk/src/query-domains/taskRelationships.ts), [Task outputs](../../packages/sdk/src/task-outputs.ts), [answer Basis](../../packages/sdk/src/answer-basis.ts), and [checkpoint client](../../packages/sdk/src/client/checkpoint-restore.ts) expose caller-scoped reads and actions. |
@@ -187,3 +188,26 @@ Track enrollment and live behavior in [#6043](https://github.com/kontourai/stati
    is outstanding. Record missing public contracts against
    [#6047](https://github.com/kontourai/station/issues/6047) before extending
    the prototype.
+
+### Ops Cockpit reference slice
+
+The [reference package](../../examples/ops-cockpit/README.md) builds a Work
+lanes drill-in with the public SDK. The host adapter uses `workStatus` and
+`partitionHomeWorkItems`. The SDK groups the host-classified threads, binds
+the Standing Agent read to the selected authority and preserves last-known
+observations. The rail is gated by the **Ops Cockpit** preview. The package
+uses the legacy layout manifest for its grant-bound Chat centre and wide or
+narrow stack. Agent Plugins 1.0 pane declarations and legacy layout
+declarations currently require separate authoring paths.
+
+The legacy [install parser](../../src-server/services/layouts/layout-presentation-declaration.ts)
+accepts only the layout's own pane occurrences in `drillIns`. The generic
+stack can place Work lanes beside Chat or push it as a narrow page. A
+persistent rail and binding built-in Browser preview, Device, Details and
+Board to the active session or Task remain shell work. The related-pane SDK
+likewise accepts the caller's own descriptors. Track composition in
+[#2993](https://github.com/kontourai/station/issues/2993) and
+[#2995](https://github.com/kontourai/station/issues/2995), required Chat and
+approval handoff in [#3011](https://github.com/kontourai/station/issues/3011),
+desktop draft loading in [#4165](https://github.com/kontourai/station/issues/4165),
+and external reference packaging in [#3006](https://github.com/kontourai/station/issues/3006).

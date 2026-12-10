@@ -46,6 +46,7 @@ import { useSlashCommandHandler } from '../hooks/useSlashCommandHandler';
 import { useToolApproval } from '../hooks/useToolApproval';
 import { copyToClipboard } from '../lib/clipboard';
 import { openPluginExternalLink } from '../platform/openExternalLink';
+import { usePluginWorkLanes } from '../views/home/usePluginWorkLanes';
 import {
   usePaneConfirmChrome,
   usePaneHostFacts,
@@ -317,6 +318,7 @@ export function SDKAdapter({
           },
         },
         hooks: {
+          workLanes: usePluginWorkLanes,
           slashCommandHandler: useSlashCommandHandler,
           toolApproval: usePluginToolApproval,
         },

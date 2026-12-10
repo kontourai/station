@@ -1,0 +1,29 @@
+{
+  "path": "examples/ops-cockpit/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Build and install the reference layout, opt into the work rail and interpret scoped work and Standing Agent observations.",
+
+  "limits": "Reference package and host contract coverage. Persistent rail placement, composition with built-in tool panes and native loading require separate evidence.",
+
+  "sources": [
+    "examples/ops-cockpit/plugin.json",
+
+    "examples/ops-cockpit/layout.json",
+
+    "examples/ops-cockpit/package.json",
+
+    "examples/ops-cockpit/src/index.tsx",
+
+    "packages/sdk/src/work-lanes.ts",
+
+    "packages/sdk/src/standing-agent-inventory.ts"
+  ],
+
+  "checks": [
+    "Built the reference entry point with Station's public plugin build command. Reviewed the install permission, preview and authority checks, and the host's wide and narrow layout modes."
+  ]
+}

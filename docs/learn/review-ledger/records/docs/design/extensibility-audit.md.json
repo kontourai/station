@@ -1,0 +1,27 @@
+{
+  "path": "docs/design/extensibility-audit.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Plugin capability inventory, authoring entry points, consent boundaries and the Ops Cockpit work-lane slice.",
+
+  "limits": "Source review of the Ops Cockpit addition and its named contracts. Native qualification and persistent rail or built-in pane placement remain open.",
+
+  "sources": [
+    "packages/sdk/src/work-lanes.ts",
+
+    "packages/sdk/src/standing-agent-inventory.ts",
+
+    "src-ui/src/views/home/usePluginWorkLanes.ts",
+
+    "src-server/services/layouts/layout-presentation-declaration.ts",
+
+    "examples/ops-cockpit/README.md"
+  ],
+
+  "checks": [
+    "Read the Station work-status and partition callers, the Standing Agents read route, the legacy layout parser and the host's declared drill-in resolver."
+  ]
+}

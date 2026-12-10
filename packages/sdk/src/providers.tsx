@@ -20,6 +20,7 @@ import type {
   SDKToastContext,
   SDKToolApprovalHandler,
 } from './host-contexts';
+import type { WorkLaneProjection } from './work-lanes';
 
 /**
  * SDK Context - Provides access to all core app contexts and hooks
@@ -59,6 +60,7 @@ export interface SDKContextValue {
 
   // Custom hooks (injected by core app)
   hooks: {
+    workLanes?: (projectSlug?: string) => WorkLaneProjection;
     slashCommandHandler?: () => any;
     slashCommands?: () => any;
     toolApproval?: () => SDKToolApprovalHandler;

@@ -44,6 +44,39 @@ accepts `{ requestScope }` as its fourth argument. Pass a captured
 authority checks apply through credential resolution, dispatch and reading the
 receipt. This does not make a server command reversible.
 
+## Work lanes and Standing Agents
+
+`useWorkLanes(projectSlug?)` reads threads from the mounted plugin host. Pass a
+Project slug to narrow the selected Station's inventory. The host uses the
+same `workStatus` and lane partition as Home, including device-local snoozes
+and the caller's settlement records when **Open and Settled inbox** is on.
+`WORK_LANE_LABELS` provides the ordered Needs you, Running, Idle, Snoozed and
+Settled headings. Shell-specific shelves such as third-party sessions and
+drafts have their own Home and Chats entry points. Finished turns without a
+settlement observation appear under Idle. `settlementAvailable` describes
+whether the host could read the caller's Settled shelf.
+
+The result is `loading`, `unavailable`, `current` or `last-known`. The last
+two include groups and the inventory read timestamp. Keep the last-known
+label visible for a held read. Thread metadata is optional. `repository` comes
+from the authorized Project's observed remote, `station` and `engine` from
+their host projections, and `diffStat` includes its own `observedAt` stamp.
+`projectWorkLanes(observation)` groups host-classified threads and preserves
+the observation state.
+
+`useStationReadScope()` supplies the mounted host's captured request scope.
+Treat an absent capture as unavailable and request a new one after a Station
+switch. `useStandingAgentInventory()` uses that scope for the read-only
+`GET /api/orchestration/standing-agents` route. A successful read supplies
+ids, names, host references, and whether each home chat has started. The home
+chat flag records setup progress. The inventory also reports `loading`,
+`preview-off`, `unauthorized` or `unavailable`. Only the server's typed
+preview refusal maps to `preview-off`. For an explicit scoped read, use
+`fetchStandingAgentInventory(scope, signal)` and handle transport errors.
+
+The [Ops Cockpit reference](../../examples/ops-cockpit/README.md) shows these
+hooks in a granted Chat layout.
+
 ## Terminal sessions
 
 `TerminalSessionStore` (from `@kontourai/station-sdk` and
