@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { withinDeadline } from '../../utils/bounded-async.js';
 import {
   type OwnerIdentity,
   type OwnerLiveness,
@@ -18,6 +17,7 @@ import {
   lookupProcessBirthFingerprintCachedAsync,
   probeExactProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
+import { withinDeadline } from '../../utils/bounded-async.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { createLogger } from '../../utils/logger.js';
 import type {
