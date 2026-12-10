@@ -734,8 +734,9 @@ test.describe
         await limit(client).scrollIntoViewIfNeeded();
         await readable(client, limit(client));
       }
-      // Open just the newest window in each browser before moving the tail
-      // past both that window and the 500-message retained reread span.
+      // Open just the newest window in each browser. Live delivery or a
+      // catch-up read can grow it to 500 rows before the retained reread
+      // starts. Move the tail past both 500-row spans and the original rows.
       await openChannel(clientA, 1440);
       await openChannel(clientB, 900);
       for (const client of [clientA, clientB]) {
@@ -743,7 +744,7 @@ test.describe
           client.room.getByRole('button', { name: 'Load earlier messages' }),
         ).toBeVisible();
       }
-      const latest = 1046;
+      const latest = 520 + 500 + 500 + 1;
       await postThrough(521, latest);
       for (const client of [clientA, clientB]) {
         await expect(
