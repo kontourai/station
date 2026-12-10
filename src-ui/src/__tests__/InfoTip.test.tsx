@@ -63,7 +63,7 @@ describe('InfoTip', () => {
     bounds.mockRestore();
   });
 
-  test('dismisses with Escape and restores trigger focus', () => {
+  test('arrows scroll the help while Escape closes it with trigger focus', () => {
     render(
       <InfoTip label="Approval guardian">Extra screening details</InfoTip>,
     );
@@ -71,6 +71,9 @@ describe('InfoTip', () => {
       name: 'More about Approval guardian',
     });
     fireEvent.click(trigger);
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    expect(screen.getByRole('tooltip').scrollTop).toBe(40);
     const outerDismiss = vi.fn();
     document.addEventListener('keydown', outerDismiss);
     fireEvent.keyDown(trigger, { key: 'Escape' });

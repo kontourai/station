@@ -81,7 +81,7 @@ test.each([
     render(
       <>
         {component}
-        <div>Outside the menu</div>
+        <button type="button">Outside the menu</button>
       </>,
     );
     const trigger = screen.getByRole('button', { name: triggerName });
@@ -99,13 +99,12 @@ test.each([
     expect(document.activeElement).toBe(trigger);
 
     await user.keyboard('{Enter}');
-    if (backdrop) {
-      await user.click(screen.getByRole('button', { name: backdrop }));
-    } else {
-      await user.click(screen.getByText('Outside the menu'));
-    }
+    const outside = screen.getByRole('button', {
+      name: backdrop ?? 'Outside the menu',
+    });
+    await user.click(outside);
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).toBe(backdrop ? trigger : outside);
   },
 );
 
