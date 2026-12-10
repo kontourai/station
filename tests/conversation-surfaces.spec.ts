@@ -218,12 +218,11 @@ test('Activity uses the shared record composer and immediate turn interrupt', as
         const { data } = await stationJson<{
           data: OrchestrationSessionSummary[];
         }>(stations.source, '/api/orchestration/sessions/read-model');
-        const session = data.find(
-          (value) => value.threadId === accepted.data.sessionId,
-        );
+        const lifecycle = data.find(
+          (session) => session.threadId === accepted.data.sessionId,
+        )?.lifecycleState;
         return (
-          session !== undefined &&
-          isSessionLifecycleStateAtRest(session.lifecycleState)
+          lifecycle !== undefined && isSessionLifecycleStateAtRest(lifecycle)
         );
       },
       { timeout: 45_000 },
