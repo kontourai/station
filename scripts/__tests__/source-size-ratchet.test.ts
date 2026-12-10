@@ -34,6 +34,7 @@ function service(functionLines: number) {
 }
 
 function fixture(baseline: {
+  enforced?: boolean;
   files: Record<string, number>;
   functions: Record<string, number>;
 }) {
@@ -61,12 +62,13 @@ function fixture(baseline: {
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, text);
   }
-  const original = JSON.stringify(baseline);
+  const original = JSON.stringify({ enforced: true, ...baseline });
   write(baselinePath, original);
   commit('Seed source size baseline');
   git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
   return {
     commit,
+    git,
     original,
     write,
     readBaseline: () => readFileSync(join(cwd, baselinePath), 'utf8'),
@@ -91,8 +93,14 @@ describe('source size ratchet', () => {
 
     const result = f.run('--update');
     expect(result.status, result.stderr).toBe(1);
-    expect(result.stderr).toContain(`${uiPath} (1002 lines > 1001 line limit)`);
-    expect(result.stderr).toContain(`${paneKey} (702 lines > 701 line limit)`);
+    expect(result.stderr).toContain(
+      `${uiPath} — recorded limit 1001 lines, current 1002 lines, cut 1 line`,
+    );
+    expect(result.stderr).toContain(
+      `${paneKey} — recorded limit 701 lines, current 702 lines, cut 1 line`,
+    );
+    expect(result.stderr).toContain('--update only lowers or transfers');
+    expect(result.stderr).toContain('testing.md#source-size-ratchet');
     expect(f.readBaseline()).toBe(f.original);
   });
 
@@ -107,9 +115,11 @@ describe('source size ratchet', () => {
     f.write(serverPath, service(701));
     const result = f.run();
     expect(result.status, result.stderr).toBe(1);
-    expect(result.stderr).toContain(`${uiPath} (1001 lines > 1000 line limit)`);
     expect(result.stderr).toContain(
-      `${methodKey} (701 lines > 700 line limit)`,
+      `${uiPath} — recorded limit 1000 lines, current 1001 lines`,
+    );
+    expect(result.stderr).toContain(
+      `${methodKey} — recorded limit 700 lines, current 701 lines`,
     );
     expect(result.stderr).not.toContain(paneKey);
   });
@@ -120,6 +130,7 @@ describe('source size ratchet', () => {
     f.write(
       baselinePath,
       JSON.stringify({
+        enforced: true,
         files: { [uiPath]: 1002 },
         functions: { [paneKey]: 701 },
       }),
@@ -129,15 +140,63 @@ describe('source size ratchet', () => {
     const result = f.run();
     expect(result.status, result.stderr).toBe(1);
     expect(result.stderr).toContain(
-      `Baseline ${uiPath} (1002 lines > 1001 line limit)`,
+      `Baseline ${uiPath} — recorded limit 1001 lines, proposed ceiling 1002 lines`,
     );
     expect(result.stderr).toContain(
-      `Baseline ${paneKey} (701 lines > 700 line limit)`,
+      `Baseline ${paneKey} — recorded limit 700 lines, proposed ceiling 701 lines`,
     );
   });
 
+  it('reports advisory growth without blocking or writing until update, then allows enforcement from a refreshed advisory base', () => {
+    const f = fixture({
+      enforced: false,
+      files: { [uiPath]: 1001 },
+      functions: {},
+    });
+    f.write(uiPath, pane(703, 1003));
+
+    const check = f.run();
+    expect(check.status, check.stderr).toBe(0);
+    expect(check.stdout).toContain('ADVISORY | 2 OVERAGES');
+    expect(check.stdout).toContain(
+      `${uiPath} — recorded limit 1001 lines, current 1003 lines, cut 2 lines`,
+    );
+    expect(check.stdout).toContain(
+      '--update records current sizes as ceilings, including increases',
+    );
+    expect(f.readBaseline()).toBe(f.original);
+
+    const update = f.run('--update');
+    expect(update.status, update.stderr).toBe(0);
+    const refreshed = JSON.parse(f.readBaseline());
+    expect(refreshed).toEqual({
+      enforced: false,
+      files: { [uiPath]: 1003 },
+      functions: { [paneKey]: 703 },
+    });
+    f.write(baselinePath, JSON.stringify({ ...refreshed, enforced: true }));
+    f.commit('Enable enforcement from the refreshed snapshot');
+    const enforced = f.run();
+    expect(enforced.status, enforced.stderr).toBe(0);
+    expect(enforced.stdout).toContain('(enforced): 0 overages');
+    f.write(uiPath, pane(704, 1004));
+    expect(f.run().status).toBe(1);
+  });
+
+  it('announces a missing merge base and still enforces recorded ceilings', () => {
+    const f = fixture({ files: { [uiPath]: 1001 }, functions: {} });
+    f.git(['update-ref', '-d', 'refs/remotes/origin/main']);
+    f.write(uiPath, pane(700, 1002));
+    const result = f.run();
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stdout).toContain(
+      'skipped the baseline comparison because the merge base with origin/main is unavailable',
+    );
+    expect(result.stderr).toContain(uiPath);
+  });
+
   it('keeps a route callback ceiling when an earlier route is added', () => {
-    const key = `${serverPath} > get("/existing") callback 2`;
+    const key = `${serverPath} > app.get("/existing") callback 2`;
     const f = fixture({ files: {}, functions: { [key]: 701 } });
     const body = '  void 0;\n'.repeat(699);
     const existingRoute = `app.get('/existing', () => {\n${body}});\n`;
@@ -148,6 +207,107 @@ describe('source size ratchet', () => {
     f.write(serverPath, `app.get('/new', () => true);\n${existingRoute}`);
     const after = f.run();
     expect(after.status, after.stderr).toBe(0);
+  });
+
+  it('keeps the useSendMessage ceiling after inserting an earlier useCallback at net-zero file length', () => {
+    const path = 'src-ui/src/useActiveChatSessionMessaging.ts';
+    const f = fixture({ enforced: false, files: {}, functions: {} });
+    const callback = `  const sendMessage = useCallback(() => {\n${'    void 0;\n'.repeat(1973)}  }, []);\n`;
+    const messaging = (earlier: string) =>
+      `import { useCallback } from 'react';\nfunction useSendMessage() {\n${earlier}\n${callback}  return sendMessage;\n}\n`;
+    f.write(path, messaging(''));
+    const original = f.run('--update');
+    expect(original.status, original.stderr).toBe(0);
+    const snapshot = JSON.parse(f.readBaseline());
+    expect(snapshot.files[path]).toBe(1980);
+    expect(Object.values(snapshot.functions)).toEqual([1975]);
+    f.write(baselinePath, JSON.stringify({ ...snapshot, enforced: true }));
+    f.write(
+      path,
+      messaging('  const noop = useCallback(() => undefined, []);'),
+    );
+    const inserted = f.run();
+    expect(inserted.status, inserted.stderr).toBe(0);
+  });
+
+  it('carries file and function ceilings through a git rename and records the new path', () => {
+    const f = fixture({
+      files: { [uiPath]: 1003 },
+      functions: { [paneKey]: 703 },
+    });
+    const renamed = 'src-ui/src/RenamedPane.tsx';
+    f.write(uiPath, pane(703, 1003));
+    f.commit('Track the original source');
+    f.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    f.git(['mv', uiPath, renamed]);
+    f.write(renamed, pane(703, 1004));
+    const growth = f.run('--update');
+    expect(growth.status, growth.stderr).toBe(1);
+    expect(growth.stderr).toContain(
+      `${renamed} — recorded limit 1003 lines, current 1004 lines`,
+    );
+    f.write(renamed, pane(702, 1002));
+
+    const update = f.run('--update');
+    expect(update.status, update.stderr).toBe(0);
+    expect(JSON.parse(f.readBaseline())).toEqual({
+      enforced: true,
+      files: { [renamed]: 1002 },
+      functions: { [`${renamed} > Pane`]: 702 },
+    });
+    f.commit('Rename the source and record its lower ceilings');
+    const committed = f.run();
+    expect(committed.status, committed.stderr).toBe(0);
+  });
+
+  it('carries an extracted function ceiling and rejects copying or raising it', () => {
+    const f = fixture({
+      files: { [uiPath]: 1003 },
+      functions: { [paneKey]: 703 },
+    });
+    const extracted = 'src-ui/src/ExtractedPane.tsx';
+    const extractedKey = `${extracted} > Pane`;
+    f.write(uiPath, pane(703, 1003));
+    f.commit('Track the original source');
+    f.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    f.write(extracted, pane(703, 703));
+    const copied = f.run();
+    expect(copied.status, copied.stderr).toBe(1);
+    expect(copied.stderr).toContain(
+      `${extractedKey} — recorded limit 700 lines`,
+    );
+
+    f.write(uiPath, 'export { Pane } from "./ExtractedPane";\n');
+    f.write(extracted, pane(704, 704));
+    const grown = f.run();
+    expect(grown.status, grown.stderr).toBe(1);
+    expect(grown.stderr).toContain(
+      `${extractedKey} — recorded limit 703 lines, current 704 lines`,
+    );
+    f.write(extracted, pane(702, 702));
+    const updated = f.run('--update');
+    expect(updated.status, updated.stderr).toBe(0);
+    expect(JSON.parse(f.readBaseline())).toEqual({
+      enforced: true,
+      files: {},
+      functions: { [extractedKey]: 702 },
+    });
+    f.commit('Record the extracted function');
+    const committed = f.run();
+    expect(committed.status, committed.stderr).toBe(0);
+    f.write(
+      baselinePath,
+      JSON.stringify({
+        enforced: true,
+        files: {},
+        functions: { [extractedKey]: 704 },
+      }),
+    );
+    const raised = f.run();
+    expect(raised.status, raised.stderr).toBe(1);
+    expect(raised.stderr).toContain(
+      `Baseline ${extractedKey} — recorded limit 703 lines, proposed ceiling 704 lines`,
+    );
   });
 
   it('accepts shrinkage and leaves the baseline alone in check mode', () => {
@@ -188,6 +348,7 @@ describe('source size ratchet', () => {
     const updated = f.run('--update');
     expect(updated.status, updated.stderr).toBe(0);
     expect(JSON.parse(f.readBaseline())).toEqual({
+      enforced: true,
       files: { [uiPath]: 1003 },
       functions: { [paneKey]: 703 },
     });
@@ -196,10 +357,10 @@ describe('source size ratchet', () => {
     const restored = f.run();
     expect(restored.status, restored.stderr).toBe(1);
     expect(restored.stderr).toContain(
-      `${uiPath} (1004 lines > 1003 line limit)`,
+      `${uiPath} — recorded limit 1003 lines, current 1004 lines`,
     );
     expect(restored.stderr).toContain(
-      `${paneKey} (704 lines > 703 line limit)`,
+      `${paneKey} — recorded limit 703 lines, current 704 lines`,
     );
   });
 });

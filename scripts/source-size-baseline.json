@@ -1,4 +1,5 @@
 {
+  "enforced": false,
   "files": {
     "src-server/analytics/recipient-store.ts": 2110,
     "src-server/domain/agent-registry.ts": 1346,

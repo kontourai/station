@@ -1257,15 +1257,37 @@ gate itself. `gate:ui-contracts` also runs it as part of `verify:static`.
 
 The ratchet counts physical lines in tracked JavaScript, TypeScript and
 stylesheets under `src-ui/src` and `src-server`, excluding tests, fixtures and
-generated sources. It uses the TypeScript syntax tree to measure function
-declarations, methods and callbacks, including nested functions. New files
-may have up to 1,000 lines and new functions up to 700. Existing entries in
-[`source-size-baseline.json`](../../scripts/source-size-baseline.json) can
-shrink from their recorded ceilings. After splitting a file or function,
-run `npm run source-size:ratchet -- --update` to lower the ceilings and
-drop entries that now fit. The gate rejects increased or new baseline entries
-against the branch's common ancestor with `origin/main` once that ancestor
-contains the baseline.
+generated sources. It uses the TypeScript syntax tree to measure declarations,
+methods, and callbacks, including nested functions. The default ceilings are
+1,000 lines per file and 700 per function. Larger sources have individual
+ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.json).
+
+- **Advisory (`"enforced": false`).** Overages appear in the logs and the
+  build continues, including for PRs already armed when the ratchet lands.
+  `npm run source-size:ratchet -- --update` records current sizes, including
+  increases.
+- **Enforced (`"enforced": true`).** Overages fail the check. After shrinking
+  a large file or function, run the same update command to lower its ceiling
+  or drop its entry if it fits the default. If a necessary edit adds lines
+  to a file at its ceiling, remove or extract at least as many lines. An
+  extraction into newly written code still uses the default ceilings.
+  The gate compares proposed ceilings with the common ancestor of the branch
+  and `origin/main` once that ancestor has enforcement enabled. A
+  `Baseline` row flags a proposed ceiling above what the ancestor permits.
+  If the log says the comparison was skipped, fetch `origin/main` and
+  enough history to resolve the common ancestor.
+
+Stage file renames and moved code so Git and the scanner can see their new
+paths. A Git-detected rename carries the file ceiling over, and a uniquely
+identified function can carry its ceiling to another file when its old
+definition is removed. Run the update command to record the new paths. In
+enforced mode those moves inherit the previous ceilings.
+
+The owner enables enforcement in a follow-up PR when the queue is ready.
+Merge current `origin/main`, run the update command while still in advisory
+mode, set `"enforced": true`, and commit both changes together. Run the
+ratchet again to verify the refreshed snapshot. The advisory base allows
+that refresh, and subsequent branches inherit shrink-only ceilings.
 
 ### Pre-push orchestration transfer gate
 
