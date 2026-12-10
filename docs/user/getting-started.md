@@ -853,6 +853,26 @@ of the answer's sheet. For the message that started a chat, both start a new
 chat with the same Agent and Project. When earlier messages have no completed
 answer to fork from, neither is offered; **New chat from this message** remains.
 
+### Use the Chat workspace preview
+
+Turn on **Chat workspace** in **Settings → Advanced → Feature previews**.
+In the chat header, **More** offers **Jump to a turn…** and **New chat from here**
+once the chat has an answer. Project chats can offer **Turn into Task**.
+With **Open and Settled inbox** enabled, **Mark done** moves the chat to
+Settled and **Reopen** brings it back.
+
+Open **Details** to expand or collapse **Setup**, **Usage**, or **Work**.
+**Setup** holds the chat's goal where supported, plus quick controls for reasoning
+and tool details. Use **More in Settings** there to reach **Settings → Chat**
+for display and device preferences.
+
+To change engines, open the composer's model picker and choose a model under
+**Switches agent**. **Switch agent** shows what carries over and what starts
+fresh. With **Stage chat Agent changes** enabled,
+confirm the change and send your next message when you are ready. With that
+preview off, confirming starts the switch right away. Use **/model** to pick
+a model on the current engine.
+
 ### Open a side chat
 
 With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
