@@ -30,6 +30,11 @@
       "cli": ["config get"],
       "tools": ["get_config"]
     },
+    "project-worktree-sizes": {
+      "route": "GET /api/projects/:slug/worktrees/sizes",
+      "exempt": "person-only",
+      "reason": "Project settings measures kept worktrees for a person to review. The route refuses agent callers."
+    },
     "project-worktrees": {
       "route": "GET /api/projects/:slug/worktrees",
       "exempt": "person-only",

@@ -37,6 +37,15 @@ Native consent custody stays separate.
 Account-bound browser approval now uses the same passkey-only
 `device-access-change` transaction, with the pending request and account pinned
 and rechecked at commit. The host CLI retains its operator-credential path.
+
+Both passkey approval paths ask for the requesting device’s matching number on
+the consent origin. The app stages a review with no number. The consent page
+opens with six blank boxes. The decision checks the session, origin, nonce and
+fresh assertion, then rechecks the session, pending request and deciding
+passkey at commit. Account binding also revalidates the provider session.
+The tray’s Review action opens the original request in Station › Devices with
+access. An account-linked request opens only its own Connections review.
+
 The dated passkey proposal below remains the separate operator-session design;
 its former blanket ordinary-device refusals are historical assumptions.
 

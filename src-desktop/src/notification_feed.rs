@@ -1459,7 +1459,7 @@ mod host {
 
     /// Record the link a click asked for and bring the app forward. The
     /// webview takes the link once; a stale one expires.
-    fn open_from_click(app: &AppHandle, link: Option<NotificationOpen>) {
+    pub(crate) fn open_from_click(app: &AppHandle, link: Option<NotificationOpen>) {
         if let Some(link) = link {
             if let Some(state) = app.try_state::<NotificationFeed>() {
                 *state

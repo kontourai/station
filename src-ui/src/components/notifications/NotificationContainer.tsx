@@ -47,7 +47,7 @@ function notificationKey(item: Notification) {
 }
 
 function belongsToApprovalQueue(item: Notification) {
-  return item.type === 'tool-approval' || item.type === 'pairing-request';
+  return item.type === 'tool-approval';
 }
 
 function ToastCard({
@@ -55,7 +55,6 @@ function ToastCard({
   dismissToast,
   getSessionShortcut,
   handleNavigateTo,
-  handleAction,
   onActivate,
   clickable,
   swipeToDismiss = false,
@@ -69,14 +68,6 @@ function ToastCard({
     metadata: Record<string, unknown>,
     toastId: string,
   ) => void;
-  /**
-   * Optional: only the approval-queue call site (tool-approval/pairing-request
-   * items) ever needs this — the transient toast-stack call site filters
-   * those types out entirely (see `transientNotifications` below), so it has
-   * no real `handleAction` to pass and shouldn't need to invent one just to
-   * satisfy a prop this component structurally never exercises there.
-   */
-  handleAction?: (notificationId: string, actionId: string) => void;
   onActivate?: () => void;
   clickable: boolean;
   /** Transient toasts only: a touch swipe sideways dismisses the card. */
@@ -93,29 +84,24 @@ function ToastCard({
   const isApproval = notification.type === 'tool-approval';
   const isActivity = notification.type === 'tool-activity';
   const isTurn = notification.type === 'turn-activity';
-  const isPairing = notification.type === 'pairing-request';
   const eyebrow = isApproval
     ? 'Approval request'
     : isActivity
       ? 'Tool activity'
       : isTurn
         ? 'Agent turn'
-        : isPairing
-          ? 'Access request'
-          : null;
-  // Any notification that carries actions can be a decision (a tool approval,
-  // a pairing request, or a decision a newer server sends), so all of them
-  // hold custom CSS off while shown.
+        : null;
+  // Notifications with decision actions hold custom CSS off while shown.
   useDecisionSurface(
     'approval-toast',
-    isApproval || isPairing || (notification.actions?.length ?? 0) > 0,
+    isApproval || (notification.actions?.length ?? 0) > 0,
   );
   const cardRef = useRef<HTMLElement>(null);
   const swipe = useSwipeToDismiss(swipeToDismiss, () =>
     dismissToast(notification.id),
   );
   useEffect(() => {
-    if (isApproval || isPairing) return;
+    if (isApproval) return;
     const element = cardRef.current;
     if (!element) return;
     const visible = () => {
@@ -153,7 +139,7 @@ function ToastCard({
         toastStore.pause(notification.id, reason, false);
       }
     };
-  }, [notification.id, isApproval, isPairing]);
+  }, [notification.id, isApproval]);
   const shortcut = getSessionShortcut(notification.sessionId);
   // #4470: error toasts offer Troubleshoot here, at the one renderer, rather
   // than at each of the call sites that raise one. Not when the toast already
@@ -169,7 +155,7 @@ function ToastCard({
     const action = notification.actions?.[index];
     if (!action || !toastStore.isCurrentScope(notification.stationScope))
       return;
-    if (isApproval || isPairing) {
+    if (isApproval) {
       action.onClick();
       dismissToast(notification.id);
     } else toastStore.runAction(notification.id, index);
@@ -231,7 +217,6 @@ function ToastCard({
           ? `toast-card--${notification.type}`
           : '',
         isApproval ? 'toast-card--approval' : '',
-        isPairing ? 'toast-card--pairing' : '',
         isTurn ? 'toast-card--turn' : '',
         clickable ? 'toast-card--clickable' : '',
         swipeToDismiss ? 'toast-card--swipe' : '',
@@ -338,11 +323,7 @@ function ToastCard({
           type="button"
           className="toast-card__dismiss"
           aria-label={
-            isApproval
-              ? 'Dismiss approval alert'
-              : isPairing
-                ? 'Dismiss pairing request'
-                : 'Dismiss notification'
+            isApproval ? 'Dismiss approval alert' : 'Dismiss notification'
           }
           onClick={(event) => {
             event.stopPropagation();
@@ -401,27 +382,7 @@ function ToastCard({
         </p>
       )}
 
-      {notification.onNavigate &&
-        !notification.actions?.length &&
-        !isPairing && (
-          <div className="toast-card__actions">
-            <button
-              type="button"
-              className="toast-card__action toast-card__action--primary"
-              onClick={(event) => {
-                event.stopPropagation();
-                if (!toastStore.isCurrentScope(notification.stationScope))
-                  return;
-                notification.onNavigate?.();
-                dismissToast(notification.id);
-              }}
-            >
-              Open chat
-            </button>
-          </div>
-        )}
-
-      {isPairing && !notification.actions && (
+      {notification.onNavigate && !notification.actions?.length && (
         <div className="toast-card__actions">
           <button
             type="button"
@@ -429,28 +390,16 @@ function ToastCard({
             onClick={(event) => {
               event.stopPropagation();
               if (!toastStore.isCurrentScope(notification.stationScope)) return;
-              handleAction?.(notification.id, 'allow');
+              notification.onNavigate?.();
               dismissToast(notification.id);
             }}
           >
-            Allow
-          </button>
-          <button
-            type="button"
-            className="toast-card__action toast-card__action--danger"
-            onClick={(event) => {
-              event.stopPropagation();
-              if (!toastStore.isCurrentScope(notification.stationScope)) return;
-              handleAction?.(notification.id, 'deny');
-              dismissToast(notification.id);
-            }}
-          >
-            Deny
+            Open chat
           </button>
         </div>
       )}
 
-      {notification.metadata?.navigateTo != null && !isPairing && (
+      {notification.metadata?.navigateTo != null && (
         <div className="toast-card__actions">
           <button
             type="button"
@@ -671,16 +620,6 @@ export function NotificationContainer() {
     }
   };
 
-  const handleAction = useCallback(
-    (notificationId: string, actionId: string) => {
-      fetch(`/api/notifications/${notificationId}/action/${actionId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      }).catch(() => undefined);
-    },
-    [],
-  );
-
   const getSessionShortcut = (sessionId: string | undefined): string | null => {
     if (!sessionId || coarsePointer) return null;
     const sessionIndex = activeChatIds.indexOf(sessionId);
@@ -768,7 +707,6 @@ export function NotificationContainer() {
                 dismissToast={dismissToast}
                 getSessionShortcut={getSessionShortcut}
                 handleNavigateTo={handleNavigateTo}
-                handleAction={handleAction}
                 clickable={false}
                 queueKey={approvalQueueKey}
                 onMenuOpenChange={trackToastMenu}
