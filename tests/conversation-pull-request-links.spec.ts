@@ -78,7 +78,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
   const paneStyles = await build({
     stdin: {
       contents:
-        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/editor-controls.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/chat/chat.css";@import "./src-ui/src/components/pull-requests/pull-request-chips.css";@import "./src-ui/src/components/pull-requests/PullRequestRow.css";@import "./src-ui/src/components/pull-requests/LinkPullRequestField.css";@import "./src-ui/src/components/coding-layout/CodingDiffPaneBody.css";@import "./src-ui/src/components/coding-layout/BranchToolbar.css";@import "./src-ui/src/components/coding-layout/DiffPanel.css";@import "./src-ui/src/components/coding-layout/PullRequestsPanel.css";@import "./src-ui/src/components/coding-layout/PullRequestDependencyStacks.css";',
+        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/editor-controls.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/chat/chat.css";@import "./src-ui/src/components/StatusChip.css";@import "./src-ui/src/components/AnchoredMenu.css";@import "./src-ui/src/components/pull-requests/PullRequestRow.css";@import "./src-ui/src/components/pull-requests/LinkPullRequestField.css";@import "./src-ui/src/components/coding-layout/CodingDiffPaneBody.css";@import "./src-ui/src/components/coding-layout/BranchToolbar.css";@import "./src-ui/src/components/coding-layout/DiffPanel.css";@import "./src-ui/src/components/coding-layout/PullRequestsPanel.css";@import "./src-ui/src/components/coding-layout/PullRequestDependencyStacks.css";',
       resolveDir: ROOT,
       loader: 'css',
     },
@@ -150,7 +150,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
   const styles = await build({
     stdin: {
       contents:
-        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/pull-requests/pull-request-chips.css";@import "./src-ui/src/components/pull-requests/PullRequestRow.css";@import "./src-ui/src/components/pull-requests/LinkPullRequestField.css";@import "./src-ui/src/components/pull-requests/ConversationPullRequestLinks.css";@import "./src-ui/src/components/coding-layout/PullRequestDependencyStacks.css";main{padding:0 12px;box-sizing:border-box}',
+        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/StatusChip.css";@import "./src-ui/src/components/AnchoredMenu.css";@import "./src-ui/src/components/pull-requests/PullRequestRow.css";@import "./src-ui/src/components/pull-requests/LinkPullRequestField.css";@import "./src-ui/src/components/pull-requests/ConversationPullRequestLinks.css";@import "./src-ui/src/components/coding-layout/PullRequestDependencyStacks.css";main{padding:0 12px;box-sizing:border-box}',
       resolveDir: ROOT,
       loader: 'css',
     },

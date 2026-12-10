@@ -456,6 +456,13 @@ test.describe('core journey accessibility gate', () => {
 
     const dialog = page.getByRole('dialog', { name: 'New Project' });
     await expect(dialog).toBeVisible();
+    const close = dialog.getByRole('button', { name: 'Close new project' });
+    await expect
+      .poll(async () => {
+        const target = await close.boundingBox();
+        return target ? Math.min(target.width, target.height) : 0;
+      })
+      .toBeGreaterThanOrEqual(44);
     await expect(page).toHaveURL(/\/projects\/new$/);
 
     await page.goBack();
@@ -475,9 +482,8 @@ test.describe('core journey accessibility gate', () => {
     await expect
       .poll(async () => (await name.boundingBox())?.width ?? 0)
       .toBeGreaterThan(300);
-    await expect
-      .poll(async () => (await close.boundingBox())?.width ?? 0)
-      .toBe(44);
+    await expect(close).toHaveCSS('width', '32px');
+    await expect(close).toHaveCSS('height', '32px');
     await name.fill('Contrast proof');
     const create = page.getByRole('button', {
       name: 'Create project',

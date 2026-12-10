@@ -297,6 +297,22 @@ test.describe('Monitoring', () => {
     await expect(messageCounts).toHaveText(['12', '7']);
 
     const logEntries = page.locator('.log-entry');
+    const reloadHistory = async () => {
+      await Promise.all([
+        page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            response.ok() &&
+            response.request().method() === 'GET' &&
+            url.pathname === '/monitoring/events' &&
+            url.searchParams.has('start') &&
+            url.searchParams.has('end')
+          );
+        }),
+        page.reload(),
+      ]);
+      await expect(logEntries).toHaveCount(5);
+    };
     await expect(logEntries).toHaveCount(5);
     await expect(logEntries.filter({ hasText: 'AGENT-START' })).toHaveCount(1);
     await expect(logEntries.filter({ hasText: 'TOOL-CALL' })).toHaveCount(1);
@@ -334,8 +350,7 @@ test.describe('Monitoring', () => {
     await expect(page.getByText(/conversation:alpha-/)).toBeVisible();
     await expect(logEntries).toHaveCount(3);
 
-    await page.reload();
-    await expect(logEntries).toHaveCount(5);
+    await reloadHistory();
 
     await logEntries
       .filter({ hasText: 'TOOL-CALL' })
@@ -344,8 +359,7 @@ test.describe('Monitoring', () => {
     await expect(page.getByText('tool:tool-call-alpha-000001')).toBeVisible();
     await expect(logEntries).toHaveCount(2);
 
-    await page.reload();
-    await expect(logEntries).toHaveCount(5);
+    await reloadHistory();
 
     await logEntries
       .filter({ hasText: 'HEALTH' })

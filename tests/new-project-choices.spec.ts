@@ -4,6 +4,8 @@ import { test } from './helpers/fixture-audit';
 test('new project icon choices and Home scope render at desktop and phone widths', async ({
   page,
 }, testInfo) => {
+  // Initial load and six viewport/theme navigations all boot the real shell.
+  test.setTimeout(60_000);
   const stationHome = page
     .getByRole('button', { name: 'Station home', exact: true })
     .or(page.getByRole('link', { name: 'Station home', exact: true }));
