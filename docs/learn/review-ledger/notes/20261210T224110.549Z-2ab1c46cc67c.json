@@ -1,0 +1,7 @@
+{
+  "revision": "5e3ff9f8f398498ecf95c1ad0450bb3cd1ab3374",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the reset confirmation coverage after the fixture started modeling both config readers. The test drains its modeled reads before Playwright disposes the page, retaining the exact Station reset and device exclusion assertions.","inputs":["tests/settings.spec.ts"]}
+  ]
+}
