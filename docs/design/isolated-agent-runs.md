@@ -224,9 +224,9 @@ and submodule data before clearing any of them. A locked record stays in
 Git even when its drive is offline. Station uses plain Git removal for an
 unlocked, missing checkout once the checks pass. Station adds a replacement
 with a plain Git add. On POSIX, Git receives SIGTERM first when creation
-times out so it can clean up. A checkout with Git's initializing lock and
-no index is refused. A Git lock on a complete checkout still lets Station
-use it. An operator can check the unfinished folder and use
+times out so it can clean up. Station refuses adoption, reuse and
+continuation when Git's record shows an initializing lock and no index.
+Station can use a complete checkout that a person locked. An operator can check the unfinished folder and use
 `git worktree remove --force --force` before dispatching again.
 
 **Cleanup policy.** Session-exit cleanup records
@@ -273,7 +273,16 @@ reads activity from the chat's current Session and worktree ownership from
 its first Session. Requests for the same Project share a Git worktree listing
 when they arrive before the read starts. The view refreshes after a
 discard and when the window regains focus. If the repository changes during
-the read, Station tries again once. A personal Station's owner can also see
+the read, Station tries again once. Each caller waits up to eight seconds.
+Each worktree path probe waits up to two seconds and is reused until its
+filesystem call returns. The list's worktree path probes and the size
+reader share two outstanding filesystem slots so worktree checks leave room
+in Node's shared filesystem thread pool. A dead mount can take both slots
+when the walker hangs below the mount and a list probe hangs on its root.
+Until a call returns, affected rows across Projects can read **Could not check
+folder** and new size jobs report busy. Admitted size jobs stay queued. Git discovery and repository confinement
+have separate checks. A Git registration whose lead-back check could not be read
+shows **Could not check folder**. A personal Station's owner can also see
 other linked checkouts. Station leaves out the main checkout, Project folders
 and their nested checkouts, and checkouts containing a chat's recorded working
 folder, even if that working folder has been deleted. It also leaves out
@@ -281,6 +290,30 @@ checkouts containing the Station home or process working folder. Worktree
 names used for chats, Tasks or reviews are excluded. Station
 shows the folder path and offers Copy only for paths with the safe characters
 listed in the [API reference](../reference/api.md#kept-project-worktrees).
+
+The **Kept worktree sizes** preview queues a separate background metadata
+read after listing verified folders. The request can return before the
+walk starts. A single reader rotates across Projects and measures the least
+recently active folder in each Project first. It walks without following symbolic links or
+descending onto another device. POSIX sizes use allocated blocks and Windows
+sizes use logical bytes. Shared hard-linked bytes count only when every link
+was found in the folder. Windows volumes without enough link metadata can
+report an unknown size. Copy-on-write clones can share blocks that the
+estimate counts more than once. Its number describes the folder's estimated
+size, and the space reclaimed can differ. Station limits each walk to one
+minute, one million entries, 250,000 hard-link groups, and 16 MiB of pending
+directory paths. The five-second request budget covers its list read only.
+A partial result stays in memory for one hour and can be retried. If the
+previous filesystem call is still outstanding, the row waits for that call.
+An unreadable result is checked again only when someone retries it while it
+remains cached. Complete sizes stay in memory for up to 24 hours. The cache
+holds 512 entries and activity changes invalidate sizes. A turn starting cancels that chat's
+measurement. Turning off the preview, stopping Station, or five minutes
+without a new queue entry or explicit retry stops queued and active work.
+An aborted walk releases the reader. Its pending filesystem call still holds
+one of the two shared slots until it returns.
+The visible panel polls queued jobs every three seconds, slowing to 15 seconds
+after three minutes. Leaving or hiding the panel stops those requests.
 
 An ephemeral start
 (a webhook delivery) is hidden and never continued, so it keeps the cleanup

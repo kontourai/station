@@ -38,24 +38,40 @@ export async function raceWithSignal<T>(
   });
 }
 
-export async function awaitSettlementWithin(
+export async function withinDeadline<T, U>(
+  operation: Promise<T>,
+  timeoutMs: number,
+  onTimeout: () => U,
+): Promise<T | U> {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<U>((resolve, reject) => {
+    timer = setTimeout(() => {
+      try {
+        resolve(onTimeout());
+      } catch (error) {
+        reject(error);
+      }
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([operation, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function awaitSettlementWithin(
   operation: Promise<unknown>,
   timeoutMs: number,
 ): Promise<boolean> {
-  let timer: NodeJS.Timeout | undefined;
-  const settled = operation.then(
-    () => true,
-    () => true,
+  return withinDeadline(
+    operation.then(
+      () => true,
+      () => true,
+    ),
+    timeoutMs,
+    () => false,
   );
-  const deadline = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), timeoutMs);
-  });
-  try {
-    return await Promise.race([settled, deadline]);
-  } finally {
-    if (timer) clearTimeout(timer);
-    void operation.catch(() => undefined);
-  }
 }
 
 export async function mapWithConcurrency<T, R>(

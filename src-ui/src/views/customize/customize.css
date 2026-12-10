@@ -60,7 +60,7 @@
 
 .customize-nav__item[aria-current="page"] {
   background: color-mix(in srgb, var(--k-action) 12%, var(--k-panel));
-  color: var(--k-action);
+  color: var(--k-text);
 }
 
 .customize-nav__item > svg {
@@ -69,7 +69,7 @@
 }
 
 .customize-nav__item[aria-current="page"] > svg {
-  color: currentColor;
+  color: var(--k-action);
 }
 
 .customize-item__label {

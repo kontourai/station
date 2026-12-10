@@ -68,8 +68,8 @@ to it. Use `setup existing` for an endpoint you choose.
 
 The CLI registers a device request and waits. An operator approves it **on the
 host** (`station environment access approve <request-id>` there, with the
-existing Station home selected). When they do,
-the CLI stores the issued bearer credential in the operating-system keyring and
+existing Station home selected). The operator enters the six digits shown by
+the waiting CLI. On approval, the CLI stores the issued bearer credential in the operating-system keyring and
 saves only its reference with the Station entry. That Station becomes the
 default only after pairing succeeds. On macOS the Keychain is reached through
 `/usr/bin/security`, so one **Always Allow** survives upgrades. A Keychain wait

@@ -1424,7 +1424,7 @@ describe('the chat’s own worktree', () => {
               head: present.head,
             }),
         locked: true,
-        lockReason: 'External drive',
+        lockReason: '<strong>External drive</strong>',
         blockedDetail,
       };
       const row = await worktreeRow();
@@ -1432,7 +1432,9 @@ describe('the chat’s own worktree', () => {
       const dialog = within(await screen.findByRole('alertdialog'));
       await dialog.findByText(blockedDetail);
       expect(dialog.getByText('Lock reason')).toBeTruthy();
-      expect(dialog.getByText('External drive').tagName).toBe('BDI');
+      const reason = dialog.getByText('<strong>External drive</strong>');
+      expect(reason.tagName).toBe('BDI');
+      expect(reason.querySelector('strong')).toBeNull();
       expect(
         dialog.getByRole('button', { name: 'Discard worktree' }),
       ).toHaveProperty('disabled', true);
