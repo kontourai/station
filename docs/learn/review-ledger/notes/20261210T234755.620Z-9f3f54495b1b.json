@@ -1,0 +1,33 @@
+{
+  "revision": "f23921a29e21e67db8290d00f150250b5a2bd38e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Open and Settled and Settle when merged descriptions against ConversationWorkStateProvider. The SDK adapter reads the query timestamp and scope key. The provider uses the same previews, API calls, authority checks and mutation paths.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/useConversationWorkState.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Traced the installed layout through SDKAdapter and the reference pane. The Ops Cockpit preview controls the pane content. The SDK bindings supply general scoped reads, and the Standing Agents route has its own preview and access check. Work sources and stale observations follow the SDK reference.","inputs":["docs/design/extensibility-audit.md","examples/ops-cockpit/README.md","packages/sdk/src/standing-agent-inventory.ts","packages/sdk/src/work-lanes.ts","src-ui/src/views/home/usePluginWorkLanes.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked plugin installation, granted permissions and Agent visibility claims against the SDK context change. The new work reader supplies projection data on installed plugin hosts and depends on the Station authority. It changes no Agent definition, installation or grant.","inputs":["docs/guides/agent-configuration.md","packages/sdk/src/providers.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the linked Feature previews table and the workflows named here. The Ops Cockpit row describes the reference pane and its Standing Agents dependency. The named Agent efficiency previews and their instructions are unaffected.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Ops Cockpit settings row against its default-off registry bind and the pane selector. The reference pane renders its opt-in prompt while off. Shared SDK reads keep their own authority and preview rules, matching the UI entry-point guidance.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Followed the SDK reference link to the mounted work projections and scoped Standing Agent reader. The integration entry points still use the SDK contract, and the reference identifies which preview governs each reader and pane.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced useWorkLanes to the mounted host's sessions, conversation inventory, Tasks, remote sessions, Project metadata, and matched settlement snapshot. Checked terminal work placement, omission of unauthorized metadata, and the timestamp of held reads. Checked Standing Agent refresh failures and terminal refusals in the SDK query.","inputs":["docs/reference/sdk.md","packages/sdk/src/providers.tsx","packages/sdk/src/standing-agent-inventory.ts","packages/sdk/src/work-lanes.ts","src-ui/src/core/SDKAdapter.tsx","src-ui/src/views/home/usePluginWorkLanes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Ops Cockpit registry row against the installed Work lanes pane. This preview reveals the two inventories in the reference pane. Standing Agents uses its own server preview and caller authority. Shared SDK reads keep their ordinary access rules.","inputs":["docs/user/settings.md"]},
+
+    {"path":"examples/coding-starter/README.md","note":"Checked the verified host provider, pane binding and action chrome in SDKAdapter. The added work reader leaves the example's Workspace and Diff descriptors, action wiring, consent and installation as documented.","inputs":["examples/coding-starter/README.md","src-ui/src/core/SDKAdapter.tsx"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Checked provider registration and layout navigation claims against SDKProvider. Its context and LayoutProvider still carry the same provider and navigation bindings. The new optional work snapshot uses a separate context field.","inputs":["examples/enterprise-layout/README.md","packages/sdk/src/providers.tsx"]},
+
+    {"path":"examples/minimal-layout/README.md","note":"Checked the installed workspace pane's SDK binding and related panes contract. SDKAdapter supplies the same related panes and navigation values together with the optional work snapshot. Source preview and install still follow the same manifest route.","inputs":["examples/minimal-layout/README.md","src-ui/src/core/SDKAdapter.tsx"]},
+
+    {"path":"examples/ops-cockpit/README.md","note":"Checked build and install commands, Work lanes opt-in, the separate Standing Agents preview, the held observations, and the source of each metadata pill against the reference module and host adapter. The layout and Chat grant remain independently managed.","inputs":["examples/ops-cockpit/README.md","examples/ops-cockpit/src/index.tsx","packages/sdk/src/standing-agent-inventory.ts","packages/sdk/src/work-lanes.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the canonical SDK reference route. It now documents work sources, held observations, and the feature preview boundary while keeping the public import and authority guidance.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the Plugin Quick Start and hook usage against SDKProvider and SDKAdapter. Station continues to supply the public hook context for installed panes. The new optional work field does not alter the project's build, grant or provider setup.","inputs":["packages/sdk/README.md","packages/sdk/src/providers.tsx","src-ui/src/core/SDKAdapter.tsx"]}
+  ]
+}
