@@ -506,6 +506,58 @@ function createRuntimeMessageProjection(
     if (request && hasRuntimeEventContentRefs(part.args))
       part.approvalContentEvent = request;
   };
+  // An approval that opened before its tool's own `tool.started` (the order
+  // the Ollama adapter records, and one an adapter may record with the call's
+  // id or item id already named) has no row to carry it yet, so it opens a
+  // record of its own. When the call's row appears, the request is bound to it
+  // and the record is taken back, so the decision is on the call's row, where
+  // a reload reads it.
+  const unboundApprovals = new Map<
+    string,
+    {
+      ev: Extract<CanonicalRuntimeEvent, { method: 'request.opened' }>;
+      part: MessagePart;
+      /** The call the request named before that call started, when it did. */
+      callId?: string;
+    }
+  >();
+  const bindApproval = (
+    target: MessagePart,
+    ev: Extract<CanonicalRuntimeEvent, { method: 'request.opened' }>,
+  ) => {
+    const toolName = ev.payload?.toolName ?? ev.payload?.tool;
+    target.needsApproval = true;
+    target.approvalId = ev.requestId;
+    target.approvalThreadId = ev.threadId;
+    target.approvalEventId = ev.eventId;
+    if (typeof toolName === 'string' && toolName.trim())
+      target.approvalToolName = toolName;
+    else delete target.approvalToolName;
+    target.approvalSessionGrant = toolRequestSessionGrantFromPayload(
+      ev.payload,
+    );
+    target.approvalServerGrant = toolRequestServerGrantFromPayload(ev.payload);
+    const ruleGrant = toolRequestRuleGrantFromPayload(ev.payload);
+    if (ruleGrant) target.approvalRuleGrant = ruleGrant;
+    else delete target.approvalRuleGrant;
+    if (toolRequestAllGrantFromPayload(ev.payload))
+      target.approvalAllGrant = true;
+    else delete target.approvalAllGrant;
+    // docs/design/event-content-spill.md: what a surface must load whole
+    // before it offers Allow.
+    if (!standingUnresolved) {
+      approvalRequestByPart.set(target, ev);
+      if (ev.spilledContent || hasRuntimeEventContentRefs(target.args))
+        target.approvalContentEvent = ev;
+      else delete target.approvalContentEvent;
+    }
+    target.state = 'awaiting-approval';
+    approvalTargets.set(ev.requestId, target);
+    openApprovalParts.set(approvalKey(ev.threadId, ev.requestId), {
+      part: target,
+      subagent: isSubagentApprovalRequest(ev.payload),
+    });
+  };
   const approvalKey = (threadId: string, requestId: string) =>
     `${threadId}\u0000${requestId}`;
   /**
@@ -1350,6 +1402,31 @@ function createRuntimeMessageProjection(
         toolsByCallId.set(ev.toolCallId, part);
         toolPartThread.set(part, ev.threadId);
         parts.push(part);
+        for (const [key, unbound] of unboundApprovals) {
+          const record = unbound.part.inputRequestRecord;
+          const asked =
+            unbound.ev.payload?.toolName ?? unbound.ev.payload?.tool;
+          // By the call id (a Codex request's item id is its call id) the
+          // request named, when it named one; otherwise by the tool's name.
+          const sameCall =
+            unbound.callId !== undefined
+              ? unbound.callId === ev.toolCallId
+              : asked !== undefined && asked === ev.toolName;
+          if (
+            record?.outcome !== 'pending' ||
+            !openApprovalParts.has(key) ||
+            unbound.ev.threadId !== ev.threadId ||
+            !sameCall
+          )
+            continue;
+          const at = parts.indexOf(unbound.part);
+          if (at === -1) continue;
+          parts.splice(at, 1);
+          openApprovalParts.delete(key);
+          unboundApprovals.delete(key);
+          bindApproval(part, unbound.ev);
+          break;
+        }
         break;
       }
       case 'tool.completed': {
@@ -1628,6 +1705,7 @@ function createRuntimeMessageProjection(
             subagent: isSubagentApprovalRequest(ev.payload),
             ...(ev.blocking === false ? { nonblocking: true as const } : {}),
           });
+          return part;
         };
         // A form is answered with content on its own card, never as a
         // tool's Allow/Deny.
@@ -1643,7 +1721,18 @@ function createRuntimeMessageProjection(
           break;
         }
         const toolName = ev.payload?.toolName ?? ev.payload?.tool;
-        const toolCallId = ev.payload?.toolCallId;
+        // The call an approval is for: the id the adapter reports, or (Codex)
+        // the item id its request names. An item id counts only when a call
+        // with that id has already started, so it never overrides the name
+        // fallback for an adapter whose item ids are not call ids.
+        const itemId = ev.payload?.itemId;
+        const reportedCallId = ev.payload?.toolCallId;
+        const toolCallId =
+          typeof reportedCallId === 'string'
+            ? reportedCallId
+            : typeof itemId === 'string' && toolsByCallId.has(itemId)
+              ? itemId
+              : reportedCallId;
         // #2316: a request id is answerable only by the session that minted
         // it. A conversation window folds every session in its lineage, and a
         // name-only match could bind one session's open request onto another
@@ -1678,39 +1767,7 @@ function createRuntimeMessageProjection(
                   )
               : undefined;
         if (target) {
-          target.needsApproval = true;
-          target.approvalId = ev.requestId;
-          target.approvalThreadId = ev.threadId;
-          target.approvalEventId = ev.eventId;
-          if (typeof toolName === 'string' && toolName.trim())
-            target.approvalToolName = toolName;
-          else delete target.approvalToolName;
-          target.approvalSessionGrant = toolRequestSessionGrantFromPayload(
-            ev.payload,
-          );
-          target.approvalServerGrant = toolRequestServerGrantFromPayload(
-            ev.payload,
-          );
-          const ruleGrant = toolRequestRuleGrantFromPayload(ev.payload);
-          if (ruleGrant) target.approvalRuleGrant = ruleGrant;
-          else delete target.approvalRuleGrant;
-          if (toolRequestAllGrantFromPayload(ev.payload))
-            target.approvalAllGrant = true;
-          else delete target.approvalAllGrant;
-          // docs/design/event-content-spill.md: what a surface must load
-          // whole before it offers Allow.
-          if (!standingUnresolved) {
-            approvalRequestByPart.set(target, ev);
-            if (ev.spilledContent || hasRuntimeEventContentRefs(target.args))
-              target.approvalContentEvent = ev;
-            else delete target.approvalContentEvent;
-          }
-          target.state = 'awaiting-approval';
-          approvalTargets.set(ev.requestId, target);
-          openApprovalParts.set(approvalKey(ev.threadId, ev.requestId), {
-            part: target,
-            subagent: isSubagentApprovalRequest(ev.payload),
-          });
+          bindApproval(target, ev);
         } else if (
           ev.requestType === 'approval' ||
           ev.requestType === 'permission'
@@ -1720,7 +1777,25 @@ function createRuntimeMessageProjection(
           const named = toolRequestDisplayName(
             toolRequestFromPayload(ev.payload).toolName,
           );
-          openRecord('decision', named || 'A tool call', ev.title);
+          const record = openRecord(
+            'decision',
+            named || 'A tool call',
+            ev.title,
+          );
+          // Remembered for the call that has not started yet: by the id the
+          // request names when it names one, else by the tool's name.
+          const early =
+            typeof reportedCallId === 'string'
+              ? reportedCallId
+              : typeof itemId === 'string'
+                ? itemId
+                : undefined;
+          if (early !== undefined || typeof toolName === 'string')
+            unboundApprovals.set(approvalKey(ev.threadId, ev.requestId), {
+              ev,
+              part: record,
+              callId: early,
+            });
         }
         break;
       }

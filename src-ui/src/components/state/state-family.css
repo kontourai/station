@@ -1,0 +1,193 @@
+/* The state family: Empty, FilteredEmpty and ErrorState (which wraps Empty).
+   Console Kit draws `Empty` as a centred card with a dashed frame; Station
+   draws it as the audit's one shape (visual system section 3):
+
+   - in a list (`compact`, and the plain default with an icon): a
+     left-aligned row, a 32px badge, one line, one action;
+   - centred only for an empty pane (`prominent`);
+   - never a dashed frame. Dashed borders belong to drop zones, and the
+     `state-primitives:ratchet` rejects them on an empty selector.
+
+   The doubled class lifts these over the kit rules without depending on
+   which stylesheet loads last. */
+
+.empty.empty--compact,
+.empty.empty--prominent {
+  border: 0;
+  border-radius: var(--st-radius-card);
+}
+
+/* A row: badge, then the label with an optional second line, then the one
+   action. Grid areas hold that shape without wrapping the kit's flat markup. */
+.empty.empty--compact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon label action"
+    "icon description action";
+  align-items: center;
+  justify-content: stretch;
+  gap: 0;
+  padding: var(--st-row-y) var(--st-row-x);
+  text-align: left;
+}
+
+.empty--compact > .empty__icon {
+  grid-area: icon;
+  margin-inline-end: var(--st-row-x);
+}
+
+.empty--compact > .empty__label {
+  grid-area: label;
+  align-self: end;
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
+  line-height: var(--st-leading-tight);
+  overflow-wrap: anywhere;
+}
+
+/* Without a second line the label owns the row and centres on the badge and the
+   action; with one, it sits above it. */
+.empty--compact > .empty__label:not(:has(+ .empty__description)) {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.empty--compact > .empty__description {
+  grid-area: description;
+  align-self: start;
+  margin: 0;
+  font-size: var(--st-meta);
+  line-height: var(--st-leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.empty--compact > .empty__action {
+  grid-area: action;
+  margin: 0 0 0 var(--st-row-x);
+  align-self: center;
+}
+
+/* A pane with nothing in it: the only centred form. */
+.empty.empty--prominent {
+  gap: var(--st-space-label);
+  padding: var(--st-space-section) var(--st-row-x);
+}
+
+.empty--prominent > .empty__label {
+  font-size: var(--st-heading);
+  font-weight: var(--st-w-medium);
+}
+
+.empty--prominent > .empty__description {
+  max-width: 44ch;
+  font-size: var(--st-body);
+}
+
+/* The 32px badge, for a row and for a pane alike. */
+.empty--compact > .empty__icon,
+.empty--prominent > .empty__icon {
+  width: var(--st-control-h);
+  height: var(--st-control-h);
+  flex: none;
+  border-radius: var(--st-radius-control);
+  background: var(--st-sunken);
+  color: var(--st-text-muted);
+  font-size: var(--st-icon);
+}
+
+.empty--compact > .empty__icon svg,
+.empty--prominent > .empty__icon svg {
+  width: var(--st-icon);
+  height: var(--st-icon);
+}
+
+/* A narrow list (the sidebar): the same row without the badge box. A bare mark
+   sits in the leading slot, the label is body type, and a second line has no
+   room, so it is dropped. An empty row passes no icon: it is one more muted,
+   regular line at the section's text indent, like the hint under it. An
+   error's mark keeps the danger ink from `.error-state__icon`. */
+.empty.empty--compact.empty--glyph {
+  padding-block: var(--st-space-label);
+  /* A narrow list (the sidebar's) has no room for the label and Retry side by
+     side: the label kept about 67px and split "Couldn't" in two. The glyph
+     leads, the label takes the row's width, and Retry sits under it. */
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "icon label"
+    ". action";
+}
+
+.empty.empty--compact.empty--glyph > .empty__label {
+  grid-row: auto;
+}
+
+.empty.empty--compact.empty--glyph > .empty__icon {
+  align-self: start;
+}
+
+.empty.empty--compact.empty--glyph > .empty__action {
+  margin: 0;
+  justify-self: start;
+}
+
+.empty.empty--glyph > .empty__icon {
+  width: var(--st-icon);
+  height: var(--st-icon);
+  background: none;
+}
+
+.empty.empty--glyph > .empty__label {
+  font-size: var(--st-body);
+  font-weight: var(--st-w-regular);
+}
+
+.empty.empty--glyph > .empty__description {
+  display: none;
+}
+
+.empty.empty--compact.empty--glyph:not(:has(> .empty__icon)) {
+  padding-inline: var(--k-space-2);
+}
+
+.empty.empty--glyph:not(:has(> .empty__icon)) > .empty__label {
+  color: var(--st-text-muted);
+}
+
+/* Held rows: the one-line "From 4:52 PM · Refresh" under a list that kept
+   what it already had. See `HeldReadNote`. */
+.held-read-note {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-label);
+  min-height: var(--st-control-h-sm);
+  padding: 0 var(--st-row-x);
+  color: var(--st-text-muted);
+  font-size: var(--st-meta);
+  line-height: var(--st-leading-tight);
+}
+
+.held-read-note__time {
+  min-width: 0;
+}
+
+/* A 14px mark, so the note reads by shape as well as by ink: in muted ink
+   it is a clock, in caution ink (offline) a broken signal. */
+.held-read-note__glyph {
+  display: inline-flex;
+  flex: none;
+  font-size: var(--st-icon-sm);
+}
+
+.held-read-note[data-offline="true"] {
+  color: var(--st-warning-ink);
+}
+
+/* A phone's 44px hit area for the family's one action and the held note's
+   Refresh. The token is set on the phone breakpoint only; without it the
+   fallback is the SDK's own small-button minimum, so a desktop keeps the
+   compact control instead of shrinking below it. */
+.empty__action .button,
+.held-read-note .button {
+  min-height: var(--touch-target-min, var(--st-control-h-sm));
+}

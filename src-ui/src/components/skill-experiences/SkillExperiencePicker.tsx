@@ -50,7 +50,7 @@ export function SkillExperiencePicker({
         <SkeletonList count={2} label="Loading visual skills" />
       ) : query.error ? (
         <p role="alert">
-          Visual skills could not be loaded.{' '}
+          Couldn't load the visual skills.{' '}
           <Button onClick={() => void query.refetch()}>Retry</Button>
         </p>
       ) : !query.data?.experiences.length ? (

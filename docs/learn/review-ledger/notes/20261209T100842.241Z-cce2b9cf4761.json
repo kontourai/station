@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"OnboardingGate now chooses the pairing app channel from the native channel or the Station build; the verification matrix's welcome and startup rows remain accurate.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/components/OnboardingGate.tsx"]}
+  ]
+}

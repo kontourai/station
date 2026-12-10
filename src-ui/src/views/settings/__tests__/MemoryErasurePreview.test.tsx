@@ -212,6 +212,6 @@ test('offers retry when proposals cannot be loaded', async () => {
     vi.fn(async () => reply({ success: false }, 503)),
   );
   mount();
-  expect(await screen.findByText('Couldn’t load proposals')).toBeTruthy();
+  expect(await screen.findByText("Couldn't load proposals")).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
 });

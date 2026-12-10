@@ -8,8 +8,9 @@ import {
   useInvalidateQuery,
   usePluginsQuery,
   useRegistryItemsQuery,
+  useRemovePluginPaneAppsMutation,
 } from '@kontourai/station-sdk';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { LockGlyph } from '../../components/icons/Glyph';
@@ -30,9 +31,13 @@ import {
   FilteredEmpty,
   SkeletonList,
 } from '../../components/state';
+import { INSTALL_WORDS, WriteOutcome } from '../../components/WriteOutcome';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { RemovePluginModal } from '../plugin-management/RemovePluginModal';
+import {
+  appsKeptMessage,
+  RemovePluginModal,
+} from '../plugin-management/RemovePluginModal';
 import { usePluginCatalogInstall } from '../plugin-management/usePluginCatalogInstall';
 import { AppsLoadFailure } from './AppsLoadFailure';
 import {
@@ -68,6 +73,7 @@ export function DiscoverView() {
   // near the top; on a wider screen they are always shown.
   const phone = useIsMobile();
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const removeApps = useRemovePluginPaneAppsMutation();
   const [message, setMessage] = useState<string | null>(null);
   const [overrides, setOverrides] = useState(() => new Map<string, boolean>());
   // Remove asks first, with the question Library asks. Once an app is
@@ -109,8 +115,13 @@ export function DiscoverView() {
       });
     },
   });
-  const { startInstall, previewMutation, pluginMutation, modal } =
-    usePluginCatalogInstall({ actionCallbacks, setMessage });
+  const {
+    startInstall,
+    previewMutation,
+    pluginMutation,
+    modal,
+    installOutcome,
+  } = usePluginCatalogInstall({ actionCallbacks, setMessage });
 
   const available = catalog.data ?? [];
   const installedIds = useMemo(
@@ -316,6 +327,18 @@ export function DiscoverView() {
                     installedQuery.data === undefined
                   }
                   pending={pendingId === getRegistryItemId(item)}
+                  outcome={
+                    installOutcome.itemId === getRegistryItemId(item) &&
+                    installOutcome.state.kind !== 'idle' ? (
+                      <WriteOutcome
+                        lead
+                        state={installOutcome.state}
+                        words={INSTALL_WORDS}
+                        onCheck={installOutcome.check}
+                        onRetry={installOutcome.retry}
+                      />
+                    ) : undefined
+                  }
                   onReview={() => {
                     setMessage(null);
                     startInstall('plugins', item, getRegistryItemId(item));
@@ -341,6 +364,10 @@ export function DiscoverView() {
       {removeConfirm && (
         <RemovePluginModal
           name={removeConfirm.displayName || getRegistryItemId(removeConfirm)}
+          pluginName={
+            removeConfirm.installedPluginName ??
+            getRegistryItemId(removeConfirm)
+          }
           retainsData={(installedPlugins ?? []).some(
             (plugin) =>
               plugin.name ===
@@ -350,19 +377,30 @@ export function DiscoverView() {
               plugin.retainedOnRemoval === true,
           )}
           onCancel={() => setRemoveConfirm(null)}
-          onConfirm={() => {
+          onConfirm={(appSlugs) => {
             const item = removeConfirm;
             const id = getRegistryItemId(item);
+            const plugin = item.installedPluginName ?? id;
             setRemoveConfirm(null);
             setMessage(null);
             const callbacks = actionCallbacks('plugins', item, id, true);
             pluginMutation.mutate(
-              { id: item.installedPluginName ?? id, action: 'uninstall' },
+              { id: plugin, action: 'uninstall' },
               {
                 ...callbacks,
                 onSuccess: () => {
                   setRefocusId(id);
                   callbacks.onSuccess();
+                  if (appSlugs.length > 0)
+                    removeApps.mutate(
+                      { plugin, slugs: appSlugs },
+                      {
+                        onError: () =>
+                          setMessage(
+                            appsKeptMessage(item.displayName || plugin),
+                          ),
+                      },
+                    );
                 },
               },
             );
@@ -439,6 +477,7 @@ function DiscoverCard({
   added,
   checking,
   pending,
+  outcome,
   onReview,
   onRemove,
   onManage,
@@ -449,6 +488,8 @@ function DiscoverCard({
   added: boolean;
   checking: boolean;
   pending: boolean;
+  /** How this app's install ended, in place of its trust line while it shows. */
+  outcome?: ReactNode;
   onReview: () => void;
   onRemove: () => void;
   onManage: () => void;
@@ -520,7 +561,9 @@ function DiscoverCard({
         </p>
       )}
       <div className="discover__card-footer">
-        {trust === 'in-window' ? (
+        {outcome ? (
+          outcome
+        ) : trust === 'in-window' ? (
           <span className="discover__trust">Runs in Station's window</span>
         ) : trust === 'sandboxed' ? (
           <span className="discover__trust discover__trust--sandboxed">

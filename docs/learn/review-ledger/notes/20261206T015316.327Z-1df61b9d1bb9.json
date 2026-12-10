@@ -1,0 +1,7 @@
+{
+  "revision": "b9f71774b227ea975dafa2fc493f7afaff550cd3",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the Customize banner words against CustomizeLanding.tsx: nothing can start a chat now offers one link, Open Engines; the Providers card keeps Add a provider. The other claims on this page cite changed shared CSS (index.css, page-layout.css) and ProviderConnectionForm.tsx; none describe tab fills, select looks, or when an address field is marked invalid.","inputs":["docs/guides/connections.md","src-ui/src/index.css","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/page-layout.css","src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]}
+  ]
+}

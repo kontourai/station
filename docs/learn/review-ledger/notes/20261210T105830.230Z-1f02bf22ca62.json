@@ -1,0 +1,9 @@
+{
+  "revision": "c9bfd7a6f95e8e4adf5ac80dfaeb786669c31017",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the codex-adapter.test.ts change: one assertion now checks that the global quota read calls the process factory with no profile environment (no arguments) instead of an explicit undefined. It changes no behavior, and no claim this guide makes about Codex accounts, programs or environment.","inputs":["docs/guides/connections.md","src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the codex-adapter.test.ts change: a single assertion about the process factory's arguments in a Codex adapter test. The development workflow this guide describes does not depend on it.","inputs":["docs/guides/development.md","src-server/providers/__tests__/codex-adapter.test.ts"]}
+  ]
+}

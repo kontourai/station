@@ -5,7 +5,14 @@ import {
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { StationHttpError } from '@kontourai/station-sdk';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 
 const agentCatalog = vi.hoisted(() => ({
@@ -39,7 +46,8 @@ const mutationState = vi.hoisted(() => ({
   addError: null as unknown,
   editError: null as unknown,
   /** Jobs the host already has, as the jobs list answers. */
-  jobs: [] as { name: string }[],
+  jobs: [] as { name: string; displayName?: string }[],
+  refetch: undefined as undefined | (() => Promise<unknown>),
 }));
 
 /** The host's `scheduledConversationTarget` answer; `undefined` is unanswered. */
@@ -59,6 +67,11 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   }),
 }));
 
+const created = vi.hoisted(() => ({ noted: vi.fn() }));
+vi.mock('../components/scheduler/justCreated', () => ({
+  noteJustCreated: created.noted,
+}));
+
 vi.mock('../hooks/useScheduler', () => ({
   useAddJob: () => ({
     isPending: false,
@@ -71,7 +84,10 @@ vi.mock('../hooks/useScheduler', () => ({
     error: mutationState.editError,
   }),
   usePreviewSchedule: () => ({ data: [], isLoading: false }),
-  useSchedulerJobs: () => ({ data: mutationState.jobs }),
+  useSchedulerJobs: () => ({
+    data: mutationState.jobs,
+    refetch: mutationState.refetch,
+  }),
 }));
 
 /**
@@ -105,6 +121,7 @@ describe('JobFormModal schedule compatibility', () => {
     mutationState.addError = null;
     mutationState.editError = null;
     mutationState.jobs = [];
+    mutationState.refetch = undefined;
     agentCatalog.agents = [
       { slug: 'station', name: 'Station' } as EnrichedAgentProjection,
     ];
@@ -372,24 +389,111 @@ describe('JobFormModal schedule compatibility', () => {
     expect(once).not.toContain('[object Object]');
   });
 
-  test('a taken name says so, without "try again", and keeps the dialog open', () => {
-    mutationState.addError = Object.assign(
-      new Error("Job 'daily-report' already exists"),
-      { status: 409, code: 'job_name_taken' },
+  function submitNew(prompt = 'Duplicate') {
+    fireEvent.change(screen.getByLabelText('Instructions'), {
+      target: { value: prompt },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
+  }
+
+  test('a taken name reads Name taken · Use {name} 2 in danger, marks the field, and fills a free name', async () => {
+    mutationState.jobs = [
+      { name: 'daily-report', displayName: 'Daily report' },
+      { name: 'daily-report-2', displayName: 'Daily report 2' },
+    ];
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(
+        new StationHttpError(409, "Job 'daily-report' already exists", {
+          code: 'job_name_taken',
+          persisted: false,
+        }),
+      ),
     );
 
+    render(
+      <JobFormModal
+        prefill={{ name: 'Daily report', prompt: 'Duplicate' }}
+        onClose={vi.fn()}
+      />,
+    );
+    submitNew();
+
+    const chip = await screen.findByText('Name taken');
+    expect(chip.className).toContain('status-pill--negative');
+    expect(
+      screen.getByTitle('It said: Another automation already uses this name.'),
+    ).toBeTruthy();
+    const field = screen.getByLabelText('Name') as HTMLInputElement;
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.getAttribute('aria-describedby')).toBe(
+      'schedule-create-outcome',
+    );
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByText(/try again/i)).toBeNull();
+    // The first free name among the automations loaded.
+    fireEvent.click(screen.getByRole('button', { name: 'Use Daily report 3' }));
+    expect(field.value).toBe('Daily report 3');
+    expect(document.activeElement).toBe(field);
+    expect(screen.queryByText('Name taken')).toBeNull();
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  test('focus stays in the dialog while Create is pending, and a taken name moves it to the Name field', async () => {
+    let refuse: (() => void) | undefined;
+    addMutate.mockImplementation((_: unknown, options: any) => {
+      refuse = () =>
+        options.onError(
+          new StationHttpError(409, "Job 'daily-report' already exists", {
+            code: 'job_name_taken',
+            persisted: false,
+          }),
+        );
+    });
+    render(
+      <JobFormModal
+        prefill={{ name: 'Daily report', prompt: 'Duplicate' }}
+        onClose={vi.fn()}
+      />,
+    );
+    const create = screen.getByRole('button', {
+      name: 'Create automation',
+    }) as HTMLButtonElement;
+    create.focus();
+    expect(document.activeElement).toBe(create);
+    fireEvent.click(create);
+
+    // The button goes off while the write is pending. Focus must not rest on
+    // it (a disabled control takes no keys, so Escape would do nothing): it is
+    // still inside the dialog, on something that can take a key.
+    await waitFor(() => expect(create.disabled).toBe(true));
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => {
+      const active = document.activeElement as HTMLElement;
+      expect(dialog.contains(active)).toBe(true);
+      expect(active.matches(':disabled')).toBe(false);
+    });
+
+    act(() => refuse?.());
+    const field = (await screen.findByLabelText('Name')) as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  test('a 409 that is not Station’s own taken-name answer is not believed to be one', async () => {
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(new StationHttpError(409, 'Conflict')),
+    );
     render(
       <JobFormModal
         prefill={{ name: 'daily-report', prompt: 'Duplicate' }}
         onClose={vi.fn()}
       />,
     );
-
-    expect(screen.getByRole('alert').textContent).toBe(
-      'Another automation already uses this name. Choose a different name.',
-    );
-    expect(screen.queryByText("Job 'daily-report' already exists")).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'New automation' })).toBeTruthy();
+    submitNew();
+    expect(
+      await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Name taken')).toBeNull();
   });
 
   // #2708: the scheduler fetcher's refusal carries `details`; the form shows
@@ -407,25 +511,274 @@ describe('JobFormModal schedule compatibility', () => {
               formErrors: [],
               fieldErrors: { prompt: ['A job needs a prompt.'] },
             },
+            // The create route marks a refusal it made before storing.
+            persisted: false,
           }),
           { status: 400, headers: { 'content-type': 'application/json' } },
         ),
       ),
     );
-    mutationState.addError = await createJob('http://localhost', {
+    const refusal = await createJob('http://localhost', {
       name: 'daily-report',
       prompt: '',
     } as never).catch((caught: unknown) => caught);
     vi.unstubAllGlobals();
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(refusal),
+    );
 
     render(
       <JobFormModal
-        prefill={{ name: 'daily-report', prompt: '' }}
+        prefill={{ name: 'daily-report', prompt: 'x' }}
         onClose={vi.fn()}
       />,
     );
+    submitNew('x');
 
-    expect(screen.getByRole('alert').textContent).toBe('A job needs a prompt.');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'A job needs a prompt.',
+    );
+  });
+
+  test('a 400 with details but no refusal marker is not believed: Couldn’t confirm, never the words or Not saved', async () => {
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(
+        new StationHttpError(400, 'Validation failed', {
+          details: { formErrors: [], fieldErrors: { prompt: ['Not mine.'] } },
+        }),
+      ),
+    );
+    render(
+      <JobFormModal
+        prefill={{ name: 'daily-report', prompt: 'x' }}
+        onClose={vi.fn()}
+      />,
+    );
+    submitNew('x');
+
+    expect(
+      await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Not saved')).toBeNull();
+    expect(screen.queryByText('Not mine.')).toBeNull();
+  });
+
+  const replaying = [
+    {
+      id: 'built-in',
+      displayName: 'Built-in',
+      capabilities: ['request-key-replay'],
+    },
+  ];
+  const typeAndSubmit = () => {
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Daily briefing' },
+    });
+    submitNew('Summarize my day');
+  };
+
+  test('a create that timed out is sent again by Check under the same key, on a Station that replays keys', async () => {
+    const onClose = vi.fn();
+    addMutate
+      .mockImplementationOnce((_: unknown, options: any) =>
+        options.onError(new StationHttpError(504, 'Gateway Timeout')),
+      )
+      .mockImplementationOnce((_: unknown, options: any) =>
+        options.onSuccess({ output: 'created', name: 'daily-briefing' }),
+      );
+    render(<JobFormModal onClose={onClose} providers={replaying as never} />);
+    typeAndSubmit();
+
+    expect(
+      await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 }),
+    ).toBeTruthy();
+    expect(
+      screen.getByTitle("Station couldn't confirm whether it was saved."),
+    ).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    // The form's own Create is off while the outcome is unknown.
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Create automation',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(addMutate).toHaveBeenCalledTimes(1);
+    const firstKey = addMutate.mock.calls[0]![0].requestKey;
+    expect(firstKey).toEqual(expect.any(String));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(addMutate).toHaveBeenCalledTimes(2);
+    expect(addMutate.mock.calls[1]![0].requestKey).toBe(firstKey);
+  });
+
+  test('a confirmed create names its provider and its name, so only that row can say Created', async () => {
+    created.noted.mockClear();
+    addMutate.mockImplementationOnce((_: unknown, options: any) =>
+      options.onSuccess({ output: 'created', name: 'daily-briefing' }),
+    );
+    const onClose = vi.fn();
+    render(
+      <JobFormModal
+        onClose={onClose}
+        providers={
+          [
+            { id: 'cloud-scheduler', displayName: 'Cloud', capabilities: [] },
+            { id: 'built-in', displayName: 'Built-in', capabilities: [] },
+          ] as never
+        }
+      />,
+    );
+    typeAndSubmit();
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(addMutate.mock.calls[0]![0].provider).toBe('cloud-scheduler');
+    expect(created.noted).toHaveBeenCalledTimes(1);
+    expect(created.noted).toHaveBeenCalledWith({
+      provider: 'cloud-scheduler',
+      name: 'daily-briefing',
+    });
+  });
+
+  test('on a Station that does not replay keys a lost create is never sent again: Check only reads, and Create stays off', async () => {
+    mutationState.refetch = vi.fn(() => Promise.resolve({ isError: true }));
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    // The built-in provider says nothing about keys: an older Station.
+    render(
+      <JobFormModal
+        onClose={vi.fn()}
+        providers={
+          [
+            { id: 'built-in', displayName: 'Built-in', capabilities: [] },
+          ] as never
+        }
+      />,
+    );
+    typeAndSubmit();
+    await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await vi.waitFor(() =>
+      expect(mutationState.refetch).toHaveBeenCalledTimes(
+        // the automatic reads, then the person's Check
+        4,
+      ),
+    );
+    expect(addMutate).toHaveBeenCalledTimes(1);
+    const create = await screen.findByRole('button', {
+      name: 'Create automation',
+    });
+    expect((create as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test('an automation with the same name made just before is not taken for the unsent create', async () => {
+    const onClose = vi.fn();
+    mutationState.refetch = () =>
+      Promise.resolve({
+        isError: false,
+        data: [
+          {
+            name: 'daily-briefing',
+            displayName: 'Daily briefing',
+            createdAt: new Date(Date.now() + 1000).toISOString(),
+          },
+        ],
+      });
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    render(<JobFormModal onClose={onClose} />);
+    typeAndSubmit();
+    expect(
+      await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 }),
+    ).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  const pendingWords = (footer: Element) =>
+    footer.textContent?.match(/(Saving|Checking|Creating|Deleting)…/g) ?? [];
+
+  test('the footer’s chip is the footer’s own child and leads it, so the buttons stay together', async () => {
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    render(<JobFormModal onClose={vi.fn()} />);
+    typeAndSubmit();
+    await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 });
+    const chip = document.getElementById('schedule-create-outcome')!;
+    expect(chip.classList.contains('write-outcome--lead')).toBe(true);
+    expect(chip.parentElement).toBe(chip.closest('.station-dialog__footer'));
+  });
+
+  test('a create that is pending is said once, by the chip: the button keeps its label, off and busy', async () => {
+    addMutate.mockImplementation(() => undefined);
+    render(<JobFormModal onClose={vi.fn()} />);
+    typeAndSubmit();
+    await screen.findByText('Saving…');
+    const footer = document.querySelector('.station-dialog__footer')!;
+    expect(pendingWords(footer)).toEqual(['Saving…']);
+    const button = screen.getByRole('button', {
+      name: 'Create automation',
+    }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.querySelector('.button__spinner')).toBeNull();
+  });
+
+  test('while Station reads to learn whether it landed it is Checking… once, and the button still says Create automation', async () => {
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    // The read that learns whether the create landed never answers.
+    mutationState.refetch = () => new Promise(() => undefined);
+    render(<JobFormModal onClose={vi.fn()} />);
+    typeAndSubmit();
+    const footer = document.querySelector(
+      '.station-dialog__footer',
+    ) as HTMLElement;
+    await vi.waitFor(() => expect(pendingWords(footer)).toEqual(['Checking…']));
+    expect(
+      screen.getByRole('button', { name: 'Create automation' }),
+    ).toBeTruthy();
+  });
+
+  test('a different request under a used key is refused by Station and reads Not saved', async () => {
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(
+        new StationHttpError(409, 'That request key was already used', {
+          code: 'request_key_reused',
+          persisted: false,
+        }),
+      ),
+    );
+    render(<JobFormModal onClose={vi.fn()} providers={replaying as never} />);
+    typeAndSubmit();
+    expect(await screen.findByText('Not saved')).toBeTruthy();
+    expect(screen.queryByText('Name taken')).toBeNull();
+  });
+
+  test('editing the form after a refusal is a new submission with its own key', async () => {
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(
+        new StationHttpError(400, 'Validation failed', {
+          persisted: false,
+          details: { formErrors: [], fieldErrors: {} },
+        }),
+      ),
+    );
+    render(<JobFormModal onClose={vi.fn()} providers={replaying as never} />);
+    typeAndSubmit();
+    await screen.findByText('Not saved');
+    const firstKey = addMutate.mock.calls[0]![0].requestKey;
+    fireEvent.change(screen.getByLabelText('Instructions'), {
+      target: { value: 'Summarize my week' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
+    await vi.waitFor(() => expect(addMutate).toHaveBeenCalledTimes(2));
+    expect(addMutate.mock.calls[1]![0].requestKey).not.toBe(firstKey);
   });
 
   test('defaults a new job to weekdays 8:00 AM local, not every minute', () => {
@@ -688,7 +1041,7 @@ describe('JobFormModal schedule compatibility', () => {
       />,
     );
     expect(
-      screen.getByRole('dialog', { name: 'Edit: Repo digest' }),
+      screen.getByRole('dialog', { name: 'Edit Repo digest' }),
     ).toBeTruthy();
     const name = screen.getByLabelText('Name') as HTMLInputElement;
     expect(name.value).toBe('Repo digest');
@@ -757,11 +1110,12 @@ describe('JobFormModal schedule compatibility', () => {
     ).toBeNull();
   });
 
-  test('an older host’s 409 without a code still reads as a taken name', () => {
+  test('an older host’s 409 without a code is not believed to be a taken name', async () => {
     hostCapability.displayName = false;
-    mutationState.addError = Object.assign(
-      new Error("Job 'daily-report' already exists"),
-      { status: 409 },
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(
+        new StationHttpError(409, "Job 'daily-report' already exists"),
+      ),
     );
     render(
       <JobFormModal
@@ -769,9 +1123,11 @@ describe('JobFormModal schedule compatibility', () => {
         onClose={vi.fn()}
       />,
     );
-    expect(screen.getByRole('alert').textContent).toBe(
-      'Another automation already uses this name. Choose a different name.',
-    );
+    submitNew();
+    expect(
+      await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Name taken')).toBeNull();
   });
 
   test('Edit explains an empty name instead of only disabling Save', () => {
@@ -871,7 +1227,7 @@ describe('JobFormModal schedule compatibility', () => {
     expect(addMutate).not.toHaveBeenCalled();
     expect(
       screen.getByText(
-        "Scheduled jobs need an agent that runs on Station's engine.",
+        "Automations need an agent that runs on Station's engine.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/No Agent named/)).toBeNull();
@@ -885,9 +1241,7 @@ describe('JobFormModal schedule compatibility', () => {
       agentCatalog.agents = [];
       render(<JobFormModal onClose={vi.fn()} onSetupAgent={vi.fn()} />);
       expect(
-        screen.getByText(
-          'Scheduled jobs need an agent that is set up and ready.',
-        ),
+        screen.getByText('Automations need an agent that is set up and ready.'),
       ).toBeTruthy();
       expect(screen.queryByText(/Station's engine/)).toBeNull();
     } finally {
@@ -979,9 +1333,7 @@ describe('JobFormModal schedule compatibility', () => {
 
       render(<JobFormModal onClose={vi.fn()} />);
 
-      const error = screen.getByText(
-        /Station could not load the Agent catalog/,
-      );
+      const error = screen.getByText(/Couldn't load the Agent catalog/);
       expect(error).toBeTruthy();
       // #1536 R5: the picker's disabled trigger describes itself by this id, so
       // the id has to be here — a dangling `aria-describedby` announces nothing.
@@ -1234,7 +1586,7 @@ describe('a failed Agent catalog is reported once, for whichever field is shown'
     failedCatalog();
     render(<JobFormModal job={monitorJob} onClose={vi.fn()} />);
 
-    const error = screen.getByText(/Station could not load the Agent catalog/);
+    const error = screen.getByText(/Couldn't load the Agent catalog/);
     expect(error.getAttribute('id')).toBe('schedule-agent-catalog-error');
     // Both sides of the reference, in the branch that had neither.
     const trigger = screen.getByRole('button', {
@@ -1255,9 +1607,9 @@ describe('a failed Agent catalog is reported once, for whichever field is shown'
     failedCatalog();
     render(<JobFormModal job={monitorJob} onClose={vi.fn()} />);
 
-    expect(
-      screen.getAllByText(/Station could not load the Agent catalog/),
-    ).toHaveLength(1);
+    expect(screen.getAllByText(/Couldn't load the Agent catalog/)).toHaveLength(
+      1,
+    );
   });
 
   test('describes nothing when the catalog did not fail', () => {
@@ -1274,9 +1626,7 @@ describe('a failed Agent catalog is reported once, for whichever field is shown'
 
     render(<JobFormModal job={monitorJob} onClose={vi.fn()} />);
 
-    expect(
-      screen.queryByText(/Station could not load the Agent catalog/),
-    ).toBeNull();
+    expect(screen.queryByText(/Couldn't load the Agent catalog/)).toBeNull();
     expect(
       document.querySelector(
         '[aria-describedby="schedule-agent-catalog-error"]',

@@ -137,6 +137,68 @@ function readLayoutTabMemory(): Record<string, string> {
   }
 }
 
+/** #6116: the place last left on each saved Station connection. */
+const STATION_LOCATIONS_KEY = 'station-locations-v1';
+/** Enough for every Station someone switches between; the oldest go first. */
+const STATION_LOCATIONS_LIMIT = 20;
+
+type StationLocation = {
+  pathname: string;
+  search: string;
+  lastProject: string | null;
+  lastProjectLayout: string | null;
+  /** The dock's Project binding (`chatDockProjectSlug`) on that Station. */
+  dockProject: string | null;
+  savedAt: number;
+};
+
+function readStationLocations(): Record<string, StationLocation> {
+  try {
+    const raw = localStorage.getItem(STATION_LOCATIONS_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+      return {};
+    const locations: Record<string, StationLocation> = {};
+    for (const [id, value] of Object.entries(parsed)) {
+      const entry = value as Partial<StationLocation> | null;
+      if (
+        typeof entry?.pathname !== 'string' ||
+        !entry.pathname.startsWith('/') ||
+        typeof entry.search !== 'string'
+      )
+        continue;
+      locations[id] = {
+        pathname: entry.pathname,
+        search: entry.search,
+        lastProject:
+          typeof entry.lastProject === 'string' ? entry.lastProject : null,
+        lastProjectLayout:
+          typeof entry.lastProjectLayout === 'string'
+            ? entry.lastProjectLayout
+            : null,
+        dockProject:
+          typeof entry.dockProject === 'string' ? entry.dockProject : null,
+        savedAt: typeof entry.savedAt === 'number' ? entry.savedAt : 0,
+      };
+    }
+    return locations;
+  } catch {
+    return {};
+  }
+}
+
+function writeStationLocations(locations: Record<string, StationLocation>) {
+  const kept = Object.entries(locations)
+    .sort(([, a], [, b]) => b.savedAt - a.savedAt)
+    .slice(0, STATION_LOCATIONS_LIMIT);
+  try {
+    localStorage.setItem(
+      STATION_LOCATIONS_KEY,
+      JSON.stringify(Object.fromEntries(kept)),
+    );
+  } catch {}
+}
+
 function getDefaultNavigationState(): NavigationState {
   return {
     pathname: '/',
@@ -379,8 +441,8 @@ class NavigationStore {
             ...(window.history.state ?? {}),
             [NAVIGATION_INDEX_KEY]: this.historyIndex,
           },
+          // No URL: stamping the index keeps the entry's own URL.
           '',
-          window.location.href,
         );
       }
       // The first commit above ran before the index was known.
@@ -1205,6 +1267,71 @@ class NavigationStore {
 
   setProject(slug: string) {
     this.navigate(`/projects/${slug}`);
+  }
+
+  /** #6116: the saved connection whose place the URL currently is. */
+  private stationLocationOwner: string | null = null;
+
+  /**
+   * #6116: a Station switch keeps each Station's place. The location being
+   * left (route, query, last Project and layout, the dock's Project) is
+   * remembered under the connection being left, and the entering
+   * connection's remembered place is restored, or Home on a first visit.
+   * Without this the URL outlived the switch, and its `chat`/`dock` params
+   * opened the previous Station's chat on the new one.
+   *
+   * Idempotent per connection (see `enterStationScope`). The first
+   * connection a document enters is where it already is, not a switch.
+   *
+   * Replaces the current entry rather than pushing one, and skips navigation
+   * guards: the switch has already happened. Earlier entries still hold the
+   * previous Station's routes; Back onto one reads it on this Station.
+   */
+  enterStation(connectionId: string) {
+    const leavingConnectionId = this.stationLocationOwner;
+    if (leavingConnectionId === connectionId) return;
+    this.stationLocationOwner = connectionId;
+    if (leavingConnectionId === null || typeof window === 'undefined') return;
+    const enteringId = connectionId;
+    const memory = readStationLocations();
+    memory[leavingConnectionId] = {
+      pathname: window.location.pathname,
+      search: window.location.search,
+      lastProject: this.lastProject,
+      lastProjectLayout: this.lastProjectLayout,
+      dockProject: deviceSettingsStore.get('chatDockProjectSlug'),
+      savedAt: Date.now(),
+    };
+    const entering = memory[enteringId];
+    writeStationLocations(memory);
+    this.lastProject = entering?.lastProject ?? null;
+    this.lastProjectLayout = entering?.lastProjectLayout ?? null;
+    try {
+      if (this.lastProject)
+        localStorage.setItem(LAST_PROJECT_KEY, this.lastProject);
+      else localStorage.removeItem(LAST_PROJECT_KEY);
+      if (this.lastProjectLayout)
+        localStorage.setItem(LAST_PROJECT_LAYOUT_KEY, this.lastProjectLayout);
+      else localStorage.removeItem(LAST_PROJECT_LAYOUT_KEY);
+    } catch {}
+    // A Project named on the other Station may not exist on this one.
+    if (entering?.dockProject)
+      deviceSettingsStore.set('chatDockProjectSlug', entering.dockProject);
+    else deviceSettingsStore.reset('chatDockProjectSlug');
+    // A path, not an absolute URL: the place belongs to this document, so it
+    // never carries an origin that could differ from the document's own.
+    const place = `${entering?.pathname ?? '/'}${entering?.search ?? ''}`;
+    const state = withoutDialogStamps(window.history.state ?? {});
+    state[NAVIGATION_INDEX_KEY] = this.historyIndex;
+    delete state[TRANSCRIPT_CHAT_LINK_KEY];
+    delete state[TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY];
+    delete state[MAIN_PAGE_HISTORY_KEY];
+    delete state[DIALOG_HISTORY_KEY];
+    window.history.replaceState(state, '', place);
+    noteLocationCommitted();
+    this.commitState(this.parseUrl(), true);
+    this.notify();
+    window.dispatchEvent(new PopStateEvent('popstate'));
   }
 
   /** See `NavigationState.openFilePreviewIntentFrom`; null outside `setLayout`. */

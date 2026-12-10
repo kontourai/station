@@ -45,7 +45,7 @@ export function SafeModeView({
           eyebrow: 'Station',
           title: 'Safe mode',
           subtitle: failedSlot
-            ? `${failedSurface} could not load. Plugin browser code is paused.`
+            ? `${failedSurface} couldn't load. Plugin browser code is paused.`
             : 'Plugin browser code is paused.',
         }}
       >
@@ -80,7 +80,7 @@ export function SafeModeView({
               <SkeletonList count={2} label="Loading installed plugins" />
             ) : plugins.isError ? (
               <ErrorState
-                title="Unable to load installed plugins"
+                title="Couldn't load installed plugins"
                 action={
                   <Button onClick={() => void plugins.refetch()}>Retry</Button>
                 }

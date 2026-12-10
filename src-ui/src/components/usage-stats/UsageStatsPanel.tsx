@@ -45,7 +45,7 @@ function UsagePeriodSection({ from, to }: { from: string; to: string }) {
     return (
       <ErrorState
         variant="compact"
-        title="Could not load this period"
+        title="Couldn't load this period"
         action={
           <button
             type="button"
@@ -166,7 +166,7 @@ export function UsageStatsPanel() {
           <WarningGlyph />
         </div>
         <div className="usage-stats-error-message">
-          Error: {describeStationFailure(error).body}
+          {describeStationFailure(error).body}
         </div>
         <button
           type="button"

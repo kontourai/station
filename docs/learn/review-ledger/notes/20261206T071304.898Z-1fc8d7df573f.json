@@ -1,0 +1,7 @@
+{
+  "revision": "585fc37376144b0539849ad04d5b7c7b5d774383",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Edited. The write-chip paragraph now says Checking…, that a read finding nothing stays Couldn’t confirm, that Check resends only for a replayable write (request-key-replay), the status and outcome slots, and that a denied tool call reads User denied after a reload. Checked line by line against useConfirmedWrite.ts, WriteOutcome.tsx, tool-call-labels.ts, ActionRow.tsx, page-layout.css and the tests that pin each sentence.","inputs":["docs/patterns/frontend.md","src-ui/src/components/ActionRow.css","src-ui/src/components/ActionRow.tsx","src-ui/src/index.css","src-ui/src/styles/control-recipes.css"]}
+  ]
+}

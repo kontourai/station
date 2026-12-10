@@ -398,7 +398,7 @@ describe('UsageStatsPanel period selector', () => {
 
     sdkState.ranged.error = new Error('boom');
     selectPeriod('30 days');
-    expect(screen.getByText('Could not load this period')).toBeTruthy();
+    expect(screen.getByText("Couldn't load this period")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 });

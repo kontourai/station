@@ -128,12 +128,15 @@ The transcript is never edited. See
 `GET /api/projects/:slug/worktrees` uses Project and Session read authority.
 A paired device needs `orchestration:read`. A signed-in Project member can
 read their chat worktrees on an account-bound device. Agents and Station
-Control callers receive a 404. The response is
-`{success: true, data: {kept, unrecorded, repositories, inventoryLimited, unrecordedLimited?}}`.
+Control callers receive a 404. The response contains `success` and `data`.
+The data fields are `kept`, `unrecorded`, `repositories`, `inventoryLimited`,
+and optional `unrecordedLimited`.
 
 - `kept` contains `conversationId`, `title`, `branch`, `path`,
   `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
-  `canDiscard`. The latter reflects the caller's Session mutation authority
+  `canDiscard`. If cleanup kept the worktree for Git-stored submodule
+  repositories, it also contains `cleanupPreservedReason: 'submodules'`.
+  `canDiscard` reflects the caller's Session mutation authority
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
   `not-checked` when Station reached the Git listing cap or could not find
@@ -184,26 +187,33 @@ The request does not wait for the size reader.
 
 ### Session worktree settlement
 
-`GET /api/orchestration/sessions/:threadId/worktree-settlement` returns
-`{success:true, data:{settlement, worktree}}`: the one
-[`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts),
-or `null`, and the worktree the conversation holds (`{path, branch, baseRef,
-createdAt}`), or `null` when it has none of its own. It uses Session read
-authority and the orchestration read scope. With `?inspect=1`, for a person
-and while no settlement is settled (none, or a discard that did not finish),
-`data.inspection` says what a discard would lose now
-(`WorktreeDiscardInspection`): `missing`, `left-behind` for a folder still on
-disk after a failed discard, `unreadable` with a detail, or
-`present` with the branch `head`, `uncommittedChanges`, `ignoredFiles` (the
-ignored paths a removal deletes), `commitsNotOnBase` (`null` when the branch
-has commits and the base names no branch to compare with), `baseBranch`,
-`turnRunning` and `branchCheckedOutElsewhere`. That read runs Git, one at a
-time for a Session; the plain read does not. When Git holds submodule data for
-the worktree, inspection returns `containsSubmodules: true` and a
-server-authored `blockedDetail`. A running turn or a branch checked out
-elsewhere also has a `blockedDetail`. When the folder itself is gone,
+`GET /api/orchestration/sessions/:threadId/worktree-settlement` uses Session
+read authority and the orchestration read scope. The response data contains
+a [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts)
+or `null`. It also contains `worktree` with `path`, `branch`, `baseRef`, and
+`createdAt`, or `null` if the conversation has no worktree of its own.
+
+A person can request `?inspect=1` while the worktree is open to a decision.
+This adds `data.inspection` (`WorktreeDiscardInspection`) with the current
+worktree state. `left-behind` means the folder is on disk without its Git record. `different-checkout` means Git still lists the folder
+on another branch or with no branch checked out. The other states are
+`missing`, `unreadable` with a detail, and `present`.
+
+A `present` inspection has `head`, `uncommittedChanges`, and `ignoredFiles`.
+It also has `commitsNotOnBase`, `baseBranch`, `turnRunning`, and
+`branchCheckedOutElsewhere`. A branch with new commits and no comparable base
+has `commitsNotOnBase: null`. The plain read uses only Station's records.
+Station runs Git for inspection, one read at a time for a Session. When Git
+holds submodule data for the worktree, inspection returns
+`containsSubmodules: true` and a server-authored `blockedDetail`.
+A running turn or a branch checked out elsewhere also has a `blockedDetail`. When the folder itself is gone,
 `missing` includes `folderMissing: true` and the branch `head` if available.
 Use that head as `expectedHead` when confirming or finishing a discard.
+A worktree with a Git lock has `locked: true` and a `blockedDetail`, even
+when the folder is missing. If Git supplies a lock reason, `lockReason`
+carries that text separately, shortened to 200 characters where needed.
+A present folder whose branch is gone has `state: 'missing'` and a
+`blockedDetail`, with no `folderMissing` flag.
 `nothingLeftToDiscard: true` means the folder, its Git record, and the
 branch are absent and there is no pending discard to finish.
 
@@ -249,8 +259,9 @@ own worktree, or `authority-changed`) with a `code` such as
 `already-settled`, `request-key-mismatch`, `settlement-pending`,
 `session-running`, `uncommitted-changes`, `worktree-has-submodules`,
 `branch-checked-out-elsewhere`,
-`branch-moved`, `removal-failed`, `folder-left-behind`,
-`worktree-path-not-a-directory`, `worktree-replaced`,
+`branch-moved`, `branch-unreadable`, `removal-failed`, `folder-left-behind`,
+`worktree-path-not-a-directory`, `worktree-replaced`, `worktree-other-branch`,
+`worktree-detached`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal
@@ -1176,6 +1187,15 @@ Project checkout. `kept: {reason, at, detail?}` says why a finished Task's
 worktree was not removed (`policy`, `uncommitted`, `unpushed`,
 `session-running` or `failed`). See [Task dispatch](../design/task-dispatcher.md#workspace-isolation)
 (#4507).
+
+`POST /api/tasks/:taskId/dispatch` returns 400 for a Task worktree refusal.
+A previous worktree blocked by `task-worktree-locked`,
+`task-worktree-has-submodules`, or `task-worktree-create-unfinished` has a
+separate `details.worktreePath` field. The board-intent route returns 409
+with the same code and details for these refusals. Station can also report
+`task-worktree-project-dirty`, `task-worktree-path-occupied`,
+`task-worktree-branch-in-use`, `task-worktree-base-unavailable`, or
+`task-worktree-repository-config` when preparing the checkout.
 
 `GET /api/tasks?projectId=` carries the same `taskWorktree` (or
 `taskWorktreeUnknown: true` when the worktree record cannot be read and a
@@ -3059,6 +3079,31 @@ A pane whose every mode needs a project, task or other context answers 400 with
 `code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
 advertise the `pluginPaneApps` capability flag.
 
+The Board records how it was made in `config.paneApp`
+(`{ plugin, paneId, component, name }`). A copy of the Board
+(`POST /api/me/layouts/:layoutSlug/clone`) drops it.
+
+### Remove a removed plugin's apps
+
+```http
+GET /api/me/layouts/from-plugin-pane/boards?plugin=drops
+POST /api/me/layouts/from-plugin-pane/remove
+```
+
+The GET answers `{ plugin, remove, keep }`, each a list of `{ slug, name }` of
+the caller's Boards whose `config.paneApp` names that plugin. `remove` lists
+the unchanged ones: same name as when made, and one tab still rendering the
+pane's component. `keep` lists the ones the caller renamed, gave other tabs or
+built a dashboard on. It reads only the caller's own records, whether or not
+the plugin is installed. A missing `plugin` answers 400.
+
+The POST takes `{ "plugin": "drops", "slugs": ["drops"] }`, the slugs the
+remove question named, and deletes each one that is still unchanged. It
+answers `{ plugin, removed, kept }`; a slug that is not such a Board is
+skipped. Apps › Discover and Apps › Library call it after the plugin's removal
+succeeds. Extra body fields answer 400. Both routes answer the
+`feature_preview_disabled` 404 while `pane-apps` is off. Hosts that serve them
+advertise the `pluginPaneAppRemoval` capability flag.
 ### Add a plugin layout as an app
 
 ```http
@@ -3672,6 +3717,27 @@ deleted stays recorded; the composer passes over an Agent that cannot start and
 keeps the record. `PUT /config/app` refuses `newChatDefault` with 400. Hosts
 that serve the route advertise the `newChatDefault` capability flag.
 
+### Use this network for the Wi-Fi listener
+
+```http
+POST /config/lan-listener/network
+```
+
+The [route](../../src-server/routes/system/config.ts) answers **Use this
+network** for the opt-in
+[Wi-Fi listener](../guides/connections.md#accept-connections-from-this-wi-fi)
+(`lanListenerEnabled`). It takes no body, records the network this computer is
+on now (default-route interface, subnet and gateway MAC address), and answers
+`{ success: true, data: lanListenerStatus }`; a listener `paused` on another
+network opens there. Only the operator in person on this computer (a
+home-possession credential) may call it, never an agent: any other caller, the
+owner's own paired device included, gets `403`. A managed policy without
+`remote` clients answers `403` `managed-policy-remote-clients`, the preview
+being off the typed `404` (`previewId: "lan-listener"`), and the setting being
+off, or a network that cannot be used (none, a VPN or virtual default route, an
+unidentified gateway), `409` with a sentence. A client offers it only for a
+`paused` `lanListenerStatus`, which only a host serving this route reports.
+
 ### Broker restore publication policy
 
 The standalone broker's offline `--fence-managed-restore` command supports
@@ -3902,13 +3968,36 @@ field under `agentConnections.<engine>.config`. A save may send those names
 back to retain their saved values. Entries supplied in `config.env` replace
 the corresponding values, including an empty string to mask an inherited
 variable. Omit a name from both fields to remove it. While a save retains any
-value via `envConfigured`, it may keep unchanged environment entries or remove
-entries. Adding or changing an entry, changing the engine type, or changing the
-proxy, configuration home, effective app-home selection, or a sign-in home
-selector in the environment requires supplying
-every environment value to keep. A configured name Station cannot recover
+value via `envConfigured`, it may add or replace credential-named entries
+such as `OPENAI_API_KEY` or `ANTHROPIC_AUTH_TOKEN` and remove ordinary variables.
+Other additions and replacements, routing or execution variable removals, and
+changes to the engine type, proxy, program, configuration home, effective
+app-home selection, or sign-in home selector require supplying every
+environment value to keep. A configured name Station cannot recover
 refuses the save. Changes to the sign-in namespace require engine sign-in
 permission on both write routes. The settings files store the values.
+
+Claude Code, Codex, Muse Code and GitHub Copilot SDK connections expose the
+optional `config.binaryPath` setting (or `agentConnections.<engine>.config.binaryPath`
+on the app configuration route). Send a full path on the Station host or a
+path starting with `~/`. Omit the field on a whole-connection save to clear
+it. A locked organization pin wins over the connection path, which wins over an
+unlocked pin, which wins over automatic discovery. A new path with bad syntax
+returns 400; sending back the value a read returned (including the empty value
+shown for an invalid saved path) is not a change. While the
+`engine-launch-settings` Feature Preview is off, changing or clearing the
+program on either route returns 404 `feature_preview_disabled` with the preview
+id and its Settings path, and an unchanged value still passes; environment
+writes are not part of the preview. Changing the program of an
+engine with a locked pin returns 403 `managed_setting_locked`; an unlocked pin
+does not refuse it.
+
+Setting, changing or clearing the program, adding or replacing a
+variable whose name does more than supply a credential, or removing a routing
+or execution variable requires the operator or a device with
+`coding:exec` on both `PUT /api/connections/:id` and `PUT /config/app`.
+Without that permission the write returns 403 `command-not-granted` and saves
+nothing.
 
 Saved ACP connection responses use `argsConfigured` and
 `interactiveArgsConfigured` when arguments are set. For updates, an omitted or
@@ -5801,8 +5890,8 @@ same `code` and message as a turn refusal (`permission_denied`).
 `{ "error": "managed-policy-remote-clients" }` (a pairing code finds no
 offer to match); relay setup
 approvals and invitations answer `403` with that `code` and the policy's
-sentence as `message`; turning on `lanDiscoveryEnabled` through
-`PUT /config/app` answers `403` with that `code`; and credentials of devices
+sentence as `message`; turning on `lanDiscoveryEnabled` or
+`lanListenerEnabled` through `PUT /config/app` answers `403` with that `code`; and credentials of devices
 paired earlier answer as unknown. `GET /api/pairing/devices` still lists
 those devices, each with `suspended: { "by": "managed-policy",
 "organization": "<organization>" }` beside an unchanged `revocation`, and
@@ -6862,7 +6951,10 @@ knowledge, toolServers, sandboxedToolView, inProcessScreen}`. A remote package i
 to list it, and a manifest or layout that is missing, malformed or over a
 bound leaves `app` absent for that entry only. Lists over their bound are
 refused, not cut short. See `RegistryAppFacts` in
-`@kontourai/station-contracts/catalog`.
+`@kontourai/station-contracts/catalog`. A Workspace Pane placed in `primary` or
+`standalone` adds `screen` to `opensAs` when `isWorkspacePaneAppScreen` accepts
+it and the plugin is its `provenance.pluginId`, the rule **Add to my apps**
+uses; otherwise it adds `project-view`.
 
 ### List Installed Plugins (Registry)
 
@@ -6922,8 +7014,16 @@ thrown failures 500.
 ### List Scheduler Providers
 
 `GET /scheduler/providers` returns `{success: true, data}` where each row has
-`id`, `displayName`, `capabilities`, and `formFields`. It is not an array of
-provider-name strings.
+`id`, `displayName`, `capabilities`, `formFields`, and, when the provider states
+one, `requestKeyReplayMs`. It is not an array of provider-name strings. A
+provider that answers a repeated create or manual run under the same
+`requestKey` with the first result lists `request-key-replay` in
+`capabilities`; the built-in scheduler does. `requestKeyReplayMs` is how long,
+in milliseconds, a **manual run's** key is answered with its first result (the
+built-in scheduler: 7 days, `604800000`). A create's key has no window: it
+lives as long as its job. A client sends a run key again only while the press
+is younger than `requestKeyReplayMs` less one hour, and never when the row
+states no window.
 
 ### Subscribe to Scheduler Events (SSE)
 
@@ -7070,6 +7170,33 @@ apply prompt limits and schedule validation. The response is
 output is the provider's result text and `name` is the slug the job was
 stored under, including one the scheduler picked; output is not proof that a
 future run completed. A host without `schedulerJobDisplayName` omits `name`.
+
+A body may carry `requestKey`, an opaque string of 8 to 100 characters that the
+caller makes once per submission. A create sent again under the same key by the
+same person, for the same request, is answered with the first job
+(`replayed: true` in `data`) and stores no second one, so a client that lost the
+answer to a timeout may send it again. "The same request" is read as what the
+job will do: a field left out and the same field sent at its default
+(`notifyStart: false`, `retryCount: 0`, `retryDelaySecs: 0`,
+`trustAllTools: false`) are one request, and the name and display name are
+compared trimmed. The same key with a different request is refused 409
+`code: "request_key_reused"` with `persisted: false`, and nothing is stored. The
+key is bound in the same transaction as the insert, with the creator as its
+scope, so two requests that arrive together make one job. The key is never
+returned by any read. It is removed when the job is deleted, by the route or by
+any older build that enforces foreign keys. A job made by an earlier build that
+stored its key inside the job's own data has that key moved into the table the
+first time this build opens the ledger, under a fingerprint that matches any
+request: that key answers its job whatever it is sent with, and creates no
+second one. A Station that does not know the field ignores it, so a client
+sends a key again only when `GET /scheduler/providers` lists the
+`request-key-replay` capability.
+
+A refusal this route makes before it stores anything carries
+`persisted: false`: `job_name_taken` (409), `request_key_reused` (409), and a
+body that fails validation (400, with `details`), is not JSON (400) or is too
+large (413). Without the marker a client must not conclude that nothing was
+stored.
 
 An optional `target` (`SchedulerAutomationTarget`) makes the job an
 automation that runs in a conversation: `{kind: "conversation",
@@ -7347,6 +7474,33 @@ Completed runs return 200. Deferred and indeterminate runs return 409 with their
 respective codes; failed/refused outcomes return 422. An indeterminate result
 means work may have started: inspect its run rather than automatically replaying
 the request.
+
+The body may be `{requestKey, jobId}`; no other field is read. `requestKey` is
+8 to 100 characters, and anything else is ignored. `jobId` is the job's
+immutable id (`unattendedPrincipal.jobId` in `GET /scheduler/jobs`).
+
+- A manual run's key is bound to its job and to the run it started. The same
+  key sent again within 7 days answers that run as it stands (completed, failed
+  with its receipt, or still going) and starts no second one. Retention is by
+  age, so any number of newer keys does not evict it.
+- Once the key is more than 7 days old, the same key is refused 409
+  `code: "request_key_expired"` (without `persisted`, because the first press
+  may have run) and starts nothing. The key is dropped, and sending it then
+  starts a new run, only once it is more than 14 days old **and** the same job
+  has bound another run key since: the drop happens at that bind, not on a
+  timer.
+- A key that is bound while an earlier run of the same job is being recovered is
+  bound to the recovered run before it is returned.
+- When `jobId` is sent with a key and the name now belongs to a different job
+  (the first was deleted and its name used again), the request is refused 409
+  `code: "request_key_job_mismatch"` with `persisted: false` before anything is
+  claimed.
+- This route has no `request_key_reused`: a key is not bound to what was asked,
+  only to the job.
+- A run whose turn started and ended in failure answers 422 with
+  `data.receipt` (`outcome: "failed"`, `runId`), the run to open. 409
+  `scheduler_run_indeterminate` is kept for a run whose outcome Station cannot
+  tell.
 
 ### Enable Job
 

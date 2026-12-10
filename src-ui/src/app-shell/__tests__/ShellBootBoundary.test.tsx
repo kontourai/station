@@ -118,7 +118,7 @@ test('a failed Chat module import opens Safe mode before plugin admission', asyn
   renderShell();
 
   await screen.findByRole('heading', { name: 'Safe mode' });
-  expect(screen.getByText(/Inbox\/Chat could not load/)).toBeTruthy();
+  expect(screen.getByText(/Inbox\/Chat couldn't load/)).toBeTruthy();
   expect(admission.shellAdmitsPluginBundles()).toBe(false);
 });
 

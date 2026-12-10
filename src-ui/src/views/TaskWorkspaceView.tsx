@@ -2014,7 +2014,7 @@ function TaskLoadError({
   return (
     <div className="page page--full task-workspace task-workspace__state">
       <ErrorState
-        title={notFound ? 'Task not found' : 'Unable to load task'}
+        title={notFound ? 'Task not found' : "Couldn't load task"}
         description={description}
         action={
           <button

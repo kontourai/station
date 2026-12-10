@@ -88,7 +88,7 @@ describe('ToolCallDisplay — policy-denied state (station#3091, #3117)', () => 
 
     const badge = screen.getByText('Blocked by Station');
     expect(badge).toBeTruthy();
-    expect(badge.className).toContain('tool-call__status-badge--warning');
+    expect(badge.className).toContain('status-pill--caution');
     // The reason is surfaced in the expandable error details section, the
     // same mechanism every tool error already uses. The collapsed row itself
     // is the disclosure button (archive#2652 redesign).
@@ -128,7 +128,7 @@ describe('ToolCallDisplay — policy-denied state (station#3091, #3117)', () => 
     // Different label text and different modifier class — not the same
     // rendering with different words.
     expect(userBadge.className).not.toBe(policyBadge.className);
-    expect(userBadge.className).toContain('tool-call__status-badge--error');
+    expect(userBadge.className).toContain('status-pill--negative');
   });
 
   // Negative control: a call with genuinely unknown approval state (no
@@ -172,7 +172,7 @@ describe('ToolCallDisplay — policy-denied state (station#3091, #3117)', () => 
 
     expect(screen.queryByText('Blocked by Station')).toBe(null);
     const failedFlag = screen.getByText('Failed');
-    expect(failedFlag.className).toContain('tool-call__status-badge--error');
+    expect(failedFlag.className).toContain('status-pill--negative');
     // Visible in the COLLAPSED row: no details panel is open.
     expect(document.querySelector('.tool-call__details')).toBe(null);
     expect(screen.queryByText('Success')).toBe(null);
@@ -470,7 +470,6 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
       />,
     );
 
-    expect(screen.queryByText('No result was reported')).toBe(null);
     expect(screen.queryByText('No result recorded')).toBe(null);
     expect(document.querySelector('.tool-call__label')?.textContent).toBe(
       'Ran npm test',
@@ -504,12 +503,12 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
       />,
     );
 
-    expect(screen.getByText('No result was reported')).toBeTruthy();
+    // One phrase for "no result", whether the engine reported it or Station
+    // only noticed it: said once, never as two flags.
+    expect(screen.getAllByText('No result recorded')).toHaveLength(1);
     expect(screen.queryByText('Failed')).toBe(null);
     expect(screen.queryByText('Cancelled')).toBe(null);
-    // The inferred badge for a start with no terminal at all must not also
-    // fire — this call HAS a terminal event.
-    expect(screen.queryByText('No result recorded')).toBe(null);
+    expect(screen.queryByText('No result was reported')).toBe(null);
     // Past tense would claim work that may never have happened.
     expect(document.querySelector('.tool-call__label')?.textContent).toBe(
       'Run npm test',
@@ -520,7 +519,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     // `queryByText('Success')` is null either way — assert what the footer
     // actually says instead.
     const footer = document.querySelector('.tool-call__status-footer');
-    expect(footer?.textContent).toBe('No result was reported');
+    expect(footer?.textContent).toBe('No result recorded');
     expect(footer?.textContent).not.toContain('Success');
   });
 

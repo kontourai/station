@@ -1,5 +1,9 @@
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
-import { WorktreeProvisioningService } from '../projects/worktree-provisioning-service.js';
+import {
+  SessionWorktreeAddUnfinishedError,
+  WorktreePreparationError,
+  WorktreeProvisioningService,
+} from '../projects/worktree-provisioning-service.js';
 
 declare const executionWorkspaceBrand: unique symbol;
 /** Process-local delivery capability, never persisted workspace truth. */
@@ -60,7 +64,13 @@ export async function captureExecutionWorkspaceBinding(
       }),
     );
     return binding;
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof SessionWorktreeAddUnfinishedError ||
+      (error instanceof WorktreePreparationError &&
+        error.refusal.code === 'task-worktree-create-unfinished')
+    )
+      throw error;
     throw new Error('The owned conversation worktree is unavailable.');
   }
 }

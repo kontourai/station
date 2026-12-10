@@ -4200,6 +4200,10 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // `POST /api/me/layouts` writes, from an installed plugin pane the caller
     // can see; it reads no other person's or Station's data.
     { method: 'POST', path: '/api/me/layouts/from-plugin-pane' },
+    // #6086 reads and removes only the caller's own Boards, by what each
+    // recorded when Add to my apps made it.
+    { method: 'GET', path: '/api/me/layouts/from-plugin-pane/boards' },
+    { method: 'POST', path: '/api/me/layouts/from-plugin-pane/remove' },
     // #5462 the same write for an installed plugin's layout: one of the
     // caller's own Boards, from a plugin the caller can see; it reads no other
     // person's or Station's data.
@@ -6005,6 +6009,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/config/delegation-grants/sessions/:id' },
     { method: 'POST', path: '/config/first-run' },
     { method: 'POST', path: '/config/new-chat-default' },
+    // #6048 "Use this network": the family tier is the floor; the handler
+    // answers only the local operator (home possession), never an agent.
+    { method: 'POST', path: '/config/lan-listener/network' },
     { method: 'GET', path: '/events' },
     { method: 'POST', path: '/invoke' },
     { method: 'GET', path: '/monitoring/events' },

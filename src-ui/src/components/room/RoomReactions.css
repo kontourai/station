@@ -96,10 +96,10 @@
   width: var(--room-sheet-width);
   max-height: min(440px, calc(100dvh - 24px));
   overflow: hidden;
-  border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-overlay);
-  background: var(--k-panel);
-  box-shadow: var(--k-elevation-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
   color: var(--k-text);
 }
 

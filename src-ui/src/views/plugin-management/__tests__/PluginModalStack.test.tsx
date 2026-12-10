@@ -20,6 +20,9 @@ vi.mock('../../../core/PluginRegistry', () => ({
 
 vi.mock('@kontourai/station-sdk', () => ({
   useFileSystemBrowseQuery: (path?: string) => browseMock(path),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
+  usePluginPaneAppRemovalCapability: () => ({ isPending: true }),
+  usePluginPaneAppBoardsQuery: () => ({ isPending: true, isError: false }),
 }));
 
 import { PluginModalStack } from '../PluginModalStack';
@@ -225,7 +228,7 @@ test.each([
       expect(install).not.toHaveBeenCalled();
     } else expect(review).toBeNull();
     expect(
-      screen.getByRole('dialog', { name: 'Install Preview' }),
+      screen.getByRole('dialog', { name: 'Install preview' }),
     ).toBeTruthy();
   },
 );

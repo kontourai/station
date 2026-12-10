@@ -233,7 +233,7 @@ export default function ImportedConversationPane({
           title={
             source.data
               ? 'Could not refresh this conversation'
-              : 'Could not load this conversation'
+              : "Couldn't load this conversation"
           }
           description={
             source.data

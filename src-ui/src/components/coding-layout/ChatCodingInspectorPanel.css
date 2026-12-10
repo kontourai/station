@@ -11,6 +11,8 @@
 .chat-inspector--overlay {
   flex: none;
   border-inline-start: 0;
+  /* As a dialog panel it takes the one overlay surface, not the page's. */
+  background: var(--st-overlay);
 }
 
 .chat-inspector__panel {

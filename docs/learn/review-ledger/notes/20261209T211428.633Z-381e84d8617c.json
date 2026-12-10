@@ -1,0 +1,7 @@
+{
+  "revision": "f7476c3ef4e8b9946b941da6bf723de642da8db0",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Agent copy and readiness journeys. They now use an isolated ACP protocol process to reach the Ready state and continue to verify persistent copy semantics and a preselected new chat.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/agents-copy-existing.spec.ts","tests/agents-readiness-board.spec.ts"]}
+  ]
+}

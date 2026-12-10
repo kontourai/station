@@ -131,13 +131,18 @@ vi.mock('../components/attention/AttentionCard', () => ({
   ),
 }));
 
-// The launcher is its own surface; this file only proves the detail opens it
-// for the right parent.
 vi.mock('../components/chat-dock/DelegationLauncher', () => ({
-  DelegationLauncher: (props: { isOpen: boolean; parentTaskId?: string }) =>
+  DelegationLauncher: (props: {
+    isOpen: boolean;
+    parentTaskId?: string;
+    onClose: () => void;
+  }) =>
     props.isOpen ? (
       <div role="dialog" aria-label="Delegate subtask">
-        parent:{props.parentTaskId}
+        <p>parent:{props.parentTaskId}</p>
+        <button type="button" onClick={props.onClose}>
+          Cancel
+        </button>
       </div>
     ) : null,
 }));
@@ -415,19 +420,25 @@ describe('header', () => {
     expect(details.textContent).toContain(THREAD);
   });
 
-  test('a delegated task offers Delegate subtask with itself as the parent', async () => {
+  test('delegation uses the current task as its parent and returns focus to its menu', async () => {
     await renderDetail(
       baseSession({
         delegation: { taskId: 'task:parent-42', mode: 'isolated-child' },
       }),
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More session actions' }),
-    );
+    const trigger = screen.getByRole('button', {
+      name: 'More session actions',
+    });
+    fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delegate subtask' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delegate subtask' });
     expect(
-      screen.getByRole('dialog', { name: 'Delegate subtask' }).textContent,
-    ).toBe('parent:task:parent-42');
+      within(dialog).getByText('parent:task:parent-42', { exact: true }),
+    ).toBeTruthy();
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    fireEvent.click(cancel);
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
   test('a disconnected feed says Connecting… only while the session is live', async () => {

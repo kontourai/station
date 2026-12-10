@@ -988,9 +988,7 @@ test('shows a compact capture-picker failure and lets the person refresh it', as
   fixture.failPicker();
   fireEvent.click(screen.getByRole('button', { name: 'Capture' }));
   const alert = await screen.findByRole('alert');
-  expect(alert.textContent).toContain(
-    'Some capture sessions could not be loaded.',
-  );
+  expect(alert.textContent).toContain("Couldn't load some capture sessions.");
   const reads = fixture.reads.filter((path) =>
     path.endsWith('/capture-sessions'),
   ).length;

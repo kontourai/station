@@ -19,6 +19,7 @@ import { afterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
+import { useAttentionPendingTotal } from '../../hooks/useAttentionPendingTotal';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
@@ -91,6 +92,8 @@ const helpLaunch = {
 interface HeaderActionsProps {
   currentView?: NavigationView;
   showHelp: boolean;
+  /** Where focus goes when Help closes and its opener is gone. */
+  helpOpener?: HTMLElement | null;
   showNotifications: boolean;
   showOverflow: boolean;
   userInitials: string;
@@ -187,11 +190,13 @@ function HelpMenuLoadFailure({
   failedWhileClosed,
   onClose,
   onRetry,
+  returnFocusTarget,
 }: {
   isOpen: boolean;
   failedWhileClosed: boolean;
   onClose: () => void;
   onRetry: () => void;
+  returnFocusTarget: HTMLElement | null;
 }) {
   const retried = useRef(false);
   useEffect(() => {
@@ -204,6 +209,7 @@ function HelpMenuLoadFailure({
   if (failedWhileClosed) return <HelpMenuPending />;
   return (
     <HelpMenuSurface
+      returnFocusTarget={returnFocusTarget}
       onClose={() => {
         if (!retried.current) onClose();
       }}
@@ -244,6 +250,7 @@ function warmHelpOnIdle(preload: () => void): () => void {
 export function HeaderActions({
   currentView,
   showHelp,
+  helpOpener,
   showNotifications,
   showOverflow,
   userInitials,
@@ -329,13 +336,16 @@ export function HeaderActions({
     failureStreak: connFailureStreak,
   });
   const { data: attention } = useAttentionQuery(apiBase);
+  // The same count the bell's list and the Inbox page's heading read: a row
+  // marked done and waiting behind its Undo is already gone from all three.
+  const attentionPending = useAttentionPendingTotal(attention);
   const notificationDestination = APP_DESTINATION_REGISTRY.get('notifications');
   if (!notificationDestination) {
     throw new Error('Notifications destination is not registered');
   }
   const notificationLabel = notificationDestination.label();
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount: attention?.pendingCount ?? 0,
+    attentionCount: attentionPending,
   });
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.
@@ -531,17 +541,20 @@ export function HeaderActions({
         )}
         <span className="app-toolbar__conn-label">{connChipLabel}</span>
         {compactConn || isIdle ? null : (
-          <span
-            className={`app-toolbar__conn-state${
-              connState === 'needs-credential' || connState === 'needs-repair'
-                ? ' app-toolbar__conn-state--alert'
-                : connState === 'error'
-                  ? ' app-toolbar__conn-state--danger'
-                  : ''
-            }`}
-          >
-            {connStateLabel}
-          </span>
+          <>
+            {' '}
+            <span
+              className={`app-toolbar__conn-state${
+                connState === 'needs-credential' || connState === 'needs-repair'
+                  ? ' app-toolbar__conn-state--alert'
+                  : connState === 'error'
+                    ? ' app-toolbar__conn-state--danger'
+                    : ''
+              }`}
+            >
+              {connStateLabel}
+            </span>
+          </>
         )}
         <ArrowDownGlyph className="choice-caret" />
       </button>
@@ -666,6 +679,7 @@ export function HeaderActions({
                 helpMenu.resetFailure();
                 onRetry();
               }}
+              returnFocusTarget={helpOpener ?? null}
             />
           )}
           componentProps={{
@@ -673,6 +687,7 @@ export function HeaderActions({
             currentView,
             onClose: onCloseHelp,
             launch: helpLaunch,
+            returnFocusTarget: helpOpener ?? null,
           }}
           pending={showHelp ? <HelpMenuPending /> : null}
         />

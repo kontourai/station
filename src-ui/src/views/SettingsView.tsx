@@ -4,6 +4,7 @@ import type {
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
 import { PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL } from '@kontourai/station-contracts/product-telemetry';
+import { Select } from '@kontourai/ui/react';
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import { SAFE_MODE_PATH } from '../app-shell/shellBootAdmission';
 import { useStationRoutesPreview } from '../components/connections/useStationRoutes';
@@ -1709,8 +1710,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                         {...settingsRow('chat-return-behavior')}
                         description={CHAT_RETURN_HINT}
                         control={
-                          <select
-                            className="editor-select"
+                          <Select
                             aria-label={
                               settingsRow('chat-return-behavior').title
                             }
@@ -1731,7 +1731,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                                 {label}
                               </option>
                             ))}
-                          </select>
+                          </Select>
                         }
                       />
                     )}

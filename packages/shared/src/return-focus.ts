@@ -57,6 +57,8 @@
 export function captureReturnFocus(
   explicitTarget?: HTMLElement | null,
 ): HTMLElement[] {
+  // A call with no DOM (a server render, a Node test) has nothing to capture.
+  if (typeof document === 'undefined') return [];
   const trigger =
     explicitTarget ??
     (document.activeElement instanceof HTMLElement
@@ -115,6 +117,7 @@ export function applyReturnFocus(
   chain: readonly HTMLElement[],
   surface?: HTMLElement | null,
 ): void {
+  if (typeof document === 'undefined') return;
   const active = document.activeElement;
   if (
     active &&
@@ -141,6 +144,16 @@ export function applyReturnFocus(
     if (document.activeElement === node) return;
     if (added) node.removeAttribute('tabindex');
   }
+  // Nothing in the chain survived (the whole region was replaced): the nearest
+  // landmark is the sensible substitute, never `body`.
+  const landmark = document.querySelector<HTMLElement>('main, [role="main"]');
+  if (landmark && !surface?.contains(landmark) && isFocusCandidate(landmark)) {
+    const added = landmark.tabIndex < 0 && !landmark.hasAttribute('tabindex');
+    if (added) landmark.setAttribute('tabindex', '-1');
+    landmark.focus();
+    if (added && document.activeElement !== landmark)
+      landmark.removeAttribute('tabindex');
+  }
 }
 
 /**
@@ -152,5 +165,170 @@ export function restoreReturnFocus(
   chain: readonly HTMLElement[],
   surface?: HTMLElement | null,
 ): number {
+  if (typeof requestAnimationFrame === 'undefined') return 0;
   return requestAnimationFrame(() => applyReturnFocus(chain, surface));
+}
+
+/**
+ * What a focus trap or a roving menu may reach: the one selector for the shell
+ * and the SDK, so a control added to a dialog cannot fall outside its trap
+ * because that dialog carried a shorter copy of this list. `:disabled` (not
+ * `[disabled]`) also excludes controls disabled by an enclosing
+ * `<fieldset disabled>`, which cannot take focus either.
+ */
+export const FOCUSABLE_SELECTOR =
+  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+const HIDDEN_SELECTOR = '[inert], [hidden], [aria-hidden="true"]';
+
+/**
+ * The container's tab stops in DOM order: everything `FOCUSABLE_SELECTOR`
+ * reaches, minus what sits inside an inert, hidden or `aria-hidden` branch of
+ * the container. `requireLayout` also drops anything the browser does not
+ * lay out (an SDK dialog renders inline, so a collapsed ancestor is possible);
+ * leave it off under jsdom, which lays nothing out.
+ */
+export function tabStops(
+  container: ParentNode | null | undefined,
+  { requireLayout = false }: { requireLayout?: boolean } = {},
+): HTMLElement[] {
+  if (!container) return [];
+  const root = container instanceof Node ? container : null;
+  return Array.from(
+    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+  ).filter((element) => {
+    const hidden = element.closest(HIDDEN_SELECTOR);
+    if (hidden && hidden !== root && root?.contains(hidden)) return false;
+    return !requireLayout || element.getClientRects().length > 0;
+  });
+}
+
+/**
+ * The wrap half of a Tab trap, for a `Tab` keydown: Shift+Tab on the first
+ * control goes to the last, Tab on the last goes to the first, and anything in
+ * between is left to the browser. Returns whether it moved focus.
+ */
+export function wrapTabFocus(
+  event: { shiftKey: boolean; preventDefault: () => void },
+  controls: readonly HTMLElement[],
+): boolean {
+  const first = controls[0];
+  const last = controls[controls.length - 1];
+  if (!first || !last) return false;
+  const active = document.activeElement;
+  if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+    return true;
+  }
+  if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+    return true;
+  }
+  return false;
+}
+
+interface DismissLayer {
+  /** The surface's root, read when asked: a menu's ref is set after it renders. */
+  root?: () => Element | null;
+}
+const dismissLayers: DismissLayer[] = [];
+
+/**
+ * The open surfaces that close on Escape, oldest first: a dialog, a sheet, a
+ * popover or a menu. Only the newest is asked to close, so a menu inside a
+ * dialog closes first and the dialog stays, whichever of the two listens first.
+ * Register when the surface opens and `leave` when it closes. A surface that
+ * can be reached from another one's DOM (a portalled menu) names its `root`, so
+ * a dialog under it can tell which parts of the page belong to layers above its
+ * own (`above`) and leave those alone.
+ */
+export function enterDismissLayer(root?: () => Element | null): {
+  isTop(): boolean;
+  leave(): void;
+  /** The roots of the layers opened after this one, still open. */
+  above(): Element[];
+} {
+  const layer: DismissLayer = { root };
+  dismissLayers.push(layer);
+  return {
+    isTop: () => dismissLayers[dismissLayers.length - 1] === layer,
+    leave: () => {
+      const index = dismissLayers.indexOf(layer);
+      if (index >= 0) dismissLayers.splice(index, 1);
+    },
+    above: () => {
+      const index = dismissLayers.indexOf(layer);
+      if (index < 0) return [];
+      return dismissLayers
+        .slice(index + 1)
+        .map((newer) => newer.root?.() ?? null)
+        .filter((element): element is Element => element !== null);
+    },
+  };
+}
+
+/**
+ * One keyboard contract for a modal surface: Escape dismisses, Tab wraps inside
+ * the container. Shell dialogs and the SDK's own dialogs call this with their
+ * container, so the two cannot drift. An event something already handled
+ * (`defaultPrevented`, such as a nested menu's Escape) is left alone. Returns
+ * whether the key was consumed.
+ */
+export function handleSurfaceKey(
+  event: {
+    key: string;
+    shiftKey: boolean;
+    defaultPrevented?: boolean;
+    preventDefault: () => void;
+  },
+  surface: {
+    container: HTMLElement | null | undefined;
+    onEscape?: () => void;
+    /** False while a newer surface is open over this one. */
+    canDismiss?: () => boolean;
+    requireLayout?: boolean;
+  },
+): boolean {
+  if (event.defaultPrevented) return false;
+  if (event.key === 'Escape' && surface.onEscape) {
+    if (surface.canDismiss && !surface.canDismiss()) return false;
+    event.preventDefault();
+    surface.onEscape();
+    return true;
+  }
+  if (event.key !== 'Tab') return false;
+  return wrapTabFocus(
+    event,
+    tabStops(surface.container, { requireLayout: surface.requireLayout }),
+  );
+}
+
+/**
+ * The control a Tab from `reference` would reach next in page order, skipping
+ * anything inside `exclude` (an open popover that is about to close). Null when
+ * the reference is the last tab stop. A popover that is not modal hands focus
+ * here when it closes on Tab, so the reader moves on from the button that
+ * opened it instead of from the end of the document.
+ */
+export function nextTabStopAfter(
+  reference: HTMLElement,
+  exclude?: Element | null,
+): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  // A browser lays the page out, so a control it does not draw (a collapsed
+  // toolbar item) is not a tab stop; jsdom lays nothing out and keeps them all.
+  const requireLayout = document.body.getClientRects().length > 0;
+  for (const candidate of tabStops(document.body, { requireLayout })) {
+    if (exclude?.contains(candidate)) continue;
+    if (
+      reference.compareDocumentPosition(candidate) &
+      Node.DOCUMENT_POSITION_FOLLOWING
+    ) {
+      if (reference.contains(candidate)) continue;
+      return candidate;
+    }
+  }
+  return null;
 }

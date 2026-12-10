@@ -125,6 +125,69 @@ describe('ProviderConnectionForm — the readiness notice covers every not-ready
   });
 });
 
+describe('ProviderConnectionForm — the server address is marked invalid only once reached', () => {
+  function openAiForm(
+    over: Partial<Omit<ProviderConnection, 'id'>> = {},
+  ): Omit<ProviderConnection, 'id'> {
+    return {
+      kind: 'model',
+      type: 'openai-compat',
+      name: 'My server',
+      config: {},
+      enabled: true,
+      capabilities: ['llm'],
+      status: 'ready',
+      prerequisites: [],
+      lastCheckedAt: null,
+      ...over,
+    };
+  }
+
+  function renderForm(form: Omit<ProviderConnection, 'id'>, isNew: boolean) {
+    return render(
+      <ProviderConnectionForm
+        form={form}
+        isNew={isNew}
+        selectedProviderId={isNew ? undefined : 'openai-1'}
+        testResult={null}
+        testError={null}
+        isTesting={false}
+        onSetField={vi.fn()}
+        onSetConfigField={vi.fn()}
+        onTypeChange={vi.fn()}
+        onTestConnection={vi.fn()}
+      />,
+    );
+  }
+
+  const address = () =>
+    screen.getByPlaceholderText('https://api.openai.com/v1');
+
+  test('a new connection with no address explains itself but is not red on first render', () => {
+    renderForm(openAiForm(), true);
+
+    expect(
+      screen.getByText('A server URL is required to save this connection.'),
+    ).toBeTruthy();
+    expect(address().getAttribute('aria-invalid')).toBeNull();
+  });
+
+  test('leaving the blank address, or typing and clearing it, marks it invalid', () => {
+    renderForm(openAiForm(), true);
+
+    fireEvent.blur(address());
+    expect(address().getAttribute('aria-invalid')).toBe('true');
+  });
+
+  test('a saved connection that is off never paints the address red, touched or not', () => {
+    renderForm(openAiForm({ enabled: false }), false);
+
+    expect(address().getAttribute('aria-invalid')).toBeNull();
+    fireEvent.blur(address());
+    expect(address().getAttribute('aria-invalid')).toBeNull();
+  });
+});
+
 describe('ProviderConnectionForm — Bedrock auth modes (docs/design/connections-onboarding.md §3.1)', () => {
   beforeEach(() => {
     awsProfilesResult = {

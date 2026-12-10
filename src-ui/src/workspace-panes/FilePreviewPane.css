@@ -45,43 +45,13 @@
   color: var(--text-primary);
 }
 
-/* A two-state segmented toggle (File | Changes, Rendered | Source). */
+/* A two-state segmented toggle (File | Changes, Rendered | Source): the shared
+   recipe in components/Segmented.css; the pane only drops its default fieldset
+   box. */
 .workspace-file-preview__segmented {
-  display: inline-flex;
-  flex-shrink: 0;
-  margin: 0;
-  padding: 2px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--bg-tertiary);
+  min-inline-size: 0;
 }
-.workspace-file-preview__segmented button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  /* At least 44px wide: the invisible hit area below cannot grow a short
-     segment past its neighbour, so "File" at 390px with a coarse pointer
-     measured 40.5px until the box itself held the floor. */
-  min-width: 44px;
-  height: 26px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-.workspace-file-preview__segmented button[aria-pressed="true"] {
-  background: color-mix(in oklab, var(--accent-primary) 16%, transparent);
-  color: var(--accent-primary);
-}
-.workspace-file-preview__segmented button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
+
 .workspace-file-preview__pip {
   min-width: 16px;
   height: 16px;
@@ -90,21 +60,19 @@
   display: inline-grid;
   place-items: center;
   font-size: var(--k-text-sm);
-  font-weight: 700;
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
+  font-weight: var(--st-w-strong);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
 }
 
 /* The bar's 30px icon buttons and 26px segments keep a 44px hit area at
    every width through an invisible pseudo-element, so no page-local
    breakpoint is needed (mobile-css-ratchet) and the row stays one line. */
-.workspace-file-preview__icon,
-.workspace-file-preview__segmented button {
+.workspace-file-preview__icon {
   position: relative;
   flex-shrink: 0;
 }
-.workspace-file-preview__icon::before,
-.workspace-file-preview__segmented button::before {
+.workspace-file-preview__icon::before {
   content: "";
   position: absolute;
   top: 50%;

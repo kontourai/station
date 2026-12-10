@@ -217,27 +217,22 @@
   color: var(--text-primary);
 }
 
-/* Cold-start placeholder rows — mirror a project row's icon + label. */
-.sidebar__project-skeleton {
+/* A failed Projects read in the icon rail: one warning mark that retries. */
+.sidebar__projects-failed-rail {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-}
-
-.sidebar__project-skeleton-icon {
-  width: 20px;
-  height: 20px;
-}
-
-.sidebar__project-skeleton-label {
-  width: 60%;
-  height: 0.7rem;
-}
-
-.sidebar--collapsed .sidebar__project-skeleton {
   justify-content: center;
-  padding: 8px 0;
+  width: 100%;
+  color: var(--st-danger-ink);
+}
+
+/* Both forms (the button that retries and the mark that cannot) draw the same
+   glyph: sized and inked on the svg itself, so the ghost button's own ink,
+   hover colour and 12px font never reach it. */
+.sidebar__projects-failed-rail svg {
+  width: var(--st-icon);
+  height: var(--st-icon);
+  color: var(--st-danger-ink);
 }
 
 /* Scrollable body */
@@ -268,17 +263,17 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--k-space-2);
   width: 100%;
-  min-height: calc(var(--k-space-6) + var(--k-space-1));
-  padding: var(--k-space-2);
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  padding: 0 var(--k-space-2);
   background: transparent;
   border: none;
-  color: var(--text-primary);
+  color: var(--st-text);
   cursor: pointer;
-  font-size: var(--k-text-sm);
+  font-size: var(--st-body);
   text-align: left;
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
 }
 
 /* Every project has a mark; missing artwork uses its neutral initials tile. */
@@ -303,22 +298,18 @@
 }
 
 .sidebar__project-btn:hover {
-  background: var(--bg-hover);
+  background: var(--st-hover);
+}
+
+/* The page the person is on is the soft fill, as in every NavRow. A project
+   whose own view is the current page is not highlighted: that view is. */
+.sidebar__project-btn[aria-current="page"] {
+  background: var(--st-selected);
+  font-weight: var(--st-w-medium);
 }
 
 .sidebar__project-btn--active {
-  background: color-mix(in srgb, var(--k-action) 12%, var(--k-panel));
-  color: var(--k-text);
-}
-
-.sidebar__project-row .sidebar__project-btn--active {
-  background: transparent;
-  color: var(--k-text);
-  font-weight: 500;
-}
-
-.sidebar--collapsed .sidebar__project-row .sidebar__project-btn--active {
-  background: color-mix(in srgb, var(--k-action) 12%, var(--k-panel));
+  font-weight: var(--st-w-medium);
 }
 
 .sidebar--collapsed .sidebar__project-btn {
@@ -333,23 +324,25 @@
   white-space: nowrap;
 }
 
+/* A row's counts are the shared `Count` look: the neutral pill for live work,
+   the warning tone for what needs the person. The accent is not used here. */
 .sidebar__project-live-count {
   flex: 0 0 auto;
-  min-width: 1.25rem;
-  padding: 0 0.3rem;
-  border-radius: 999px;
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
+  min-width: 1.125rem;
+  padding: 0 var(--k-space-1);
+  border-radius: var(--st-radius-pill);
+  background: var(--st-neutral-soft);
+  color: var(--st-neutral-ink);
   font-size: var(--st-label);
-  font-weight: 700;
-  line-height: 1.25rem;
+  font-weight: var(--st-w-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.125rem;
   text-align: center;
 }
 
 .sidebar__project-live-count.sidebar__project-attention-count {
-  background: var(--k-caution-soft);
-  color: var(--k-text);
-  box-shadow: inset 0 0 0 1px var(--k-caution);
+  background: var(--st-warning-soft);
+  color: var(--st-warning-ink);
 }
 
 .sidebar__project-waiting {
@@ -361,8 +354,8 @@
 .sidebar__project-waiting-dot {
   width: 0.5rem;
   height: 0.5rem;
-  border-radius: 999px;
-  background: var(--k-brand);
+  border-radius: 50%;
+  background: var(--st-warning);
 }
 
 .sidebar--collapsed .sidebar__project-waiting {
@@ -545,15 +538,15 @@
 }
 
 .sidebar__layout-chip:hover {
-  background: var(--k-panel-raised);
-  color: var(--k-text);
+  background: var(--st-hover);
+  color: var(--st-text);
 }
 
 .sidebar__layout-chip--current,
 .sidebar__layout-chip--current:hover {
-  background: color-mix(in srgb, var(--k-action) 12%, var(--k-panel));
-  color: var(--k-action);
-  font-weight: 500;
+  background: var(--st-selected);
+  color: var(--st-text);
+  font-weight: var(--st-w-medium);
 }
 
 .sidebar__layout-icon {
@@ -573,14 +566,25 @@
 }
 
 .sidebar__project-disclosure {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
   width: var(--k-space-5);
   height: var(--k-space-6);
   border: 0;
   border-radius: var(--k-radius-control);
   background: transparent;
-  color: var(--k-text-muted);
+  /* The same faint ink and size as the pickers' caret (.choice-caret), drawn
+     as an icon, so it is centred on the row and not a text character. */
+  color: var(--st-text-faint);
   cursor: pointer;
+}
+
+.sidebar__project-disclosure-icon {
+  width: var(--st-icon-sm);
+  height: var(--st-icon-sm);
+  flex: none;
 }
 
 .sidebar--collapsed .sidebar__project-attention-count {
@@ -602,11 +606,11 @@
   max-height: calc(100dvh - var(--k-space-4));
   overflow-y: auto;
   padding: var(--k-space-3);
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-overlay);
-  background: var(--k-panel);
-  color: var(--k-text);
-  box-shadow: var(--shadow-menu);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  color: var(--st-text);
+  box-shadow: var(--st-elev-2);
 }
 
 .sidebar__popover-heading {
@@ -658,47 +662,10 @@
   display: contents;
 }
 
-.sidebar__nav-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: var(--k-space-6);
-  padding: var(--k-space-2);
-  background: transparent;
-  border: none;
-  /* --text-tertiary (#2150): the Activity row measured 4.52:1 on light with
-     --text-muted -- at the AA floor, not above it. Same rung as the labels. */
-  color: var(--text-tertiary);
-  cursor: pointer;
-  font-size: var(--k-text-sm);
-  text-align: left;
-  border-radius: 4px;
-}
-
-.sidebar__nav-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-/* Current destinations share the quiet accent fill used by project views. */
-.sidebar__nav-btn--active {
-  background: color-mix(in srgb, var(--k-action) 12%, var(--k-panel));
-  color: var(--k-action);
-}
-
-.sidebar__nav-btn[aria-disabled="true"] {
-  cursor: not-allowed;
-  opacity: 0.72;
-}
-
-/* SHELL-05: the clicked row stays marked while its route outlet is suspended.
-   `aria-busy` is set from the same derivation, so this is a rendering of the
-   pending state rather than a second, independent claim about it. Perpetual
-   status category: the spin is not the only signal (`aria-busy` is), and the
-   global reduced-motion rule stops it after one iteration. */
+/* A destination is the shared NavRow (components/NavRow.css); only the rail's
+   collapsed form is the sidebar's own. */
 .sidebar__nav-btn--pending {
-  color: var(--text-primary);
+  color: var(--st-text);
 }
 
 .sidebar__nav-spinner {
@@ -721,22 +688,15 @@
 
 .sidebar--collapsed .sidebar__nav-btn {
   justify-content: center;
-  padding: 10px 0;
+  padding: 0;
 }
 
 .sidebar--collapsed .sidebar__nav-btn svg {
-  width: 18px;
-  height: 18px;
+  width: var(--st-icon-lg);
+  height: var(--st-icon-lg);
 }
 
-.sidebar__nav-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sidebar__nav-icon,
-.sidebar__nav-btn > svg {
+.sidebar__nav-icon {
   display: inline-flex;
   width: 22px;
   height: var(--k-space-4);
@@ -795,7 +755,8 @@
   display: none;
 }
 
-.sidebar--collapsed .sidebar__nav-label {
+.sidebar--collapsed .sidebar__nav-btn .nav-row__label,
+.sidebar--collapsed .sidebar__nav-btn .sidebar__nav-spinner {
   display: none;
 }
 
@@ -808,10 +769,6 @@
   .sidebar .sidebar__project-disclosure {
     width: 44px;
     height: 44px;
-  }
-
-  .sidebar__nav-btn {
-    min-height: 44px;
   }
 
   .sidebar {
@@ -842,6 +799,13 @@
     padding-left: var(--safe-left);
   }
 
+  /* The drawer opens under the pointer that opened it: the hamburger sits where
+     the header's home button then is, so the button read as hovered and filled
+     the moment the drawer opened. A keyboard ring still shows. */
+  .sidebar__home-button:hover:not(:focus-visible) {
+    background: none;
+  }
+
   /* Backdrop overlay */
   .sidebar-backdrop {
     display: block;
@@ -854,7 +818,6 @@
   /* Touch targets: the drawer's nav rows and project rows are shared
      navigation chrome — raise to a 44px target. Labels are already visible in
      the expanded drawer (it is not the icon-only --collapsed rail). */
-  .sidebar__nav-btn,
   .sidebar__project-btn {
     min-height: 44px;
   }

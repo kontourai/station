@@ -45,7 +45,12 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  font-size: var(--st-title);
+  color: var(--st-text-muted);
+}
+
+.project-layout-catalog__icon > svg {
+  width: 20px;
+  height: 20px;
 }
 
 .project-layout-catalog__info {
@@ -71,20 +76,6 @@
   justify-content: flex-end;
   gap: 4px 8px;
   min-width: 0;
-}
-
-.project-layout-catalog__badge {
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-  overflow-wrap: anywhere;
-}
-
-.project-layout-catalog__badge--added {
-  border-radius: 999px;
-  padding: 2px 7px;
-  background: color-mix(in srgb, var(--success-text) 12%, transparent);
-  color: var(--success-text);
-  font-weight: 650;
 }
 
 .project-layout-catalog .skeleton-list {

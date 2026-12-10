@@ -1,6 +1,10 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { StationHttpError } from '../client/api-error-message';
+import { ChatHttpError } from '../client/chatHttpError';
 import { type ApiRequestScope, getJson, mutateJson } from '../client/http';
+import { unlessDeadline } from '../client/request-deadline';
+import { isStationAnswer } from '../client/station-envelope';
 import type { NotificationReadOutcome } from '../notification-read';
 
 export type PersonNotificationRequestScope = ApiRequestScope & {
@@ -21,6 +25,17 @@ export function personNotificationsKey(scope: PersonNotificationRequestScope) {
   return ['person-notifications', scope.apiBase, scope.authorityKey] as const;
 }
 
+async function readFailure(
+  response: Response,
+  message: string,
+): Promise<ChatHttpError> {
+  const body = await response.json().catch(unlessDeadline(() => undefined));
+  return new ChatHttpError(
+    new StationHttpError(response.status, message),
+    isStationAnswer(response, body),
+  );
+}
+
 export async function fetchPersonNotifications(
   scope: PersonNotificationRequestScope,
   signal?: AbortSignal,
@@ -32,12 +47,16 @@ export async function fetchPersonNotifications(
     maxResponseBytes: 16 * 1024 * 1024,
   });
   current(scope);
+  // A refusal keeps its status (and whether Station itself said it), so the
+  // shell can tell one Retry cannot fix from a transport failure.
   if (response.status === 404)
-    throw new Error(
+    throw await readFailure(
+      response,
       'This Station does not support person notifications. Update the host.',
     );
   if (!response.ok)
-    throw new Error(
+    throw await readFailure(
+      response,
       `Person notifications unavailable (HTTP ${response.status})`,
     );
   const body = (await response.json()) as { success?: boolean; data?: unknown };

@@ -182,15 +182,16 @@
 }
 
 .drill-down-modal {
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
   width: 90%;
   max-width: 700px;
   max-height: 80vh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  box-shadow: var(--st-elev-2);
 }
 
 .drill-down-header {

@@ -872,15 +872,17 @@ button:hover:where(:not(:disabled)) {
   flex: 0 0 auto;
   display: inline-grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
+  /* The control height on a desktop and the 44px floor on a touch screen
+     (--touch-target-min is set only there). */
+  width: max(var(--st-control-h), var(--touch-target-min, 0px));
+  height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  min-width: max(var(--st-control-h), var(--touch-target-min, 0px));
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
   padding: 0;
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-md);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-control);
+  background: transparent;
+  color: var(--st-text-muted);
   cursor: pointer;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
@@ -889,9 +891,8 @@ button:hover:where(:not(:disabled)) {
 }
 
 .responsive-dialog-close:hover {
-  border-color: var(--accent-primary);
-  background: var(--bg-hover);
-  color: var(--text-primary);
+  background: var(--st-hover);
+  color: var(--st-text);
 }
 
 .responsive-dialog-close svg {
@@ -982,11 +983,18 @@ button:hover:where(:not(:disabled)) {
   /* The body scrolls, not the panel: header and footer stay put, so the
      commit action can never fall below the fold on a long form. */
   max-height: min(92vh, 880px);
-  background: var(--bg-secondary);
-  border: 1px solid
-    color-mix(in srgb, var(--border-primary) 82%, var(--surface-lift) 18%);
-  border-radius: var(--radius-overlay);
-  box-shadow: var(--elevation-overlay);
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
+}
+
+/* On a phone the dialog is the shared bottom sheet (`responsive-sheet`, below):
+   it rests on the bottom edge with no border under it, and keeps a gap above
+   so the screen underneath still shows. */
+.station-dialog__overlay.responsive-sheet[data-sheet] > .station-dialog {
+  max-height: calc(100% - var(--k-space-6)) !important;
+  border-bottom-width: 0;
 }
 
 .station-dialog--sm {
@@ -1047,6 +1055,10 @@ button:hover:where(:not(:disabled)) {
   min-height: 0;
   overflow-y: auto;
   padding: 24px;
+  /* A dialog's body reads at body size in the page's ink, not at whatever the
+     page that opened it inherits. */
+  color: var(--st-text);
+  font-size: var(--st-body);
 }
 
 /* Prose body of a confirm-shaped dialog. */
@@ -1110,7 +1122,7 @@ button:hover:where(:not(:disabled)) {
   border: 1px solid var(--border-primary);
   border-radius: var(--radius-lg);
   background: var(--bg-primary);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--st-elev-2);
   color: var(--text-muted);
   font-size: var(--k-text-sm);
 }
@@ -1206,7 +1218,7 @@ button:hover:where(:not(:disabled)) {
   /* The shared phone panel caps at 720px with `!important`; docked means edge
      to edge, on a tablet and a landscape phone too. */
   width: 100% !important;
-  border-radius: var(--k-radius-overlay) var(--k-radius-overlay) 0 0;
+  border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
 }
 
 /* The phone-sheet drag handle (useResponsiveSheetGesture). The handle is a
@@ -1316,8 +1328,8 @@ button:hover:where(:not(:disabled)) {
   min-width: 320px;
   background: var(--bg-primary);
   border: 1px solid color-mix(in srgb, var(--border-primary) 55%, transparent);
-  border-radius: var(--radius-overlay);
-  box-shadow: var(--elevation-overlay);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -1906,12 +1918,12 @@ button:hover:where(:not(:disabled)) {
   flex-direction: column;
   /* One 4px gap between groups. Rows inside a group are flush; a `.menu-group`
      is what this gap separates, so a menu with no groups has no gaps. */
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg);
-  background: var(--bg-secondary);
-  box-shadow: var(--shadow-menu);
+  gap: var(--k-space-1);
+  padding: var(--k-space-1);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
 }
 
 /* A group of rows under one label. `min-inline-size: 0` because a `fieldset`'s
@@ -1930,11 +1942,11 @@ button:hover:where(:not(:disabled)) {
    inset matches `.menu-row`'s so the label sits over its rows' glyph slot
    rather than over their labels. */
 .menu-group__label {
-  padding: var(--space-2) var(--space-6) var(--space-1);
-  color: var(--text-tertiary);
-  font-size: var(--k-text-sm);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.04em;
+  padding: var(--k-space-2) var(--k-space-2) var(--k-space-1);
+  color: var(--st-text-faint);
+  font-size: var(--st-meta);
+  font-weight: var(--st-w-strong);
+  letter-spacing: var(--st-label-tracking);
   text-transform: uppercase;
 }
 
@@ -1942,14 +1954,16 @@ button:hover:where(:not(:disabled)) {
   display: flex;
   box-sizing: border-box;
   width: 100%;
-  min-height: 32px;
+  /* A menu item is 30px; the 44px floor of a touch screen is
+     components/control-surfaces.css. */
+  min-height: 30px;
   align-items: center;
-  gap: var(--space-4);
-  padding: 0 var(--space-6);
+  gap: var(--k-space-2);
+  padding: 0 var(--k-space-2);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--st-radius-control);
   background: transparent;
-  color: var(--text-primary);
+  color: var(--st-text);
   cursor: pointer;
   font: inherit;
   font-size: var(--st-body);
@@ -1984,20 +1998,38 @@ button:hover:where(:not(:disabled)) {
 
 .menu-row:hover,
 .menu-row:focus-visible {
-  background: var(--bg-hover);
-  color: var(--text-primary);
+  background: var(--st-hover);
+  color: var(--st-text);
 }
 
+/* The chosen row is the soft fill; the accent is not an ink for it. */
 .menu-row[aria-checked="true"],
 .menu-row[aria-pressed="true"],
 .menu-row[aria-current="page"],
 .menu-row--active {
-  background: var(--bg-selected);
-  color: var(--accent-primary);
+  background: var(--st-selected);
+  color: var(--st-text);
+}
+
+/* A destructive row is in danger ink, whichever menu draws it. */
+.menu-row--danger,
+.menu-row.action-overflow__row--danger,
+.menu-row.pane-menu__row--danger {
+  color: var(--st-danger-ink);
+}
+
+.menu-row--danger:hover,
+.menu-row--danger:focus-visible,
+.menu-row.action-overflow__row--danger:hover,
+.menu-row.action-overflow__row--danger:focus-visible,
+.menu-row.pane-menu__row--danger:hover,
+.menu-row.pane-menu__row--danger:focus-visible {
+  background: var(--st-danger-soft);
+  color: var(--st-danger-ink);
 }
 
 .menu-row:disabled {
-  color: var(--text-muted);
+  color: var(--st-text-muted);
   cursor: default;
 }
 
@@ -2139,7 +2171,7 @@ button:hover:where(:not(:disabled)) {
      remaining case — this menu flipping upward in a short viewport and casting
      downward — is a disclosed residue, not a new one: before the family existed
      it cast upward in BOTH directions. */
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--st-elev-2);
 }
 
 .chat-dock__more-backdrop {
@@ -2156,7 +2188,7 @@ button:hover:where(:not(:disabled)) {
   bottom: auto;
   left: auto;
   z-index: var(--layer-navigation);
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--st-elev-2);
 }
 
 .dock-placement-target {
@@ -2414,18 +2446,15 @@ button:hover:where(:not(:disabled)) {
   border-bottom: 1px solid var(--border-primary);
 }
 
-.active-work-frame__eyebrow {
-  color: var(--accent-primary);
-  font-size: var(--k-text-sm);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
 .active-work-frame__header h2,
 .active-work-frame__attachments h3 {
   margin: 2px 0 0;
   font-size: var(--st-body);
+}
+
+/* The header's title has no eyebrow above it to leave room for. */
+.active-work-frame__header h2 {
+  margin: 0;
 }
 
 .active-work-frame__files,
@@ -2552,10 +2581,11 @@ button:hover:where(:not(:disabled)) {
 .active-work-frame__sheet {
   width: 100%;
   max-height: min(72dvh, 640px);
-  border: 1px solid var(--border-primary);
-  border-radius: 14px 14px 0 0;
-  background: var(--bg-secondary);
-  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.28);
+  /* The overlay recipe; a bottom sheet rounds only its top corners. */
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
 }
 
 .active-work-frame__sheet .active-work-frame {
@@ -2565,62 +2595,14 @@ button:hover:where(:not(:disabled)) {
   border-right: 0;
 }
 
-.command-launcher__overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(0, 0, 0, 0.55);
-}
-
-.command-launcher {
-  display: flex;
-  flex-direction: column;
-  width: min(600px, 100%);
-  max-height: min(720px, calc(100dvh - 32px));
-  overflow: hidden;
-  border: 1px solid var(--border-primary);
-  border-radius: 14px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.4);
-}
-
-.command-launcher__header,
-.command-launcher__footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-}
-
-.command-launcher__header {
-  border-bottom: 1px solid var(--border-primary);
-}
-
-.command-launcher__header h2,
 .command-launcher__preview h3 {
   margin: 2px 0 0;
   font-size: var(--st-body);
 }
 
-.command-launcher__eyebrow {
-  color: var(--accent-primary);
-  font-size: var(--k-text-sm);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
 .command-launcher__body {
   display: grid;
   gap: 12px;
-  min-height: 0;
-  padding: 16px;
-  overflow-y: auto;
 }
 
 .command-launcher__body > label {
@@ -2645,21 +2627,6 @@ button:hover:where(:not(:disabled)) {
   gap: 8px;
 }
 
-.command-launcher__suggestions button,
-.command-launcher__footer button {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--border-primary);
-  border-radius: 7px;
-  background: var(--bg-primary);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.command-launcher__suggestions button:hover,
-.command-launcher__suggestions button:focus-visible,
-.command-launcher__footer button:hover,
-.command-launcher__footer button:focus-visible,
 .command-launcher__body > input:focus-visible {
   border-color: var(--accent-primary);
   outline: 1px solid var(--accent-primary);
@@ -2696,70 +2663,6 @@ button:hover:where(:not(:disabled)) {
   font-size: var(--k-text-sm);
 }
 
-.command-launcher__footer {
-  justify-content: flex-end;
-  border-top: 1px solid var(--border-primary);
-}
-
-.command-launcher__footer .command-launcher__confirm {
-  border-color: var(--accent-primary);
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-}
-
-.command-launcher__footer button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.delegation-launcher__overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 35;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(0, 0, 0, 0.58);
-}
-
-.delegation-launcher {
-  display: flex;
-  flex-direction: column;
-  width: min(620px, 100%);
-  max-height: min(760px, calc(100dvh - 32px));
-  overflow: hidden;
-  border: 1px solid var(--border-primary);
-  border-radius: 14px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.4);
-}
-
-.delegation-launcher__header,
-.delegation-launcher__footer {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-}
-
-.delegation-launcher__header {
-  border-bottom: 1px solid var(--border-primary);
-}
-
-.delegation-launcher__header h2,
-.delegation-launcher__header p {
-  margin: 0;
-}
-
-.delegation-launcher__header h2 {
-  font-size: var(--st-prose);
-}
-
-.delegation-launcher__header p,
 .delegation-launcher__hint {
   color: var(--text-muted);
   font-size: var(--k-text-sm);
@@ -2768,10 +2671,6 @@ button:hover:where(:not(:disabled)) {
 .delegation-launcher__body {
   display: grid;
   gap: 14px;
-  min-height: 0;
-  padding: 16px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .delegation-launcher__parent {
@@ -2826,7 +2725,7 @@ button:hover:where(:not(:disabled)) {
 .delegation-launcher__body textarea:focus-visible,
 .delegation-launcher__body select:focus-visible,
 .delegation-launcher__body input:focus-visible,
-.delegation-launcher button:focus-visible {
+.delegation-launcher__body button:focus-visible {
   border-color: var(--accent-primary);
   outline: 1px solid var(--accent-primary);
   outline-offset: 1px;
@@ -2870,17 +2769,6 @@ button:hover:where(:not(:disabled)) {
   font-size: var(--k-text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.delegation-launcher__routing-summary button {
-  min-height: 44px;
-  padding: 7px 10px;
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--accent-primary);
-  cursor: pointer;
-  font-weight: 600;
 }
 
 .delegation-launcher__routing {
@@ -2941,34 +2829,6 @@ button:hover:where(:not(:disabled)) {
   gap: 6px;
   margin: 8px 0 0;
   padding-left: 20px;
-}
-
-.delegation-launcher__footer {
-  justify-content: flex-end;
-  padding-bottom: max(12px, var(--safe-bottom, 0px));
-  border-top: 1px solid var(--border-primary);
-}
-
-.delegation-launcher__footer button {
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  background: var(--bg-primary);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.delegation-launcher__footer .delegation-launcher__submit {
-  border-color: var(--accent-primary);
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  font-weight: 700;
-}
-
-.delegation-launcher__footer button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
 }
 
 /* ── Shared Git Badge ─────────────────────────────────────────── */
@@ -3405,9 +3265,9 @@ button:hover:where(:not(:disabled)) {
   --chat-settings-padding: 16px;
   position: relative;
   box-sizing: border-box;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
   padding: var(--chat-settings-padding);
   min-width: 340px;
   max-width: 440px;
@@ -3415,6 +3275,7 @@ button:hover:where(:not(:disabled)) {
      rule (`.responsive-surface-panel`) sets its own bound and scroll. */
   max-height: calc(100dvh - 2 * var(--chat-settings-padding));
   overflow-y: auto;
+  box-shadow: var(--st-elev-2);
 }
 
 .chat-settings-modal__title {
@@ -4433,20 +4294,18 @@ button.tool-call__line:hover {
   font-style: italic;
 }
 
-/* Outcome flags on the collapsed row. --bg-tertiary rather than a
-   --color-bg-tertiary alias: the alias was never defined and painted nothing
-   (station#1246). */
-.tool-call__status-badge {
-  /* A one- or two-word outcome ("Cancelled", "Output truncated") never
-     breaks mid-word in a narrow row; the label beside it ellipsizes instead. */
+/* Outcome flags on the collapsed row are state chips (StatusChip). One or two
+   words never break mid-word in a narrow row; the label beside them
+   ellipsizes instead. */
+.tool-call__flag {
   flex-shrink: 0;
-  white-space: nowrap;
-  font-size: 0.7em;
-  padding: 2px 6px;
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
-  border-radius: 3px;
-  margin-left: 0.25rem;
+  margin-left: var(--k-space-1);
+}
+
+/* The note inside a clipped response preview: a caution, not a state. */
+.tool-call__preview-note {
+  background: var(--st-warning-soft);
+  color: var(--st-warning-ink);
 }
 
 /* The kit's filled tone rules bind all four semantic fills to the unrelated
@@ -4481,26 +4340,6 @@ button.tool-call__line:hover {
   background: var(--k-panel-raised);
   color: var(--k-text);
   border-color: var(--k-active);
-}
-
-/* --error-secondary / --error-primary were never defined anywhere in the repo,
-   so this rule has never applied: the background fell back to transparent and
-   the text to `inherit`, and the badge that says a tool call was DENIED
-   rendered as ordinary body copy (station#1168). --error-bg / --error-text are
-   the tinted-error pair the rest of the app already uses for exactly this
-   shape, and they measure 4.66:1 light / 5.10:1 dark composited. */
-.tool-call__status-badge--error {
-  background: var(--error-bg);
-  color: var(--error-text);
-}
-
-/* archive#3091: a policy-denied call is Station's OWN gate firing, not a
-   user's decision (--error, above) — the warning palette keeps the two
-   visually distinct at a glance, matching --warning-bg / --warning-text's
-   existing use elsewhere in this file. */
-.tool-call__status-badge--warning {
-  background: var(--warning-bg);
-  color: var(--warning-text);
 }
 
 .tool-call__meta {
@@ -4791,10 +4630,10 @@ button.tool-call__line:hover {
   flex-direction: column;
   width: min(480px, 92vw);
   max-height: min(70vh, 640px);
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
 }
 
 .tool-call-batch-sheet__header {
@@ -5134,64 +4973,121 @@ button.tool-call__line:hover {
   color-scheme: light;
 }
 
+/* A scoped preview (a theme card inside a page of the other mode) resolves the
+   system colours, such as the `CanvasText` in --st-on-soft, in its own scheme. */
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 :where(select) {
   box-sizing: border-box;
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--st-control-h);
   max-width: 100%;
-  padding: var(--k-space-2) var(--k-space-3);
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-md);
-  background-color: var(--k-panel);
-  color: var(--k-text);
+  padding: var(--k-space-1) var(--k-space-3);
+  border: 1px solid var(--st-line-strong);
+  border-radius: var(--st-radius-control);
+  background-color: var(--st-surface);
+  color: var(--st-text);
   font-family: inherit;
-  font-size: var(--k-text-sm);
+  font-size: var(--st-body);
   cursor: pointer;
 }
 
 :where(select):disabled {
-  color: var(--k-text-muted);
+  color: var(--st-text-muted);
   cursor: not-allowed;
 }
 
+/* ONE SELECT LOOK. A native select drops the OS chrome and draws the same
+   chevron as `.choice-trigger` (--st-icon-sm), so a form that mixes the two
+   shows one control. The chevron is a background image on its own property, so
+   a caller's `background` shorthand cannot clear it. It is an inline SVG, not
+   two gradients: the slop ratchet refuses a new gradient, and an SVG in the
+   mode's own ink (the dark default, the light mode below) follows light and
+   dark. Forced colours hand the control back to the system (the reset in
+   views/page-layout.css wins in both schemes, so only the native arrow shows).
+   Known limits, accepted by the design owner: the SVG keeps the default faint
+   ink, so under a colour theme (Tokyo Night, Nord, ...) the caret is a few steps
+   off that theme's --st-text-faint; and the light ink is keyed on
+   `:root[data-theme="light"]`, so a scoped light preview inside a dark page keeps
+   the dark caret. The kit Select's caret is drawn with borders and does follow
+   the theme (styles/control-recipes.css). */
+select:not([multiple]):not([size]):not(.control--select) {
+  appearance: none;
+  padding-inline-end: calc(
+    var(--k-space-3) +
+    var(--st-icon-sm) +
+    var(--k-space-1)
+  );
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%2375889d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right var(--k-space-3) center;
+  background-size: var(--st-icon-sm) var(--st-icon-sm);
+  background-repeat: no-repeat;
+}
+
+:root[data-theme="light"]
+  select:not([multiple]):not([size]):not(.control--select) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%236a707b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
 :where(select option, select optgroup) {
-  background-color: var(--k-panel);
-  color: var(--k-text);
+  background-color: var(--st-surface);
+  color: var(--st-text);
 }
 
 .app--pane-pop-out .content-view {
   --dock-bottom-clearance: 0px;
 }
 
-/* Shared value-picker treatment. Callers own labels, menus and authority. */
+/* Shared value-picker treatment: the one select trigger. Callers own labels,
+   menus and authority. The control height, the 6px control radius and the
+   strong line are the same as an input's. */
 .choice-trigger {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--k-space-2);
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--st-control-h);
   max-width: 100%;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
+  padding: 0 var(--k-space-3);
+  border: 1px solid var(--st-line-strong);
+  border-radius: var(--st-radius-control);
+  background: var(--st-surface);
+  color: var(--st-text);
   font-family: inherit;
-  font-size: var(--k-text-sm);
-  font-weight: 500;
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
   cursor: pointer;
 }
 
 button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 .choice-trigger[aria-expanded="true"] {
-  background: var(--bg-hover);
-  border-color: var(--accent-primary);
+  background: var(--st-hover);
+}
+
+.choice-trigger:focus-visible {
+  box-shadow: var(--st-focus-ring);
 }
 
 .choice-trigger:disabled,
 .choice-trigger[aria-disabled="true"] {
-  color: var(--text-secondary);
+  color: var(--st-text-muted);
   cursor: default;
+}
+
+/* The picker chip: the same trigger at 28px with a line border, for a
+   composer's tool row or a toolbar. A phone keeps the 44px floor
+   (control-surfaces.css). */
+.choice-trigger--chip {
+  min-height: max(var(--st-picker-h), var(--touch-target-min, 0px));
+  padding-inline: var(--k-space-2);
+  border-color: var(--st-line);
+  background: transparent;
 }
 
 .choice-caret {
@@ -5200,7 +5096,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   height: 14px;
   flex: none;
   margin-left: auto;
-  color: var(--text-secondary);
+  color: var(--st-text-faint);
 }
 
 /* `.choice-trigger`'s coarse-pointer 44px floor lives in
@@ -5318,10 +5214,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .modal-dialog {
-  background: var(--bg-secondary);
-  border: 1px solid color-mix(in srgb, var(--border-primary) 55%, transparent);
-  border-radius: var(--radius-overlay);
-  box-shadow: var(--elevation-overlay);
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
   min-width: 400px;
   max-width: 600px;
 }
@@ -5896,6 +5792,19 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* Where a header stacks, an action's outcome chip takes its own line under
+     the buttons, start-aligned with the title. */
+  .action-row:has(> .action-row__status) {
+    display: flex;
+    inline-size: 100%;
+    row-gap: var(--k-space-2);
+  }
+
+  .action-row__status {
+    flex-basis: 100%;
+    order: 1;
+  }
+
   :root {
     /* Mobile toolbar controls are 44px tall with 4px block padding. Keep the
        shared geometry token honest for dock offsets and fixed overlays. */
@@ -6059,6 +5968,12 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     max-width: 100%;
     flex-wrap: wrap;
     padding-bottom: max(0px, var(--safe-bottom, 0px));
+  }
+
+  /* A write's outcome chip at the start of a footer takes its own line above
+     the buttons, so Cancel and the primary button stay together. */
+  .responsive-surface-actions > .write-outcome--lead {
+    flex-basis: 100%;
   }
 
   /* #3552: the rule above replaced the dialog footer's own 16px bottom
@@ -6353,28 +6268,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding-bottom: 0;
   }
 
-  .command-launcher__overlay {
-    align-items: flex-end;
-    padding: 0;
-  }
-
-  .command-launcher {
-    width: 100%;
-    max-height: min(88dvh, 720px);
-    border-radius: 14px 14px 0 0;
-  }
-
-  .delegation-launcher__overlay {
-    align-items: flex-end;
-    padding: 0;
-  }
-
-  .delegation-launcher {
-    width: 100%;
-    max-height: 100%;
-    border-radius: 14px 14px 0 0;
-  }
-
   .delegation-launcher__grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -6397,7 +6290,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   .tool-call-batch-sheet__panel {
     width: 100%;
     max-height: 80vh;
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
   }
 
   .chat-dock.is-maximized {
@@ -6758,12 +6651,13 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   z-index: var(--layer-dialog);
 }
 .user-detail-modal {
-  background: var(--bg-primary);
-  border-radius: 12px;
+  background: var(--st-overlay);
+  border-radius: var(--st-radius-card);
   min-width: 340px;
   max-width: 400px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--st-elev-2);
   overflow: hidden;
+  border: 1px solid var(--st-line);
 }
 .user-detail-hero {
   display: flex;

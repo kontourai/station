@@ -170,10 +170,12 @@
 .detail-panel > .plugins__message {
   margin: 0.75rem 1.5rem 0;
 }
+/* The one success tone: the soft fill and ink every state chip and callout
+   reads, not a saturated block. */
 .plugins__message--success {
-  background: var(--success-bg);
-  border-color: var(--success-border);
-  color: var(--success-text);
+  background: var(--st-success-soft);
+  border-color: var(--st-success);
+  color: var(--st-success-ink);
 }
 
 .plugins__message--warning {
@@ -337,13 +339,13 @@
   z-index: var(--layer-dialog);
 }
 .plugins__modal {
-  background: var(--k-bg);
-  border-radius: var(--k-radius-overlay);
+  background: var(--st-overlay);
+  border-radius: var(--st-radius-card);
   max-width: 600px;
   width: 90%;
   max-height: 80vh;
-  box-shadow: var(--k-elevation-overlay);
-  border: 1px solid var(--border-secondary);
+  box-shadow: var(--st-elev-2);
+  border: 1px solid var(--st-line);
   display: flex;
   flex-direction: column;
 }
@@ -430,13 +432,13 @@
   z-index: calc(var(--layer-dialog) + 1);
 }
 .plugins__confirm {
-  background: var(--bg-primary);
-  border-radius: 0.5rem;
+  background: var(--st-overlay);
+  border-radius: var(--st-radius-card);
   padding: 1.5rem;
   max-width: 400px;
   width: 90%;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-  border: 1px solid var(--border-primary);
+  box-shadow: var(--st-elev-2);
+  border: 1px solid var(--st-line);
 }
 .plugins__confirm h3 {
   margin: 0 0 0.75rem;
@@ -449,6 +451,13 @@
   margin: 0 0 1rem;
   font-size: var(--st-prose);
   color: var(--text-secondary);
+}
+.plugins__confirm-error {
+  margin-bottom: var(--k-space-4);
+}
+.plugins__confirm-delete:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 .plugins__confirm-actions {
   display: flex;
@@ -629,10 +638,10 @@
   align-items: center;
   gap: 1rem;
   padding: 2rem 2.5rem;
-  background: var(--bg-primary);
-  border-radius: 0.75rem;
-  border: 1px solid var(--border-secondary);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
+  background: var(--st-overlay);
+  border-radius: var(--st-radius-card);
+  border: 1px solid var(--st-line);
+  box-shadow: var(--st-elev-2);
 }
 .plugins__installing-spinner {
   width: 32px;

@@ -1171,7 +1171,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     };
     sdkMocks.modelConnectionsError = new Error('Model catalog unavailable');
     renderProjectSettings('model');
-    expect(screen.getByText('Could not load providers')).toBeTruthy();
+    expect(screen.getByText("Couldn't load providers")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(sdkMocks.modelConnectionsRefetch).toHaveBeenCalledOnce();
     expect(inputValue(screen.getByLabelText('Provider'))).toBe(
@@ -1202,7 +1202,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
 
     expectPageFullRoot(container);
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText('Could not load project settings')).toBeTruthy();
+    expect(screen.getByText("Couldn't load project settings")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('Project not found')).toBeNull();
     expect(screen.queryByLabelText('Loading project')).toBeNull();
@@ -2149,6 +2149,9 @@ describe('Kept worktrees in Chat workspace', () => {
           lastActivityAt: '2026-12-01T00:00:00.000Z',
           turnRunning: false,
           folderState: title === 'Unchecked' ? 'unread' : 'present',
+          ...(title === 'Measured' || title === 'Unchecked'
+            ? { cleanupPreservedReason: 'submodules' }
+            : {}),
           canDiscard: false,
           discardPending: false,
         }),
@@ -2183,6 +2186,11 @@ describe('Kept worktrees in Chat workspace', () => {
       renderProjectSettings('thread-execution', true);
       const measured = await screen.findByRole('button', { name: 'Measured' });
       expect(screen.getByText('Could not check folder')).toBeTruthy();
+      expect(
+        measured
+          .closest('.page-row')
+          ?.contains(screen.getByText('Kept for submodules')),
+      ).toBe(true);
       if (!enabled) {
         expect(sizeRequests).toBe(0);
         expect(screen.queryByText('Measuring…')).toBeNull();
@@ -2505,6 +2513,7 @@ describe('Kept worktrees in Chat workspace', () => {
       folderState: 'present',
       canDiscard: true,
       discardPending: false,
+      cleanupPreservedReason: 'submodules',
     };
     let kept = [row];
     let folderRemovedByPerson = false;
@@ -2512,6 +2521,8 @@ describe('Kept worktrees in Chat workspace', () => {
     const worktree = { ...row, baseRef: 'main', createdAt: row.lastActivityAt };
     const removalError =
       'Git could not finish removing this worktree. If the folder is still there, check that it is writable and close any programs using it.';
+    const leftBehind =
+      'A folder is still at this worktree’s path. Unless you use it for something else, delete it, then discard again.';
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string, init?: RequestInit) => {
@@ -2582,7 +2593,7 @@ describe('Kept worktrees in Chat workspace', () => {
                       folderMissing: true,
                       head: 'a'.repeat(40),
                     }
-                  : { state: 'left-behind' }
+                  : { state: 'left-behind', blockedDetail: leftBehind }
                 : {
                     state: 'present',
                     head: 'a'.repeat(40),
@@ -2606,6 +2617,7 @@ describe('Kept worktrees in Chat workspace', () => {
     ).toBeTruthy();
     expect(screen.getByText('chat/release-plan')).toBeTruthy();
     expect(screen.getByText('Running')).toBeTruthy();
+    expect(screen.getByText('Kept for submodules')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Plan the release' }));
     expect(navigationMocks.navigate).toHaveBeenCalledWith(expect.any(String), {
       chat: 'kept-chat',
@@ -2642,13 +2654,9 @@ describe('Kept worktrees in Chat workspace', () => {
     fireEvent.click(confirm);
 
     expect(await screen.findByText('Discard did not finish')).toBeTruthy();
+    expect(screen.queryByText('Kept for submodules')).toBeNull();
     await within(dialog).findByText(removalError);
-    await within(dialog).findByText(
-      'Part of the folder is still on disk, and Git no longer lists it as this chat’s worktree.',
-    );
-    await within(dialog).findByText(
-      'Unless you use that folder for something else, delete it, then discard again.',
-    );
+    await within(dialog).findByText(leftBehind);
     expect(within(dialog).getByText(row.path)).toBeTruthy();
     expect(confirm).toHaveProperty('disabled', true);
     expect(document.activeElement).toBe(

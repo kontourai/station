@@ -6,6 +6,7 @@ import type {
   PluginProviderDetail,
   PluginSettingField,
 } from '@kontourai/station-sdk';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
 import { Skeleton } from '../../components/state';
@@ -218,43 +219,48 @@ export function PluginDetailPanel({
           variant: 'muted' as const,
         }}
       >
-        {update || (selected.retainedOnRemoval && selected.git?.remote) ? (
-          <button
-            type="button"
-            className="editor-btn editor-btn--primary"
-            onClick={() => onUpdate(selected.name)}
-            disabled={updatePending && updateTarget === selected.name}
-          >
-            {updatePending && updateTarget === selected.name
-              ? 'Updating…'
-              : !update
-                ? 'Update from source'
-                : update.source === 'git'
-                  ? `Update (${update.latestVersion})`
-                  : `Update to v${update.latestVersion}`}
-          </button>
-        ) : (
-          <button type="button" className="editor-btn" onClick={onCheckUpdates}>
-            Check for Updates
-          </button>
-        )}
-        {localSource?.status === 'changed' && onReinstallFromSource && (
-          <button
-            type="button"
-            className="editor-btn editor-btn--primary"
-            onClick={onReinstallFromSource}
-            disabled={reinstallPending}
-          >
-            {reinstallPending ? 'Checking source…' : 'Reinstall from source'}
-          </button>
-        )}
-        <button
-          type="button"
-          className="editor-btn editor-btn--danger"
-          onClick={() => onRemove(selected.name)}
-        >
-          Remove
-        </button>
+        <ActionRow
+          overflowLabel="More plugin actions"
+          primary={
+            update || (selected.retainedOnRemoval && selected.git?.remote) ? (
+              <Button
+                variant="primary"
+                onClick={() => onUpdate(selected.name)}
+                disabled={updatePending && updateTarget === selected.name}
+              >
+                {updatePending && updateTarget === selected.name
+                  ? 'Updating…'
+                  : !update
+                    ? 'Update from source'
+                    : update.source === 'git'
+                      ? `Update (${update.latestVersion})`
+                      : `Update to v${update.latestVersion}`}
+              </Button>
+            ) : (
+              <Button onClick={onCheckUpdates}>Check for updates</Button>
+            )
+          }
+          secondary={
+            localSource?.status === 'changed' && onReinstallFromSource ? (
+              <Button
+                onClick={onReinstallFromSource}
+                disabled={reinstallPending}
+              >
+                {reinstallPending
+                  ? 'Checking source…'
+                  : 'Reinstall from source'}
+              </Button>
+            ) : undefined
+          }
+          overflow={[
+            {
+              key: 'remove',
+              label: 'Remove',
+              tone: 'danger' as const,
+              onSelect: () => onRemove(selected.name),
+            },
+          ]}
+        />
       </DetailHeader>
       {localSource && (
         <LocalSourceNote

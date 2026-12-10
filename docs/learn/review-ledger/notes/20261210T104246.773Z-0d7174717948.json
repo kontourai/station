@@ -1,0 +1,7 @@
+{
+  "revision": "0de7f5444a8b058a64accaba3a87a20b2b7dab8b",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed direct and framed Related panes journeys. The direct case now waits for the kept pane to restore after a cold reload and still asserts the report contents and the exact Project return route. Blocking the bundle failed the restored report assertion, and all four direct cases passed after restoration.","inputs":["docs/design/pane-relationships.md","tests/related-panes.spec.ts"]}
+  ]
+}

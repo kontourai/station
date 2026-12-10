@@ -1129,10 +1129,26 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         },
       });
       expect(screen.getByRole('alert').textContent).toContain(
-        'Showing the last known list.',
+        'Couldn’t refresh the chats.',
       );
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(onRefresh).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
+    it('a refresh that failed is said once, in the list: the toolbar status stays empty', () => {
+      renderPanel({
+        sync: {
+          failed: false,
+          pending: false,
+          updating: false,
+          heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
+          refresh: { phase: 'failed', recovering: false, run: vi.fn() },
+        },
+      });
+      const status = document.querySelector('.list-refresh__status');
+      expect(status).not.toBeNull();
+      expect(status?.textContent).toBe('');
+      expect(document.querySelector('.list-refresh__pill')).toBeNull();
     });
 
     it('a failed read that is already re-reading offers no second Retry', () => {
@@ -1162,7 +1178,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         },
       });
       expect(screen.getByRole('alert').textContent).toContain(
-        'Showing the last known list.',
+        'Couldn’t refresh the chats.',
       );
       expect(screen.getByRole('button', { name: 'Retrying…' })).toHaveProperty(
         'disabled',
@@ -1182,6 +1198,116 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
       expect(
         screen.queryByRole('button', { name: /Retry|Refresh/ }),
       ).toBeNull();
+    });
+  });
+
+  describe('offline', () => {
+    const goOffline = () =>
+      vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    // The note's label depends on the day it is read: the fixture's answer
+    // arrived on Dec 5, 2026, so the clock stands on that day.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 11, 5, 18, 0));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('an empty list says it is offline, with no time for rows it never held', () => {
+      goOffline();
+      renderPanel({
+        items: [],
+        sync: {
+          failed: false,
+          pending: false,
+          updating: false,
+          // An empty answer has a time too, but nothing on screen to date.
+          heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
+        },
+      });
+      expect(screen.getByRole('status').textContent).toBe('Offline');
+      expect(document.querySelector('.empty')).toBeNull();
+    });
+
+    it('held rows from an earlier day name the day: "Offline · from Dec 5, 4:52 PM"', () => {
+      goOffline();
+      vi.setSystemTime(new Date(2026, 11, 6, 9, 0));
+      renderPanel({
+        sync: {
+          failed: false,
+          pending: false,
+          updating: false,
+          heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
+        },
+      });
+      expect(screen.getByText('Offline · from Dec 5, 4:52 PM')).toBeTruthy();
+    });
+
+    it('a list that has rows keeps them and marks them offline', () => {
+      goOffline();
+      renderPanel({
+        sync: {
+          failed: false,
+          pending: false,
+          updating: false,
+          heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
+        },
+      });
+      expect(screen.getByText(/^Offline · from 4:52/)).toBeTruthy();
+      expect(screen.getByText('active title')).toBeTruthy();
+    });
+
+    it('Offline takes precedence over an earlier failure', () => {
+      goOffline();
+      renderPanel({
+        items: [],
+        sync: {
+          failed: true,
+          pending: false,
+          updating: false,
+          heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
+          refresh: { phase: 'idle', recovering: false, run: vi.fn() },
+        },
+      });
+      expect(screen.getByRole('status').textContent).toBe('Offline');
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(document.querySelector('.empty')).toBeNull();
+    });
+
+    it('a refusal Retry cannot fix shows the failure and no Retry', () => {
+      renderPanel({
+        sync: {
+          failed: true,
+          pending: false,
+          updating: false,
+          retryable: false,
+          refresh: { phase: 'idle', recovering: false, run: vi.fn() },
+        },
+      });
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Couldn’t refresh the chats.',
+      );
+      expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+    });
+
+    it('an empty list says "No chats yet", with no second line', () => {
+      renderPanel({
+        items: [],
+        sync: { failed: false, pending: false, updating: false },
+      });
+      expect(screen.getByText('No chats yet')).toBeTruthy();
+      expect(document.querySelector('.empty__description')).toBeNull();
+    });
+
+    it('online, an empty list that answered is still an empty state', () => {
+      renderPanel({
+        items: [],
+        sync: { failed: false, pending: false, updating: false },
+      });
+      expect(document.querySelector('.empty')).not.toBeNull();
+      expect(screen.queryByText(/Offline/)).toBeNull();
     });
   });
 
@@ -1223,11 +1349,11 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
     });
   });
 
-  it('shows the project beside the title and one recency beside the status', () => {
-    renderPanel();
-    const row = screen.getByRole('button', { name: /^active title/ });
-    expect(within(row).getByText('active project')).toBeTruthy();
-    expect(within(row).getByText('active agent')).toBeTruthy();
+  it('shows the project beside the title and one recency for an idle chat', () => {
+    renderPanel({ items: [item('idle', 'Ready', NOW - 60_000)] });
+    const row = screen.getByRole('button', { name: /^idle title/ });
+    expect(within(row).getByText('idle project')).toBeTruthy();
+    expect(within(row).getByText('idle agent')).toBeTruthy();
     expect(within(row).getAllByText('1m ago')).toHaveLength(1);
   });
 });

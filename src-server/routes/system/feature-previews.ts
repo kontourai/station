@@ -86,7 +86,11 @@ export function createFeaturePreviewRoutes(
         // Through the shared sanitized boundary rather than raw `.message`:
         // same text for this typed error, and the route-error-egress gate's
         // reviewed list stays reserved for cases that genuinely need it.
-        return c.json({ success: false, error: errorMessage(error) }, 404);
+        // Refused before anything was stored: a client may say so.
+        return c.json(
+          { success: false, error: errorMessage(error), persisted: false },
+          404,
+        );
       }
       logger.error('Failed to update feature preview', { error });
       return c.json({ success: false, error: errorMessage(error) }, 500);

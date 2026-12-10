@@ -42,9 +42,14 @@ immediately so its reading timer pauses. The dismissal callback is what
 [General Undo](../../src-ui/src/components/undo/undoable-actions.tsx) uses to
 commit a deferred write, or to drop it when Station changes.
 [NotificationContainer](../../src-ui/src/components/notifications/NotificationContainer.tsx)
-adds **Troubleshoot** to an error-tone toast that has fewer than two actions
-and is not one of troubleshooting's own (`troubleshoot-*` deduplication keys);
-see [troubleshoot with an agent](troubleshoot-in-app.md).
+gives a transient toast one visible link action, taken in this order from the
+explicit actions, then navigation (**Open chat**, **View**), then **Troubleshoot**
+for an error-tone toast that has fewer than two actions of its own and is not one
+of troubleshooting's own (`troubleshoot-*` deduplication keys); every action after
+the first is in the card's **⋯** menu. Two cards show on a desktop and one on a
+phone; the rest wait behind one overflow row (**{n} more · View all**, with
+**Dismiss all**). A repeat reads `{message} ×3`. See
+[troubleshoot with an agent](troubleshoot-in-app.md).
 On touch, a sideways swipe dismisses a transient toast. Approval and pairing
 cards keep their explicit dismiss. When the phone Inbox is open, it reserves
 space for the displayed notification stack so the scope and search controls
@@ -1353,7 +1358,11 @@ and the right conversation.
   switches (`setActiveConnection`), and only then navigates, and only when
   this is still the newest tap and the store committed that Station (the
   connection provider resolves a selection a newer one overtook without
-  committing it). A tap for the active Station while an earlier tap is
+  committing it). The switch restores the committed Station's remembered
+  place as it commits, before `setActiveConnection` resolves (#6116), so the
+  tap's navigation lands after it and that place never replaces the tap's
+  conversation.
+  A tap for the active Station while an earlier tap is
   still switching away re-selects the active Station, so the last tap wins.
   A Station not saved on this device, or a failed or overtaken switch,
   shows a notice with Manage Stations (and Retry for a failed switch)

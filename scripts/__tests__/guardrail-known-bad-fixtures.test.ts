@@ -1466,6 +1466,7 @@ describe('typecheck:scripts refuses a scripts/ tree it does not fully account fo
         'typecheck-host-slots.mjs',
         'heavy-check-slots.mjs',
         'slot-holder-exec.mjs',
+        'liveness-scale.mjs',
         'owned-process.mjs',
         'windows-owned-guard-build.mjs',
         'windows-owned-control-stdin.mjs',

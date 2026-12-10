@@ -1,6 +1,7 @@
 import type { ManagedPolicyEngineLaunchField } from '@kontourai/station-contracts/managed-policy-engines';
-import { Badge } from '@kontourai/ui/react';
 import type { ManagedEngineState } from '../hooks/useManagedEngines';
+import { StatusChip } from './StatusChip';
+import { Tag } from './Tag';
 
 const FIELD_LABELS: Record<ManagedPolicyEngineLaunchField, string> = {
   binaryPath: 'program',
@@ -49,13 +50,12 @@ export function ManagedEngineNotice({
       data-testid="managed-engine-notice"
     >
       <div className="managed-engine-notice__badges">
-        <Badge value={`Managed by ${state.organization}`} tone="neutral" />
-        {state.disallowed && <Badge value="Not allowed" tone="caution" />}
+        <Tag>Managed by {state.organization}</Tag>
+        {state.disallowed && (
+          <StatusChip tone="caution">Not allowed</StatusChip>
+        )}
         {pin && !state.disallowed && (
-          <Badge
-            value={pin.locked ? 'Launch locked' : 'Launch defaults'}
-            tone="neutral"
-          />
+          <Tag>{pin.locked ? 'Launch locked' : 'Launch defaults'}</Tag>
         )}
       </div>
       {state.disallowed ? (

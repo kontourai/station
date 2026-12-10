@@ -48,6 +48,14 @@ watch asks you to choose an available Project first.
 If the Project list cannot load, choose **Retry Projects**. Retrying keeps your
 Board draft and its selected Project filters.
 
+In the sidebar, a failed **Apps** read shows one row with **Retry**. The row
+offers no Retry when the failure is a refusal that trying again cannot change
+(missing access, for example). While the device has no connection and no Apps
+are listed, whether they never loaded or the last answer was an empty list, the
+section says **Offline** instead and asks again when the connection returns. If
+a refresh fails after the Apps were already listed, the list stays and a quiet
+note offers **Refresh**.
+
 Use **Edit Board** to change its name and description, add or remove sections,
 move sections up or down, and choose half or full width. Live sections can show
 Tasks, items needing attention, recent Station work, or available Projects. Task,
@@ -140,7 +148,8 @@ dashboard. A plugin pane you added with **Add to my apps** (the **Plugin apps**
 preview; see [plugins](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md#let-a-pane-be-an-app-of-its-own))
 is a Board with one tab that renders the pane and no Project. It is listed
 under **Apps** like any Board and offers no **Build dashboard**, because the
-screen is the plugin's. Arbitrary plugin-pane composition still follows the existing Layout
+screen is the plugin's. Removing that plugin also removes the app, unless you
+renamed it or added tabs. Arbitrary plugin-pane composition still follows the existing Layout
 and Workspace Pane contracts; the dashboard editor offers the bounded built-in
 sections above. Instance-wide shared Boards are not part of this feature.
 

@@ -5,6 +5,10 @@ import {
   useOrchestrationCommandReceiptsQuery,
 } from '@kontourai/station-sdk';
 import {
+  captureReturnFocus,
+  restoreReturnFocus,
+} from '@kontourai/station-shared/return-focus';
+import {
   type ReactNode,
   useCallback,
   useEffect,
@@ -268,6 +272,12 @@ export function MutableSessionDetail({
   }, []);
 
   const [delegating, setDelegating] = useState(false);
+  const delegationReturnFocus = useRef<HTMLElement[]>([]);
+  function closeDelegation() {
+    setDelegating(false);
+    restoreReturnFocus(delegationReturnFocus.current);
+    delegationReturnFocus.current = [];
+  }
   const receipts = useOrchestrationCommandReceiptsQuery(threadId, {
     enabled: threadId.length > 0,
   });
@@ -345,7 +355,10 @@ export function MutableSessionDetail({
           {
             key: 'delegate',
             label: 'Delegate subtask',
-            onSelect: () => setDelegating(true),
+            onSelect: () => {
+              delegationReturnFocus.current = captureReturnFocus();
+              setDelegating(true);
+            },
           },
         ]
       : []),
@@ -604,9 +617,9 @@ export function MutableSessionDetail({
           currentModel={session.model}
           parentTaskId={parentTaskId}
           parentTaskLabel={humanizeId(parentTaskId)}
-          onClose={() => setDelegating(false)}
+          onClose={closeDelegation}
           onDelegated={() => {
-            setDelegating(false);
+            closeDelegation();
             onTaskChanged();
           }}
         />

@@ -54,6 +54,7 @@ import {
   CopyGlyph,
   DiscardGlyph,
   EditGlyph,
+  FolderGlyph,
   MessageGlyph,
   MoreGlyph,
   PinGlyph,
@@ -82,6 +83,7 @@ import { UnconfirmedDeliveryFlag } from '../inbox-row/UnconfirmedDeliveryFlag';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
 import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
+import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LazyBoundary } from '../LazyBoundary';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import {
@@ -729,16 +731,17 @@ function InboxRowProjectLine({
   hasUnsentDraft,
   compact = true,
   remoteProject = false,
+  folder = false,
   children,
-  showTaskPrefix = true,
 }: Pick<InboxRowProps, 'item' | 'projectIcon' | 'projectAccent' | 'compact'> & {
   statusId: string;
   contextLabel: string;
+  /** The label names the folder the chat runs in, not a project. */
+  folder?: boolean;
   stationLabel?: string;
   hasUnsentDraft?: boolean;
   remoteProject?: boolean;
   children?: ReactNode;
-  showTaskPrefix?: boolean;
 }) {
   return (
     <span
@@ -750,7 +753,6 @@ function InboxRowProjectLine({
           : undefined
       }
     >
-      {showTaskPrefix && item.kind === 'task' && 'Task · '}
       {(!compact || item.projectSlug || item.projectLabel !== 'No project') && (
         <ProjectAccentSwatch
           size={compact ? 16 : 12}
@@ -759,6 +761,9 @@ function InboxRowProjectLine({
           name={contextLabel}
           fallback={compact || remoteProject ? 'initials' : 'dot'}
         />
+      )}
+      {folder && (
+        <FolderGlyph className="inbox-row__folder-glyph" aria-hidden="true" />
       )}
       <span className="inbox-row__project">{contextLabel}</span>
       {stationLabel && (
@@ -787,6 +792,7 @@ function InboxRowSummary({
   statusId: string;
   children: ReactNode;
 }) {
+  const quietSince = status.rung === 'quiet' ? status.since : undefined;
   return (
     <>
       <InboxRowTitle title={item.title} pinned={pinned} /> {children}{' '}
@@ -804,7 +810,14 @@ function InboxRowSummary({
               : status.word}
           </span>
         </span>{' '}
-        {status.since !== undefined ? (
+        {status.turnStartedAt !== undefined || quietSince !== undefined ? (
+          <WorkRunDuration
+            startedAt={status.turnStartedAt}
+            quietSince={quietSince}
+            className="inbox-row__elapsed"
+            descriptionId={`${statusId}-duration`}
+          />
+        ) : status.since !== undefined ? (
           <InboxRowDuration
             since={status.since}
             now={now}
@@ -813,7 +826,9 @@ function InboxRowSummary({
           />
         ) : status.rung === 'scheduled' && item.nextWakeUpAt ? (
           <span>Check at {clockTime(Date.parse(item.nextWakeUpAt), now)}</span>
-        ) : item.updatedAt > 0 ? (
+        ) : status.rung !== 'running' &&
+          status.childWorkCount === undefined &&
+          item.updatedAt > 0 ? (
           <span className="inbox-row__time">
             {relativeTime(
               status.rung === 'done' || status.rung === 'cutOff'
@@ -920,11 +935,16 @@ export function InboxRow({
     unread,
   });
   // Provider identity does not establish which app originated a transcript.
-  const agentText = item.agentLabel;
+  // A Task no agent is assigned to carries the word "Task" as its agent label,
+  // which is the kind again, not an agent: the status line already says it.
+  const agentText =
+    item.kind === 'task' && item.agentLabel === 'Task'
+      ? undefined
+      : item.agentLabel;
   const directoryContext =
     !item.projectSlug && item.projectLabel === 'No project' && item.cwdLabel;
   const contextLabel = directoryContext
-    ? `Directory · ${directoryContext}`
+    ? directoryContext
     : compact &&
         !remoteProject &&
         facts?.hostDetails !== false &&
@@ -1169,6 +1189,7 @@ export function InboxRow({
       item={item}
       statusId={statusId}
       contextLabel={contextLabel}
+      folder={Boolean(directoryContext)}
       compact={summary}
       projectAccent={projectAccent}
       projectIcon={projectIcon}
@@ -1196,6 +1217,11 @@ export function InboxRow({
   ]
     .filter(Boolean)
     .join(', ');
+  const quietSince = status.rung === 'quiet' ? status.since : undefined;
+  const hasRunDuration =
+    status.turnStartedAt !== undefined || quietSince !== undefined;
+  const showRelativeTime =
+    hasTime && status.rung !== 'running' && status.rung !== 'quiet';
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: hover/focus host for the metadata card; the keyboard paths are the row button (focus opens the card) and Escape (the card closes itself).
     <div
@@ -1337,7 +1363,11 @@ export function InboxRow({
           chatList?.option ? (event) => event.preventDefault() : undefined
         }
         data-working-chat-origin={chatList && !chatList.option ? '' : undefined}
-        aria-describedby={describedBy}
+        aria-describedby={
+          size === 'slim' && hasRunDuration
+            ? [describedBy, durationId].filter(Boolean).join(' ')
+            : describedBy
+        }
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         aria-current={isCurrent ? 'true' : undefined}
         onClick={() =>
@@ -1438,11 +1468,18 @@ export function InboxRow({
                 </span>
               )}
             </span>{' '}
-            {hasTime && (
-              <span className="inbox-row__time">
+            {hasRunDuration ? (
+              <WorkRunDuration
+                startedAt={status.turnStartedAt}
+                quietSince={quietSince}
+                className="inbox-row__time"
+                descriptionId={durationId}
+              />
+            ) : showRelativeTime ? (
+              <span className="inbox-row__time inbox-row__time--relative">
                 {relativeTime(item.updatedAt, now)}
               </span>
-            )}
+            ) : null}
           </>
         ) : (
           <>
@@ -1451,13 +1488,18 @@ export function InboxRow({
                 hover actions take over. */}
             <span className="inbox-row__headline">
               <InboxRowTitle title={item.title} pinned={pinned} />{' '}
-              {/* Never a fabricated duration: an item with no real
-                  timestamp shows no time. */}
-              {hasTime && (
+              {hasRunDuration ? (
+                <WorkRunDuration
+                  startedAt={status.turnStartedAt}
+                  quietSince={quietSince}
+                  className="inbox-row__time"
+                  descriptionId={durationId}
+                />
+              ) : showRelativeTime ? (
                 <span className="inbox-row__time">
                   {relativeTime(item.updatedAt, now)}
                 </span>
-              )}
+              ) : null}
             </span>{' '}
             <span className="inbox-row__state">
               <InboxRowStatusLine
@@ -1769,8 +1811,9 @@ export function InboxTaskRow({
           statusId={id}
           pinned={pinned}
         >
+          {/* The status line already says "Task · …": the kind is said once,
+              then the project, then the source. */}
           <InboxRowProjectLine
-            showTaskPrefix={!attention}
             item={item}
             statusId={id}
             contextLabel={projectName ?? item.projectLabel}
@@ -1778,7 +1821,6 @@ export function InboxTaskRow({
             projectIcon={projectIcon}
             stationLabel={facts?.station?.label ?? item.environmentLabel}
           />
-          {attention && <span className="inbox-row__task-kind">Task</span>}
         </InboxRowSummary>
       </button>
       {rowActionsEnabled && context && rowButtonRef.current && (

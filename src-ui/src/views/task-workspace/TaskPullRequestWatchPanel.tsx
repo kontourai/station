@@ -120,7 +120,7 @@ export function TaskPullRequestWatchPanel({ task }: { task: TaskRecord }) {
       {view.error && (
         <ErrorState
           variant="compact"
-          title="Could not load the pull request watch"
+          title="Couldn't load the pull request watch"
           description={userFacingErrorMessage(view.error)}
           action={
             <Button

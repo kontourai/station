@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo, Server } from 'node:net';
-import { hostname, networkInterfaces } from 'node:os';
+import { hostname } from 'node:os';
 import {
   type CiaoService,
   getResponder,
@@ -10,6 +10,11 @@ import type {
   AppConfig,
   LanDiscoveryStatus,
 } from '@kontourai/station-contracts/config';
+import {
+  isLoopbackListener,
+  type LanListeners,
+  privateLanInterfaces,
+} from './lan-listener.js';
 
 const controllers = new WeakMap<object, LanDiscovery>();
 
@@ -37,7 +42,7 @@ const IDLE_ORIGIN_TICKS = 6;
 
 /** A listener that accepts connections only from this computer. */
 function loopbackOnly(bound: AddressInfo): boolean {
-  return bound.address === '::1' || bound.address.startsWith('127.');
+  return isLoopbackListener(bound);
 }
 
 /**
@@ -77,6 +82,9 @@ export class LanDiscovery {
   private idleOriginTicks = 0;
   private generation = 0;
   private listener?: Server;
+  /** Wi-Fi listeners beside a loopback-only listener (`lan-listener` preview). */
+  private lan?: LanListeners;
+  private lanUnsubscribe?: () => void;
   private queue: Promise<void> = Promise.resolve();
   private publication?: { responder: Responder; service?: CiaoService };
   private timer?: ReturnType<typeof setTimeout>;
@@ -97,8 +105,23 @@ export class LanDiscovery {
     const bound = this.boundAddress();
     return {
       ...this.status,
-      ...(bound ? { localOnly: loopbackOnly(bound) } : {}),
+      ...(bound ? { localOnly: this.viaAppOrigin(bound) } : {}),
     };
+  }
+
+  /** Each listening Wi-Fi listener's address, with its port. */
+  private lanListenerAddresses(): Map<string, number> {
+    const port = this.lan?.port();
+    if (!this.lan || port === undefined) return new Map();
+    return new Map([...this.lan.servers().keys()].map((a) => [a, port]));
+  }
+
+  /**
+   * Whether nearby devices can reach this Station only through its app
+   * address: the API listener is loopback-only and no Wi-Fi listener runs.
+   */
+  private viaAppOrigin(bound: AddressInfo): boolean {
+    return loopbackOnly(bound) && this.lanListenerAddresses().size === 0;
   }
 
   setAppOriginResolver(resolve: () => Promise<AppOriginObservation>): void {
@@ -135,7 +158,7 @@ export class LanDiscovery {
     const bound = this.boundAddress();
     // A loopback-only listener is advertised only through its app address, so
     // that address appearing, changing or going away rebuilds the publication.
-    if (bound && loopbackOnly(bound)) {
+    if (bound && this.viaAppOrigin(bound)) {
       this.refreshingOrigin = true;
       try {
         const observed = await this.observeAppOrigin();
@@ -199,8 +222,18 @@ export class LanDiscovery {
     return this.reconcile();
   }
 
-  bound(listener: Server): Promise<void> {
+  /**
+   * `lan`: Wi-Fi listeners that may run beside a loopback-only `listener`.
+   * While any listens, discovery advertises their addresses and port with
+   * `transport=http`, as it does for a listener reachable on the LAN.
+   */
+  bound(listener: Server, lan?: LanListeners): Promise<void> {
     this.listener = listener;
+    this.lanUnsubscribe?.();
+    this.lan = lan;
+    this.lanUnsubscribe = lan?.onChange(() => {
+      if (this.enabled) void this.reconcile();
+    });
     listener.once('close', () => {
       if (this.listener === listener) void this.stop();
     });
@@ -223,6 +256,9 @@ export class LanDiscovery {
 
   stop(): Promise<void> {
     this.listener = undefined;
+    this.lanUnsubscribe?.();
+    this.lanUnsubscribe = undefined;
+    this.lan = undefined;
     clearInterval(this.networkTimer);
     return this.reconcile();
   }
@@ -234,28 +270,21 @@ export class LanDiscovery {
   }
 
   /**
-   * Private IPv4 interfaces to advertise on: those the listener accepts, or,
-   * for a loopback-only listener (advertised only through its app address),
-   * every eligible one.
+   * Private IPv4 interfaces to advertise on: those the listener or a Wi-Fi
+   * listener accepts, or, for a loopback-only listener advertised only
+   * through its app address, every eligible one.
    */
   private lanInterfaces(): Array<{ name: string; address: string }> {
     const bound = this.boundAddress();
     if (!bound) return [];
-    const anyInterface = loopbackOnly(bound);
-    return Object.entries(networkInterfaces()).flatMap(([name, entries]) =>
-      (entries ?? [])
-        .filter(
-          (entry) =>
-            !entry.internal &&
-            entry.family === 'IPv4' &&
-            (entry.address.startsWith('10.') ||
-              entry.address.startsWith('192.168.') ||
-              /^172\.(1[6-9]|2\d|3[01])\./.test(entry.address)) &&
-            (anyInterface ||
-              bound.address === '0.0.0.0' ||
-              bound.address === entry.address),
-        )
-        .map((entry) => ({ name, address: entry.address })),
+    const lan = this.lanListenerAddresses();
+    const anyInterface = loopbackOnly(bound) && lan.size === 0;
+    return privateLanInterfaces().filter(
+      (entry) =>
+        anyInterface ||
+        bound.address === '0.0.0.0' ||
+        bound.address === entry.address ||
+        lan.has(entry.address),
     );
   }
 
@@ -299,7 +328,7 @@ export class LanDiscovery {
         // A loopback-only listener can't be reached from another device. It is
         // advertised only when it owns exactly one HTTPS app address, and then
         // nearby devices are pointed there instead of at this computer.
-        const viaAppOrigin = loopbackOnly(bound);
+        const viaAppOrigin = this.viaAppOrigin(bound);
         if (viaAppOrigin && !origin) {
           this.status = {
             state: 'loopback-only',
@@ -333,8 +362,15 @@ export class LanDiscovery {
         // Via the app address, the SRV port is the HTTPS address's own port:
         // nothing listens on the LAN address, and `transport=https` tells a
         // client to connect only to `appOrigin`.
+        // With Wi-Fi listeners beside a loopback-only listener, the SRV port
+        // is theirs: the loopback port is not reachable from the LAN.
         const appUrl = viaAppOrigin && origin ? new URL(origin) : undefined;
-        const port = appUrl ? Number(appUrl.port || 443) : bound.port;
+        const lanPort = loopbackOnly(bound)
+          ? this.lanListenerAddresses().values().next().value
+          : undefined;
+        const port = appUrl
+          ? Number(appUrl.port || 443)
+          : (lanPort ?? bound.port);
         const service = responder.createService({
           name: this.name,
           type: 'station',
@@ -393,7 +429,7 @@ export class LanDiscovery {
                 state: 'published',
                 message: 'Advertising on this local network.',
                 serviceName,
-                port: bound.port,
+                port,
                 addresses,
               };
         }, failed);

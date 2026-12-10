@@ -586,6 +586,8 @@ export interface Prerequisite {
    * `error`); this carries whether it is installed at all.
    */
   found?: boolean;
+  /** The discovered program path, omitted when managed policy supplies it. */
+  programPath?: string;
   category: 'required' | 'optional';
   source?: string;
   installGuide?: {
@@ -1062,6 +1064,8 @@ export interface AgentConnectionView extends ConnectionConfig {
   config: ConnectionConfig['config'] & {
     engineId?: unknown;
     executionClass?: unknown;
+    /** Station-host path selected for this engine's program. */
+    binaryPath?: string;
     /** Saved environment variable names, including empty-string masks. */
     envConfigured?: string[];
   };

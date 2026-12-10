@@ -55,7 +55,7 @@ export function TranscriptTurnBrowser({
         !request.signal.aborted &&
         !(error instanceof DOMException && error.name === 'AbortError')
       )
-        setFailure('Could not load this turn. Try again.');
+        setFailure("Couldn't load this turn. Try again.");
     } finally {
       if (!request.signal.aborted) setPending(null);
     }
