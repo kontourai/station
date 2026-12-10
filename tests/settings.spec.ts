@@ -224,7 +224,10 @@ test.describe('Settings', () => {
         (element) => element.scrollWidth <= element.clientWidth,
       ),
     ).toBe(true);
-    await expect(nav.getByRole('link')).toHaveCount(10);
+    await expect(nav.getByRole('link')).toHaveCount(11);
+    await expect(
+      nav.getByRole('link', { name: 'Permissions and safety', exact: true }),
+    ).toHaveAttribute('href', '/settings?view=permissions');
     for (const link of await nav.getByRole('link').all()) {
       await expect(link).toHaveAttribute('href', /\/settings\?view=/);
       const box = (await link.boundingBox())!;
@@ -301,13 +304,20 @@ test.describe('Settings', () => {
       page.getByRole('heading', { name: 'Agent runs', exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('heading', {
-        name: 'Permissions and safety',
-        exact: true,
-      }),
+      page.getByRole('heading', { name: 'Your account', exact: true }),
     ).toBeVisible();
+    const permissions = page.getByRole('heading', {
+      name: 'Permissions and safety',
+      exact: true,
+    });
+    await expect(permissions).toHaveCount(0);
     await expect(page.locator('#section-system')).toHaveCount(0);
     await expect(page.locator('#section-appearance')).toHaveCount(0);
+    await page
+      .getByRole('link', { name: 'Permissions and safety', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/settings\?view=permissions$/);
+    await expect(permissions).toBeVisible();
   });
 
   test('topic navigation keeps persistence scopes visible beside the controls', async ({
@@ -418,6 +428,9 @@ test.describe('Settings', () => {
   });
 
   test('Approval guardian has a click-safe explanation', async ({ page }) => {
+    await page
+      .getByRole('link', { name: 'Permissions and safety', exact: true })
+      .click();
     await page
       .getByRole('button', { name: 'More about Approval guardian' })
       .click();
