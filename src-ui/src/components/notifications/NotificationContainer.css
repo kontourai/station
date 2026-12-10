@@ -334,9 +334,7 @@
   font-weight: var(--st-w-medium);
 }
 
-/* A transient toast offers one action, drawn as a link. Start-aligned on
-   every width: its text starts where the message starts, so it carries no side
-   padding of its own. */
+/* Toast links start at the message's left edge. */
 .toast-card__action--primary,
 .toast-card__action--link {
   background: transparent;
@@ -345,6 +343,12 @@
 
 .toast-card .toast-card__action--link {
   padding-inline: 0;
+}
+
+.toast-card--error .toast-card__action--link {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  justify-content: flex-start;
 }
 
 .toast-card__action--secondary {
@@ -537,8 +541,7 @@
     padding-inline-start: var(--k-space-3);
   }
 
-  /* The approval queue's decision buttons share the row. A transient toast's
-     link is as wide as its words and starts at the message's left edge. */
+  /* The approval queue's decision buttons share the row. */
   .notification-approval-queue__panel .toast-card__action {
     /* archive#3513 fix round: `min-height: 44px` here used to duplicate a
        floor `index.css`'s global mobile touch-target net already wins at
