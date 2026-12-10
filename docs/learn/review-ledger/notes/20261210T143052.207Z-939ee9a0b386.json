@@ -1,0 +1,59 @@
+{
+  "revision": "43e5d161303c14968db2ecc0ce018e29c1a66a63",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Checked the added interruptions export against the workspace package map and owning contracts. It resolves to browser-safe source and introduces no service or build dependency.","inputs":["docs/architecture.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the Settings catalog, palette target projection and device settings store through their existing entry points. Three Appearance targets open their existing controls. The Station and browser storage owners remain as described.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/lib/device-settings-store.ts","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the device contract diff against Return in chat and composer scope. The new notification preference keys leave the Return preference, its default and the composer reader unchanged.","inputs":["docs/design/chat-composer.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked regionArrangement and layoutPanels definitions and their device-store validation. The new interruption schemas are keyed separately and the existing placement preferences use their original parsers and defaults.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed appearance and notification wrappers against their previous row owners, catalog insertion slots, existing filter and palette projections, and the account route and storage. Added the Appearance destination and sibling-file merge to the architecture. The existing export uses the device envelope and portable account data stays with its account.","inputs":["docs/design/settings-architecture.md","docs/reference/settings-deep-links.md","packages/contracts/src/account-preferences.ts","src-server/services/identity/account-preferences.ts","src-ui/src/lib/account-preference-values.ts","src-ui/src/lib/device-settings-store.ts","src-ui/src/pages/AppearancePage.tsx","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/SettingsScopeBadge.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked migrated Settings IDs and scopes against the existing triage table. Theme, Accent color, mobile haptics, Terminal screen reader mode and Push notifications keep their catalog targets and conditions.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the contracts export change against the task-room request subpaths. The additional notification preference subpath leaves request contracts and activation unchanged.","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed account scope, Station scope and Snooze terminology against the additive contract. The new keys store account choices and the current Snooze controls and vocabulary still apply.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked device store changes against the active authority overlay and connection preference paths. The new validators apply to interruption and snooze imports and keep connection and approval preferences on their existing routes.","inputs":["docs/guides/connections.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the tray launch and command-palette shortcut references. The palette change adds Project scope copy for preference descriptors, with no change to opening the palette or tray behavior.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the public contracts link against the documented integration routes. The added account patch fields use the existing authenticated route and add no service endpoint or integration prerequisite.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the shortcut override export/import path, palette opener and row shortcuts. The new validation is scoped to the two additional preference keys. Existing bindings and shortcut commands are preserved.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the device store delta against the responsive controls and placement guidance. The new composite imports preserve existing phone and desktop presentation settings and geometry.","inputs":["docs/guides/responsive-ui.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the registry diff against the Developer tools default and first-run settings. The new keys are account-scoped notifications preferences and leave the starter prerequisites and paths as documented.","inputs":["docs/guides/starter-work.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked test routing against the supplementary settings registry generator edges. Descriptor edits now select the existing generator suite, while the normal related-test selector and heavy-check slot policy still apply.","inputs":["docs/guides/testing.md","scripts/test-impact-manifest.mjs"]},
+
+    {"path":"docs/guides/theming.md","note":"Traced Theme, Density and Motion through account overlay, device settings and the Appearance display resolvers. The migrated controls use the existing store and root appearance applier with the same defaults.","inputs":["docs/guides/theming.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Traced the Notifications section's wrapped switch and browser push status to the unchanged toggle, subscribe and unsubscribe actions. Account interruption keys do not participate in subscription or router delivery.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/views/settings/VoiceFeaturesSection.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the browser persistence change against the configuration ownership guidance. The device-envelope validators are keyed to the two new settings and use pure contracts without changing Station configuration writes.","inputs":["docs/patterns/backend.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the device settings and catalog changes against existing frontend patterns. Descriptors feed the Settings rows and the legacy catalog still owns localized target copy and navigation.","inputs":["docs/patterns/frontend.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the Settings catalog ownership against the campaign's settings route. The catalog still supplies command links and entry order with three additional Appearance IDs.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the interruptions export map and route-to-store flow. The two added fields use the same principal and tenant requirements. The docs describe member reset, list replacement and preservation of well-formed future IDs.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the existing account preferences SDK client and palette caller. The endpoint and credential handling are unchanged, and the SDK receives the additive fields through the existing account preferences type.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Compared the generated 120-entry registry to its 117-entry baseline. Existing routes and order are preserved. Checked Settings navigation and the Appearance control focus for the three new targets.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the SettingsView diff against telemetry activation, choices, save and reset routes. The Appearance changes leave telemetry control names, prerequisites and write handlers as documented.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked current Settings search, scope chips and feature-preview paths against the catalog and device contracts. Existing settings pages keep their controls, and the new account keys do not add a preview or notification controls.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked that the new contract exports use their owning domain subpath, remain pure and environment-free, and declare the additive compatibility behavior in the contracts reference.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Checked the additional export resolves to tracked source and that category mapping, validation and member merging are deterministic contracts with no browser or Station runtime dependency.","inputs":["packages/contracts/README.md","packages/contracts/package.json#/exports"]}
+  ]
+}
