@@ -4670,6 +4670,16 @@ an exact 7-, 14-, or 30-day Station-observation window. `days` defaults to 14;
 `localOnly=1` excludes configured peer Stations. The normal response is
 `{success: true, data: {window, rows, coverage, receipts, nextCursor?}}`.
 
+The `usage-by-agent` Feature Preview adds `groupBy=agent`, which reads this
+Station only. Attributed receipts and rows carry the public `agentId`. Receipts
+can also carry the recorded `agentName`.
+Rows use the current registry name when available, then the latest recorded name
+among the included receipts, then the Agent ID. The `agent:unattributed` row
+is labeled **Unattributed**. Agent rows retain reported and estimated cost buckets
+separately. When the preview is off, this grouping returns 404 with
+`code: 'feature_preview_disabled'`. This grouping omits `aggregateReceipts`
+from the response.
+
 The local aggregate selects at most 500 usage observations independently from
 the page. Source observation limits and the separate global 500-logical-receipt
 limit are disclosed as partial coverage. `localOnly=1&includeAggregate=1`
