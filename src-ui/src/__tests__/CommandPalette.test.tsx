@@ -94,6 +94,7 @@ vi.mock('../components/command-palette-utils', async (importOriginal) => {
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useAgentsQuery: () => ({ data: agentsMock }),
+  useAttentionQuery: () => ({ data: undefined }),
   useProjectsQuery: () => ({ data: projectsMock }),
   useSkillsQuery: () => ({ data: skillsMock }),
   usePersonalLayoutsQuery: () => ({ data: appsMock }),
@@ -129,7 +130,9 @@ const showSurfacePageMock = vi.fn();
 const setProjectMock = vi.fn();
 const setDockStateMock = vi.fn();
 
-vi.mock('../contexts/NavigationContext', () => ({
+vi.mock('../contexts/NavigationContext', async () => ({
+  navigationStore: (await import('../contexts/navigation-store'))
+    .navigationStore,
   // #1418/#1419 review, MEDIUM: `activeChat`/`activeConversation`/
   // `isDockOpen` are read live off the REAL navigationStore singleton
   // (subscribed, so a test's `navigationStore.setActiveChat`/`setDockState`
@@ -380,7 +383,11 @@ function open() {
  * connection through the real provider boundary. Keep this harness aligned
  * with the application instead of replacing the hook under test.
  */
-async function renderCommandPalette() {
+async function renderCommandPalette(
+  options: { chatWorkspace?: boolean; composer?: React.ReactNode } = {},
+) {
+  const { ChatWorkspacePreviewContext, DEFAULT_CHAT_WORKSPACE_PREVIEW } =
+    await import('../app-shell/chat-workspace-preview');
   const values = new Map<string, string>();
   const store = new ConnectionStore({
     storage: {
@@ -404,8 +411,16 @@ async function renderCommandPalette() {
     render(
       <QueryClientProvider client={queryClient}>
         <ConnectionsProvider store={store}>
-          <DesktopWindowShortcuts />
-          <CommandPalette />
+          <ChatWorkspacePreviewContext.Provider
+            value={{
+              ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+              enabled: options.chatWorkspace ?? false,
+            }}
+          >
+            <DesktopWindowShortcuts />
+            {options.composer}
+            <CommandPalette />
+          </ChatWorkspacePreviewContext.Provider>
         </ConnectionsProvider>
       </QueryClientProvider>,
     );
@@ -2344,8 +2359,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
   });
 
-  // Change 5: Ask.
-  test('a typed query ends with "Ask Station about …", which puts the text in a new chat', async () => {
+  test('Ask Station appears only for no matches and opens a new chat draft', async () => {
     const { OPEN_NEW_CHAT_EVENT } = await import('../lib/newChatIntent');
     const received: Array<{ initialPrompt?: string }> = [];
     const listener = (event: Event) => {
@@ -2358,15 +2372,19 @@ describe('CommandPalette regrouped (navigation-22)', () => {
       open();
       expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
 
+      await typeQuery('permissions');
+      await screen.findByRole('option', {
+        name: /^Settings: Default approval mode/,
+      });
+      expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
+
       fireEvent.change(screen.getByRole('combobox'), {
         target: { value: 'why is my engine offline' },
       });
-      expect(optionLabels().at(-1)).toBe(
-        'Ask Station about “why is my engine offline”',
-      );
-      const ask = screen.getByRole('option', {
+      const ask = await screen.findByRole('option', {
         name: 'Ask Station about “why is my engine offline”',
       });
+      expect(screen.getAllByRole('option')).toEqual([ask]);
       fireEvent.click(ask);
 
       expect(received).toEqual([
@@ -2378,15 +2396,6 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     } finally {
       window.removeEventListener(OPEN_NEW_CHAT_EVENT, listener);
     }
-  });
-
-  test('Ask is the last row even when nothing else matches', async () => {
-    await renderCommandPalette();
-    open();
-    fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: 'qqzzxx' },
-    });
-    expect(optionLabels()).toEqual(['Ask Station about “qqzzxx”']);
   });
 
   // Change 6: ⌘Enter opens beside, where a row can.
@@ -2493,6 +2502,124 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(footer.textContent).toMatch(/(⌘|Ctrl\+)Enter Open beside/);
     expect(footer.textContent).toContain('Type > for actions only');
   });
+});
+
+test('permission search finds the Settings page and opens the active chat’s existing mode picker', async () => {
+  const chatId = 'palette-permission-chat';
+  const conversationId = 'palette-permission-conversation';
+  const onChange = vi.fn();
+  const { ApprovalModeChip } = await import(
+    '../components/badges/ApprovalModeChip'
+  );
+  const { registerFullscreenChatSurface } = await import(
+    '../hooks/orchestration/chatForeground'
+  );
+  const unmountChatSurface = registerFullscreenChatSurface();
+  activeChatsStore.initChat(chatId, {
+    agentSlug: 'demo-agent',
+    agentName: 'Demo',
+    title: 'Permission search chat',
+    conversationId,
+  });
+  navigationStore.setActiveChat(conversationId);
+  try {
+    await renderCommandPalette({
+      chatWorkspace: true,
+      composer: (
+        <ApprovalModeChip
+          paletteChatId={chatId}
+          engineConnectionId="codex"
+          sessionOverride="ask"
+          onChange={onChange}
+        />
+      ),
+    });
+    open();
+    await typeQuery('permis');
+    expect(
+      screen.getByRole('option', { name: /^Permissions Settings/ }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('option', {
+        name: /Change this chat’s permission mode/,
+      }),
+    );
+    const picker = await screen.findByRole('dialog', { name: 'Approval mode' });
+    fireEvent.click(within(picker).getByRole('radio', { name: /^Auto/ }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('auto');
+  } finally {
+    unmountChatSurface();
+    navigationStore.setActiveChat(null);
+    activeChatsStore.removeChat(chatId);
+  }
+});
+
+test('Arrow keys and Enter open a Settings page found by synonym', async () => {
+  await renderCommandPalette({ chatWorkspace: true });
+  open();
+  await typeQuery('sandbox');
+  const input = screen.getByRole('combobox');
+  const permissions = screen.getByRole('option', {
+    name: /^Permissions Settings/,
+  });
+  const first = input.getAttribute('aria-activedescendant');
+  expect(first).toBe(permissions.id);
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  expect(input.getAttribute('aria-activedescendant')).not.toBe(first);
+  fireEvent.keyDown(input, { key: 'ArrowUp' });
+  expect(input.getAttribute('aria-activedescendant')).toBe(permissions.id);
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(navigateMock).toHaveBeenCalledExactlyOnceWith('/settings', {
+    view: 'permissions',
+  });
+});
+
+test('Copy link writes the current page URL or the foreground conversation URL', async () => {
+  const chatId = 'copy-link-chat';
+  const initialHref = window.location.href;
+  const initialClipboard = navigator.clipboard;
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
+  try {
+    window.history.replaceState({}, '', '/settings?view=permissions#defaults');
+    await renderCommandPalette({ chatWorkspace: true });
+    open();
+    await typeQuery('copy link');
+    fireEvent.click(screen.getByRole('option', { name: /^Copy link/ }));
+    expect(writeText).toHaveBeenNthCalledWith(
+      1,
+      `${window.location.origin}/settings?view=permissions#defaults`,
+    );
+    await screen.findByText('Link copied.');
+
+    act(() => {
+      activeChatsStore.initChat(chatId, {
+        agentSlug: 'demo-agent',
+        agentName: 'Demo',
+        title: 'Copy link chat',
+        conversationId: 'conversation-42',
+        projectSlug: 'alpha',
+      });
+      navigationStore.setActiveChat('conversation-42');
+      navigationStore.setDockState(true);
+    });
+    fireEvent.keyDown(screen.getByRole('combobox'), {
+      key: 'c',
+      metaKey: true,
+    });
+    expect(writeText).toHaveBeenNthCalledWith(
+      2,
+      `${window.location.origin}/projects/alpha?chat=conversation-42&dock=open`,
+    );
+  } finally {
+    act(() => {
+      navigationStore.setDockState(false);
+      navigationStore.setActiveChat(null);
+      activeChatsStore.removeChat(chatId);
+    });
+    window.history.replaceState({}, '', initialHref);
+    Object.assign(navigator, { clipboard: initialClipboard });
+  }
 });
 
 test('Mod+K opens global find with > for Actions and Commands for registered shortcuts', async () => {

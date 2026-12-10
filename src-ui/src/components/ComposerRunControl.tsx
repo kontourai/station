@@ -14,6 +14,7 @@ import { ComposerChoice } from './ComposerChoice';
 import {
   ComposerChoiceSummary,
   ComposerRunSetupClose,
+  ComposerRunSetupTrigger,
   ComposerTextarea,
 } from './ComposerChoiceSummary';
 import { AgentIcon, agentIconEngineId } from './icons/AgentIcon';
@@ -252,9 +253,11 @@ export function ComposerRunControl({
         <ComposerChoiceSummary.Provider value={publish}>
           <ComposerRunSetupClose.Provider value={close}>
             <div id={contentId} className="composer-run-panel__choices">
-              <ComposerTextarea.Provider value={textareaRef}>
-                {children}
-              </ComposerTextarea.Provider>
+              <ComposerRunSetupTrigger.Provider value={trigger}>
+                <ComposerTextarea.Provider value={textareaRef}>
+                  {children}
+                </ComposerTextarea.Provider>
+              </ComposerRunSetupTrigger.Provider>
             </div>
           </ComposerRunSetupClose.Provider>
         </ComposerChoiceSummary.Provider>
