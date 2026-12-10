@@ -211,7 +211,9 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
         const rowBox = row.getBoundingClientRect();
         const retryBox = retry.getBoundingClientRect();
         const labelBox = label.getBoundingClientRect();
+        range.selectNodeContents(retry);
         return {
+          retryIndent: range.getBoundingClientRect().left - labelBox.left,
           retryUnder: retryBox.top >= labelBox.bottom - 0.5,
           lines: Math.round(label.getBoundingClientRect().height / lineHeight),
           starts,
@@ -226,6 +228,7 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
       );
       expect(measured.retryInside).toBe(true);
       expect(measured.retryUnder).toBe(true);
+      expect(Math.abs(measured.retryIndent)).toBeLessThan(0.5);
     } finally {
       await page.close();
     }
