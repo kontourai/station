@@ -1882,9 +1882,11 @@ describe.skipIf(process.platform === 'win32')(
       expect(readFileSync(join(workspace.root, '.git'), 'utf-8').trim()).toBe(
         `gitdir: ${join(project, '.git', 'worktrees', basename(workspace.root))}`,
       );
-      await expect(workspace.close()).rejects.toThrow(
-        RepositoryConfigRefusedError,
-      );
+      await expect(workspace.close()).rejects.toMatchObject({
+        name: 'ReviewWorkspaceCleanupError',
+        cause: expect.any(RepositoryConfigRefusedError),
+        message: expect.stringContaining(workspace.root),
+      });
       expect(existsSync(workspace.root)).toBe(true);
       expect(git(project, ['worktree', 'list', '--porcelain'])).toContain(
         `worktree ${workspace.root}\n`,
