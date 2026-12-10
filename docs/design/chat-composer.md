@@ -1992,6 +1992,10 @@ for actual captures and remaining Terminal and pairing work.
 On desktop, the Chats page shows full inbox rows in a column beside the
 reader. The sidebar keeps project navigation and **New chat** on project rows.
 On phones, pick a chat from the list and use Back to return to it.
+When you scroll back in the transcript, a draft that is out of focus takes
+one line. Focus the draft to expand it and resume editing at your selection.
+The editor and Send stay above the software keyboard as the visible viewport
+shrinks.
 
 Select the chat title or press Ctrl+O (Command+O on Mac) to open the chat
 palette. Type to filter chats by title, use the arrow keys to move, and press

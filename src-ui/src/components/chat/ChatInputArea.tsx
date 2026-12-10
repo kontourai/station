@@ -560,6 +560,7 @@ const draftMeasurementMirrors = new WeakSet<Node>();
 function sizeDraft(
   textarea: HTMLTextAreaElement,
   availableHeight: number,
+  resting: boolean,
 ): number | null {
   // Measure out of flow: collapsing the live draft lets the browser clamp
   // the pinned transcript while the composer is temporarily shorter (#3661).
@@ -589,10 +590,6 @@ function sizeDraft(
   // a measurement of 0 would pin the draft at zero height until the next
   // keystroke. Leave it alone and let the caller measure again once shown.
   if (draftHeight === 0) return null;
-  const maxHeight = Math.min(160, Math.max(88, availableHeight * 0.3));
-  const height = Math.min(draftHeight, maxHeight);
-  textarea.style.height = `${height}px`;
-  textarea.style.overflowY = draftHeight > maxHeight ? 'auto' : 'hidden';
   const fontSize = Number.parseFloat(style.fontSize) || 16;
   const line = Number.parseFloat(style.lineHeight) || fontSize * 1.2;
   const chrome =
@@ -600,9 +597,24 @@ function sizeDraft(
     (Number.parseFloat(style.paddingBottom) || 0) +
     (Number.parseFloat(style.borderTopWidth) || 0) +
     (Number.parseFloat(style.borderBottomWidth) || 0);
+  const maxHeight = resting
+    ? Math.ceil(line + chrome)
+    : Math.min(160, Math.max(88, availableHeight * 0.3));
+  const height = Math.min(draftHeight, maxHeight);
+  textarea.style.height = `${height}px`;
+  textarea.style.overflowY =
+    !resting && draftHeight > maxHeight ? 'auto' : 'hidden';
   const floor = Math.min(height, contentHeight, Math.ceil(2 * line + chrome));
   textarea.style.minHeight = `${floor}px`;
   return floor;
+}
+
+function draftIsResting(root: HTMLElement, textarea: HTMLTextAreaElement) {
+  return (
+    root.hasAttribute('data-rest-while-reading') &&
+    document.activeElement !== textarea &&
+    root.querySelector('.chat-scroll-to-bottom[data-labelled]') !== null
+  );
 }
 
 export type ChildImageControls = Pick<
@@ -1199,10 +1211,12 @@ export function ChatInputArea({
     const textarea = textareaRef.current;
     const root = composerRootRef.current;
     if (!textarea || !root) return;
+    let resting = draftIsResting(root, textarea);
     const sizeIfShown = () => {
       const floor = sizeDraft(
         textarea,
         visualViewportHeightRef.current || dockHeight,
+        resting,
       );
       draftUnsizedRef.current = floor === null;
       if (floor !== null) draftFloorRef.current = floor;
@@ -1217,7 +1231,13 @@ export function ChatInputArea({
     const reserve = () => {
       // Sized while hidden: measure the draft now that a resize says it shows.
       const width = textarea.clientWidth;
-      if (draftUnsizedRef.current || width !== draftWidth) {
+      const shouldRest = draftIsResting(root, textarea);
+      if (
+        draftUnsizedRef.current ||
+        width !== draftWidth ||
+        resting !== shouldRest
+      ) {
+        resting = shouldRest;
         sizeIfShown();
         draftWidth = width;
       }
@@ -1453,11 +1473,16 @@ export function ChatInputArea({
     void sendFailureNotice;
     void queuedRetryText;
     const textarea = textareaRef.current;
-    if (!textarea) return;
+    const root = composerRootRef.current;
+    if (!textarea || !root) return;
     const { style } = textarea;
     const { height, minHeight, overflowY } = style;
     const previousFloor = draftFloorRef.current;
-    const floor = sizeDraft(textarea, visualViewport.height || dockHeight);
+    const floor = sizeDraft(
+      textarea,
+      visualViewport.height || dockHeight,
+      draftIsResting(root, textarea),
+    );
     draftUnsizedRef.current = floor === null;
     if (floor !== null) draftFloorRef.current = floor;
     if (
@@ -1528,6 +1553,9 @@ export function ChatInputArea({
     <div
       className="chat-input"
       data-surface="composer"
+      data-rest-while-reading={
+        (isMobile && chatWorkspace && !editingQueue) || undefined
+      }
       // Composer popovers stay inside this column (ResponsiveDialogSurface).
       data-popover-boundary=""
       ref={composerRootRef}
@@ -1915,6 +1943,7 @@ export function ChatInputArea({
             readOnly={queueEditSaving}
             tabIndex={0}
             onFocus={(e) => {
+              scheduleReserveRef.current?.();
               setShortcutContext('composerFocused', true);
               updateFromInput?.(input);
               // Blur closes the file picker; refocusing inside an `@` query brings it
@@ -1935,6 +1964,7 @@ export function ChatInputArea({
               });
             }}
             onBlur={() => {
+              scheduleReserveRef.current?.();
               setShortcutContext('composerFocused', false);
               if (!modelPickerOpen) closeAll?.();
               // The file picker is portaled out of the composer, so it no

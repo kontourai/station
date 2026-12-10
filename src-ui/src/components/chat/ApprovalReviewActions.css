@@ -23,6 +23,7 @@
 
 .approval-review-card > .approval-decision-row {
   display: flex;
+  flex-wrap: wrap;
 }
 
 .approval-review-card > .approval-decision-row > .button {
@@ -31,6 +32,7 @@
 
 .approval-review-footer {
   display: flex;
+  flex-wrap: wrap;
   width: 100%;
   gap: var(--k-space-2);
 }
@@ -63,5 +65,15 @@
 .approval-review-footer > button,
 .approval-review-row
   :is(.button, .action-overflow__trigger, button.tool-call__line) {
+  min-width: var(--st-touch);
   min-height: var(--st-touch);
+}
+
+@media (max-width: 768px), (pointer: coarse) and (max-height: 540px) {
+  :is(.approval-review-row, .tool-call:has(.approval-review-card))
+    .tool-call__section
+    pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 }

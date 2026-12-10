@@ -297,7 +297,10 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
     }
 
     await setup.click();
-    const dialog = page.getByRole('dialog', { name: 'Agent & model options' });
+    const dialog = page.getByRole('dialog', {
+      name: 'Chat settings',
+      exact: true,
+    });
     await dialog.getByLabel(/Engine differs from Agent default/).click();
     expect(
       await dialog
