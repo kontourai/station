@@ -1321,6 +1321,11 @@ test.describe('Task-first Home (#332, mocked)', () => {
     page,
   }) => {
     await mockTaskFirstHome(page);
+    await page.route('**/api/projects/creation-requests', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { success: true, data: { available: false } } })
+        : rejectUnexpectedFixtureRequest(route),
+    );
     await page.goto('/');
 
     await expect(page).toHaveURL(/\/$/);
