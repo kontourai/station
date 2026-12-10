@@ -2012,8 +2012,12 @@ rows are visible. The conversation inventory supplies the parent relationship.
 
 **Agent & model** opens next to the composer on desktop and in a sheet on
 phones. **Favorites**, **Recent**, **All** and search use the agent’s engine
-catalog. Saved favorites on other engines stay available in those engines’
-pickers. Agent choices open the existing handoff flow.
+catalog. The picker also offers provider filters when that catalog has models
+from multiple providers. Saved favorites on other engines stay available in
+those engines’ pickers. Agent choices open the existing handoff flow.
+
+With the preview off, the reply chip is named **Engine & model**. The picker
+keeps its **Model** or **Engine & model** title and regular catalog.
 
 **Effort** lists the levels the selected model reports. **Speed** appears
 when there are multiple service tiers. If the model reports a Fast mode
