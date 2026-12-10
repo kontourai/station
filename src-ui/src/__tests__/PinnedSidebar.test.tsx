@@ -533,11 +533,15 @@ describe('a pinned row’s menu, from the keyboard alone', () => {
 describe('a pinned row’s menu is the floating shared menu', () => {
   test('carries a pushpin for Unpin and a chevron for each move, and opens from the ⋯ too', async () => {
     const user = userEvent.setup();
-    renderSidebar(['tools', 'engines']);
+    const { container } = renderSidebar(['tools', 'engines']);
     await screen.findByRole('button', { name: 'Tools' });
     const trigger = screen.getByRole('button', { name: 'Tools actions' });
     await user.click(trigger);
     const menu = screen.getByRole('menu', { name: 'Tools actions' });
+    expect(container.contains(menu)).toBe(false);
+    expect(menu.closest('.anchored-menu__overlay')?.parentElement).toBe(
+      document.body,
+    );
     const items = within(menu).getAllByRole('menuitem');
     expect(items.map((item) => item.textContent)).toEqual([
       'Unpin from sidebar',

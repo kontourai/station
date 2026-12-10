@@ -866,6 +866,9 @@ describe.skipIf(!chromiumAvailable)(
         try {
           await page.setContent(fixtureHtml(markup));
           await applyViewportVars(page, shape.viewport);
+          await page.evaluate(() => {
+            document.documentElement.style.setProperty('--safe-top', '24px');
+          });
           const layers = await page
             .getByRole('group', { name: 'More actions' })
             .evaluate((panel, backdropLabel) => {
@@ -873,14 +876,27 @@ describe.skipIf(!chromiumAvailable)(
                 `button[aria-label="${backdropLabel}"]`,
               )!;
               const dock = document.querySelector('.chat-dock')!;
+              const toolbar = document.querySelector('.app-toolbar')!;
+              const tokens = getComputedStyle(document.documentElement);
               return {
                 panel: Number(getComputedStyle(panel).zIndex),
                 backdrop: Number(getComputedStyle(backdrop).zIndex),
                 dock: Number(getComputedStyle(dock).zIndex),
+                toolbarMenu: Number(
+                  tokens.getPropertyValue('--layer-toolbar-menu'),
+                ),
+                navigation: Number(
+                  tokens.getPropertyValue('--layer-navigation'),
+                ),
+                menuTop: panel.getBoundingClientRect().top,
+                toolbarBottom: toolbar.getBoundingClientRect().bottom,
               };
             }, shape.backdropLabel);
           expect(layers.backdrop).toBeGreaterThan(layers.dock);
           expect(layers.panel).toBeGreaterThan(layers.backdrop);
+          expect(layers.panel).toBe(layers.toolbarMenu);
+          expect(layers.backdrop).toBe(layers.navigation - 1);
+          expect(layers.menuTop).toBeGreaterThanOrEqual(layers.toolbarBottom);
           // The panel wins the browser hit test too, even with the backdrop open.
           await page
             .getByRole('button', { name: 'Connections' })

@@ -7705,6 +7705,12 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   overflow: hidden;
 }
 
+.new-chat-modal__context-sheet-overlay[data-sheet]
+  > .new-chat-modal__context-sheet {
+  border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
+  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.28);
+}
+
 .new-chat-modal__context-sheet-list {
   display: flex;
   flex: 1 1 auto;
