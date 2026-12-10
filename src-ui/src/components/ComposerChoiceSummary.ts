@@ -17,6 +17,10 @@ export const ComposerChoiceSummary = createContext<
  */
 export const ComposerRunSetupClose = createContext<(() => void) | null>(null);
 
+export const ComposerRunSetupTrigger = createContext<
+  RefObject<HTMLButtonElement | null> | undefined
+>(undefined);
+
 export const ComposerTextarea = createContext<
   RefObject<HTMLTextAreaElement | null> | undefined
 >(undefined);

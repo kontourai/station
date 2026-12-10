@@ -219,6 +219,7 @@ export const ASK_GROUP = 'Ask';
 
 /** The one "Ask Station about …" row, which is never ranked or remembered. */
 export const ASK_COMMAND_ID = 'ask:station';
+export const COPY_LINK_COMMAND_ID = 'action:copy-link';
 
 /**
  * The Actions an empty palette leads with, in display order (`navigation-22`

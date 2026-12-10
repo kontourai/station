@@ -2579,6 +2579,7 @@ export function ChatInputArea({
                     // subtree persists across session switches with no natural
                     // remount otherwise (archive#727 3).
                     key={sessionId}
+                    paletteChatId={chatWorkspace ? sessionId : undefined}
                     engineConnectionId={approvalEngineId}
                     acpControl={acpApproval?.control}
                     toolPolicyDelivery={toolPolicyDelivery}

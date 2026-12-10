@@ -1,6 +1,8 @@
+import { isPendingAttentionItem } from '@kontourai/station-contracts/attention';
 import type { PluginCommandEffectContent } from '@kontourai/station-contracts/plugin-command-effect';
 import {
   useAgentsQuery,
+  useAttentionQuery,
   useMessageSearchQuery,
   usePersonalLayoutsQuery,
   usePluginsQuery,
@@ -54,6 +56,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useLocale } from '../i18n/LocaleContext';
+import { copyToClipboard } from '../lib/clipboard';
 import { openConnectionsModal } from '../lib/connectionModalEvents';
 import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
 import { openNewChatDraft } from '../lib/newChatIntent';
@@ -61,6 +64,7 @@ import { requestReportProblem } from '../lib/reportProblemEvents';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
+import { isApprovalLivePending } from '../utils/attention';
 import type {
   formatSettingsMessage,
   localizedSettingsTargetLabel,
@@ -79,10 +83,16 @@ import {
 import { Button } from './Button';
 import { commandFrecencyStorage } from './command-frecency-storage';
 import {
+  commandPaletteLink,
+  openChatPermissionCommand,
+  useChatPermissionCommand,
+} from './command-palette-chat';
+import {
   ACTIONS_GROUP,
   ASK_COMMAND_ID,
   ASK_GROUP,
   CHATS_GROUP,
+  COPY_LINK_COMMAND_ID,
   emptyQueryGroups,
   GO_TO_GROUP,
   isFrecencyEligible,
@@ -94,11 +104,23 @@ import {
 } from './command-palette-utils';
 import { useStationRoutesPreview } from './connections/useStationRoutes';
 import { Dialog } from './Dialog';
+import {
+  ArrowRightGlyph,
+  CheckGlyph,
+  LinkGlyph,
+  MessageGlyph,
+  SettingsGlyph,
+  ShieldGlyph,
+  SparkleGlyph,
+} from './icons/Glyph';
+import { LayoutIcon } from './icons/LayoutIcon';
+import { ProjectIcon } from './icons/ProjectIcon';
 import { LazyBoundary } from './LazyBoundary';
 import {
   type InstalledPluginCommandSource,
   projectPluginPaletteCommands,
 } from './plugin-command-registry';
+import { destinationIcon } from './project-sidebar/nav-items';
 import { useSidebarPillRegions } from './project-sidebar/pill-region-open';
 import { sidebarLayoutPaneId } from './project-sidebar/pill-region-placement';
 import { Empty, ErrorState, SkeletonBlock } from './state';
@@ -224,19 +246,22 @@ export function WorkspaceSearchBoundary({
     />
   );
 }
-type LegacySearchData = ReturnType<typeof useMessageSearchQuery>['data'];
+type LegacySearchResult = Pick<
+  ReturnType<typeof useMessageSearchQuery>,
+  'data' | 'isFetching'
+> & { query: string };
 /** Unmounting the owning observer cancels its consumed AbortSignal on mode switch. */
 function LegacyMessageSearch({
   query,
   onData,
 }: {
   query: string;
-  onData: (data: LegacySearchData) => void;
+  onData: (result: LegacySearchResult) => void;
 }) {
-  const { data } = useMessageSearchQuery(query);
+  const { data, isFetching } = useMessageSearchQuery(query);
   useEffect(() => {
-    onData(data);
-  }, [data, onData]);
+    onData({ query, data, isFetching });
+  }, [query, data, isFetching, onData]);
   return null;
 }
 
@@ -302,7 +327,7 @@ export function CommandPalette() {
   const [connectedSearch, setConnectedSearch] = useState(false);
   const [workspaceSearch, setWorkspaceSearch] = useState(false);
   const [messagesOnly, setMessagesOnly] = useState(false);
-  const [messageSearch, setMessageSearch] = useState<LegacySearchData>();
+  const [legacySearch, setMessageSearch] = useState<LegacySearchResult>();
   // What was typed, and the text the palette searches for. A leading `>` asks
   // for actions only (`navigation-22` 6) and is not part of the search.
   const [rawQuery, setQuery] = useState('');
@@ -328,7 +353,7 @@ export function CommandPalette() {
     useState<SettingsCatalogModule | null>(null);
   const [settingsCatalogLoadState, setSettingsCatalogLoadState] = useState<
     'idle' | 'loading' | 'failed'
-  >('idle');
+  >('loading');
 
   const inputRef = useRef<HTMLInputElement>(null);
   const returnFocusRef = useRef<HTMLElement[]>([]);
@@ -406,6 +431,7 @@ export function CommandPalette() {
       settingsCatalog?.settingsPaletteCommands({
         isMobile,
         isDesktop,
+        includeSections: chatWorkspace,
         isOperator,
         developerToolsEnabled,
         experimentalTrustEnabled: developerFeatures.trust,
@@ -457,6 +483,17 @@ export function CommandPalette() {
     data: InstalledPluginCommandSource[];
   };
   const { apiBase } = useApiBase();
+  const permissionCommand = useChatPermissionCommand(open && chatWorkspace);
+  const { data: attention } = useAttentionQuery(apiBase, {
+    enabled: open && chatWorkspace,
+  });
+  const approvalCount =
+    attention?.items.filter(
+      (item) =>
+        item.kind === 'approval' &&
+        isPendingAttentionItem(item) &&
+        isApprovalLivePending(item),
+    ).length ?? 0;
   // Captured once per render for the plugin command effect coordinator
   // (station#1418/#1419 review round 2, HIGH): a settlement retried after a
   // Station switch must authenticate for the SAME Station its admission was
@@ -662,6 +699,7 @@ export function CommandPalette() {
     const timer = window.setTimeout(() => setDebouncedMessageQuery(query), 200);
     return () => window.clearTimeout(timer);
   }, [query]);
+  const messageSearch = legacySearch?.data;
   const messageMatches = messageSearch?.matches ?? [];
   const remoteSearchStates =
     messageSearch?.instances.filter(
@@ -754,6 +792,49 @@ export function CommandPalette() {
     [close],
   );
 
+  const copyLink = useCallback(async () => {
+    const copied = await copyToClipboard(commandPaletteLink(apiBase));
+    setFrecencyNotice(copied ? 'Link copied.' : 'Could not copy the link.');
+  }, [apiBase]);
+
+  useEffect(() => {
+    if (
+      !open ||
+      !chatWorkspace ||
+      workspaceSearch ||
+      connectedSearch ||
+      messagesOnly
+    )
+      return;
+    const onCopy = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.shiftKey ||
+        !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== 'c' ||
+        isComposingKeyEvent(event) ||
+        !(event.target instanceof HTMLElement) ||
+        !event.target.closest('.command-palette, .global-find') ||
+        (event.target instanceof HTMLInputElement &&
+          event.target.selectionStart !== event.target.selectionEnd) ||
+        window.getSelection()?.toString()
+      )
+        return;
+      event.preventDefault();
+      void copyLink();
+    };
+    window.addEventListener('keydown', onCopy);
+    return () => window.removeEventListener('keydown', onCopy);
+  }, [
+    open,
+    chatWorkspace,
+    workspaceSearch,
+    connectedSearch,
+    messagesOnly,
+    copyLink,
+  ]);
+
   const commands = useMemo<PaletteCommand[]>(() => {
     const list: PaletteCommand[] = [];
 
@@ -790,6 +871,47 @@ export function CommandPalette() {
     }
 
     // Actions
+    if (chatWorkspace) {
+      list.push({
+        id: COPY_LINK_COMMAND_ID,
+        label: 'Copy link',
+        group: ACTIONS_GROUP,
+        icon: <LinkGlyph />,
+        shortcut: formatShortcutChord(['cmd'], 'c'),
+        keywords: ['url', 'share page', 'share chat'],
+        closeOnRun: false,
+        run: () => void copyLink(),
+      });
+      if (permissionCommand) {
+        list.push({
+          id: 'action:chat-permission-mode',
+          label: 'Change this chat’s permission mode',
+          group: ACTIONS_GROUP,
+          icon: <ShieldGlyph />,
+          detail: `Currently ${permissionCommand.modeLabel}`,
+          keywords: ['permissions', 'approval mode', 'sandbox'],
+          run: () => openChatPermissionCommand(permissionCommand),
+        });
+      }
+      if (approvalCount > 0) {
+        list.push({
+          id: 'action:review-approvals',
+          label: 'Review pending approvals',
+          group: ACTIONS_GROUP,
+          icon: <CheckGlyph />,
+          keywords: [
+            'permissions',
+            'approval requests',
+            'waiting for approval',
+          ],
+          detail:
+            approvalCount === 1
+              ? '1 approval is waiting on you'
+              : `${approvalCount} approvals are waiting on you`,
+          run: () => navigate('/notifications', { category: 'approval' }),
+        });
+      }
+    }
     // SHELL-19: "New chat" appeared twice — once from the ⌘T shortcut, which
     // starts one, and once here as an Action whose `run` was byte-identical to
     // "Open chat dock" below. Two labels for one behaviour, one of them a
@@ -892,6 +1014,7 @@ export function CommandPalette() {
         id: `nav:${destination.id}`,
         label,
         group: GO_TO_GROUP,
+        icon: destination.icon ? destinationIcon(destination.icon) : undefined,
         kind: goTo?.kind,
         goToOrder: goTo?.order,
         shortcut: settingsChord
@@ -945,42 +1068,49 @@ export function CommandPalette() {
     for (const setting of settingsCommands) {
       list.push({
         id: setting.id,
-        label: settingsLocaleFormatter
-          ? settingsLocaleFormatter.formatMessage('paletteTitle', locale, {
-              target: settingsLocaleFormatter.targetLabel(
-                setting.highlight,
-                locale,
-              ),
-            })
-          : setting.label,
+        label:
+          settingsLocaleFormatter && setting.highlight
+            ? settingsLocaleFormatter.formatMessage('paletteTitle', locale, {
+                target: settingsLocaleFormatter.targetLabel(
+                  setting.highlight,
+                  locale,
+                ),
+              })
+            : setting.label,
         group: settingsLocaleFormatter
           ? settingsLocaleFormatter.formatMessage('paletteGroup', locale)
           : 'Settings',
         keywords: [...setting.keywords],
-        detail: settingsLocaleFormatter
-          ? setting.unavailable
-            ? settingsLocaleFormatter.formatMessage(
-                setting.unavailableReason === 'desktop'
-                  ? 'unavailableDesktop'
-                  : 'unavailableMobile',
-                locale,
-              )
-            : settingsScopeDetail(
-                setting.scope,
-                locale,
-                settingsLocaleFormatter.formatMessage,
-              )
-          : '',
+        icon:
+          setting.view === 'permissions' ? <ShieldGlyph /> : <SettingsGlyph />,
+        detail: !setting.highlight
+          ? `Settings › ${setting.label}`
+          : settingsLocaleFormatter
+            ? setting.unavailable
+              ? settingsLocaleFormatter.formatMessage(
+                  setting.unavailableReason === 'desktop'
+                    ? 'unavailableDesktop'
+                    : 'unavailableMobile',
+                  locale,
+                )
+              : settingsScopeDetail(
+                  setting.scope,
+                  locale,
+                  settingsLocaleFormatter.formatMessage,
+                )
+            : '',
         closeOnRun: !setting.unavailable,
         disabled: setting.unavailable,
         run: () => {
           if (setting.unavailable) {
             setPaneNotice({
               label:
-                settingsLocaleFormatter?.targetLabel(
-                  setting.highlight,
-                  locale,
-                ) ?? setting.label,
+                (setting.highlight &&
+                  settingsLocaleFormatter?.targetLabel(
+                    setting.highlight,
+                    locale,
+                  )) ||
+                setting.label,
               stateLabel:
                 settingsLocaleFormatter?.formatMessage(
                   'unavailableStatus',
@@ -998,10 +1128,12 @@ export function CommandPalette() {
           }
           navigate(
             SETTINGS_DEEP_LINK_PATH,
-            settingsDeepLinkParams({
-              view: setting.view,
-              highlight: setting.highlight,
-            }),
+            setting.highlight
+              ? settingsDeepLinkParams({
+                  view: setting.view,
+                  highlight: setting.highlight,
+                })
+              : { view: setting.view },
           );
         },
       });
@@ -1013,6 +1145,7 @@ export function CommandPalette() {
         id: `chat:${chat.sessionId}`,
         label: chat.label,
         group: CHATS_GROUP,
+        icon: <MessageGlyph />,
         keywords: [
           'chat',
           'session',
@@ -1025,12 +1158,13 @@ export function CommandPalette() {
     }
 
     // Projects
-    for (const project of projects as Array<{ slug: string; name?: string }>) {
+    for (const project of projects) {
       if (!project?.slug) continue;
       list.push({
         id: `project:${project.slug}`,
         label: project.name || project.slug,
         group: GO_TO_GROUP,
+        icon: <ProjectIcon project={project} size={16} fallback="initials" />,
         kind: 'Project',
         goToOrder: 30,
         keywords: ['project', project.slug],
@@ -1044,6 +1178,7 @@ export function CommandPalette() {
       id: string;
       slug: string;
       name?: string;
+      icon?: string;
     }>) {
       if (!app?.slug) continue;
       const paneId = sidebarLayoutPaneId({ kind: 'board', layoutId: app.id });
@@ -1051,6 +1186,12 @@ export function CommandPalette() {
         id: `app:${app.slug}`,
         label: app.name || app.slug,
         group: GO_TO_GROUP,
+        icon: (
+          <LayoutIcon
+            layout={{ name: app.name || app.slug, icon: app.icon }}
+            size={16}
+          />
+        ),
         kind: 'App',
         goToOrder: 40,
         keywords: ['app', app.slug],
@@ -1210,6 +1351,10 @@ export function CommandPalette() {
     pluginPaletteCommands,
     runPluginCommand,
     showSurfacePage,
+    chatWorkspace,
+    copyLink,
+    permissionCommand,
+    approvalCount,
   ]);
 
   // A leading `>` narrows the search to the Actions.
@@ -1246,6 +1391,7 @@ export function CommandPalette() {
       id: ASK_COMMAND_ID,
       label: `Ask Station about “${askText}”`,
       group: ASK_GROUP,
+      icon: <SparkleGlyph />,
       // A draft in a new chat, never a sent turn: the person reads it first.
       run: () => {
         void openNewChatDraft({ initialPrompt: askText }, () =>
@@ -1254,15 +1400,23 @@ export function CommandPalette() {
       },
     };
   }, [actionsOnly, askText, setDockState]);
+  const canOfferAsk =
+    settingsCatalogLoadState !== 'failed' &&
+    !!settingsCatalog &&
+    (askText.length < 2 ||
+      (legacySearch?.query === query && !legacySearch.isFetching));
   const groups = useMemo<PaletteGroup[]>(() => {
     if (isEmptyQuery) return emptyQueryGroups(commands);
     return [
       {
         label: actionsOnly ? ACTIONS_GROUP : '',
-        commands: ask ? [...listed, { ...ask, score: 0 }] : listed,
+        commands:
+          ask && listed.length === 0 && canOfferAsk
+            ? [{ ...ask, score: 0 }]
+            : listed,
       },
     ];
-  }, [isEmptyQuery, commands, listed, actionsOnly, ask]);
+  }, [isEmptyQuery, commands, listed, actionsOnly, ask, canOfferAsk]);
   // The rows in the order they are drawn. Arrow keys, Enter and the
   // announced option all index this list, so the highlighted row is the one
   // that runs even when grouping reorders the ranked results.
@@ -1314,16 +1468,16 @@ export function CommandPalette() {
         close();
         return;
       }
-      if (e.key === 'ArrowDown') {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        setActiveIndex((i) => (ordered.length ? (i + 1) % ordered.length : 0));
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setActiveIndex((i) =>
-          ordered.length ? (i - 1 + ordered.length) % ordered.length : 0,
-        );
+        if (ordered.length) {
+          const step = e.key === 'ArrowDown' ? 1 : -1;
+          const next = (activeIndex + step + ordered.length) % ordered.length;
+          setActiveIndex(next);
+          document
+            .getElementById(`command-palette-option-${next}`)
+            ?.scrollIntoView?.({ block: 'nearest' });
+        }
         return;
       }
       if (e.key === 'Enter' && !isComposingKeyEvent(e)) {
@@ -1414,7 +1568,7 @@ export function CommandPalette() {
           >
             {connectedSearch
               ? 'Back to Station search'
-              : 'Search Tasks and messages'}
+              : 'Search tasks and messages'}
           </Button>
           {/* One wrapping unit: on a narrow palette the field moves to its
               own line under the button instead of being squeezed (#4694). */}
@@ -1605,11 +1759,14 @@ export function CommandPalette() {
                         onMouseMove={() => setActiveIndex(index)}
                         onClick={() => runCommand(cmd)}
                       >
-                        {(cmd.icon as ReactNode) ? (
-                          <span className="command-palette__option-icon">
-                            {cmd.icon as ReactNode}
+                        {chatWorkspace && (
+                          <span
+                            className="command-palette__option-icon"
+                            aria-hidden="true"
+                          >
+                            {(cmd.icon as ReactNode) ?? <ArrowRightGlyph />}
                           </span>
-                        ) : null}
+                        )}
                         <span className="command-palette__option-label">
                           {cmd.label}
                           {cmd.detail && (
@@ -1655,6 +1812,7 @@ function PaletteKeyLegend() {
   // The platform's own spelling of the command key, so the hint matches the
   // chord a person presses.
   const modifier = formatShortcutChord(['cmd'], '');
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   return (
     <ul className="command-palette__legend" aria-label="Palette keys">
       <li>
@@ -1667,6 +1825,11 @@ function PaletteKeyLegend() {
         <kbd className="command-palette__key">{`${modifier}Enter`}</kbd> Open
         beside
       </li>
+      {chatWorkspace && (
+        <li>
+          <kbd className="command-palette__key">{`${modifier}C`}</kbd> Copy link
+        </li>
+      )}
       <li className="command-palette__legend-end">
         Type <kbd className="command-palette__key">&gt;</kbd> for actions only
       </li>
