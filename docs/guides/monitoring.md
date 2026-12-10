@@ -1094,10 +1094,11 @@ The v1 usage export carries its existing receipt fields.
 
 Attached Claude transcripts retain a bounded record-to-turn ancestry map in the
 persisted cursor. Older aggregation cursors recover identities from a bounded
-look-behind when their active user boundary is still available. A late
+look-behind when their active turn boundary is still available. A late
 turn-duration record closes its known parent turn
 without clearing a newer turn's usage. Unknown or evicted ancestry does not
-close the current turn; the next user boundary can still flush its usage.
+close the current turn. The next person prompt or background task notice
+starts a separate turn and flushes any remaining usage for the previous turn.
 The bounded per-turn conversation window retains all Claude and Muse usage
 observations, including split observations already persisted before this fix.
 Codex session-cumulative observations still use the latest snapshot. This
