@@ -489,6 +489,8 @@ export function StartModelPicker({
   profile,
   onEnvironmentChange,
   projectSelected,
+  footer,
+  keepOpenOnSelect,
 }: {
   profile?: AgentData;
   onEnvironmentChange?: (environmentId: string) => void;
@@ -509,6 +511,8 @@ export function StartModelPicker({
   onReset?: () => void;
   onRuntimeOptionChange?: (key: string, value: unknown) => void;
   onClose: () => void;
+  footer?: React.ReactNode;
+  keepOpenOnSelect?: (model: SelectableModel) => boolean;
 }) {
   const anchorRef: RefObject<HTMLElement | null> = useRef(anchor);
   const titleId = React.useId();
@@ -570,8 +574,9 @@ export function StartModelPicker({
             // in a chat's composer; effort changes keep it open.
             onSelect={(model) => {
               onSelect(model);
-              onClose();
+              if (!keepOpenOnSelect?.(model)) onClose();
             }}
+            footer={footer}
             onReset={
               onReset &&
               (() => {

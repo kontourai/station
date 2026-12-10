@@ -31,6 +31,7 @@ import React, {
   type RefObject,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -457,7 +458,7 @@ export interface ConversationBodyProps {
   onResendFromMessage?: (request: MessageResendRequest) => void;
   onComposerEnabledChange?: (element: HTMLTextAreaElement | null) => void;
   /** The host sends this draft once its uploads finish (Start's first message). */
-  sendQueuedForUploads?: boolean;
+  sendQueuedForUploads?: boolean | 'start';
   chatInput: ReturnType<typeof useChatInput>;
   setShowStatsPanel: (show: boolean) => void;
 }
@@ -849,6 +850,13 @@ function LiveConversationBody({
 
   const { settings } = useFeatureSettings();
   const stt = useSTT();
+  const stopStartingDictation = useEffectEvent(() => {
+    if (stt.state === 'listening' || stt.state === 'transcribing')
+      stt.stopListening();
+  });
+  useEffect(() => {
+    if (sendQueuedForUploads === 'start') stopStartingDictation();
+  }, [sendQueuedForUploads]);
   const tts = useTTS();
   const { getComposedContext } = useMessageContextContext();
   // A reopened conversation retains the admission decision that opened this
@@ -1380,17 +1388,18 @@ function LiveConversationBody({
   const inputRef = useRef(chatInput.input);
   inputRef.current = chatInput.input;
 
+  const appendVoiceTranscript = useEffectEvent((transcript: string) => {
+    if (sendQueuedForUploads === 'start') return;
+    const cur = inputRef.current;
+    chatInput.handleInputChange(cur ? `${cur} ${transcript}` : transcript);
+  });
   useEffect(() => {
-    if (stt.state === 'idle' && stt.transcript) {
-      const cur = inputRef.current;
-      chatInput.handleInputChange(
-        cur ? `${cur} ${stt.transcript}` : stt.transcript,
-      );
-    }
-  }, [stt.state, stt.transcript, chatInput.handleInputChange]);
+    if (stt.state === 'idle' && stt.transcript)
+      appendVoiceTranscript(stt.transcript);
+  }, [stt.state, stt.transcript]);
 
   useShareReceiver({
-    enabled: true,
+    enabled: sendQueuedForUploads !== 'start',
     onShare: useCallback(
       (text: string) => chatInput.handleInputChange(text),
       [chatInput],
@@ -1732,6 +1741,7 @@ function LiveConversationBody({
   const replyDraftTarget = useMemo(() => {
     if (
       !agent ||
+      sendQueuedForUploads === 'start' ||
       !callerMayContinue ||
       recoveryOpen ||
       resolvingOpen ||
@@ -1768,6 +1778,7 @@ function LiveConversationBody({
     >;
   }, [
     agent,
+    sendQueuedForUploads,
     callerMayContinue,
     recoveryOpen,
     resolvingOpen,
