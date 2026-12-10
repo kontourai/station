@@ -502,6 +502,7 @@ export function AgentsWorkspacePane({
       <TaskRow
         key={entry.id}
         entry={entry}
+        chatPanelChild={runningFor ? child : undefined}
         onOpen={child ? () => openChildWork(child, entry.title) : undefined}
         agent={delegateIcon(entry.delegateThreadId)}
         provider={
@@ -531,6 +532,7 @@ export function AgentsWorkspacePane({
           : undefined
       }
       showProvenance={showProvenance}
+      inChatPanel={Boolean(runningFor)}
       onOpenSession={openSession}
       onOpenChild={openChildWork}
     />
