@@ -177,6 +177,7 @@ beforeEach(() => {
       record: { ...input, state: 'dispatched' },
       replayed: false,
     }));
+  mocks.status.mockReset();
   mocks.refetch.mockReset().mockResolvedValue({
     data: { records: [], context: mocks.brief },
     isError: false,
