@@ -324,8 +324,10 @@ The chat header's **⋯** menu holds **Chat inventory** (the full reader) and
 **Browse turns** on desktop and phones; the **This chat** card's footer link
 opens the compact inventory beside the transcript. Keeping secondary actions there avoids wrapping the
 phone header onto a second line (#4192). This is separate from the compact Basis/answer inspection described
-above. Selecting a row reveals detail inline, within the existing scrollable
-reader; it does not add another modal. Closing returns focus to the opener.
+above. Selecting a row reveals detail inline within the existing scrollable
+reader. Closing the full reader returns focus to the menu button. Closing the
+compact inventory restores focus to the **This chat** chip, then to the card's
+**Chat inventory** button when the card has room again.
 
 ### Coding tools on phones
 

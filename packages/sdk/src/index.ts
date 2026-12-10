@@ -1503,7 +1503,10 @@ export type {
   PersonalLayoutCreateInput,
   PersonalLayoutUpdateInput,
   PluginLayoutAppInput,
+  PluginPaneAppBoard,
+  PluginPaneAppBoards,
   PluginPaneAppInput,
+  PluginPaneAppRemoval,
 } from './query-domains/personalLayouts.js';
 export {
   personalLayoutKey,
@@ -1516,8 +1519,11 @@ export {
   usePersonalLayoutQuery,
   usePersonalLayoutsQuery,
   usePluginLayoutAppsCapability,
+  usePluginPaneAppBoardsQuery,
+  usePluginPaneAppRemovalCapability,
   usePluginPaneAppsCapability,
   usePromotePersonalLayoutMutation,
+  useRemovePluginPaneAppsMutation,
   useReorderPersonalLayoutsMutation,
   useUpdatePersonalLayoutMutation,
 } from './query-domains/personalLayouts.js';

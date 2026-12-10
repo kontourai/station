@@ -3190,19 +3190,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [isSessionContextSheetOpen, setIsSessionContextSheetOpen] =
     useState(false);
   const sessionContextChipRef = useRef<HTMLButtonElement>(null);
+  const sessionContextInventoryRef = useRef<HTMLButtonElement>(null);
   // #3882: the card and its chip trade places as the transcript column's
   // room changes (an open Chat inventory takes it). Focus on whichever is
   // showing must not drop to the page when the other replaces it.
   // Neither counts while it plays its exit: an exiting card is `inert` and an
   // exiting chip is `aria-hidden`, so focus sent there would drop or hide.
   const focusSessionContextEntry = useCallback(() => {
-    const footer =
-      conversationSurfaceRef.current?.parentElement?.querySelector<HTMLElement>(
-        ':scope > .session-context-card:not(.session-context-card--exiting) .session-context-card__footer button',
-      );
+    const inventory = sessionContextInventoryRef.current;
     const chip = sessionContextChipRef.current;
     (
-      footer ??
+      (inventory?.closest('[inert]') ? null : inventory) ??
       (chip?.classList.contains('session-context-chip--exiting') ? null : chip)
     )?.focus();
   }, []);
@@ -7290,14 +7288,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           // holds a resolved boundary back for its fallback
                           // throttle: the card arrived ~200ms after the chip left.
                           shareAcrossMounts
-                          componentProps={
-                            sessionContextCardPresence.exiting
-                              ? {
-                                  ...sessionContextCardRenderedProps,
-                                  exiting: true,
-                                }
-                              : sessionContextCardRenderedProps
-                          }
+                          componentProps={{
+                            ...sessionContextCardRenderedProps,
+                            exiting: sessionContextCardPresence.exiting,
+                            inventoryButtonRef: sessionContextInventoryRef,
+                          }}
                           pending={null}
                         />
                       ) : null}
