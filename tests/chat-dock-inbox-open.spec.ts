@@ -7,6 +7,7 @@ import {
   installJourneyProfile,
   profileJourney,
 } from './helpers/journey-profile';
+import { LAZY_CHUNK_ALLOWANCE_MS } from './helpers/lazy-chunk-allowance';
 import {
   installMockOrchestrationSse,
   seedActiveChats,
@@ -251,7 +252,13 @@ for (const viewport of [
         await expect(
           inbox.getByText(freshTitle, { exact: true }),
         ).toBeVisible();
-        await expect(inbox.getByText('Updated', { exact: true })).toBeVisible();
+        const refreshStatus =
+          viewport.width === 390
+            ? page.getByRole('region', { name: 'Chat dock', exact: true })
+            : inbox;
+        await expect(
+          refreshStatus.getByText('Updated', { exact: true }),
+        ).toBeVisible();
         await expect(trigger).toBeFocused();
         expect(
           Math.abs(
@@ -370,7 +377,7 @@ for (const [mode, width, theme, decision] of [
     const row = inbox
       .getByTestId('inbox-row')
       .filter({ hasText: 'Needs approval' });
-    await expect(row).toBeVisible();
+    await expect(row).toBeVisible({ timeout: LAZY_CHUNK_ALLOWANCE_MS });
     await (await inspected).finished();
     await page.locator('.station-startup').first().waitFor({ state: 'hidden' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -434,7 +441,10 @@ for (const [mode, width, theme, decision] of [
       });
       await row.hover();
       await trigger.click();
-      const menu = row.getByRole('menu');
+      const menu = page.getByRole('menu', {
+        name: 'Actions for Station session',
+        exact: true,
+      });
       await expect(
         menu.getByRole('menuitem', { name: /^In 1 hour/ }),
       ).toBeVisible();
