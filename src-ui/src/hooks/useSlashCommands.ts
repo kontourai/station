@@ -3,6 +3,7 @@ import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engi
 import type { AgentMcpPrompt } from '@kontourai/station-contracts/mcp-prompts';
 import { readProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
 import { resolveSkillCommandName } from '@kontourai/station-contracts/skill-command';
+import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import {
   useAgentMcpPromptsQuery,
   useFeaturePreviewsQuery,
@@ -84,10 +85,7 @@ export function mcpPromptCommandDescription(prompt: AgentMcpPrompt): string {
 
 export function useSlashCommands(
   agentSlug: string | null,
-  // Only `.model` is read below — accept any object shaped like a slice of
-  // ChatUIState (the selector-narrowed composer state from useChatInput
-  // satisfies this structurally without widening back to the full session).
-  chatState?: Pick<ChatUIState, 'model'> | null,
+  chatState?: Pick<ChatUIState, 'model' | 'executionMode'> | null,
   bindingStatus?: BindingStatus,
   /**
    * The model catalog this chat can select from (#1536 review M5). Without it
@@ -333,7 +331,9 @@ export function useSlashCommands(
         source: 'mcp-prompt',
         commands: promptCommands,
         gate: {
-          available: support.mcp,
+          // Station expands an admitted prompt to text before sending a turn.
+          available:
+            support.mcp || chatState?.executionMode === EXECUTION_MODE.STATION,
           reason: `Requires ${CAPABILITY_LABELS.mcp}`,
         },
       },
@@ -349,6 +349,7 @@ export function useSlashCommands(
     mcpPromptListing,
     skills,
     bindingStatus,
+    chatState?.executionMode,
     chatState?.model,
   ]);
 
