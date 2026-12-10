@@ -1,8 +1,6 @@
 import type { SettingsCatalogEntry } from '../views/settings/settings-catalog-types';
 import { PREFERENCE_SYNONYMS } from './preference-synonyms';
 
-const QUERY_CONNECTORS = new Set(['a', 'an', 'in', 'the', 'to']);
-
 function words(value: string) {
   return (
     value
@@ -13,14 +11,14 @@ function words(value: string) {
 }
 
 function queryWords(query: string) {
-  return words(query.toLowerCase().replaceAll('pop-up', 'popup'))
-    .filter((word) => !QUERY_CONNECTORS.has(word))
-    .map((word) => {
+  return words(query.toLowerCase().replaceAll('pop-up', 'popup')).map(
+    (word) => {
       const group = PREFERENCE_SYNONYMS.find((group) =>
         group.some((term) => term === word),
       );
       return group ? group.map(words) : [[word]];
-    });
+    },
+  );
 }
 
 function preferenceScore(
