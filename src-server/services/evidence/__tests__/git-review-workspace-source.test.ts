@@ -204,7 +204,15 @@ describe('GitReviewWorkspaceSource', () => {
       'Git keeps submodule repositories',
     );
     expect(
-      git(repo.root, `--git-dir=${gitDir}`, 'rev-parse', 'refs/heads/keepme'),
+      git(
+        repo.root,
+        '--git-dir',
+        gitDir,
+        '--work-tree',
+        repo.root,
+        'rev-parse',
+        'refs/heads/keepme',
+      ),
     ).toBe(head);
   }, 15_000);
 

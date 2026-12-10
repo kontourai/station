@@ -214,8 +214,9 @@ export function WorktreeDiscardControl({
                   }
                 : {
                     expectedHead: present?.head ?? missingHead,
-                    acceptUncommittedLoss:
-                      present?.uncommittedChanges || undefined,
+                    ...(present?.uncommittedChanges
+                      ? { acceptUncommittedLoss: true }
+                      : {}),
                   },
             { onSuccess: close },
           )
