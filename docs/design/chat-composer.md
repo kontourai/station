@@ -1397,9 +1397,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    blocks arming and no grant is active. The reply controls wrap when space is tight
    so each button stays reachable.
 
-<a id="31-provider-and-model-picker"></a>
-
-### 3.1 Agent & model
+### 3.1 Provider and model picker
 
 - Chat replies, Home and dock starts share one **Agent & model** button, with the
   Agent and engine marks and a compact model label (Agent · model when no
