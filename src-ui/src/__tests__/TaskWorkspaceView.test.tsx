@@ -1416,7 +1416,9 @@ describe('TaskWorkspaceView', () => {
     expect(detail(block, 'Draft')).toBe('No');
     expect(detail(block, 'From a fork')).toBe('Yes');
     // No workflow run rows on an item Task.
-    expect(within(block).queryByText('Workflow', { selector: 'dt' })).toBeNull();
+    expect(
+      within(block).queryByText('Workflow', { selector: 'dt' }),
+    ).toBeNull();
     const marker = within(block).getByTestId('automation-outside-author');
     expect(within(marker).getByText('Untrusted content')).toBeTruthy();
     expect(marker.textContent).toContain('You approve each of the Agent’s');
@@ -1437,10 +1439,14 @@ describe('TaskWorkspaceView', () => {
     render(<TaskWorkspaceView taskId="task-alpha" />);
     const block = screen.getByRole('region', { name: 'Started by automation' });
     expect(within(block).queryByTestId('automation-outside-author')).toBeNull();
-    expect(within(block).queryByText('Pull request', { selector: 'dt' })).toBeNull();
+    expect(
+      within(block).queryByText('Pull request', { selector: 'dt' }),
+    ).toBeNull();
     expect(within(block).queryByText('Author', { selector: 'dt' })).toBeNull();
     // What main shows: the workflow run rows.
-    expect(within(block).getByText('Run link', { selector: 'dt' })).toBeTruthy();
+    expect(
+      within(block).getByText('Run link', { selector: 'dt' }),
+    ).toBeTruthy();
   });
 
   test('a Task no automation started shows no mandate block', () => {

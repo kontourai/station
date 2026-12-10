@@ -7241,7 +7241,9 @@ reports last-poll time, cursor and coverage/failure outcome; `partial` means the
 GitHub page omitted additional runs and did not advance the cursor. Each
 stream's `nextDueAt` is worked out when the record is read, from the last look
 and the source's current interval, so a changed interval shows at once; a
-stopped stream has none. A delivery
+stopped stream has none. A new item stream's `rate_limited` reason carries
+`retryAt` when GitHub named a reset time, and its `nextDueAt` is not before
+it; `forbidden` is any other 403. A delivery
 whose action is held by a limit reads `suppressed` with that reason. `outcome`
 is one of `AUTOMATION_DELIVERY_OUTCOMES`; `stopped` means a person stopped
 the turn the delivery started, while the wall budget, an engine failure, a
@@ -7272,6 +7274,7 @@ method. Every mutation also requires the operator in person (the same proof as
 | `DELETE /automations/rules/:target` | A `dispatch-task` rule. |
 | `GET /automations/episodes?limit=<1-200>` | `{episodes, actionsUnavailable?}`: unclosed episodes, newest first, without their internal key (an open one whose start failed before its Agent carries `startFailed`, and `startFailure` when the Agent cannot take the rule's approval mode); `actionsUnavailable` (`{reason, since}`) while no automation Task can start. |
 | `POST /automations/episodes/:ruleId:episodeId/retry` | One more attempt for an exhausted episode, or an open one marked `startFailed`; `{ruleId, episodeId, retry}`. |
+| `POST /automations/sources/:target/streams/:stream/reset` | Starts a stopped new item stream (`issue` or `pull_request`, last reason `invalid_cursor` or `repository_changed`) again from now: its next look takes a new baseline, so items opened while it was stopped never start runs. Needs the `github-automation-new-items` preview; 400 for another stream, 404 `automation_not_found` for an unknown or non-poll source, 409 `automation_stream_not_stopped` for a stream that has not stopped. |
 | `POST /automations/runs/:runId/answer` | `{waitId, choiceId}`: a person's choice at a stepped run's open question, naming that question's wait (`automation-steps` preview); `{runId, waitId, stepIndex, choiceId, next}`. |
 
 Everything except disable and delete also needs the

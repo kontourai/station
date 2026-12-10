@@ -9,6 +9,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const sdk = vi.hoisted(() => ({
+  // The board model reads the previews (#5869); none is on here.
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useOrchestrationSessionActivityQuery: vi.fn(),
   useOrchestrationSessionsQuery: vi.fn(),
   useTaskPullRequestFactsQuery: vi.fn(),

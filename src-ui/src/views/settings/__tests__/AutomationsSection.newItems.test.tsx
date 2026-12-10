@@ -86,9 +86,11 @@ function mount() {
   );
 }
 
-function respond(data: unknown, status = 200) {
+function respond(data: unknown, status = 200, code?: string) {
   return Response.json(
-    status < 400 ? { success: true, data } : { success: false, error: data },
+    status < 400
+      ? { success: true, data }
+      : { success: false, error: data, ...(code ? { code } : {}) },
     { status },
   );
 }
@@ -146,7 +148,13 @@ beforeEach(() => {
         const status = world.resetStatus ?? 200;
         if (status === 200)
           world.streams = world.streams.filter((s) => s.stream !== 'issue');
-        return respond(status === 200 ? {} : 'Not stopped.', status);
+        return status === 200
+          ? respond({})
+          : respond(
+              'That stream has not stopped, so there is nothing to start again.',
+              status,
+              'automation_stream_not_stopped',
+            );
       }
       return respond('not found', 404);
     }),
@@ -160,6 +168,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** The source's health chip: its own chip, not a stream's. */
+const health = () => {
+  const row = sourceRow();
+  const streams = within(row).getByRole('list', { name: 'Streams of Main' });
+  return within(row)
+    .queryAllByText(/^(Working|Needs you|Needs a look)$/)
+    .filter((chip) => !streams.contains(chip))
+    .map((chip) => chip.textContent);
+};
 const streamRow = (name: string) =>
   screen.getByTestId(`automation-stream-source-1-${name}`);
 const sourceRow = () =>
@@ -188,9 +205,7 @@ test.each(AUTOMATION_POLL_STREAM_REASONS)(
     mount();
     await screen.findByRole('list', { name: 'Streams of Main' });
     const row = streamRow('issue');
-    await waitFor(() =>
-      expect(row.textContent).not.toContain('Working'),
-    );
+    await waitFor(() => expect(row.textContent).not.toContain('Working'));
     expect(row.textContent).not.toContain(reason);
     expect(row.textContent?.length).toBeGreaterThan(20);
   },
@@ -215,8 +230,10 @@ test('a rate limit names when the allowance returns, and a missing permission re
     /allowance is used up until \d{1,2}:\d{2}/,
   );
   expect(streamRow('pull_request').textContent).toContain('No access');
-  expect(streamRow('pull_request').textContent).toContain('Give it read access');
-  expect(within(sourceRow()).getByText('Needs you')).toBeTruthy();
+  expect(streamRow('pull_request').textContent).toContain(
+    'Give it read access',
+  );
+  expect(health()).toEqual(['Needs you']);
 });
 
 test('health counts only streams armed now, never the record of one no rule names or the source-wide outcome', async () => {
@@ -230,10 +247,7 @@ test('health counts only streams armed now, never the record of one no rule name
   world.topOutcome = 'unauthorized';
   mount();
   await screen.findByRole('list', { name: 'Streams of Main' });
-  await waitFor(() =>
-    expect(within(sourceRow()).getByText('Working')).toBeTruthy(),
-  );
-  expect(within(sourceRow()).queryByText('Needs you')).toBeNull();
+  await waitFor(() => expect(health()).toEqual(['Working']));
   expect(streamRow('pull_request').textContent).toContain('No rule');
 
   // Arm it again and the same record now counts.
@@ -241,9 +255,7 @@ test('health counts only streams armed now, never the record of one no rule name
   world.rules = [WORKFLOW, ISSUES, OUTSIDE_PRS];
   mount();
   await screen.findByRole('list', { name: 'Streams of Main' });
-  await waitFor(() =>
-    expect(within(sourceRow()).getByText('Needs you')).toBeTruthy(),
-  );
+  await waitFor(() => expect(health()).toEqual(['Needs you']));
 });
 
 test('a stream whose rule is off is not armed and does not count', async () => {
@@ -251,13 +263,16 @@ test('a stream whose rule is off is not armed and does not count', async () => {
     WORKFLOW,
     rule('Triage issues', 'github.issue.opened', ISSUES.match.where, 'off'),
   ];
-  world.streams = [stream('workflow_run'), stream('issue', { reason: 'forbidden' })];
+  world.streams = [
+    stream('workflow_run'),
+    stream('issue', { reason: 'forbidden' }),
+  ];
   mount();
   await screen.findByRole('list', { name: 'Streams of Main' });
   await waitFor(() =>
     expect(streamRow('issue').textContent).toContain('No rule'),
   );
-  expect(within(sourceRow()).getByText('Working')).toBeTruthy();
+  expect(health()).toEqual(['Working']);
 });
 
 test('a stopped stream starts again from now only after the person confirms, and the request names that stream', async () => {
@@ -320,7 +335,9 @@ test('a refused start again stays in the dialog with the reason', async () => {
   );
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Start again' }));
-  await within(dialog).findByText(/Not stopped/);
+  const alert = await within(dialog).findByRole('alert');
+  expect(alert.textContent?.trim()).toBeTruthy();
+  expect(alert.textContent).not.toContain('automation_stream_not_stopped');
   expect(screen.getByRole('dialog')).toBeTruthy();
 });
 
@@ -353,7 +370,9 @@ test('rule rows name their trigger and mark one outside authors can start; deliv
   expect(prs?.textContent).toContain('Outside authors');
 
   const deliveries = screen.getByRole('region', { name: /^Recent deliveries/ });
-  await within(deliveries).findByText('suppressed · Hourly start limit reached');
+  await within(deliveries).findByText(
+    'suppressed · Hourly start limit reached',
+  );
   expect(
     within(deliveries).getByText('failed · Chat could not be marked untrusted'),
   ).toBeTruthy();
@@ -384,9 +403,9 @@ test('with the preview off, the section is what it was: no streams, raw rule row
   await screen.findByText('suppressed · rate-limited');
   // The previews answer has arrived and rendered, so "off" is not "not yet".
   await waitFor(() =>
-    expect(
-      requests.some((r) => r.path.endsWith('/api/feature-previews')),
-    ).toBe(true),
+    expect(requests.some((r) => r.path.endsWith('/api/feature-previews'))).toBe(
+      true,
+    ),
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
   const rules = screen.getByRole('region', { name: /^Rules/ });

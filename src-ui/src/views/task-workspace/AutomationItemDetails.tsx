@@ -53,7 +53,7 @@ const ASSOCIATION_WORDS: Readonly<Record<string, string>> = {
   MANNEQUIN: 'Placeholder account (outside)',
 };
 
-export type AutomationItemRow = Readonly<{
+type AutomationItemRow = Readonly<{
   label: string;
   value?: string;
   /** A link row: `href` is its GitHub address, when it is one. */

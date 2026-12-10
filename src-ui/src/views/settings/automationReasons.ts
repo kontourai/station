@@ -33,7 +33,7 @@ export const AUTOMATION_STREAM_LABELS: Readonly<
 };
 
 /** Why a delivery was refused, suppressed or failed to start. */
-export const AUTOMATION_DELIVERY_REASON_WORDS: Readonly<
+const AUTOMATION_DELIVERY_REASON_WORDS: Readonly<
   Record<
     | AutomationRefusalReason
     | AutomationSuppressionReason
@@ -52,7 +52,7 @@ export const AUTOMATION_DELIVERY_REASON_WORDS: Readonly<
   policy_unavailable: 'Rules could not be read',
   policy_changed: 'Rule changed before it started',
   project_unavailable: 'Project not found',
-  admission_refused: 'Not admitted',
+  admission_refused: 'Station couldn’t place the Task',
   clock_behind: 'Dated far after this Station’s clock',
   'episode-active': 'Episode already running',
   'episode-exhausted': 'Episode used every attempt',

@@ -58,7 +58,6 @@ import {
   withGitHubCredential,
 } from '../scheduling/external-monitor.js';
 import type { IntegrationSecretResolver } from '../secrets/secret-binding-administration.js';
-import { sourceGrantsRuleAction } from './automation-config-validation.js';
 import {
   recordAutomationEvent,
   recordAutomationRefusal,
@@ -134,13 +133,13 @@ function pollStreamSpacingMs(
  * only its message ("secondary rate limit"). Any other 403 is `forbidden`.
  * A 429 is always a rate limit. Undefined for every other status.
  */
-export type GitHubRefusal =
+type GitHubRefusal =
   | Readonly<{ reason: 'rate_limited'; retryAt?: number }>
   | Readonly<{ reason: 'forbidden' }>;
 
 const MAX_REFUSAL_BODY_CHARS = 4_096;
 
-export async function githubRefusal(
+async function githubRefusal(
   response: Response,
   now: number,
 ): Promise<GitHubRefusal | undefined> {

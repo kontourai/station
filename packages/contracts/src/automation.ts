@@ -919,7 +919,7 @@ export const AUTOMATION_POLL_STREAMS: readonly AutomationPollStream[] = [
 ];
 
 /** The stream an event type is polled from. */
-export function automationPollStreamOf(
+function automationPollStreamOf(
   type: AutomationEventType,
 ): AutomationPollStream {
   return isGitHubNewItemEventType(type)

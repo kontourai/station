@@ -401,3 +401,159 @@ yet: Station keeps it with the run. It is one of these:
 | `step_budget_exhausted` | The rule's turn, token or time budget was used up before the next step. | Raise the budget in the rule. |
 | `step_mandate_damaged` | The steps stored with the run are not the steps the rule states. | Retry the episode; if it repeats, check the Station's data folder. |
 | `step-wait-limit` | Too many runs in steps are open (5 for a rule, 20 for the Station). | Answer or end one, then retry. |
+
+## Start a Task when an issue or pull request is opened
+
+With the **GitHub new issue and pull request triggers** feature preview on,
+alongside **GitHub automation observations** and **GitHub automation
+Tasks**, a GitHub rule can start a Task when someone opens an issue or a
+pull request. The preview is not offered on a hosted Station.
+
+A rule's trigger is its `match.type`:
+
+| Trigger | `match.type` | Settings shows |
+| --- | --- | --- |
+| A workflow run finished | `github.workflow_run.completed` | Workflow run |
+| An issue was opened | `github.issue.opened` | New issue |
+| A pull request was opened | `github.pull_request.opened` | New pull request |
+
+There is no rule editor in Station's settings yet. Create the rule from a
+file with `station automation rule-create --file=<path>`, or accept an
+Agent's proposal card. The rule must say whose items may start it:
+
+```json
+{
+  "name": "Triage new issues",
+  "match": {
+    "type": "github.issue.opened",
+    "where": {
+      "repository": "acme/widgets",
+      "issue.author_association": ["OWNER", "MEMBER", "COLLABORATOR"]
+    }
+  },
+  "action": {
+    "kind": "dispatch-task",
+    "projectId": "<project-id>",
+    "agentId": "<agent-id>",
+    "instructions": "Read the issue, check it is still open, and suggest labels and a first reply.",
+    "budget": { "maxTurns": 4, "maxTokens": 200000, "maxWallRuntimeMs": 900000 }
+  },
+  "rateLimit": { "maxStartsPerHour": 6 }
+}
+```
+
+A pull request rule names `pull_request.author_association` instead. Each
+item starts at most one run, so an item rule takes no `episode`.
+
+### What a rule can match
+
+- **Both triggers:** `repository` and the author association.
+- **Pull requests only:** `pull_request.draft`, `pull_request.base_ref`,
+  `pull_request.cross_repository` (`"true"` for a pull request from a fork)
+  and `pull_request.head_repository_id`.
+
+Labels, the title, the body and the author's login are never part of the
+event, so a rule cannot match them. Labels are left out on purpose: an issue
+template can add labels for whoever opens the issue, so a label does not tell
+you who wrote it. Only opening counts. Editing an item, marking it ready for
+review, closing or merging it starts nothing. Station asks the Agent to check
+the item's current state before acting.
+
+### Authors from outside the repository
+
+GitHub gives each author an association with the repository. `OWNER`,
+`MEMBER` and `COLLABORATOR` are inside it. Any other value, such as
+`CONTRIBUTOR`, `FIRST_TIME_CONTRIBUTOR` or `NONE`, lets people outside the
+repository start the rule. Such a rule:
+
+- shows **Outside authors** on its row in **Settings → GitHub automations**;
+- must ask before each tool call, so it states no `approvalMode` or states
+  `ask`, and any other approval mode is refused;
+- marks the Task's chat as having read untrusted content before the Agent
+  starts. If the mark can't be written, the Task is canceled and its delivery
+  reads **Chat could not be marked untrusted**.
+
+A Task opened by an outside author shows **Untrusted content** under
+**Details → Started by automation**, with the item's repository, number, link
+and author, and for a pull request whether it is a draft and from a fork.
+
+An Agent can propose an item rule, but the proposal must name the author
+association. A proposal without it is refused with the field to add. An
+Agent's proposal never sets automatic approval.
+
+### A Task an automation started stays in its chat
+
+The Task's work continues only in the chat its rule started. While this
+preview is on:
+
+- **Continue with another agent**, **Reset agent context** and the engine
+  choices are disabled, and say why.
+- Fork, edit and resend, and side chat are not offered.
+- The Task's **Dispatch** button is disabled and says why. Its board card
+  offers **Open Task** instead of **Start**.
+
+### Request cost
+
+Each armed stream uses GitHub API requests on every look. A quiet look of one
+stream costs 11 requests with a credential and 2 without. When new items fit
+on the newest page, a look typically costs 13 requests for issues and 14 for
+pull requests with a credential, or 4 and 5 without. A look never costs more
+than 35 with a credential, or 7 without.
+
+Without a credential, GitHub allows 60 requests an hour for the whole
+address. A stream without one therefore looks at most every 15 minutes. Give
+the source a credential that can read the repository's issues, and its pull
+requests for a pull request rule.
+
+### Streams and what to do
+
+In **Settings → GitHub automations**, each GitHub source lists its streams:
+workflow runs, new issues and new pull requests. Each stream shows its state,
+when Station last looked and when it looks next. A stream is armed only while
+a rule that is not off uses it and the source grants that rule's action. The
+source's chip (**Working**, **Needs a look** or **Needs you**) counts armed
+streams only.
+
+| State | What it means | What to do |
+| --- | --- | --- |
+| Working | The last look was complete. | Nothing. |
+| First look soon | Station hasn't looked yet. The first look starts from the newest item; earlier items start nothing. | Nothing. |
+| No rule | No rule that is on uses this stream. | Nothing, or add a rule. |
+| Off | The source is off. | Turn the source on to use it. |
+| Waiting | An item is dated after this Station's clock. It is delivered once the clock reaches it. | Nothing. If it lasts, check the clock. |
+| Behind | The last look ended before the newest item. The next look goes on from there. | Nothing. A credential helps it catch up. |
+| Clock behind | An item was dated far after this Station's clock and was passed. | Set this computer's clock. |
+| Rate limited | GitHub's request allowance is used up. Station waits until it resets, at the time shown. | Nothing, or give the source a credential. |
+| No access | GitHub answered 403: the credential can't read the repository's issues or pull requests. | Give the credential read access to them. |
+| Unauthorized | GitHub refused the credential. | Replace the credential. |
+| Unavailable | GitHub couldn't be reached or answered with an error. | Nothing. Station tries again. |
+| Stopped | The stream's saved place can't be read, or the repository was replaced. | Start it again from now. |
+
+Station tells **Rate limited** from **No access** by GitHub's answer. A 429,
+`x-ratelimit-remaining: 0` or a `retry-after` header means a rate limit. A
+403 with none of those counts as a rate limit only when its message says so,
+and as **No access** otherwise. GitHub documents some secondary limits only by
+that message, so Station may read a secondary limit as **No access** if
+GitHub changes the message.
+
+**Start again from now** on a stopped stream asks first, then starts the
+stream from the newest item. Items opened while it was stopped never start
+runs. `station automation stream-reset <source-id> <issue|pull_request>` does
+the same, and only the Station operator can do it, in person.
+
+Delivery reasons in **Recent deliveries** read in words, for example
+**Hourly start limit reached** or **Dated far after this Station's clock**.
+
+### Going back to an older Station
+
+An older Station refuses a configuration that names these triggers. Before
+running one:
+
+1. With **GitHub automation Tasks** and this preview both still on, delete
+   every new issue and new pull request rule.
+2. Let their runs settle. Pending runs are refused on the next scheduler
+   tick; finish or stop any Task that is running or waiting.
+3. Then turn the preview off and switch.
+
+Turning the preview off first holds pending runs instead of settling them,
+and the older Station stops at them.

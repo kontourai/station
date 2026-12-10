@@ -2545,6 +2545,7 @@ station automation source-create --data=<json>|--file=<path>
 station automation source-enable <source-id> [--expected-fingerprint=<sha256>]
 station automation source-disable <source-id>
 station automation source-delete <source-id>
+station automation stream-reset <source-id> <issue|pull_request>
 station automation rules
 station automation rule-create --data=<json>|--file=<path>
 station automation rule-update <rule-id> --data=<json>|--file=<path>
@@ -2568,6 +2569,11 @@ management access; every change needs the operator in person, so an agent
 session or Station Control is refused. Everything except `disable`,
 `source-disable`, `delete` and `source-delete` also needs the **GitHub
 automation observations** Feature Preview.
+
+`stream-reset` starts a stopped new issue or pull request stream again from
+now. Its next look takes a new baseline, so items opened while it was stopped
+never start runs. It needs the **GitHub new issue and pull request triggers**
+preview, and a stream that has not stopped is refused.
 
 `deliveries` prints `deliveries` (default 50) and `polls`: each row's outcome
 (`matched`, `no-match`, `ignored`, `suppressed` or `refused` with a reason,

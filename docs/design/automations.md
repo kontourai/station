@@ -113,8 +113,20 @@ item and records a partial look, and a later poll delivers it and everything
 numbered after it. An item dated further ahead is refused as `clock_behind`
 and passed, and the stream's record says `clock_behind`: if this Station's
 clock runs persistently behind, every new item would be lost that way, so the
-record names the clock as the cause. Repository replacement or an invalid cursor stalls that stream until its rules
-are turned off and on again. The source's poll record lists each stream's last
+record names the clock as the cause. Repository replacement or an invalid cursor stops that stream until its rules
+are turned off and on again, or the operator starts it again from now
+(`POST /automations/sources/:target/streams/:stream/reset`, `station
+automation stream-reset`, or **Start again from now** in Settings). That
+deletes only a stopped stream's record, so the next look takes a new baseline
+and items opened while it was stopped never start runs; any other stream is
+refused with `automation_stream_not_stopped`. A 403 or 429 from GitHub in a
+new item listing is recorded as `rate_limited` when the answer says the
+allowance is used up (`x-ratelimit-remaining: 0`, `retry-after`, a 429, or a
+403 whose message names a rate limit), with `retryAt` from `x-ratelimit-reset`
+or `retry-after`, and the stream does not look again before it. Any other 403
+is `forbidden`, usually a credential that cannot read issues or pull
+requests. GitHub documents some secondary limits only by their message, so a
+changed message would read as `forbidden`. The source's poll record lists each stream's last
 look (workflow runs, issues, pull requests) with a typed reason when it was not
 complete, when it is next due, and, for an incomplete new item stream, how
 many numbers were still to be classified. Its overall outcome is the most
@@ -159,7 +171,12 @@ cannot take the next turn) has its own thread id, and the mark does not follow
 it. No turn runs there: a step never continues in a successor, and a successor
 inherits the Task's binding, so every turn sent to it, a person's included,
 finds no intent for that Session and is refused. A person who wants to go on
-starts new work instead.
+starts new work instead. With this preview on, the chat surfaces withhold
+every action that continues an automation Task's work in another
+conversation (another Agent, a context reset, an engine change, a fork, an
+edit and resend, a side chat) and the Task's Dispatch and board Start, and
+the Settings source row counts only the streams armed now, never the
+source-wide outcome.
 
 Before running an older Station, delete every new issue and pull request rule
 while both GitHub automation Tasks and this preview are still on, and let

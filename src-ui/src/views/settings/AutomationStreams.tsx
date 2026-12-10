@@ -32,7 +32,7 @@ import {
  * record but says nothing about the source now.
  */
 
-export type StreamState = Readonly<{
+type StreamState = Readonly<{
   stream: AutomationPollStream;
   armed: boolean;
   words: StreamStateWords;

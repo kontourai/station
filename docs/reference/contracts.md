@@ -66,8 +66,18 @@ reason from `AUTOMATION_POLL_STREAM_REASONS`. A stream also carries
 stopped), and, on an incomplete new item stream, `behind`, how many numbers
 were still to be classified. The reason `clock_behind` means an item was dated
 more than 10 minutes after Station's clock and was refused with the refusal
-reason `clock_behind`. The record's own `lastOutcome` is the most severe of its
-streams' outcomes.
+reason `clock_behind`. On a new item stream, `rate_limited` means GitHub said
+the request allowance was used up, and the stream carries `retryAt` when the
+answer named a reset time; `forbidden` is any other 403, usually a credential
+that cannot read issues or pull requests. The record's own `lastOutcome` is
+the most severe of its streams' outcomes, so a client showing health reads
+the streams instead: `armedAutomationPollStreams(source, rules,
+newItemsEnabled)` lists the streams a source looks at now, from its rules,
+grants and the preview, never from a record. `isOutsideGitHubAuthor` and
+`admitsOutsideGitHubAuthors(type, where)` tell whether an author association,
+or a new item rule's conditions, reach outside `GITHUB_TRUSTED_AUTHOR_ASSOCIATIONS`
+(`OWNER`, `MEMBER`, `COLLABORATOR`), and `sourceGrantsRuleAction` whether a
+source authorizes a rule's action now.
 
 `AUTOMATION_EVENT_TYPES` includes the poll-only `github.issue.opened` and
 `github.pull_request.opened` types. The GitHub webhook allow-list still covers
