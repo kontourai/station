@@ -119,7 +119,7 @@ describe('IntegrationsView (#771)', () => {
     fireEvent.change(screen.getByLabelText('Description'), {
       target: { value: 'Reads mail' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     expect(await screen.findByText(/Could not confirm the save/)).toBeTruthy();
     expect(screen.getByLabelText('Description')).toHaveProperty(
@@ -260,7 +260,7 @@ describe('IntegrationsView (#771)', () => {
     renderView();
 
     expect(screen.getByText('Not checked yet')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Mail', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Mail$/ }));
     expect(navigateMock).toHaveBeenCalledWith('/customize/tools/mail');
   });
 });

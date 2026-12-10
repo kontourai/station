@@ -23,7 +23,13 @@
  *  - `viewers-desk` b-project, audience: role `viewer` only        -> hidden
  *  - `elsewhere`   a-project, audience: members holding `view`     -> hidden
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
@@ -38,6 +44,7 @@ import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-r
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { ensureStationHomeSchemaSync } from '../../../domain/home-schema-gate.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
 import {
@@ -173,7 +180,8 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
 
   async function setup(memberRole: 'contributor' | 'admin' = 'contributor') {
     __resetStationServerSelfAttestationForTests();
-    const home = makeTempDir('station-agent-audience-');
+    const home = realpathSync(makeTempDir('station-agent-audience-'));
+    ensureStationHomeSchemaSync(home);
 
     // Real session records: each session's owner is its start record.
     const store = new EventStore(join(home, 'orchestration.sqlite'));
@@ -362,6 +370,7 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),
       agentService,
+      getAgentConfigurationRevision: () => 1,
       getVoltAgent: () => ({ getAgents: async () => [] }),
       applyAgentConfigurationMutation: undefined,
       getLiveAppConfig: () => ({}),
