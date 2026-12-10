@@ -41,11 +41,10 @@ export function SectionNavigation({
               <InlineLink
                 className="section-navigation__row"
                 to={item.href}
-                label={item.value ? `${item.label} ${item.value}` : undefined}
                 navigateTo={() => onNavigate(item.key)}
               >
                 <span className="section-navigation__row-copy">
-                  <span>{item.label}</span>
+                  <span>{item.label}</span>{' '}
                   {item.value && (
                     <span className="section-navigation__row-value">
                       {item.value}

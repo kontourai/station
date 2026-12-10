@@ -262,6 +262,11 @@
   text-align: start;
 }
 
+/* The route scroller keeps the phone save bar at its visible edge. */
+.project-frame__body:has(> .project-settings__editor--phone) {
+  overflow: visible;
+}
+
 .project-settings__editor--phone {
   display: block;
 }

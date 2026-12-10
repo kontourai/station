@@ -13,3 +13,9 @@
   background: var(--k-bg);
   border-top: 1px solid var(--k-border);
 }
+
+/* The shell scrollport already ends above the collapsed dock. */
+.app__main:has(> .chat-dock.is-collapsed:not([data-keyboard-hidden]))
+  .draft-save-bar--sticky {
+  inset-block-end: 0;
+}

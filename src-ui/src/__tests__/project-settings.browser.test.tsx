@@ -268,7 +268,9 @@ test('project settings remain usable above the dock at phone and desktop widths 
               (element) => document.activeElement === element,
             ),
           ).toBe(true);
-          await choice.scrollIntoViewIfNeeded();
+          await choice.evaluate((element) =>
+            element.scrollIntoView({ block: 'center' }),
+          );
           const measure = () =>
             choice.evaluate((element) => {
               const box = element.getBoundingClientRect();
