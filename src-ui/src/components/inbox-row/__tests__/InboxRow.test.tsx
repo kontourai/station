@@ -289,13 +289,15 @@ describe('the row says exactly what the ladder says', () => {
     const now = Date.parse('2026-09-30T10:06:05.000Z');
     vi.setSystemTime(now);
     const quiet = FOLD_FIXTURES.silentRun.summary;
+    const activity = quiet.conversationActivity;
+    if (!activity?.openTurn) throw new Error('Expected the quiet turn start');
     renderRow(
       rowFor({
         ...quiet,
         conversationActivity: {
-          ...quiet.conversationActivity,
+          ...activity,
           openTurn: {
-            ...quiet.conversationActivity.openTurn,
+            ...activity.openTurn,
             startedAt: '2026-09-30T09:59:03.000Z',
           },
         },

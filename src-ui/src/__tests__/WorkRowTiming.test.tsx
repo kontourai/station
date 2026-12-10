@@ -171,7 +171,7 @@ describe('work row timing', () => {
   it.each([
     [66_000, '1m', '1 minute'],
     [5_649_000, '1h 34m', '1 hour 34 minutes'],
-  ])(
+  ] as const)(
     'shows compact running time in mobile Chats after %i ms',
     (ms, visible, spoken) => {
       const item = workItem();
@@ -212,7 +212,9 @@ describe('work row timing', () => {
     });
 
     await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'Stop' })),
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Stop the current turn' }),
+      ),
     );
 
     expect(
