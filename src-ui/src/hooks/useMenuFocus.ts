@@ -8,6 +8,25 @@ import {
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
 import { FOCUSABLE_SELECTOR } from '../utils/focusable';
 
+interface MenuFocusOptions {
+  returnFocusTarget?: HTMLElement | null;
+  retainFocus?: (target: Node) => boolean;
+  anchorRef?: RefObject<HTMLElement | null>;
+  retainAnchorFocus?: boolean;
+  dismissOnOutsidePress?: boolean;
+  focusOnOpen?: boolean;
+}
+
+export function useMenuFocus<T extends HTMLElement>(
+  isOpen: boolean,
+  onClose?: () => void,
+  externalRef?: RefObject<T | null>,
+  options?: MenuFocusOptions,
+) {
+  return useMenuFocusHandlers(isOpen, onClose, externalRef, options)
+    .containerRef;
+}
+
 /**
  * Keeps a portalled menu reachable from the keyboard.
  *
@@ -35,23 +54,11 @@ import { FOCUSABLE_SELECTOR } from '../utils/focusable';
  * Arrow-key roving focus applies only to a container that declares
  * `role="menu"` — see that effect for why the distinction is not optional.
  */
-export function useMenuFocus<T extends HTMLElement>(
+export function useMenuFocusHandlers<T extends HTMLElement>(
   isOpen: boolean,
   onClose?: () => void,
   externalRef?: RefObject<T | null>,
-  options?: {
-    /** Where focus goes on close, when the control that opened the menu is gone. */
-    returnFocusTarget?: HTMLElement | null;
-    /**
-     * Focus that moves to a node this accepts, outside the menu, is not
-     * leaving it (a control the menu belongs with, such as its own trigger).
-     */
-    retainFocus?: (target: Node) => boolean;
-    anchorRef?: RefObject<HTMLElement | null>;
-    retainAnchorFocus?: boolean;
-    dismissOnOutsidePress?: boolean;
-    focusOnOpen?: boolean;
-  },
+  options?: MenuFocusOptions,
 ) {
   const ownRef = useRef<T>(null);
   const containerRef = externalRef ?? ownRef;

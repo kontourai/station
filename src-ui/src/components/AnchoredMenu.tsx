@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useMenuFocus } from '../hooks/useMenuFocus';
+import { useMenuFocusHandlers } from '../hooks/useMenuFocus';
 import { hostLayerOf, layerToken, OverlayLayerContext } from './overlay-layer';
 import { ResponsiveDialogSurface } from './ResponsiveDialogSurface';
 import './AnchoredMenu.css';
@@ -73,7 +73,7 @@ export function AnchoredMenu({
     () => anchorRef ?? { current: anchor ?? null },
     [anchorRef, anchor],
   );
-  const { containerRef: menuRef, dismissOnEscape } = useMenuFocus(
+  const { containerRef: menuRef, dismissOnEscape } = useMenuFocusHandlers(
     open,
     onClose,
     panelRef,
@@ -268,9 +268,10 @@ export function AnchoredMenu({
                 return;
               // The next surface captures focus before the menu's cleanup runs.
               trigger.focus({ preventScroll: true });
-              queueMicrotask(() => {
+              requestAnimationFrame(() => {
                 if (
                   document.activeElement === trigger &&
+                  panel.isConnected &&
                   panel.contains(item) &&
                   !panel.closest('[hidden]')
                 )

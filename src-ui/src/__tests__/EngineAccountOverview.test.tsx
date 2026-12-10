@@ -856,16 +856,17 @@ test('a failed or empty refresh preserves a hidden exhausted allowance until a c
     );
 
     await refresh('failed');
-    expect(screen.getByText('Couldn’t refresh the allowance.')).toBeTruthy();
+    await screen.findByText('Couldn’t refresh the allowance.');
     expect(screen.getByRole('button', showAgain)).toBeTruthy();
     await refresh('empty');
-    expect(screen.getByText('Not visible to Station.')).toBeTruthy();
+    await screen.findByText('Not visible to Station.');
     expect(screen.getByRole('button', showAgain)).toBeTruthy();
     await refresh('exhausted');
+    await screen.findByRole('meter', { name: 'Weekly limit: 0% left' });
     expect(screen.queryByText(warning)).toBeNull();
     expect(screen.getByRole('button', showAgain)).toBeTruthy();
     await refresh('changed');
-    expect(screen.getByText(warning)).toBeTruthy();
+    await screen.findByText(warning);
     expect(screen.queryByRole('button', showAgain)).toBeNull();
   } finally {
     cleanup();
