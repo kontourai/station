@@ -1,0 +1,7 @@
+{
+  "revision": "6b66ee1cc44f338280536e2c3f0de231e9306841",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked the new item preview claims against the ledger: pending issue and pull request intents are still held out of the pending scan while the preview is off. The held types are now named by event type rather than by list position, with no change in behaviour.","inputs":["docs/design/automations.md","src-server/services/automation/automation-ledger.ts"]}
+  ]
+}
