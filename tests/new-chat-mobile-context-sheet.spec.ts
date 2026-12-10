@@ -268,10 +268,11 @@ test.describe('New Chat mobile project picker (390x844)', () => {
     const beforeSetupWheel = await modal.evaluate(
       (element) => element.scrollTop,
     );
-    await page.mouse.wheel(0, 100);
+    expect(beforeSetupWheel).toBeGreaterThan(0);
+    await page.mouse.wheel(0, -100);
     await expect
       .poll(() => modal.evaluate((element) => element.scrollTop))
-      .toBeGreaterThan(beforeSetupWheel);
+      .toBeLessThan(beforeSetupWheel);
     await chip.click();
 
     const sheet = page.getByRole('dialog', { name: 'Choose project' });
