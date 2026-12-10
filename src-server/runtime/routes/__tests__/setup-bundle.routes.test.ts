@@ -279,7 +279,17 @@ describe('Setup Bundle operator routes', () => {
       await request(station.authorized, 'preview', { bundle: starter }),
     );
     expect(plan.entries).toEqual([
-      { kind: 'project', name: 'dispatch', action: 'create' },
+      {
+        kind: 'project',
+        name: 'dispatch',
+        action: 'create',
+        brief: {
+          name: 'Dispatch',
+          goal: 'Route requests',
+          instructions: 'Start with the queue.',
+          replaces: false,
+        },
+      },
       { kind: 'skill', name: 'guide', action: 'create' },
       {
         kind: 'agent',
@@ -371,6 +381,35 @@ describe('Setup Bundle operator routes', () => {
     );
     expect((await station.skills.getSkill('guide')).body?.trim()).toBe(
       starter.skills[0].body,
+    );
+  });
+
+  test('a preview lists the goal and starter brief and flags replaced instructions', async () => {
+    await station.featurePreviews.setEnabled('setup-bundles', true);
+    await station.projects.createProject({
+      slug: 'dispatch',
+      name: 'Dispatch',
+      instructions: 'Start with unanswered requests.',
+    });
+    const plan = await data<SetupBundlePlan>(
+      await request(station.authorized, 'preview', {
+        bundle: starter,
+        conflictPolicy: 'overwrite',
+      }),
+    );
+    expect(plan.entries.find((entry) => entry.kind === 'project')).toEqual({
+      kind: 'project',
+      name: 'dispatch',
+      action: 'overwrite',
+      brief: {
+        name: 'Dispatch',
+        goal: 'Route requests',
+        instructions: 'Start with the queue.',
+        replaces: true,
+      },
+    });
+    expect(station.projects.getProject('dispatch').instructions).toBe(
+      'Start with unanswered requests.',
     );
   });
 

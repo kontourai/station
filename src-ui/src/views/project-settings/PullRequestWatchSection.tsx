@@ -4,13 +4,10 @@ import {
   MAX_PULL_REQUEST_FIX_ATTEMPTS,
   type ProjectPullRequestWatchSettings,
 } from '@kontourai/station-contracts/pull-request-watch';
-import { useSetProjectPullRequestWatchMutation } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
 import { PageRow } from '../../components/PageRow';
-import { ErrorState } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import { userFacingErrorMessage } from '../../utils/errorText';
 
 const ATTEMPT_CHOICES = Array.from(
   { length: MAX_PULL_REQUEST_FIX_ATTEMPTS },
@@ -19,29 +16,25 @@ const ATTEMPT_CHOICES = Array.from(
 
 /**
  * Whether this Project's Tasks watch the pull requests they keep (#5066).
- * It saves as soon as it changes, on its own route, apart from the page's
- * form. A Task's own choice overrides it.
+ * A Task's own choice overrides the Project draft's default.
  */
 export function PullRequestWatchSection({
-  slug,
-  settings,
-  onSaved,
+  value,
+  onChange,
   children,
 }: {
-  slug: string;
-  settings: ProjectPullRequestWatchSettings | undefined;
-  onSaved(): void;
+  value: ProjectPullRequestWatchSettings | undefined;
+  onChange(value: ProjectPullRequestWatchSettings): void;
   children?: ReactNode;
 }) {
   const preview = useSurfaceVisibilityFlags().has(
     PULL_REQUEST_FEEDBACK_PREVIEW_ID,
   );
-  const current: ProjectPullRequestWatchSettings = settings ?? {
+  const current: ProjectPullRequestWatchSettings = value ?? {
     enabled: false,
     maxFixAttempts: DEFAULT_PULL_REQUEST_FIX_ATTEMPTS,
   };
-  const save = useSetProjectPullRequestWatchMutation(slug);
-  const disabled = save.isPending || !preview;
+  const disabled = !preview;
   return (
     <>
       {!preview && (
@@ -59,9 +52,7 @@ export function PullRequestWatchSection({
             label="Watch Task pull requests"
             checked={current.enabled}
             disabled={disabled}
-            onChange={(enabled) =>
-              save.mutate({ ...current, enabled }, { onSuccess: onSaved })
-            }
+            onChange={(enabled) => onChange({ ...current, enabled })}
           />
         }
       />
@@ -76,10 +67,10 @@ export function PullRequestWatchSection({
             value={current.maxFixAttempts}
             disabled={disabled}
             onChange={(event) =>
-              save.mutate(
-                { ...current, maxFixAttempts: Number(event.target.value) },
-                { onSuccess: onSaved },
-              )
+              onChange({
+                ...current,
+                maxFixAttempts: Number(event.target.value),
+              })
             }
           >
             {ATTEMPT_CHOICES.map((count) => (
@@ -90,13 +81,6 @@ export function PullRequestWatchSection({
           </select>
         }
       />
-      {save.error && (
-        <ErrorState
-          variant="compact"
-          title="Could not save the pull request setting"
-          description={userFacingErrorMessage(save.error)}
-        />
-      )}
       {children}
     </>
   );

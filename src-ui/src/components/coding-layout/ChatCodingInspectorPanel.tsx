@@ -29,6 +29,33 @@ const chatInspectorTabs = [
 
 export type ChatInspectorTab = (typeof chatInspectorTabs)[number]['key'];
 
+export function ChatInspectorFiles({
+  project,
+}: {
+  project: { slug: string; workingDir: string };
+}) {
+  const [filePath, setFilePath] = useState<string | null>(null);
+  return filePath ? (
+    <>
+      <Button variant="ghost" onClick={() => setFilePath(null)}>
+        Back to files
+      </Button>
+      <FileContentViewer
+        projectSlug={project.slug}
+        workingDir={project.workingDir}
+        filePath={filePath}
+        onClose={() => setFilePath(null)}
+      />
+    </>
+  ) : (
+    <FileTreePanel
+      projectSlug={project.slug}
+      workingDir={project.workingDir}
+      onFileSelect={(intent) => setFilePath(intent.path)}
+    />
+  );
+}
+
 export function ChatInspectorPanel({
   id,
   tab,
@@ -50,7 +77,6 @@ export function ChatInspectorPanel({
   returnFocusTarget?: HTMLElement | null;
   onClose: () => void;
 }) {
-  const [filePath, setFilePath] = useState<string | null>(null);
   const content = (
     <>
       <ResponsiveDialogHeader
@@ -106,24 +132,8 @@ export function ChatInspectorPanel({
               projectSlug={project.slug}
               workingDir={project.workingDir}
             />
-          ) : filePath ? (
-            <>
-              <Button variant="ghost" onClick={() => setFilePath(null)}>
-                Back to files
-              </Button>
-              <FileContentViewer
-                projectSlug={project.slug}
-                workingDir={project.workingDir}
-                filePath={filePath}
-                onClose={() => setFilePath(null)}
-              />
-            </>
           ) : (
-            <FileTreePanel
-              projectSlug={project.slug}
-              workingDir={project.workingDir}
-              onFileSelect={(intent) => setFilePath(intent.path)}
-            />
+            <ChatInspectorFiles project={project} />
           )}
         </div>
       ))}

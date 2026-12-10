@@ -33,11 +33,14 @@ import type {
 } from '../../../providers/adapter-shape.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
+import { composeProjectCoordinationRuntime } from '../../../runtime/project-coordination-runtime.js';
+import { createLogger } from '../../../utils/logger.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import { KnowledgeService } from '../../knowledge/knowledge-service.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { OrchestrationService } from '../../orchestration/orchestration-service.js';
-import { ProjectMemoryStore } from '../project-memory-store.js';
-import { createProjectSessionContextSource } from '../project-session-context-source.js';
+import type { ProjectMemoryStore } from '../project-memory-store.js';
 
 /** One engine of each family: Station's own, Claude Code, Codex, and an ACP engine. */
 const ENGINE_FAMILIES = ['station-agent', 'claude', 'codex', 'acp'] as const;
@@ -181,12 +184,27 @@ describe('a new Session in a Project starts with its brief and memory on every e
   let memory: ProjectMemoryStore;
   let projects: Record<string, ProjectConfig>;
   let sessionCount: number;
+  let previews: FeaturePreviewRegistry;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     tmp = makeTempDir('project-session-context-');
     eventStore = new EventStore(join(tmp, 'orchestration.sqlite'));
     adapters = ENGINE_FAMILIES.map((engine) => new RecordingAdapter(engine));
-    memory = new ProjectMemoryStore(join(tmp, 'home'));
+    previews = new FeaturePreviewRegistry(
+      join(tmp, 'home'),
+      createLogger({ name: 'project-session-context-test' }),
+    );
+    const coordination = composeProjectCoordinationRuntime({
+      preview: previews.bind({
+        id: 'project-coordination',
+        label: 'Project memory',
+        description: 'Project memory notes',
+      }),
+      projectHomeDir: join(tmp, 'home'),
+      getProject: (slug) => projects[slug],
+    });
+    await previews.setEnabled('project-coordination', true);
+    memory = coordination.memory;
     sessionCount = 0;
     const project = (slug: string, extra: Partial<ProjectConfig> = {}) =>
       ({
@@ -217,10 +235,7 @@ describe('a new Session in a Project starts with its brief and memory on every e
         ...input,
         agent: { slug: 'agent' },
       }),
-      projectSessionContext: createProjectSessionContextSource({
-        getProject: (slug) => projects[slug],
-        memory,
-      }),
+      projectSessionContext: coordination.sessionContext,
     });
   });
 
@@ -394,6 +409,46 @@ describe('a new Session in a Project starts with its brief and memory on every e
       );
     });
   }
+
+  test('the first turn carries the brief with project-coordination off and carries no memory notes', async () => {
+    await memory.createNote(
+      'export',
+      { title: 'Private project note', body: 'Preview-only material.' },
+      { kind: 'person', label: 'Project owner' },
+    );
+    await previews.setEnabled('project-coordination', false);
+    const fresh = await startIn('codex', 'export');
+    const first = await turn('codex', fresh, 'Start.');
+    expect(first.input).toContain(GOAL);
+    expect(first.input).toContain(INSTRUCTIONS);
+    expect(first.input).not.toContain('Private project note');
+  });
+
+  test('starting a Session leaves legacy rules in knowledge until the operator adopts them', async () => {
+    const knowledge = new KnowledgeService(
+      () => null,
+      () => null,
+      join(tmp, 'home'),
+    );
+    const legacy = 'Work the fixture queue before taking new requests.';
+    const document = await knowledge.uploadDocument(
+      'billing',
+      'project-rules.md',
+      legacy,
+      'upload',
+      'rules',
+    );
+    expect(
+      await knowledge.getDocumentContent('billing', document.id, 'rules'),
+    ).toBe(legacy);
+    const original = structuredClone(projects.billing);
+    const fresh = await startIn('codex', 'billing');
+    const first = await turn('codex', fresh, 'Start.');
+    expect(projects.billing).toEqual(original);
+    expect(projects.billing).not.toHaveProperty('instructions');
+    expect(projects.billing).not.toHaveProperty('instructionsMigratedAt');
+    expect(first.input).not.toContain(legacy);
+  });
 
   test('editing the brief or memory reaches new Sessions, never a running one', async () => {
     const running = await startIn('claude', 'export');

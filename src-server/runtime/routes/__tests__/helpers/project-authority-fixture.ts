@@ -1,0 +1,326 @@
+import { mkdirSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  humanPrincipal,
+  type PrincipalRef,
+} from '@kontourai/station-contracts/principal';
+import { Hono } from 'hono';
+import { afterEach, expect, vi } from 'vitest';
+import { trackTempDirs } from '../../../../__test-utils__/temp-dirs.js';
+import { FileStorageAdapter } from '../../../../domain/file-storage-adapter.js';
+import { KnowledgeStoreProvider } from '../../../../knowledge-store/knowledge-store-provider.js';
+import { FeaturePreviewRegistry } from '../../../../services/feature-previews/feature-preview-registry.js';
+import { createApplicationSessionRuntime } from '../../../../services/identity/application-session-runtime.js';
+import { deploymentAccountPrincipal } from '../../../../services/identity/deployment-authentication-service.js';
+import { loadLocalAccounts } from '../../../../services/identity/local-account-runtime.js';
+import { EventBus } from '../../../../services/orchestration/event-bus.js';
+import { EventStore } from '../../../../services/orchestration/event-store.js';
+import { FileTreeService } from '../../../../services/projects/file-tree-service.js';
+import { ProjectManifestStore } from '../../../../services/projects/project-manifest-store.js';
+import { createProjectMembershipRuntime } from '../../../../services/projects/project-membership-runtime.js';
+import { ProjectService } from '../../../../services/projects/project-service.js';
+import { TaskGraphService } from '../../../../services/projects/task-graph-service.js';
+import { EnvironmentSecurityService } from '../../../../services/ssh/environment-security-service.js';
+import * as gitProcess from '../../../../utils/git-exec.js';
+import { createLogger } from '../../../../utils/logger.js';
+import { configureRuntimeRoutes } from '../../runtime-routes.js';
+
+vi.mock('../../runtime-route-support.js', () => {
+  const stub = new Proxy({}, { get: () => () => undefined });
+  return {
+    configureRuntimeSupportServices: () => ({
+      schedulerService: stub,
+      notificationService: stub,
+      attentionProjection: stub,
+      webPushService: stub,
+      webPushEnabled: false,
+    }),
+    createRuntimeSystemRouteDeps: () => stub,
+  };
+});
+
+function deepCallable(): unknown {
+  return new Proxy(() => undefined, {
+    get: (_target, property) =>
+      property === 'then' ? undefined : deepCallable(),
+    apply: () => deepCallable(),
+  });
+}
+function deepStub<T extends object>(overrides: T): T {
+  return new Proxy(overrides, {
+    get: (target, key) =>
+      key in target ? Reflect.get(target, key) : deepCallable(),
+  });
+}
+
+export const fixtureOrigin = 'https://station.example.test';
+const makeTempDir = trackTempDirs();
+const closers: Array<() => Promise<void> | void> = [];
+afterEach(async () => {
+  for (const close of closers.splice(0).reverse()) await close();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+const origin = fixtureOrigin;
+const stationId = 'room-members-fixture';
+const operator = humanPrincipal('fixture', 'operator', 'Operator');
+const authority = {
+  current: async () => ({ principal: operator, verifiedEmails: [] }),
+  operator: async () => {},
+};
+
+export async function projectAuthorityFixture() {
+  const root = realpathSync(makeTempDir('project-operator-boundary-'));
+  const home = join(root, 'data');
+  mkdirSync(join(home, 'security'), { recursive: true, mode: 0o700 });
+  mkdirSync(join(root, 'home'));
+  mkdirSync(join(root, 'root'));
+  vi.stubEnv('STATION_HOME', join(root, 'home'));
+  vi.stubEnv('STATION_ROOT', join(root, 'root'));
+  vi.stubEnv('ALLOWED_ORIGINS', origin);
+  const security = new EnvironmentSecurityService({ homeDir: home });
+  await security.initialize();
+  const logger = createLogger({
+    name: 'project-operator-boundary-test',
+    level: 'error',
+  });
+  const featurePreviews = new FeaturePreviewRegistry(home, logger);
+
+  const checkout = join(root, 'checkout');
+  mkdirSync(checkout);
+  const git = async (...args: string[]) =>
+    (
+      await gitProcess.execGit(args, { cwd: checkout, timeout: 5000 })
+    ).stdout.trim();
+  await git('init', '-b', 'main');
+  const storage = new FileStorageAdapter(home);
+  const manifests = new ProjectManifestStore(home, storage);
+  const projects = new ProjectService(storage, manifests);
+  const membership = createProjectMembershipRuntime(home, stationId, storage);
+  closers.push(() => membership.close());
+  const accounts = await loadLocalAccounts(
+    { publicOrigin: origin },
+    { stationId, homeDirectory: home },
+    membership.service,
+  );
+  security.devicePairing.setAccountDirectory(accounts.accountDirectory);
+  closers.push(() => accounts.service.close());
+  const applicationSessions = createApplicationSessionRuntime(
+    home,
+    stationId,
+    accounts,
+    (value) => security.devicePairing.identifyDevice(value),
+  );
+  if (applicationSessions) closers.push(() => applicationSessions.close());
+  const store = new EventStore(join(home, 'orchestration.sqlite'));
+  closers.push(() => {
+    store.close();
+  });
+  const graph = new TaskGraphService(home, {
+    resolveProjectWorkspace: () => checkout,
+  });
+  const app = new Hono();
+  const eventBus = new EventBus();
+  const context = deepStub({
+    app,
+    port: 4321,
+    host: '127.0.0.1',
+    appConfig: {},
+    configLoader: {
+      getProjectHomeDir: () => home,
+      loadAppConfig: async () => ({}),
+      mutateAppConfig: async (mutate: (value: object) => object) => mutate({}),
+    },
+    logger,
+    featurePreviews,
+    agentService: deepStub({ listAgents: async () => [] }),
+    projectMembership: membership.service,
+    projectSharedTasks: membership.sharedTasks,
+    deploymentAuthentication: accounts,
+    localAccounts: accounts,
+    applicationSessions,
+    storageAdapter: storage,
+    knowledgeStoreProvider: new KnowledgeStoreProvider(storage),
+    projectService: projects,
+    fileTreeService: new FileTreeService(),
+    taskGraphService: graph,
+    orchestrationEventStore: store,
+    environmentSecurityService: security,
+    eventBus,
+    activeAgents: new Map(),
+    agentMetadataMap: new Map(),
+    agentFixedTokens: new Map(),
+    agentTools: new Map(),
+    agentStats: new Map(),
+    agentStatus: new Map(),
+    memoryAdapters: new Map(),
+    metricsLog: [],
+    monitoringEvents: [],
+  });
+  Reflect.set(context, 'buildRuntimeContext', () => context);
+  const runtime = configureRuntimeRoutes(
+    context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
+  );
+  await runtime.kitLifecycleReady;
+  closers.push(async () => {
+    await runtime.projectTaskRoomRuntime?.close();
+    await runtime.projectRoomRuntime.close();
+  });
+  const project = await projects.createProject({
+    name: 'Review Project',
+    slug: 'review-project',
+    workingDirectory: checkout,
+  });
+  const { scope } = await membership.service.enable(
+    project.slug,
+    project.id,
+    authority,
+  );
+  const people: Array<{
+    name: string;
+    principal: PrincipalRef;
+    cookie: string;
+    credential: string;
+  }> = [];
+  for (const [username, name] of [
+    ['roomalice', 'Alice'],
+    ['roombob', 'Bob'],
+  ] as const) {
+    const invitation = await membership.service.invite(
+      scope,
+      {
+        email: null,
+        role: name === 'Alice' ? 'contributor' : 'admin',
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      },
+      authority,
+    );
+    const credentials = { username, password: 'Room fixture password 12345' };
+    const signup = await accounts.service.handle(
+      new Request(`${origin}/api/account-auth/sign-up/username`, {
+        method: 'POST',
+        headers: {
+          Origin: origin,
+          'Content-Type': 'application/json',
+          'x-station-invitation': invitation.token,
+        },
+        body: JSON.stringify({ ...credentials, name }),
+      }),
+      '/sign-up/username',
+    );
+    expect(signup.status, await signup.clone().text()).toBe(200);
+    const login = await accounts.service.handle(
+      new Request(`${origin}/api/account-auth/sign-in/username`, {
+        method: 'POST',
+        headers: { Origin: origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify(credentials),
+      }),
+      '/sign-in/username',
+    );
+    expect(login.status, await login.clone().text()).toBe(200);
+    const cookie = login.headers
+      .getSetCookie()
+      .map((value) => value.split(';')[0])
+      .join('; ');
+    const authenticated = await accounts.service.authenticate(
+      new Request(origin, { headers: { Cookie: cookie } }),
+    );
+    if (authenticated.kind !== 'authenticated')
+      throw new Error(`local login: ${authenticated.kind}`);
+    await membership.service.accept(invitation.token, {
+      current: async () => ({
+        principal: authenticated.principal,
+        verifiedEmails: [],
+      }),
+      operator: async () => {},
+    });
+    const pairing = security.devicePairing;
+    const offer = pairing.createOffer({
+      endpoint: origin,
+      scope: 'orchestration:read orchestration:operate',
+    });
+    const pending = pairing.requestPairing({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: name,
+      requesterPosition: 'unproven',
+      source: 'same-origin',
+      accountCandidate: {
+        issuer: accounts.service.describe().issuer,
+        subject: authenticated.session.subject,
+        displayName: name,
+      },
+      accountCandidateSessionId: 'candidate-proof',
+      requireAccountBinding: true,
+    });
+    pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      {
+        principalId: deploymentAccountPrincipal(
+          accounts.service.describe().issuer,
+          authenticated.session.subject,
+          name,
+        ).id,
+        kind: 'account',
+      },
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
+    const paired = pairing.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: pending.requestId,
+    });
+    people.push({
+      name,
+      principal: authenticated.principal,
+      cookie,
+      credential: paired.credential,
+    });
+  }
+  const request = (
+    person: (typeof people)[number],
+    path: string,
+    init: RequestInit = {},
+  ) =>
+    app.request(`${origin}${path}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${person.credential}`,
+        Cookie: person.cookie,
+        Origin: origin,
+        ...(init.headers ?? {}),
+      },
+    });
+  const owner = security.devicePairing.mintDeviceSession({
+    endpoint: origin,
+    deviceName: 'Owner fixture',
+    locality: 'home-possession',
+    mintKind: 'local-grant',
+  });
+  const operatorRequest = (path: string, init: RequestInit = {}) =>
+    app.request(`${origin}${path}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${owner.credential}`,
+        Origin: origin,
+        ...(init.headers ?? {}),
+      },
+    });
+  return {
+    app,
+    runtime,
+    membership,
+    security,
+    storage,
+    projects,
+    project,
+    home,
+    people,
+    request,
+    operatorRequest,
+    featurePreviews,
+    checkout,
+    graph,
+  };
+}

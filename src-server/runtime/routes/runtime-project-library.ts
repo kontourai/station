@@ -4,7 +4,6 @@ import {
   type ProjectLibraryAdmission,
   type ProjectLibraryDeps,
   type ProjectLibraryOutputsPort,
-  type ProjectLibraryPreview,
   type ProjectLibraryProject,
 } from '../../routes/projects/project-library-routes.js';
 import { ProjectLibraryUploads } from '../../services/projects/project-library-uploads.js';
@@ -17,7 +16,6 @@ import { ProjectLibraryUploads } from '../../services/projects/project-library-u
 export function composeProjectLibraryDeps(input: {
   hosted: boolean;
   homeDir: string;
-  preview: ProjectLibraryPreview;
   outputs?: ProjectLibraryOutputsPort;
   readTask(
     taskId: string,
@@ -32,7 +30,6 @@ export function composeProjectLibraryDeps(input: {
   if (input.hosted) return undefined;
   const deps: ProjectLibraryDeps = {
     uploads: new ProjectLibraryUploads({ homeDir: input.homeDir }),
-    preview: input.preview,
     ...(input.outputs ? { outputs: input.outputs } : {}),
     readTask: input.readTask,
   };

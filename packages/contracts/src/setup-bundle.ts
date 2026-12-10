@@ -80,6 +80,12 @@ export interface SetupBundlePlanEntry {
   name: string;
   project?: string;
   availableTools?: string[];
+  brief?: {
+    name?: string;
+    goal?: string;
+    instructions?: string;
+    replaces: boolean;
+  };
   action: 'create' | 'skip-existing' | 'overwrite' | 'conflict';
   reason?: string;
 }
@@ -144,7 +150,12 @@ const project = closed<SetupBundleProject>({
   slug: name,
   name,
   description,
-  goal: optional(text(PROJECT_GOAL_MAX_CHARS, true)),
+  goal: optional(
+    (value) =>
+      typeof value === 'string' &&
+      text(PROJECT_GOAL_MAX_CHARS, true)(value) &&
+      !/[\r\n]/.test(value),
+  ),
   starterBrief: optional(text(PROJECT_INSTRUCTIONS_MAX_CHARS, true)),
   agents: optional(list(id)),
   layouts: optional(list(layout)),

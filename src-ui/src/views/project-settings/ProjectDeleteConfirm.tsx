@@ -24,6 +24,9 @@ export function deletionPreviewLines(preview: ProjectDeletionPreview): {
       'Project settings',
       ...(preview.removes.layouts > 0 ? ['saved views'] : []),
       plural(preview.removes.knowledgeDocuments, 'knowledge document'),
+      ...(preview.removes.libraryFiles
+        ? [plural(preview.removes.libraryFiles, 'Library file')]
+        : []),
       plural(preview.removes.schedules, 'schedule'),
     ],
     stops:
@@ -45,6 +48,50 @@ function isNotFound(error: unknown): boolean {
     error !== null &&
     (error as { status?: unknown }).status === 404
   );
+}
+
+function ProjectDeletionSummary({
+  preview,
+}: {
+  preview: ReturnType<typeof useProjectDeletionPreviewQuery>;
+}) {
+  const lines = preview.data ? deletionPreviewLines(preview.data) : undefined;
+  const previewMissing = isNotFound(preview.error);
+  return lines ? (
+    <dl className="project-lifecycle__counts">
+      <dt>Removes</dt>
+      <dd>{lines.removes.join(', ')}</dd>
+      {lines.stops.length > 0 && (
+        <>
+          <dt>Stops</dt>
+          <dd>{lines.stops.join(', ')}</dd>
+        </>
+      )}
+      <dt>Keeps</dt>
+      <dd>{lines.keeps.join(', ')}</dd>
+    </dl>
+  ) : preview.isError && !previewMissing ? (
+    <p className="editor-error">
+      Counts unavailable.{' '}
+      <Button variant="ghost" onClick={() => void preview.refetch()}>
+        Retry
+      </Button>
+    </p>
+  ) : previewMissing ? (
+    <p className="station-dialog__message">
+      Removes Project settings and saved views. Tasks, chats, the checkout,
+      pushed branches and pull requests stay.
+    </p>
+  ) : (
+    <p className="project-lifecycle__status" role="status">
+      Counting what this removes…
+    </p>
+  );
+}
+
+export function ProjectDeletionPreviewDetails({ slug }: { slug: string }) {
+  const preview = useProjectDeletionPreviewQuery(slug);
+  return <ProjectDeletionSummary preview={preview} />;
 }
 
 export function ProjectDeleteConfirm({
@@ -73,47 +120,13 @@ export function ProjectDeleteConfirm({
     }
   }
 
-  const lines = preview.data ? deletionPreviewLines(preview.data) : undefined;
-  const previewMissing = isNotFound(preview.error);
-
   return (
     <ConfirmModal
       isOpen={open}
       title="Delete Project"
       overlayClassName="project-delete-confirm"
       message={`Delete "${name}"? This cannot be undone.`}
-      details={
-        lines ? (
-          <dl className="project-lifecycle__counts">
-            <dt>Removes</dt>
-            <dd>{lines.removes.join(', ')}</dd>
-            {lines.stops.length > 0 && (
-              <>
-                <dt>Stops</dt>
-                <dd>{lines.stops.join(', ')}</dd>
-              </>
-            )}
-            <dt>Keeps</dt>
-            <dd>{lines.keeps.join(', ')}</dd>
-          </dl>
-        ) : preview.isError && !previewMissing ? (
-          <p className="editor-error">
-            Counts unavailable.{' '}
-            <Button variant="ghost" onClick={() => void preview.refetch()}>
-              Retry
-            </Button>
-          </p>
-        ) : previewMissing ? (
-          <p className="station-dialog__message">
-            Removes Project settings and saved views. Tasks, chats, the
-            checkout, pushed branches and pull requests stay.
-          </p>
-        ) : (
-          <p className="project-lifecycle__status" role="status">
-            Counting what this removes…
-          </p>
-        )
-      }
+      details={<ProjectDeletionSummary preview={preview} />}
       confirmLabel="Delete"
       variant="danger"
       pending={deleteMutation.isPending}

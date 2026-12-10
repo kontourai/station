@@ -99,72 +99,49 @@ considered.
 
 ## Project settings
 
-Open a Project's settings to change its defaults, sources and access. Desktop
-uses the same vertical section navigation as Settings; on a narrow screen,
-choose a section from the picker. One section is shown at a time. Section
-links remain bookmarkable, and moving between sections keeps unsaved edits.
+Open **Project settings** to edit **General**, **Workspace**, **Chat defaults**,
+**Tools** and **Views**. **Pull requests** appears for GitHub and GitLab
+repositories. **People** appears for a shared Project or when you can share it.
+Enabled previews add their own group. On a phone, tap a section in the list
+to open it. Section links can be bookmarked.
 
-**Save** applies project defaults. Layout, source, access and knowledge actions
-apply separately when confirmed, and **Pull requests** saves as you change it. A saved provider that is no longer
-available stays visible until you choose a replacement; an unrelated edit does
-not reset it to the Station default. Opening a Project's settings reads the
-Project again, so a **Default agent** saved from another place shows its saved
-value rather than the copy from your last visit.
+**Save** applies the whole draft, including Pull requests and which views are
+shown. **Discard** restores the saved values. Adding and removing views,
+inviting people, archiving and deleting apply when you confirm them.
 
-Folder paths identify the Station that owns them. A path shown while using a
-phone or remote browser belongs to that Station, rather than to the viewing
-device. **Sources** shows repository links and checkout locations. Use
-**Add a repository** to attach a checkout and **Advanced: checkout repair**
-for filesystem repair. **Workspace** edits the Project's local working folder.
+**Workspace** sets the folder, the computer that runs chats and Tasks, and
+how chats use the folder. The folder path belongs to that Station. Open
+**Files** to manage attached repositories, the Library and knowledge.
+
+**Chat defaults** lets you pick the starting agent, model and approval mode.
+The composer can override these. For an outside engine, the provider and
+account appear beside a link to that engine in **Customize**. The
+**Agents offered** row limits which agents appear in the composer.
+
+**Views** orders and hides tabs. Hiding a view keeps it installed.
+**Overview** and **Files** always appear. Use **Add one of your apps** to add
+an app view to this Project. Removing its view leaves the app installed.
 
 ### Project brief, memory and models
 
-With the **Project brief, memory and models** preview on
-(`project-coordination`), Project settings gain four sections. Each new
-Session in the Project starts with the brief and the memory index, whatever
-engine runs it: Station's own, Claude Code, Codex, an ACP engine, a Task's
-Session, a delegated Session or a scheduled run in the Project. Sessions
-already running keep what they started with; an edit reaches the next one.
-The turn's **Added context** lists **Project brief** and **Project memory**
-with approximate tokens, so you can see that they arrived.
+In **General → Instructions for agents**, the Station operator can set a
+one-line **Goal** of up to 200 characters and **Instructions** of up to
+16,000 characters. Every new chat and Task in the Project receives this
+brief on its first turn, on every engine. Running chats keep their original
+brief. The **Description** is display text in Station.
 
-- **Brief**: the Project's one-line **Goal**, shown under its name on the
-  Project page, and its **Instructions** (up to 16,000 characters). The empty
-  field suggests what to cover: what the Project is for, where work happens,
-  how a Session checks its work, what to do when something is missing, and
-  what needs your go-ahead. Saved with **Save**.
-- **Memory**: short notes agents save when you ask them to remember
-  something or correct them, and that you can add, edit or delete here. Each
-  note shows who last changed it and when. A new Session sees the note titles
-  as background, not instructions, and opens a note when it needs it. Changes
-  apply at once. Notes stay in this Station's data for the Project, never in
-  a repository, and only the Project's owner sees them. Agents use the
-  `remember_project_note`, `list_project_notes`, `read_project_note` and
-  `forget_project_note` tools, which reach only their own Project.
-- **Models and effort**: the reasoning effort for the Project's own chats
-  (those that are not Tasks; their model is the Project's **AI model**), and
-  the engine, model and effort for the Tasks it dispatches. A Task dispatched
-  with its own model or effort keeps it. Effort applies on Claude Code, Codex
-  and Muse. A new Project starts its chats at medium effort. Each Task runs
-  its own Session, so parallel Tasks multiply usage. Saved with **Save**;
-  each change reaches the next chat or Task.
-- **Usage**: tokens the Project's Sessions used on this Station in the last
-  30 days, the Project chats' share, and the split by Task and by model.
+If the Project has rules in Project knowledge and its instructions are empty,
+choose **Copy them here** to put that text in the draft. Review it and press
+**Save** to adopt it. Previously adopted rules keep their saved instructions.
+Before importing a Setup Bundle, review its Project name, goal and
+instructions in the preview.
 
-Three kinds of instructions reach a Session. The **brief** is your standing
-instruction for every Session in the Project. **Memory** is notes agents keep
-as they work, read as background. **Repository instructions** stay in each
-repository's `AGENTS.md` or `CLAUDE.md`.
-
-The first time a Session starts in a Project after you turn the preview on,
-Station copies the Project's existing rules (`project-rules.md` in Project
-knowledge) into the brief's instructions, after any instructions already
-there. The copy is word for word, runs once, and leaves the rules document in
-place; from then on the brief carries them on every engine, without a vector
-database or embedding provider. Rules longer than the brief allows are not
-copied and keep working as before. Turning the preview off restores the old
-behavior: no brief or memory, and the rules inject only on Station's engine
-when knowledge search is configured.
+The **Project memory, models and usage** preview adds a memory index to the
+first turn. New chats see note titles as background and can open notes with
+`read_project_note`. The operator can edit or delete notes under
+**Previews → Memory** and inspect token use under **Previews → Usage**.
+Saved Task model and effort defaults still apply while the preview is on.
+Use **Clear** in **Chat defaults** to remove them.
 
 ### Coordinator in #general
 
@@ -214,7 +191,7 @@ with Project sharing and separate deployment sign-in disabled.
 
 ### Pause, archive, delete
 
-The last section of Project settings stops or removes a Project's work.
+**General → Archive or delete** stops or removes a Project's work.
 Pause is a Feature Preview (`project-pause-archive`). Archive and Delete are
 always offered:
 
@@ -302,7 +279,7 @@ only when this Station's build can run it; if none is, the section says
 | `opencode-native-engine` | OpenCode native engine | New chats on an OpenCode connection run on Station's `opencode` engine. It runs OpenCode 2 through its own local server (`opencode serve`) when Station verified that version's API, and over ACP otherwise (OpenCode 1, another 2.x version, or a chat with an effort setting). An Agent's tool policy applies on both. | Existing chats keep their engine; turning it off runs `opencode` chats over ACP. A local `opencode serve` runs per connection and folder, and a chat with Station tool servers gets its own; one unused for 5 minutes stops. The managed-policy `acp` entry still governs and pins OpenCode. |
 | `fleet-consumer-probes` | Fleet consumer probes | Sends a test request to a peer-contributed model before routing work to it. | Can spend a completion on another Station. |
 | `parallel-worktree` | Parallel worktree changes | Shows overlapping files in active worktrees and adds a turn diff and Undo action to checkpoint details. | Checks Git when you open a Session or turn diff. Undo changes workspace files. |
-| `kept-worktree-sizes` | Kept worktree sizes | Shows how much disk each kept chat worktree uses in Project settings → Chat workspace. | Off by default. Reads folder metadata, up to 100,000 entries or two seconds per worktree. Sizes can be partial and are cached in memory. |
+| `kept-worktree-sizes` | Kept worktree sizes | Shows how much disk each kept chat worktree uses in Project settings → Workspace. | Off by default. Reads folder metadata, up to 100,000 entries or two seconds per worktree. Sizes can be partial and are cached in memory. |
 | `provider-failover` | Provider failover | Tries the operator’s ordered Model Connections after an explicit provider refusal. | The next connection receives the model request and may charge for it. |
 | `integration-content-trust` | Integration content trust | Shows trust classification and after-untrusted-content permissions for integrations in Customize → Tools. | Saved choices remain effective when the preview is off; enforcement depends on the engine and integration path. |
 | `browser-experience` | Browser experience | Adds Browser shortcuts, per-tab zoom and appearance, float over chat, and agent action visualization. | Off by default on personal hosts; ordinary Browser authority and control checks still apply. |
@@ -342,7 +319,6 @@ only when this Station's build can run it; if none is, the section says
 | `staged-agent-changes` | Stage chat Agent changes | Lets a supported composer stage the Agent and model for its next message after reviewing what context carries over. | Sending starts a fresh Session on the selected engine and may use provider credits. Already accepted turns continue if the preview is turned off. |
 | `continue-interrupted-turn` | Continue after restart | Offers **Continue** on a chat turn a Station restart cut off, which sends the agent a short note to pick up where it stopped. | Continue starts an ordinary agent turn, once per interrupted turn; it is never sent on its own. |
 | `several-model-start` | Start on several models | Adds **Add model** to the chat dock’s composer in worktree Projects. Start one request on up to four models. | Station checks each worktree receipt before sending the next start. Each chat bills separately. |
-| `project-library` | Project Library | Adds a **Library** to a Project's **Files** tab: files people add and files its Tasks keep, readable by every chat in the Project through `list_project_library` and `read_project_library_file`. | Uploads are stored on this Station, up to 25 MB each; hidden files and installed-package folders are skipped. Personal Stations only. Turning it off hides the Library and refuses its routes and tools; uploaded files are kept. |
 | `continue-in-project` | Save to Project | Adds **Save to Project…** to a chat’s More menu. | Review the drafted Task or Project before creating it. Saving leaves the original chat available. |
 | `prompt-links` | Prompt links | Opens a new chat draft from a link, and adds **Copy link to this draft** to the start composer’s **⋯** menu. | A link fills the draft; you read it and press **Start**. Turning it off makes Station ignore such links. |
 | `continue-unattended-after-restart` | Continue unattended work after restart | After a restart, continues Task and delegated work the restart cut off, once, with the restart note, oldest Task first. | Starts an agent turn per interrupted turn on its own; never for your chats, Automations or Tasks that are done, canceled or blocked. Waits for engine-start capacity. |
@@ -352,7 +328,7 @@ only when this Station's build can run it; if none is, the section says
 | `autopilot-mode` | Autopilot mode | Lets the operator arm bounded prompt-free execution for one chat tree or all of their interactive chats and attested spawned work, from **Settings → Security** or the **Autopilot** control in the chat composer. | Personal Stations only. Auto-allows routine approval prompts while keeping workspace confinement active, expires by time or on restart, and can be revoked anytime; automations, other users, managed policy ceilings, enforce-mode guardian denials and hard security blocks still hold. |
 | `workload-budget-settings` | Workload budget settings | Shows a memory budget editor under **Settings → Advanced → Host options**: per-engine and total memory for engine workloads, beside the host's memory and where each value comes from. | Only the editor is the preview; budgets themselves are enforced either way. On a Linux Station service a lower budget kills memory-heavy commands sooner, and a total below current use is refused; an environment variable still overrides the saved value; elsewhere the values are only saved. Turning the preview off keeps saved values in force (save empty fields first to clear them). |
 | `project-sharing-setting` | Project sharing setting | Shows **Project sharing with local accounts** under **Settings → System**, where the Station operator turns on invitations with username and password accounts and picks the sign-in address. | Only the control is the preview. Applying restarts Station through its process supervisor. Turning the preview off keeps the saved choice in force; environment variables set by the deployment always win. See [deployment authentication](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#turn-it-on-from-settings). |
-| `project-coordination` | Project brief, memory and models | Starts every new Session in a Project with its goal, instructions and memory notes on every engine, and adds Brief, Memory, Models and effort, and Usage to Project settings ([details](#project-brief-memory-and-models)). | Adds the brief and memory index to each new Session's first turn, which costs tokens. Copies a Project's rules into its brief once. Turning it off stops adding them; saved briefs and notes remain. |
+| `project-coordination` | Project memory, models and usage | Adds memory notes and usage to Project settings and uses saved coordinator and Task model and effort settings. See [Project settings](#project-brief-memory-and-models). | Memory adds context tokens to the first turn. Turning the preview off keeps saved notes and model settings. |
 | `project-room-coordinator` | Coordinator in #general | Makes the Agent you ask in a Project's `#general` its coordinator: it answers, proposes Tasks on a card with **Start** and **Start all**, or sends your message to a running Task, and posts a link when each Task settles ([details](#coordinator-in-general)). Adds Project settings → **Coordinator**. | Each Task runs an agent and can spend model credits. Station enforces how many coordinator Tasks run at once, when they can start, and when guarded tools can open pull requests. Turning it off stops routing, starts and these refusals. Requires a personal Station with Project sharing and separate deployment sign-in disabled. |
 | `side-chats` | Side chats | Adds **Open a side chat** to the chat header's **More** menu when **Chat workspace** is on. With **Chat workspace** off, use the composer's **+** menu. The side chat is an empty fork of the chat, opens in its place with a link back, and is nested under that chat in History ([details](getting-started.md#open-a-side-chat)). | A side chat's first message re-reads the text of the chat it was asked from (a very long chat in part), which costs about as much as that chat's history. Turning it off hides the entry points and lists side chats as ordinary chats, with nothing saying which chat they came from; none is deleted. |
 | `session-cli-reads` | Session reads from the station CLI | Lets a person wait on, digest and list their own Sessions from the CLI: `station sessions wait`, `station sessions digest` and `station activity`. | Read-only. A wait holds one connection for up to 50 seconds at a time, from a bounded per-person pool. |

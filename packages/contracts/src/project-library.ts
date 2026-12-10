@@ -8,7 +8,8 @@ export const PROJECT_LIBRARY_V1 = 'project-library/v1' as const;
 
 /** Largest single upload the Library accepts. */
 export const PROJECT_LIBRARY_UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
-/** Uploads listed per Project; a larger folder is reported as truncated. */
+/** Maximum total bytes and file count for a Project's uploads. */
+export const PROJECT_LIBRARY_MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
 export const PROJECT_LIBRARY_LIST_MAX_UPLOADS = 2_000;
 /** Longest relative upload path, in characters. */
 export const PROJECT_LIBRARY_PATH_MAX = 1_024;

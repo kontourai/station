@@ -60,6 +60,20 @@ export function getLegacyPathRedirect(path: string): string | null {
   const search = queryIndex >= 0 ? path.slice(queryIndex + 1) : '';
   const preserveSearch = (canonicalPath: string) =>
     `${canonicalPath}${search ? `?${search}` : ''}`;
+  const settings = pathname.match(
+    /^\/projects\/([^/]+)\/(?:settings|edit)\/?$/,
+  );
+  if (settings) {
+    const params = new URLSearchParams(search);
+    const section = params.get('section');
+    if (section === 'resources' || section === 'knowledge') {
+      const slug = decodeUrlSelection(settings[1]);
+      if (!slug || slug === '.' || slug === '..') return '/projects/';
+      params.delete('section');
+      const rest = params.toString();
+      return `/projects/${encodeURIComponent(slug)}/files${rest ? `?${rest}` : ''}`;
+    }
+  }
   const legacyProject = pathname.match(
     /^\/projects\/([^/]+)(?:\/(edit|layouts\/(?:coding|review))(?:\/[^/]+)?)?\/?$/,
   );
@@ -85,11 +99,18 @@ export function getLegacyPathRedirect(path: string): string | null {
     } else if (
       section === 'overview' ||
       section === 'sources' ||
+      section === 'resources' ||
+      section === 'knowledge' ||
       section === 'tasks'
     ) {
       params.delete('section');
       if (section === 'overview') target = base;
-      if (section === 'sources') target = `${base}/files`;
+      if (
+        section === 'sources' ||
+        section === 'resources' ||
+        section === 'knowledge'
+      )
+        target = `${base}/files`;
       if (section === 'tasks') {
         target = `${base}/layouts/tasks`;
         if (params.get('tasksView') === 'list') params.set('view', 'list');

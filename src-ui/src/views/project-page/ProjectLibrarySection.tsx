@@ -4,6 +4,7 @@ import {
   type ProjectLibrarySourceFilter,
   projectLibraryTasks,
 } from '@kontourai/station-contracts/project-library';
+import { StationHttpError } from '@kontourai/station-sdk';
 import {
   downloadProjectLibraryContent,
   type ProjectLibraryContent,
@@ -29,7 +30,6 @@ import {
 } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { errorText } from '../../utils/errorText';
 import { formatBytes } from '../../utils/formatBytes';
 import { formatDateTime } from '../../utils/relativeTime';
@@ -64,15 +64,13 @@ function itemName(item: ProjectLibraryItem): string {
  * Project can read them.
  */
 export function ProjectLibrarySection({ slug }: { slug: string }) {
-  const enabled = useSurfaceVisibilityFlags().has('project-library');
-  return enabled ? <ProjectLibraryGate slug={slug} /> : null;
-}
-
-function ProjectLibraryGate({ slug }: { slug: string }) {
   const authority = useHostRequestAuthorityScope();
   const capability = useQuery({
     queryKey: ['project-library-capability', authority?.apiBase ?? null],
-    queryFn: () => readProjectLibraryCapability(authority!.apiBase),
+    queryFn: () =>
+      readProjectLibraryCapability(authority!.apiBase, {
+        requireHandshake: true,
+      }),
     enabled: Boolean(authority),
     staleTime: 5 * 60_000,
     retry: false,
@@ -87,6 +85,14 @@ function ProjectLibraryGate({ slug }: { slug: string }) {
         <p>Connect to this Station to see the Library.</p>
       ) : capability.isPending ? (
         <SkeletonBlock count={1} label="Loading Library" />
+      ) : capability.isError ? (
+        <ErrorState
+          variant="compact"
+          title="Couldn't check Library availability"
+          action={
+            <Button onClick={() => void capability.refetch()}>Retry</Button>
+          }
+        />
       ) : capability.data !== true ? (
         <Empty
           variant="compact"
@@ -119,7 +125,9 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
   const [removing, setRemoving] = useState<string>();
   const [progress, setProgress] = useState<{ done: number; total: number }>();
   const [notice, setNotice] = useState<string>();
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useState<{ path: string; message: string }[]>(
+    [],
+  );
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const sourceId = useId();
@@ -128,9 +136,10 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
   async function addFiles(list: FileList | null) {
     if (!list || list.length === 0 || !scope.isCurrent()) return;
     const plan = planLibraryUpload(Array.from(list));
-    setFailure(undefined);
+    setFailure([]);
     setNotice(undefined);
-    const failed: string[] = [];
+    const failed = [...plan.refusals];
+    let added = 0;
     for (const [index, entry] of plan.accepted.entries()) {
       if (!scope.isCurrent()) break;
       setProgress({ done: index, total: plan.accepted.length });
@@ -144,8 +153,26 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
             requestScope: scope,
           },
         );
-      } catch {
-        failed.push(entry.relativePath);
+        added += 1;
+      } catch (error) {
+        const code = error instanceof StationHttpError ? error.code : undefined;
+        const message =
+          code === 'library-full'
+            ? 'Library is full (2 GB or 2,000 files)'
+            : code === 'library-path-invalid'
+              ? 'Invalid path'
+              : code === 'library-file-too-large'
+                ? 'Over 25 MB'
+                : 'Upload did not finish';
+        failed.push({ path: entry.relativePath, message });
+        if (code === 'library-full') {
+          for (const remaining of plan.accepted.slice(index + 1))
+            failed.push({
+              path: remaining.relativePath,
+              message: 'Skipped because the Library is full',
+            });
+          break;
+        }
       }
     }
     if (plan.accepted.length > 0) {
@@ -162,7 +189,6 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
     }
     setProgress(undefined);
     if (!scope.isCurrent()) return;
-    const added = plan.accepted.length - failed.length;
     setNotice(
       [
         added > 0 ? `Added ${added} ${added === 1 ? 'file' : 'files'}.` : '',
@@ -171,10 +197,7 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
         .filter(Boolean)
         .join(' ') || undefined,
     );
-    if (failed.length > 0)
-      setFailure(
-        `${failed.length} ${failed.length === 1 ? 'file' : 'files'} didn't upload: ${failed.slice(0, 3).join(', ')}${failed.length > 3 ? '…' : ''}`,
-      );
+    setFailure(failed);
   }
 
   const items = library.data?.items ?? [];
@@ -201,7 +224,7 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
         }
         secondary={
           <Button disabled={busy} onClick={() => folderInput.current?.click()}>
-            Add folder
+            Add a folder
           </Button>
         }
       />
@@ -243,17 +266,20 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
           {notice}
         </p>
       )}
-      {failure && (
-        <ErrorState
-          variant="compact"
-          title="Some files didn't upload"
-          description={failure}
-          action={
-            <Button size="sm" onClick={() => setFailure(undefined)}>
-              Dismiss
-            </Button>
-          }
-        />
+      {failure.length > 0 && (
+        <details>
+          <summary>
+            {failure.length} {failure.length === 1 ? 'file' : 'files'} skipped
+            or refused
+          </summary>
+          <ul>
+            {failure.map(({ path, message }, index) => (
+              <li key={`${index}:${path}`}>
+                {path} · {message}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {library.isPending ? (
@@ -450,9 +476,11 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
                 setRemoving(undefined);
                 if (open === `upload:${path}`) setOpen(undefined);
               },
-              onError: (error) => {
+              onError: () => {
                 setRemoving(undefined);
-                setFailure(`Couldn't remove ${path}: ${errorText(error)}`);
+                setFailure([
+                  { path, message: "Couldn't remove this file. Try again." },
+                ]);
               },
             },
           );

@@ -48,20 +48,17 @@ vi.mock('../components/ModelSelector', () => ({ ModelSelector: () => null }));
 vi.mock('../components/PathAutocomplete', () => ({
   PathAutocomplete: () => null,
 }));
-vi.mock('../views/project-settings/AgentFeedbackDefaultsSection', () => ({
-  AgentFeedbackDefaultsSection: () => null,
+vi.mock('../contexts/AgentsContext', () => ({
+  useAgents: () => [
+    { slug: 'claude', name: 'Claude Code' },
+    { slug: 'codex', name: 'Codex' },
+  ],
 }));
-vi.mock('../views/project-settings/AccessSection', () => ({
-  AccessSection: () => null,
-}));
-vi.mock('../views/project-settings/LayoutsSection', () => ({
-  LayoutsSection: () => null,
-}));
-vi.mock('../views/project-settings/KnowledgeSection', () => ({
-  KnowledgeSection: () => null,
-}));
-vi.mock('../views/project-settings/ProjectSourcesSection', () => ({
-  ProjectSourcesSection: () => null,
+vi.mock('../hooks/useResolvedProjectChatDefault', () => ({
+  useResolvedProjectChatDefault: () => ({
+    externalEngine: false,
+    selection: { modelConnections: [], agentConnections: [] },
+  }),
 }));
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => {
@@ -169,7 +166,11 @@ function savedProject() {
 beforeEach(() => {
   fixtureApi.saved = { defaultAgent: undefined };
   fixtureApi.reads = 0;
-  window.history.replaceState({}, '', '/projects/demo/settings?section=agents');
+  window.history.replaceState(
+    {},
+    '',
+    '/projects/demo/settings?section=chat-defaults',
+  );
   // The host scope's own origin may carry a credential, as it does in the app.
   setClientCredentialResolver(() => ({
     origin: fixtureApi.scope.apiBase,
@@ -215,13 +216,11 @@ test('reopening Settings shows the default agent saved elsewhere since the last 
       </QueryClientProvider>,
     );
   const defaultAgent = () =>
-    (screen.getByLabelText('Default agent') as HTMLSelectElement).value;
+    (screen.getByLabelText('Agent') as HTMLSelectElement).value;
 
   // First visit: no default agent is saved.
   const first = open();
-  await waitFor(() =>
-    expect(screen.getByLabelText('Default agent')).toBeTruthy(),
-  );
+  await waitFor(() => expect(screen.getByLabelText('Agent')).toBeTruthy());
   expect(defaultAgent()).toBe('');
   const readsAfterFirstVisit = fixtureApi.reads;
   first.unmount();

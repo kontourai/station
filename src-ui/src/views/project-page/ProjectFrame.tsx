@@ -1,32 +1,44 @@
 import { projectViewLabel } from '@kontourai/station-contracts/layout';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import {
-  useApplyProjectLayoutMutation,
-  useAvailableProjectLayoutsQuery,
   useBoardAvailabilityQuery,
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
-import { createContext, type ReactNode, useContext, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useRef,
+  useState,
+} from 'react';
+import { AppViewPickerSurface } from '../../components/app-views/AppViewPickerSurface';
 import { Button } from '../../components/Button';
 import { PlusGlyph } from '../../components/icons/Glyph';
 import { ProjectIcon } from '../../components/icons/ProjectIcon';
+import { LazyBoundary } from '../../components/LazyBoundary';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 import { ReadFailure } from '../../components/state/ReadFailure';
 import { useRetainedReadFailure } from '../../components/state/useRetainedReadFailure';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { Tag } from '../../components/Tag';
 import { useNavigationActions } from '../../contexts/NavigationContext';
+import { navigationStore } from '../../contexts/navigation-store';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   projectViewPreferences,
   sessionBoardPosition,
   visibleProjectViews,
 } from '../../lib/project-views';
-import { ProjectAddLayoutModal } from './ProjectLayoutsSection';
+
+const loadAddViewMenu = () => import('../../components/app-views/AddViewMenu');
+
 import { ProjectSearch } from './ProjectSearch';
 import { useProjectSearch } from './project-room-navigation';
 import './ProjectFrame.css';
 
-const AddViewContext = createContext<(() => void) | undefined>(undefined);
+const AddViewContext = createContext<
+  ((anchor: HTMLElement) => void) | undefined
+>(undefined);
 
 export function useAddProjectView() {
   return useContext(AddViewContext);
@@ -81,11 +93,12 @@ function OperatorProjectFrame(props: ProjectFrameProps) {
   const { slug } = project;
   const preferences = projectViewPreferences(project);
   const [addingView, setAddingView] = useState(false);
+  const anchorRef = useRef<HTMLElement>(null);
+  const close = () => setAddingView(false);
   const layouts = useProjectLayoutsQuery(slug);
   const failure = useRetainedReadFailure(layouts);
   const board = useBoardAvailabilityQuery(slug);
-  const catalog = useAvailableProjectLayoutsQuery({ enabled: addingView });
-  const apply = useApplyProjectLayoutMutation(slug);
+  const { setLayout } = useNavigationActions();
   const views = visibleProjectViews(layouts.data ?? [], preferences);
 
   return (
@@ -96,8 +109,8 @@ function OperatorProjectFrame(props: ProjectFrameProps) {
         label: projectViewLabel(view),
       }))}
       hasBuilderRun={board.data?.hasBuilderRun}
-      onAddView={() => {
-        apply.reset();
+      onAddView={(anchor) => {
+        anchorRef.current = anchor;
         setAddingView(true);
       }}
       readFailure={
@@ -111,21 +124,36 @@ function OperatorProjectFrame(props: ProjectFrameProps) {
       }
       addViewModal={
         addingView && (
-          <ProjectAddLayoutModal
-            show
-            slug={slug}
-            available={catalog.data ?? []}
-            appliedLayouts={layouts.data ?? []}
-            adding={apply.isPending ? (apply.variables ?? null) : null}
-            applyError={apply.error}
-            loading={catalog.isLoading}
-            catalogError={catalog.error}
-            onClose={() => setAddingView(false)}
-            onRetry={() => void catalog.refetch()}
-            onAddLayout={(item) =>
-              apply.mutate(item.id, { onSuccess: () => setAddingView(false) })
-            }
-          />
+          <AppViewPickerSurface
+            title={`Views in ${project.name}`}
+            closeLabel="Close views"
+            anchorRef={anchorRef}
+            onClose={close}
+          >
+            <LazyBoundary
+              load={loadAddViewMenu}
+              componentProps={{
+                project,
+                mode: 'all',
+                onClose: close,
+                onOpenView: (viewSlug) => setLayout(slug, viewSlug),
+                beforeWrite: () =>
+                  new Promise<boolean>((resolve) => {
+                    navigationStore.runNavigationGuards(
+                      () => resolve(true),
+                      () => resolve(false),
+                    );
+                  }),
+              }}
+              pending={<SkeletonBlock count={2} label="Loading views" />}
+              unavailable={(retry) => (
+                <ErrorState
+                  title="Couldn't open views"
+                  action={<Button onClick={retry}>Retry</Button>}
+                />
+              )}
+            />
+          </AppViewPickerSurface>
         )
       }
     />
@@ -147,7 +175,7 @@ function ProjectFrameContent({
 }: ProjectFrameProps & {
   views?: Array<{ key: string; label: string }>;
   hasBuilderRun?: boolean;
-  onAddView?: () => void;
+  onAddView?: (anchor: HTMLElement) => void;
   readFailure?: ReactNode;
   addViewModal?: ReactNode;
 }) {
@@ -208,7 +236,7 @@ function ProjectFrameContent({
               <Button
                 className="project-frame__add"
                 aria-label="Add a view"
-                onClick={onAddView}
+                onClick={(event) => onAddView?.(event.currentTarget)}
               >
                 <PlusGlyph />
               </Button>

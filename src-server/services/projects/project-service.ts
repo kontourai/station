@@ -676,6 +676,7 @@ export class ProjectService {
        * that read `never` cannot land after the mode was lowered.
        */
       mayRaiseFullAccessDefault?: boolean;
+      rulesAdopted?: boolean;
     } = {},
   ): Promise<ProjectConfig> {
     const revision = this.storageAdapter.projectRevision(slug);
@@ -721,6 +722,8 @@ export class ProjectService {
         delete updated[field];
     }
     if (typeof updated.goal === 'string') updated.goal = updated.goal.trim();
+    if (options.rulesAdopted && !updated.instructionsMigratedAt)
+      updated.instructionsMigratedAt = updated.updatedAt;
     if (updates.defaultAgent === null) delete updated.defaultAgent;
     if (updated.defaultEnvironment?.kind === 'current') {
       delete updated.defaultEnvironment;

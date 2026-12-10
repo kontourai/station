@@ -89,9 +89,8 @@ project uploads from the Project's folder
 and kept outputs from [TaskOutputModule](../../../src-server/services/projects/task-output-module.ts)
 (`listForProject`, `readContentForProject`). Nothing is copied. The
 [composer](../../../src-server/runtime/routes/runtime-project-library.ts) mounts
-nothing on a hosted Station, and every route selects the `project-library`
-preview. The station-control side reads the Project recorded on the verified
-caller's Session.
+nothing on a hosted Station. The station-control side reads the Project
+recorded on a verified Session owned by the operator.
 
 ## Project working configuration
 

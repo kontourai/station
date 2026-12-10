@@ -2,18 +2,20 @@ import type { ApiRequestScope } from '@kontourai/station-sdk';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
 import { Button } from '../../components/Button';
 import { StartApprovalSummary } from '../../components/chat-start/StartApprovalSummary';
-import type { ProjectStartDefaults } from '../../components/home/HomeStartComposer';
 import { PageSection } from '../../components/PageSection';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import type { ProjectStartDefaults } from '../../hooks/useResolvedProjectChatDefault';
 
-function DefaultAccount({
+export function ProjectEngineAccount({
   id,
   scope,
   agentProfile,
+  children,
 }: {
   id: string;
   scope: ApiRequestScope;
   agentProfile?: string | null;
+  children(label?: string): React.ReactNode;
 }) {
   const accounts = useEngineAccountsQuery(id, scope, true);
   const ref =
@@ -23,12 +25,7 @@ function DefaultAccount({
   const current = !accounts.isError
     ? accounts.data?.accounts.find((account) => account.ref === ref)
     : undefined;
-  return current?.label ? (
-    <>
-      <dt>Account</dt>
-      <dd>{current.label}</dd>
-    </>
-  ) : null;
+  return children(current?.label);
 }
 
 export function ProjectDefaultsCard({
@@ -64,12 +61,21 @@ export function ProjectDefaultsCard({
               <dd>{defaults.providerLabel}</dd>
             </>
           )}
-          {scope && defaults.engineConnectionId && (
-            <DefaultAccount
+          {scope && defaults.externalEngine && defaults.engineConnectionId && (
+            <ProjectEngineAccount
               id={defaults.engineConnectionId}
               scope={scope}
               agentProfile={defaults.agent.execution?.credentialProfileRef}
-            />
+            >
+              {(label) =>
+                label && (
+                  <>
+                    <dt>Account</dt>
+                    <dd>{label}</dd>
+                  </>
+                )
+              }
+            </ProjectEngineAccount>
           )}
           <dt>Approvals</dt>
           <dd>

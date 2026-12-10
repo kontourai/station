@@ -147,7 +147,7 @@ On a phone: A segmented lane picker with counts, one lane at a time (swipe). The
 
 On a phone: The view tabs scroll. "+" is hidden on phone, and adding views is a desktop task (no phone layout is specified).
 
-1. **"+" on the view tabs opens "Views in Acme Web": Chats, Tasks, then "Add one of your apps" and "Find apps with a project view".** Release desk shows this project only, Knowledge Docs and Enterprise are offered, and Daily brief is greyed ("Not for projects"). It is the same menu as in Apps. Reordering and hiding views moved to Settings › Views. Today Add Layout offers Session Board, which stays empty without a Builder run, and offers Coding and Tasks as if optional. Review and Session Board are not offered. _(new screen state; slice 3.9)_
+1. **"+" on the view tabs opens "Views in Acme Web": Tasks and added app views, then "Add one of your apps" and "Find apps with a project view".** Knowledge Docs and Enterprise are offered. Daily brief is greyed ("Not for projects"). The menu omits per-view scope copy. It is the same menu as in Apps. Reordering and hiding views moved to Settings › Views. Today Add Layout offers Session Board, which stays empty without a Builder run, and offers Coding and Tasks as if optional. Review and Session Board are not offered. _(new screen state; slice 3.9)_
 
 ### `projects-12` Task page
 
@@ -164,13 +164,13 @@ On a phone: The status button goes full width (44px), with Share and ⋯ beside 
 
 On a phone: Navigation pushes: a list of sections, then a detail page with "‹ Settings". Discard and Save are sticky.
 
-1. **The rail has 5 sections always and 2 conditional (Pull requests when a git remote exists, People when the project is shared).** Down from 14 items, or 20 with previews. _(layout; slice 3.10)_
+1. **The rail has 5 sections always and 2 conditional (Pull requests when a git remote exists, People for a shared Project or a caller who can share it).** Enabled previews appear in a Previews group. Down from 14 items, or 20 with previews. _(layout; slice 3.10)_
 2. **Agent sets the project's default agent and says which engine runs it.** Today Model, Models and effort, New chats and Agents are separate sections that all set what a new chat uses. _(layout; slice 3.11)_
 3. **Provider and account are read-only for outside engines, with a link to Customize › Engines › Codex.** The account in use is per engine, for the whole Station. Only Station's own engine has a per-project provider, which the notice at the bottom explains. _(copy; slice 3.11)_
 4. **Model sets the default model. "Use the last model I picked instead" sets the default to follow your last pick.** _(layout; slice 3.11)_
-5. **Approvals sets the default approval mode.** _(layout; slice 3.11)_
+5. **Approvals sets the default approval mode.** “Use the last mode I picked instead” follows the stored last-used choice. _(layout; slice 3.11)_
 6. **"Agents offered" is the allowlist, collapsed to one row.** Today it is a 12-row checklist. _(layout; slice 3.11)_
-7. **UNSAVED with Discard and Save: one save model for every section.** Today Pull requests auto-saves while the others do not. _(layout; slice 3.11)_
+7. **Unsaved changes with Discard and Save: one draft bar uses the shared write outcome.** Actions such as adding or removing views and archiving apply when confirmed. Today Pull requests auto-saves while the others do not. _(layout; slice 3.11)_
 8. **Effort is not shown.** Only preview-gated coordinator and task effort settings exist. _(unclassified; slice 3.11)_
 
 ### `projects-14` Project settings: Workspace
@@ -178,11 +178,11 @@ On a phone: Navigation pushes: a list of sections, then a detail page with "‹ 
 1. **Folder: path, Browse, and a git line (branch, remote).** _(layout; slice 3.10)_
 2. **"Runs on" is the old "Default environment".** The same thing is called a computer elsewhere in Station. This setting chooses which computer runs the work. _(copy; slice 3.10)_
 3. **"How chats use the folder" has three plain options: Station default, the folder directly, or a Git worktree per chat.** The Station default option names what that is today. It replaces "Execution environment: Use the Station default (currently: the current checkout)". _(copy; slice 3.10)_
-4. **Sources, Repositories and Knowledge leave Settings for the Files tab.** Today the same panel appears twice. _(layout; slice 3.12)_
+4. **The Files tab holds Folder and repositories, Library, and Knowledge.** Browse files opens the Files pane in Chats. Today the same panel appears twice. _(layout; slice 3.12)_
 
 ### `projects-15` Project settings: General
 
-1. **Name and icon, and a Description ("Agents see this when they start work here").** _(layout; slice 3.10)_
+1. **Name and icon, Description, and Instructions for agents.** The Description is display text. The one-line Goal and the Instructions reach new chats and Tasks. The operator can choose Copy them here to adopt Project knowledge rules in the visible draft. _(layout; slice 3.10)_
 2. **Archive and Delete, with the existing Removes and Keeps preview shown inline.** Today's delete preview is honest, so it is kept and shown before the click. _(layout; slice 3.10)_
 
 ### `projects-16` Project settings: Views
@@ -191,7 +191,7 @@ On a phone: Remove leaves the row, reached by tapping the row. The grip and togg
 
 1. **The list is the project's tabs in tab order, and says hidden views stay installed.** Today it is a bare "Coding · coding ×" list with "Add Layout". _(layout; slice 3.9)_
 2. **Overview and Files are built-in pages: "Always shown", with no grip and no toggle.** _(layout; slice 3.9)_
-3. **Built-in views (Chats, Tasks) have a drag grip and a Shown or Hidden toggle.** The per-project hidden flag needs a backend check. _(layout, backend check first; slice 3.9)_
+3. **Tasks has a drag grip and a Shown or Hidden toggle.** `ProjectConfig.views` stores the order and hidden view slugs. On phone, tap the row for Move up, Move down and Remove when available. The switch keeps a 44px touch target. The per-project hidden flag needs a backend check. _(layout, backend check first; slice 3.9)_
 4. **App views say where they come from ("From your app Knowledge Docs · this project only"), with a toggle and Remove.** Remove takes the view out of this project only. The app stays in the sidebar. The per-project hidden flag needs a backend check. _(new screen state, backend check first; slice 3.9)_
 5. **"Add one of your apps" opens the same list as the "+" on the project tabs.** _(layout; slice 3.9)_
 

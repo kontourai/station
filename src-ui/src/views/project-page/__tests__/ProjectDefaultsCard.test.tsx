@@ -41,6 +41,7 @@ test('chat defaults show the selected engine, model, provider, account and appro
     engineLabel: 'Fixture engine',
     modelLabel: 'Fixture model',
     providerLabel: 'Fixture provider',
+    externalEngine: true,
     engineConnectionId: 'engine-connection',
     approvals: {},
   };

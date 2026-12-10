@@ -46,6 +46,7 @@ import { createTaskResumeRoutes } from '../../routes/orchestration/task-resume.j
 import { registerPluginInstallRoutes } from '../../routes/plugins/plugin-install-routes.js';
 import { createRegistryRoutes } from '../../routes/plugins/registry.js';
 import { createProjectRoomRoutes } from '../../routes/projects/project-room-routes.js';
+import { createProjectRoutes } from '../../routes/projects/projects.js';
 import { createPullRequestFeedbackRoutes } from '../../routes/pull-requests/pull-request-feedback.js';
 import { createReadMarkerRoutes } from '../../routes/read-markers/read-marker-routes.js';
 import { createConfigRoutes } from '../../routes/system/config.js';
@@ -69,6 +70,7 @@ import { EventStore } from '../../services/orchestration/event-store.js';
 import { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
 import { ProjectRoomService } from '../../services/projects/project-room-service.js';
 import { createProjectRoomRuntime } from '../../services/projects/project-room-store.js';
+import { ProjectService } from '../../services/projects/project-service.js';
 import { ReadMarkerService } from '../../services/read-markers/read-marker-service.js';
 import { FileReadMarkerStore } from '../../services/read-markers/read-marker-store.js';
 import { createRemoteStationForwarder } from '../../services/remote-stations/remote-station-forwarder.js';
@@ -123,6 +125,31 @@ function orchestrationRoutes(
  */
 /** The conversation inbox world a busy follow-up is held in. */
 const inboxStation = createInboxHarness();
+
+async function probeProjectSettingsWrite(fields: Record<string, unknown>) {
+  const home = makeTempDir('project-settings-capability-');
+  const storage = new FileStorageAdapter(home);
+  const service = new ProjectService(storage);
+  await service.createProject({
+    name: 'Proof',
+    slug: 'proof',
+    workingDirectory: home,
+  });
+  const response = await createProjectRoutes(service, storage, home).request(
+    '/proof',
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(fields),
+    },
+  );
+  if (response.status !== 200) return false;
+  const persisted = storage.getProject('proof');
+  return Object.entries(fields).every(
+    ([key, value]) =>
+      JSON.stringify(Reflect.get(persisted, key)) === JSON.stringify(value),
+  );
+}
 
 const CONSUMED_FLAGS: Record<
   string,
@@ -846,11 +873,19 @@ const CONSUMED_FLAGS: Record<
   },
   // GET /api/projects/:slug/library answers only where the runtime composes
   // the Project Library (not hosted).
+  projectAgentInstructions: () =>
+    probeProjectSettingsWrite({
+      goal: 'Review uploads',
+      instructions: 'Start with the queue.',
+    }),
+  projectViewPreferences: () =>
+    probeProjectSettingsWrite({
+      views: { order: ['tasks'], hidden: ['tasks'] },
+    }),
   projectLibrary: async ({ hosted }) => {
     const library = composeProjectLibraryRoutes({
       hosted,
       homeDir: makeTempDir('project-library-flag-'),
-      preview: { select: (branches) => branches.enabled() },
       readTask: () => null,
       isInternalRequest: () => false,
       projectById: () => undefined,
@@ -1470,6 +1505,8 @@ describe('consumed capability flags match what their routes serve', () => {
     followUpAttachments: { personal: true, hosted: false },
     pullRequestFeedback: { personal: true, hosted: false },
     projectLibrary: { personal: true, hosted: false },
+    projectAgentInstructions: { personal: true, hosted: true },
+    projectViewPreferences: { personal: true, hosted: true },
     troubleshootPrepare: { personal: true, hosted: true },
     taskResume: { personal: true, hosted: false },
     newChatDefault: { personal: true, hosted: true },

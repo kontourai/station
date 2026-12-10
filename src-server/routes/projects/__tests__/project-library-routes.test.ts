@@ -1,84 +1,16 @@
-import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PROJECT_LIBRARY_V1 } from '@kontourai/station-contracts/project-library';
-import { Hono } from 'hono';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { composeProjectLibraryRoutes } from '../../../runtime/routes/runtime-project-library.js';
-import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
-import { TaskOutputModule } from '../../../services/projects/task-output-module.js';
-import type { StationControlCaller } from '../../../tools/station-control-shared.js';
+
+import {
+  PROJECT,
+  libraryStation as station,
+} from './helpers/project-library-fixture.js';
 
 const makeTempDir = trackTempDirs();
-const PROJECT = { id: 'project-uuid-1', slug: 'research' };
-
-type Task = { id: string; projectId: string; createdAt: string; title: string };
-
-/**
- * One Station: a real Task output store and a real Library folder over a Task
- * graph the test can delete from, mounted exactly as the runtime mounts them.
- */
-function station() {
-  const home = makeTempDir('station-library-home-');
-  const workspace = makeTempDir('station-library-workspace-');
-  const tasks = new Map<string, Task>();
-  const taskGraph = {
-    readTask: (taskId: string) => tasks.get(taskId) ?? null,
-    readTaskForOpen: async (taskId: string) => {
-      const task = tasks.get(taskId);
-      return task
-        ? {
-            ...task,
-            workspaceBinding: {
-              availability: 'available' as const,
-              workingDirectory: workspace,
-            },
-          }
-        : null;
-    },
-  };
-  const outputs = new TaskOutputModule({
-    homeDir: home,
-    taskGraphService: taskGraph,
-  });
-  const internal = new WeakSet<Request>();
-  const preview = { enabled: true };
-  const library = composeProjectLibraryRoutes({
-    hosted: false,
-    homeDir: home,
-    preview: {
-      select: (branches) =>
-        preview.enabled ? branches.enabled() : branches.disabled(),
-    },
-    outputs,
-    readTask: taskGraph.readTask,
-    isInternalRequest: (request) => internal.has(request),
-    projectById: (id) => (id === PROJECT.id ? PROJECT : undefined),
-    authorize: async (_request, slug) =>
-      slug === PROJECT.slug
-        ? { project: PROJECT, isCurrent: () => true }
-        : undefined,
-  });
-  if (!library) throw new Error('a personal Station composes the Library');
-  const app = new Hono()
-    .route('/api/projects', library.projectRoutes)
-    .route('/api/orchestration', library.sessionRoutes);
-  /** A station-control call from a Session, as the authority guard binds it. */
-  const sessionRequest = (
-    path: string,
-    caller: Partial<StationControlCaller>,
-  ) => {
-    const request = new Request(`http://station.test${path}`);
-    internal.add(request);
-    bindStationControlRequestAuthority(request, {
-      kind: 'caller',
-      caller: { sessionId: 'session-new', assurance: 'bound', ...caller },
-      boundOperator: true,
-    });
-    return app.fetch(request);
-  };
-  return { app, home, workspace, tasks, outputs, preview, sessionRequest };
-}
 
 async function json(response: Response) {
   return (await response.json()) as {
@@ -287,50 +219,11 @@ describe('Project Library routes', () => {
     expect(response.status).toBe(404);
   });
 
-  test('with the preview off, every route refuses before doing anything', async () => {
-    const { app, home, preview, sessionRequest } = station();
-    preview.enabled = false;
-    const refusals = [
-      await app.request('/api/projects/research/library'),
-      await app.request('/api/projects/research/library/uploads?path=a.txt', {
-        method: 'PUT',
-        body: 'a',
-      }),
-      await app.request(
-        '/api/projects/research/library/uploads/content?path=a.txt',
-      ),
-      await sessionRequest(
-        '/api/orchestration/station-control/project-library',
-        {
-          localProjectId: PROJECT.id,
-          projectIdSource: 'session-record',
-        },
-      ),
-    ];
-    for (const response of refusals) {
-      expect(response.status).toBe(404);
-      expect(await response.json()).toEqual(
-        expect.objectContaining({
-          code: 'feature_preview_disabled',
-          previewId: 'project-library',
-        }),
-      );
-    }
-    // The refused upload wrote nothing; turning the preview on shows that.
-    preview.enabled = true;
-    const page = await json(
-      await app.request('/api/projects/research/library'),
-    );
-    expect(page.data.items).toEqual([]);
-    expect(existsSync(join(home, 'project-library', PROJECT.id))).toBe(false);
-  });
-
   test('a hosted Station composes no Library', () => {
     expect(
       composeProjectLibraryRoutes({
         hosted: true,
         homeDir: makeTempDir('station-library-hosted-'),
-        preview: { select: (branches) => branches.enabled() },
         readTask: () => null,
         isInternalRequest: () => false,
         projectById: () => undefined,

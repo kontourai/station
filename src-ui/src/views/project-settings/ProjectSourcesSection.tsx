@@ -27,6 +27,8 @@ export function ProjectSourcesSection({
   hrefForSection,
   showRepositories = true,
   actions,
+  folder,
+  branch,
 }: {
   slug: string;
   projectId?: string;
@@ -35,6 +37,8 @@ export function ProjectSourcesSection({
   hrefForSection?: (section: string) => string;
   showRepositories?: boolean;
   actions?: ReactNode;
+  folder?: string;
+  branch?: string;
 }) {
   const authority = useHostRequestAuthorityScope();
   const { navigate } = useNavigation();
@@ -42,9 +46,13 @@ export function ProjectSourcesSection({
   return (
     <PageSection
       id="section-resources"
-      title="Sources"
+      title="Folder and repositories"
       actions={actions}
-      description="Bring the files, repositories and connections you need into this Project."
+      description={
+        folder
+          ? [folder, branch && `Branch ${branch}`].filter(Boolean).join(' · ')
+          : 'Choose a project folder in Workspace.'
+      }
     >
       {authority ? (
         <div

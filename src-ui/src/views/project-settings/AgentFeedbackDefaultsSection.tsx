@@ -1,30 +1,17 @@
-import {
-  type ProjectPullRequestFeedbackDefaults,
-  PULL_REQUEST_HEAD_REVIEW_PREVIEW_ID,
-} from '@kontourai/station-contracts/pull-request-feedback';
-import {
-  getProjectPullRequestFeedbackDefaults,
-  writeProjectPullRequestFeedbackDefaults,
-} from '@kontourai/station-sdk/pull-request-feedback';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { PULL_REQUEST_HEAD_REVIEW_PREVIEW_ID } from '@kontourai/station-contracts/pull-request-feedback';
 import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
 import { PageSectionGroup } from '../../components/PageSection';
 import { ErrorState, Skeleton } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
-import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import './AgentFeedbackDefaultsSection.css';
 
-type Switches = Pick<
-  ProjectPullRequestFeedbackDefaults['settings'],
-  'fixFailingChecks' | 'addressReviewComments'
-> &
-  Partial<
-    Pick<ProjectPullRequestFeedbackDefaults['settings'], 'reviewEachHead'>
-  >;
+import type {
+  AgentFeedbackSwitches,
+  useAgentFeedbackDefaults,
+} from './pull-request-settings-queries';
 
 const SWITCHES: Array<{
   key: 'fixFailingChecks' | 'addressReviewComments' | 'reviewEachHead';
@@ -58,69 +45,25 @@ function stillOnLine(count: number): string {
     : `${count} pull requests still get feedback. Turn them off from each chat.`;
 }
 
-/**
- * Project settings' Agent feedback: the switches Station turns on for a pull
- * request one of this Project's Tasks opens from its own branch. Each switch
- * saves at once, apart from the page's Save.
- */
-export function AgentFeedbackDefaultsSection({ slug }: { slug: string }) {
-  const scope = useHostRequestAuthorityScope();
-  const queryClient = useQueryClient();
-  // "Review each new head" only while its preview is on; left out of a
-  // write otherwise, so the server keeps what it stored.
+export function AgentFeedbackDefaultsSection({
+  defaults,
+  draft,
+  onChange,
+}: {
+  defaults: ReturnType<typeof useAgentFeedbackDefaults>;
+  draft: AgentFeedbackSwitches | undefined;
+  onChange: (switches: AgentFeedbackSwitches) => void;
+}) {
   const headReview = useSurfaceVisibilityFlags().has(
     PULL_REQUEST_HEAD_REVIEW_PREVIEW_ID,
   );
-  const queryKey = [
-    'pull-request-feedback-defaults',
-    scope?.apiBase,
-    scope?.authorityKey,
-    slug,
-  ];
-  const defaults = useQuery({
-    queryKey,
-    queryFn: ({ signal }) =>
-      getProjectPullRequestFeedbackDefaults(scope!.apiBase, slug, {
-        signal,
-        requestScope: scope!,
-      }),
-    enabled: !!scope?.isCurrent() && !!slug,
-    retry: false,
-  });
-  const [pending, setPending] = useState(false);
-  // Display text, already passed through userFacingErrorMessage.
-  const [errorText, setErrorText] = useState<string | null>(null);
-
-  const write = async (switches: Switches) => {
-    if (!scope?.isCurrent() || pending) return;
-    setPending(true);
-    setErrorText(null);
-    try {
-      const saved = await writeProjectPullRequestFeedbackDefaults(
-        scope.apiBase,
-        slug,
-        switches,
-        { requestScope: scope },
-      );
-      if (scope.isCurrent()) queryClient.setQueryData(queryKey, saved);
-    } catch (caught) {
-      if (scope.isCurrent())
-        setErrorText(
-          caught instanceof Error
-            ? userFacingErrorMessage(caught)
-            : 'Station could not save these defaults.',
-        );
-    } finally {
-      if (scope.isCurrent()) setPending(false);
-    }
-  };
-
   const data = defaults.data;
+  const settings = draft ?? data?.settings;
   const on =
-    !!data &&
-    (data.settings.fixFailingChecks ||
-      data.settings.addressReviewComments ||
-      (headReview && data.settings.reviewEachHead));
+    settings &&
+    (settings.fixFailingChecks ||
+      settings.addressReviewComments ||
+      (headReview && settings.reviewEachHead));
   const switches = SWITCHES.filter(
     (entry) => headReview || entry.key !== 'reviewEachHead',
   );
@@ -132,7 +75,7 @@ export function AgentFeedbackDefaultsSection({ slug }: { slug: string }) {
     >
       {defaults.isPending ? (
         <Skeleton variant="block" />
-      ) : defaults.isError || !data ? (
+      ) : defaults.isError || !data || !settings ? (
         <ErrorState
           variant="compact"
           title="Couldn't load agent feedback defaults"
@@ -152,16 +95,15 @@ export function AgentFeedbackDefaultsSection({ slug }: { slug: string }) {
               description={entry.description}
               control={
                 <Toggle
-                  checked={data.settings[entry.key]}
+                  checked={settings[entry.key] ?? false}
                   label={entry.label}
-                  disabled={pending || !data.canChange}
+                  disabled={!data.canChange}
                   onChange={(checked) =>
-                    void write({
-                      fixFailingChecks: data.settings.fixFailingChecks,
-                      addressReviewComments:
-                        data.settings.addressReviewComments,
+                    onChange({
+                      fixFailingChecks: settings.fixFailingChecks,
+                      addressReviewComments: settings.addressReviewComments,
                       ...(headReview
-                        ? { reviewEachHead: data.settings.reviewEachHead }
+                        ? { reviewEachHead: settings.reviewEachHead }
                         : {}),
                       [entry.key]: checked,
                     })
@@ -183,11 +125,6 @@ export function AgentFeedbackDefaultsSection({ slug }: { slug: string }) {
           {!data.canChange && (
             <p className="agent-feedback-defaults__note">
               Only this Station's owner can change these.
-            </p>
-          )}
-          {errorText && (
-            <p className="agent-feedback-defaults__error" role="alert">
-              {errorText}
             </p>
           )}
         </>

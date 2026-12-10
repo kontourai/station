@@ -5,6 +5,7 @@ import { PageSection } from '../../components/PageSection';
 import { Tag } from '../../components/Tag';
 import { useConfig } from '../../contexts/ConfigContext';
 import type { useGitStatus } from '../../hooks/useGitStatus';
+import { workspaceModeCopy } from '../../lib/workspace-mode-copy';
 
 export function ProjectFolderCard({
   project,
@@ -58,11 +59,7 @@ export function ProjectFolderCard({
         {mode && (
           <>
             <dt>Chats use</dt>
-            <dd>
-              {mode === 'worktree'
-                ? 'A fresh git worktree'
-                : 'The current checkout'}
-            </dd>
+            <dd>{workspaceModeCopy[mode].short}</dd>
           </>
         )}
       </dl>

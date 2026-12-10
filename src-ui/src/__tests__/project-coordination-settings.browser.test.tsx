@@ -1,5 +1,5 @@
 /**
- * #5062/#5065/#5068: Project settings › Brief, Memory, Models and effort and
+ * #5062/#5065/#5068: Project settings › Instructions, Memory and
  * Usage, and the Project header's goal, mounted from their production owners
  * in Chromium at 390 and 1440 pixels in both themes. Memory and usage read
  * through the real SDK clients against routed fixture responses. Each render
@@ -17,9 +17,8 @@ const fixture = `
   import React, {useState} from 'react';
   import {createRoot} from 'react-dom/client';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
-  import {BriefSection} from './src-ui/src/views/project-settings/BriefSection';
+  import {InstructionsCard} from './src-ui/src/views/project-settings/InstructionsCard';
   import {MemorySection} from './src-ui/src/views/project-settings/MemorySection';
-  import {ProjectModelsSection} from './src-ui/src/views/project-settings/ProjectModelsSection';
   import {ProjectUsageSection} from './src-ui/src/views/project-settings/ProjectUsageSection';
   import {ProjectPageHeader} from './src-ui/src/views/project-page/ProjectPageHeader';
   import {buildProjectForm} from './src-ui/src/views/project-settings/utils';
@@ -39,12 +38,10 @@ const fixture = `
     instructions:'This Project rebuilds CSV and PDF export.\\n\\nRun npm test before saying done.\\n\\nAsk before changing billing.',
     coordinatorEffort:'medium', taskProviderId:'claude', taskModel:'claude-sonnet-5-5', taskEffort:'low',
   };
-  function Form({section}) {
+  function Form() {
     const [form, setForm] = useState(buildProjectForm(project));
     const setField = (key, value) => setForm((current) => ({...current, [key]: value}));
-    return section === 'brief'
-      ? <BriefSection form={form} setField={setField}/>
-      : <ProjectModelsSection form={form} setField={setField}/>;
+    return <InstructionsCard slug="export" form={form} setField={setField} canAdoptRules={false}/>;
   }
   let root;
   window.mount = (section) => {
@@ -56,7 +53,7 @@ const fixture = `
       : <div className="page page--full"><div className="section-nav-rail__body project-settings__body">
           {section === 'memory' ? <MemorySection slug="export"/>
             : section === 'usage' ? <ProjectUsageSection slug="export"/>
-            : <Form section={section}/>}
+            : <Form/>}
         </div></div>;
     root.render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>{body}</QueryClientProvider>);
   };
@@ -181,9 +178,9 @@ async function routeApi(page: Page) {
   });
 }
 
-const SECTIONS = ['header', 'brief', 'memory', 'models', 'usage'] as const;
+const SECTIONS = ['header', 'brief', 'memory', 'usage'] as const;
 
-test('the Project brief, memory, models and usage render at 390 and 1440 in both themes', async () => {
+test('the Project instructions, memory and usage render at 390 and 1440 in both themes', async () => {
   const { page, browser, errors } = await scrollBrowserFixture(fixture, [
     scopeStub,
   ]);
@@ -224,15 +221,6 @@ test('the Project brief, memory, models and usage render at 390 and 1440 in both
                 exact: true,
               })
               .waitFor();
-          if (section === 'models')
-            expect(
-              await page
-                .getByRole('combobox', {
-                  name: 'Project chat effort',
-                  exact: true,
-                })
-                .inputValue(),
-            ).toBe('medium');
           if (section === 'usage') {
             await page.getByRole('table', { name: 'By model' }).waitFor();
             // The Project total is the sum of every Task row and the

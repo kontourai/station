@@ -6240,9 +6240,7 @@ function projectLibraryScreens(): Screen[] {
       const viewport =
         device === DESKTOP ? { width: DESKTOP.width, height: 3000 } : device;
       const slug = `gallery-library-${theme}-${device.width}`;
-      const previewId = 'project-library';
       let request: ReturnType<typeof createAuthenticatedE2ERequest>;
-      let previousEnabled: boolean | undefined;
       let createdProjectSlug: string | undefined;
       let restoreHandshake: (() => Promise<void>) | undefined;
       const screen: Screen = {
@@ -6252,20 +6250,6 @@ function projectLibraryScreens(): Screen[] {
         viewport,
         async beforeGoto(page) {
           request = createAuthenticatedE2ERequest(page.request);
-          const previews = await request.get(
-            `${resolveE2EApiBase()}/api/feature-previews`,
-          );
-          expect(previews.ok()).toBe(true);
-          const preview = (await previews.json()).data.find(
-            (entry: { id: string }) => entry.id === previewId,
-          );
-          expect(preview).toBeDefined();
-          previousEnabled = preview.enabled;
-          const enabled = await request.put(
-            `${resolveE2EApiBase()}/api/feature-previews/${previewId}`,
-            { data: { enabled: true } },
-          );
-          expect(enabled.ok()).toBe(true);
           const project = await request.post(
             `${resolveE2EApiBase()}/api/projects`,
             { data: { name: 'Quarterly research', slug } },
@@ -6362,14 +6346,6 @@ function projectLibraryScreens(): Screen[] {
             );
             expect(removed.ok()).toBe(true);
             createdProjectSlug = undefined;
-          }
-          if (previousEnabled !== undefined) {
-            const restored = await request.put(
-              `${resolveE2EApiBase()}/api/feature-previews/${previewId}`,
-              { data: { enabled: previousEnabled } },
-            );
-            expect(restored.ok()).toBe(true);
-            previousEnabled = undefined;
           }
         },
       };
@@ -7101,7 +7077,16 @@ const PROJECT_SETTINGS_DESKTOP_PAGE = { width: 1440, height: 2500 } as const;
 const PROJECT_SETTINGS_PHONE_PAGE = { width: 390, height: 1200 } as const;
 
 function projectCoordinationScreens(): Screen[] {
-  const sections = ['brief', 'memory', 'models', 'usage'] as const;
+  const sections = [
+    'brief',
+    'memory',
+    'models',
+    'usage',
+    'workspace',
+    'views',
+    'settings-list',
+    'add-view',
+  ] as const;
   return sections.flatMap((section) =>
     (['dark', 'light'] as const).flatMap((theme) =>
       [
@@ -7119,10 +7104,24 @@ function projectCoordinationScreens(): Screen[] {
         return {
           name: `project-${section}-${theme}-${size}`,
           title: `Project settings ${section} — ${theme}, ${viewport.width}px`,
-          path: `/projects/${slug}/edit?section=${section}`,
+          path:
+            section === 'settings-list'
+              ? `/projects/${slug}/settings`
+              : section === 'add-view'
+                ? `/projects/${slug}`
+                : `/projects/${slug}/settings?section=${section}`,
           viewport,
           async beforeGoto(page) {
             request = createAuthenticatedE2ERequest(page.request);
+            cleanups.push(
+              await withRoute(page, '**/.well-known/station/v1', (route) =>
+                fulfillGalleryStationHandshake(route, false, {
+                  projectAgentInstructions: true,
+                  projectViewPreferences: true,
+                  projectLibrary: true,
+                }),
+              ),
+            );
             const previews = await request.get(
               `${resolveE2EApiBase()}/api/feature-previews`,
             );
@@ -7268,7 +7267,7 @@ function projectCoordinationScreens(): Screen[] {
                 document.documentElement.setAttribute('data-theme', selected),
               theme,
             );
-            const body = page.locator('.project-settings__body');
+            const body = page.locator('.project-settings__content');
             if (section === 'brief') {
               await expect(
                 body.getByRole('textbox', { name: 'Goal', exact: true }),
@@ -7279,11 +7278,32 @@ function projectCoordinationScreens(): Screen[] {
               ).toBeVisible();
             } else if (section === 'models') {
               await expect(
-                body.getByRole('combobox', {
-                  name: 'Project chat effort',
-                  exact: true,
+                body.getByRole('combobox', { name: 'Agent', exact: true }),
+              ).toBeVisible();
+            } else if (section === 'workspace') {
+              await expect(
+                body.getByRole('textbox', { name: 'Folder' }),
+              ).toBeVisible();
+            } else if (section === 'views') {
+              await expect(
+                body.getByRole('button', { name: 'Add one of your apps' }),
+              ).toBeVisible();
+            } else if (section === 'settings-list') {
+              await expect(
+                page.getByRole('navigation', {
+                  name: 'Project settings sections',
                 }),
-              ).toHaveValue('medium');
+              ).toBeVisible();
+            } else if (section === 'add-view') {
+              await page
+                .getByRole('button', {
+                  name: viewport.width === 390 ? 'Add view' : 'Add a view',
+                  exact: true,
+                })
+                .click();
+              await expect(
+                page.getByRole('dialog', { name: 'Views in Export redesign' }),
+              ).toBeVisible();
             } else {
               await expect(
                 body.getByRole('table', { name: 'By Task' }),

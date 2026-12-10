@@ -261,7 +261,7 @@ export function ProjectKnowledgeSection({
                 }}
                 disabled={scanMutation.isPending}
               >
-                {scanMutation.isPending ? '⟳ Scanning…' : '⟳ Index directory'}
+                {scanMutation.isPending ? '⟳ Scanning…' : 'Index directory'}
               </button>
             )}
           </div>
@@ -407,7 +407,7 @@ export function ProjectKnowledgeSection({
       )}
 
       <ProjectKnowledgeDocGroup
-        title="Uploaded Documents"
+        title="Documents"
         icon={<AttachmentGlyph />}
         docs={uploadDocs}
         open={uploadOpen}
@@ -453,7 +453,7 @@ export function ProjectKnowledgeSection({
                 ? 'Uploading…'
                 : dragOver
                   ? 'Drop files here'
-                  : 'Drop files here or click to browse'}
+                  : 'Add documents'}
             </span>
             <span className="project-page__dropzone-hint">
               .md .txt .json .ts .py .yaml and more

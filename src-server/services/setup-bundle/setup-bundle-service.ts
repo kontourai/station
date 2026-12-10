@@ -117,7 +117,7 @@ function planEntries(operations: Operation[], overwrite: boolean) {
   return (
     subject: Pick<
       SetupBundlePlanEntry,
-      'kind' | 'name' | 'project' | 'availableTools'
+      'kind' | 'name' | 'project' | 'availableTools' | 'brief'
     >,
     existing: boolean,
     reason: string | undefined,
@@ -137,6 +137,14 @@ function planEntries(operations: Operation[], overwrite: boolean) {
       entry: {
         ...subject,
         action,
+        ...(subject.brief
+          ? {
+              brief: {
+                ...subject.brief,
+                replaces: action === 'overwrite' && subject.brief.replaces,
+              },
+            }
+          : {}),
         ...(action === 'conflict' ? { reason } : {}),
       },
       write:
@@ -503,7 +511,26 @@ export class SetupBundleService {
           { knownAgents: agentOwnership },
         )[0]?.message;
       add(
-        { kind: 'project', name: slug },
+        {
+          kind: 'project',
+          name: slug,
+          brief: {
+            name,
+            ...(goal !== undefined ? { goal: goal.trim() } : {}),
+            ...(starterBrief !== undefined
+              ? { instructions: starterBrief.trim() ? starterBrief : '' }
+              : {}),
+            replaces:
+              !!existing &&
+              ((!!existing.name && existing.name !== name) ||
+                (!!existing.goal &&
+                  goal !== undefined &&
+                  existing.goal !== goal.trim()) ||
+                (!!existing.instructions &&
+                  starterBrief !== undefined &&
+                  existing.instructions !== starterBrief)),
+          },
+        },
         listed,
         reason,
         () =>

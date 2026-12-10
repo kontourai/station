@@ -34,6 +34,13 @@ const TRANSITIONAL_PREVIEWS = [
     enabled: true,
     transitional: true,
   },
+  {
+    id: 'project-library',
+    label: 'Project Library',
+    description: 'Now part of the Files tab on personal Stations.',
+    enabled: true,
+    transitional: true,
+  },
 ] as const;
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */

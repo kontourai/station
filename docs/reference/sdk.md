@@ -7891,8 +7891,7 @@ owner loads bounded body pages only after a turn is selected.
 carry the Station and authority; pass the host request scope, and an
 `isCurrent` check when the connection can change. A malformed entry is
 withheld and the page reads as `partial`. Gate on `readProjectLibraryCapability`
-(the `projectLibrary` flag); with the `project-library` preview off, routes
-answer `feature_preview_disabled`.
+(the `projectLibrary` flag). A hosted Station leaves the Library unmounted.
 
 ## Reviewed Project context and learning
 

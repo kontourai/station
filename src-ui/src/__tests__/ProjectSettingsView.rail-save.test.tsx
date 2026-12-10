@@ -1,0 +1,452 @@
+/** @vitest-environment jsdom */
+
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { StationHttpError } from '@kontourai/station-sdk/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { ProjectSettingsView } from '../views/ProjectSettingsView';
+
+const fixture = vi.hoisted(() => {
+  const initial = {
+    id: 'project-1',
+    slug: 'dispatch',
+    name: 'Dispatch',
+    workingDirectory: '/example/dispatch',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+  return {
+    initial,
+    project: { ...initial } as Record<string, unknown>,
+    scope: {
+      apiBase: 'https://station.test',
+      authorityKey: 'operator',
+      isCurrent: () => true,
+    },
+    previews: new Set<string>(),
+    repository: null as object | null,
+    repositoryError: false,
+    sharing: 'unavailable',
+    mobile: false,
+    externalEngine: false,
+    layouts: [] as { id: string; slug: string; name: string; type: string }[],
+    update: vi.fn(),
+    read: vi.fn(),
+    navigate: vi.fn(),
+  };
+});
+vi.mock('../contexts/AgentsContext', () => ({
+  useAgents: () => [{ slug: agentId('reviewer'), name: 'Reviewer' }],
+}));
+vi.mock('../contexts/ConfigContext', () => ({
+  useConfig: () => ({
+    newChatDefault: { agent: agentId('reviewer') },
+    defaultApprovalMode: 'ask',
+  }),
+}));
+vi.mock('../hooks/useResolvedProjectChatDefault', () => ({
+  useResolvedProjectChatDefault: () => ({
+    externalEngine: fixture.externalEngine,
+    engineLabel: fixture.externalEngine ? 'Outside engine' : 'Station',
+    providerLabel: 'Provider',
+    engineConnectionId: fixture.externalEngine ? 'fixture-engine' : undefined,
+    selection: {
+      agentConnections: [
+        { id: 'fixture-engine', name: 'Outside engine', config: {} },
+      ],
+      modelConnections: [],
+    },
+  }),
+}));
+vi.mock('../views/project-page/ProjectDefaultsCard', () => ({
+  ProjectEngineAccount: ({
+    children,
+  }: {
+    children: (account: string) => string;
+  }) => <>{children('account@example.test')}</>,
+}));
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => fixture.scope,
+}));
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: fixture.navigate }),
+}));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useScopedProjectQuery: () => ({ data: fixture.project, refetch: vi.fn() }),
+}));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibility: () => ({
+    flags: fixture.previews,
+    previewsLoading: false,
+  }),
+  useSurfaceVisibilityFlags: () => fixture.previews,
+}));
+vi.mock('../hooks/useIsMobile', () => ({ useIsMobile: () => fixture.mobile }));
+vi.mock('@kontourai/station-sdk/project-room-coordinator', () => ({
+  useProjectRoomCoordinatorCapability: () => ({ data: true }),
+}));
+vi.mock('@kontourai/station-sdk/project-access', () => ({
+  useProjectSharingEnablement: () => ({ data: { enable: fixture.sharing } }),
+}));
+vi.mock('@kontourai/station-sdk/client', async (original) => ({
+  ...(await original()),
+  getProject: (...args: unknown[]) => fixture.read(...args),
+  readProjectSettingsCapabilities: async () => ({
+    instructions: true,
+    views: true,
+  }),
+}));
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original()),
+  useUpdateProjectMutation: () => ({ mutateAsync: fixture.update }),
+  useProjectLayoutsQuery: () => ({ data: fixture.layouts }),
+  usePluginsQuery: () => ({ data: [] }),
+  useGitStatusQuery: () => ({ data: { isRepo: true } }),
+  usePullRequestContextQuery: () => ({
+    data: fixture.repository,
+    isError: fixture.repositoryError,
+    refetch: vi.fn(),
+  }),
+  useProjectIconCandidatesQuery: () => ({ data: [] }),
+  useProjectDeletionPreviewQuery: () => ({
+    data: {
+      removes: { layouts: 1, knowledgeDocuments: 2, schedules: 1 },
+      stops: { runningSessions: 1 },
+      keeps: { tasks: 2, sessions: 3 },
+    },
+  }),
+  useProjectLifecycleMutation: () => ({}),
+  useDeleteProjectMutation: () => ({}),
+  useKnowledgeDocsQuery: () => ({
+    data: [
+      { id: 'background-doc', filename: 'background.md' },
+      { id: 'rules-1', filename: 'project-rules.md' },
+    ],
+  }),
+  useKnowledgeDocContentQuery: (_slug: string, id: string) => ({
+    refetch: async () => ({
+      isSuccess: true,
+      data:
+        id === 'rules-1' ? 'Review the queue every morning.' : 'Reference data',
+    }),
+  }),
+}));
+vi.mock('../contexts/useShowSurface', () => ({
+  useShowSurface: () => vi.fn(),
+}));
+
+const clients: QueryClient[] = [];
+afterEach(() => {
+  cleanup();
+  for (const client of clients.splice(0)) client.clear();
+});
+beforeEach(() => {
+  fixture.project = { ...fixture.initial };
+  fixture.previews.clear();
+  fixture.repository = { available: false, cause: 'no-remote' };
+  fixture.repositoryError = false;
+  fixture.sharing = 'unavailable';
+  fixture.mobile = false;
+  fixture.externalEngine = false;
+  fixture.layouts = [];
+  fixture.update
+    .mockReset()
+    .mockImplementation(async ({ slug: _, requestScope: __, ...changes }) => ({
+      ...fixture.project,
+      ...changes,
+    }));
+  fixture.read.mockReset().mockImplementation(async () => fixture.project);
+});
+
+function settings(section = '') {
+  window.history.replaceState(
+    {},
+    '',
+    `/projects/dispatch/settings${section ? `?section=${section}` : ''}`,
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  return render(
+    <QueryClientProvider client={client}>
+      <ProjectSettingsView slug="dispatch" />
+    </QueryClientProvider>,
+  );
+}
+function rail() {
+  return within(
+    screen.getByRole('navigation', { name: 'Project settings sections' }),
+  );
+}
+
+test('previews off: exactly General, Workspace, Chat defaults, Tools and Views', async () => {
+  settings('general');
+  expect(
+    rail()
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['General', 'Workspace', 'Chat defaults', 'Tools', 'Views']);
+  expect(
+    await screen.findByRole('heading', { name: 'Instructions for agents' }),
+  ).toBeTruthy();
+});
+
+test('Pull requests is hidden while pending and reachable on failure or a supported remote', () => {
+  fixture.repository = null;
+  const mounted = settings('general');
+  expect(rail().queryByRole('link', { name: 'Pull requests' })).toBeNull();
+  fixture.repositoryError = true;
+  mounted.rerender(
+    <QueryClientProvider client={clients[0]}>
+      <ProjectSettingsView slug="dispatch" />
+    </QueryClientProvider>,
+  );
+  expect(rail().getByRole('link', { name: 'Pull requests' })).toBeTruthy();
+  fixture.repositoryError = false;
+  fixture.repository = { available: true, provider: 'gitlab' };
+  mounted.rerender(
+    <QueryClientProvider client={clients[0]}>
+      <ProjectSettingsView slug="dispatch" />
+    </QueryClientProvider>,
+  );
+  expect(rail().getByRole('link', { name: 'Pull requests' })).toBeTruthy();
+});
+
+test.each(['direct', 'operator-passkey', 'operator-sign-in', 'shared'])(
+  'People is reachable when sharing is %s',
+  (enable) => {
+    fixture.sharing = enable === 'shared' ? 'unavailable' : enable;
+    fixture.project.sharingEnabled = enable === 'shared';
+    settings('general');
+    expect(rail().getByRole('link', { name: 'People' })).toBeTruthy();
+  },
+);
+
+test('the old Brief link opens General and a disabled Memory link explains how to enable it', async () => {
+  const mounted = settings('brief');
+  expect(await screen.findByLabelText('Goal')).toBeTruthy();
+  expect(window.location.search).toBe('?section=general');
+  mounted.unmount();
+  settings('memory');
+  expect(
+    screen.getByText('Project memory, models and usage is off'),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Open Feature previews' }),
+  ).toBeTruthy();
+});
+
+test('General describes the display text, enforces the brief limits, and shows the Delete preview inline', async () => {
+  settings('general');
+  expect(
+    await screen.findByRole('heading', { name: 'Name and icon' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByText("Shown with the project in Station. Agents don't see it."),
+  ).toBeTruthy();
+  expect((screen.getByLabelText('Goal') as HTMLInputElement).maxLength).toBe(
+    200,
+  );
+  expect(
+    (screen.getByLabelText('Instructions') as HTMLTextAreaElement).maxLength,
+  ).toBe(16_000);
+  expect(screen.getByText('0 / 16,000')).toBeTruthy();
+  expect(screen.getByText('Removes')).toBeTruthy();
+  expect(screen.getByText('Stops')).toBeTruthy();
+  expect(screen.getByText('Keeps')).toBeTruthy();
+});
+
+test('Copy them here only fills the draft until the operator saves', async () => {
+  settings('general');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Copy them here' }),
+  );
+  const instructions = screen.getByLabelText(
+    'Instructions',
+  ) as HTMLTextAreaElement;
+  await waitFor(() =>
+    expect(instructions.value).toBe('Review the queue every morning.'),
+  );
+  expect(fixture.update).not.toHaveBeenCalled();
+  fixture.read.mockResolvedValue({
+    ...fixture.project,
+    instructions: instructions.value,
+    instructionsMigratedAt: '2026-01-01',
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(fixture.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instructions: instructions.value,
+        rulesAdopted: true,
+      }),
+    ),
+  );
+});
+
+test('the draft discards edits and shows Saved after the fresh read matches', async () => {
+  settings('general');
+  const name = await screen.findByLabelText(/Name \*/);
+  fireEvent.change(name, { target: { value: 'Draft' } });
+  expect(screen.getByText('Unsaved changes')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect((name as HTMLInputElement).value).toBe('Dispatch');
+  fireEvent.change(name, { target: { value: 'Updated dispatch' } });
+  let acknowledge: ((value: Record<string, unknown>) => void) | undefined;
+  fixture.read.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        acknowledge = resolve;
+      }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(fixture.read).toHaveBeenCalled());
+  expect(screen.queryByText('Saved')).toBeNull();
+  acknowledge?.({ ...fixture.project, name: 'Updated dispatch' });
+  expect(await screen.findByText('Saved')).toBeTruthy();
+});
+
+test('a proven refusal shows Not saved and keeps the draft', async () => {
+  settings('general');
+  const name = await screen.findByLabelText(/Name \*/);
+  fireEvent.change(name, { target: { value: 'Draft' } });
+  fixture.update.mockRejectedValue(
+    new StationHttpError(403, 'Project settings are locked.', {
+      persisted: false,
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Not saved')).toBeTruthy();
+  expect((name as HTMLInputElement).value).toBe('Draft');
+});
+
+test('Pull requests waits for Save', async () => {
+  fixture.previews.add('pull-request-agent-feedback');
+  fixture.repository = {
+    available: true,
+    provider: 'github',
+    automation: { feedback: true },
+  };
+  settings('pull-requests');
+  fireEvent.click(
+    await screen.findByRole('switch', { name: 'Watch Task pull requests' }),
+  );
+  expect(screen.getByText('Unsaved changes')).toBeTruthy();
+  expect(fixture.update).not.toHaveBeenCalled();
+  fixture.read.mockResolvedValue({
+    ...fixture.project,
+    pullRequestWatch: { enabled: true, maxFixAttempts: 3 },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(fixture.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pullRequestWatch: { enabled: true, maxFixAttempts: 3 },
+      }),
+    ),
+  );
+});
+
+test('phone settings shows values in the section list and opens a detail with a back link', async () => {
+  fixture.mobile = true;
+  settings();
+  const general = rail().getByRole('link', { name: 'General Dispatch' });
+  fireEvent.click(general);
+  expect(
+    await screen.findByRole('heading', { name: 'Name and icon' }),
+  ).toBeTruthy();
+  expect(window.location.search).toBe('?section=general');
+  fireEvent.click(screen.getByRole('link', { name: 'Back to settings' }));
+  expect(rail().getByRole('link', { name: 'General Dispatch' })).toBeTruthy();
+});
+
+test('Chat defaults shows the named Station agent and exposes provider only for Station engines', async () => {
+  const station = settings('chat-defaults');
+  expect(
+    await screen.findByRole('option', { name: 'Station default (Reviewer)' }),
+  ).toBeTruthy();
+  expect(screen.getByText('Runs on Station.')).toBeTruthy();
+  expect(screen.getByRole('combobox', { name: 'Provider' })).toBeTruthy();
+  station.unmount();
+  fixture.externalEngine = true;
+  settings('chat-defaults');
+  expect(
+    await screen.findByText('Provider · account@example.test'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('combobox', { name: 'Provider' })).toBeNull();
+  const engineLink = screen.getByRole('link', { name: /Change in Customize/ });
+  expect(engineLink.getAttribute('href')).toBe(
+    '/customize/engines/fixture-engine',
+  );
+});
+
+test('Chat defaults keeps both last-used choices and the offered agent list in the draft until Save', async () => {
+  settings('chat-defaults');
+  expect(
+    await screen.findByRole('option', { name: 'Full access' }),
+  ).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'Use the last model I picked instead',
+    }),
+  );
+  fireEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'Use the last mode I picked instead',
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+  const dialog = screen.getByRole('dialog', {
+    name: 'Agents offered in Dispatch',
+  });
+  fireEvent.click(within(dialog).getByRole('checkbox'));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+  expect(screen.getByText('0 of 1 agents')).toBeTruthy();
+  expect(screen.getByText('Unsaved changes')).toBeTruthy();
+  expect(fixture.update).not.toHaveBeenCalled();
+  fixture.read.mockResolvedValue({
+    ...fixture.project,
+    defaultModelSelection: 'last-used',
+    defaultApprovalModeSelection: 'last-used',
+    agents: [],
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved')).toBeTruthy();
+  expect(fixture.update).toHaveBeenCalledWith(
+    expect.objectContaining({
+      defaultModelSelection: 'last-used',
+      defaultApprovalModeSelection: 'last-used',
+      agents: [],
+    }),
+  );
+});
+
+test('Views keeps Overview and Files fixed and writes Tasks visibility only on Save', async () => {
+  fixture.layouts = [
+    { id: 'tasks', slug: 'tasks', name: 'Tasks', type: 'tasks' },
+  ];
+  settings('views');
+  expect(await screen.findAllByText('Always shown')).toHaveLength(2);
+  expect(screen.getAllByRole('switch')).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Move Tasks' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('switch', { name: 'Show Tasks as a tab' }));
+  expect(fixture.update).not.toHaveBeenCalled();
+  fixture.read.mockResolvedValue({
+    ...fixture.project,
+    views: { hidden: ['tasks'] },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved')).toBeTruthy();
+  expect(fixture.update).toHaveBeenCalledWith(
+    expect.objectContaining({ views: { hidden: ['tasks'] } }),
+  );
+});

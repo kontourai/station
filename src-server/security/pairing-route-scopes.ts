@@ -5365,8 +5365,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/projects/:slug/working-configuration' },
     { method: 'PUT', path: '/api/projects/:slug/working-configuration' },
     // #5067: the Project Library. Files this Station keeps for the Project
-    // (its Library folder and its Tasks' kept outputs), behind the
-    // `project-library` preview and the current Project operator. Upload and
+    // (its Library folder and its Tasks' kept outputs) are operator-only. Upload and
     // remove write only inside the Project's Library folder; no command,
     // model call or other-Station data. Reads take the read tier, writes the
     // operate tier, as their family does.

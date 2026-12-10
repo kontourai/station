@@ -104,6 +104,7 @@ export interface ProjectDeletionPreview {
     readonly layouts: number;
     /** Knowledge documents stored with the Project. */
     readonly knowledgeDocuments: number;
+    readonly libraryFiles?: number;
     /** Scheduled jobs that belong to the Project. */
     readonly schedules: number;
   };

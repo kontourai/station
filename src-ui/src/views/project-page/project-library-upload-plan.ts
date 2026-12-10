@@ -12,6 +12,7 @@ export interface PickedFile {
 
 export interface LibraryUploadPlan<F extends PickedFile> {
   accepted: { file: F; relativePath: string }[];
+  refusals: { path: string; message: string }[];
   /** Files left out, by reason; hidden files and node_modules are expected. */
   skipped: {
     hidden: number;
@@ -30,20 +31,33 @@ export function planLibraryUpload<F extends PickedFile>(
 ): LibraryUploadPlan<F> {
   const plan: LibraryUploadPlan<F> = {
     accepted: [],
+    refusals: [],
     skipped: { hidden: 0, nodeModules: 0, invalid: 0, tooLarge: 0 },
   };
   for (const file of files) {
-    const parsed = projectLibraryUploadPath(
-      file.webkitRelativePath || file.name,
-    );
+    const path = file.webkitRelativePath || file.name;
+    const parsed = projectLibraryUploadPath(path);
     if (!parsed.ok) {
       if (parsed.reason === 'hidden') plan.skipped.hidden += 1;
       else if (parsed.reason === 'node_modules') plan.skipped.nodeModules += 1;
       else plan.skipped.invalid += 1;
+      plan.refusals.push({
+        path,
+        message:
+          parsed.reason === 'hidden'
+            ? 'Hidden file'
+            : parsed.reason === 'node_modules'
+              ? 'In node_modules'
+              : 'Invalid path',
+      });
       continue;
     }
     if (file.size > PROJECT_LIBRARY_UPLOAD_MAX_BYTES) {
       plan.skipped.tooLarge += 1;
+      plan.refusals.push({
+        path,
+        message: `Over ${PROJECT_LIBRARY_UPLOAD_MAX_BYTES / (1024 * 1024)} MB`,
+      });
       continue;
     }
     plan.accepted.push({ file, relativePath: parsed.path });

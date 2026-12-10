@@ -157,6 +157,7 @@ export class FileStorageAdapter implements IStorageAdapter {
           workingDirectory: config.workingDirectory,
           layoutCount,
           hasKnowledge: hasLocalKnowledgeMetadata(this.projectHomeDir, name),
+          ...(config.views ? { views: config.views } : {}),
           defaultProviderId:
             withoutLockedProjectOverrides(config).defaultProviderId,
           ...(config.position !== undefined
@@ -597,7 +598,27 @@ export class FileStorageAdapter implements IStorageAdapter {
   async deleteLayout(projectSlug: string, layoutSlug: string): Promise<void> {
     assertSafeLayoutPathSegment('project slug', projectSlug);
     assertSafeLayoutPathSegment('layout slug', layoutSlug);
-    await this.layoutRevision(projectSlug, layoutSlug).remove();
+    await this.#transactions.deleteLayout(projectSlug, layoutSlug, (value) => {
+      const project = parseProjectConfig(value);
+      const { views } = project;
+      if (
+        !views?.order?.includes(layoutSlug) &&
+        !views?.hidden?.includes(layoutSlug)
+      )
+        return undefined;
+      return parseProjectConfig({
+        ...project,
+        views: {
+          ...views,
+          ...(views?.order
+            ? { order: views.order.filter((slug) => slug !== layoutSlug) }
+            : {}),
+          ...(views?.hidden
+            ? { hidden: views.hidden.filter((slug) => slug !== layoutSlug) }
+            : {}),
+        },
+      });
+    });
   }
 
   findLayoutsUsingAgent(agentSlug: string): LayoutAgentReference[] {

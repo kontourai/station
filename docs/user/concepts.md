@@ -37,10 +37,9 @@ standalone request you can finish in one conversation.
 
 ### Example Project brief
 
-Enable **Project brief, memory and models** in **Settings → Advanced →
-Feature previews**, then open **Brief** in Project settings. Put one line in
-**Goal** and the fuller instructions in **Instructions**. Save the brief for
-new Sessions in the Project.
+Open **Project settings → General → Instructions for agents**. Put one
+line in **Goal** and the fuller instructions in **Instructions**. Save
+the brief for new chats and Tasks in the Project.
 
 **Goal**
 
@@ -238,20 +237,19 @@ this does and does not cover.
 
 ### Library
 
-Turn on **Project Library** in Settings → Advanced → Feature previews.
-
 A Project's **Library**, on its **Files** tab, lists the files
 people add and the files its Tasks keep, newest first. Filter it by **Added by
 people**, **Kept by Tasks**, or one Task; **Preview** opens text and PNG files
 inline and offers **Download** for the rest.
 
-- **Add files** or **Add folder** uploads into the Project. A folder keeps its
+- **Add files** or **Add a folder** uploads into the Project. A folder keeps its
   layout; hidden files (such as `.git` or `.env`) and installed-package folders are
-  skipped, and each file can be up to 25 MB.
-- Every chat in the Project can read the Library, whatever its engine: agents
+  skipped. Each file can be up to 25 MB, with up to 2,000 uploads and 2 GiB
+  of uploaded data in each Project.
+- The operator’s chats in the Project can read the Library on every engine. Agents
   list it with `list_project_library` and read a file with
   `read_project_library_file`. A chat started before its Project was recorded
-  is refused; start a new chat in the Project.
+  is refused. Start a new chat in the Project. Files are provided as data.
 - A kept Task output stays where its Task keeps it. The Library shows it with a
   link to its Task, and as **Orphaned** once that Task is deleted. It is still
   listed and readable.

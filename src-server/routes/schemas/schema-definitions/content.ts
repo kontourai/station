@@ -14,6 +14,7 @@ import {
   PROJECT_GOAL_MAX_CHARS,
   PROJECT_INSTRUCTIONS_MAX_CHARS,
 } from '@kontourai/station-contracts/project-session-context';
+import { MAX_PULL_REQUEST_FIX_ATTEMPTS } from '@kontourai/station-contracts/pull-request-watch';
 import {
   SKILL_COMMAND_NAME_PATTERN,
   SKILL_COMMAND_NAME_RULE,
@@ -30,6 +31,7 @@ import {
   AUTHORED_ARTIFACT_MAX_CHARS,
   authoredArtifactBudgetMessage,
 } from '../../../../src-shared/authored-artifact-limits.js';
+import { projectViewPreferencesSchema } from '../../../domain/file-storage-schemas.js';
 import { isSafePathSegment } from '../../../knowledge-index/path-safety.js';
 import { personalBoardDefinitionSchema } from './personal-board.js';
 
@@ -242,6 +244,14 @@ export const projectCreateSchema = z
       .nullable()
       .optional(),
     description: z.string().optional(),
+    views: z
+      .custom<
+        import('@kontourai/station-contracts/project').ProjectViewPreferences
+      >(
+        (value) => projectViewPreferencesSchema.safeParse(value).success,
+        'Invalid project view preferences',
+      )
+      .optional(),
     // #5062: the Project brief. `null` or an empty string drops it.
     goal: z
       .string()
@@ -315,7 +325,20 @@ export const projectCreateSchema = z
   })
   .passthrough();
 
-export const projectUpdateSchema = projectCreateSchema.partial();
+export const projectUpdateSchema = projectCreateSchema.partial().extend({
+  rulesAdopted: z.boolean().optional(),
+  pullRequestWatch: z
+    .object({
+      enabled: z.boolean(),
+      maxFixAttempts: z
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_PULL_REQUEST_FIX_ATTEMPTS),
+    })
+    .strict()
+    .optional(),
+});
 
 /** archive#3315: the full desired sidebar order, as project slugs. */
 export const projectReorderSchema = z

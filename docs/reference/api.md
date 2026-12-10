@@ -10156,7 +10156,7 @@ Older hosts or disabled previews return unavailable/preview guidance.
 | --- | --- | --- |
 | GET | `/api/projects/:slug/working-configuration` | Discover bounded repository guidance and read the current reviewed defaults. |
 | PUT | `/api/projects/:slug/working-configuration` | Apply an exact Project/revision/source-digest draft with a stable operation id. Runs no command. |
-| GET | `/api/projects/:slug/library` | The Project Library: uploads and kept Task outputs, newest first (`project-library` preview, Project operator). |
+| GET | `/api/projects/:slug/library` | The Project Library: uploads and kept Task outputs, newest first (personal Station, operator only). |
 | PUT | `/api/projects/:slug/library/uploads?path=` | Add or replace one upload (raw bytes, up to 25 MB). Hidden paths and `node_modules` are refused. |
 | DELETE | `/api/projects/:slug/library/uploads?path=` | Remove one upload. |
 | GET | `/api/projects/:slug/library/uploads/content?path=` | One upload's bytes; text, JSON and a validated PNG inline, everything else as a download. |
@@ -10169,11 +10169,10 @@ Older hosts or disabled previews return unavailable/preview guidance.
 | GET | `/api/analytics/reviewed-tariffs` | Read the private reviewed tariff configuration and revision. |
 | PUT | `/api/analytics/reviewed-tariffs` | Review bounded Bearing catalog bytes and exact tariff bindings under a stable operation id/revision. |
 
-The Project Library routes serve only while the `project-library` Feature
-Preview is on; with it off they answer 404 `feature_preview_disabled`. A
-personal Station advertises the `projectLibrary` capability flag either way, as
-it does `pullRequestFeedback` and `projectSchedules`; a hosted Station mounts
-none of them and withdraws the flag.
+A personal Station advertises the `projectLibrary` capability flag. A hosted
+Station leaves the Library routes unmounted. Each Project accepts up to 2,000
+uploads and 2 GiB of uploaded data. An upload that crosses either limit returns
+413 `library-full` with `persisted: false`.
 
 Learning requests include `x-station-learning-project-id` with the immutable
 Project incarnation. It grants no authority; a reused slug refuses before owner

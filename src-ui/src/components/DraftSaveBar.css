@@ -1,0 +1,15 @@
+.draft-save-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.draft-save-bar--sticky {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  padding: var(--k-space-3) 0;
+  background: var(--k-bg);
+  border-top: 1px solid var(--k-border);
+}

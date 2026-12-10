@@ -5,7 +5,8 @@ import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { ProjectPullRequestSettings } from '../ProjectPullRequestSettings';
+import ProjectPullRequestSettings from '../ProjectPullRequestSettings';
+import { useProjectPullRequestContext } from '../pull-request-settings-queries';
 
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => new Set(['pull-request-agent-feedback']),
@@ -26,6 +27,24 @@ afterEach(() => {
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
 });
+
+function PullRequestPanel({ active }: { active: boolean }) {
+  const repository = useProjectPullRequestContext(
+    'widgets',
+    project.workingDirectory,
+    active,
+  );
+  if (!active || !repository.isSuccess) return null;
+  const data = repository.data;
+  return (
+    <ProjectPullRequestSettings
+      available={data?.available === true && data.automation?.feedback === true}
+      watch={undefined}
+      setField={() => {}}
+      onFeedbackChange={() => {}}
+    />
+  );
+}
 
 test('inactive settings render no placeholder and remount rechecks the repository before offering controls', async () => {
   const authority = {
@@ -71,14 +90,7 @@ test('inactive settings render no placeholder and remount rechecks the repositor
   clients.push(client);
   const panel = (active: boolean) => (
     <QueryClientProvider client={client}>
-      <ProjectPullRequestSettings
-        project={project}
-        slug="widgets"
-        active={active}
-        feedbackAvailable={false}
-        onSaved={() => {}}
-        onSources={() => {}}
-      />
+      <PullRequestPanel active={active} />
     </QueryClientProvider>
   );
   const first = render(panel(false));
@@ -94,7 +106,7 @@ test('inactive settings render no placeholder and remount rechecks the repositor
   render(panel(true));
   await waitFor(() => expect(contextReads).toBe(2));
   expect(
-    await screen.findByText('Add a repository to use pull requests'),
+    await screen.findByText('Automatic feedback is unavailable here'),
   ).toBeTruthy();
   expect(
     screen.queryByRole('switch', { name: 'Watch Task pull requests' }),

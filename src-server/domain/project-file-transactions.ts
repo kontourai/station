@@ -315,6 +315,32 @@ export class ProjectFileTransactions {
     await revision.createLayout(layoutSlug, value);
   }
 
+  async deleteLayout<T>(
+    projectSlug: string,
+    layoutSlug: string,
+    updateProject: (value: unknown) => T | undefined,
+  ): Promise<void> {
+    await this.#withProjectLock(projectSlug, async () => {
+      const current = this.#readValidatedProject(projectSlug);
+      const path = this.layoutPath(projectSlug, layoutSlug);
+      if (readFingerprint(path) === null)
+        throw new FileStorageNotFoundError('Layout not found');
+      const next = updateProject(current.value);
+      if (next === undefined) {
+        await this.#remove(path);
+        return;
+      }
+      const projectPath = this.projectPath(projectSlug);
+      await this.#publish(projectPath, next);
+      try {
+        await this.#remove(path);
+      } catch (error) {
+        await this.#publish(projectPath, current.value);
+        throw error;
+      }
+    });
+  }
+
   async upsertRecord<T extends { id: string; projectId: string }>(
     projectSlug: string,
     expectedProjectId: string,

@@ -130,7 +130,14 @@ export const PROJECT_BRIEF_RECORD_FIELDS = [
   'taskEffort',
 ] as const;
 
+export interface ProjectViewPreferences {
+  order?: string[];
+  hidden?: string[];
+}
+
 export interface ProjectConfig {
+  /** Operator presentation preferences for Project tabs. */
+  views?: ProjectViewPreferences;
   /** Project sharing status for a caller already authorized to read this Project. */
   sharingEnabled?: boolean;
   personalLayouts?: 'off' | 'project-panes' | 'allowed-plugins';
@@ -260,6 +267,7 @@ export interface ProjectCreationRequest {
 }
 
 export interface ProjectMetadata {
+  views?: ProjectViewPreferences;
   /** Project sharing status for a caller already authorized to read this Project. */
   sharingEnabled?: boolean;
   /** Verified repository acquisition, when this Project has one. */

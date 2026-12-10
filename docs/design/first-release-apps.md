@@ -118,7 +118,7 @@ On a phone: The same screen in one column.
 On a phone: The same view in one column.
 
 1. **Knowledge Docs as a view tab in Notes API, with its own sub-tabs (Library, Ask, Sources) and its real pane action "Summarize selected documents".** _(layout; slice 3.9)_
-2. **The "+" menu: Views in Notes API, "Add one of your apps", then "Find apps with a project view".** Release desk reads "Shows this project only" and Daily brief "Not for projects". It matches the Add view menu in Projects. _(layout; slice 3.9)_
+2. **The "+" menu: Views in Notes API, "Add one of your apps", then "Find apps with a project view".** Daily brief reads "Not for projects". Project settings shows the originating app and scope on each view row. It matches the Add view menu in Projects. _(layout; slice 3.9)_
 3. **Project layouts and plugin layouts in projects exist today, so picking from "your apps" is a regroup.** _(layout; slice 3.9)_
 
 ### `apps-10` Make your own app

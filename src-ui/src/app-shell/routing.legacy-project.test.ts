@@ -4,6 +4,8 @@ import { getLegacyPathRedirect, resolveViewFromPath } from './routing';
 test.each([
   ['/projects/demo?section=overview', '/projects/demo'],
   ['/projects/demo?section=sources', '/projects/demo/files'],
+  ['/projects/demo?section=resources', '/projects/demo/files'],
+  ['/projects/demo/settings?section=knowledge', '/projects/demo/files'],
   [
     '/projects/demo?section=tasks&tasksView=list',
     '/projects/demo/layouts/tasks?view=list',
@@ -34,14 +36,14 @@ test.each([
 test.each(['%2f%2fexample.test', '%2e%2e', 'one%2ftwo'])(
   'a redirect with the encoded slug %s stays under /projects/',
   (slug) => {
-    const destination = getLegacyPathRedirect(
-      `/projects/${slug}?section=sources`,
-    );
-    if (!destination) throw new Error('Expected a local redirect');
-    expect(
-      new URL(destination, 'https://station.example.test').pathname.startsWith(
-        '/projects/',
-      ),
-    ).toBe(true);
+    for (const section of ['sources', 'resources', 'knowledge']) {
+      const destination = getLegacyPathRedirect(
+        `/projects/${slug}?section=${section}`,
+      );
+      if (!destination) throw new Error('Expected a local redirect');
+      const url = new URL(destination, 'https://station.example.test');
+      expect(url.origin).toBe('https://station.example.test');
+      expect(url.pathname.startsWith('/projects/')).toBe(true);
+    }
   },
 );

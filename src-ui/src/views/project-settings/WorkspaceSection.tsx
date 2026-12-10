@@ -1,0 +1,132 @@
+import type { PullRequestClientContext } from '@kontourai/station-contracts/pull-request-provider';
+import { EnvironmentPicker } from '../../components/EnvironmentPicker';
+import { PageRow } from '../../components/PageRow';
+import { PageSection } from '../../components/PageSection';
+import { PathAutocomplete } from '../../components/PathAutocomplete';
+import { useConfig } from '../../contexts/ConfigContext';
+import { useGitStatus } from '../../hooks/useGitStatus';
+import {
+  stationWorkspaceModeLabel,
+  workspaceModeCopy,
+} from '../../lib/workspace-mode-copy';
+import { ProjectCheckoutFreshnessNotice } from './ProjectCheckoutFreshnessNotice';
+import { ProjectKeptWorktrees } from './ProjectKeptWorktrees';
+import type { ProjectForm, SetProjectField } from './types';
+
+export default function WorkspaceSection({
+  slug,
+  savedFolder,
+  form,
+  setField,
+  repository,
+  remoteDisplay,
+}: {
+  slug: string;
+  savedFolder?: string;
+  form: ProjectForm;
+  setField: SetProjectField;
+  repository?: PullRequestClientContext;
+  remoteDisplay?: string;
+}) {
+  const config = useConfig();
+  const git = useGitStatus(slug, savedFolder);
+  const sameFolder =
+    (savedFolder ?? '') === (form.workingDirectory ?? '').trim();
+  const status = sameFolder ? git.data : undefined;
+  const remote = repository?.available
+    ? [
+        repository.host,
+        repository.repository.owner,
+        repository.repository.name,
+      ].join('/')
+    : remoteDisplay;
+  const gitLine = status?.isRepo
+    ? [
+        status.branch && `Branch ${status.branch}`,
+        remote
+          ? `Remote ${remote}`
+          : status.remote === 'absent'
+            ? 'No remote'
+            : undefined,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : status?.isRepo === false
+      ? 'Not a Git repository'
+      : undefined;
+  const options = [
+    [
+      'inherit',
+      stationWorkspaceModeLabel(
+        config?.defaultWorkspaceIsolation,
+        config !== null,
+      ),
+      '',
+    ],
+    [
+      'shared',
+      workspaceModeCopy.shared.label,
+      'Chats change the files in the project folder.',
+    ],
+    [
+      'worktree',
+      workspaceModeCopy.worktree.label,
+      status?.isRepo === false
+        ? 'Needs a Git repository'
+        : 'Each chat works on its own branch in its own copy.',
+    ],
+  ] as const;
+  return (
+    <>
+      <PageSection title="Folder">
+        <label className="sr-only" htmlFor="project-working-directory">
+          Folder
+        </label>
+        <PathAutocomplete
+          id="project-working-directory"
+          autoFocus={false}
+          suggestionsInitiallyOpen={false}
+          value={form.workingDirectory ?? ''}
+          onChange={(value) => setField('workingDirectory', value)}
+          browseLabel="Browse"
+          className="editor-input path-autocomplete__input"
+        />
+        {gitLine && <p className="editor-hint">{gitLine}</p>}
+        <ProjectCheckoutFreshnessNotice slug={slug} />
+        <ProjectKeptWorktrees slug={slug} />
+      </PageSection>
+      <PageSection
+        title="Runs on"
+        description="The computer that runs this project's chats and Tasks."
+      >
+        <EnvironmentPicker
+          id="project-default-environment"
+          value={form.defaultEnvironment ?? { kind: 'current' }}
+          onChange={(value) => setField('defaultEnvironment', value)}
+        />
+      </PageSection>
+      <PageSection title="How chats use the folder">
+        <div role="radiogroup" aria-label="How chats use the folder">
+          {options.map(([mode, label, hint]) => (
+            <PageRow
+              key={mode}
+              label={
+                <label htmlFor={`project-workspace-${mode}`}>{label}</label>
+              }
+              description={hint || undefined}
+            >
+              <input
+                id={`project-workspace-${mode}`}
+                type="radio"
+                name="project-workspace-mode"
+                checked={form.defaultWorkspaceIsolation === mode}
+                disabled={mode === 'worktree' && status?.isRepo === false}
+                onChange={() => setField('defaultWorkspaceIsolation', mode)}
+              />
+            </PageRow>
+          ))}
+        </div>
+      </PageSection>
+    </>
+  );
+}

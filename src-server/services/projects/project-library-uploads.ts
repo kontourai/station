@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Dirent } from 'node:fs';
+import { constants, type Dirent } from 'node:fs';
 import {
   lstat,
   mkdir,
@@ -7,22 +7,26 @@ import {
   readdir,
   realpath,
   rename,
+  rm,
   rmdir,
   unlink,
 } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import {
   PROJECT_LIBRARY_LIST_MAX_UPLOADS,
+  PROJECT_LIBRARY_MAX_UPLOAD_BYTES,
   PROJECT_LIBRARY_UPLOAD_MAX_BYTES,
   type ProjectLibraryUpload,
   projectLibraryUploadPath,
 } from '@kontourai/station-contracts/project-library';
+import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { isCanonicalPathStrictlyWithin } from '../../utils/path-containment.js';
 
 /** A path the Library refuses: invalid, hidden, `node_modules`, or a link. */
 export class ProjectLibraryPathError extends Error {}
 export class ProjectLibraryNotFoundError extends Error {}
 export class ProjectLibraryTooLargeError extends Error {}
+export class ProjectLibraryFullError extends Error {}
 
 const PROJECT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,239}$/;
 const MEDIA_TYPES: Record<string, string> = {
@@ -60,6 +64,7 @@ function projectLibraryMediaType(relativePath: string): string {
  */
 export class ProjectLibraryUploads {
   private readonly root: string;
+  private readonly writes = createKeyedSerialQueue();
 
   constructor(input: { homeDir: string }) {
     this.root = join(resolve(input.homeDir), 'project-library');
@@ -81,6 +86,9 @@ export class ProjectLibraryUploads {
     const walk = async (directory: string, prefix: string): Promise<void> => {
       let entries: Dirent[];
       try {
+        const info = await lstat(directory);
+        if (!info.isDirectory())
+          throw new ProjectLibraryPathError('Library path is not a directory');
         entries = await readdir(directory, { withFileTypes: true });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
@@ -113,6 +121,7 @@ export class ProjectLibraryUploads {
         });
       }
     };
+    await this.assertDirectories(folder);
     await walk(folder, '');
     return { uploads, truncated };
   }
@@ -121,41 +130,61 @@ export class ProjectLibraryUploads {
     projectId: string,
     relativePath: string,
     bytes: Uint8Array,
-  ): Promise<ProjectLibraryUpload> {
+    isCurrent?: () => boolean | Promise<boolean>,
+  ): Promise<ProjectLibraryUpload | undefined> {
     const path = this.parse(relativePath);
     if (bytes.byteLength > PROJECT_LIBRARY_UPLOAD_MAX_BYTES)
       throw new ProjectLibraryTooLargeError('Upload is too large');
     const folder = this.folderFor(projectId);
-    const target = join(folder, ...path.split('/'));
-    await mkdir(dirname(target), { recursive: true });
-    // The parent chain must resolve inside the folder: a directory someone
-    // replaced with a link would otherwise carry the write elsewhere.
-    await this.assertInside(folder, dirname(target), true);
-    const existing = await lstat(target).catch(() => undefined);
-    if (existing && !existing.isFile())
-      throw new ProjectLibraryPathError('Upload path is not a file');
-    const temporary = join(dirname(target), `.upload-${randomUUID()}.tmp`);
-    const handle = await open(temporary, 'wx');
-    try {
+    return this.writes.run(projectId, async () => {
+      if (isCurrent && !(await isCurrent())) return undefined;
+      const target = join(folder, ...path.split('/'));
+      const parent = dirname(target);
+      await this.assertDirectories(parent);
+      const existing = await this.statIfPresent(target);
+      if (existing && !existing.isFile())
+        throw new ProjectLibraryPathError('Upload path is not a file');
+      const { uploads, truncated } = await this.list(projectId);
+      const size = uploads.reduce((sum, item) => sum + item.byteLength, 0);
+      if (
+        truncated ||
+        uploads.length + (existing ? 0 : 1) >
+          PROJECT_LIBRARY_LIST_MAX_UPLOADS ||
+        size - (existing?.size ?? 0) + bytes.byteLength >
+          PROJECT_LIBRARY_MAX_UPLOAD_BYTES
+      )
+        throw new ProjectLibraryFullError();
+      await mkdir(parent, { recursive: true });
+      await this.assertDirectories(parent);
+      await this.assertInside(folder, parent, true);
+      const temporary = join(dirname(target), `.upload-${randomUUID()}.tmp`);
+      const handle = await open(temporary, 'wx');
       try {
-        await handle.writeFile(bytes);
-        await handle.sync();
-      } finally {
-        await handle.close();
+        try {
+          await handle.writeFile(bytes);
+          await handle.sync();
+        } finally {
+          await handle.close();
+        }
+        if (isCurrent && !(await isCurrent())) {
+          await unlink(temporary);
+          return undefined;
+        }
+        await this.assertDirectories(parent);
+        await rename(temporary, target);
+      } catch (error) {
+        await unlink(temporary).catch(() => undefined);
+        throw error;
       }
-      await rename(temporary, target);
-    } catch (error) {
-      await unlink(temporary).catch(() => undefined);
-      throw error;
-    }
-    const info = await lstat(target);
-    return {
-      kind: 'upload',
-      relativePath: path,
-      byteLength: info.size,
-      mediaType: projectLibraryMediaType(path),
-      modifiedAt: info.mtime.toISOString(),
-    };
+      const info = await lstat(target);
+      return {
+        kind: 'upload',
+        relativePath: path,
+        byteLength: info.size,
+        mediaType: projectLibraryMediaType(path),
+        modifiedAt: info.mtime.toISOString(),
+      };
+    });
   }
 
   async read(
@@ -165,21 +194,41 @@ export class ProjectLibraryUploads {
     const path = this.parse(relativePath);
     const folder = this.folderFor(projectId);
     const target = join(folder, ...path.split('/'));
-    const info = await lstat(target).catch(() => undefined);
+    await this.assertDirectories(dirname(target));
+    const info = await this.statIfPresent(target);
     if (!info?.isFile())
       throw new ProjectLibraryNotFoundError('Library file not found');
     await this.assertInside(folder, target, false);
     if (info.size > PROJECT_LIBRARY_UPLOAD_MAX_BYTES)
       throw new ProjectLibraryTooLargeError('Library file is too large');
-    const handle = await open(target, 'r');
+    const handle = await open(
+      target,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
     let bytes: Buffer;
     try {
-      // The handle's own size, not the earlier lstat: a file replaced in
-      // between is read as it is now, still bounded.
       const opened = await handle.stat();
-      if (!opened.isFile() || opened.size > PROJECT_LIBRARY_UPLOAD_MAX_BYTES)
+      if (!opened.isFile())
         throw new ProjectLibraryNotFoundError('Library file not found');
-      bytes = await handle.readFile();
+      if (opened.size > PROJECT_LIBRARY_UPLOAD_MAX_BYTES)
+        throw new ProjectLibraryTooLargeError('Library file is too large');
+      const buffer = Buffer.allocUnsafe(opened.size + 1);
+      let length = 0;
+      while (length < buffer.length) {
+        const { bytesRead } = await handle.read(
+          buffer,
+          length,
+          buffer.length - length,
+          length,
+        );
+        if (!bytesRead) break;
+        length += bytesRead;
+      }
+      if (length !== opened.size)
+        throw new ProjectLibraryNotFoundError(
+          'Library file changed while reading',
+        );
+      bytes = buffer.subarray(0, length);
     } finally {
       await handle.close();
     }
@@ -195,31 +244,82 @@ export class ProjectLibraryUploads {
     };
   }
 
-  async remove(projectId: string, relativePath: string): Promise<void> {
+  async remove(
+    projectId: string,
+    relativePath: string,
+    isCurrent: () => boolean | Promise<boolean>,
+  ): Promise<boolean> {
     const path = this.parse(relativePath);
     const folder = this.folderFor(projectId);
-    const target = join(folder, ...path.split('/'));
-    const info = await lstat(target).catch(() => undefined);
-    if (!info?.isFile())
-      throw new ProjectLibraryNotFoundError('Library file not found');
-    await this.assertInside(folder, target, false);
-    await unlink(target);
-    // Folders a removal emptied go too, up to (not including) the Library.
-    let directory = dirname(target);
-    while (directory !== folder && directory.startsWith(`${folder}${sep}`)) {
-      try {
-        await rmdir(directory);
-      } catch {
-        break;
+    return this.writes.run(projectId, async () => {
+      const target = join(folder, ...path.split('/'));
+      await this.assertDirectories(dirname(target));
+      const info = await this.statIfPresent(target);
+      if (!info?.isFile())
+        throw new ProjectLibraryNotFoundError('Library file not found');
+      await this.assertInside(folder, target, false);
+      if (!(await isCurrent())) return false;
+      await unlink(target);
+      // Folders a removal emptied go too, up to (not including) the Library.
+      let directory = dirname(target);
+      while (directory !== folder && directory.startsWith(`${folder}${sep}`)) {
+        try {
+          await rmdir(directory);
+        } catch {
+          break;
+        }
+        directory = dirname(directory);
       }
-      directory = dirname(directory);
-    }
+      return true;
+    });
+  }
+
+  async removeProject(
+    projectId: string,
+    deleteProject: () => Promise<void>,
+  ): Promise<void> {
+    const folder = this.folderFor(projectId);
+    await this.writes.run(projectId, async () => {
+      await this.assertDirectories(this.root);
+      const exists = await this.statIfPresent(folder);
+      if (!exists) return deleteProject();
+      const retired = join(this.root, `.deleted-${randomUUID()}`);
+      await rename(folder, retired);
+      try {
+        await deleteProject();
+      } catch (error) {
+        await rename(retired, folder);
+        throw error;
+      }
+      await rm(retired, { recursive: true, force: true });
+    });
   }
 
   private parse(relativePath: string): string {
     const parsed = projectLibraryUploadPath(relativePath);
     if (!parsed.ok) throw new ProjectLibraryPathError(parsed.reason);
     return parsed.path;
+  }
+
+  private async statIfPresent(path: string) {
+    try {
+      return await lstat(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw error;
+    }
+  }
+
+  private async assertDirectories(parent: string): Promise<void> {
+    const directories = [parent];
+    while (directories[0] !== this.root)
+      directories.unshift(dirname(directories[0]));
+    for (const directory of directories) {
+      const info = await this.statIfPresent(directory);
+      if (!info) return;
+      if (!info.isDirectory())
+        throw new ProjectLibraryPathError('Library path is not a directory');
+    }
   }
 
   private async assertInside(

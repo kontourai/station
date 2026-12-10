@@ -2,20 +2,21 @@ import {
   PROJECT_GOAL_MAX_CHARS,
   PROJECT_INSTRUCTIONS_MAX_CHARS,
 } from '@kontourai/station-contracts/project-session-context';
-import { useId } from 'react';
+import {
+  useKnowledgeDocContentQuery,
+  useKnowledgeDocsQuery,
+} from '@kontourai/station-sdk';
+import { useId, useRef, useState } from 'react';
+import { Button } from '../../components/Button';
 import { PageSection } from '../../components/PageSection';
-import type { ProjectForm } from './types';
-
-type SetField = <K extends keyof ProjectForm>(
-  key: K,
-  value: ProjectForm[K],
-) => void;
+import { ErrorState } from '../../components/state';
+import type { ProjectForm, SetProjectField } from './types';
 
 /**
  * The prompts a brief answers, as placeholder structure. From Anthropic's
  * guidance for Claude Projects' instructions.
  */
-export const PROJECT_BRIEF_TEMPLATE = [
+const PROJECT_BRIEF_TEMPLATE = [
   'What this Project is for:',
   'Where work happens (repository, base branch, pull request naming):',
   'How to check your own work before saying it is done:',
@@ -27,23 +28,58 @@ export const PROJECT_BRIEF_TEMPLATE = [
  * #5062: the Project brief. Every new Session in the Project starts with it,
  * on every engine. Saved with the page's Save.
  */
-export function BriefSection({
+export function InstructionsCard({
+  slug,
+  canAdoptRules,
   form,
   setField,
 }: {
+  slug: string;
+  canAdoptRules: boolean;
   form: ProjectForm;
-  setField: SetField;
+  setField: SetProjectField;
 }) {
   const goalId = useId();
   const goalHintId = useId();
   const instructionsId = useId();
   const instructionsHintId = useId();
+  const currentInstructions = useRef(form.instructions);
+  currentInstructions.current = form.instructions;
+  const [copyError, setCopyError] = useState<string>();
+  const showOffer = canAdoptRules && !form.instructions.trim();
+  const rules = useKnowledgeDocsQuery(slug, 'rules', { enabled: showOffer });
+  const documentId =
+    (
+      rules.data?.find(({ filename }) => filename === 'project-rules.md') ??
+      rules.data?.[0]
+    )?.id ?? null;
+  const content = useKnowledgeDocContentQuery(slug, documentId, 'rules', {
+    enabled: false,
+  });
+
+  async function copyRules() {
+    setCopyError(undefined);
+    const result = await content.refetch();
+    if (!result.isSuccess || !result.data?.trim()) {
+      setCopyError('Could not read project rules.');
+      return;
+    }
+    if (result.data.length > PROJECT_INSTRUCTIONS_MAX_CHARS) {
+      setCopyError(
+        'These rules exceed 16,000 characters. Shorten them in Project knowledge first.',
+      );
+      return;
+    }
+    if (currentInstructions.current.trim()) return;
+    setField('instructions', result.data);
+    setField('rulesAdopted', true);
+  }
   return (
     <PageSection
       id="section-brief"
       className="project-settings__section"
-      title="Brief"
-      description="Every new Session in this Project starts with its goal and instructions, on any engine. Running Sessions keep the brief they started with."
+      title="Instructions for agents"
+      description={`Every new chat and Task in ${form.name} starts with these, on any engine. Chats already running keep what they started with.`}
     >
       <div className="project-settings__brief-field">
         <label htmlFor={goalId} className="project-settings__brief-label">
@@ -56,7 +92,7 @@ export function BriefSection({
           aria-describedby={goalHintId}
           maxLength={PROJECT_GOAL_MAX_CHARS}
           value={form.goal}
-          placeholder="Ship the new export flow by Friday"
+          placeholder="What this project is for, in one line"
           onChange={(event) =>
             setField('goal', event.target.value.replace(/[\r\n]+/g, ' '))
           }
@@ -88,26 +124,18 @@ export function BriefSection({
           aria-live="polite"
         >
           {form.instructions.length.toLocaleString()} /{' '}
-          {PROJECT_INSTRUCTIONS_MAX_CHARS.toLocaleString()} characters
+          {PROJECT_INSTRUCTIONS_MAX_CHARS.toLocaleString()}
         </p>
       </div>
-      <dl className="project-settings__brief-kinds">
+      {showOffer && documentId && (
         <div>
-          <dt>Brief</dt>
-          <dd>Your standing instructions for every Session in this Project.</dd>
+          <p>This project has rules in Project knowledge.</p>
+          <Button pending={content.isFetching} onClick={() => void copyRules()}>
+            Copy them here
+          </Button>
+          {copyError && <ErrorState variant="compact" title={copyError} />}
         </div>
-        <div>
-          <dt>Memory</dt>
-          <dd>Notes agents save as they work, read as background.</dd>
-        </div>
-        <div>
-          <dt>Repository instructions</dt>
-          <dd>
-            Rules for one codebase, kept in its <code>AGENTS.md</code> or{' '}
-            <code>CLAUDE.md</code>.
-          </dd>
-        </div>
-      </dl>
+      )}
     </PageSection>
   );
 }

@@ -379,8 +379,7 @@ describe('project-page-frame.css import guard (#1636)', () => {
    */
   const NOT_FRAME_CLASSED_FIXTURES = [
     'views/project-page/ProjectPageHeader.tsx',
-    // The Add layout picker moved onto `Dialog`, so it applies no frame class.
-    'views/project-page/ProjectLayoutsSection.tsx',
+    'components/app-views/AddViewMenu.tsx',
     'views/project-page/ProjectTasksSection.tsx',
     'workspace-panes/WorkspacePaneFrame.tsx',
     'workspace-panes/WorkspacePaneAvailabilityList.tsx',

@@ -27,6 +27,7 @@ import { MAX_PULL_REQUEST_FIX_ATTEMPTS } from '@kontourai/station-contracts/pull
 import { TASK_OVERVIEW_AUTO_RESOLVE_MAX_DAYS } from '@kontourai/station-contracts/task-overview';
 import { isSafeToolServerId } from '@kontourai/station-contracts/tool';
 import { z } from 'zod';
+import { isSafePathSegment } from '../knowledge-index/path-safety.js';
 import type { ConversationRecord, DocumentRecord } from './storage-adapter.js';
 
 const nonEmptyString = z.string().min(1);
@@ -58,6 +59,32 @@ const knowledgeNamespaceSchema = z
   })
   .strict();
 
+const projectViewSlugs = z
+  .array(
+    z
+      .string()
+      .refine(
+        (slug) =>
+          isSafePathSegment(slug) &&
+          slug !== '.' &&
+          slug !== 'overview' &&
+          slug !== 'files',
+        'Invalid project view slug',
+      ),
+  )
+  .max(64)
+  .refine(
+    (slugs) => new Set(slugs).size === slugs.length,
+    'Duplicate project view slug',
+  );
+
+export const projectViewPreferencesSchema = z
+  .object({
+    order: projectViewSlugs.optional(),
+    hidden: projectViewSlugs.optional(),
+  })
+  .strict();
+
 const projectSchema = z
   .object({
     id: nonEmptyString,
@@ -68,6 +95,7 @@ const projectSchema = z
     description: optionalString,
     goal: z.string().max(PROJECT_GOAL_MAX_CHARS).optional(),
     instructions: z.string().max(PROJECT_INSTRUCTIONS_MAX_CHARS).optional(),
+    views: projectViewPreferencesSchema.optional(),
     instructionsMigratedAt: timestamp.optional(),
     coordinatorEffort: z.enum(PROJECT_EFFORTS).optional(),
     taskModel: optionalString,

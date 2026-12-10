@@ -11,6 +11,12 @@
 > callers; this review does not renew historical bundle measurements, screenshots,
 > browser gesture measurements or physical-device results.
 
+
+A Project's named tab is a **view**. **Overview** and **Files** are built-in
+pages. The operator can order and hide Tasks and app views in Project
+settings. Hiding a view changes its placement and keeps it installed.
+**Chats** opens from the Station sidebar.
+
 ## Current amendment: session readers belong to Chat
 
 Activity and its Quick review pane are retired. Session destinations open in

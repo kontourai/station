@@ -1302,6 +1302,8 @@ export interface StationCapabilityFlags {
    * kept Task outputs in one list. Absent on hosted deployments.
    */
   projectLibrary?: boolean;
+  projectAgentInstructions?: boolean;
+  projectViewPreferences?: boolean;
   /**
    * #5401: `POST /config/new-chat-default` records the Station's default
    * for new chats (`AppConfig.newChatDefault`).

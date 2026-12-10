@@ -3,7 +3,6 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
-import { environmentId } from '@kontourai/station-contracts/execution-target';
 import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
@@ -19,10 +18,7 @@ import type {
   useIntegrationsQuery,
   useKnowledgeRootsQuery,
 } from '@kontourai/station-sdk';
-import {
-  StationHttpError,
-  setClientCredentialResolver,
-} from '@kontourai/station-sdk/client';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import {
   focusManager,
   QueryClient,
@@ -122,100 +118,6 @@ vi.mock('../contexts/NavigationContext', () => ({
 // #1523: the post-delete landing is the Home surface, revealed through the
 // region command hook, which needs a `RegionModelProvider` this harness does
 // not mount.
-vi.mock('../contexts/useShowSurface', () => ({
-  useShowSurface: () => navigationMocks.showSurface,
-}));
-
-vi.mock('../hooks/useDevicePresentation', () => ({
-  useDevicePresentation: () =>
-    sdkMocks.hostName
-      ? { hostName: sdkMocks.hostName, deviceClass: 'desktop' }
-      : undefined,
-}));
-
-vi.mock('../hooks/useCloseShortcut', () => ({
-  useCloseShortcut: vi.fn(),
-}));
-
-vi.mock('../components/ModelSelector', () => ({
-  // `disabled` and `models` are forwarded, not dropped: the project default
-  // only applies when a model connection is chosen too, and the picker's
-  // availability and its catalog are both derived from that choice.
-  ModelSelector: ({
-    value,
-    onChange,
-    placeholder,
-    disabled,
-    models,
-  }: {
-    value: string;
-    onChange: (value: string) => void;
-    placeholder: string;
-    disabled?: boolean;
-    models?: Array<{ id: string; name: string }>;
-  }) => (
-    <input
-      aria-label="Default AI Model"
-      value={value}
-      placeholder={placeholder}
-      disabled={disabled}
-      data-model-catalog={models?.map((model) => model.id).join(',') ?? ''}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
-}));
-
-vi.mock('../views/project-settings/AgentFeedbackDefaultsSection', () => ({
-  AgentFeedbackDefaultsSection: () => <p>Agent feedback defaults</p>,
-}));
-vi.mock('../components/PathAutocomplete', () => ({
-  PathAutocomplete: ({
-    value,
-    onChange,
-    placeholder,
-    className,
-  }: {
-    value: string;
-    onChange: (value: string) => void;
-    placeholder: string;
-    className?: string;
-  }) => (
-    <input
-      aria-label="Working Directory"
-      className={className}
-      value={value}
-      placeholder={placeholder}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
-}));
-
-vi.mock('../views/project-settings/AgentsSection', () => ({
-  AgentsSection: () => (
-    <section className="project-settings__section">Agents section</section>
-  ),
-}));
-
-vi.mock('../views/project-settings/AccessSection', () => ({
-  AccessSection: () => <section>People and access section</section>,
-}));
-
-vi.mock('../views/project-settings/LayoutsSection', () => ({
-  LayoutsSection: () => <section>Layouts section</section>,
-}));
-
-vi.mock('../views/project-settings/KnowledgeSection', () => ({
-  KnowledgeSection: () => <section>Knowledge section</section>,
-}));
-
-// archive#1502 — stubbed like its siblings: this suite is the SHELL
-// port's pin, and the section's own behavior (§3.6's states, §4.1's
-// not-backing path) is covered by `project-settings/__tests__/
-// ResourcesSection.test.tsx` against its own SDK mock.
-vi.mock('../views/project-settings/ProjectSourcesSection', () => ({
-  ProjectSourcesSection: () => <section>Sources section</section>,
-}));
-
 vi.mock('@kontourai/station-sdk', () => ({
   usePullRequestContextQuery: () => ({
     data: sdkMocks.repository
@@ -424,7 +326,8 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
 }));
 
-import { ProjectSettingsView } from '../views/ProjectSettingsView';
+import { ProjectCheckoutFreshnessNotice } from '../views/project-settings/ProjectCheckoutFreshnessNotice';
+import { ProjectKeptWorktrees } from '../views/project-settings/ProjectKeptWorktrees';
 
 const projectFixture: ProjectConfig = {
   id: 'project-demo',
@@ -440,54 +343,6 @@ const projectFixture: ProjectConfig = {
 };
 
 /** The shape `useModelConnectionsQuery` returns for a usable connection. */
-const READY_MODEL_CONNECTION = {
-  id: 'openai-main',
-  kind: 'model',
-  type: 'openai',
-  name: 'OpenAI (main)',
-  enabled: true,
-  status: 'ready',
-  capabilities: [],
-  prerequisites: [],
-  config: {
-    modelOptions: [
-      { id: 'openai:gpt-5', name: 'GPT-5', originalId: 'gpt-5' },
-      { id: 'openai:gpt-5-mini', name: 'GPT-5 mini', originalId: 'gpt-5-mini' },
-    ],
-  },
-};
-
-/**
- * A second connection, declaring its default explicitly rather than leaning
- * on catalog order — the two ways `connectionInitialModelId` can answer.
- */
-const SECOND_MODEL_CONNECTION = {
-  ...READY_MODEL_CONNECTION,
-  id: 'anthropic-main',
-  type: 'anthropic',
-  name: 'Anthropic (main)',
-  config: {
-    defaultModel: 'anthropic:claude-sonnet',
-    modelOptions: [
-      { id: 'anthropic:claude-opus', name: 'Opus', originalId: 'opus' },
-      { id: 'anthropic:claude-sonnet', name: 'Sonnet', originalId: 'sonnet' },
-    ],
-  },
-};
-
-/**
- * Ready, and yet there is nothing to pre-fill from: no declared
- * `defaultModel`, no catalog. The one case where choosing a connection still
- * leaves the pair half-set.
- */
-const CATALOGLESS_MODEL_CONNECTION = {
-  ...READY_MODEL_CONNECTION,
-  id: 'bare-main',
-  type: 'custom',
-  name: 'Bare (main)',
-  config: {},
-};
-
 function renderProjectSettings(section?: string, readWorktrees = false) {
   if (section)
     window.history.replaceState(
@@ -512,35 +367,21 @@ function renderProjectSettings(section?: string, readWorktrees = false) {
       inventoryLimited: false,
     });
   }
-  return render(<ProjectSettingsView slug="demo" />, {
-    wrapper: ({ children }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  return render(
+    section === 'thread-execution' ? (
+      <ProjectKeptWorktrees slug="demo" />
+    ) : (
+      <ProjectCheckoutFreshnessNotice slug="demo" />
     ),
-  });
-}
-
-function inputValue(input: Element | null) {
-  return (input as HTMLInputElement | null)?.value;
-}
-
-function expectPageFullRoot(container: HTMLElement) {
-  expect(container.firstElementChild?.classList.contains('page')).toBe(true);
-  expect(container.firstElementChild?.classList.contains('page--full')).toBe(
-    true,
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
   );
 }
 
-// Every suite here renders the Workspace section, so the stale checkout
-// warning's state starts empty for each test.
 beforeEach(() => {
-  sdkMocks.repository = true;
-  sdkMocks.repositoryProvider = 'github';
-  sdkMocks.repositoryProviderLabel = 'GitHub';
-  sdkMocks.repositoryAutomation = true;
-  sdkMocks.repositoryCause = undefined;
-  sdkMocks.repositoryError = false;
-  sdkMocks.repositoryFetching = false;
-  sdkMocks.repositoryRefetch.mockClear();
   sdkMocks.previews = [];
   sdkMocks.checkoutFreshness = undefined;
   sdkMocks.checkoutFreshnessError = null;
@@ -548,1575 +389,170 @@ beforeEach(() => {
   sdkMocks.checkoutFreshnessRefetch.mockClear();
 });
 
-describe('ProjectSettingsView (#250 shell port)', () => {
-  beforeEach(() => {
-    window.history.replaceState({}, '', '/projects/demo/settings');
-    sdkMocks.project = projectFixture;
-    sdkMocks.repository = true;
-    sdkMocks.isLoading = false;
-    sdkMocks.isError = false;
-    sdkMocks.error = undefined;
-    sdkMocks.updateProject.mockClear();
-    sdkMocks.deleteProject.mockClear();
-    sdkMocks.updateFailure = null;
-    sdkMocks.deleteFailure = null;
-    sdkMocks.refetch.mockClear();
-    sdkMocks.environments = [];
-    sdkMocks.stationConfig = {};
-    sdkMocks.chatDefaults = undefined;
-    sdkMocks.chatDefaultsQuery.mockClear();
-    sdkMocks.environmentsError = false;
-    sdkMocks.environmentsLoading = false;
-    sdkMocks.peerCredentials = [];
-    sdkMocks.peersError = false;
-    sdkMocks.peersLoading = false;
-    sdkMocks.hostName = 'Kontour';
-    sdkMocks.modelConnectionsError = null;
-    sdkMocks.modelConnectionsRefetch.mockClear();
-    sdkMocks.modelConnections = [
-      READY_MODEL_CONNECTION,
-      SECOND_MODEL_CONNECTION,
-      CATALOGLESS_MODEL_CONNECTION,
-    ];
-    navigationMocks.navigate.mockClear();
-    navigationMocks.showSurface.mockClear();
-  });
-
-  test('renders through the canonical page-layout root and keeps project settings reachable', () => {
-    const { container } = renderProjectSettings();
-
-    expectPageFullRoot(container);
-    expect(container.querySelector('.project-settings')).toBeNull();
-    expect(
-      // The icon is drawn, never spelled into the heading: a stored image
-      // icon is a data URL, which used to land here as text.
-      screen.getByRole('heading', { name: 'Demo Project' }),
-    ).toBeTruthy();
-    expect(inputValue(screen.getByLabelText('Working Directory'))).toBe(
-      '/Users/me/dev/demo',
-    );
-    expect(
-      inputValue(container.querySelector('.project-settings__name-input')),
-    ).toBe('Demo Project');
-    expect(screen.getByText('Agents section')).toBeTruthy();
-    expect(screen.getByText('Layouts section')).toBeTruthy();
-    expect(screen.getByText('Knowledge section')).toBeTruthy();
-    expect(container.querySelector('#section-workspace')).toBeTruthy();
-    expect(container.querySelector('#section-basic-info')).toBeTruthy();
-    expect(container.querySelector('#section-model')).toBeTruthy();
-    // #2144 slice 2: the fixture project names no workspace mode, so the
-    // picker shows the inherit option rather than claiming it chose 'shared'.
-    expect(
-      inputValue(
-        screen.getByLabelText('Execution environment') as HTMLSelectElement,
-      ),
-    ).toBe('inherit');
-    fireEvent.change(screen.getByLabelText('Project settings section'), {
-      target: { value: 'thread-execution' },
-    });
-    expect(
-      screen.getByRole('option', {
-        name: 'Use the Station default (currently: the current checkout)',
-      }),
-    ).toBeTruthy();
-    expect(container.querySelector('#section-danger')).toBeTruthy();
-    // Sections rendered for real here (Agents, Layouts and Knowledge are
-    // mocked; their own tests cover them) carry no eyebrow label.
-    expect(container.querySelectorAll('.page-section__eyebrow')).toHaveLength(
-      0,
-    );
-  });
-
-  test('clearing the working directory reaches the update instead of retaining the old folder', async () => {
-    renderProjectSettings();
-    fireEvent.change(screen.getByLabelText('Working Directory'), {
-      target: { value: '' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(sdkMocks.updateProject).toHaveBeenCalledWith(
-        expect.objectContaining({ slug: 'demo', workingDirectory: '' }),
-      ),
-    );
-  });
-
-  test('a refreshed project preserves unsaved edits through Save', async () => {
-    const { rerender } = renderProjectSettings();
-    fireEvent.change(screen.getByLabelText('Name *'), {
-      target: { value: 'Draft name' },
-    });
-    sdkMocks.project = { ...projectFixture, description: 'Changed elsewhere' };
-    rerender(<ProjectSettingsView slug="demo" />);
-    expect(inputValue(screen.getByLabelText('Name *'))).toBe('Draft name');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(sdkMocks.updateProject).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'Draft name' }),
-      ),
-    );
-  });
-
-  test('a whitespace-only name explains the disabled Save across topics and offers repair', () => {
-    renderProjectSettings('basic-info');
-    fireEvent.change(screen.getByLabelText('Name *'), {
-      target: { value: '   ' },
-    });
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty(
-      'disabled',
-      true,
-    );
-    fireEvent.change(screen.getByLabelText('Project settings section'), {
-      target: { value: 'model' },
-    });
-    expect(screen.queryByRole('textbox', { name: 'Name *' })).toBeNull();
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Enter a project name.',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Fix Basic info' }));
-    const name = screen.getByRole('textbox', { name: 'Name *' });
-    expect(inputValue(name)).toBe('   ');
-    fireEvent.change(name, { target: { value: 'Repaired name' } });
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty(
-      'disabled',
-      false,
-    );
-  });
-
-  test('shows a dangling saved environment as the selected missing option', () => {
-    sdkMocks.project = {
-      ...projectFixture,
-      defaultEnvironment: { kind: 'saved', id: 'deleted-environment' as any },
-    };
-    renderProjectSettings('thread-execution');
-
-    expect(
-      (screen.getByLabelText('Default environment') as HTMLSelectElement).value,
-    ).toBe('deleted-environment');
-    expect(screen.getByRole('status').textContent).toContain(
-      'Its selection is preserved',
-    );
-  });
-
-  test('reports unavailable inventory without claiming the saved environment was deleted', () => {
-    sdkMocks.project = {
-      ...projectFixture,
-      defaultEnvironment: { kind: 'saved', id: 'env-unchecked' as any },
-    };
-    sdkMocks.environmentsError = true;
-    renderProjectSettings('thread-execution');
-
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Saved environments are unavailable',
-    );
-    expect(screen.queryByText(/no longer exists/)).toBeNull();
-    expect(
-      (screen.getByLabelText('Default environment') as HTMLSelectElement).value,
-    ).toBe('env-unchecked');
-  });
-
-  test('shows the configured environment while the saved inventory is loading', () => {
-    sdkMocks.project = {
-      ...projectFixture,
-      defaultEnvironment: { kind: 'saved', id: environmentId('env-media') },
-    };
-    sdkMocks.environmentsLoading = true;
-    const { rerender } = renderProjectSettings('thread-execution');
-    expect(screen.getByLabelText('Default environment')).toHaveProperty(
-      'value',
-      'env-media',
-    );
-    expect(screen.queryByText(/not available in the current list/)).toBeNull();
-    sdkMocks.environmentsLoading = false;
-    sdkMocks.environments = [
-      { profile: { id: 'media', name: 'Media', environmentId: 'env-media' } },
-    ];
-    rerender(<ProjectSettingsView slug="demo" />);
-    expect(screen.getByLabelText('Default environment')).toHaveProperty(
-      'value',
-      'env-media',
-    );
-    expect(screen.getByRole('option', { name: 'Media' })).toHaveProperty(
-      'selected',
-      true,
-    );
-  });
-
-  test('keeps a saved peer default preserved without offering new paired selections', () => {
-    sdkMocks.project = {
-      ...projectFixture,
-      defaultEnvironment: { kind: 'saved', id: 'env-peer-b' as any },
-    };
-    sdkMocks.environments = [
-      { profile: { id: 'media', name: 'Media', environmentId: 'env-media' } },
-    ];
-    sdkMocks.peerCredentials = [
-      {
-        environmentId: 'env-peer-b',
-        apiBase: 'https://box-b.example.test',
-        scope: 'orchestration:read orchestration:operate',
-        label: 'box-b',
-        createdAt: 1,
-        updatedAt: 1,
-      },
-    ];
-    renderProjectSettings('thread-execution');
-
-    // No NEW paired-Station selection is offered: the foreground thread
-    // path has no portable admission (#480 scope correction).
-    expect(
-      screen.queryByRole('option', { name: /Paired Station$/ }),
-    ).toBeNull();
-    // The saved peer default stays visible and selected, named as
-    // preserved-but-unsupported — never silently substituted with current.
-    expect(
-      screen.getByRole('option', {
-        name: 'env-peer-b — paired Station (not offered for new threads)',
-      }),
-    ).toHaveProperty('selected', true);
-    expect(screen.getByText(/saved default is a paired Station/)).toBeTruthy();
-    expect(screen.queryByText(/not available in the current list/)).toBeNull();
-  });
-
-  test('a saved peer default survives while either inventory is loading, without offering new paired selections', () => {
-    sdkMocks.project = {
-      ...projectFixture,
-      defaultEnvironment: { kind: 'saved', id: 'env-peer-b' as any },
-    };
-    sdkMocks.environments = [
-      { profile: { id: 'media', name: 'Media', environmentId: 'env-media' } },
-    ];
-    sdkMocks.peersLoading = true;
-    const { rerender } = renderProjectSettings('thread-execution');
-    expect(screen.getByLabelText('Default environment')).toHaveProperty(
-      'value',
-      'env-peer-b',
-    );
-    expect(screen.queryByText(/not available in the current list/)).toBeNull();
-    sdkMocks.peersLoading = false;
-    sdkMocks.peerCredentials = [
-      {
-        environmentId: 'env-peer-b',
-        apiBase: 'https://box-b.example.test',
-        scope: 'orchestration:read orchestration:operate',
-        label: 'box-b',
-        createdAt: 1,
-        updatedAt: 1,
-      },
-    ];
-    rerender(<ProjectSettingsView slug="demo" />);
-    // Still no paired-Station option to newly select; the preserved saved
-    // default remains the selected value with the unsupported notice.
-    expect(
-      screen.queryByRole('option', { name: /Paired Station$/ }),
-    ).toBeNull();
-    expect(screen.getByLabelText('Default environment')).toHaveProperty(
-      'value',
-      'env-peer-b',
-    );
-    expect(screen.getByText(/saved default is a paired Station/)).toBeTruthy();
-  });
-
-  test('names an unverifiable peer default when the peer inventory fails', () => {
-    sdkMocks.project = {
-      ...projectFixture,
-      defaultEnvironment: { kind: 'saved', id: 'env-peer-b' as any },
-    };
-    sdkMocks.environments = [
-      { profile: { id: 'media', name: 'Media', environmentId: 'env-media' } },
-    ];
-    sdkMocks.peersError = true;
-    renderProjectSettings('thread-execution');
-
-    expect(screen.getByLabelText('Default environment')).toHaveProperty(
-      'value',
-      'env-peer-b',
-    );
-    expect(screen.getByText(/Paired Stations are unavailable/)).toBeTruthy();
-    expect(screen.queryByRole('option', { name: /Paired Station/ })).toBeNull();
-  });
-
-  test('clears a dangling saved default through a real selection change', async () => {
-    sdkMocks.project = {
-      ...projectFixture,
-      defaultEnvironment: { kind: 'saved', id: 'deleted-environment' as any },
-    };
-    renderProjectSettings('thread-execution');
-
-    fireEvent.change(screen.getByLabelText('Default environment'), {
-      target: { value: 'current' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    await waitFor(() =>
-      expect(sdkMocks.updateProject).toHaveBeenCalledWith(
-        expect.objectContaining({
-          slug: 'demo',
-          defaultEnvironment: { kind: 'current' },
-        }),
-      ),
-    );
-  });
-
-  // A project default only applies when BOTH `defaultProviderId` and
-  // `defaultModel` are set — `resolveProjectProviderManagedExecution` passes
-  // `allowSingleProviderDefault: false`, and `ProviderService` gates on
-  // `project?.defaultProviderId && project.defaultModel`. Before this section
-  // had a connection picker, nothing in the UI wrote the first field, so the
-  // model it persisted resolved to nothing.
-  describe('AI model section', () => {
-    beforeEach(() =>
-      window.history.replaceState(
-        {},
-        '',
-        '/projects/demo/settings?section=model',
-      ),
-    );
-    test('disables the model field until a provider is chosen', () => {
-      renderProjectSettings();
-
-      const model = screen.getByLabelText(
-        'Default AI Model',
-      ) as HTMLInputElement;
-      expect(model.disabled).toBe(true);
-      expect(
-        screen.getByText(
-          'Choose a connection to override the Station default.',
-        ),
-      ).toBeTruthy();
-
-      fireEvent.change(screen.getByLabelText('Provider'), {
-        target: { value: 'openai-main' },
-      });
-
-      expect(
-        (screen.getByLabelText('Default AI Model') as HTMLInputElement)
-          .disabled,
-      ).toBe(false);
-      // The catalog comes from the chosen connection, not the global list.
-      expect(
-        screen
-          .getByLabelText('Default AI Model')
-          .getAttribute('data-model-catalog'),
-      ).toBe('openai:gpt-5,openai:gpt-5-mini');
-    });
-
-    test('saves the chosen connection alongside the model', async () => {
-      renderProjectSettings();
-
-      fireEvent.change(screen.getByLabelText('Provider'), {
-        target: { value: 'openai-main' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-      await waitFor(() =>
-        expect(sdkMocks.updateProject).toHaveBeenCalledWith(
-          expect.objectContaining({
-            slug: 'demo',
-            defaultProviderId: 'openai-main',
-            // This connection declares no `defaultModel`, so its catalog's
-            // first entry is the committed one.
-            defaultModel: 'openai:gpt-5',
-          }),
-        ),
-      );
-    });
-
-    test('clearing the connection clears the model with it', async () => {
-      sdkMocks.project = {
-        ...projectFixture,
-        defaultProviderId: 'openai-main',
-      } as ProjectConfig;
-      renderProjectSettings();
-
-      expect(
-        (screen.getByLabelText('Default AI Model') as HTMLInputElement).value,
-      ).toBe('openai:gpt-5');
-
-      fireEvent.change(screen.getByLabelText('Provider'), {
-        target: { value: '' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-      await waitFor(() =>
-        expect(sdkMocks.updateProject).toHaveBeenCalledWith(
-          expect.objectContaining({
-            defaultProviderId: '',
-            defaultModel: '',
-          }),
-        ),
-      );
-    });
-
-    test('choosing a connection pre-fills that connection’s own default model', () => {
-      renderProjectSettings();
-
-      fireEvent.change(screen.getByLabelText('Provider'), {
-        target: { value: 'anthropic-main' },
-      });
-
-      // Declared `config.defaultModel` wins over catalog order.
-      expect(
-        (screen.getByLabelText('Default AI Model') as HTMLInputElement).value,
-      ).toBe('anthropic:claude-sonnet');
-    });
-
-    test('switching connections replaces the previous connection’s model', () => {
-      renderProjectSettings();
-
-      fireEvent.change(screen.getByLabelText('Provider'), {
-        target: { value: 'openai-main' },
-      });
-      expect(
-        (screen.getByLabelText('Default AI Model') as HTMLInputElement).value,
-      ).toBe('openai:gpt-5');
-
-      fireEvent.change(screen.getByLabelText('Provider'), {
-        target: { value: 'anthropic-main' },
-      });
-
-      // Not 'openai:gpt-5': the server refuses a model id the newly chosen
-      // connection does not offer.
-      expect(
-        (screen.getByLabelText('Default AI Model') as HTMLInputElement).value,
-      ).toBe('anthropic:claude-sonnet');
-    });
-
-    test('a save after switching carries the new connection and its model', async () => {
-      renderProjectSettings();
-
-      fireEvent.change(screen.getByLabelText('Provider'), {
-        target: { value: 'openai-main' },
-      });
-      fireEvent.change(screen.getByLabelText('Provider'), {
-        target: { value: 'anthropic-main' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-      await waitFor(() =>
-        expect(sdkMocks.updateProject).toHaveBeenCalledWith(
-          expect.objectContaining({
-            defaultProviderId: 'anthropic-main',
-            defaultModel: 'anthropic:claude-sonnet',
-          }),
-        ),
-      );
-    });
-
-    test('a connection with no declared default and no catalog leaves the model empty', () => {
-      renderProjectSettings();
-
-      fireEvent.change(screen.getByLabelText('Provider'), {
-        target: { value: 'bare-main' },
-      });
-
-      // Nothing to commit, so the pair stays half-set — and the hint keeps
-      // saying what the server will actually do with it.
-      expect(
-        (screen.getByLabelText('Default AI Model') as HTMLInputElement).value,
-      ).toBe('');
-      expect(
-        screen.getByText(
-          'This connection offers no model to pre-fill. Choose one, or this project uses the Station default.',
-        ),
-      ).toBeTruthy();
-    });
-
-    test('offers only enabled, ready providers', () => {
-      sdkMocks.modelConnections = [
-        READY_MODEL_CONNECTION,
-        { ...READY_MODEL_CONNECTION, id: 'disabled-one', enabled: false },
-        {
-          ...READY_MODEL_CONNECTION,
-          id: 'unready-one',
-          status: 'needs_setup',
-        },
-      ];
-      renderProjectSettings();
-
-      const options = [
-        ...(
-          screen.getByLabelText('Provider') as HTMLSelectElement
-        ).querySelectorAll('option'),
-      ].map((option) => option.value);
-      expect(options).toEqual(['', 'openai-main']);
-    });
-  });
-
-  test('one Pull requests destination includes preview controls and preserves former Agent feedback links', () => {
-    const { unmount } = renderProjectSettings('agent-feedback');
-    expect(screen.queryByRole('link', { name: 'Agent feedback' })).toBeNull();
-    expect(screen.queryByText('Agent feedback defaults')).toBeNull();
-    unmount();
-    sdkMocks.previews = [{ id: 'pull-request-agent-feedback', enabled: true }];
-    renderProjectSettings('agent-feedback');
-    expect(
-      screen
-        .getByRole('link', { name: 'Pull requests' })
-        .getAttribute('aria-current'),
-    ).toBe('location');
-    expect(screen.queryByRole('link', { name: 'Agent feedback' })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Pull requests' })).toBeTruthy();
-    expect(new URLSearchParams(window.location.search).get('section')).toBe(
-      'pull-requests',
-    );
-    expect(
-      screen.getByRole('switch', { name: 'Watch Task pull requests' }),
-    ).toBeTruthy();
-    expect(screen.getByText('Agent feedback defaults')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    // It saves on its own, not with the page's Save.
-    expect(
-      screen.getByText('Changes in this section save automatically.'),
-    ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-  });
-
-  test('the Schedules item shows only while the project-schedules preview is on', () => {
-    const off = renderProjectSettings('basic-info');
-    expect(screen.queryByRole('link', { name: 'Schedules' })).toBeNull();
-    expect(
-      Array.from(
-        screen
-          .getByLabelText('Project settings section')
-          .querySelectorAll('option'),
-      ).map((option) => option.textContent),
-    ).not.toContain('Schedules');
-    off.unmount();
-    sdkMocks.previews = [{ id: 'project-schedules', enabled: true }];
-    renderProjectSettings('basic-info');
-    expect(screen.getByRole('link', { name: 'Schedules' })).toBeTruthy();
-  });
-
-  test('section picker shows one topic and keeps hidden project drafts mounted', () => {
-    renderProjectSettings('basic-info');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Name *' }), {
-      target: { value: 'Unsaved project name' },
-    });
-    fireEvent.change(screen.getByLabelText('Project settings section'), {
-      target: { value: 'layouts' },
-    });
-
-    expect(new URLSearchParams(window.location.search).get('section')).toBe(
-      'layouts',
-    );
-    expect(
-      screen
-        .getByRole('link', { name: 'Layouts' })
-        .getAttribute('aria-current'),
-    ).toBe('location');
-    expect(screen.queryByRole('textbox', { name: 'Name *' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty(
-      'disabled',
-      false,
-    );
-    expect(
-      screen.queryByRole('textbox', { name: 'Working Directory' }),
-    ).toBeNull();
-    fireEvent.change(screen.getByLabelText('Project settings section'), {
-      target: { value: 'basic-info' },
-    });
-    expect(inputValue(screen.getByRole('textbox', { name: 'Name *' }))).toBe(
-      'Unsaved project name',
-    );
-    expect(screen.getByText('unsaved')).toBeTruthy();
-  });
-
-  test('attributes the working folder to its Station while keeping the raw path intact', () => {
-    renderProjectSettings();
-    const path = screen.getByText('/Users/me/dev/demo').closest('code');
-    expect(path?.textContent).toBe('/Users/me/dev/demo');
-    expect(path?.parentElement?.textContent).toBe('Kontour/Users/me/dev/demo');
-    expect(path?.parentElement?.getAttribute('title')).toBe(
-      'Kontour: /Users/me/dev/demo',
-    );
-  });
-
-  test('keeps a saved unavailable provider visible and preserved during unrelated edits', async () => {
-    sdkMocks.project = {
-      ...projectFixture,
-      defaultProviderId: 'retired-provider',
-      defaultModel: 'retained-model',
-    };
-    renderProjectSettings('model');
-    expect(inputValue(screen.getByLabelText('Provider'))).toBe(
-      'retired-provider',
-    );
-    expect(
-      screen.getByRole('option', {
-        name: 'retired-provider — saved connection unavailable',
-      }),
-    ).toBeTruthy();
-    expect(screen.getByLabelText('Default AI Model')).toHaveProperty(
-      'disabled',
-      true,
-    );
-    fireEvent.change(screen.getByLabelText('Name *'), {
-      target: { value: 'Renamed' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(sdkMocks.updateProject).toHaveBeenCalledWith(
-        expect.objectContaining({
-          defaultProviderId: 'retired-provider',
-          defaultModel: 'retained-model',
-        }),
-      ),
-    );
-  });
-
-  test('model inventory failure offers retry without clearing the saved selection', () => {
-    sdkMocks.project = {
-      ...projectFixture,
-      defaultProviderId: 'retained-provider',
-    };
-    sdkMocks.modelConnectionsError = new Error('Model catalog unavailable');
-    renderProjectSettings('model');
-    expect(screen.getByText("Couldn't load providers")).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(sdkMocks.modelConnectionsRefetch).toHaveBeenCalledOnce();
-    expect(inputValue(screen.getByLabelText('Provider'))).toBe(
-      'retained-provider',
-    );
-    expect(sdkMocks.updateProject).not.toHaveBeenCalled();
-  });
-
-  test('renders loading through canonical Skeleton inside the page root', () => {
-    sdkMocks.project = undefined;
-    sdkMocks.isLoading = true;
-
-    const { container } = renderProjectSettings();
-
-    expectPageFullRoot(container);
-    expect(container.querySelector('.project-settings__loading')).toBeNull();
-    expect(screen.getByLabelText('Loading project')).toBeTruthy();
-    expect(container.querySelectorAll('.skeleton')).toHaveLength(3);
-  });
-
-  test('renders ErrorState with retry instead of an infinite skeleton when the project query fails (#762)', () => {
-    sdkMocks.project = undefined;
-    sdkMocks.isLoading = false;
-    sdkMocks.isError = true;
-    sdkMocks.error = new Error('Project not found');
-
-    const { container } = renderProjectSettings();
-
-    expectPageFullRoot(container);
-    expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText("Couldn't load project settings")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
-    expect(screen.queryByText('Project not found')).toBeNull();
-    expect(screen.queryByLabelText('Loading project')).toBeNull();
-    expect(container.querySelectorAll('.skeleton')).toHaveLength(0);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(sdkMocks.refetch).toHaveBeenCalledTimes(1);
-  });
-
-  test('a mixed account conflict explains recovery instead of treating the Device as disconnected', () => {
-    sdkMocks.project = undefined;
-    sdkMocks.isLoading = false;
-    sdkMocks.isError = true;
-    sdkMocks.error = new StationHttpError(403, 'conflict', {
-      code: 'account_identity_conflict',
-    });
-    renderProjectSettings();
-    expect(
-      screen.getByText(/This browser is signed in to a Station account/),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Sign out of account' }),
-    ).toBeTruthy();
-    expect(screen.queryByLabelText('Loading project')).toBeNull();
-  });
-
-  test('preserves save payload behavior and clears dirty state on success', async () => {
-    const { container } = renderProjectSettings();
-
-    fireEvent.change(
-      container.querySelector('.project-settings__name-input') as Element,
-      {
-        target: { value: 'Demo Project Updated' },
-      },
-    );
-    fireEvent.change(
-      container.querySelector(
-        '.project-settings__working-dir-input',
-      ) as Element,
-      {
-        target: { value: '~/dev/demo' },
-      },
-    );
-    fireEvent.change(screen.getByLabelText('Execution environment'), {
-      target: { value: 'worktree' },
-    });
-
-    expect(screen.getByText('unsaved')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    await waitFor(() =>
-      expect(sdkMocks.updateProject).toHaveBeenCalledWith({
-        slug: 'demo',
-        name: 'Demo Project Updated',
-        // The icon did not change, so it is not re-sent.
-        description: 'Demo project description',
-        defaultModel: 'openai:gpt-5',
-        defaultProviderId: '',
-        defaultAgent: null,
-        defaultWorkspaceIsolation: 'worktree',
-        // A Project that chose nothing for new chats stores nothing.
-        defaultModelSelection: null,
-        defaultApprovalModeSelection: null,
-        defaultApprovalMode: null,
-        defaultEnvironment: { kind: 'current' },
-        workingDirectory: '~/dev/demo',
-        agents: ['codex'],
-      }),
-    );
-    expect(screen.queryByText('unsaved')).toBeNull();
-  });
-
-  /**
-   * The option answers "what will inherit actually do?" at the point of the
-   * decision. It must name the mode the Station default RESOLVES to, and it
-   * must not name one before the config has been read: `shared` is also the
-   * resolver's fallback, so an unread config and a Station genuinely on
-   * `shared` would print the same sentence from different amounts of
-   * knowledge.
-   */
-  describe('New chats', () => {
-    beforeEach(() =>
-      window.history.replaceState(
-        {},
-        '',
-        '/projects/demo/settings?section=new-chat',
-      ),
-    );
-    const history: ProjectChatDefaultsView = {
-      version: 'station.project-chat-defaults/v1',
-      projectSlug: 'demo',
-      model: {
-        selection: 'last-used',
-        lastUsed: [
-          {
-            agentSlug: 'claude',
-            modelId: 'claude-sonnet-5',
-            startedAt: '2026-10-20T10:00:00.000Z',
-          },
-        ],
-      },
-      approvalMode: {
-        selection: 'last-used',
-        lastUsed: {
-          approvalMode: 'auto',
-          startedAt: '2026-10-20T10:00:00.000Z',
-        },
-        resolved: { approvalMode: 'auto', source: 'last-used' },
-      },
-    };
-
-    test('a Project that stores no choice shows the set defaults, and the read is scoped to it', () => {
-      sdkMocks.stationConfig = { defaultApprovalMode: 'ask' };
-      renderProjectSettings();
-      expect(
-        (screen.getByLabelText('Starting model') as HTMLSelectElement).value,
-      ).toBe('fixed');
-      expect(
-        (screen.getByLabelText('Starting approval mode') as HTMLSelectElement)
-          .value,
-      ).toBe('fixed');
-      expect(
-        (screen.getByLabelText('Set approval mode') as HTMLSelectElement).value,
-      ).toBe('inherit');
-      expect(
-        screen.getByRole('option', {
-          name: 'Station default (Ask first)',
-        }),
-      ).toBeTruthy();
-      expect(sdkMocks.chatDefaultsQuery).toHaveBeenCalledWith(
-        'demo',
-        expect.anything(),
-      );
-      // The fixture names a model but no connection, so nothing above applies.
-      expect(
-        screen.getByText(
-          'This project sets no AI model above, so a new chat starts on the Agent’s own model.',
-        ),
-      ).toBeTruthy();
-      // The fallback select says what it is for.
-      expect(
-        screen.getByText(/Also used when there is no chat history/),
-      ).toBeTruthy();
-    });
-
-    test('a project model above is the one fixed new chats start on', () => {
-      sdkMocks.project = {
-        ...projectFixture,
-        defaultProviderId: 'openai-main',
-      };
-      renderProjectSettings();
-      expect(
-        screen.getByText(
-          /starts on the AI model above wherever its Agent offers/,
-        ),
-      ).toBeTruthy();
-    });
-
-    test('choosing last used and a mode saves exactly those fields', async () => {
-      renderProjectSettings();
-      fireEvent.change(screen.getByLabelText('Starting model'), {
-        target: { value: 'last-used' },
-      });
-      fireEvent.change(screen.getByLabelText('Starting approval mode'), {
-        target: { value: 'last-used' },
-      });
-      fireEvent.change(screen.getByLabelText('Set approval mode'), {
-        target: { value: 'auto' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await waitFor(() =>
-        expect(sdkMocks.updateProject).toHaveBeenCalledWith(
-          expect.objectContaining({
-            slug: 'demo',
-            defaultModelSelection: 'last-used',
-            defaultApprovalModeSelection: 'last-used',
-            defaultApprovalMode: 'auto',
-          }),
-        ),
-      );
-    });
-
-    test('a stored choice loads, and setting it back to fixed drops it', async () => {
-      sdkMocks.project = {
-        ...projectFixture,
-        defaultModelSelection: 'last-used',
-        defaultApprovalModeSelection: 'last-used',
-        defaultApprovalMode: 'never',
-      };
-      renderProjectSettings();
-      expect(
-        (screen.getByLabelText('Set approval mode') as HTMLSelectElement).value,
-      ).toBe('never');
-      fireEvent.change(screen.getByLabelText('Starting model'), {
-        target: { value: 'fixed' },
-      });
-      fireEvent.change(screen.getByLabelText('Starting approval mode'), {
-        target: { value: 'fixed' },
-      });
-      fireEvent.change(screen.getByLabelText('Set approval mode'), {
-        target: { value: 'inherit' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await waitFor(() =>
-        expect(sdkMocks.updateProject).toHaveBeenCalledWith(
-          expect.objectContaining({
-            defaultModelSelection: null,
-            defaultApprovalModeSelection: null,
-            defaultApprovalMode: null,
-          }),
-        ),
-      );
-    });
-
-    test('last used names what it would pick, or says nothing is recorded yet', () => {
-      sdkMocks.project = {
-        ...projectFixture,
-        defaultModelSelection: 'last-used',
-        defaultApprovalModeSelection: 'last-used',
-      };
-      sdkMocks.chatDefaults = history;
-      const { unmount } = renderProjectSettings();
-      expect(
-        screen.getByText(/last: Claude Sonnet 5 with Claude Code/),
-      ).toBeTruthy();
-      expect(screen.getByText(/\(last: Auto\)/)).toBeTruthy();
-      unmount();
-      sdkMocks.chatDefaults = {
-        ...history,
-        model: { ...history.model, lastUsed: [] },
-        approvalMode: {
-          selection: 'last-used',
-          resolved: { source: 'none', fallback: 'no-history' },
-        },
-      };
-      renderProjectSettings();
-      expect(
-        screen.getAllByText(/No chat started here has been recorded yet/),
-      ).toHaveLength(2);
-    });
-  });
-
-  test('the inherit option names the mode the Station default resolves to', () => {
-    sdkMocks.stationConfig = { defaultWorkspaceIsolation: 'worktree' };
-    renderProjectSettings('thread-execution');
-    expect(
-      screen.getByRole('option', {
-        name: 'Use the Station default (currently: a fresh git worktree)',
-      }),
-    ).toBeTruthy();
-  });
-
-  test('the inherit option claims no resolved mode before the config is read', () => {
-    sdkMocks.stationConfig = undefined;
-    renderProjectSettings('thread-execution');
-    expect(
-      screen.getByRole('option', { name: 'Follow the Station default' }),
-    ).toBeTruthy();
-    expect(screen.queryByText(/currently:/)).toBeNull();
-  });
-
-  /**
-   * #2144 slice 2, the regression this option exists to stop: the fixture
-   * project names no workspace mode, the person renames it, and the save must
-   * not write a concrete mode into a project that was following the Station
-   * default. Driven through the real form and the real Save button — the
-   * payload builder's own unit test cannot see whether the VIEW seeds
-   * 'inherit'.
-   */
-  test('renaming a project that names no workspace mode does not pin one', async () => {
-    const { container } = renderProjectSettings();
-
-    fireEvent.change(
-      container.querySelector('.project-settings__name-input') as Element,
-      { target: { value: 'Renamed' } },
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    await waitFor(() =>
-      expect(sdkMocks.updateProject).toHaveBeenCalledWith(
-        expect.objectContaining({
-          slug: 'demo',
-          name: 'Renamed',
-          defaultWorkspaceIsolation: null,
-        }),
-      ),
-    );
-  });
-
-  test('surfaces failed saves through the canonical ErrorState alert', async () => {
-    sdkMocks.updateFailure = new Error('Name rejected by policy');
-    const { container } = renderProjectSettings();
-
-    fireEvent.change(
-      container.querySelector('.project-settings__name-input') as Element,
-      {
-        target: { value: 'Reject Save' },
-      },
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    const alert = await screen.findByRole('alert');
-    expect(alert).toBeTruthy();
-    expect(screen.getByText('Could not save project settings')).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
-    expect(screen.queryByText('Name rejected by policy')).toBeNull();
-    expect(screen.getByText('unsaved')).toBeTruthy();
-  });
-
-  // #2708 A-2: the save's error is the one the REAL project fetcher throws for
-  // the validation middleware's body; the view shows the server's reason, not
-  // "Validation failed: name …".
-  test('a refused save shows the server reason, not the field key', async () => {
-    const { updateProject, StationHttpError } = await import(
-      '@kontourai/station-sdk/client'
-    );
-    const previous = globalThis.fetch;
-    globalThis.fetch = (async () =>
-      new Response(
-        JSON.stringify({
-          success: false,
-          error: 'Validation failed',
-          details: {
-            formErrors: [],
-            fieldErrors: {
-              name: ['String must contain at least 1 character(s)'],
-            },
-          },
-        }),
-        { status: 400, headers: { 'content-type': 'application/json' } },
-      )) as typeof fetch;
-    try {
-      sdkMocks.updateFailure = await updateProject(
-        'http://station.test',
-        'demo',
-        {
-          name: 'x',
-        },
-      ).catch((caught: unknown) => caught);
-    } finally {
-      globalThis.fetch = previous;
-    }
-    expect(sdkMocks.updateFailure).toBeInstanceOf(StationHttpError);
-    const { container } = renderProjectSettings();
-
-    fireEvent.change(
-      container.querySelector('.project-settings__name-input') as Element,
-      // Any edit enables Save; the refusal is the server's
-      // (projectUpdateSchema: `name` is `z.string().min(1)`).
-      { target: { value: 'Renamed' } },
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    await screen.findByRole('alert');
-    expect(
-      screen.getByText('String must contain at least 1 character(s)'),
-    ).toBeTruthy();
-    expect(screen.queryByText(/Validation failed/)).toBeNull();
-  });
-
-  test('keeps a failed deletion in context and renders the rejection', async () => {
-    sdkMocks.deleteFailure = new Error('Station connection was interrupted');
-    renderProjectSettings('danger');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Project' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'Try again in a moment.',
-    );
-    expect(screen.queryByText('Station connection was interrupted')).toBeNull();
-    expect(screen.getByRole('alertdialog')).toBeTruthy();
-    expect(navigationMocks.navigate).not.toHaveBeenCalled();
-    expect(navigationMocks.showSurface).not.toHaveBeenCalled();
-  });
-
-  test('a deleted project lands on the Home surface by name, not on whatever occupies main (#1523)', async () => {
-    renderProjectSettings('danger');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Project' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-
-    await waitFor(() =>
-      expect(navigationMocks.showSurface).toHaveBeenCalledWith('home'),
-    );
-    expect(sdkMocks.deleteProject).toHaveBeenCalledWith('demo');
-    // The project is gone, so there is no "back": Home is meant, and a bare
-    // `navigate('/')` would show `main`'s occupant instead.
-    expect(navigationMocks.navigate).not.toHaveBeenCalled();
-  });
-
-  test('explains that deleting a Project keeps its Tasks, chats and checkout', () => {
-    renderProjectSettings('danger');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Project' }));
-
-    // #5069: the confirmation counts what Delete removes and keeps.
-    const dialog = screen.getByRole('alertdialog').textContent;
-    expect(dialog).toContain('Removes');
-    expect(dialog).toContain('Project settings, saved views');
-    expect(dialog).toContain(
-      'Keeps0 Tasks, 0 chats, the repository checkout, pushed branches and pull requests',
-    );
-  });
-
-  describe('stale checkout warning', () => {
-    const stale: ProjectCheckoutFreshness = {
-      version: 'station.project-checkout-freshness/v1',
-      status: 'stale',
-      staleBecause: ['commits'],
-      thresholds: { commits: 50, days: 3 },
-      branch: 'main',
-      upstream: 'origin/main',
-      behind: 183,
-      ahead: 0,
-      updateCommand: 'git -C /Users/me/dev/demo pull --ff-only',
-      checkedAt: '2026-10-28T12:00:00.000Z',
-    };
-    const enablePreview = () => {
-      sdkMocks.previews = [{ id: 'stale-project-checkout', enabled: true }];
-    };
-
-    test('does not read or show anything while the preview is off', () => {
-      sdkMocks.checkoutFreshness = stale;
-      renderProjectSettings();
-      expect(screen.queryByTestId('project-checkout-stale')).toBeNull();
-      expect(sdkMocks.checkoutFreshnessQuery).toHaveBeenCalledWith(
-        'demo',
-        expect.objectContaining({ enabled: false }),
-      );
-    });
-
-    test('shows how far behind the checkout is and the command, in the Workspace section', () => {
-      enablePreview();
-      sdkMocks.checkoutFreshness = stale;
-      renderProjectSettings();
-      const notice = screen.getByTestId('project-checkout-stale');
-      expect(notice.closest('#section-workspace')).not.toBeNull();
-      expect(notice.textContent).toContain(
-        'Checkout is 183 commits behind origin/main',
-      );
-      expect(notice.textContent).toContain(
-        'git -C /Users/me/dev/demo pull --ff-only',
-      );
-      expect(notice.textContent).not.toContain('will refuse');
-    });
-
-    test('warns that the pull will refuse when the checkout has its own commits', () => {
-      enablePreview();
-      sdkMocks.checkoutFreshness = { ...stale, ahead: 1 };
-      renderProjectSettings();
-      expect(
-        screen.getByTestId('project-checkout-stale').textContent,
-      ).toContain('It also has 1 local commit, so this pull will refuse');
-    });
-
-    test('shows nothing for a checkout that is not stale or cannot be judged', () => {
-      enablePreview();
-      sdkMocks.checkoutFreshness = {
-        ...stale,
-        status: 'not-stale',
-        staleBecause: [],
-        behind: 4,
-      };
-      const { unmount } = renderProjectSettings();
-      expect(screen.queryByTestId('project-checkout-stale')).toBeNull();
-      unmount();
-      sdkMocks.checkoutFreshness = {
-        version: 'station.project-checkout-freshness/v1',
-        status: 'unknown',
-        reason: 'no-upstream',
-        checkedAt: '2026-10-28T12:00:00.000Z',
-      };
-      renderProjectSettings();
-      expect(screen.queryByTestId('project-checkout-stale')).toBeNull();
-    });
-
-    test('an old fetch with nothing behind says when it was fetched, not a count', () => {
-      enablePreview();
-      sdkMocks.checkoutFreshness = {
-        ...stale,
-        staleBecause: ['fetch-age'],
-        behind: 0,
-        upstreamFetchedAt: new Date(Date.now() - 4 * 86_400_000).toISOString(),
-      };
-      renderProjectSettings();
-      const notice = screen.getByTestId('project-checkout-stale');
-      expect(notice.textContent).toContain('Checkout last fetched 4d ago');
-      expect(notice.textContent).toContain('It may be behind origin/main');
-      expect(notice.textContent).not.toContain('0 commits');
-    });
-
-    test('a few commits behind with only an old fetch leads with the fetch, not the count', () => {
-      enablePreview();
-      sdkMocks.checkoutFreshness = {
-        ...stale,
-        staleBecause: ['fetch-age'],
-        behind: 2,
-        upstreamFetchedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
-      };
-      renderProjectSettings();
-      const notice = screen.getByTestId('project-checkout-stale');
-      expect(notice.textContent).toContain('Checkout last fetched 5d ago');
-      expect(notice.textContent).toContain(
-        'It was 2 commits behind origin/main then, and may be further now.',
-      );
-    });
-
-    test('a checkout Station refused to read says so quietly, and an unjudgeable one says nothing', () => {
-      enablePreview();
-      sdkMocks.checkoutFreshness = {
-        version: 'station.project-checkout-freshness/v1',
-        status: 'unknown',
-        reason: 'config-refused',
-        checkedAt: '2026-10-28T12:00:00.000Z',
-      };
-      const { unmount } = renderProjectSettings();
-      expect(
-        screen.getByTestId('project-checkout-unchecked').textContent,
-      ).toContain('its git config sets options Station refuses');
-      unmount();
-      sdkMocks.checkoutFreshness = {
-        version: 'station.project-checkout-freshness/v1',
-        status: 'unknown',
-        reason: 'not-a-repository',
-        checkedAt: '2026-10-28T12:00:00.000Z',
-      };
-      renderProjectSettings();
-      expect(screen.queryByTestId('project-checkout-unchecked')).toBeNull();
-    });
-
-    test('a checkout only ahead is not told its pull will refuse', () => {
-      enablePreview();
-      sdkMocks.checkoutFreshness = {
-        ...stale,
-        staleBecause: ['fetch-age'],
-        behind: 0,
-        ahead: 2,
-        upstreamFetchedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
-      };
-      renderProjectSettings();
-      expect(
-        screen.getByTestId('project-checkout-stale').textContent,
-      ).not.toContain('will refuse');
-    });
-
-    test('asks again whenever the person comes back, since a pull happens outside Station', () => {
-      enablePreview();
-      renderProjectSettings();
-      expect(sdkMocks.checkoutFreshnessQuery).toHaveBeenCalledWith(
-        'demo',
-        expect.objectContaining({
-          enabled: true,
-          refetchOnMount: true,
-          refetchOnWindowFocus: true,
-        }),
-      );
-    });
-
-    test('a failed read offers a retry that reads again', () => {
-      enablePreview();
-      sdkMocks.checkoutFreshnessError = new Error('Station is unreachable');
-      renderProjectSettings();
-      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-      expect(sdkMocks.checkoutFreshnessRefetch).toHaveBeenCalledTimes(1);
-    });
-  });
-});
-
-describe('ProjectSettingsView: changing the icon after creation', () => {
-  // The writer's shape: discovery's base64 data URL of a real PNG signature.
-  const FAVICON: ProjectIconCandidate = {
-    relativePath: 'public/favicon.png',
-    dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
-    mediaType: 'image/png',
-    source: 'favicon',
+describe('stale checkout warning', () => {
+  const stale: ProjectCheckoutFreshness = {
+    version: 'station.project-checkout-freshness/v1',
+    status: 'stale',
+    staleBecause: ['commits'],
+    thresholds: { commits: 50, days: 3 },
+    branch: 'main',
+    upstream: 'origin/main',
+    behind: 183,
+    ahead: 0,
+    updateCommand: 'git -C /Users/me/dev/demo pull --ff-only',
+    checkedAt: '2026-10-28T12:00:00.000Z',
+  };
+  const enablePreview = () => {
+    sdkMocks.previews = [{ id: 'stale-project-checkout', enabled: true }];
   };
 
-  beforeEach(() => {
-    window.history.replaceState(
-      {},
-      '',
-      '/projects/demo/settings?section=basic-info',
-    );
-    sdkMocks.project = projectFixture;
-    sdkMocks.isLoading = false;
-    sdkMocks.isError = false;
-    sdkMocks.updateFailure = null;
-    sdkMocks.updateProject.mockClear();
-    sdkMocks.iconCandidatesQuery.mockClear();
-    sdkMocks.iconCandidates = [FAVICON];
-  });
-
-  const openPicker = () =>
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Choose project icon' }),
-    );
-  const save = () =>
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-  test('suggests artwork from the saved folder only once the picker opens, and applies nothing', () => {
+  test('does not read or show anything while the preview is off', () => {
+    sdkMocks.checkoutFreshness = stale;
     renderProjectSettings();
-    expect(sdkMocks.iconCandidatesQuery).toHaveBeenLastCalledWith(
-      '/Users/me/dev/demo',
-      { enabled: false },
+    expect(screen.queryByTestId('project-checkout-stale')).toBeNull();
+    expect(sdkMocks.checkoutFreshnessQuery).toHaveBeenCalledWith(
+      'demo',
+      expect.objectContaining({ enabled: false }),
     );
-    expect(screen.queryByLabelText('Use public/favicon.png')).toBeNull();
-
-    openPicker();
-    expect(sdkMocks.iconCandidatesQuery).toHaveBeenLastCalledWith(
-      '/Users/me/dev/demo',
-      { enabled: true },
-    );
-    expect(screen.getByLabelText('Use public/favicon.png')).toBeTruthy();
-    // A suggestion is not a change.
-    expect(screen.queryByText('unsaved')).toBeNull();
   });
 
-  test('saves a picked candidate as the icon', async () => {
+  test('shows how far behind the checkout is and the command, in the Workspace section', () => {
+    enablePreview();
+    sdkMocks.checkoutFreshness = stale;
     renderProjectSettings();
-    openPicker();
-    fireEvent.click(screen.getByLabelText('Use public/favicon.png'));
-    save();
-    await waitFor(() =>
-      expect(sdkMocks.updateProject).toHaveBeenCalledWith(
-        expect.objectContaining({ slug: 'demo', icon: FAVICON.dataUrl }),
-      ),
+    const notice = screen.getByTestId('project-checkout-stale');
+    expect(notice.closest('#section-workspace')).not.toBeNull();
+    expect(notice.textContent).toContain(
+      'Checkout is 183 commits behind origin/main',
     );
-    expect(screen.queryByText('unsaved')).toBeNull();
+    expect(notice.textContent).toContain(
+      'git -C /Users/me/dev/demo pull --ff-only',
+    );
+    expect(notice.textContent).not.toContain('will refuse');
   });
 
-  test('detected notice follows unsaved icon visibility in both directions', () => {
-    sdkMocks.project = {
-      ...projectFixture,
-      icon: undefined,
-      derivedIcon: FAVICON.dataUrl,
+  test('warns that the pull will refuse when the checkout has its own commits', () => {
+    enablePreview();
+    sdkMocks.checkoutFreshness = { ...stale, ahead: 1 };
+    renderProjectSettings();
+    expect(screen.getByTestId('project-checkout-stale').textContent).toContain(
+      'It also has 1 local commit, so this pull will refuse',
+    );
+  });
+
+  test('shows nothing for a checkout that is not stale or cannot be judged', () => {
+    enablePreview();
+    sdkMocks.checkoutFreshness = {
+      ...stale,
+      status: 'not-stale',
+      staleBecause: [],
+      behind: 4,
+    };
+    const { unmount } = renderProjectSettings();
+    expect(screen.queryByTestId('project-checkout-stale')).toBeNull();
+    unmount();
+    sdkMocks.checkoutFreshness = {
+      version: 'station.project-checkout-freshness/v1',
+      status: 'unknown',
+      reason: 'no-upstream',
+      checkedAt: '2026-10-28T12:00:00.000Z',
     };
     renderProjectSettings();
-    openPicker();
-    const notice = 'Detected icon · Choose No icon to hide it.';
-    expect(screen.getByText(notice)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'No icon' }));
-    expect(screen.queryByText(notice)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Use detected icon' }));
-    expect(screen.getByText(notice)).toBeTruthy();
+    expect(screen.queryByTestId('project-checkout-stale')).toBeNull();
   });
 
-  test('No icon saves the clear the route understands', async () => {
-    renderProjectSettings();
-    openPicker();
-    fireEvent.click(screen.getByRole('button', { name: 'No icon' }));
-    save();
-    await waitFor(() =>
-      expect(sdkMocks.updateProject).toHaveBeenCalledWith(
-        expect.objectContaining({ slug: 'demo', icon: '' }),
-      ),
-    );
-  });
-
-  test('a typed glyph the rule refuses is named inline and blocks Save', () => {
-    renderProjectSettings();
-    openPicker();
-    fireEvent.change(screen.getByLabelText(/Emoji or symbol/), {
-      target: { value: '/Users/me/secrets/logo.png' },
-    });
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Links, file paths',
-    );
-    const saveButton = screen.getByRole('button', {
-      name: 'Save',
-    }) as HTMLButtonElement;
-    expect(saveButton.disabled).toBe(true);
-
-    fireEvent.change(screen.getByLabelText(/Emoji or symbol/), {
-      target: { value: '🧭' },
-    });
-    expect(saveButton.disabled).toBe(false);
-  });
-
-  test('an uploaded ICO the browser labels image/vnd.microsoft.icon is stored as image/x-icon', async () => {
-    renderProjectSettings();
-    openPicker();
-    const input = screen.getByTestId(
-      'project-settings-icon-upload',
-    ) as HTMLInputElement;
-    // The chooser offers ICO files under either label and by extension.
-    expect(input.accept.split(',')).toEqual(
-      expect.arrayContaining([
-        'image/x-icon',
-        'image/vnd.microsoft.icon',
-        '.ico',
-      ]),
-    );
-    // An ICO header (reserved 0, type 1) as a browser types it.
-    const ico = new File(
-      [new Uint8Array([0, 0, 1, 0, 1, 0, 16, 16])],
-      'favicon.ico',
-      {
-        type: 'image/vnd.microsoft.icon',
-      },
-    );
-    fireEvent.change(input, { target: { files: [ico] } });
-    await waitFor(() =>
-      expect(screen.getByLabelText('Current image')).toBeTruthy(),
-    );
-    save();
-    await waitFor(() => expect(sdkMocks.updateProject).toHaveBeenCalled());
-    const { icon } = sdkMocks.updateProject.mock.calls[0][0];
-    expect(icon).toBe(
-      `data:image/x-icon;base64,${Buffer.from([0, 0, 1, 0, 1, 0, 16, 16]).toString('base64')}`,
-    );
-  });
-
-  test('a legacy link icon is named once, and the picker opens on no icon without an error', async () => {
-    sdkMocks.project = {
-      ...projectFixture,
-      icon: 'https://example.com/legacy.png',
+  test('an old fetch with nothing behind says when it was fetched, not a count', () => {
+    enablePreview();
+    sdkMocks.checkoutFreshness = {
+      ...stale,
+      staleBecause: ['fetch-age'],
+      behind: 0,
+      upstreamFetchedAt: new Date(Date.now() - 4 * 86_400_000).toISOString(),
     };
     renderProjectSettings();
-    const notice =
-      'This project’s icon can’t be shown any more. Choose a new one.';
-    expect(screen.getByText(notice)).toBeTruthy();
-    openPicker();
-    const glyphInput = screen.getByLabelText(
-      /Emoji or symbol/,
-    ) as HTMLInputElement;
-    expect(glyphInput.value).toBe('');
-    expect(glyphInput.getAttribute('aria-invalid')).toBeNull();
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(
-      screen
-        .getByRole('button', { name: 'No icon' })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
+    const notice = screen.getByTestId('project-checkout-stale');
+    expect(notice.textContent).toContain('Checkout last fetched 4d ago');
+    expect(notice.textContent).toContain('It may be behind origin/main');
+    expect(notice.textContent).not.toContain('0 commits');
+  });
 
-    // Choosing a replacement retires the notice and saves the new icon.
-    fireEvent.change(glyphInput, { target: { value: '🧭' } });
-    expect(screen.queryByText(notice)).toBeNull();
-    save();
-    await waitFor(() =>
-      expect(sdkMocks.updateProject).toHaveBeenCalledWith(
-        expect.objectContaining({ slug: 'demo', icon: '🧭' }),
-      ),
+  test('a few commits behind with only an old fetch leads with the fetch, not the count', () => {
+    enablePreview();
+    sdkMocks.checkoutFreshness = {
+      ...stale,
+      staleBecause: ['fetch-age'],
+      behind: 2,
+      upstreamFetchedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+    };
+    renderProjectSettings();
+    const notice = screen.getByTestId('project-checkout-stale');
+    expect(notice.textContent).toContain('Checkout last fetched 5d ago');
+    expect(notice.textContent).toContain(
+      'It was 2 commits behind origin/main then, and may be further now.',
     );
   });
 
-  test('a project whose icon is allowed shows no legacy notice', () => {
-    sdkMocks.project = { ...projectFixture, icon: '🧭' };
-    renderProjectSettings();
-    expect(screen.queryByText(/can’t be shown any more/)).toBeNull();
-  });
-
-  test('a legacy icon the rule refuses neither blocks nor rides along on an unrelated save', async () => {
-    sdkMocks.project = {
-      ...projectFixture,
-      icon: 'https://example.com/legacy.png',
+  test('a checkout Station refused to read says so quietly, and an unjudgeable one says nothing', () => {
+    enablePreview();
+    sdkMocks.checkoutFreshness = {
+      version: 'station.project-checkout-freshness/v1',
+      status: 'unknown',
+      reason: 'config-refused',
+      checkedAt: '2026-10-28T12:00:00.000Z',
+    };
+    const { unmount } = renderProjectSettings();
+    expect(
+      screen.getByTestId('project-checkout-unchecked').textContent,
+    ).toContain('its git config sets options Station refuses');
+    unmount();
+    sdkMocks.checkoutFreshness = {
+      version: 'station.project-checkout-freshness/v1',
+      status: 'unknown',
+      reason: 'not-a-repository',
+      checkedAt: '2026-10-28T12:00:00.000Z',
     };
     renderProjectSettings();
-    fireEvent.change(screen.getByLabelText('Description'), {
-      target: { value: 'New description' },
-    });
-    save();
-    await waitFor(() => expect(sdkMocks.updateProject).toHaveBeenCalled());
-    expect(sdkMocks.updateProject.mock.calls[0][0]).not.toHaveProperty('icon');
-  });
-});
-
-describe('Pull requests section (#5066)', () => {
-  test('a recognized remote without a PR adapter is not presented as a missing repository', () => {
-    sdkMocks.repository = false;
-    sdkMocks.repositoryCause = 'unsupported-forge';
-    renderProjectSettings('pull-requests');
-    expect(
-      screen.getByText(
-        'Pull request integration is not available for this remote',
-      ),
-    ).toBeTruthy();
-    expect(
-      screen.queryByText('Add a repository to use pull requests'),
-    ).toBeNull();
-  });
-  test.each([
-    ['gitlab', 'GitLab'],
-    ['bitbucket', 'Bitbucket'],
-    ['azure-devops', 'Azure DevOps'],
-  ])(
-    'a valid %s repository without automation gets an honest capability state',
-    (provider, label) => {
-      sdkMocks.repositoryProvider = provider;
-      sdkMocks.repositoryProviderLabel = label;
-      sdkMocks.repositoryAutomation = false;
-      renderProjectSettings('pull-requests');
-      expect(
-        screen.getByText(`Automatic feedback is not available for ${label}`),
-      ).toBeTruthy();
-      expect(
-        screen.queryByText('Add a repository to use pull requests'),
-      ).toBeNull();
-      expect(
-        screen.queryByRole('switch', { name: 'Watch Task pull requests' }),
-      ).toBeNull();
-      expect(sdkMocks.setPullRequestWatch).not.toHaveBeenCalled();
-    },
-  );
-  test('a future provider with feedback support uses the same controls', () => {
-    sdkMocks.repositoryProvider = 'another-forge';
-    sdkMocks.repositoryProviderLabel = 'Another forge';
-    sdkMocks.repositoryAutomation = true;
-    renderProjectSettings('pull-requests');
-    expect(
-      screen.getByRole('switch', { name: 'Watch Task pull requests' }),
-    ).toBeTruthy();
-  });
-  beforeEach(() => {
-    sdkMocks.repository = true;
-    sdkMocks.setPullRequestWatch.mockClear();
-    sdkMocks.refetch.mockClear();
+    expect(screen.queryByTestId('project-checkout-unchecked')).toBeNull();
   });
 
-  test('a failed repository refresh hides stale switches and offers Retry', () => {
-    sdkMocks.repositoryError = true;
-    renderProjectSettings('pull-requests');
+  test('a checkout only ahead is not told its pull will refuse', () => {
+    enablePreview();
+    sdkMocks.checkoutFreshness = {
+      ...stale,
+      staleBecause: ['fetch-age'],
+      behind: 0,
+      ahead: 2,
+      upstreamFetchedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+    };
+    renderProjectSettings();
     expect(
-      screen.getByText("Could not check the Project's repository"),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole('switch', { name: 'Watch Task pull requests' }),
-    ).toBeNull();
+      screen.getByTestId('project-checkout-stale').textContent,
+    ).not.toContain('will refuse');
+  });
+
+  test('asks again whenever the person comes back, since a pull happens outside Station', () => {
+    enablePreview();
+    renderProjectSettings();
+    expect(sdkMocks.checkoutFreshnessQuery).toHaveBeenCalledWith(
+      'demo',
+      expect.objectContaining({
+        enabled: true,
+        refetchOnMount: true,
+        refetchOnWindowFocus: true,
+      }),
+    );
+  });
+
+  test('a failed read offers a retry that reads again', () => {
+    enablePreview();
+    sdkMocks.checkoutFreshnessError = new Error('Station is unreachable');
+    renderProjectSettings();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(sdkMocks.repositoryRefetch).toHaveBeenCalledOnce();
-  });
-
-  test('a repository recheck hides retained controls until the refreshed result arrives', () => {
-    sdkMocks.repositoryFetching = true;
-    const { rerender } = renderProjectSettings('pull-requests');
-    const section = document.getElementById('section-pull-requests')!;
-    section.focus();
-    expect(document.activeElement).toBe(section);
-    expect(
-      screen.queryByRole('switch', { name: 'Watch Task pull requests' }),
-    ).toBeNull();
-    sdkMocks.repositoryFetching = false;
-    rerender(<ProjectSettingsView slug="demo" />);
-    expect(document.getElementById('section-pull-requests')).toBe(section);
-    expect(document.activeElement).toBe(section);
-    expect(
-      screen.getByRole('switch', { name: 'Watch Task pull requests' }),
-    ).toBeTruthy();
-  });
-
-  test('without a repository, offers Sources instead of irrelevant switches and keeps saved choices', () => {
-    sdkMocks.repository = false;
-    sdkMocks.project = {
-      ...projectFixture,
-      pullRequestWatch: { enabled: true, maxFixAttempts: 7 },
-    };
-    renderProjectSettings('pull-requests');
-    expect(
-      screen.getByText('Add a repository to use pull requests'),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole('switch', { name: 'Watch Task pull requests' }),
-    ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Open Sources' }));
-    expect(new URLSearchParams(window.location.search).get('section')).toBe(
-      'resources',
-    );
-    expect(sdkMocks.setPullRequestWatch).not.toHaveBeenCalled();
-    expect(sdkMocks.project?.pullRequestWatch).toEqual({
-      enabled: true,
-      maxFixAttempts: 7,
-    });
-  });
-
-  test('cannot be changed while the pull request agent feedback preview is off', () => {
-    sdkMocks.project = projectFixture;
-    renderProjectSettings('pull-requests');
-    const toggle = screen.getByRole('switch', {
-      name: 'Watch Task pull requests',
-    });
-    expect(toggle).toHaveProperty('disabled', true);
-    expect(
-      screen.getByText(/Turn on Pull request agent feedback/),
-    ).toBeTruthy();
-    fireEvent.click(toggle);
-    expect(sdkMocks.setPullRequestWatch).not.toHaveBeenCalled();
-  });
-
-  test('saves the Project setting as it changes and refreshes the Project', () => {
-    sdkMocks.project = {
-      ...projectFixture,
-      pullRequestWatch: { enabled: false, maxFixAttempts: 3 },
-    };
-    sdkMocks.previews = [{ id: 'pull-request-agent-feedback', enabled: true }];
-    renderProjectSettings('pull-requests');
-    fireEvent.click(
-      screen.getByRole('switch', { name: 'Watch Task pull requests' }),
-    );
-    expect(sdkMocks.setPullRequestWatch).toHaveBeenLastCalledWith('demo', {
-      enabled: true,
-      maxFixAttempts: 3,
-    });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Fix attempts' }), {
-      target: { value: '5' },
-    });
-    expect(sdkMocks.setPullRequestWatch).toHaveBeenLastCalledWith('demo', {
-      enabled: false,
-      maxFixAttempts: 5,
-    });
-    expect(sdkMocks.refetch).toHaveBeenCalledTimes(2);
+    expect(sdkMocks.checkoutFreshnessRefetch).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('Kept worktrees in Chat workspace', () => {
+describe('Kept worktrees in Workspace', () => {
   beforeEach(() => {
     sdkMocks.project = projectFixture;
     sdkMocks.isLoading = false;
