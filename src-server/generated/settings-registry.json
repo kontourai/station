@@ -922,8 +922,8 @@
     },
     {
       "id": "lan-discovery",
-      "label": "Discover this Station nearby",
-      "help": "Make this Station name and local API address visible to nearby devices.",
+      "label": "Let nearby devices find this Station",
+      "help": "Make this Station name and its local address, or its one HTTPS app address, visible to nearby devices.",
       "scope": "station",
       "section": "pairing",
       "route": "/settings?view=pairing&highlight=lan-discovery",

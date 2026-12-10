@@ -22,6 +22,7 @@ export class LocalUsageReceiptSource implements UsageReceiptSource {
     // 500-observation aggregate would let a busy engine or connection crowd
     // a quiet one out of the window and still report it as covered.
     const filter = {
+      ...(request.groupBy === 'agent' ? { includeAgentAttribution: true } : {}),
       ...(request.provider ? { provider: request.provider } : {}),
       ...(request.connectionId !== undefined
         ? { connectionId: request.connectionId }

@@ -120,7 +120,6 @@ export function ConnectionManagerModalContent({
   pairingClientChannel,
   allowManualCredentials = true,
   authenticatedRequest,
-  renderPairingEndpointSuggestions,
   onRestartInjectedConnection,
   localStationOwnerId,
   onReconnectLocalService,
@@ -1240,7 +1239,6 @@ export function ConnectionManagerModalContent({
               : undefined
           }
           request={authenticatedRequest}
-          renderPairingEndpointSuggestions={renderPairingEndpointSuggestions}
           onReconnect={onReconnectLocalService}
           onCancel={focusRequestId ? onClose : () => go(hostPairingReturnPanel)}
         />
@@ -1260,6 +1258,12 @@ export function ConnectionManagerModalContent({
             setCandidateTarget({ url: candidate.url, name: candidate.name });
             go('request-access');
           }}
+          onScanQr={
+            hasCameraApi() && !noCameraFound
+              ? () => go('pair-device')
+              : undefined
+          }
+          onEnterPairingCode={() => go('pair-code')}
         />
       )}
     </>

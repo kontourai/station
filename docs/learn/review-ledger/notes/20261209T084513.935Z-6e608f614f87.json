@@ -1,0 +1,7 @@
+{
+  "revision": "9733d2ac865e8b618baf484a3c93a08f38b44ae3",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"#6048 slice 6: endpoint-suggestions now owned origins only and is read by useThisDeviceAccess, not the pairing form; documented POST /api/pairing/endpoint-check (body, answer, 400/401/403/404/429, no-store) against pairing-endpoint-check-route.ts and its route tests; system/routes Tailscale HTTPS are owned origins; allowed-addresses own excludes shared Serve origins (runtime-routes fixedAllowedAddresses).","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

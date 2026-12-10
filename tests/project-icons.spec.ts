@@ -70,7 +70,7 @@ async function setConnectionsEnabled(
  * `ChatDock` renders from its own accent and icon reads, which no
  * panel-level test reaches.
  */
-async function dockInboxRow(page: Page, projectSlug: string) {
+async function dockInboxRow(page: Page, projectName: string) {
   const hide = page.getByRole('button', { name: /^Hide chats(?:,|$)/ });
   const show = page.getByRole('button', { name: /^Show chats/ });
   await expect(hide.or(show)).toBeVisible({ timeout: 20_000 });
@@ -78,7 +78,7 @@ async function dockInboxRow(page: Page, projectSlug: string) {
   const row = page
     .getByRole('complementary', { name: 'Chats' })
     .locator('[data-testid="inbox-row"]')
-    .filter({ hasText: projectSlug })
+    .filter({ hasText: projectName })
     .first();
   await expect(row).toBeVisible({ timeout: 30_000 });
   return row;
@@ -207,14 +207,15 @@ test.describe('project icons', () => {
       )
       .toBe(true);
 
-    // --- The dock inbox, before an icon: the project's colour ------------
+    // --- The dock inbox, before an icon: the Project's initials ------------
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/projects/${projectSlug}?dock=open`);
-    const swatch = (await dockInboxRow(page, projectSlug)).locator(
+    const swatch = (await dockInboxRow(page, projectName)).locator(
       '.inbox-row__project-accent',
     );
-    await expect(swatch).toHaveAttribute('data-project-icon', 'dot');
-    // Painted with a colour, not merely present.
+    await expect(swatch).toHaveClass(/project-icon--initials/);
+    await expect(swatch).toHaveText('IL');
+    await expect(swatch).toBeVisible();
     await expect
       .poll(() => swatch.evaluate((el) => getComputedStyle(el).backgroundColor))
       .not.toMatch(/^(rgba\(0, 0, 0, 0\)|transparent)$/);
@@ -286,11 +287,9 @@ test.describe('project icons', () => {
 
     // --- Home row for the session in that project ------------------------
     const homeRow = page
-      .locator('[data-testid="inbox-row"]')
-      // A session row labels its project as the session recorded it (the
-      // slug); the icon is resolved by that same slug.
-      .filter({ hasText: projectSlug })
-      .first();
+      .getByRole('region', { name: 'Continue', exact: true })
+      .getByTestId('inbox-row')
+      .filter({ hasText: projectSlug });
     await expect(homeRow).toBeVisible({ timeout: 30_000 });
     await expect(
       homeRow.locator('.inbox-row__project-accent img'),
@@ -323,7 +322,7 @@ test.describe('project icons', () => {
 
     // --- The dock's inbox row now draws the icon ---------------------------
     await expect(
-      (await dockInboxRow(page, projectSlug)).locator(
+      (await dockInboxRow(page, projectName)).locator(
         '.inbox-row__project-accent img',
       ),
     ).toHaveAttribute('src', expectedIcon);

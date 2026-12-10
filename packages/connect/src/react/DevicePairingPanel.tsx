@@ -29,13 +29,13 @@ import {
   pairingUpgradeCopy,
 } from '@kontourai/station-contracts/pairing-copy';
 import {
+  isLoopbackOrUnspecifiedUrl,
   parseStationRoutesResponse,
   STATION_ROUTES_PATH,
   type StationRoute,
 } from '@kontourai/station-contracts/station-routes';
 import {
   type InputHTMLAttributes,
-  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -47,7 +47,6 @@ import {
   cameraApiBlockedByInsecureContext,
   hasCameraApi,
 } from '../core/cameraSupport';
-import { isLoopbackUrl } from '../core/connectionProfile';
 import { DEVICE_ACCESS_LEVELS } from '../core/deviceAccessLevels';
 import { describeDeviceScope, deviceRevokeError } from '../core/deviceActivity';
 import {
@@ -80,6 +79,10 @@ import {
   type PairingDeepLinkChannel,
   readPairingCode,
 } from '../core/pairingDeepLink';
+import {
+  checkPairingEndpoint,
+  PAIRING_ENDPOINT_CHECK_COPY,
+} from '../core/pairingEndpointCheck';
 import {
   rememberPairingEndpoint,
   suggestPairingEndpoint,
@@ -2078,7 +2081,6 @@ export function HostDevicePairingPanel({
   onCancel,
   initialClientChannel = 'stable',
   onReconnect,
-  renderPairingEndpointSuggestions,
   quickPair = false,
   focusRequestId,
 }: {
@@ -2089,11 +2091,6 @@ export function HostDevicePairingPanel({
    * access and address form stays available under "Other options".
    */
   quickPair?: boolean;
-  renderPairingEndpointSuggestions?: (input: {
-    apiBase: string;
-    request: typeof fetch;
-    onSuggest: (endpoint: string) => void;
-  }) => ReactNode;
   apiBase: string;
   publicEndpoint: string;
   getCredential: () => string | undefined;
@@ -2207,9 +2204,6 @@ export function HostDevicePairingPanel({
   const [endpoint, setEndpoint] = useState(
     () => suggestPairingEndpoint(apiBase) ?? publicEndpoint,
   );
-  const acceptEndpointSuggestion = useCallback((suggestion: string) => {
-    setEndpoint(suggestion);
-  }, []);
   const [scopePreset, setScopePreset] = useState<
     PairingScopePreset | 'full-device'
   >(DEFAULT_PAIRING_SCOPE_PRESET);
@@ -2257,7 +2251,10 @@ export function HostDevicePairingPanel({
   // input mistake this surface makes silently fatal — the code scans fine and
   // then opens the phone against itself. Name it at the field, in the same
   // vocabulary the field's hint uses, instead of after the scan fails.
-  const endpointIsLoopback = useMemo(() => isLoopbackUrl(endpoint), [endpoint]);
+  const endpointIsLoopback = useMemo(
+    () => isLoopbackOrUnspecifiedUrl(endpoint),
+    [endpoint],
+  );
 
   const downloads = MOBILE_APP_DOWNLOADS[clientChannel];
 
@@ -2826,11 +2823,39 @@ export function HostDevicePairingPanel({
   };
 
   const creatingOffer = useRef(false);
-  /** Resolves whether a pairing code now exists for `target`. */
-  const createOffer = async (target: string = endpoint): Promise<boolean> => {
+  // #6048: a typed address that did not answer as this Station, kept until
+  // the address changes or the code is made anyway.
+  const [endpointCheck, setEndpointCheck] = useState<{
+    endpoint: string;
+    result: 'different-station' | 'unreachable';
+  } | null>(null);
+  const [checkingEndpoint, setCheckingEndpoint] = useState(false);
+  // What the address field holds now. The check takes seconds and the field
+  // stays editable, so a check's answer applies only while the field still
+  // names the address it asked about.
+  const endpointFieldRef = useRef(endpoint);
+  endpointFieldRef.current = endpoint;
+  const fieldStillNames = (origin: string) => {
+    try {
+      return new URL(endpointFieldRef.current).origin === origin;
+    } catch {
+      return false;
+    }
+  };
+  /**
+   * Resolves whether a pairing code now exists for `target`. With `check`,
+   * an address the Station did not report itself is first asked for this
+   * Station's handshake; a definite other answer stops here with a
+   * "Create anyway" choice.
+   */
+  const createOffer = async (
+    target: string = endpoint,
+    options: { check?: boolean } = {},
+  ): Promise<boolean> => {
     if (creatingOffer.current) return false;
     pollingPaused.current = false;
     setError(null);
+    setEndpointCheck(null);
     setAuthBlocked(false);
     setOperatorHandoff(false);
     creatingOffer.current = true;
@@ -2841,11 +2866,33 @@ export function HostDevicePairingPanel({
       // HTTPS; a loopback address would point the phone at itself.
       if (!isPairableEndpoint(address.href)) {
         setError(
-          isLoopbackUrl(address.href)
+          isLoopbackOrUnspecifiedUrl(address.href)
             ? 'This address only works on this computer. Use an HTTPS address your phone can reach, such as Tailscale HTTPS.'
             : 'Use a reachable HTTPS address for a pairing code. For a local HTTP address, choose Nearby Stations or enter the address on the phone and request access.',
         );
         return false;
+      }
+      if (
+        options.check &&
+        !(routes ?? []).some((route) => route.url === address.origin)
+      ) {
+        setCheckingEndpoint(true);
+        try {
+          const result = await checkPairingEndpoint(
+            authenticatedFetch,
+            address.origin,
+          );
+          // The operator changed the address while it was checked: this
+          // answer is about an address no longer on screen, so neither
+          // warn about it nor put it in a code.
+          if (!fieldStillNames(address.origin)) return false;
+          if (result === 'different-station' || result === 'unreachable') {
+            setEndpointCheck({ endpoint: address.origin, result });
+            return false;
+          }
+        } finally {
+          setCheckingEndpoint(false);
+        }
       }
       const response = await authenticatedFetch('/api/pairing/offers', {
         method: 'POST',
@@ -3077,7 +3124,9 @@ export function HostDevicePairingPanel({
             autoCapitalize="none"
             value={endpoint}
             onChange={(event) => {
+              endpointFieldRef.current = event.target.value;
               setEndpoint(event.target.value);
+              setEndpointCheck(null);
             }}
             style={
               endpointIsLoopback
@@ -3097,18 +3146,36 @@ export function HostDevicePairingPanel({
           </small>
         )}
       </div>
-      {renderPairingEndpointSuggestions?.({
-        apiBase,
-        request: async (input, init) => authenticatedFetch(String(input), init),
-        onSuggest: acceptEndpointSuggestion,
-      })}
+      {endpointCheck && (
+        <div
+          role="status"
+          data-testid="pairing-endpoint-check"
+          style={{
+            display: 'grid',
+            gap: 'var(--k-space-2, 8px)',
+            justifyItems: 'start',
+          }}
+        >
+          <small style={{ color: 'var(--warning-text)' }}>
+            {PAIRING_ENDPOINT_CHECK_COPY[endpointCheck.result]}
+          </small>
+          <button
+            type="button"
+            className="pairing-link-btn"
+            disabled={creating}
+            onClick={() => void createOffer(endpointCheck.endpoint)}
+          >
+            Create anyway
+          </button>
+        </div>
+      )}
       <button
         type="button"
-        onClick={() => void createOffer()}
+        onClick={() => void createOffer(endpoint, { check: true })}
         disabled={creating}
         style={primaryBtnStyle}
       >
-        Create pairing code
+        {checkingEndpoint ? 'Checking the address…' : 'Create pairing code'}
       </button>
     </>
   );

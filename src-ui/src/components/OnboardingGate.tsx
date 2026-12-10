@@ -70,7 +70,6 @@ import {
 import { Button } from './Button';
 import { LazyBoundary } from './LazyBoundary';
 import { ManagedRemoteClientsNote } from './managed/ManagedRemoteClientsNote';
-import { PairingEndpointSuggestions } from './PairingEndpointSuggestions';
 import { StationExtensionsAccess } from './registry/StationExtensionsAccess';
 
 type ConnectionModalMode =
@@ -919,9 +918,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         authenticatedRequest={
           profile.isDesktop ? authenticatedFetch : undefined
         }
-        renderPairingEndpointSuggestions={(input) => (
-          <PairingEndpointSuggestions {...input} />
-        )}
         onReconnectLocalService={
           profile.isDesktop ? reconnectLocalService : undefined
         }

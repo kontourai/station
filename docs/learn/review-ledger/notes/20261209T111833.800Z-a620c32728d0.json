@@ -1,0 +1,7 @@
+{
+  "revision": "f2553c0d1f48edd4e79c0148f0620d0b6d407649",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the path-read and gap-list description against path-read-pin-boundary.test.ts: the change only adds the tailscale-serve-exposure suite (reads a CLI TLS fixture) to the unreported path-reading list; the guide's rules still hold.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

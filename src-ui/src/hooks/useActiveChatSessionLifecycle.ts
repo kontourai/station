@@ -183,6 +183,8 @@ export function useLaunchChat(apiBase: string) {
       projectName?: string,
       execution?: ChatExecutionMetadata,
       ambientContext?: string,
+      /** #5463: the app that sent this chat, named in its header. */
+      sentFromApp?: string,
     ) => {
       const sessionId = createChatSession(
         agentSlug,
@@ -195,6 +197,7 @@ export function useLaunchChat(apiBase: string) {
 
       if (ambientContext?.includes(TASK_SHAPING_INSTRUCTION))
         activeChatsStore.updateChat(sessionId, { taskShaping: true });
+      if (sentFromApp) activeChatsStore.updateChat(sessionId, { sentFromApp });
       navigation.setActiveChat(sessionId);
       showChatPageOrDock(() => navigation.setDockState(true));
 

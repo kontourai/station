@@ -1,0 +1,13 @@
+{
+  "revision": "9733d2ac865e8b618baf484a3c93a08f38b44ae3",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"#6048 slice 6: Create pairing code now checks a typed address (POST /api/pairing/endpoint-check) and offers Create anyway; the suggestions slot was removed. Citing pages' claims about offers, approvals and passkeys are unchanged; connect.md and connections.md describe the check.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"#6048 slice 6: Create pairing code now checks a typed address (POST /api/pairing/endpoint-check) and offers Create anyway; the suggestions slot was removed. Citing pages' claims about offers, approvals and passkeys are unchanged; connect.md and connections.md describe the check.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"#6048 slice 6: Create pairing code now checks a typed address (POST /api/pairing/endpoint-check) and offers Create anyway; the suggestions slot was removed. Citing pages' claims about offers, approvals and passkeys are unchanged; connect.md and connections.md describe the check.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"#6048 slice 6: Create pairing code now checks a typed address (POST /api/pairing/endpoint-check) and offers Create anyway; the suggestions slot was removed. Citing pages' claims about offers, approvals and passkeys are unchanged; connect.md and connections.md describe the check.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]}
+  ]
+}

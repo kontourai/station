@@ -2965,7 +2965,29 @@ resolved owner's store has the same 404 as an absent Board. Operations use the
 
 ### List My Boards
 
-`GET /api/me/layouts` returns `{success: true, data: layouts}` for that owner.
+`GET /api/me/layouts` returns `{success: true, data: layouts}` for that owner,
+in the order the owner stored (below); Boards not in it follow by slug.
+
+### Reorder my apps
+
+```http
+POST /api/me/layouts/reorder
+```
+
+```json
+{ "slugs": ["enterprise", "daily-brief", "notes"] }
+```
+
+Stores the order of the caller's own Boards, the rows of the sidebar's Apps
+section, and answers `{success: true, data: slugs}` in the new order. The order
+belongs to the caller alone and is kept beside the Boards, under
+`layouts/personal-order/`. A Board created later is listed after the ordered
+ones, and a deleted one drops out. A duplicate slug or one the caller does not
+hold answers 400 with `code: "invalid_order"` and keeps the stored order.
+Extra body fields answer 400. While the `pane-apps` Feature Preview is off, the
+route answers 404 with `code: "feature_preview_disabled"` and writes nothing.
+Hosts that serve it advertise the `personalAppOrder` capability flag. A Board
+whose slug is `reorder` stays addressable through `GET`, `PUT` and `DELETE`.
 
 ### Create a Board
 
@@ -4710,6 +4732,16 @@ an exact 7-, 14-, or 30-day Station-observation window. `days` defaults to 14;
 `cursor` advances the receipt drilldown without changing the aggregate.
 `localOnly=1` excludes configured peer Stations. The normal response is
 `{success: true, data: {window, rows, coverage, receipts, nextCursor?}}`.
+
+The `usage-by-agent` Feature Preview adds `groupBy=agent`, which reads this
+Station only. Attributed receipts and rows carry the public `agentId`. Receipts
+can also carry the recorded `agentName`.
+Rows use the current registry name when available, then the latest recorded name
+among the included receipts, then the Agent ID. The `agent:unattributed` row
+is labeled **Unattributed**. Agent rows retain reported and estimated cost buckets
+separately. When the preview is off, this grouping returns 404 with
+`code: 'feature_preview_disabled'`. This grouping omits `aggregateReceipts`
+from the response.
 
 The local aggregate selects at most 500 usage observations independently from
 the page. Source observation limits and the separate global 500-logical-receipt
@@ -9176,7 +9208,7 @@ own bearer and nothing else:
 
 Removing a stored address never removes a start-up one.
 
-- `GET /api/pairing/allowed-addresses` answers `{ addresses, limit, viewerCanChange }`. Each address is `{ origin, kind: 'own' | 'startup' | 'added', addedAt? }`; a stored address that is also one of Station's own is listed once, as `own` or `startup`. The operator credential, an operator session and a Device granted `access:devices` may read it; only the first two have `viewerCanChange: true`.
+- `GET /api/pairing/allowed-addresses` answers `{ addresses, limit, viewerCanChange }`. Each address is `{ origin, kind: 'own' | 'startup' | 'added', addedAt? }`; a stored address that is also one of Station's own is listed once, as `own` or `startup`. `own` includes a Tailscale Serve origin only when this Station owns it (every handler is Station, no Funnel, no TCP forward); a Serve origin shared with another app is not `own`, so the operator can add it. The operator credential, an operator session and a Device granted `access:devices` may read it; only the first two have `viewerCanChange: true`.
 - `POST /api/pairing/allowed-addresses` with `{ origin }` adds one. The origin is a bare `http:` or `https:` origin, checked as typed: a path, a query or fragment (even an empty `?` or `#`), user-info, a backslash, a percent-encoded or wildcard host, a trailing-dot host, a bad port or another scheme is 400 `invalid_address`. Case and a default port are normalised the way a browser writes `Origin`; one already allowed (including one of Station's own or set at start-up) is 409 `address_exists`; more than 32 stored is 409 `address_limit_reached`. The operator credential adds it (201). An operator session answers 202 `step_up_required` and adds it only after the passkey check commits. A change made with the operator session cookie must come from one of Station's own pages (403 `origin_forbidden` otherwise).
 - `POST /api/pairing/allowed-addresses/remove` with `{ origin }` removes a stored one (a start-up or own address is 409 `address_fixed`; an unknown one is 404 `address_not_found`). Removing only narrows access, so an operator session needs no passkey, but it too must come from one of Station's own pages.
 
@@ -9341,20 +9373,39 @@ revalidates the principal after lookup. Its raw JSON is
 `{ "endpoints": string[], "source": "tailscale-serve" }`, with at most eight
 canonical HTTPS origins, or an empty list when no mapping can be established.
 The daemon resolver checks this node's own Serve configuration against the
-Station API/UI-proxy port. This is configuration evidence, not phone reachability
-or approval; it does not enumerate other tailnet nodes, use allowed origins as
-mapping evidence or change Tailscale settings. The **Connect a device** step lists the
-HTTPS routes below and these Serve origins, and opens a code for request-time
-approval on the first one. A pairing code carries a secret and the phone's
-decoder accepts only HTTPS, so cleartext LAN or Tailscale IP routes and loopback
-are never offered. The offer service itself accepts private-network HTTP.
+Station API/UI-proxy port and returns only origins this Station owns: a
+listener shared with another app, a raw TCP forward or Funnel is left out,
+because a page there is refused as `Origin`. This is configuration evidence,
+not phone reachability or approval; it does not enumerate other tailnet nodes,
+use allowed origins as mapping evidence or change Tailscale settings. The web
+app now reads it only to learn whether this device may invite another
+(`useThisDeviceAccess`); **Connect a device** takes its addresses from the
+routes below, and opens a code for request-time approval on the first
+one.
+
+`POST /api/pairing/endpoint-check` with `{ "endpoint": string }` asks whether
+a typed HTTPS address answers as this Station before a code carries it. The
+host reads `<endpoint>/.well-known/station/v1` itself (no credentials, no
+redirects, a 5-second deadline for the whole read, 64 KiB cap) and answers
+`{ "endpoint": "<origin>", "result": "same-station" | "different-station" |
+"unreachable" }` with `Cache-Control: no-store`. It has the authority of
+`POST /api/pairing/offers` and refuses agents (`403`); an unauthenticated or
+revoked caller is `401`; plain HTTP, a loopback or unspecified host
+(`localhost`, 127/8, `::1`, `0.0.0.0`, `::` and their IPv4-mapped forms, the
+same `isLoopbackOrUnspecifiedHost` rule the panel applies), embedded
+credentials or a non-URL is `400`; more than four checks at once is `429`. A host without it
+answers `404`, and **Connect a device** then creates the code unchecked
+([Connections](../guides/connections.md#check-a-typed-address),
+[contract](../../packages/contracts/src/station-routes.ts)). A pairing code carries a secret and the phone's decoder accepts only
+HTTPS, so cleartext LAN or Tailscale IP routes and loopback are never offered.
+The offer service itself accepts private-network HTTP.
 
 `GET /api/system/routes` is a read-tier leaf any paired device may call. It
 answers `{ "environmentId": string, "routes": [{ "kind": "lan" | "tailscale" |
 "tailscale-https", "url": string }] }`: the private LAN and Tailscale addresses
 the API listener accepts on, with its port, the node's MagicDNS name on that
 port when the listener accepts on its Tailscale address, and the Tailscale Serve
-origins from the same resolver as above. A loopback-only listener reports no listener
+origins this Station owns, from the same resolver as above. A loopback-only listener reports no listener
 addresses. Hosted deployments answer `404` and the handshake omits the
 `connectionRoutes` capability. A client learns these as routes to the same
 saved Station and still checks each against the public handshake before use
