@@ -1,9 +1,11 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { expect, type Locator } from '@playwright/test';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import { mockChatShell } from './helpers/chat-shell-fixture';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { seedActiveChats } from './helpers/orchestration';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 
@@ -98,6 +100,32 @@ test('conversation timeline restores a checkpoint with bounded refusal copy', as
     turnCount: 30,
     replyText: () => 'Checkpoint restore fixture.',
   });
+  const sessions = [
+    { threadId: 'restore-chat', turns: restoreTurns, isLoaded: true },
+    { threadId: 'conversation-timeline', turns: currentTurns, isLoaded: false },
+  ].map(
+    ({ threadId, turns, isLoaded }): OrchestrationSessionSummary => ({
+      threadId,
+      provider: 'codex',
+      model: 'gpt-5',
+      projectSlug: 'default',
+      assignedAgentSlug: agentId('station'),
+      status: isLoaded ? 'ready' : 'closed',
+      lifecycleState: isLoaded ? 'idle' : 'completed',
+      controlMode: 'station-owned',
+      answerability: { answerable: true },
+      isLoaded,
+      isPersisted: true,
+      eventCount: turns.flat().length,
+      createdAt: String(turns[0][0].createdAt),
+      updatedAt: String(turns[turns.length - 1][0].createdAt),
+    }),
+  );
+  await page.route('**/api/orchestration/sessions/read-model', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json(sessions))
+      : rejectUnexpectedFixtureRequest(route),
+  );
   await mockRuntimeConversation(page, {
     id: 'restore-chat',
     agentSlug: 'station',
