@@ -1,21 +1,30 @@
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { ConversationStatsResponse } from '@kontourai/station-contracts/runtime';
 import type {
   ThreadUsageNode,
   ThreadUsageTree,
 } from '@kontourai/station-contracts/thread-usage-tree';
 import { providerPromptCacheInclusivity } from '@kontourai/station-shared/usage-fold';
-import { formatMeasuredTokens } from '@kontourai/station-shared/usage-measurement';
+import {
+  enginesReportingTokensSeparately,
+  formatMeasuredTokens,
+} from '@kontourai/station-shared/usage-measurement';
 import { useState } from 'react';
 import {
   conversationCostSource,
   formatCost,
   formatCostBuckets,
+  formatMeasuredCostUsd,
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
 import { Button } from '../Button';
 import { ErrorState, SkeletonBlock } from '../state';
 import { UsageViewChart } from '../usage-stats/UsageViewChart';
-import { formatReportedCost } from './utils';
+import {
+  formatAverageTokens,
+  formatReportedCost,
+  perTurnCostUsd,
+} from './utils';
 import './ConversationUsage.css';
 
 function flatten(node: ThreadUsageNode): ThreadUsageNode[] {
@@ -48,12 +57,22 @@ export function ConversationUsage({
   treeLoading,
   treeError,
   retryTree,
+  engineName,
+  modelName,
+  accountKind,
+  hasContext = false,
+  sparse = false,
 }: {
   stats: ConversationStatsResponse;
   tree?: ThreadUsageTree;
   treeLoading?: boolean;
   treeError?: unknown;
   retryTree: () => void;
+  engineName?: string;
+  modelName?: string;
+  accountKind?: 'subscription' | 'model';
+  hasContext?: boolean;
+  sparse?: boolean;
 }) {
   const showEstimates = useShowEstimatedCosts();
   const [table, setTable] = useState(false);
@@ -66,35 +85,53 @@ export function ConversationUsage({
         (stats.cacheWriteTokens ?? 0)
       : stats.totalTokens;
   const measuredSegments = split.filter((part) => part.value !== undefined);
+  const noCache =
+    stats.cacheReadTokens === undefined && stats.cacheWriteTokens === undefined;
   const canChart =
-    cache === 'disjoint' &&
+    (cache === 'disjoint' || noCache) &&
     total !== undefined &&
     total > 0 &&
     measuredSegments.reduce((sum, part) => sum + (part.value ?? 0), 0) ===
       total;
   const reported = stats.reportedCosts?.map(formatReportedCost) ?? [];
+  const costSource = conversationCostSource(stats.measurement);
   const measuredCost = formatCost(
     stats.estimatedCost === undefined
       ? undefined
       : { amount: stats.estimatedCost, currency: 'USD' },
-    conversationCostSource(stats.measurement),
+    costSource,
     showEstimates,
   );
   const costs = [...reported, measuredCost].filter(Boolean);
-  const rows = tree
-    ? flatten(tree.root).sort(
-        (a, b) => (b.own?.totalTokens ?? -1) - (a.own?.totalTokens ?? -1),
-      )
-    : [];
+  const byEngine = enginesReportingTokensSeparately(stats);
+  const rows =
+    tree && tree.root.children.length > 0
+      ? flatten(tree.root).sort(
+          (a, b) => (b.own?.totalTokens ?? -1) - (a.own?.totalTokens ?? -1),
+        )
+      : [];
   const treeTotal = tree?.total.tokens.totalTokens;
   const hasSplit = measuredSegments.length > 0;
+  const modelIds = Object.keys(stats.modelStats ?? {});
+  const singleModel = modelIds.length === 1 && (modelName ?? modelIds[0]);
+  const missing = [
+    !hasContext && 'Context size',
+    !hasSplit && !byEngine && 'Tokens',
+    !singleModel && modelIds.length === 0 && 'Models',
+    stats.estimatedCost === undefined && reported.length === 0 && 'Cost',
+    !accountKind && 'Account limits',
+  ].filter(Boolean);
+  const average = formatAverageTokens(total, stats.turns);
+  const averageCost = perTurnCostUsd(stats);
   return (
     <div className="conversation-usage">
       <h4>This chat used</h4>
       <dl className="chat-details-usage__totals">
         <div>
           <dt>Tokens</dt>
-          <dd>{formatMeasuredTokens(total)}</dd>
+          <dd>
+            {byEngine ? 'Reported by engine' : formatMeasuredTokens(total)}
+          </dd>
         </div>
         <div>
           <dt>Turns</dt>
@@ -104,12 +141,47 @@ export function ConversationUsage({
           <dt>Tool calls</dt>
           <dd>{stats.toolCalls.toLocaleString()}</dd>
         </div>
-        <div>
-          <dt>Cost</dt>
-          <dd>{costs.join(' · ') || 'Not reported'}</dd>
-        </div>
+        {(costs.length > 0 || accountKind !== 'model') && (
+          <div>
+            <dt>Cost</dt>
+            <dd>{costs.join(' · ') || 'Not reported'}</dd>
+          </div>
+        )}
       </dl>
-      {(hasSplit || rows.length > 0) && (
+      {sparse && missing.length > 0 && (
+        <section aria-label="Unreported usage">
+          <h4>
+            {engineName ? `Not reported by ${engineName}` : 'Not reported'}
+          </h4>
+          <ul className="conversation-usage__missing">
+            {missing.map((label) => (
+              <li key={String(label)}>{label}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {byEngine && (
+        <table
+          className="conversation-usage__table"
+          aria-label="Tokens by engine"
+        >
+          <thead>
+            <tr>
+              <th scope="col">Engine</th>
+              <th scope="col">Tokens</th>
+            </tr>
+          </thead>
+          <tbody>
+            {byEngine.map(({ provider, totalTokens }) => (
+              <tr key={provider}>
+                <th scope="row">{engineDisplayLabel(provider) ?? provider}</th>
+                <td>{formatMeasuredTokens(totalTokens)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {(canChart || rows.length > 0) && (
         <fieldset
           aria-label="Usage display"
           className="conversation-usage__display"
@@ -144,7 +216,11 @@ export function ConversationUsage({
             <tbody>
               {split.map((part) => (
                 <tr key={part.label}>
-                  <th scope="row">{part.label}</th>
+                  <th scope="row">
+                    {noCache && part.label === 'Cache read'
+                      ? 'Reused from cache'
+                      : part.label}
+                  </th>
                   <td>{formatMeasuredTokens(part.value)}</td>
                 </tr>
               ))}
@@ -176,7 +252,11 @@ export function ConversationUsage({
             </div>
             <dl className="chat-details-usage__totals">
               <div>
-                <dt>New input</dt>
+                <dt>
+                  {stats.cacheWriteTokens === undefined
+                    ? 'New input'
+                    : 'New input (includes cache write)'}
+                </dt>
                 <dd>
                   {formatMeasuredTokens(
                     stats.inputTokens === undefined &&
@@ -201,6 +281,7 @@ export function ConversationUsage({
             )}
           </>
         ))}
+      {rows.length === 0 && singleModel && <p>All on {singleModel}</p>}
       {treeLoading && (
         <SkeletonBlock count={1} label="Loading usage by agent" />
       )}
@@ -279,6 +360,42 @@ export function ConversationUsage({
             />
           )}
         </>
+      )}
+      {(average ||
+        (averageCost !== undefined &&
+          (showEstimates || costSource === 'reported'))) && (
+        <details>
+          <summary>More</summary>
+          <dl className="chat-details-usage__totals">
+            {average && (
+              <div>
+                <dt>Tokens per turn</dt>
+                <dd>{average}</dd>
+              </div>
+            )}
+            {averageCost !== undefined &&
+              (showEstimates || costSource === 'reported') && (
+                <div>
+                  <dt>Cost per turn</dt>
+                  <dd>
+                    {formatMeasuredCostUsd(
+                      averageCost,
+                      costSource,
+                      showEstimates,
+                    )}
+                  </dd>
+                </div>
+              )}
+          </dl>
+          {accountKind === 'subscription' &&
+            measuredCost &&
+            costSource === 'estimated' && (
+              <p>
+                The estimate uses API prices. Your subscription covers usage
+                under its limits.
+              </p>
+            )}
+        </details>
       )}
     </div>
   );

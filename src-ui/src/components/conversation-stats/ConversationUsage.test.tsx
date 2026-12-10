@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import type { ThreadUsageTree } from '@kontourai/station-contracts/thread-usage-tree';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
 import { ConversationUsage } from './ConversationUsage';
 
@@ -67,12 +67,16 @@ test('chat Usage exposes the same cache split and child totals in the chart and 
   );
   expect(screen.getByText('775')).toBeTruthy();
   expect(screen.getByText('175')).toBeTruthy();
-  fireEvent.mouseEnter(
-    screen.getByRole('button', { name: 'Explore · subagent' }),
-  );
-  expect(screen.getByRole('tooltip').textContent).toBe(
-    '150 tokens · Explore · subagent · Of this chat 30%',
-  );
+  const bar = screen.getByRole('button', { name: 'Explore · subagent' });
+  const tooltip = '150 tokens · Explore · subagent · Of this chat 30%';
+  fireEvent.mouseEnter(bar);
+  expect(screen.getByRole('tooltip').textContent).toBe(tooltip);
+  fireEvent.mouseLeave(bar);
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  act(() => bar.focus());
+  expect(screen.getByRole('tooltip').textContent).toBe(tooltip);
+  fireEvent.keyDown(bar, { key: 'Escape' });
+  expect(screen.queryByRole('tooltip')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Table' }));
   const split = screen.getByRole('table', { name: 'Token split' });
   expect(

@@ -9,7 +9,7 @@ why a command is unavailable.
 
 | Source | Where it comes from | What handles it |
 | --- | --- | --- |
-| Built-in | Station's command registry, such as `/help`, `/stats`, and `/model` | A UI handler; some actions require a capability supported by the current engine |
+| Built-in | Station's command registry, such as `/help`, `/usage`, and `/model` | A UI handler; some actions require a capability supported by the current engine |
 | Authored Agent command | The Agent specification's `commands` field | Positional prompt expansion in the chat client |
 | Command skill | An enabled skill command, offered globally or attached through the Agent's `skills` list | Skill body lookup, variable validation, then prompt expansion |
 | MCP prompt | A prompt offered by an MCP server in the Station agent's tool view, typed as `/<server>:<prompt>` | The server reads the prompt (`prompts/get`) with the typed arguments; its text is sent as the turn |
@@ -86,6 +86,12 @@ editor.
 
 ## Usage
 
+Type `/usage` in a chat to open its Usage tab. The tab shows context size,
+account limits where permitted, and the usage this chat reported. Existing
+`/stats` commands and links open the same tab. Reported costs and estimates
+have separate labels. Turn off **Show estimated costs** in Settings to see
+only reported costs.
+
 Type `/` in the chat composer to inspect available commands. Quote text that
 must be one argument:
 
@@ -97,8 +103,7 @@ must be one argument:
 
 The non-ACP client parser groups single- or double-quoted words. A backslash
 escapes the next character outside single quotes. An unterminated quote shows
-an error without dispatching. ACP passthrough occurs before that local refusal,
-so the selected engine interprets its own command text.
+an error without dispatching. ACP interprets its own commands. Station handles `/usage` and its alias locally.
 
 ## Parameter Expansion
 

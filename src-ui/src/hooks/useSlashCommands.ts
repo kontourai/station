@@ -12,6 +12,7 @@ import {
 import { useMemo } from 'react';
 import { useAgents } from '../contexts/AgentsContext';
 import type { ChatUIState } from '../contexts/active-chats-state';
+import { isUsageCommand, usageSlashCommand } from '../slashCommands/usage';
 import type { BindingStatus } from '../utils/execution';
 import {
   modelIdentityLabel,
@@ -194,7 +195,7 @@ export function useSlashCommands(
         description: 'List the commands available in this chat',
       },
       { cmd: '/new', description: 'Start a new chat' },
-      { cmd: '/stats', description: 'Show conversation statistics' },
+      usageSlashCommand,
       {
         cmd: '/help',
         description: 'List available commands in the transcript',
@@ -292,7 +293,13 @@ export function useSlashCommands(
 
     if (isAcp) {
       return mergeSlashCommandSources(
-        [{ source: 'acp', commands: acpCommands }],
+        [
+          { source: 'builtin', commands: [usageSlashCommand] },
+          {
+            source: 'acp',
+            commands: acpCommands.filter(({ cmd }) => !isUsageCommand(cmd)),
+          },
+        ],
         true,
       );
     }

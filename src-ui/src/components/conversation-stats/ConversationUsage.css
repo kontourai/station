@@ -30,3 +30,32 @@
   overflow-wrap: anywhere;
   text-align: start;
 }
+
+.conversation-usage__missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.conversation-usage__missing li {
+  border: 1px dashed var(--k-line);
+  padding: var(--k-space-1) var(--k-space-2);
+}
+
+.chat-usage-context__parts {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: 0;
+}
+
+.chat-usage-context__parts dd {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: 0;
+}
+
+.chat-usage-context__parts meter {
+  inline-size: 100%;
+}

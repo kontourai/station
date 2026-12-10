@@ -637,7 +637,11 @@ class NavigationStore {
       `${window.location.pathname}${window.location.search}`,
     );
     if (legacyRedirect) {
-      window.history.replaceState(window.history.state, '', legacyRedirect);
+      window.history.replaceState(
+        window.history.state,
+        '',
+        legacyRedirect + window.location.hash,
+      );
     }
 
     const params = new URLSearchParams(window.location.search);

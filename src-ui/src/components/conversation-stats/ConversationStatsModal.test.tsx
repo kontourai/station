@@ -463,7 +463,6 @@ describe('ConversationStatsModal — "Not reported", never a false 0 (#5390)', (
    * What the stats route returns for a Station-agent chat whose model
    * reported no usage, after one turn: Station counted the turn, nothing
    * reported tokens or cost, and the agent's prompt is unknown. The same
-   * response is rendered by `/stats` in `slash-stats-cache-honesty.test.ts`.
    */
   const NO_USAGE: ConversationStatsSnapshot = {
     turns: 1,
@@ -541,7 +540,7 @@ describe('ConversationStatsModal — "Not reported", never a false 0 (#5390)', (
     expect(screen.getByText('Per Turn: Not reported')).toBeTruthy();
   });
 
-  test("lists only Station's own estimates that exist, as /stats does", () => {
+  test("lists only Station's own estimates that exist", () => {
     renderModal({ ...NO_USAGE, contextWindowPercentage: 13 });
 
     // The same labels `slash-stats-cache-honesty.test.ts` expects.

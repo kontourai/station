@@ -1,13 +1,22 @@
+import { reportsEngineTokens } from '@kontourai/station-contracts/runtime';
 import {
   StationHttpError,
   useConversationUsageTreeQuery,
 } from '@kontourai/station-sdk';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { createContext, type ReactNode, useContext, useEffect } from 'react';
 import type { StationConnection } from '../../connections/station-connection';
 import type { ChatLiveUsage } from '../../contexts/active-chats-state';
 import { useStats } from '../../contexts/StatsContext';
 import { Button } from '../Button';
 import { ErrorState, SkeletonList } from '../state';
+import { ChatRelayUsage } from './ChatRelayUsage';
+import {
+  ChatUsageAccount,
+  type ChatUsageAccountBinding,
+} from './ChatUsageAccount';
+import { ChatContextMeter } from './ChatUsageContext';
+import { ChatUsageInventory } from './ChatUsageInventory';
 import { ConversationUsage } from './ConversationUsage';
 import { formatReportedCost, getContextWindowColor } from './utils';
 import './ContextPercentage.css';
@@ -23,6 +32,15 @@ export interface ContextPercentageSource {
     ChatLiveUsage,
     'contextTokens' | 'contextWindowTokens' | 'contextPercent' | 'reportedCost'
   >;
+}
+
+interface ChatUsageSource extends ContextPercentageSource {
+  scope?: ApiRequestScope;
+  account?: ChatUsageAccountBinding;
+  threadId?: string;
+  engineName?: string;
+  modelName?: string;
+  poll?: boolean;
 }
 
 interface ContextPercentageProps extends ContextPercentageSource {
@@ -76,6 +94,7 @@ function useContextMeter(
     liveUsage,
   }: Partial<ContextPercentageSource>,
   readTarget?: StationConnection | null,
+  poll?: boolean,
 ): {
   percentage: number | null;
   reportedCost: ChatLiveUsage['reportedCost'] | undefined;
@@ -89,7 +108,7 @@ function useContextMeter(
     conversationId,
     apiBase,
     Boolean(conversationId),
-    undefined,
+    poll ? 2_000 : undefined,
     readTarget,
   );
   useEffect(() => {
@@ -118,7 +137,7 @@ function useContextMeter(
 }
 
 const ChatUsageContext = createContext<{
-  source: ContextPercentageSource;
+  source: ChatUsageSource;
   meter: ReturnType<typeof useContextMeter>;
   readTarget: StationConnection | null;
 } | null>(null);
@@ -128,11 +147,11 @@ export function SharedChatUsage({
   readTarget,
   children,
 }: {
-  source?: ContextPercentageSource;
+  source?: ChatUsageSource;
   readTarget: StationConnection | null;
   children: ReactNode;
 }) {
-  const meter = useContextMeter(source ?? {}, readTarget);
+  const meter = useContextMeter(source ?? {}, readTarget, source?.poll);
   return (
     <ChatUsageContext.Provider
       value={source ? { source, meter, readTarget } : null}
@@ -151,10 +170,17 @@ export function ChatDetailsUsage() {
     usage?.source.apiBase ?? '',
     {
       enabled: Boolean(usage) && !relay,
+      refetchInterval: 15_000,
       readTarget: usage?.readTarget ?? undefined,
     },
   );
-  if (relay) return <p>Usage for this chat stays on {relay.stationName}.</p>;
+  if (relay && usage)
+    return (
+      <ChatRelayUsage
+        station={relay}
+        conversationId={usage.source.conversationId}
+      />
+    );
   if (!usage) return <>Usage unavailable</>;
   const { percentage, stats, loading, error, refetch } = usage.meter;
   if (percentage === null && !stats && loading)
@@ -167,43 +193,64 @@ export function ChatDetailsUsage() {
         action={<Button onClick={() => void refetch()}>Retry</Button>}
       />
     );
-  if (percentage === null && !stats) return <>Usage unavailable</>;
-  const contextTokens =
-    usage.source.liveUsage?.contextTokens ?? stats?.contextTokens;
-  const contextWindow = usage.source.liveUsage?.contextWindowTokens;
+  const {
+    account,
+    threadId,
+    engineName,
+    modelName,
+    liveUsage,
+    apiBase,
+    conversationId,
+  } = usage.source;
+  const scope = usage.readTarget?.requestScope ?? usage.source.scope;
   const treeError =
-    tree.error instanceof StationHttpError && tree.error.status === 404
+    tree.error instanceof StationHttpError &&
+    (tree.error.status === 404 || tree.error.status === 422)
       ? undefined
       : tree.error;
+  const reportsStats = stats && !stats.notFound;
+  const sparse =
+    stats !== null &&
+    !stats.notFound &&
+    !reportsEngineTokens(stats) &&
+    !stats.engines?.some(reportsEngineTokens);
   return (
-    <>
+    <div className="conversation-usage">
       {percentage !== null && (
-        <div className="chat-details-usage__context">
-          <span>Context</span>
-          <meter
-            min={0}
-            max={100}
-            value={Math.min(100, percentage)}
-            aria-label="Context used"
-          />
-          <span>
-            {Math.round(percentage)}% full
-            {contextTokens !== undefined &&
-              contextWindow !== undefined &&
-              ` · ${contextTokens.toLocaleString()} of ${contextWindow.toLocaleString()} tokens`}
-          </span>
-        </div>
+        <ChatContextMeter
+          percentage={percentage}
+          contextTokens={liveUsage?.contextTokens ?? stats?.contextTokens}
+          contextWindow={liveUsage?.contextWindowTokens}
+          engineName={engineName}
+          stats={stats ?? undefined}
+          compaction={
+            !usage.readTarget || usage.readTarget.routeKind === 'host'
+              ? { apiBase, conversationId }
+              : undefined
+          }
+        />
       )}
-      {stats && (
+      {account && scope && <ChatUsageAccount binding={account} scope={scope} />}
+      {reportsStats ? (
         <ConversationUsage
           stats={stats}
           tree={tree.data}
           treeError={treeError}
           treeLoading={tree.isLoading}
           retryTree={() => void tree.refetch()}
+          engineName={engineName}
+          modelName={modelName}
+          accountKind={account?.kind}
+          hasContext={percentage !== null}
+          sparse={sparse}
         />
+      ) : percentage === null ? (
+        <h4>No usage for this chat</h4>
+      ) : null}
+      {(sparse || !reportsStats) && scope && threadId && (
+        <ChatUsageInventory scope={scope} sessionId={threadId} />
       )}
-    </>
+    </div>
   );
 }
 

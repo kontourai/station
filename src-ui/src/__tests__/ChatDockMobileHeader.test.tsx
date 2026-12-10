@@ -614,7 +614,7 @@ describe('the ⋯ sheet’s Conversation stats row', () => {
   beforeEach(() => {
     statsRead.contextWindowPercentage = undefined;
   });
-  test('names the context share and opens the stats panel', async () => {
+  test('names the context share and opens Usage', async () => {
     const onOpen = vi.fn<() => void>();
     renderHeader({
       conversationStats: {
@@ -624,7 +624,7 @@ describe('the ⋯ sheet’s Conversation stats row', () => {
     });
     await openActions();
     const row = await screen.findByRole('menuitem', {
-      name: 'Conversation stats — Context 19% used',
+      name: 'Usage — Context 19% used',
     });
     expect(row.getAttribute('aria-haspopup')).toBe('dialog');
     fireEvent.click(row);
@@ -637,24 +637,20 @@ describe('the ⋯ sheet’s Conversation stats row', () => {
     await openActions();
     expect(
       await screen.findByRole('menuitem', {
-        name: 'Conversation stats — Context 42% used',
+        name: 'Usage — Context 42% used',
       }),
     ).toBeTruthy();
   });
   test('reads plainly while the share is unknown', async () => {
     renderHeader({ conversationStats: { onOpen: vi.fn() } });
     await openActions();
-    expect(
-      await screen.findByRole('menuitem', { name: 'Conversation stats' }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('menuitem', { name: 'Usage' })).toBeTruthy();
   });
   test('offers no row where the composer shows no meter', async () => {
     renderHeader();
     await openActions();
     await screen.findByRole('menuitem', { name: 'Chat settings' });
-    expect(
-      screen.queryByRole('menuitem', { name: /^Conversation stats/ }),
-    ).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /^Usage/ })).toBeNull();
   });
 });
 

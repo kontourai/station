@@ -1201,6 +1201,23 @@ describe('App home route resolution', () => {
     );
   });
 
+  test('loads a legacy stats deep link on the Usage tab with Chat workspace off', async () => {
+    window.history.replaceState({}, '', '/stats?chat=conv%3Aone#message-1');
+    hooks.chatPreviewLoading = false;
+    hooks.chatWorkspace = false;
+    render(<App />);
+    expect(
+      await screen.findByTestId('fullscreen-chat-controller'),
+    ).toBeTruthy();
+    expect(screen.getByTestId('app-view-content').textContent).toBe(
+      JSON.stringify({ type: 'chats', usage: true, chatId: 'conv:one' }),
+    );
+    expect(window.location.pathname).toBe('/usage');
+    expect(window.location.search).toBe('?chat=conv%3Aone');
+    expect(window.location.hash).toBe('#message-1');
+    expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
+  });
+
   test('mounts one chat event owner for a full-screen chat layout', async () => {
     window.history.replaceState({}, '', '/projects/demo/layouts/chat');
     hooks.layout = { data: { type: 'chat' }, isLoading: false };
