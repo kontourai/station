@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"packages/connect/README.md","note":"getConnectionManagerTitle now returns PAIRING_LABELS (pair-host is Connect a device, pair-device is Scan a QR code); the README's surface description does not quote those titles.","inputs":["packages/connect/README.md","packages/connect/src/react/connection-manager-modal-utils.ts"]}
+  ]
+}

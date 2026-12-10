@@ -7,8 +7,8 @@ An **Engine** is an agent app such as Codex or Claude Code that runs its own loo
 next action. Tools and Knowledge are Customize items too. Connections is no longer a page of
 its own; its old addresses open the matching Customize item. The **Station** page (`/station`) holds
 the devices with access, the people who use the Station, other Stations and the Stations this
-browser saved; it is opened from the Customize landing, from **Settings → Devices** and from the
-command palette. Computers is not listed in Customize, the palette or Settings (SSH computers and
+browser saved; it is opened from the Customize landing, from **Settings → Pairing → Open the
+Station page**, from the Station menu's **Manage Station** and from the command palette. Computers is not listed in Customize, the palette or Settings (SSH computers and
 broker routes are hidden for the first release), but two screens still link to its address,
 `/connections/computers`: the Project page's relay sign-in prompt and an open remote chat. The
 address also opens for the relay invites that name it. The Customize landing also links to Apps (`/apps`),
@@ -496,7 +496,7 @@ previous one, so the shortcut and Enter flip back. With five or more saved
 Stations a filter (**Find a Station**) appears: type to filter, and Enter
 switches to the first match. Stations that do not match fold into one line,
 "n more don't match", with a link to the Station page. **Connect a device**
-opens the **Connect a phone or computer** step. **Manage Station** opens the
+opens the [Connect a device](#the-connect-a-device-screen) dialog. **Manage Station** opens the
 Station page. On a phone that is itself a paired device the header reads **This
 phone’s access: Standard** (its own level, as the Devices page words it) in
 place of how it is reached, or **Can't connect · This phone’s access:
@@ -3221,17 +3221,53 @@ check (an older Station's `404`) or any other refusal makes the code unchecked,
 as before. The route has the authority of creating the code and refuses agents
 ([route](../../src-server/runtime/routes/pairing-endpoint-check-route.ts)).
 
+<a id="the-connect-a-device-screen"></a>
+## The Connect a device screen
+
+**Connect a device** (the Station menu, the Station page's **Devices with
+access**, the Overview, the Computers chooser and the command palette all open
+it) takes its pairing address from `GET /api/system/routes`, the addresses this
+Station reports it is reached on, and opens straight to a code on the best one
+([routes](../../packages/connect/src/core/pairingRoutes.ts)). The screen shows,
+top to bottom:
+
+- **Reach this Station through**, only when there are several HTTPS addresses,
+  each with a short hint. With one, its address is shown under the code.
+- The QR code. Under it, **Scan it with your phone’s Camera app. Opens
+  Station** (or **Station Nightly**), with **Change**, which opens **More
+  options** at the app choice. The QR code is a link for that app; a phone with
+  only the other one installed opens nothing. The desktop app starts on its own
+  channel. A browser page asks the Station it is connected to
+  (`build.channel` in `GET /api/system/status`) and starts on Station Nightly
+  for a Nightly Station, on Station otherwise
+  ([`pairingAppChannel`](../../src-ui/src/components/OnboardingGate.tsx)).
+- The pairing code, how long it lasts, **Copy link** and **Copy code**.
+- **More options**: the access the code grants, **Scan with** (**Phone’s
+  Camera app**, or **Station app: Scan a QR code**, which shows the raw payload
+  for Station's own scanner) and **Station app on your phone** (Station or
+  Station Nightly, with that channel's download links).
+
+On the phone, the Camera app opens the Station app, which shows the offer and
+asks to confirm. A phone already in Station chooses **Scan a QR code**; one
+without a camera chooses **Enter a pairing code** and types the code and the
+address under the QR code. A new phone's welcome leads with the Camera app
+steps, then the inline code card, then **Scan a QR code**, **Find nearby
+Stations** and the sample workspace
+([welcome](../../src-ui/src/components/MobileWelcomeBoundary.tsx)). The words
+come from `PAIRING_LABELS` in
+[`pairing-copy.ts`](../../packages/contracts/src/pairing-copy.ts).
+
 ## Make this Station reachable from Connect a device
 
-**Connect a device** takes its pairing address from `GET /api/system/routes`
-(the addresses this Station reports it is reached on). A pairing code carries a
-secret, so the panel offers only HTTPS addresses on a host other than this
+A pairing code needs an address a phone can reach. Because the code carries a
+secret, the panel offers only HTTPS addresses on a host other than this
 computer, best first; loopback is never offered. The desktop app's local
 Station listens on `127.0.0.1` only, so until something such as Tailscale Serve
 points at it there is no such address.
 
-With **Reachable from Connect a device** (`host-reachability`) on in
-**Settings → Advanced → Feature previews**, the panel then reads
+When there is none and **Reachable from Connect a device**
+(`host-reachability`) is on in **Settings → Advanced → Feature previews**, the
+panel reads
 `GET /api/pairing/reachability` and shows why, with the one action that fixes
 it, instead of a blank address field:
 
