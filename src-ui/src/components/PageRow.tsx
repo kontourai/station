@@ -6,6 +6,7 @@ interface PageRowProps {
   label?: ReactNode;
   title?: ReactNode;
   id?: string;
+  'aria-describedby'?: string;
   'data-catalog-id'?: string;
   description?: ReactNode;
   status?: ReactNode;
@@ -42,6 +43,7 @@ export function PageRow({
   label,
   title,
   id,
+  'aria-describedby': describedBy,
   'data-catalog-id': catalogId,
   description,
   status,
@@ -80,13 +82,18 @@ export function PageRow({
           >
             {icon}
             {to ? (
-              <InlineLink to={to} className="page-row__link">
+              <InlineLink
+                to={to}
+                className="page-row__link"
+                aria-describedby={describedBy}
+              >
                 {heading}
               </InlineLink>
             ) : onSelect ? (
               <button
                 type="button"
                 className="inline-link page-row__link"
+                aria-describedby={describedBy}
                 onClick={onSelect}
               >
                 {heading}

@@ -6912,6 +6912,9 @@ own explicit links separately from provider-derived or Task-kept references.
 `getProjectWorktrees(apiBase, slug, options?)`. It reads a Project's kept chat
 worktrees, which ones the caller may discard, the other linked checkouts the
 caller may see, and whether the repository checks were complete.
+`getProjectWorktreeSizes(apiBase, slug, options?)` reads sizes separately
+when the Station offers and enables **Kept worktree sizes**. Check
+`complete` to see whether a later request can measure more folders.
 See the [client](../../packages/sdk/src/client/project-worktrees.ts).
 
 `@kontourai/station-sdk/worktree-settlement` reads the worktree a chat holds

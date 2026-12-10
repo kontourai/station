@@ -220,6 +220,46 @@ describe('GET /automations/deliveries', () => {
     ledger.close();
   });
 
+  test('each stream’s next look comes from the source’s current interval', async () => {
+    const ledger = seededLedger();
+    const polledAt = Date.parse('2026-10-06T08:00:00.000Z');
+    ledger.recordPoll({ sourceId: 'source-1', polledAt, outcome: 'ok' });
+    let pollIntervalMs = 3_600_000;
+    const app = createAutomationRoutes(
+      {
+        listPolls: () => ledger.listPolls(),
+        preview: enabledPreview,
+        listDeliveries: (limit) => ledger.listDeliveries(limit),
+        store: {
+          read: () => ({
+            schemaVersion: 1,
+            sources: [
+              {
+                id: 'source-1',
+                kind: 'github-poll',
+                name: 'station',
+                repository: 'kontourai/station',
+                enabled: true,
+                grants: [],
+                pollIntervalMs,
+              },
+            ],
+            rules: [],
+          }),
+        } as never,
+      },
+      logger,
+    );
+    const nextDue = async () =>
+      (await json(await app.request('/deliveries'))).data.polls[0].streams[0]
+        .nextDueAt;
+    expect(await nextDue()).toBe(new Date(polledAt + 3_600_000).toISOString());
+    // Shortening the interval moves the next look at once.
+    pollIntervalMs = 60_000;
+    expect(await nextDue()).toBe(new Date(polledAt + 60_000).toISOString());
+    ledger.close();
+  });
+
   test.each(['0', '201', 'abc', '1.5', '-1', ''])(
     'refuses limit=%s rather than clamping it',
     async (limit) => {
@@ -330,6 +370,7 @@ async function operatorSurface(
   );
   const ledger = createAutomationLedger({ directory: join(home, 'ledger') });
   let previewOn = options.preview ?? true;
+  let newItemsOn = false;
   const app = createAutomationRoutes(
     {
       listPolls: () => [],
@@ -337,6 +378,10 @@ async function operatorSurface(
       preview: {
         select: (branches) =>
           previewOn ? branches.enabled() : branches.disabled(),
+      },
+      newItemsPreview: {
+        select: ({ enabled, disabled }) =>
+          newItemsOn ? enabled() : disabled(),
       },
       store,
       listOpenEpisodes: (limit) =>
@@ -391,6 +436,9 @@ async function operatorSurface(
     ledger,
     sourceId: source.source.id,
     fingerprint,
+    setNewItemsPreview: (on: boolean) => {
+      newItemsOn = on;
+    },
     setPreview: (on: boolean) => {
       previewOn = on;
     },
@@ -398,6 +446,69 @@ async function operatorSurface(
 }
 
 describe('Automation operator surface (#4513)', () => {
+  test('item rule creation, update and enabling require the new items preview', async () => {
+    const s = await operatorSurface();
+    const { episode: _episode, ...dispatch } = DISPATCH_RULE;
+    const item = {
+      ...dispatch,
+      match: {
+        type: 'github.pull_request.opened',
+        where: { 'pull_request.author_association': 'OWNER' },
+      },
+    };
+    const expectDisabled = async (response: Response) => {
+      expect(response.status).toBe(404);
+      expect(await json(response)).toMatchObject({
+        code: 'feature_preview_disabled',
+        previewId: 'github-automation-new-items',
+      });
+    };
+
+    await expectDisabled(
+      await s.send('POST', '/rules', { ...item, sourceId: s.sourceId }),
+    );
+    expect(s.store.read().rules).toEqual([]);
+    s.setNewItemsPreview(true);
+    const created = await s.send('POST', '/rules', {
+      ...item,
+      sourceId: s.sourceId,
+    });
+    expect(created.status).toBe(201);
+    const { data } = (await json(created)) as { data: { id: string } };
+
+    s.setNewItemsPreview(false);
+    const edit = {
+      ...item,
+      name: 'Updated pull request rule',
+      expectedFingerprint: await s.fingerprint(),
+    };
+    await expectDisabled(await s.send('PUT', `/rules/${data.id}`, edit));
+    expect(s.store.read().rules[0].name).toBe(item.name);
+    s.setNewItemsPreview(true);
+    expect((await s.send('PUT', `/rules/${data.id}`, edit)).status).toBe(200);
+    expect(s.store.read().rules[0].name).toBe(edit.name);
+
+    // Enabling the rule (turning it live) is refused the same way.
+    const before = s.store.read().rules[0].mode;
+    expect(before).not.toBe('live');
+    s.setNewItemsPreview(false);
+    await expectDisabled(
+      await s.send('PUT', `/rules/${data.id}/enable`, {
+        expectedFingerprint: await s.fingerprint(),
+      }),
+    );
+    expect(s.store.read().rules[0].mode).toBe(before);
+    s.setNewItemsPreview(true);
+    expect(
+      (
+        await s.send('PUT', `/rules/${data.id}/enable`, {
+          expectedFingerprint: await s.fingerprint(),
+        })
+      ).status,
+    ).toBe(200);
+    expect(s.store.read().rules[0].mode).toBe('live');
+  });
+
   test('creates, edits, enables, disables and deletes a dispatch-task rule end to end', async () => {
     const s = await operatorSurface();
     const created = await s.send('POST', '/rules', {

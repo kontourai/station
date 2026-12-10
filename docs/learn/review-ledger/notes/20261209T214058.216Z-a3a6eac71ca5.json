@@ -1,0 +1,7 @@
+{
+  "revision": "21c481459fbad2391034c1fd4481278a6e68c48b",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The new items preview row still matches: the stream schedule, backlog and clock reason are record fields the Settings surface will word in the next change, and main's runtime-routes changes add an unrelated preview.","inputs":["docs/user/settings.md","src-server/services/automation/github-poll.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}
