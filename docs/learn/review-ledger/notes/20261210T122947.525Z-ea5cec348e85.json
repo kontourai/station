@@ -1,0 +1,7 @@
+{
+  "revision": "e2c3250e38bbd04d4dda8a820793179a7e34f8b6",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the cold capture and all notification link parsing callers after moving the parser into the opener chunk. Desktop and Web Push still validate the relative path before routing, and the eager cold-capture path still removes the Station and Inbox request selectors until the shared opener resolves the sender. No route, credential rule or native payload changed.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationStationOpener.tsx","src-ui/src/lib/notificationStationOpen.ts"]}
+  ]
+}
