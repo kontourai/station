@@ -22,6 +22,12 @@ import { projectWorktreesQueryKey } from '../../utils/projectWorktreesQueryKey';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
 import './ProjectKeptWorktrees.css';
 
+const PRESERVATION_LABEL = {
+  submodules: 'Kept for submodules',
+  'unsafe-config': 'Kept because of Git settings',
+  'status-unavailable': 'Kept because changes could not be checked',
+};
+
 const FOLDER_STATE_LABEL = {
   present: null,
   missing: 'Folder missing',
@@ -297,10 +303,10 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
             ? `${sizeId}-${row.conversationId}`
             : undefined;
         const size = descriptionId ? sizeFor(row) : undefined;
-        const preservation = row.folderState === 'present' &&
-          row.cleanupPreservedReason === 'submodules' && (
-            <StatusChip>Kept for submodules</StatusChip>
-          );
+        const preservation =
+          row.folderState === 'present' &&
+          row.cleanupPreservedReason &&
+          PRESERVATION_LABEL[row.cleanupPreservedReason];
         const describedBy =
           descriptionId &&
           [
@@ -339,7 +345,7 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
                 {descriptionId && (
                   <span className="project-kept-worktrees__measure">
                     <WorktreeSize id={descriptionId} size={size} />
-                    {preservation}
+                    {preservation && <StatusChip>{preservation}</StatusChip>}
                   </span>
                 )}
               </>
@@ -349,7 +355,9 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
               <>
                 {running && <StatusChip running>Running</StatusChip>}
                 {status && <StatusChip tone="caution">{status}</StatusChip>}
-                {!descriptionId && preservation}
+                {!descriptionId && preservation && (
+                  <StatusChip>{preservation}</StatusChip>
+                )}
               </>
             }
             control={

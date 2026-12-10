@@ -2149,9 +2149,12 @@ describe('Kept worktrees in Chat workspace', () => {
           lastActivityAt: '2026-12-01T00:00:00.000Z',
           turnRunning: false,
           folderState: title === 'Unchecked' ? 'unread' : 'present',
-          ...(title === 'Measured' || title === 'Unchecked'
-            ? { cleanupPreservedReason: 'submodules' }
-            : {}),
+          cleanupPreservedReason:
+            title === 'Partial'
+              ? 'unsafe-config'
+              : title === 'Unknown'
+                ? 'status-unavailable'
+                : 'submodules',
           canDiscard: false,
           discardPending: false,
         }),
@@ -2191,6 +2194,10 @@ describe('Kept worktrees in Chat workspace', () => {
           .closest('.page-row')
           ?.contains(screen.getByText('Kept for submodules')),
       ).toBe(true);
+      expect(screen.getByText('Kept because of Git settings')).toBeTruthy();
+      expect(
+        screen.getByText('Kept because changes could not be checked'),
+      ).toBeTruthy();
       if (!enabled) {
         expect(sizeRequests).toBe(0);
         expect(screen.queryByText('Measuring…')).toBeNull();

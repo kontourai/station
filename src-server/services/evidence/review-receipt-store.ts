@@ -521,7 +521,8 @@ export class FileReviewReceiptStore
         updatedAt: input.updatedAt,
         failureReason:
           input.state === 'rejected'
-            ? 'The independent review request was rejected before reviewer execution.'
+            ? (input.failureReason ??
+              'The independent review request was rejected before reviewer execution.')
             : input.state === 'not-verified'
               ? (input.failureReason ??
                 'No eligible read-only reviewer was available; human review is required.')

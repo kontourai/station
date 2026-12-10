@@ -142,19 +142,43 @@ function taskWorktreeDispatchFailure(error: unknown) {
     !error.code?.startsWith('task-worktree-')
   )
     return undefined;
-  const details = error.details;
+  const details =
+    error.details && typeof error.details === 'object' ? error.details : {};
   const path =
-    details &&
-    typeof details === 'object' &&
-    'worktreePath' in details &&
-    typeof details.worktreePath === 'string'
+    'worktreePath' in details && typeof details.worktreePath === 'string'
       ? details.worktreePath
       : undefined;
-  return { path, message: error.message };
+  const changedPaths =
+    error.code === 'task-worktree-project-dirty' &&
+    'changedPaths' in details &&
+    Array.isArray(details.changedPaths)
+      ? details.changedPaths
+          .filter((path): path is string => typeof path === 'string')
+          .slice(0, 3)
+      : [];
+  const remainingChangedPathCount =
+    'remainingChangedPathCount' in details &&
+    typeof details.remainingChangedPathCount === 'number' &&
+    Number.isSafeInteger(details.remainingChangedPathCount)
+      ? details.remainingChangedPathCount
+      : 0;
+  return {
+    path,
+    parentPath:
+      'worktreeParentPath' in details &&
+      typeof details.worktreeParentPath === 'string'
+        ? details.worktreeParentPath
+        : undefined,
+    message: error.message,
+    changedPaths,
+    remainingChangedPathCount,
+  };
 }
 
-function taskDispatchErrorMessage(error: unknown): string {
-  const worktree = taskWorktreeDispatchFailure(error);
+function taskDispatchErrorMessage(
+  error: unknown,
+  worktree: ReturnType<typeof taskWorktreeDispatchFailure>,
+): string {
   if (worktree) return worktree.message;
   const detail = describeReadFailure(error);
   return detail === READ_FAILURE_FALLBACK ? 'Couldn’t start the Task.' : detail;
@@ -490,7 +514,7 @@ export function ProjectTasksSection({
     dispatchTaskMutation.variables?.taskId === selectedTask?.id
       ? dispatchTaskMutation.error
       : undefined;
-  const previousWorktree = taskWorktreeDispatchFailure(selectedDispatchError);
+  const worktreeFailure = taskWorktreeDispatchFailure(selectedDispatchError);
   const visibleTaskDetails = useRef<string | undefined>(undefined);
   visibleTaskDetails.current =
     presentation === 'list' && showRecordDetails && !selectedProviderItem
@@ -587,11 +611,13 @@ export function ProjectTasksSection({
         } catch (error) {
           if (action.kind === 'dispatch') {
             if (visibleTaskDetails.current === taskId) return;
-            toastStore.show(
-              taskWorktreeDispatchFailure(error)?.path
-                ? 'Couldn’t start the Task. Open Details for the worktree path.'
-                : taskDispatchErrorMessage(error),
-            );
+            const worktreeFailure = taskWorktreeDispatchFailure(error);
+            const guidance = worktreeFailure?.path
+              ? 'Couldn’t start the Task. Open Details for the worktree path.'
+              : worktreeFailure?.changedPaths.length
+                ? 'Couldn’t start the Task. Open Details for the changed files.'
+                : taskDispatchErrorMessage(error, worktreeFailure);
+            toastStore.show(guidance);
           } else {
             toastStore.show(
               `Couldn’t mark the Task done. ${describeReadFailure(error)}`,
@@ -1114,14 +1140,45 @@ export function ProjectTasksSection({
                 task={selectedTask}
                 dispatchError={
                   selectedDispatchError ? (
-                    previousWorktree?.path ? (
-                      <>
-                        <div>{previousWorktree.message}</div>
-                        <code dir="ltr">{previousWorktree.path}</code>
-                      </>
-                    ) : (
-                      taskDispatchErrorMessage(selectedDispatchError)
-                    )
+                    <>
+                      <div>
+                        {taskDispatchErrorMessage(
+                          selectedDispatchError,
+                          worktreeFailure,
+                        )}
+                      </div>
+                      {worktreeFailure?.parentPath && (
+                        <div>
+                          <div>Worktree parent folder</div>
+                          <code dir="ltr">{worktreeFailure.parentPath}</code>
+                        </div>
+                      )}
+                      {worktreeFailure?.path && worktreeFailure.parentPath ? (
+                        <div>
+                          <div>Previous worktree</div>
+                          <code dir="ltr">{worktreeFailure.path}</code>
+                        </div>
+                      ) : (
+                        worktreeFailure?.path && (
+                          <code dir="ltr">{worktreeFailure.path}</code>
+                        )
+                      )}
+                      {worktreeFailure &&
+                        worktreeFailure.changedPaths.length > 0 && (
+                          <ul>
+                            {worktreeFailure.changedPaths.map((path) => (
+                              <li key={path}>
+                                <code dir="ltr">{path}</code>
+                              </li>
+                            ))}
+                            {worktreeFailure.remainingChangedPathCount > 0 && (
+                              <li>
+                                {worktreeFailure.remainingChangedPathCount} more
+                              </li>
+                            )}
+                          </ul>
+                        )}
+                    </>
                   ) : undefined
                 }
                 slug={slug}

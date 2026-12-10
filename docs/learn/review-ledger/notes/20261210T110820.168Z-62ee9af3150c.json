@@ -1,0 +1,7 @@
+{
+  "revision": "72bdb07aa38141628f6792867b4c4420d94012d8",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the stored worktree discard and Task guidance against the shared refusal display and dialog reopen rules. The same decisions, refusal wording, and path display apply.","inputs":["docs/user/getting-started.md"]}
+  ]
+}
