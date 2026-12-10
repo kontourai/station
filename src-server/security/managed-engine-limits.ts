@@ -260,19 +260,11 @@ export function managedEngineEnvironmentLocked(engine: string): boolean {
 }
 
 /**
- * The pinned executable for an engine whose executable Station chooses
- * (Claude, Codex, Muse, Copilot SDK), locked or not. A locked pin is the
- * program run; an unlocked one only fills what the connection leaves unset
- * (see {@link managedEngineBinaryPathLocked}).
- */
-export function managedEngineBinaryPath(engine: string): string | undefined {
-  return managedEnginePin(engine)?.binaryPath;
-}
-
-/**
- * The pinned executable the administrator owns: set only when the entry is
- * `locked: true`. A user's own program choice is refused, and replaced at
- * launch, only for this one.
+ * The pinned executable the administrator owns, for an engine whose executable
+ * Station chooses (Claude, Codex, Muse, Copilot SDK): set only when the entry
+ * is `locked: true`. A user's own program choice is refused, and replaced at
+ * launch, only for this one. An unlocked pin only fills what the connection
+ * leaves unset, so `resolveEngineProgram` reads it from the pin itself.
  */
 export function managedEngineBinaryPathLocked(
   engine: string,
