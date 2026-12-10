@@ -309,8 +309,8 @@ async function fillCron(
   cron: [string, string, string, string, string],
 ) {
   await page
-    .getByRole('group', { name: 'Schedule type', exact: true })
-    .getByRole('button', { name: 'Cron', exact: true })
+    .getByRole('group', { name: 'Repeats', exact: true })
+    .getByRole('button', { name: 'Custom', exact: true })
     .click();
   const labels = ['minute', 'hour', 'day', 'month', 'weekday'];
   for (const [index, value] of cron.entries()) {
@@ -504,7 +504,10 @@ test.describe('Schedule Page', () => {
     await dialog
       .getByLabel('Instructions')
       .fill('Check the service without duplicating my agent');
-    await dialog.getByRole('button', { name: 'Exact interval' }).click();
+    await dialog
+      .getByRole('group', { name: 'Repeats', exact: true })
+      .getByRole('button', { name: 'Every', exact: true })
+      .click();
     await dialog.getByLabel('Interval value').fill('17');
     await dialog.getByLabel('Interval unit').selectOption('minutes');
     await dialog
@@ -513,9 +516,10 @@ test.describe('Schedule Page', () => {
     await expect(page).toHaveURL(/\/customize\/providers$/);
     await expect(dialog).not.toBeVisible();
     await page
-      .getByRole('button', { name: 'My local model', exact: true })
+      .getByRole('link', { name: 'My local model', exact: true })
       .click();
     await expect(page).toHaveURL(/\/customize\/providers\/existing-model$/);
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await page
       .getByRole('textbox', { name: 'Base URL', exact: true })
       .fill('http://127.0.0.1:11435');
