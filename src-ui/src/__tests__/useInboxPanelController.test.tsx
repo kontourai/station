@@ -398,7 +398,8 @@ test('the sidebar status filter persists into the phone Chats panel', async () =
   const phone = within(screen.getByRole('region', { name: 'Chats' }));
   expect(phone.getByText('Running')).toBeTruthy();
   expect(phone.queryByRole('button', { name: /second selection/i })).toBeNull();
-  await user.click(phone.getByRole('button', { name: 'Clear filters' }));
+  expect(phone.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  await user.click(phone.getByRole('button', { name: 'Show all' }));
   expect(phone.getByRole('button', { name: /second selection/i })).toBeTruthy();
 });
 

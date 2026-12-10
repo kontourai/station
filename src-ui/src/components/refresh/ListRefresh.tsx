@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { isOnline } from '../../hooks/useOnline';
+import { isOnline, useOnline } from '../../hooks/useOnline';
 import { triggerHaptic } from '../../platform/native/haptics';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { RefreshGlyph } from '../icons/Glyph';
@@ -140,6 +140,7 @@ export function ListRefreshStatus({
   compact?: boolean | 'phone';
 }) {
   const phone = useIsMobile();
+  const online = useOnline();
   const glyphOnly = compact === 'phone' ? phone : compact;
   const [showBackground, setShowBackground] = useState(false);
   useEffect(trackPageVisibilityForStatusMotion, []);
@@ -155,8 +156,9 @@ export function ListRefreshStatus({
     return () => clearTimeout(timer);
   }, [updating]);
 
-  const state =
-    phase === 'refreshing' || phase === 'done'
+  const state = !online
+    ? 'idle'
+    : phase === 'refreshing' || phase === 'done'
       ? phase
       : phase === 'idle' && updating && showBackground
         ? 'updating'
@@ -204,6 +206,8 @@ export function ListRefreshActions({
   refresh: ListRefresh;
 }) {
   const coarsePointer = useCoarsePointer();
+  const online = useOnline();
+  if (!online) return null;
   return (
     <div
       className="list-refresh__actions"

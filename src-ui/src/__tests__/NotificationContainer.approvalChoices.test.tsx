@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -15,13 +16,23 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 /**
  * chat-14: the approval toast, from the `request.opened` event to the answer
  * it sends. The handler builds the toast and the container draws it, both
- * real: Allow once and Deny are the only labelled buttons, every session
+ * real: Inspect opens the request detail, Allow once and Deny answer it, and every session
  * grant the request offered sits in one menu, each choice sends the decision
  * (and typed scope) it sent before, and a grant the request did not offer is
  * never shown.
  */
 
 const navigate = vi.fn();
+
+const inspectorAuthority = vi.hoisted(() => ({
+  apiBase: 'http://localhost:1',
+  authorityKey: 'toast-inspection-test',
+  isCurrent: () => true,
+}));
+vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/ApiBaseContext')>()),
+  useHostRequestAuthorityScope: () => inspectorAuthority,
+}));
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
@@ -119,7 +130,15 @@ function raise(payload: Record<string, unknown>, requestId = 'req-1') {
 
 function openRequest(payload: Record<string, unknown>) {
   raise(payload);
-  render(<NotificationContainer />);
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <NotificationContainer />
+    </QueryClientProvider>,
+  );
   const cards = screen.getAllByTestId('toast-card');
   expect(cards).toHaveLength(1);
   return cards[0];
@@ -177,15 +196,15 @@ describe('chat-14: the approval toast offers Allow once, Deny and one menu of se
     act(() => toastStore.clear());
   });
 
-  test('a Claude Bash ask with a prefix shows two labelled buttons, and the prefix and whole-tool grants in the menu', async () => {
+  test('a Claude Bash ask with a prefix shows Inspect and both decisions, with the prefix and whole-tool grants in the menu', async () => {
     const card = openRequest(claudeBash([rule('npm ls *')]));
-    expect(labelledButtons(card)).toEqual(['Deny', 'Allow once']);
+    expect(labelledButtons(card)).toEqual(['Inspect', 'Deny', 'Allow once']);
     expect(await menuItems(card)).toEqual([PREFIX, WHOLE_BASH]);
   });
 
   test('an authentic Station browser call shows the per-tool and browser grants in the menu', async () => {
     const card = openRequest(browserCall(true));
-    expect(labelledButtons(card)).toEqual(['Deny', 'Allow once']);
+    expect(labelledButtons(card)).toEqual(['Inspect', 'Deny', 'Allow once']);
     expect(await menuItems(card)).toEqual([BROWSER_TOOL, BROWSER_SERVER]);
   });
 
@@ -207,8 +226,17 @@ describe('chat-14: the approval toast offers Allow once, Deny and one menu of se
     ],
   ] as const)('%s', async (_case, payload, grants) => {
     const card = openRequest(payload);
-    expect(labelledButtons(card)).toEqual(['Deny', 'Allow once']);
+    expect(labelledButtons(card)).toEqual(['Inspect', 'Deny', 'Allow once']);
     expect(await menuItems(card)).toEqual(grants);
+  });
+
+  test('Inspect opens the exact request without submitting a decision', async () => {
+    const card = openRequest(claudeBash([]));
+    fireEvent.click(within(card).getByRole('button', { name: 'Inspect' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Inspect request' }),
+    ).toBeTruthy();
+    expect(resolveOrchestrationRequest).not.toHaveBeenCalled();
   });
 
   test('Deny is drawn in the danger tone, as the card and the sheet draw it', () => {

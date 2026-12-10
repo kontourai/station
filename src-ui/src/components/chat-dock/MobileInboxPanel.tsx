@@ -225,11 +225,14 @@ function MobileInboxPanelImpl({
         setArranging(!arranging);
       }}
       onRefresh={
-        refresh && retryable ? () => void refresh.run(true) : undefined
+        online && refresh && retryable
+          ? () => void refresh.run(true)
+          : undefined
       }
       onBack={activeChatSessionId ? onClose : undefined}
       activity={
         open &&
+        !showLoadError &&
         refresh && (
           <ListRefreshStatus
             compact
@@ -336,18 +339,20 @@ function MobileInboxPanelImpl({
               .filter(Boolean)
               .join(' · ')}
           </span>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              scope.onChange('all');
-              setStatusFilter('All statuses');
-            }}
-          >
-            Clear filters
-          </Button>
+          {hasVisibleItems && hiddenAttention === 0 && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                scope.onChange('all');
+                setStatusFilter('All statuses');
+              }}
+            >
+              Show all
+            </Button>
+          )}
         </div>
       )}
-      {hiddenAttention > 0 && (
+      {hasVisibleItems && hiddenAttention > 0 && (
         <Button
           variant="ghost"
           onClick={() => {
@@ -407,7 +412,12 @@ function MobileInboxPanelImpl({
             <FilteredEmpty
               query={query}
               noun="work"
-              onClear={() => setQuery('')}
+              clearLabel="Show all"
+              onClear={() => {
+                setQuery('');
+                scope.onChange('all');
+                setStatusFilter('All statuses');
+              }}
             />
           ) : !hasVisibleItems ? (
             <InboxEmpty

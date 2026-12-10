@@ -391,7 +391,7 @@ describe('the desktop dock after a failed orchestration session read', () => {
     const inbox = await waitFor(() => {
       const el = document.querySelector('.chat-dock-inbox') as HTMLElement;
       if (!el) throw new Error('no inbox');
-      within(el).getByText('Couldn’t refresh the chats.');
+      within(el).getByText(/^(From |Couldn't (?:refresh|load chats))/);
       return el;
     });
     return { reads, inbox };

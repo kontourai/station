@@ -701,17 +701,19 @@ export function ProjectTasksSection({
           ) : null}
           {presentation === 'list' ? (
             <>
-              <ListRefreshStatus
-                compact="phone"
-                activity="Refreshing tasks…"
-                phase={taskListRefresh.phase}
-                updating={
-                  !tasksLoading &&
-                  (tasksFetching ||
-                    board.sessions.fetching ||
-                    workItemsFetching)
-                }
-              />
+              {!(tasksUpdatedAt > 0 && tasksError) && (
+                <ListRefreshStatus
+                  compact="phone"
+                  activity="Refreshing tasks…"
+                  phase={taskListRefresh.phase}
+                  updating={
+                    !tasksLoading &&
+                    (tasksFetching ||
+                      board.sessions.fetching ||
+                      workItemsFetching)
+                  }
+                />
+              )}
               <ListRefreshActions
                 label="Task list actions"
                 refreshLabel="Refresh tasks"
@@ -887,17 +889,11 @@ export function ProjectTasksSection({
                 variant="compact"
                 title="Couldn't load tasks"
                 description={describeReadFailure(tasksError)}
-                action={
-                  <Button
-                    size="sm"
-                    onClick={() =>
-                      void (presentation === 'list'
-                        ? taskListRefresh.run(true)
-                        : refetchTasks())
-                    }
-                  >
-                    Retry
-                  </Button>
+                retrying={tasksFetching}
+                onRetry={() =>
+                  void (presentation === 'list'
+                    ? taskListRefresh.run(true)
+                    : refetchTasks())
                 }
               />
             ) : (tasksLoading || workItemsLoading) &&

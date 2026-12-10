@@ -84,17 +84,8 @@ describe('ErrorState retry', () => {
     expect(onRetry).not.toHaveBeenCalled();
   });
 
-  test('a caller may name the pending state, and an explicit action wins', () => {
-    const { rerender } = render(
-      <ErrorState
-        title="x"
-        onRetry={vi.fn()}
-        retrying
-        retryingLabel="Retrying…"
-      />,
-    );
-    expect(screen.getByRole('button', { name: 'Retrying…' })).toBeTruthy();
-    rerender(
+  test('an explicit action takes precedence over Retry', () => {
+    render(
       <ErrorState
         title="x"
         onRetry={vi.fn()}

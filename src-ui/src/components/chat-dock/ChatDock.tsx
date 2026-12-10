@@ -745,6 +745,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const composerMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const composerAgentTriggerRef = useRef<HTMLButtonElement>(null);
   const inboxTriggerRef = useRef<HTMLButtonElement>(null);
+  const activeWorkOpener = useRef<HTMLElement | null>(null);
   // Get data from contexts
   const { apiBase } = useApiBase();
   const workObservation = useWorkObservation();
@@ -2658,10 +2659,23 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               })
       : undefined;
   const handleToggleActiveWorkPanel = useCallback(
-    (panel: ActiveWorkPanel) =>
-      setActiveWorkPanel((current) => (current === panel ? null : panel)),
+    (panel: ActiveWorkPanel, opener?: HTMLElement | null) => {
+      activeWorkOpener.current =
+        opener ??
+        (document.activeElement instanceof HTMLElement &&
+        document.activeElement !== document.body
+          ? document.activeElement
+          : null);
+      setActiveWorkPanel((current) => (current === panel ? null : panel));
+    },
     [setActiveWorkPanel],
   );
+  const closeDesktopWorkPanel = () => {
+    setActiveWorkPanel(null);
+    const opener = activeWorkOpener.current;
+    activeWorkOpener.current = null;
+    (opener?.isConnected ? opener : backgroundTasksTriggerRef.current)?.focus();
+  };
   const desktopInboxAvailable = inboxPanelMounts({
     isMobile,
     dockMode: effectiveDockSlotPlacement,
@@ -2742,14 +2756,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             group: 'chat',
             label: `Changed files${gitStatus?.isRepo && gitStatus.changes.length > 0 ? ` (${gitStatus.changes.length})` : ''}`,
             checked: activeWorkPanel === 'files',
-            onSelect: () => handleToggleActiveWorkPanel('files'),
+            onSelect: () =>
+              handleToggleActiveWorkPanel(
+                'files',
+                backgroundTasksTriggerRef.current,
+              ),
           },
           {
             key: 'panel-context',
             group: 'chat',
             label: 'Task context',
             checked: activeWorkPanel === 'context',
-            onSelect: () => handleToggleActiveWorkPanel('context'),
+            onSelect: () =>
+              handleToggleActiveWorkPanel(
+                'context',
+                backgroundTasksTriggerRef.current,
+              ),
           },
         ]
       : [];
@@ -4451,7 +4473,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       // The Active work Changed files panel renders only for a chat with a
       // project, so the row opens it only then.
       onOpenChanges: projectSlug
-        ? () => actions().setActiveWorkPanel('files')
+        ? () => handleToggleActiveWorkPanel('files')
         : undefined,
       status: sessionContextStatus,
       backgroundTasksRunning: backgroundTasksRunningCount,
@@ -4499,6 +4521,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     sessionCwdManaged,
     sessionContextLayoutSlug,
     gitStatus,
+    handleToggleActiveWorkPanel,
     sessionContextStatus,
     backgroundTasksRunningCount,
     backgroundTasksLimited,
@@ -6579,7 +6602,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             session={activeSession}
                             gitStatus={gitStatus}
                             canOpenFiles={!!sessionCodingLayout}
-                            onClose={() => setActiveWorkPanel(null)}
+                            onClose={closeDesktopWorkPanel}
                             onOpenFile={(file) => {
                               if (sessionCodingLayout) {
                                 setLayout(

@@ -1057,9 +1057,7 @@ describe('Add provider: a save that did not answer', () => {
       });
       expect(alert.textContent).toContain(COULDNT_CONFIRM);
       expect(refetchModels).toHaveBeenCalledTimes(3);
-      expect(document.body.textContent).not.toContain(
-        'Could not reach Station',
-      );
+      expect(document.body.textContent).not.toContain("Couldn't reach Station");
       expectNotVerified();
     }, 10000);
 
@@ -1105,7 +1103,7 @@ describe('Add provider: a save that did not answer', () => {
     expect(alert.textContent).toBe(
       'Station refused to save Z.AI Coding Plan. It said: "fetch failed while validating provider settings". Nothing was saved.',
     );
-    expect(document.body.textContent).not.toContain('Could not reach Station');
+    expect(document.body.textContent).not.toContain("Couldn't reach Station");
     expect(refetchModels).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toContain(
       'could not confirm whether it was added',

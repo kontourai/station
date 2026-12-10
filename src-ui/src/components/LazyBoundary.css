@@ -37,6 +37,10 @@
   gap: var(--st-space-label);
 }
 
+.lazy-boundary__row .action-overflow__trigger {
+  border-color: transparent;
+}
+
 /* The account row stands in the sidebar's footer, which insets its rows by one
    step; the failed row takes the same inset, so its mark lines up with the
    other failed rows' marks. */

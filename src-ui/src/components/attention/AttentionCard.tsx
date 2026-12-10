@@ -82,6 +82,7 @@ import { SkeletonList } from '../state';
 import { AccessRequestReview } from './AccessRequestReview';
 import { ExactRequestInline } from './ExactRequestInline';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
+import { RequestInspectionAction } from './RequestInspectionAction';
 import './AttentionCard.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { useProposedChangeDecision } from '../review/proposedChangeDecision';
@@ -314,7 +315,7 @@ function AttentionAction({
       // exact-request decision, the full request one "Details" away — the
       // same control the tray row uses. Other surfaces keep Inspect request.
       return item.requestReference && !dismissInMenu ? (
-        <ExactRequestAction
+        <RequestInspectionAction
           reference={item.requestReference}
           openHref={item.openHref}
         />
@@ -332,7 +333,7 @@ function AttentionAction({
       return <NeedsInputAction item={item} />;
     case 'review_pending':
       return item.requestReference ? (
-        <ExactRequestAction
+        <RequestInspectionAction
           reference={item.requestReference}
           openHref={item.openHref}
         />
@@ -468,66 +469,6 @@ function PullRequestFeedbackActions({
         </div>
       )}
       <MutationError error={change.error} />
-    </>
-  );
-}
-
-const loadRequestInspection = () =>
-  import('./RequestInspectionDialog').then((module) => ({
-    default: module.RequestInspectionDialog,
-  }));
-
-function ExactRequestAction({
-  reference,
-  openHref,
-}: {
-  reference: AttentionRequestReference;
-  openHref?: string;
-}) {
-  const authority = useHostRequestAuthorityScope();
-  const [selected, setSelected] = useState<{
-    reference: AttentionRequestReference;
-    authority: NonNullable<typeof authority>;
-  } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (
-      selected &&
-      (authority?.authorityKey !== selected.authority.authorityKey ||
-        !selected.authority.isCurrent())
-    )
-      setSelected(null);
-  }, [authority, selected]);
-  return (
-    <>
-      <NoticeAction
-        type="button"
-        className="notice-action--primary"
-        onClick={() => {
-          if (!authority?.isCurrent()) {
-            setError('Reconnect to inspect this request.');
-            return;
-          }
-          setError(null);
-          setSelected({ reference: { ...reference }, authority });
-        }}
-      >
-        Inspect request
-      </NoticeAction>
-      {error ? <p role="alert">{error}</p> : null}
-      {selected ? (
-        <LazyBoundary
-          load={loadRequestInspection}
-          componentProps={{
-            ...selected,
-            openHref,
-            onClose: () => setSelected(null),
-          }}
-          pending={
-            <SkeletonList count={1} label="Opening request inspection" />
-          }
-        />
-      ) : null}
     </>
   );
 }

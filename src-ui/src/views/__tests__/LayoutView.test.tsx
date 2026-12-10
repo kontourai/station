@@ -394,7 +394,7 @@ describe('LayoutView terminal states (4-HOME-009)', () => {
       <LayoutView projectSlug="audit-alpha" layoutSlug="coding" />,
     );
     expect(screen.getByRole('alert').textContent).toContain(
-      'Could not reach Station',
+      "Couldn't reach Station",
     );
 
     // What TanStack reports once a refetch starts for a query with no data.
@@ -405,7 +405,7 @@ describe('LayoutView terminal states (4-HOME-009)', () => {
 
     expect(screen.queryByRole('status', { name: 'Opening layout' })).toBeNull();
     expect(screen.getByRole('alert').textContent).toContain(
-      'Could not reach Station',
+      "Couldn't reach Station",
     );
     const retry = screen.getByRole('button', { name: 'Retry' });
     expect(retry.getAttribute('aria-busy')).toBe('true');

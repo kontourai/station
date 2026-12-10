@@ -29,6 +29,7 @@ import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { requestTroubleshoot } from '../../lib/troubleshootEvents';
 import { relativeTime } from '../../utils/relativeTime';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
+import { RequestInspectionAction } from '../attention/RequestInspectionAction';
 import { Button } from '../Button';
 import { CheckGlyph, WarningGlyph } from '../icons/Glyph';
 import {
@@ -451,38 +452,46 @@ function ToastCard({
         </div>
       )}
 
-      {!linkOnly && notification.actions && notification.actions.length > 0 && (
-        <div className="toast-card__actions">
-          {ownActions.map((action, index) =>
-            action.inMenu ? null : (
-              <Button
-                key={`${action.label}-${index}`}
-                variant={action.variant || 'secondary'}
-                size="sm"
-                className={`toast-card__action toast-card__action--${action.variant || 'secondary'}`}
-                disabled={notification.pendingAction !== undefined}
-                aria-busy={notification.pendingAction === index || undefined}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  runToastAction(index);
-                }}
-              >
-                {notification.pendingAction === index
-                  ? 'Working…'
-                  : action.label}
-              </Button>
-            ),
-          )}
-          {menuActions.length > 0 && (
-            <ActionOverflowMenu
-              closeWhen={queueKey}
-              onOpenChange={onMenuOpenChange}
-              label={notification.actionsMenuLabel ?? 'More actions'}
-              actions={menuActions}
-            />
-          )}
-        </div>
-      )}
+      {!linkOnly &&
+        (ownActions.length > 0 || notification.approvalReference) && (
+          <div className="toast-card__actions">
+            {notification.approvalReference &&
+              toastStore.isCurrentScope(notification.stationScope) && (
+                <RequestInspectionAction
+                  compact
+                  reference={notification.approvalReference}
+                />
+              )}
+            {ownActions.map((action, index) =>
+              action.inMenu ? null : (
+                <Button
+                  key={`${action.label}-${index}`}
+                  variant={action.variant || 'secondary'}
+                  size="sm"
+                  className={`toast-card__action toast-card__action--${action.variant || 'secondary'}`}
+                  disabled={notification.pendingAction !== undefined}
+                  aria-busy={notification.pendingAction === index || undefined}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    runToastAction(index);
+                  }}
+                >
+                  {notification.pendingAction === index
+                    ? 'Working…'
+                    : action.label}
+                </Button>
+              ),
+            )}
+            {menuActions.length > 0 && (
+              <ActionOverflowMenu
+                closeWhen={queueKey}
+                onOpenChange={onMenuOpenChange}
+                label={notification.actionsMenuLabel ?? 'More actions'}
+                actions={menuActions}
+              />
+            )}
+          </div>
+        )}
 
       {notification.actionError && (
         <p className="toast-card__action-error" role="alert">

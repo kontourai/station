@@ -1154,7 +1154,7 @@ describe('ProviderSettingsView — a refused or unconfirmed change says what is 
         'Station refused to save the changes to Z.AI. It said: "Changing the address needs a new key.". Your saved settings are unchanged.',
       ),
     ).toBeTruthy();
-    expect(document.body.textContent).not.toContain('Could not reach Station');
+    expect(document.body.textContent).not.toContain("Couldn't reach Station");
   });
 
   test('a plain edit that failed without that word keeps the shared failure words', async () => {

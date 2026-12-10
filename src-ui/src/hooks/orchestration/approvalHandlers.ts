@@ -320,6 +320,13 @@ function showApprovalToast(
     sessionId:
       chatStore.getChatKeyForExecutionSession(event.threadId) ?? event.threadId,
     requestId: event.requestId,
+    approvalReference: event.eventId
+      ? {
+          threadId: event.threadId,
+          requestId: event.requestId,
+          requestEventId: event.eventId,
+        }
+      : undefined,
     toolName: view.toolName,
     ...(view.toolPreview ? { toolPreview: view.toolPreview } : {}),
     agentName: view.agentName,

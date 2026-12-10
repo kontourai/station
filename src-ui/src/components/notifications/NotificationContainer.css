@@ -267,12 +267,25 @@
 }
 
 /* A plain toast is one line when it fits: icon, message, ×n, the link, ⋯ and
-   ×. Its header dissolves so the message, the actions and × are one flex row,
+   ×. Its header dissolves so the message, the actions and the message share one flex row,
    and the row wraps only when the message is too long to leave the actions
-   room: they then drop under it, still ending at ×.
+   room: they then drop beneath the message.
 
    A toast with an eyebrow, a detail, a chat title or diagnostics is several
    lines of its own and keeps the stacked card. */
+.toast-card {
+  position: relative;
+  --toast-dismiss-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  padding-inline-end: var(--toast-dismiss-size);
+}
+
+.toast-card__dismiss {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  margin: 0;
+}
+
 .toast-card:not(
   :has(
     .toast-card__meta,
@@ -281,7 +294,6 @@
     .toast-card__diagnostics
   )
 ) {
-  --toast-dismiss-size: max(var(--st-control-h), var(--touch-target-min, 0px));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -310,7 +322,6 @@
     )
   )
   .toast-card__content {
-  order: 1;
   flex: 1 1 auto;
   padding-right: 0;
 }
@@ -324,39 +335,7 @@
     )
   )
   > .toast-card__actions {
-  order: 2;
-  flex: 0 0 auto;
   margin-top: 0;
-  /* The × that follows is part of this unit: it reserves the × box here so
-     the actions wrap only if the ×, too, cannot sit on their line. */
-  margin-inline-end: var(--toast-dismiss-size);
-}
-
-.toast-card:not(
-    :has(
-      .toast-card__meta,
-      .toast-card__detail,
-      .toast-card__conversation,
-      .toast-card__diagnostics
-    )
-  )
-  .toast-card__dismiss {
-  order: 3;
-  margin-block: calc(-1 * var(--k-space-3));
-  margin-inline-start: auto;
-}
-
-/* With actions, × takes back the room the actions reserved for it. */
-.toast-card:not(
-    :has(
-      .toast-card__meta,
-      .toast-card__detail,
-      .toast-card__conversation,
-      .toast-card__diagnostics
-    )
-  ):has(> .toast-card__actions)
-  .toast-card__dismiss {
-  margin-inline-start: calc(-1 * var(--toast-dismiss-size));
 }
 
 .toast-card__action {

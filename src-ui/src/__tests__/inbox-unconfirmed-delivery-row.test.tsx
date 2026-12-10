@@ -217,7 +217,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
     fireEvent.click(screen.getByRole('button', { name: CHECK }));
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'Could not reach Station. Check the connection, then try again.',
+        "Couldn't reach Station.",
       ),
     );
   });

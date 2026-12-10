@@ -15,8 +15,6 @@ export interface ErrorStateProps {
    */
   onRetry?: () => void;
   retrying?: boolean;
-  /** Words for the button while `retrying`; by default it keeps "Retry" and shows a spinner. */
-  retryingLabel?: string;
   variant?: EmptyProps['variant'];
   /**
    * `"glyph"` draws the mark bare (no badge box) and the title in body type:
@@ -82,7 +80,6 @@ export function ErrorState({
   action,
   onRetry,
   retrying = false,
-  retryingLabel,
   variant = 'prominent',
   mark,
   className,
@@ -95,7 +92,7 @@ export function ErrorState({
       pending={retrying}
       onClick={onRetry}
     >
-      {retrying && retryingLabel ? retryingLabel : 'Retry'}
+      Retry
     </ActionControl>
   ) : undefined;
   return (

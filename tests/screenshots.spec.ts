@@ -1599,14 +1599,15 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
       );
       try {
         await expect(
-          page.getByText('Couldn’t refresh the chats.', { exact: true }),
+          page
+            .getByRole('complementary', { name: 'Chats' })
+            .getByText(/^(?:From .+|Couldn't (?:refresh|load chats))$/),
         ).toBeVisible();
         const inbox = page.getByRole('complementary', { name: 'Chats' });
         // The failed read's Retry is the inbox's refresh (#5029).
-        await inbox.getByRole('button', { name: 'Retry', exact: true }).click();
+        await inbox.getByRole('button', { name: /^(Refresh|Retry)$/ }).click();
         const refreshing = inbox.getByRole('button', {
-          name: 'Retrying…',
-          exact: true,
+          name: /^(Refresh|Retry)$/,
         });
         await expect(refreshing).toBeVisible();
         await expect(refreshing).toBeDisabled();
@@ -1621,12 +1622,14 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         expect(inventoryReads).toBe(1);
         releaseInventory();
         await expect(
-          page.getByText('Couldn’t refresh the chats.', { exact: true }),
+          page
+            .getByRole('complementary', { name: 'Chats' })
+            .getByText(/^(?:From .+|Couldn't (?:refresh|load chats))$/),
         ).toBeHidden();
         // A healthy list offers no refresh control at all.
-        await expect(inbox.getByRole('button', { name: /^Retry/ })).toHaveCount(
-          0,
-        );
+        await expect(
+          inbox.getByRole('button', { name: /^(Refresh|Retry)$/ }),
+        ).toHaveCount(0);
         const row = page
           .locator('.chat-dock-inbox [data-testid="inbox-row"]')
           .filter({ hasText: 'Mismatch demo chat' });
@@ -1829,12 +1832,14 @@ function overlayDockProjectMismatchHooks(
               }),
           ).toBeVisible();
           await expect(
-            page.getByText('Couldn’t refresh the chats.', { exact: true }),
+            page
+              .getByRole('complementary', { name: 'Chats' })
+              .getByText(/^(?:From .+|Couldn't (?:refresh|load chats))$/),
           ).toBeVisible({ timeout: 15_000 });
           await expect(
             page
               .getByRole('complementary', { name: 'Chats' })
-              .getByRole('button', { name: 'Retry', exact: true }),
+              .getByRole('button', { name: /^(Refresh|Retry)$/ }),
           ).toBeVisible();
         }
         return;
@@ -8244,7 +8249,7 @@ const SCREENS: Screen[] = [
       afterGoto: async (page) => {
         const board = page.locator('.personal-board-workspace');
         await expect(board.getByRole('alert')).toContainText(
-          'Could not load Projects',
+          "Couldn't load projects",
         );
         await expect(
           board.getByRole('button', { name: 'Retry Projects' }),

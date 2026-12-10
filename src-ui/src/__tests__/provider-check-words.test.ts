@@ -198,7 +198,7 @@ describe('one sentence for one situation', () => {
       new Error('fetch failed while validating provider settings'),
       { name: 'Z.AI', change: 'new' },
     );
-    expect(words).not.toContain('Could not reach Station');
+    expect(words).not.toContain("Couldn't reach Station");
     expect(words).not.toContain('refused the key');
   });
 

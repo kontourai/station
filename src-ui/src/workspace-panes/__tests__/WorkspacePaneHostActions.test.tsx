@@ -282,7 +282,7 @@ test('a failed catalog stays a failure while it retries instead of flickering to
     screen.queryByRole('status', { name: 'Loading workspace actions' }),
   ).toBeNull();
   expect(screen.getByRole('alert').textContent).toContain(
-    'Could not reach Station',
+    "Couldn't reach Station",
   );
   expect(
     screen.getByRole('button', { name: 'Retry' }).getAttribute('aria-busy'),

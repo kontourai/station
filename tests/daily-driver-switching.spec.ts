@@ -505,7 +505,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     });
     await forkWithSource.click();
     await expect(dialog.getByRole('alert')).toContainText(
-      /Could not reach Station/i,
+      /Couldn't reach Station/i,
     );
     await forkWithSource.click();
 

@@ -210,7 +210,7 @@ export function HomeContinueCard({
           here, not under a smaller label. */}
       <div className="home-view__section-heading">
         <h2 id="home-continue-label">Continue</h2>
-        {refresh && (
+        {refresh && !model.workHeld?.failed && (
           <ListRefreshStatus
             compact="phone"
             activity="Refreshing recent work…"

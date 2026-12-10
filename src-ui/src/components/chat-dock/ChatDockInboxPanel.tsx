@@ -174,6 +174,13 @@ function ChatDockInboxPanelImpl({
   // Offline, an empty list is not "Nothing here yet": it is the last one this
   // browser saw, and the held-read note above already says so.
   const online = useOnline();
+  const readFailed = Boolean(sync?.failed || sync?.refresh?.recovering);
+  const retrying =
+    sync?.refresh?.phase === 'refreshing' || Boolean(sync?.refresh?.recovering);
+  const retryRead =
+    sync?.refresh && sync.retryable !== false
+      ? () => sync.refresh?.run(true)
+      : undefined;
 
   return (
     <aside
@@ -187,7 +194,7 @@ function ChatDockInboxPanelImpl({
         <Input
           type="search"
           aria-label="Search chats"
-          placeholder="Search chats"
+          placeholder="Search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -198,7 +205,7 @@ function ChatDockInboxPanelImpl({
             onClick={(event) => onNewChat(event.currentTarget)}
           />
         )}
-        {sync && (
+        {sync && !readFailed && (
           <ListRefreshStatus
             compact
             activity="Refreshing chats…"
@@ -215,34 +222,26 @@ function ChatDockInboxPanelImpl({
         )}
       </div>
       <div className="chat-dock-inbox__scroll">
-        {sync && online && (sync.failed || sync.refresh?.recovering) ? (
-          <ErrorState
-            variant="compact"
-            title="Couldn’t refresh the chats."
-            onRetry={
-              sync.refresh && sync.retryable !== false
-                ? () => sync.refresh?.run(true)
-                : undefined
-            }
-            retryingLabel="Retrying…"
-            retrying={
-              sync.refresh?.phase === 'refreshing' ||
-              Boolean(sync.refresh?.recovering)
-            }
-          />
-        ) : (
-          sync && (
-            // Offline takes precedence over an earlier failure: the list is the
-            // one this browser last saw, and the note says so ("Offline · from
-            // 4:52 PM"), or just "Offline" when no rows are held. Back online,
-            // a failure that is still there shows again.
-            <HeldReadNote since={hasAnyItems ? (sync.heldSince ?? 0) : 0} />
-          )
-        )}
+        {sync &&
+          (online && readFailed && !hasAnyItems ? (
+            <ErrorState
+              variant="compact"
+              title="Couldn't load chats"
+              onRetry={retryRead}
+              retrying={retrying}
+            />
+          ) : (
+            <HeldReadNote
+              since={hasAnyItems ? (sync.heldSince ?? 0) : 0}
+              failed={readFailed}
+              retrying={retrying}
+              onRefresh={retryRead}
+            />
+          ))}
         <ReadStatusNote items={items} />
-        {!hasAnyItems && sync?.pending && !sync.failed && online ? (
+        {!hasAnyItems && sync?.pending && !readFailed && online ? (
           <SkeletonList count={3} label="Loading chats and tasks" />
-        ) : !hasAnyItems && (sync?.failed || !online) ? null : !hasAnyItems &&
+        ) : !hasAnyItems && (readFailed || !online) ? null : !hasAnyItems &&
           query.trim() ? (
           <FilteredEmpty
             query={query}

@@ -103,8 +103,8 @@
 }
 
 /* A narrow list (the sidebar): the same row without the badge box. A bare mark
-   sits in the leading slot, the label is body type, and a second line has no
-   room, so it is dropped. An empty row passes no icon: it is one more muted,
+   sits in the leading slot and the label and detail share the text column.
+   An empty row passes no icon: it is one more muted,
    regular line at the section's text indent, like the hint under it. An
    error's mark keeps the danger ink from `.error-state__icon`. */
 .empty.empty--compact.empty--glyph {
@@ -115,6 +115,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
     "icon label"
+    ". description"
     ". action";
 }
 
@@ -142,8 +143,8 @@
   font-weight: var(--st-w-regular);
 }
 
-.empty.empty--glyph > .empty__description {
-  display: none;
+.empty--glyph > .empty__action .button--small.button--ghost {
+  margin-inline-start: calc(-1 * var(--k-space-1));
 }
 
 .empty.empty--compact.empty--glyph:not(:has(> .empty__icon)) {

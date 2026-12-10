@@ -1118,20 +1118,21 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
   });
 
   describe('resync', () => {
-    it('says the list is the last known one when its read failed, and Refresh re-reads it', () => {
+    it('dates held chats, and Refresh re-reads them', () => {
       const onRefresh = vi.fn();
       renderPanel({
         sync: {
           failed: true,
           pending: false,
           updating: false,
+          heldSince: NOW - 60000,
           refresh: { phase: 'idle', recovering: false, run: onRefresh },
         },
       });
-      expect(screen.getByRole('alert').textContent).toContain(
-        'Couldn’t refresh the chats.',
+      expect(screen.getByRole('status').textContent).toMatch(
+        /^From .+Refresh$/,
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
       expect(onRefresh).toHaveBeenCalledExactlyOnceWith(true);
     });
 
@@ -1161,7 +1162,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
           refresh: { phase: 'refreshing', recovering: true, run: onRefresh },
         },
       });
-      const retry = screen.getByRole('button', { name: 'Retrying…' });
+      const retry = screen.getByRole('button', { name: 'Refresh' });
       expect(retry).toHaveProperty('disabled', true);
       fireEvent.click(retry);
       expect(onRefresh).not.toHaveBeenCalled();
@@ -1177,10 +1178,10 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
           refresh: { phase: 'refreshing', recovering: true, run: onRefresh },
         },
       });
-      expect(screen.getByRole('alert').textContent).toContain(
-        'Couldn’t refresh the chats.',
+      expect(screen.getByRole('status').textContent).toContain(
+        "Couldn't refresh",
       );
-      expect(screen.getByRole('button', { name: 'Retrying…' })).toHaveProperty(
+      expect(screen.getByRole('button', { name: 'Refresh' })).toHaveProperty(
         'disabled',
         true,
       );
@@ -1286,8 +1287,8 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
           refresh: { phase: 'idle', recovering: false, run: vi.fn() },
         },
       });
-      expect(screen.getByRole('alert').textContent).toContain(
-        'Couldn’t refresh the chats.',
+      expect(screen.getByRole('status').textContent).toContain(
+        "Couldn't refresh",
       );
       expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
     });

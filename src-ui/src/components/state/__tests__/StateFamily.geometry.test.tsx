@@ -43,7 +43,7 @@ const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 const failure = {
   retrying: false,
   retryable: true,
-  detail: undefined,
+  detail: 'The Station refused this query.',
   held: false,
 };
 
@@ -226,6 +226,33 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
       );
       expect(measured.retryInside).toBe(true);
       expect(measured.retryUnder).toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('a sidebar failure shows its detail between the label and Retry', async () => {
+    const page = await open(390);
+    try {
+      const sidebar = page.locator('[data-case="sidebar"]');
+      const detail = sidebar.getByText('The Station refused this query.', {
+        exact: true,
+      });
+      expect(await detail.isVisible()).toBe(true);
+      const detailBox = await detail.boundingBox();
+      const label = await sidebar
+        .getByText("Couldn't load projects")
+        .boundingBox();
+      const retry = await sidebar
+        .getByRole('button', { name: 'Retry' })
+        .boundingBox();
+      expect(detailBox!.x).toBeCloseTo(label!.x);
+      expect(detailBox!.y).toBeGreaterThanOrEqual(
+        label!.y + label!.height - 0.5,
+      );
+      expect(retry!.y).toBeGreaterThanOrEqual(
+        detailBox!.y + detailBox!.height - 0.5,
+      );
     } finally {
       await page.close();
     }

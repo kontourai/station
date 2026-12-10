@@ -606,9 +606,7 @@ describe('the conversation approval sheet', () => {
     const sheet = await screen.findByRole('dialog');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Allow once' }));
     const error = await within(sheet).findByRole('alert');
-    expect(error.textContent).toContain(
-      'Could not reach Station. Check the connection, then try again.',
-    );
+    expect(error.textContent).toContain("Couldn't reach Station.");
     expect(error.textContent).not.toContain(
       'Station host could not be resolved',
     );

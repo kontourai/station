@@ -540,7 +540,6 @@ export function ProjectSidebarBoards({
           Browse apps
         </Button>
       )}
-      {offlineNothingHeld && !collapsed && <HeldReadNote since={0} />}
       {online && isPending && !failure && (
         <SkeletonList count={2} iconOnly={collapsed} label="Loading apps" />
       )}

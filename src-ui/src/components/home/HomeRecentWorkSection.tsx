@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useGitLocationByThreadId } from '../../hooks/useGitLocationByThreadId';
+import { useOnline } from '../../hooks/useOnline';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { useProjectNames } from '../../hooks/useProjectNames';
@@ -152,6 +153,7 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
   // A row whose lane changes (or whose lane empties) remounts elsewhere;
   // keep a keyboard user's focus on it. `tabIndex={-1}` is the last-resort
   // fallback target when the row itself is gone.
+  const online = useOnline();
   useRowFocusPreservation(sectionRef, '.chat-dock-inbox__item');
   return (
     <section
@@ -163,7 +165,7 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
     >
       <div className="home-view__section-heading">
         <h2 id="recent-work-heading">Recent work</h2>
-        {props.refresh && (
+        {props.refresh && !props.workHeld?.failed && (
           <ListRefreshStatus
             compact="phone"
             activity="Refreshing recent work…"
@@ -204,10 +206,10 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
             environments={props.remoteAuthenticationRequired}
           />
           <ReadStatusNote items={props.workItems} />
-          {props.workHeld && (
+          {(props.workHeld || !online) && (
             <HeldReadNote
-              since={props.workHeld.since}
-              failed={props.workHeld.failed}
+              since={props.workHeld?.since ?? 0}
+              failed={props.workHeld?.failed}
               retrying={props.updating}
               onRefresh={props.onRetry}
             />
@@ -277,6 +279,8 @@ function HomeWorkContent({
   const projectAccentBySlug = useProjectAccents();
   const projectNames = useProjectNames();
   const projectIconBySlug = useProjectIcons();
+  const online = useOnline();
+  if (!online && workItems.length === 0) return null;
   if (workLoading && !workDegraded) {
     return (
       <SkeletonList count={3} withIcon={false} label="Loading recent work" />

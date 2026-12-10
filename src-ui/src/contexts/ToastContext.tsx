@@ -1,3 +1,4 @@
+import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import {
   type ContextType,
@@ -84,6 +85,7 @@ type Toast = {
    * request.
    */
   approvalRequestId?: string;
+  approvalReference?: AttentionRequestReference;
   agentName?: string;
   conversationTitle?: string;
   actions?: ToastAction[];
@@ -528,6 +530,7 @@ class ToastStore {
     sessionId: string;
     /** See `Toast.approvalRequestId`. */
     requestId?: string;
+    approvalReference?: AttentionRequestReference;
     toolName: string;
     /** See `Toast.toolPreview`. */
     toolPreview?: string;
@@ -557,6 +560,7 @@ class ToastStore {
       sessionId: options.sessionId,
       type: 'tool-approval',
       ...(options.requestId ? { approvalRequestId: options.requestId } : {}),
+      approvalReference: options.approvalReference,
       toolName: toolDisplay,
       ...(options.toolPreview ? { toolPreview: options.toolPreview } : {}),
       agentName: options.agentName,

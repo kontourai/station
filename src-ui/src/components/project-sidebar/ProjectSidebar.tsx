@@ -549,9 +549,10 @@ function ProjectSidebarImpl() {
                 </button>
               </div>
               {showProjectChats && <ChatSidebarSlot name="tools" />}
-              {offlineNothingHeld && !effectiveCollapsed ? (
-                <HeldReadNote since={0} />
-              ) : null}
+              {offlineNothingHeld
+                ? platformProfile.isTauri &&
+                  !effectiveCollapsed && <HeldReadNote since={0} />
+                : null}
               {online &&
               isLoading &&
               projects.length === 0 &&

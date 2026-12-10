@@ -433,7 +433,9 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
       mount();
       if (host === 'mobile')
         expect(
-          screen.getByRole('button', { name: 'Clear filters' }),
+          screen.getByRole('button', {
+            name: /need you outside this filter · Show all/,
+          }),
         ).toBeTruthy();
       else
         expect(
