@@ -2143,6 +2143,13 @@
   position: relative;
 }
 
+fieldset.task-room-share {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .task-room-share__popover p {
   margin-block: 0 var(--k-space-2);
 }

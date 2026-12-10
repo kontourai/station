@@ -171,9 +171,8 @@ function ProjectTaskSharingControlInner({
     if (availability.kind !== 'disabled') return null;
     const { reason, fix } = availability;
     return (
-      <div
+      <fieldset
         className="task-room-share"
-        role="group"
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget))
             setReasonOpen(false);
@@ -191,9 +190,8 @@ function ProjectTaskSharingControlInner({
         >
           {compact ? 'Share' : 'Share Task'}
         </Button>
-        <div
+        <section
           className="task-room-share__popover"
-          role="group"
           aria-label="Why sharing is unavailable"
           hidden={!reasonOpen}
         >
@@ -225,8 +223,8 @@ function ProjectTaskSharingControlInner({
               Sign in
             </a>
           )}
-        </div>
-      </div>
+        </section>
+      </fieldset>
     );
   }
   const content = (
