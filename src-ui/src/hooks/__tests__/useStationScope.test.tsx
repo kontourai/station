@@ -245,6 +245,8 @@ describe("desktop's own Station restarting", () => {
       logPath: null,
       ownership: 'sidecar',
       canRunInBackground: false,
+      failClosed: false,
+      message: '',
     });
 
   beforeEach(async () => {
