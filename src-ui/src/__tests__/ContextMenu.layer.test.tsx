@@ -56,7 +56,7 @@ describe('ContextMenu layer', () => {
 
   test('on its own layer when the host sits below it', () => {
     const { menu, backdrop } = renderMenuFrom(null);
-    expect(menu.style.zIndex).toBe('');
-    expect(backdrop.style.zIndex).toBe('');
+    expect(menu.style.zIndex).toBe('var(--layer-navigation)');
+    expect(backdrop.style.zIndex).toBe('calc(var(--layer-navigation) - 1)');
   });
 });

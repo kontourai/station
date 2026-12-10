@@ -1,7 +1,9 @@
 .anchored-menu__overlay {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
+  display: contents;
+}
+
+.anchored-menu__overlay[hidden] {
+  display: none;
 }
 
 .anchored-menu__backdrop {
@@ -11,6 +13,11 @@
   padding: 0;
   background: transparent;
   pointer-events: auto;
+}
+
+.anchored-menu__backdrop:is(:hover, :focus, :focus-visible) {
+  background: transparent;
+  border-color: transparent;
 }
 
 .anchored-menu__panel {

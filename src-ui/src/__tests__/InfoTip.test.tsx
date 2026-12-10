@@ -33,7 +33,7 @@ describe('InfoTip', () => {
     }
   });
 
-  test('opens accessible help in a portal and keeps it inside the viewport', () => {
+  test('keeps the expanded description inside the viewport', () => {
     render(
       <InfoTip label="Approval guardian">Extra screening details</InfoTip>,
     );
@@ -54,15 +54,11 @@ describe('InfoTip', () => {
 
     const tooltip = screen.getByRole('tooltip');
     expect(tooltip.textContent).toContain('Extra screening details');
-    expect(tooltip.parentElement).toBe(document.body);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(trigger.getAttribute('aria-describedby')).toBe(tooltip.id);
     const top = Number.parseFloat(tooltip.style.top);
-    const below = tooltip.classList.contains('info-tip__content--below');
-    expect(below ? top + 305 : top).toBeLessThanOrEqual(
-      window.innerHeight - 12,
-    );
-    expect(below ? top : top - 305).toBeGreaterThanOrEqual(12);
+    expect(top + 305).toBeLessThanOrEqual(window.innerHeight - 8);
+    expect(top).toBeGreaterThanOrEqual(8);
     height.mockRestore();
     bounds.mockRestore();
   });

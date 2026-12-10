@@ -46,6 +46,7 @@ export function useMenuFocus<T extends HTMLElement>(
      */
     retainFocus?: (target: Node) => boolean;
     anchorRef?: RefObject<HTMLElement | null>;
+    retainAnchorFocus?: boolean;
     dismissOnOutsidePress?: boolean;
     focusOnOpen?: boolean;
   },
@@ -54,6 +55,7 @@ export function useMenuFocus<T extends HTMLElement>(
   const containerRef = externalRef ?? ownRef;
   const retainFocus = options?.retainFocus;
   const anchorRef = options?.anchorRef;
+  const retainAnchorFocus = options?.retainAnchorFocus ?? true;
   const dismissOnOutsidePress = options?.dismissOnOutsidePress ?? false;
   const focusOnOpen = options?.focusOnOpen ?? true;
   const dismissLayer = useRef<ReturnType<typeof enterDismissLayer> | null>(
@@ -146,7 +148,7 @@ export function useMenuFocus<T extends HTMLElement>(
       if (
         next instanceof Node &&
         (container.contains(next) ||
-          anchorRef?.current?.contains(next) ||
+          (retainAnchorFocus && anchorRef?.current?.contains(next)) ||
           retainFocus?.(next) ||
           dismissLayer.current
             ?.above()
@@ -166,6 +168,7 @@ export function useMenuFocus<T extends HTMLElement>(
     anchorRef,
     askClose,
     retainFocus,
+    retainAnchorFocus,
   ]);
 
   useEffect(() => {

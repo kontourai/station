@@ -5,6 +5,7 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { useMenuFocus } from '../hooks/useMenuFocus';
@@ -17,7 +18,8 @@ type MenuLayer =
   | '--layer-navigation'
   | '--layer-toolbar-menu'
   | '--layer-dialog'
-  | '--layer-popover';
+  | '--layer-popover'
+  | '--layer-surface-popover';
 
 interface AnchoredMenuProps
   extends Pick<
@@ -25,6 +27,8 @@ interface AnchoredMenuProps
     'id' | 'className' | 'children' | 'onMouseEnter' | 'onMouseLeave'
   > {
   open?: boolean;
+  keepMounted?: boolean;
+  retainAnchorFocus?: boolean;
   onClose: () => void;
   label?: string;
   role?: 'menu' | 'dialog' | 'tooltip' | 'group';
@@ -47,6 +51,8 @@ const GUTTER = 8;
 
 export function AnchoredMenu({
   open = true,
+  keepMounted = false,
+  retainAnchorFocus = true,
   onClose,
   label,
   role = 'menu',
@@ -69,10 +75,12 @@ export function AnchoredMenu({
   );
   const menuRef = useMenuFocus(open, onClose, panelRef, {
     anchorRef: opener,
+    retainAnchorFocus,
     returnFocusTarget,
     focusOnOpen: role !== 'tooltip',
     dismissOnOutsidePress: !backdropLabel,
   });
+  const pressedBackdrop = useRef<number | null>(null);
   const parent = useContext(OverlayLayerContext);
   const overlay = useMemo(
     () => ({ element: () => menuRef.current, parent }),
@@ -86,8 +94,11 @@ export function AnchoredMenu({
       parent,
     );
     const own = layerToken(layer);
-    setRaisedLayer(Number.isFinite(own) && host >= own ? host + 1 : null);
-  }, [open, opener, returnFocusTarget, parent, layer]);
+    const offset = backdropLabel ? 2 : 1;
+    setRaisedLayer(
+      Number.isFinite(own) && host >= own - offset + 1 ? host + offset : null,
+    );
+  }, [open, opener, returnFocusTarget, parent, layer, backdropLabel]);
 
   const [position, setPosition] = useState<CSSProperties>();
   const x = at?.x;
@@ -97,7 +108,7 @@ export function AnchoredMenu({
     const panel = menuRef.current;
     if (!panel) return;
     const place = () => {
-      const rect = opener.current?.getBoundingClientRect();
+      const rect = (anchor ?? opener.current)?.getBoundingClientRect();
       if (rect && (rect.bottom < 0 || rect.top > window.innerHeight)) {
         onClose();
         return;
@@ -155,7 +166,8 @@ export function AnchoredMenu({
         ? null
         : new ResizeObserver(schedule);
     observer?.observe(panel);
-    if (opener.current) observer?.observe(opener.current);
+    const target = anchor ?? opener.current;
+    if (target) observer?.observe(target);
     window.addEventListener('resize', schedule);
     window.addEventListener('scroll', onScroll, true);
     return () => {
@@ -164,15 +176,17 @@ export function AnchoredMenu({
       window.removeEventListener('resize', schedule);
       window.removeEventListener('scroll', onScroll, true);
     };
-  }, [open, menuRef, opener, placement, x, y, gap, onClose]);
+  }, [open, menuRef, opener, anchor, placement, x, y, gap, onClose]);
 
-  if (!open) return null;
+  if (!open && !keepMounted) return null;
+  const backdropLayer =
+    layer === '--layer-toolbar-menu' ? '--layer-navigation' : layer;
   return (
     <ResponsiveDialogSurface anchored>
       <div
         className="anchored-menu__overlay"
         data-no-dock-drag=""
-        style={{ zIndex: raisedLayer ?? `var(${layer})` }}
+        hidden={!open}
       >
         {backdropLabel && (
           <button
@@ -180,15 +194,32 @@ export function AnchoredMenu({
             className={`anchored-menu__backdrop header-menu__dismiss-backdrop ${backdropClassName}`.trim()}
             tabIndex={-1}
             aria-label={backdropLabel}
+            style={{
+              zIndex:
+                raisedLayer === null
+                  ? `calc(var(${backdropLayer}) - 1)`
+                  : raisedLayer - 1,
+            }}
             onPointerDown={(event) => {
               event.preventDefault();
               event.stopPropagation();
+              pressedBackdrop.current = event.pointerId ?? 0;
+            }}
+            onPointerUp={(event) => {
+              if (pressedBackdrop.current !== (event.pointerId ?? 0)) return;
+              pressedBackdrop.current = null;
+              event.stopPropagation();
+              onClose();
             }}
             onClick={(event) => {
               event.stopPropagation();
               onClose();
             }}
-            onPointerCancel={onClose}
+            onPointerCancel={(event) => {
+              if (pressedBackdrop.current !== (event.pointerId ?? 0)) return;
+              pressedBackdrop.current = null;
+              onClose();
+            }}
             onContextMenu={(event) => event.preventDefault()}
           />
         )}
@@ -202,10 +233,19 @@ export function AnchoredMenu({
             role={role}
             aria-label={label}
             tabIndex={role === 'tooltip' ? undefined : -1}
-            data-surface="menu"
-            data-escape-owner=""
+            data-surface={open ? 'menu' : undefined}
+            data-escape-owner={open ? '' : undefined}
             data-positioned={placement || at ? '' : undefined}
-            style={{ ...style, ...((placement || at) && position) }}
+            style={{
+              ...style,
+              ...((placement || at) && position),
+              zIndex: raisedLayer ?? `var(${layer})`,
+            }}
+            onMouseDown={(event) => {
+              // A portalled submenu is still inside its host menu. Keep
+              // legacy document-level mouse-away listeners from closing it.
+              event.stopPropagation();
+            }}
             onContextMenu={at ? (event) => event.preventDefault() : undefined}
           />
         </OverlayLayerContext.Provider>
