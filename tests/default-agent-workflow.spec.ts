@@ -1,3 +1,7 @@
+import {
+  STATION_ENVELOPE_HEADER,
+  STATION_ENVELOPE_HEADER_VALUE,
+} from '@kontourai/station-contracts/http';
 import { expect, test } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
@@ -9,6 +13,7 @@ import {
 } from './helpers/orchestration';
 import { dragDockTo } from './helpers/region-placement';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
+import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 
 const DEFAULT_PROJECT = {
   id: 'p-default',
@@ -398,6 +403,7 @@ async function seedDefaultAgentRoutes(
         await route.fulfill({
           status: 500,
           contentType: 'application/json',
+          headers: { [STATION_ENVELOPE_HEADER]: STATION_ENVELOPE_HEADER_VALUE },
           body: JSON.stringify({
             success: false,
             error: 'Synthetic provider failure',
@@ -515,7 +521,7 @@ async function openDefaultAgentSession(
   await expect(
     await runSetupControl(page, (panel) =>
       panel.getByRole('button', {
-        name: /^(?:Model:|Engine & model:) \S+ — Llama3\.2/,
+        name: /^Engine & model: Station Llama3\.2 .* (?:Station|Ollama) — Llama3\.2 \(agent default\)(?: |$)/,
       }),
     ),
   ).toBeVisible({ timeout: 10_000 });
@@ -638,23 +644,37 @@ test.describe('Default agent workflow', () => {
     await sendButton.click();
     await expect(page.locator('body')).toContainText('Conversation Statistics');
 
-    // /clear and /new announce themselves with the same notice, so /new is
-    // only observable as a second one: the first alone would satisfy a
-    // presence check before /new ran at all.
-    const clearedNotices = page
-      .getByRole('log', { name: 'Conversation transcript' })
-      .getByText('Conversation cleared', { exact: true });
+    const transcript = page.getByRole('log', {
+      name: 'Conversation transcript',
+    });
     await closeRunSetup(page);
     await textarea.fill('/clear');
     await sendButton.click();
-    await expect(clearedNotices).toHaveCount(1);
+    await expect(
+      transcript.getByText(
+        '/clear isn’t a Station command. Use /new for a new chat.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      transcript.getByText('Hi from Station!', { exact: true }),
+    ).toBeVisible();
 
-    await closeRunSetup(page);
     await textarea.fill('/new');
     await sendButton.click();
-    await expect(clearedNotices).toHaveCount(2);
+    const newChat = page.getByRole('region', { name: 'New chat', exact: true });
+    await expect(
+      newChat.getByRole('textbox', { name: 'What would you like done?' }),
+    ).toHaveValue('');
+    expect(executionRequests.map((request) => request.message)).toEqual([
+      'open the chat',
+      'say hi in 3 words',
+    ]);
 
-    await page.getByRole('button', { name: 'History', exact: true }).click();
+    await page
+      .getByRole('complementary', { name: 'Chats' })
+      .getByRole('button', { name: 'Browse all conversations', exact: true })
+      .click();
     await expect(page.locator('.conversation-history')).toContainText(
       'History · 1',
     );
@@ -902,83 +922,163 @@ test.describe('Default agent workflow', () => {
     ]);
   });
 
-  test('renders a persisted [SYSTEM_EVENT][CHAT_ERROR] marker with the same translated copy shown live (#191 R2 persistence-gap fix)', async ({
-    page,
-  }) => {
-    await seedDefaultAgentRoutes(page, {
-      initialConversations: [
-        {
-          id: 'conv-failed',
-          resourceId: 'default',
-          userId: 'casey',
-          title: 'Failed Chat',
-          createdAt: '2026-04-12T00:00:00Z',
-          updatedAt: '2026-04-12T00:00:10Z',
-        },
-      ],
-      initialMessagesByConversation: {
-        'conv-failed': [
+  const rawBedrockFailure =
+    'AccessDeniedException: User is not authorized to perform: bedrock:InvokeModel';
+  for (const failure of [
+    {
+      name: 'renders one safe failure card when a persisted Station turn is reopened',
+      code: 'station_agent_turn_failed',
+      title: 'This turn did not complete',
+      body: 'The Station agent could not finish this turn.',
+    },
+    {
+      name: 'translates an uncoded persisted Bedrock access failure',
+      code: undefined,
+      title: 'Model is not enabled for this account/region',
+      body: "This model isn't enabled for your AWS account in the selected region yet.",
+    },
+  ])
+    test(failure.name, async ({ page }) => {
+      const conversationId = 'conv-failed';
+      const marker = failure.code ? `CHAT_ERROR:${failure.code}` : 'CHAT_ERROR';
+      await seedDefaultAgentRoutes(page, {
+        inventorySource: 'runtime',
+        initialConversations: [
           {
-            role: 'user',
-            parts: [{ type: 'text', text: 'trigger failure' }],
-          },
-          {
-            role: 'user',
-            parts: [
-              {
-                type: 'text',
-                text:
-                  '[SYSTEM_EVENT] [CHAT_ERROR] AccessDeniedException: ' +
-                  'User is not authorized to perform: bedrock:InvokeModel',
-              },
-            ],
+            id: conversationId,
+            resourceId: 'station',
+            userId: 'casey',
+            title: 'Failed Chat',
+            createdAt: '2026-04-12T00:00:00Z',
+            updatedAt: '2026-04-12T00:00:10Z',
           },
         ],
-      },
-    });
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        'station-connect-connections',
-        JSON.stringify([
-          {
-            id: 'c1',
-            name: 'Dev Server',
-            url: window.location.origin,
-            lastConnected: Date.now(),
-          },
-        ]),
+        initialMessagesByConversation: {
+          [conversationId]: [
+            {
+              role: 'user',
+              parts: [{ type: 'text', text: 'trigger failure' }],
+            },
+            {
+              role: 'user',
+              parts: [
+                {
+                  type: 'text',
+                  text: `[SYSTEM_EVENT] [${marker}] ${rawBedrockFailure}`,
+                },
+              ],
+            },
+          ],
+        },
+      });
+      const event = {
+        provider: 'station-agent',
+        threadId: conversationId,
+        turnId: 'failed-bedrock-turn',
+      };
+      await mockRuntimeConversation(page, {
+        id: conversationId,
+        agentSlug: 'station',
+        title: 'Failed Chat',
+        projectSlug: 'default',
+        provider: 'station-agent',
+        model: DEFAULT_AGENT.model,
+        canContinue: true,
+        turns: () => [
+          [
+            {
+              ...event,
+              eventId: 'bedrock-started',
+              method: 'turn.started',
+              createdAt: '2026-04-12T00:00:00Z',
+              prompt: 'trigger failure',
+            },
+            {
+              ...event,
+              eventId: 'bedrock-error',
+              method: 'runtime.error',
+              createdAt: '2026-04-12T00:00:10Z',
+              severity: 'error',
+              ...(failure.code ? { code: failure.code } : {}),
+              message: rawBedrockFailure,
+            },
+          ],
+        ],
+      });
+      await page.route('**/api/orchestration/sessions/read-model', (route) =>
+        route.fulfill(
+          json({
+            success: true,
+            data: [
+              {
+                threadId: conversationId,
+                provider: 'station-agent',
+                status: 'failed',
+                lifecycleState: 'idle',
+                controlMode: 'station-owned',
+                answerability: { answerable: true },
+                isLoaded: true,
+                isPersisted: true,
+                eventCount: 2,
+                createdAt: '2026-04-12T00:00:00Z',
+                updatedAt: '2026-04-12T00:00:10Z',
+              },
+            ],
+          }),
+        ),
       );
-      localStorage.setItem('station-connect-connections-active', 'c1');
-      localStorage.setItem('lastProject', 'default');
-      localStorage.removeItem('recentAgents');
-    });
-    await page.goto('/?dock=open');
-    await expect(
-      page.getByRole('button', { name: 'History', exact: true }),
-    ).toBeVisible({
-      timeout: 15_000,
-    });
+      await page.addInitScript(() => {
+        localStorage.setItem(
+          'station-connect-connections',
+          JSON.stringify([
+            {
+              id: 'c1',
+              name: 'Dev Server',
+              url: window.location.origin,
+              lastConnected: Date.now(),
+            },
+          ]),
+        );
+        localStorage.setItem('station-connect-connections-active', 'c1');
+        localStorage.setItem('lastProject', 'default');
+        localStorage.removeItem('recentAgents');
+      });
+      await page.goto('/?dock=open');
+      await page.getByRole('button', { name: /^More dock actions/ }).click();
+      await page.getByRole('menuitem', { name: /^Open chat…/ }).press('Enter');
+      const picker = page.getByRole('dialog', {
+        name: 'Open chat',
+        exact: true,
+      });
+      const row = picker.getByRole('button', { name: /^Failed Chat\b/ });
+      await expect(row).toBeVisible();
+      await row.click();
 
-    await page.getByRole('button', { name: 'History', exact: true }).click();
-    await expect(page.locator('.conversation-history')).toContainText(
-      'Failed Chat',
-    );
-    await page
-      .locator('.session-item__content', { hasText: 'Failed Chat' })
-      .click();
-
-    // A reload/reopen of a conversation whose turn failed with zero output
-    // shows the same translated copy the live SSE path would have shown —
-    // never the raw exception text, and never a silent swallow of the
-    // failure (the plan's persistence-gap Stop-short risk).
-    await expect(page.locator('body')).toContainText(
-      'Model is not enabled for this account/region',
-    );
-    await expect(page.locator('body')).toContainText('AWS Bedrock console');
-    await expect(page.locator('body')).not.toContainText(
-      'AccessDeniedException',
-    );
-  });
+      const transcript = page.getByRole('log', {
+        name: 'Conversation transcript',
+      });
+      await expect(transcript).toContainText('trigger failure');
+      await expect(
+        transcript.getByText(failure.title, { exact: true }),
+      ).toHaveCount(1);
+      await expect(
+        transcript.getByText(failure.body, { exact: true }),
+      ).toHaveCount(1);
+      if (!failure.code)
+        await expect(transcript).toContainText('AWS Bedrock console');
+      await expect(
+        transcript.getByRole('button', { name: 'Send again', exact: true }),
+      ).toBeVisible();
+      await expect(
+        transcript.getByRole('button', {
+          name: 'Troubleshoot this',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(page.locator('body')).not.toContainText(
+        'AccessDeniedException',
+      );
+    });
 
   test('supports history rename, delete, and clear-all flows', async ({
     page,

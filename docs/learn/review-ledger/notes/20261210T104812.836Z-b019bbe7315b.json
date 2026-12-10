@@ -1,0 +1,7 @@
+{
+  "revision": "db1739bafef01a597352627e2f651fdcc86e94b9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Verified the close regression uses Testing Library’s exact accessible-name string query. It still clicks the real action, observes the tab removal and parent selection, and checks that the saved side chat remains in History.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

@@ -752,7 +752,11 @@ test.describe
           timeout: 30_000,
         });
         await expect(unloaded(client)).toHaveCount(1, { timeout: 30_000 });
-        await unloaded(client).scrollIntoViewIfNeeded();
+        const history = client.room.getByRole('region', {
+          name: 'Messages in #history-limit',
+          exact: true,
+        });
+        await history.press('Home');
         await readable(client, unloaded(client));
         await expect(
           client.room.getByRole('button', { name: 'Load earlier messages' }),

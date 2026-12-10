@@ -112,13 +112,9 @@ interface ChatDockContentAreaProps {
   onDeleteSession: (sessionId: string) => void;
   onFocusSession: (sessionId: string) => void;
   onOpenImportedSession?: (threadId: string) => void;
-  onOpenConversation: (
-    conversationId: string,
-    agentSlug: string,
-    projectSlug?: string,
-    projectName?: string,
-    model?: string,
-  ) => void;
+  onOpenConversation: ComponentProps<
+    Awaited<ReturnType<typeof loadConversationHistory>>['default']
+  >['onOpenConversation'];
   onForkFromTurn?: (source: ForkTurnSource) => void;
   onResendFromMessage?: (request: MessageResendRequest) => void;
   /** Starts a new chat from the empty state (#800). */
