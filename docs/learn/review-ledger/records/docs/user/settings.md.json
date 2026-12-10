@@ -152,7 +152,15 @@
 
     "src-ui/src/views/standing-agents/StandingAgentsView.tsx",
 
-    "src-ui/src/views/standing-agents/StandingAgentInspector.tsx"
+    "src-ui/src/views/standing-agents/StandingAgentInspector.tsx",
+
+    "src-ui/src/views/station/StationPage.tsx",
+
+    "src-ui/src/views/station/StationFleet.tsx",
+
+    "src-ui/src/views/station/station-sections.ts",
+
+    "src-ui/src/views/station/__tests__/StationFleet.test.tsx"
   ],
 
   "checks": [

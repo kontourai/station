@@ -130,6 +130,12 @@ export class FeaturePreviewRegistry {
       description: 'Show member names and presence in shared Task rooms.',
     });
     this.rememberConsumer({
+      id: 'station-fleet-dashboard',
+      label: 'Station Fleet',
+      description:
+        'See connection health and available activity for this Station and its enrolled execution hosts.',
+    });
+    this.rememberConsumer({
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:

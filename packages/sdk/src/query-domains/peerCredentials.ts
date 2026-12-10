@@ -1,8 +1,8 @@
 import type { PeerStationReadiness } from '@kontourai/station-contracts/environment-security';
 import { useQuery } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
-import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import { apiErrorMessage, envelopeError } from '../client/api-error-message';
+import { authenticatedFetch, rethrowDeadline } from '../client/http';
 import type { QueryConfig } from '../query-core';
 /**
  * Outbound peer-credential summary (station#1123 slice 2,
@@ -42,22 +42,25 @@ interface ApiEnvelope<T> {
  * callers must treat that as "hide the section", never a hard error (see
  * `KnownEnvironmentsSection.tsx`).
  */
-export function fetchPeerCredentials(): Promise<PeerCredentialSummary[]> {
-  return (async () => {
-    const apiBase = await _getApiBase();
-    const response = await authenticatedFetch(
-      `${apiBase}/api/environments/peers`,
-    );
-    const result = (await response.json()) as ApiEnvelope<
-      PeerCredentialSummary[]
-    >;
-    if (!response.ok || !result.success || result.data === undefined) {
-      throw new Error(
-        apiErrorMessage(result, 'Peer credentials request failed'),
-      );
-    }
-    return result.data;
-  })();
+export async function fetchPeerCredentials(): Promise<PeerCredentialSummary[]> {
+  const apiBase = await _getApiBase();
+  const response = await authenticatedFetch(
+    `${apiBase}/api/environments/peers`,
+  );
+  const fallback = 'Peer credentials request failed';
+  let result: ApiEnvelope<PeerCredentialSummary[]>;
+  try {
+    result = await response.json();
+  } catch (error: unknown) {
+    rethrowDeadline(error);
+    if (!response.ok) throw envelopeError(response, undefined, fallback);
+    throw error;
+  }
+  if (!response.ok) throw envelopeError(response, result, fallback);
+  if (!result.success || result.data === undefined) {
+    throw new Error(apiErrorMessage(result, fallback));
+  }
+  return result.data;
 }
 
 export const peerCredentialQueries = {
