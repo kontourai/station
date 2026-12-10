@@ -1,4 +1,8 @@
 import type { Server } from 'node:http';
+import {
+  createButton,
+  openAgentCreationEngine,
+} from './helpers/agents-journey';
 import { expect, test } from './helpers/authenticated-request';
 import { monitorBrowserHealth } from './helpers/browser-health';
 import {
@@ -18,21 +22,6 @@ function slugify(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-}
-
-/**
- * DESIGN.md §4's starting points replaced "start with a blank agent" and the
- * `#ae-engine` select. This journey wants Station's own engine, which is the
- * "Use a model connection" starting point — an UNCONDITIONAL step, not an optional
- * one: the previous helper's `if (visible)` guards are what let this journey
- * drift a whole redesign behind the product while staying green (archive#3743).
- */
-async function chooseStationEngine(page: import('@playwright/test').Page) {
-  await page
-    .getByRole('button', { name: /Use a provider/i })
-    .first()
-    .click({ timeout: 15_000 });
-  await expect(page.locator('#ae-name')).toBeVisible({ timeout: 15_000 });
 }
 
 test.describe('UI CRUD Smoke', () => {
@@ -119,6 +108,7 @@ test.describe('UI CRUD Smoke', () => {
     const agentSlug = slugify(agentName);
     const updatedDescription = 'Updated through Playwright smoke coverage.';
     const updatedPrompt = 'You are a smoke-tested connected agent.';
+    const connectionId = `smoke-ollama-${Date.now()}`;
     const ollama = await startOllamaFixture('station-smoke:latest');
     ollamaServer = ollama.server;
     const existingResponse = await authenticatedRequest.get(
@@ -145,7 +135,7 @@ test.describe('UI CRUD Smoke', () => {
       '/api/connections',
       {
         data: {
-          id: `smoke-ollama-${Date.now()}`,
+          id: connectionId,
           kind: 'model',
           type: 'ollama',
           name: 'Smoke Ollama',
@@ -160,54 +150,63 @@ test.describe('UI CRUD Smoke', () => {
     expect(modelConnection.ok()).toBe(true);
 
     await page.goto('/agents');
-    await page.waitForSelector('.split-pane', { timeout: 15_000 });
-    await page.getByRole('button', { name: 'New agent', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'New agent', exact: true })
+      .first()
+      .click({ timeout: 15_000 });
     await page.waitForURL(/\/agents\/new$/, { timeout: 5_000 });
-    await chooseStationEngine(page);
-
-    await page.locator('#ae-name').fill(agentName);
-    // §3 put the editor on one scrolling page: no Basic/Prompt tabs, and the
-    // system prompt is required for a Station-engine agent — Create stays
-    // disabled until it is authored (archive#3741).
-    await page.locator('#ae-prompt').fill('You are a helpful smoke test.');
-    const createButton = page.getByRole('button', { name: 'Create agent' });
-    await expect(createButton).toBeEnabled({ timeout: 15_000 });
-    await createButton.click();
+    const newAgent = page.getByRole('dialog', { name: 'New agent' });
+    await openAgentCreationEngine(page, '');
+    await newAgent
+      .getByLabel('Provider', { exact: true })
+      .selectOption(connectionId);
+    await newAgent.getByLabel('Name', { exact: true }).fill(agentName);
+    await newAgent
+      .getByLabel('What should it do?')
+      .fill('You are a helpful smoke test.');
+    const create = createButton(page);
+    await expect(create).toBeEnabled({ timeout: 15_000 });
+    await create.click();
 
     // §4 appends `?created=1` on the hop into the new agent, so anchoring on
     // the slug's end never matches.
     await page.waitForURL(new RegExp(`/agents/${agentSlug}(\\?|$)`), {
       timeout: 10_000,
     });
-    const saveButton = page.getByRole('button', { name: 'Save changes' });
-    await expect(saveButton).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByRole('button', { name: /^Saving/ })).toHaveCount(0);
-
-    await page.locator('#ae-description').fill(updatedDescription);
-    await page.locator('#ae-prompt').fill(updatedPrompt);
-    const updateResponsePromise = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'PUT' &&
-        new URL(response.url()).pathname === `/agents/${agentSlug}`,
-      { timeout: 10_000 },
-    );
-    await saveButton.click();
-    const updateResponse = await updateResponsePromise;
-    expect(updateResponse.ok()).toBe(true);
-    // Receiving a successful response is not enough: the UI must leave its
-    // pending state promptly before this journey verifies persistence.
-    await expect(page.getByRole('button', { name: /^Saving/ })).toHaveCount(0, {
-      timeout: 5_000,
-    });
+    const saveButton = page.getByRole('button', { name: 'Save', exact: true });
+    async function saveAgent() {
+      const [response] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === 'PUT' &&
+            new URL(response.url()).pathname === `/agents/${agentSlug}`,
+          { timeout: 10_000 },
+        ),
+        saveButton.click(),
+      ]);
+      expect(response.ok()).toBe(true);
+      await expect(saveButton).toHaveCount(0, { timeout: 5_000 });
+    }
+    const advanced = page.getByRole('tab', { name: 'Advanced' });
+    const instructions = page.getByRole('tab', { name: 'Instructions' });
+    await advanced.click();
+    await page.getByLabel('Description').fill(updatedDescription);
+    await saveAgent();
+    await instructions.click();
+    await page.getByLabel('Instructions', { exact: true }).fill(updatedPrompt);
+    await saveAgent();
 
     await page.reload();
-    await page.getByRole('button', { name: 'Save changes' }).waitFor({
-      timeout: 15_000,
-    });
-    await expect(page.locator('#ae-description')).toHaveValue(
+    await expect(page.getByLabel('Instructions', { exact: true })).toHaveValue(
+      updatedPrompt,
+      {
+        timeout: 15_000,
+      },
+    );
+    await advanced.click();
+    await expect(page.getByLabel('Description')).toHaveValue(
       updatedDescription,
     );
-    await expect(page.locator('#ae-prompt')).toHaveValue(updatedPrompt);
 
     // §8 moved Delete out of the header row and behind More actions.
     await page.getByRole('button', { name: 'More actions' }).click();

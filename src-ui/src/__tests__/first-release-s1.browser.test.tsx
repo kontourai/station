@@ -442,10 +442,15 @@ test.each([1440, 390])(
             expect(callout?.width).toBe(form?.width);
             const textInset = await refusal.evaluate((box) => {
               const text = box.querySelector('.page-callout__body');
-              if (!text) throw new Error('Expected the refusal text');
+              const main = box.querySelector('.page-callout__main');
+              const icon = box.querySelector('.page-callout__icon');
+              if (!text || !main || !icon)
+                throw new Error('Expected the refusal text and severity icon');
               return (
                 box.getBoundingClientRect().width -
                 text.getBoundingClientRect().width -
+                icon.getBoundingClientRect().width -
+                parseFloat(getComputedStyle(main).columnGap) -
                 parseFloat(getComputedStyle(box).paddingInlineStart) -
                 parseFloat(getComputedStyle(box).paddingInlineEnd)
               );
