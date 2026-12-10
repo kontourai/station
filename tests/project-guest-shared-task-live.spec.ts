@@ -399,9 +399,7 @@ test.describe
         await inviteDialog
           .getByRole('button', { name: 'Close invitation' })
           .click();
-        await operator
-          .getByRole('tab', { name: 'Conversation', exact: true })
-          .click();
+        await operator.getByRole('tab', { name: 'Chat', exact: true }).click();
         await expect(
           operator.getByText('Friday at 10 works for support.', {
             exact: true,

@@ -213,11 +213,16 @@ describe('ProjectTaskBoard', () => {
     expect(screen.getAllByRole('link', { name: 'Work running' })).toHaveLength(
       1,
     );
-    expect(
-      within(lane('In progress')).getByRole('button', {
-        name: 'PR #12 · Ready to merge',
-      }),
-    ).toBeTruthy();
+    const card = within(lane('In progress')).getByRole('article');
+    const title = within(card).getByRole('link', { name: 'Work running' });
+    const pullRequest = within(card).getByRole('button', {
+      name: 'PR #12 · Ready to merge',
+    });
+    expect(title.tabIndex).toBe(0);
+    expect(pullRequest.tabIndex).toBe(-1);
+    title.focus();
+    fireEvent.keyDown(title, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(pullRequest);
   });
 
   test('a pending approval flags its status lane and a closed Blocked shelf counts waiting work', () => {

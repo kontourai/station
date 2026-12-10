@@ -227,6 +227,28 @@ test('Goal and Done when come from the plan and checking an item writes the exac
   expect(brief).toHaveBeenCalledOnce();
 });
 
+test('a checklist edit is discarded when the Plan changes during planning', async () => {
+  mocks.plan.mockResolvedValue({
+    kind: 'planned',
+    intentId: 'checklist-fixture',
+    digest: 'edit-digest',
+  });
+  mocks.refresh.mockResolvedValue({
+    kind: 'snapshot',
+    revision: 'r2',
+    text: mocks.brief + '\n- [ ] A second editor added this',
+  });
+  mount(<TaskRoomRail task={task} onBrief={() => {}} />);
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: 'Answers return here' }),
+  );
+  await screen.findByText(
+    'The plan changed. Check the latest checklist and try again.',
+  );
+  expect(mocks.plan).toHaveBeenCalledOnce();
+  expect(mocks.commit).not.toHaveBeenCalled();
+});
+
 test('Done is a static chip and a reservation locks the menu', () => {
   const header = (overrides: Partial<TaskRecord>) => (
     <TaskRoomHeader

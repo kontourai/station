@@ -50,6 +50,7 @@ export function UnconfirmedDeliveryFlag({
   checkable,
   title,
   id,
+  checkTabIndex,
 }: {
   turns: NonNullable<WorkFacts['unconfirmedDelivery']>;
   checkable: boolean;
@@ -57,6 +58,7 @@ export function UnconfirmedDeliveryFlag({
   title: string;
   /** The flag text's id, which the row's open button is described by. */
   id: string;
+  checkTabIndex?: number;
 }) {
   const connection = useOptionalConversationConnection()?.station;
   const [busy, setBusy] = useState(false);
@@ -169,6 +171,7 @@ export function UnconfirmedDeliveryFlag({
           variant="ghost"
           tone="link"
           className="inbox-row__flag-action"
+          tabIndex={checkTabIndex}
           aria-disabled={busy || undefined}
           aria-busy={busy || undefined}
           aria-label={`Check delivery in ${title}`}

@@ -83,9 +83,7 @@ test.describe
         repository,
         'reload-draft',
       );
-      await page
-        .getByRole('tab', { name: 'Conversation', exact: true })
-        .click();
+      await page.getByRole('tab', { name: 'Chat', exact: true }).click();
       const input = page.getByRole('textbox', { name: 'Message the Task' });
       await expect(input).toBeEditable();
       await input.fill('Keep this draft through a reload; do not send it.');
@@ -192,9 +190,7 @@ test.describe
         repository,
         'reload-uncertain',
       );
-      await page
-        .getByRole('tab', { name: 'Conversation', exact: true })
-        .click();
+      await page.getByRole('tab', { name: 'Chat', exact: true }).click();
       const input = page.getByRole('textbox', { name: 'Message the Task' });
       await expect(input).toBeEditable();
       const messageText = `Lost-ack ${taskId}: one committed message.`;

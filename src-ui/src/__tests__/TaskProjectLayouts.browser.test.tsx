@@ -6,6 +6,7 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 const app = `
   import { createRoot } from 'react-dom/client';
   import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+  import { ConnectionsProvider } from '@kontourai/station-connect';
   import { deriveTaskLane, partitionTaskLanes } from '@kontourai/station-contracts/task-lane';
   import { ProjectTaskBoard } from './src-ui/src/components/ProjectTaskBoard';
   import { PageFrame } from './src-ui/src/components/page-frame';
@@ -20,7 +21,7 @@ const app = `
   };
   const derived = deriveTaskLane({task, session: undefined, pullRequests: []});
   createRoot(document.getElementById('root')).render(
-    <NavigationProvider><QueryClientProvider client={new QueryClient()}>
+    <ConnectionsProvider seedDefault={false}><NavigationProvider><QueryClientProvider client={new QueryClient()}>
       <PageFrame spec={{ title: 'Task', className: 'page-frame--workspace', body: 'fill' }} routeIdentity="fixture-task">
         <TaskRoomHeader task={task} projectId={task.projectId} projectSlug="fixture" derivation={derived} onDetails={() => {}} />
         <ProjectTaskBoard
@@ -34,7 +35,7 @@ const app = `
           onOpenTask={() => {}}
         />
       </PageFrame>
-    </QueryClientProvider></NavigationProvider>,
+    </QueryClientProvider></NavigationProvider></ConnectionsProvider>,
   );
 `;
 

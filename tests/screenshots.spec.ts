@@ -3662,7 +3662,7 @@ function taskCapabilityScreens(): Screen[] {
           await expect(review).toBeVisible();
           await expect(details).toHaveAttribute('aria-selected', 'true');
           await visibleWithinStrip();
-          await tabs.getByRole('tab', { name: 'Conversation' }).click();
+          await tabs.getByRole('tab', { name: 'Chat' }).click();
           await page.keyboard.press('ArrowRight');
           await expect(review).toBeFocused();
           await expect(review).toHaveAttribute('aria-selected', 'true');

@@ -551,9 +551,7 @@ for (const access of ['owner', 'member', 'guest'] as const) {
         await page.goto(
           stations.source.ui + '/tasks/' + encodeURIComponent(task.id),
         );
-        await page
-          .getByRole('tab', { name: 'Conversation', exact: true })
-          .click();
+        await page.getByRole('tab', { name: 'Chat', exact: true }).click();
       } else {
         const memberProject = {
           version: 'station.member-project/v1',

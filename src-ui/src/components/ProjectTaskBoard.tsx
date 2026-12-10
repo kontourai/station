@@ -366,6 +366,29 @@ function TaskCard({
       className="task-card"
       data-task-id={task.id}
       data-rung={derivation.rung}
+      onKeyDown={(event) => {
+        if (
+          list ||
+          event.defaultPrevented ||
+          event.altKey ||
+          event.metaKey ||
+          event.ctrlKey
+        )
+          return;
+        const step =
+          event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+        if (!step) return;
+        const controls = Array.from(
+          event.currentTarget.querySelectorAll<HTMLElement>(
+            'a[href], button:not(:disabled)',
+          ),
+        );
+        if (controls.length < 2) return;
+        const current = controls.indexOf(document.activeElement as HTMLElement);
+        const next = (current + step + controls.length) % controls.length;
+        event.preventDefault();
+        controls[next]?.focus();
+      }}
     >
       {list ? (
         <span className="task-card__title">{task.title}</span>
@@ -375,6 +398,7 @@ function TaskCard({
           href={href}
           onClick={open}
           aria-describedby={turns?.length ? id : undefined}
+          aria-keyshortcuts="ArrowDown ArrowUp"
         >
           {task.title}
         </a>
@@ -389,6 +413,7 @@ function TaskCard({
         <TaskPullRequestChip
           facts={derivation.evidence.pullRequests}
           onOpen={onOpenPullRequest}
+          tabIndex={list ? undefined : -1}
         />
       )}
       {turns?.length ? (
@@ -397,6 +422,7 @@ function TaskCard({
           checkable
           title={task.title}
           id={id}
+          checkTabIndex={list ? undefined : -1}
         />
       ) : null}
       {list ? (
@@ -418,6 +444,7 @@ function TaskCard({
             <span className="task-card__action">
               <Button
                 size="sm"
+                tabIndex={-1}
                 pending={pending}
                 disabled={startBlocked && action.kind === 'dispatch'}
                 aria-label={`${action.label.replace('…', '')} ${task.title}`}

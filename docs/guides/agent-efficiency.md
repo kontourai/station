@@ -277,9 +277,9 @@ after a restart.
 Supervision wakes the person's coordinator, so it also needs the
 `coordinator-session` preview. Opted-in Task supervision retains the Task
 incarnation, coordinator identity, checkpoint and known wait state. If no
-coordinator is designated, open an existing chat from **Work chats** or use
-**Start a project chat**. In the chat’s **More** menu, select **Make this Houston**. Return to Task Overview to set
-the wake limit and enable supervision.
+coordinator is designated, open an existing chat from **Linked chats** or use
+**Start a project chat**. In the chat’s **More** menu, select **Make this Houston**.
+Open Task Details to set the wake limit and enable supervision.
 Reconciliation reads canonical Task and Session facts; an idle Session does not
 prove unfinished work. Approval, capacity, quota
 and indeterminate delivery remain waits, not invitations to launch duplicates.

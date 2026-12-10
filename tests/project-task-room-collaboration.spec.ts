@@ -107,7 +107,7 @@ async function liveFixtureCommand(
   expected = 'updated',
 ) {
   // Explicit server fixture seam for the retained cursor/watch protocol. The
-  // product journey below uses implicit presence and the visible Plan/Conversation tabs.
+  // product journey below uses implicit presence and the visible Plan and Chat tabs.
   const response = await page.evaluate(
     async ({ taskId, command }) => {
       const result = await fetch(
@@ -158,7 +158,7 @@ async function expectAgentPresence(
   sessionId: string,
   runId: string,
 ) {
-  await page.getByRole('tab', { name: 'Conversation', exact: true }).click();
+  await page.getByRole('tab', { name: 'Chat', exact: true }).click();
   const here = page.getByRole('region', {
     name: 'Present in this Task',
     exact: true,
@@ -292,9 +292,7 @@ test.describe
           repository,
           'room-refusal',
         );
-        await page
-          .getByRole('tab', { name: 'Conversation', exact: true })
-          .click();
+        await page.getByRole('tab', { name: 'Chat', exact: true }).click();
 
         const alert = page
           .getByRole('region', { name: 'Present in this Task' })
@@ -576,9 +574,7 @@ test.describe
           await expect(
             context.getByRole('tab', { name: 'Overview', exact: true }),
           ).toHaveAttribute('aria-selected', 'true');
-          await context
-            .getByRole('tab', { name: 'Conversation', exact: true })
-            .click();
+          await context.getByRole('tab', { name: 'Chat', exact: true }).click();
           await expect(
             context.getByRole('textbox', { name: 'Message the Task' }),
           ).toBeVisible();
@@ -675,8 +671,8 @@ test.describe
         ).toBeUndefined();
 
         await Promise.all([
-          owner.getByRole('tab', { name: 'Conversation', exact: true }).click(),
-          peer.getByRole('tab', { name: 'Conversation', exact: true }).click(),
+          owner.getByRole('tab', { name: 'Chat', exact: true }).click(),
+          peer.getByRole('tab', { name: 'Chat', exact: true }).click(),
         ]);
         await peer
           .getByRole('textbox', { name: 'Message the Task' })
@@ -867,9 +863,7 @@ test.describe
         await expect(await rawHistory(owner)).toContainText(
           agentEdit.sessionId,
         );
-        await owner
-          .getByRole('tab', { name: 'Conversation', exact: true })
-          .click();
+        await owner.getByRole('tab', { name: 'Chat', exact: true }).click();
         await peer.getByRole('tab', { name: 'Plan', exact: true }).click();
 
         const peerEditor = peer.getByRole('textbox', {
@@ -970,9 +964,7 @@ test.describe
         await expect(
           owner.getByRole('button', { name: 'Stop watching' }),
         ).toHaveCount(0);
-        await owner
-          .getByRole('tab', { name: 'Conversation', exact: true })
-          .click();
+        await owner.getByRole('tab', { name: 'Chat', exact: true }).click();
         await expect(
           owner.getByRole('list', { name: 'Task room history' }),
         ).toContainText('Peer is working in the same Task room.');
