@@ -7087,9 +7087,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   onOpenImportedSession={
                                     openImportedSessionInPane
                                   }
-                                  onOpenConversation={
-                                    openUserSelectedConversationInScopedPane
-                                  }
+                                  onOpenConversation={openConversationForDock}
                                   onForkFromTurn={
                                     hostConversation
                                       ? handleForkFromTurn
