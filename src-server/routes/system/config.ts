@@ -3,6 +3,7 @@ import type { TelemetryPublisherId } from '@kontourai/station-contracts/product-
 import { isApprovalMode } from '@kontourai/station-contracts/provider';
 import { isTelemetryPublisherId } from '@kontourai/station-shared/plugin-telemetry';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
+import { lanListenersFor } from '../../services/connections/lan-listener.js';
 /**
  * Config Routes - app configuration management
  */
@@ -80,7 +81,10 @@ import {
   type PairingScopeContextStore,
 } from '../../security/pairing-route-scopes.js';
 import { requestFromPluginPane } from '../../security/plugin-pane-context.js';
-import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import {
+  getRuntimeAuthenticatedRequestPrincipal,
+  isBoundRuntimeLocalOperator,
+} from '../../security/runtime-request-security.js';
 import { mayRaiseTelemetryChoice } from '../../security/telemetry-choice-authority.js';
 import {
   LOG_LEVELS,
@@ -549,6 +553,8 @@ export function createConfigRoutes(
             : 'SHELL';
       }
       const delegationGrants = readDelegationGrants?.(c.req.raw);
+      // Absent while the `lan-listener` preview is off.
+      const lanListenerStatus = lanListenersFor(configLoader).snapshot();
       return c.json({
         success: true,
         data: {
@@ -557,6 +563,7 @@ export function createConfigRoutes(
           projectParallelWriterPolicies:
             config.projectParallelWriterPolicies ?? {},
           lanDiscoveryStatus: lanDiscoveryFor(configLoader).snapshot(),
+          ...(lanListenerStatus ? { lanListenerStatus } : {}),
           ...(frameOrigin ? { mcpUiFrameOrigin: frameOrigin } : {}),
           ...(pluginFrameOrigin ? { pluginFrameOrigin } : {}),
           ...(terminalShellDefault
@@ -1194,6 +1201,9 @@ export function createConfigRoutes(
       // accepted; see the call below.
       let consent: TelemetryConsentOperation | undefined;
       let consentCommitted = false;
+      // Set inside the mutation when this write turns the Wi-Fi listener on,
+      // so the network it is turned on for is recorded once it is saved.
+      let lanListenerTurnedOn = false;
       // Set when an unfinished choice stands that could not be undone, for a
       // tier write that is not itself a Home choice (see below).
       let recoveryPending: TelemetryConsentRecoveryPendingError | undefined;
@@ -1367,6 +1377,25 @@ export function createConfigRoutes(
             authorizeContributionMutation?.(c.req.raw) !== true
           )
             throw new Error('LAN_DISCOVERY_OPERATOR_REQUIRED');
+          // #6048: opening this Station to the Wi-Fi is the local operator's
+          // choice alone: never a paired device, even the owner's own over
+          // a tailnet, the relay or the Wi-Fi listener itself, and never an
+          // agent. Closing it again is any owner's.
+          const lanListenerChange =
+            accepted.lanListenerEnabled !== undefined &&
+            accepted.lanListenerEnabled !==
+              (current.lanListenerEnabled ?? false);
+          if (
+            lanListenerChange &&
+            accepted.lanListenerEnabled === true &&
+            !mayOpenLanListener(c.req.raw, authorizeContributionMutation)
+          )
+            throw new Error('LAN_LISTENER_OPERATOR_REQUIRED');
+          if (
+            lanListenerChange &&
+            authorizeContributionMutation?.(c.req.raw) !== true
+          )
+            throw new Error('LAN_LISTENER_OWNER_REQUIRED');
           // The name every device shows for this Station is the bound
           // operator's to change; a paired device, even one allowed to
           // manage access, cannot rename the Station it only visits.
@@ -1405,6 +1434,24 @@ export function createConfigRoutes(
             lanDiscoveryFor(configLoader).managedPolicyRefusal() !== undefined
           )
             throw new Error(MANAGED_POLICY_REMOTE_CLIENTS_CODE);
+          if (
+            accepted.lanListenerEnabled === true &&
+            current.lanListenerEnabled !== true &&
+            lanListenersFor(configLoader).managedPolicyRefusal() !== undefined
+          )
+            throw new Error(MANAGED_POLICY_REMOTE_CLIENTS_CODE);
+          // Turning it on needs the preview; turning it off never does.
+          if (
+            lanListenerChange &&
+            accepted.lanListenerEnabled === true &&
+            !lanListenersFor(configLoader).previewEnabled()
+          )
+            throw new FeaturePreviewDisabledError(
+              'lan-listener',
+              'Wi-Fi connections',
+            );
+          lanListenerTurnedOn =
+            lanListenerChange && accepted.lanListenerEnabled === true;
           // A semantic contribution change needs the BOUND-OPERATOR verdict,
           // whatever scope the presenting credential claims — an absent
           // presented scope is NOT an operator, it is an unscoped caller, so
@@ -1507,8 +1554,20 @@ export function createConfigRoutes(
         }
         // Telemetry withdrawal must not wait for unrelated Agent activation.
         await onAppConfigPersisted?.(updated, confirmation);
-        if (!telemetryChoiceOnly && !allowanceChoiceOnly)
+        if (!telemetryChoiceOnly && !allowanceChoiceOnly) {
+          const listeners = lanListenersFor(configLoader);
+          // The network it is turned on for, before it may open there.
+          if (lanListenerTurnedOn)
+            await listeners.recordNetwork().catch((error: unknown) => {
+              logger.warn(
+                'The Wi-Fi listener could not record this network; it stays paused.',
+                { error },
+              );
+            });
+          // The listeners first, so discovery advertises what now listens.
+          await listeners.configure(updated);
           await lanDiscoveryFor(configLoader).configure(updated);
+        }
         return updated;
       };
       // The receipts go in first, under a journal that keeps every send
@@ -1696,7 +1755,8 @@ export function createConfigRoutes(
         );
       }
       const managedRefusal =
-        lanDiscoveryFor(configLoader).managedPolicyRefusal();
+        lanDiscoveryFor(configLoader).managedPolicyRefusal() ??
+        lanListenersFor(configLoader).managedPolicyRefusal();
       if (
         error instanceof Error &&
         error.message === MANAGED_POLICY_REMOTE_CLIENTS_CODE &&
@@ -1707,6 +1767,30 @@ export function createConfigRoutes(
             success: false,
             error: managedRefusal,
             code: MANAGED_POLICY_REMOTE_CLIENTS_CODE,
+          },
+          403,
+        );
+      }
+      if (
+        error instanceof Error &&
+        error.message === 'LAN_LISTENER_OPERATOR_REQUIRED'
+      ) {
+        return c.json(
+          {
+            success: false,
+            error: LAN_LISTENER_OPERATOR_REFUSAL,
+          },
+          403,
+        );
+      }
+      if (
+        error instanceof Error &&
+        error.message === 'LAN_LISTENER_OWNER_REQUIRED'
+      ) {
+        return c.json(
+          {
+            success: false,
+            error: 'Only this Station’s operator can change Wi-Fi connections.',
           },
           403,
         );
@@ -1877,7 +1961,83 @@ export function createConfigRoutes(
     }
   });
 
+  /**
+   * #6048 "Use this network": the Wi-Fi listener paused on a network it was
+   * not turned on for opens there once the local operator confirms it. The
+   * same authority as turning it on. A client offers it only for a `paused`
+   * `lanListenerStatus`, which only a host serving this route reports.
+   */
+  app.post('/lan-listener/network', async (c) => {
+    configOps.add(1, { op: 'confirm_lan_listener_network' });
+    const listeners = lanListenersFor(configLoader);
+    if (!mayOpenLanListener(c.req.raw, authorizeContributionMutation))
+      return c.json(
+        { success: false, error: LAN_LISTENER_OPERATOR_REFUSAL },
+        403,
+      );
+    const managed = listeners.managedPolicyRefusal();
+    if (managed !== undefined)
+      return c.json(
+        {
+          success: false,
+          error: managed,
+          code: MANAGED_POLICY_REMOTE_CLIENTS_CODE,
+        },
+        403,
+      );
+    if (!listeners.previewEnabled())
+      return c.json(
+        new FeaturePreviewDisabledError('lan-listener', 'Wi-Fi connections')
+          .refusal,
+        404,
+      );
+    try {
+      const config = await configLoader.loadAppConfig();
+      if (config.lanListenerEnabled !== true)
+        return c.json(
+          {
+            success: false,
+            error: 'Turn on Accept connections from this Wi-Fi first.',
+          },
+          409,
+        );
+      const observation = await listeners.recordNetwork();
+      if (observation.kind !== 'usable')
+        return c.json({ success: false, error: observation.reason }, 409);
+      return c.json({ success: true, data: listeners.snapshot() });
+    } catch (error: unknown) {
+      logger.error('Failed to confirm the Wi-Fi listener network', { error });
+      return c.json(
+        {
+          success: false,
+          error: 'Station could not confirm this network. Try again.',
+        },
+        500,
+      );
+    }
+  });
+
   return app;
+}
+
+const LAN_LISTENER_OPERATOR_REFUSAL =
+  'Only this Station’s local operator can let devices on this Wi-Fi connect.';
+
+/**
+ * #6048: turning the Wi-Fi listener on, and confirming the network it opens
+ * on, need the operator in person on this computer (home possession) and
+ * never an agent. An owner device is the owner, but it may be the very
+ * device asking from another network.
+ */
+function mayOpenLanListener(
+  request: Request,
+  authorizeContributionMutation?: (request: Request) => boolean,
+): boolean {
+  return (
+    authorizeContributionMutation?.(request) === true &&
+    isBoundRuntimeLocalOperator(request) &&
+    !requestMayBeAnAgent(request)
+  );
 }
 
 /**

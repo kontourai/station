@@ -3129,6 +3129,77 @@ check that cannot answer (the CLI fails or times out, or Tailscale is offline,
 as just after waking) keeps the current advertisement until one can. The advertisement makes this node's MagicDNS name visible on the
 local network; devices that are not on the tailnet see it but cannot connect.
 
+<a id="accept-connections-from-this-wi-fi"></a>
+### Accept connections from this Wi-Fi
+
+A loopback-only host can instead be reached on plain Wi-Fi, without Tailscale,
+behind the default-off **Wi-Fi connections** Feature Preview (`lan-listener`)
+in **Settings → Advanced → Feature previews**. With the preview on, Devices
+with access on such a host shows **Accept connections from this Wi-Fi** above
+**Let nearby devices find this Station**. It is a separate saved Station
+setting (`lanListenerEnabled`, default off). Only the operator in person on
+this computer (a home-possession credential, such as the desktop app's local
+grant) may turn it on, never an agent and never a paired device, even one of
+the owner's own over a tailnet, the relay or this Wi-Fi. Any owner may turn it
+off. A [managed policy](managed-policy.md#network-exposure) without `remote`
+clients refuses it. Turning it on is refused with the typed preview refusal
+while the preview is off; turning it off never is.
+
+Turning it on records the network it was turned on for: the interface that
+carries this computer's default route, its private subnet, and the MAC address
+of that network's default gateway, read from the routing and ARP or neighbour
+tables. It is kept in `config/lan-listener-network.json` in the Station home,
+readable only by its owner, never sent anywhere, and removed when the setting
+is turned off. The Wi-Fi name is not part of it: macOS withholds it from
+processes without Location Services permission.
+
+With both on, Station keeps its `127.0.0.1` API listener and adds one listener
+on the default route interface's private IPv4 address (`10/8`, `172.16/12`,
+`192.168/16`), on the same port, while this computer is on the recorded
+network. It never binds a wildcard address, never another interface, and never
+a tunnel, VPN, bridge or virtual adapter (`utun`, `ppp`, `ipsec`, `tun`, `tap`,
+`wg`, `docker`, `br-`, `bridge`, `vmnet`, `veth`, `vboxnet` and similar,
+and Windows adapters named for Hyper-V, WSL, VMware, VirtualBox, TAP,
+WireGuard, Tailscale, ZeroTier or OpenVPN). A default route through one of them
+(a full-tunnel VPN) leaves the listener closed. The desktop app still starts
+its server with `STATION_HOST=127.0.0.1`: the server reads the saved setting
+itself. The Wi-Fi listener serves the same app, so the same authentication
+middleware applies, and it gets the same terminal capacity once it listens.
+
+The network is checked every five seconds, as are the setting's preview and
+policy. On a different network (another subnet or interface, or the same
+subnet behind another gateway) the listener closes, ends its connections and
+the status reads "Paused: this computer is on a different network." with **Use
+this network**, which records the current network and opens the listener
+there. It needs the same local operator as turning the setting on
+(`POST /config/lan-listener/network`). Back on the recorded network, it opens
+again by itself. Losing the address, turning the setting off or turning the
+preview off also closes it. A port taken on that address is reported ("Port …
+is in use. Station will try again.") and retried at the next check. The status
+line under the switch names the address ("Devices on this network can connect
+over unencrypted HTTP at 192.168.1.20:…"); `GET /config/app` reports it as
+`lanListenerStatus`, only while the preview is on.
+
+Traffic on these listeners is **unencrypted HTTP**: anyone on the same network
+can observe it. A device on a Wi-Fi listener is a network peer, never this
+computer: the desktop's local grant is refused there
+(`local_grant_forbidden`), Station's own proxy attestation is honored only from
+a loopback socket, and a browser sign-in made there never gets this computer's
+home-possession standing. Connecting still needs a pairing code, an approved
+access request, or a saved device credential. Selecting such a Station from Nearby on a
+phone still asks for **Allow unencrypted** consent for that exact `http://`
+origin. A supervised restart (`station start` handoff) does not carry these
+listeners to the next generation: the old one closes them while draining and
+the new one binds them at its first check, so Wi-Fi connections can be refused
+for a few seconds.
+
+With nearby discovery also on, `_station._tcp` is published on the address
+that has the Wi-Fi listener, with that listener's port and TXT `v=1`,
+`transport=http` (plus an `appOrigin` hint when the host also owns one HTTPS app
+address), and the status reads `published`. When the Wi-Fi listener closes,
+paused on another network included, the advertisement falls back to the
+loopback-only behavior above.
+
 The Node API publishes `_station._tcp.local` only after its listener binds,
 using that listener's actual port. TXT contains `v=1` and `transport=http`.
 The default-off `dynamic-route-publications` preview can also publish an
@@ -3156,7 +3227,11 @@ QR flow remains available for remote access; LAN discovery does not enumerate
 another app's tailnet inventory or change Tailscale settings.
 
 The producer is owned by the [API listener lifecycle](../../src-server/runtime/frameworks/voltagent-hono-runtime.ts)
-and [LAN discovery controller](../../src-server/services/connections/lan-discovery.ts).
+and [LAN discovery controller](../../src-server/services/connections/lan-discovery.ts);
+the [Wi-Fi listener controller](../../src-server/services/connections/lan-listener.ts)
+owns the listeners [above](#accept-connections-from-this-wi-fi), and
+[its network identity](../../src-server/services/connections/lan-network.ts)
+decides where they may open.
 Its saved intent and observed status are read through the authorized config API.
 
 
