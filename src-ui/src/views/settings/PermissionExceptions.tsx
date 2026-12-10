@@ -58,7 +58,7 @@ export function PermissionExceptions({
           />
         ))
       ) : (
-        <p>No exceptions set.</p>
+        <p>Default modes apply.</p>
       )}
       <div className="permissions-settings__choices">
         <Select

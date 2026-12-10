@@ -230,7 +230,7 @@ export function SettingsOverview({
               to="/station"
             />
           ) : !connections.length ? (
-            <Empty label="No Stations connected" />
+            <Empty label="Connect your first Station" />
           ) : null}
           {connections
             .filter(({ id }) => id !== activeConnection?.id)

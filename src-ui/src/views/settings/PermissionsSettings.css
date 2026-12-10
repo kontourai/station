@@ -8,7 +8,7 @@
 .permissions-settings__modes,
 .permissions-settings__sources {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
   gap: var(--k-space-2);
   margin: 0;
   padding: 0;
@@ -16,7 +16,7 @@
 }
 
 .permissions-settings__modes {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
 }
 
 .permissions-settings__sources {
@@ -55,17 +55,4 @@
 .permissions-settings__choices > * {
   max-inline-size: 100%;
   min-inline-size: 0;
-}
-
-@media (max-width: 58rem) {
-  .permissions-settings__facts,
-  .permissions-settings__sources {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 42rem) {
-  .permissions-settings__modes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }

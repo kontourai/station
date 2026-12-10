@@ -20,9 +20,3 @@
 .header-usage__window .allowance-meter {
   flex-basis: 100%;
 }
-
-@media (max-width: 640px) {
-  .header-usage__label {
-    display: none;
-  }
-}

@@ -20,7 +20,7 @@ export function AgentPermissionRules({
   engines: EngineConnections;
 }) {
   if (!agents.length)
-    return <Empty variant="compact" label="No agents configured" />;
+    return <Empty variant="compact" label="Add an agent to view its rules" />;
   return (
     <details>
       <summary>Rules by agent</summary>

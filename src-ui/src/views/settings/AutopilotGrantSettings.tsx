@@ -70,7 +70,7 @@ export function useAutopilotStatus() {
     retry: false,
   });
   if (!authority || grants.isError) return 'Unavailable';
-  if (!grants.data) return 'Loading…';
+  if (!grants.data) return <SkeletonBlock label="Reading Autopilot status" />;
   if (grants.data.managedBlocked) return 'Managed';
   return grants.data.data.length > 0 ? 'On' : 'Off';
 }

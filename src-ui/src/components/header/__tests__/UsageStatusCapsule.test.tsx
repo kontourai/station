@@ -147,7 +147,7 @@ test.each([
       account.getByText('ChatGPT subscription · Work account'),
     ).toBeTruthy();
     expect(dialog.getByText('Ollama')).toBeTruthy();
-    expect(dialog.getByText('No allowance reported')).toBeTruthy();
+    expect(dialog.getByText('Allowance not reported')).toBeTruthy();
     expect(dialog.getAllByRole('meter')).toHaveLength(2);
     expect(
       dialog.getByRole('link', { name: 'Open Providers' }).getAttribute('href'),

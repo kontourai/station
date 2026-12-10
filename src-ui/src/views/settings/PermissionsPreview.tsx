@@ -115,7 +115,7 @@ export function PermissionsPreview({
           value={project?.slug ?? ''}
           onChange={(event) => setProject(event.target.value)}
         >
-          <option value="">No project</option>
+          <option value="">Without a project</option>
           {projects.map(({ slug, name }) => (
             <option value={slug} key={slug}>
               {name}
@@ -127,7 +127,7 @@ export function PermissionsPreview({
           value={agent?.slug ?? ''}
           onChange={(event) => setAgent(event.target.value)}
         >
-          <option value="">No agent</option>
+          <option value="">Without an agent</option>
           {agents.map(({ slug, name }) => (
             <option value={slug} key={slug}>
               {name}
@@ -157,7 +157,7 @@ export function PermissionsPreview({
               setChatMode(isApprovalMode(value) ? value : undefined);
             }}
           >
-            <option value="">No chat pick</option>
+            <option value="">Use saved mode</option>
             {APPROVAL_MODE_OPTIONS.map(({ value, label }) => (
               <option
                 value={value}

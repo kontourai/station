@@ -11,6 +11,7 @@ import {
 import { useQueries } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { resetWords } from '../../views/providers/provider-rows';
 import { useSubscriptionProviders } from '../../views/providers/useSubscriptionProviders';
 import { AllowanceMeter } from '../AllowanceMeter';
@@ -132,6 +133,7 @@ export function UsageStatusCapsule({ scope }: { scope: ApiRequestScope }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
+  const isMobile = useIsMobile();
   const now = useCoarseNow(undefined, { enabled: open, intervalMs: 60_000 });
   const { subscriptions, models, loading, unavailable, retry } =
     useAllowances(scope);
@@ -152,7 +154,7 @@ export function UsageStatusCapsule({ scope }: { scope: ApiRequestScope }) {
       >
         <StatusChipFrame tone={low ? 'caution' : 'neutral'}>
           <ChartGlyph />
-          <span className="header-usage__label">Usage</span>
+          {!isMobile && <span>Usage</span>}
         </StatusChipFrame>
       </button>
       {open && (
@@ -187,7 +189,7 @@ export function UsageStatusCapsule({ scope }: { scope: ApiRequestScope }) {
             {!loading &&
               !unavailable &&
               !subscriptions.length &&
-              !models.length && <Empty label="No provider connections" />}
+              !models.length && <Empty label="Connect a provider" />}
             {subscriptions.map(
               ({
                 id,
@@ -227,7 +229,7 @@ export function UsageStatusCapsule({ scope }: { scope: ApiRequestScope }) {
                       />
                     ))
                   ) : (
-                    <span>{reason ?? 'No allowance reported'}</span>
+                    <span>{reason ?? 'Allowance not reported'}</span>
                   )}
                 </section>
               ),
@@ -235,7 +237,7 @@ export function UsageStatusCapsule({ scope }: { scope: ApiRequestScope }) {
             {models.map(({ id, name }) => (
               <div key={id} className="header-usage__window">
                 <strong>{name}</strong>
-                <span>No allowance reported</span>
+                <span>Allowance not reported</span>
               </div>
             ))}
             <InlineLink to="/customize/providers" onNavigate={close}>
