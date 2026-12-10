@@ -275,7 +275,10 @@ describe('settings catalog search', () => {
 describe('preference row matching', () => {
   const preferenceSearch = { previews: new Set(['interruptions-and-search']) };
   const ids = (query: string) =>
-    matchingSettingsRows(query, { preferenceSearch }).map(({ id }) => id);
+    matchingSettingsRows(query, {
+      preferenceSearch,
+      chatWorkspaceEnabled: true,
+    }).map(({ id }) => id);
 
   test('dark mode ranks Theme first and mid-word fragments do not match it', () => {
     expect(ids('dark mode')[0]).toBe('theme');
