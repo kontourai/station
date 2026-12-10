@@ -719,8 +719,6 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists only the temporary CLI report directory created by makeTempDir to inspect generated matrix results',
   'src-server/routes/plugins/__tests__/plugin-proposal-staged-reinstall.test.ts':
     TEMP_VIA_FIXTURE,
-  'src-server/services/evidence/__tests__/git-review-workspace-source.test.ts':
-    'lists only its temporary review directory to find the archived copies of an unreadable ledger',
   'src-server/routes/plugins/__tests__/plugin-proposed-install-git-metadata.test.ts':
     TEMP_VIA_FIXTURE,
   'src-server/routes/plugins/__tests__/registry-skill-acquisition.routes.test.ts':

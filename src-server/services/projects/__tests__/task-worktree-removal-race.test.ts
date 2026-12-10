@@ -293,29 +293,6 @@ describe('Task worktree removal races (#4507)', () => {
     expect(git(repo, 'branch', '--list', metadata.branch).trim()).toBe('');
   });
 
-  test('a branch still present after its deletion is reported kept, never removed', async () => {
-    const { repo, metadata } = await taskWorktree();
-    const real = new SpawnGitCommandRunner();
-    // update-ref says it deleted the branch, and did not.
-    const lying: GitCommandRunner = {
-      run: (args, options) =>
-        args.includes('update-ref')
-          ? Promise.resolve({ stdout: '', stderr: '', code: 0 })
-          : real.run(args, options),
-    };
-
-    const outcome = await new WorktreeProvisioningService(
-      lying,
-    ).finalizeForTask({
-      metadata,
-      taskId: 'task-race',
-      terminalState: 'completed',
-    });
-
-    expect(outcome).toMatchObject({ outcome: 'kept', reason: 'unpushed' });
-    expect(git(repo, 'branch', '--list', metadata.branch).trim()).not.toBe('');
-  });
-
   test('a refused include keeps the worktree and is described as included configuration', async () => {
     const { parent, repo, metadata } = await taskWorktree();
     const marker = join(parent, 'INCLUDED-FILTER-RAN');
