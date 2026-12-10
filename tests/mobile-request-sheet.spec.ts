@@ -951,7 +951,7 @@ test.describe('Mobile request sheet (#3331)', () => {
     await page.mouse.click(PHONE.width / 2, 6);
     await expect(dialog).toBeHidden();
     release();
-    await expect(card.getByRole('alert')).toHaveText('Try again in a moment.');
+    await expect(card.getByRole('alert')).toHaveText('Request failed.');
     await expect(
       card.getByText('The tool server stopped responding.'),
     ).toHaveCount(0);

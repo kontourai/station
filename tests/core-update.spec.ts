@@ -227,7 +227,9 @@ test.describe('Core Update Flow', () => {
         /Could not verify the expected server after restart/,
       );
       if (outcome === 'no expectation') {
-        await expect(page.getByText(/Try again in a moment/)).toBeVisible();
+        await expect(
+          page.getByText('Request failed.', { exact: true }),
+        ).toBeVisible();
         expect(postCalled).toBe(true);
         expect(statusReads).toBe(0);
         await expect(success).toHaveCount(0);

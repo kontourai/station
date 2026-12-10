@@ -1146,9 +1146,7 @@ test.describe('Connections CRUD', () => {
     await setup.getByRole('button', { name: 'Check engine' }).click();
 
     await expect(setup.getByRole('alert')).toContainText('Unavailable');
-    await expect(setup.getByRole('alert')).toContainText(
-      'Try again in a moment.',
-    );
+    await expect(setup.getByRole('alert')).toContainText('Request failed.');
     expect(submissions).toEqual([
       expect.objectContaining({ name: 'Gemini CLI', command: 'gemini' }),
     ]);

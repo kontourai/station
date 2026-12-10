@@ -153,7 +153,7 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
     await expect(failure).toContainText(
       'Vault validation could not be completed',
     );
-    await expect(failure).toContainText('Try again in a moment.');
+    await expect(failure).toContainText('Request failed.');
     await expect(section.getByText(MOCK_REASON)).toHaveCount(0);
     await expect(
       section.getByRole('button', { name: 'Connect' }),

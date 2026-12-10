@@ -1496,7 +1496,7 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         hasText: 'Session history is unavailable.',
       });
       await expect(historyNotice).toBeVisible({ timeout: 15_000 });
-      await expect(historyNotice).toContainText('Try again in a moment.');
+      await expect(historyNotice).toContainText('Request failed.');
       await expect(
         historyNotice.getByRole('button', { name: 'Retry', exact: true }),
       ).toBeVisible();
