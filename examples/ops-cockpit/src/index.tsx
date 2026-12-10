@@ -45,23 +45,31 @@ function StandingAgentList({
 }: {
   inventory: StandingAgentInventoryRead | { state: 'loading' };
 }) {
-  if (inventory.state !== 'ready')
+  if (!('agents' in inventory))
     return <p role="status">{STANDING_MESSAGES[inventory.state]}</p>;
-  if (!inventory.agents.length) return <p>No Standing Agents yet.</p>;
   return (
-    <ul className="ops-cockpit-agents">
-      {inventory.agents.map((agent) => (
-        <li key={agent.id}>
-          <span className="ops-cockpit-avatar" aria-hidden="true">
-            {Array.from(agent.name)[0]?.toLocaleUpperCase()}
-          </span>
-          <span>{agent.name}</span>
-          <span className="ops-cockpit-pill">
-            {agent.homeStarted ? 'Home chat started' : 'Home chat ready'}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      {inventory.state === 'last-known' && (
+        <p role="status">Last known Standing Agents</p>
+      )}
+      {inventory.agents.length === 0 ? (
+        <p>No Standing Agents yet.</p>
+      ) : (
+        <ul className="ops-cockpit-agents">
+          {inventory.agents.map((agent) => (
+            <li key={agent.id}>
+              <span className="ops-cockpit-avatar" aria-hidden="true">
+                {Array.from(agent.name)[0]?.toLocaleUpperCase()}
+              </span>
+              <span>{agent.name}</span>
+              <span className="ops-cockpit-pill">
+                {agent.homeStarted ? 'Home chat started' : 'Home chat ready'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -118,11 +126,10 @@ function Operations() {
               <section key={lane} aria-label={WORK_LANE_LABELS[lane]}>
                 <h3>
                   {WORK_LANE_LABELS[lane]}
-                  {(lane !== 'settled' || work.settlementAvailable) &&
-                    ` · ${work.lanes[lane].length}`}
+                  {` · ${work.lanes[lane].length}`}
                 </h3>
                 {lane === 'settled' && !work.settlementAvailable && (
-                  <p>Settlement is unavailable.</p>
+                  <p>Personal settlement is unavailable.</p>
                 )}
                 {work.lanes[lane].length > 0 && (
                   <ul className="ops-cockpit-threads">

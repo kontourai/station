@@ -38,6 +38,8 @@ export interface SDKContextValue {
    * when its host offers one (`useRelatedPanes`).
    */
   relatedPanes?: PaneRelatedPanesHost;
+  /** Current host work snapshot, optionally projected to a Project. */
+  workLanes?: (projectSlug?: string) => WorkLaneProjection;
 
   // Core contexts (injected by core app)
   contexts: {
@@ -60,7 +62,6 @@ export interface SDKContextValue {
 
   // Custom hooks (injected by core app)
   hooks: {
-    workLanes?: (projectSlug?: string) => WorkLaneProjection;
     slashCommandHandler?: () => any;
     slashCommands?: () => any;
     toolApproval?: () => SDKToolApprovalHandler;

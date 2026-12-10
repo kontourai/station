@@ -65,7 +65,7 @@ test('every shipped module imports only local code, React and public Station pac
     );
     for (const { fileName } of [...importedFiles, ...referencedFiles]) {
       expect(fileName, `${file} imports ${fileName}`).toMatch(
-        /^(?:\.\/(?!.*(?:\.\.|src-ui))[^/].*|react(?:\/[^/]+)?|@kontourai\/station-(?:sdk|contracts)(?:\/(?!src\/)[\w/-]+)?)$/,
+        /^(?:\.\/(?!.*(?:\.\.|src-ui))[^/].*|react(?:\/[^/]+)?|@kontourai\/station-sdk(?:\/client)?|@kontourai\/station-contracts\/[\w-]+)$/,
       );
     }
   }

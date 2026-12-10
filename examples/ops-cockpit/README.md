@@ -24,13 +24,13 @@ if you want Chat centered in this layout. In **Settings → Advanced → Feature
 previews**, enable **Ops Cockpit** on the selected Station. Enable **Standing
 Agents** for the strip and **Open and Settled inbox** to see personal
 settlement. In a Project, choose **Add layout → Ops Cockpit**, open it, and
-select **Work lanes**. Turning Ops Cockpit off stops the rail's reads when the
-pane next observes the setting. The layout and Chat grant are managed through
-the ordinary Project and plugin controls.
+select **Work lanes**. Turning Ops Cockpit off hides both inventories when the
+pane next observes the setting. Manage the layout and Chat grant through the
+ordinary Project and plugin controls.
 
 Each pill carries only metadata the Station supplied. Diff counts are
-observations and show their own timestamp. A held work read is marked **Last
-known**. Standing Agent pills show whether a home chat has started. Switch
+observations and show their own timestamp. Held work and Standing Agent reads
+are marked **Last known**. Standing Agent pills show whether a home chat has started. Switch
 Stations with the shell's Station picker to read the next Station's own
 inventory.
 

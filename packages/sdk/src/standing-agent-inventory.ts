@@ -3,6 +3,7 @@ import {
   type StandingAgentHost,
   type StandingAgentInventory,
 } from '@kontourai/station-contracts/standing-agents';
+import { useQuery } from '@tanstack/react-query';
 import { useContext } from 'react';
 import {
   type ApiRequestScope,
@@ -12,7 +13,6 @@ import {
   StationRequestAuthorityError,
 } from './client/http';
 import { OrchestrationSessionsContext } from './orchestrationSessionsContext';
-import { useApiQuery } from './query-core';
 
 export interface StandingAgentInventoryEntry {
   id: string;
@@ -21,9 +21,17 @@ export interface StandingAgentInventoryEntry {
   homeStarted: boolean;
 }
 
-export type StandingAgentInventoryRead =
+type StandingAgentInventoryResponse =
   | { state: 'ready'; agents: readonly StandingAgentInventoryEntry[] }
   | { state: 'preview-off' | 'unauthorized' | 'unavailable' };
+
+export type StandingAgentInventoryRead =
+  | StandingAgentInventoryResponse
+  | {
+      state: 'last-known';
+      agents: readonly StandingAgentInventoryEntry[];
+      observedAt: number;
+    };
 
 /** The current host authority. A missing authority must not fall back to ambient credentials. */
 export function useStationReadScope(): ApiRequestScope | undefined {
@@ -35,7 +43,7 @@ export function useStationReadScope(): ApiRequestScope | undefined {
 export async function fetchStandingAgentInventory(
   requestScope: ApiRequestScope,
   signal?: AbortSignal,
-): Promise<StandingAgentInventoryRead> {
+): Promise<StandingAgentInventoryResponse> {
   const response = await getJson(
     `${requestScope.apiBase}/api/orchestration/standing-agents`,
     { requestScope, signal },
@@ -77,24 +85,41 @@ export function useStandingAgentInventory():
   | StandingAgentInventoryRead
   | { state: 'loading' } {
   const scope = useStationReadScope();
-  const query = useApiQuery(
-    [
+  const query = useQuery({
+    queryKey: [
       'standing-agent-inventory',
       scope?.apiBase ?? null,
       scope?.authorityKey ?? null,
     ],
-    (signal) => {
+    queryFn: async ({ signal }) => {
       if (!scope) throw new StationRequestAuthorityError();
-      return fetchStandingAgentInventory(scope, signal);
+      const read = await fetchStandingAgentInventory(scope, signal);
+      if (read.state === 'unavailable') {
+        throw new Error('Standing Agent inventory is unavailable');
+      }
+      return read;
     },
-    {
-      enabled: !!scope,
-      retry: false,
-      refetchOnMount: 'always',
-      refetchInterval: 30_000,
+    enabled: !!scope,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchInterval: ({ state }) => {
+      const result = state.data?.state;
+      return result === 'preview-off' || result === 'unauthorized'
+        ? false
+        : 30_000;
     },
-  );
-  if (!scope || query.isError) return { state: 'unavailable' };
+  });
+  if (!scope || query.error instanceof StationRequestAuthorityError)
+    return { state: 'unavailable' };
+  if (query.isError) {
+    return query.data?.state === 'ready'
+      ? {
+          state: 'last-known',
+          agents: query.data.agents,
+          observedAt: query.dataUpdatedAt,
+        }
+      : (query.data ?? { state: 'unavailable' });
+  }
   if (!query.isFetchedAfterMount) return { state: 'loading' };
   return query.data ?? { state: 'loading' };
 }

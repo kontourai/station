@@ -102,6 +102,18 @@ interface SDKAdapterProps {
   appName?: string;
 }
 
+function PluginSDKProvider({
+  value,
+  children,
+}: {
+  value: SDKContextValue;
+  children: ReactNode;
+}) {
+  // Work lanes are a general SDK read. Ops Cockpit checks its own pane preview.
+  const workLanes = usePluginWorkLanes();
+  return <SDKProvider value={{ ...value, workLanes }}>{children}</SDKProvider>;
+}
+
 /**
  * SDKAdapter - Provides SDK context to plugin components
  * Injects core app contexts into the SDK for plugin consumption
@@ -318,7 +330,6 @@ export function SDKAdapter({
           },
         },
         hooks: {
-          workLanes: usePluginWorkLanes,
           slashCommandHandler: useSlashCommandHandler,
           toolApproval: usePluginToolApproval,
         },
@@ -345,11 +356,13 @@ export function SDKAdapter({
     ],
   );
 
+  const Provider =
+    boundPluginName || layout?.plugin ? PluginSDKProvider : SDKProvider;
   return (
-    <SDKProvider value={sdkValue}>
+    <Provider value={sdkValue}>
       {children}
       {confirmChrome}
       {promptChrome}
-    </SDKProvider>
+    </Provider>
   );
 }

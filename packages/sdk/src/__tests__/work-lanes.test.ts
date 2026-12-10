@@ -1,9 +1,17 @@
-import { expect, test } from 'vitest';
+// @vitest-environment jsdom
+
+import { cleanup, renderHook } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { afterEach, expect, test } from 'vitest';
+import { type SDKContextValue, SDKProvider } from '../providers';
 import {
   projectWorkLanes,
+  useWorkLanes,
   WORK_LANE_LABELS,
   type WorkLaneThread,
 } from '../work-lanes';
+
+afterEach(cleanup);
 
 test('groups host-classified work in the five canonical lanes and preserves scoped observations', () => {
   const waiting: WorkLaneThread = {
@@ -76,4 +84,43 @@ test('groups host-classified work in the five canonical lanes and preserves scop
   expect(projectWorkLanes({ state: 'unavailable' })).toEqual({
     state: 'unavailable',
   });
+});
+
+test('reads updated host snapshots through the same mounted plugin hook', () => {
+  const older: SDKContextValue = {
+    apiBase: 'https://station.test',
+    contexts: {},
+    hooks: {},
+  };
+  const rows: WorkLaneThread[] = [
+    { id: 'all', lane: 'idle', title: 'One chat', status: 'Idle' },
+  ];
+  const updated: SDKContextValue = {
+    ...older,
+    workLanes: (projectSlug) =>
+      projectWorkLanes({
+        state: 'current',
+        observedAt: 100,
+        settlementAvailable: false,
+        threads: rows.filter((row) => !projectSlug || row.id === projectSlug),
+      }),
+  };
+  let value = older;
+  const { result, rerender } = renderHook(({ slug }) => useWorkLanes(slug), {
+    initialProps: { slug: 'all' },
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(SDKProvider, { value, children }),
+  });
+  expect(result.current).toEqual({ state: 'unavailable' });
+  value = updated;
+  rerender({ slug: 'all' });
+  expect(result.current).toMatchObject({
+    state: 'current',
+    lanes: { idle: [{ id: 'all' }] },
+  });
+  rerender({ slug: 'different-project' });
+  expect(result.current).toMatchObject({ lanes: { idle: [] } });
+  value = older;
+  rerender({ slug: 'all' });
+  expect(result.current).toEqual({ state: 'unavailable' });
 });

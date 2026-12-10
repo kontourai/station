@@ -195,7 +195,10 @@ The [reference package](../../examples/ops-cockpit/README.md) builds a Work
 lanes drill-in with the public SDK. The host adapter uses `workStatus` and
 `partitionHomeWorkItems`. The SDK groups the host-classified threads, binds
 the Standing Agent read to the selected authority and preserves last-known
-observations. The rail is gated by the **Ops Cockpit** preview. The package
+observations. The reference Work lanes pane checks the **Ops Cockpit** preview
+before showing either inventory. The host exposes work lanes and scoped reads
+as general read-only SDK APIs. Standing Agents requires its own preview and
+Station access checks. The package
 uses the legacy layout manifest for its grant-bound Chat centre and wide or
 narrow stack. Agent Plugins 1.0 pane declarations and legacy layout
 declarations currently require separate authoring paths.

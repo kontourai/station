@@ -26,7 +26,7 @@ export type WorkLaneObservation =
   | { state: 'loading' | 'unavailable' }
   | {
       state: 'current' | 'last-known';
-      /** Time the host last read the work inventory, in epoch milliseconds. */
+      /** Oldest contributing inventory read, in epoch milliseconds. */
       observedAt: number;
       settlementAvailable: boolean;
       threads: readonly WorkLaneThread[];
@@ -63,11 +63,9 @@ export function projectWorkLanes(
 }
 
 const UNAVAILABLE = { state: 'unavailable' } as const;
-const useUnavailable = () => UNAVAILABLE;
 
 /** Read the mounted host's canonical work lanes. Older hosts have no binding. */
 export function useWorkLanes(projectSlug?: string): WorkLaneProjection {
-  const useHostWorkLanes =
-    useContext(SDKContext)?.hooks.workLanes ?? useUnavailable;
-  return useHostWorkLanes(projectSlug);
+  const readWorkLanes = useContext(SDKContext)?.workLanes;
+  return readWorkLanes?.(projectSlug) ?? UNAVAILABLE;
 }

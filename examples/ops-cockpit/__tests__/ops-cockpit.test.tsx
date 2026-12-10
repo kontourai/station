@@ -98,17 +98,16 @@ test('the strip collapses and scoped reads clear when another Station refuses ac
           value={{
             apiBase: scope.apiBase,
             contexts: {},
-            hooks: {
-              workLanes: () =>
-                scope === first
-                  ? projectWorkLanes({
-                      state: 'last-known',
-                      settlementAvailable: false,
-                      observedAt: Date.parse('2026-12-10T12:00:00Z'),
-                      threads: [waiting],
-                    })
-                  : { state: 'unavailable' },
-            },
+            hooks: {},
+            workLanes: () =>
+              scope === first
+                ? projectWorkLanes({
+                    state: 'last-known',
+                    settlementAvailable: false,
+                    observedAt: Date.parse('2026-12-10T12:00:00Z'),
+                    threads: [waiting],
+                  })
+                : { state: 'unavailable' },
           }}
         >
           <OpsCockpit />
@@ -131,7 +130,7 @@ test('the strip collapses and scoped reads clear when another Station refuses ac
   expect(lane.getByText('Station West')).toBeTruthy();
   expect(lane.getByText('+13 −2')).toBeTruthy();
   expect(lane.getByText('Codex')).toBeTruthy();
-  expect(screen.getByText('Settlement is unavailable.')).toBeTruthy();
+  expect(screen.getByText('Personal settlement is unavailable.')).toBeTruthy();
   selected = second;
   view.rerender(mounted(second));
   expect(screen.queryByText('Triage')).toBeNull();

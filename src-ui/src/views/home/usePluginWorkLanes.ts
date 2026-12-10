@@ -2,21 +2,27 @@ import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   projectWorkLanes,
+  StationRequestAuthorityError,
   useConversationInventoryQuery,
   useOrchestrationSessionsQuery,
+  useRemoteSessionsQuery,
   useStationReadScope,
+  useTasksQuery,
   type WorkLaneId,
   type WorkLaneProjection,
   type WorkLaneThread,
 } from '@kontourai/station-sdk';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useConversationWorkState } from '../../components/chat-dock/useConversationWorkState';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useScopedProjectsQuery } from '../../contexts/ProjectsContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import { isStationReadAccessRefusal } from '../../lib/queryDefaults';
+import {
+  isRemoteInventoryUnavailable,
+  isStationReadAccessRefusal,
+} from '../../lib/queryDefaults';
 import {
   readSnoozes,
   snoozesVersion,
@@ -24,7 +30,7 @@ import {
 } from '../../utils/activity-snooze-store';
 import { withConversationInventory } from './conversation-inventory-facts';
 import { partitionHomeWorkItems } from './home-lane-model';
-import type { HomeWorkItem } from './home-view-model';
+import { type HomeWorkItem, isTerminalLifecycle } from './home-view-model';
 import { useInboxWorkItems } from './useInboxWorkItems';
 import { useWorkFacts } from './useWorkFacts';
 import { workStatus } from './work-status';
@@ -33,7 +39,9 @@ const EMPTY_SESSIONS: NonNullable<
   ReturnType<typeof useOrchestrationSessionsQuery>['data']
 > = [];
 
-export function usePluginWorkLanes(projectSlug?: string): WorkLaneProjection {
+export function usePluginWorkLanes(): (
+  projectSlug?: string,
+) => WorkLaneProjection {
   const scope = useStationReadScope();
   const { namespace } = useAuthorityPersistence();
   const stationName = useActiveStationName();
@@ -56,129 +64,198 @@ export function usePluginWorkLanes(projectSlug?: string): WorkLaneProjection {
     readTarget,
     retry: false,
   });
+  // Like Home, these two readers use the per-authority QueryClient.
+  const tasks = useTasksQuery(undefined, { enabled: !!scope, retry: false });
+  const remote = useRemoteSessionsQuery({ enabled: !!scope, retry: false });
   const actualSessions = sessions.data ?? EMPTY_SESSIONS;
-  const items = useInboxWorkItems(agents, actualSessions);
+  const taskRows = isStationReadAccessRefusal(tasks.error)
+    ? undefined
+    : tasks.data;
+  const remoteInventory = isRemoteInventoryUnavailable(remote.error)
+    ? undefined
+    : remote.data;
+  const remoteEnvironments = remoteInventory?.environments;
+  const items = useInboxWorkItems(
+    agents,
+    actualSessions,
+    undefined,
+    taskRows,
+    remoteEnvironments,
+  );
   const inventoryById = useMemo(
     () => new Map(inventory.data?.map((row) => [row.id, row])),
     [inventory.data],
   );
-  const scopedItems = useMemo(
-    () =>
-      withConversationInventory(
-        items.filter(
-          (item) => !projectSlug || item.projectSlug === projectSlug,
-        ),
-        inventoryById,
-      ),
-    [items, projectSlug, inventoryById],
+  const workItems = useMemo(
+    () => withConversationInventory(items, inventoryById),
+    [items, inventoryById],
   );
-  const factSources = useMemo(() => ({ inventoryById }), [inventoryById]);
-  const facts = useWorkFacts(scopedItems, actualSessions, factSources);
+  const factSources = useMemo(
+    () => ({ inventoryById, tasks: taskRows, remoteEnvironments }),
+    [inventoryById, taskRows, remoteEnvironments],
+  );
+  const facts = useWorkFacts(workItems, actualSessions, factSources);
   const workState = useConversationWorkState();
   const now = useCoarseNow(undefined, { enabled: !!scope });
-  useSyncExternalStore(subscribeSnoozes, snoozesVersion, snoozesVersion);
+  const snoozeVersion = useSyncExternalStore(
+    subscribeSnoozes,
+    snoozesVersion,
+    snoozesVersion,
+  );
 
-  if (
-    !scope ||
-    !namespace ||
-    isStationReadAccessRefusal(sessions.error) ||
-    isStationReadAccessRefusal(inventory.error)
-  ) {
-    return { state: 'unavailable' };
-  }
-  if (!sessions.data)
-    return { state: sessions.isError ? 'unavailable' : 'loading' };
+  const sources = [sessions, inventory, tasks, remote, projects];
+  const refused =
+    [sessions, inventory, projects].some(({ error }) =>
+      isStationReadAccessRefusal(error),
+    ) ||
+    sources.some(({ error }) => error instanceof StationRequestAuthorityError);
+  const loading = sources.some(
+    ({ isPending, isPaused }) => isPending && !isPaused,
+  );
   const lastKnown =
-    sessions.isError ||
-    inventory.isError ||
-    sessions.isPaused ||
-    inventory.isPaused;
-  const localStation = stationName
-    ? { id: namespace, label: stationName }
-    : undefined;
+    sources.some(({ isError, isPaused }) => isError || isPaused) ||
+    !!remoteInventory?.unavailable.length ||
+    !!remoteInventory?.authenticationRequired.length;
   const settlementAvailable =
+    !!scope &&
     workState.supported &&
     !workState.query.isError &&
     workState.scopeKey === JSON.stringify([scope.apiBase, scope.authorityKey]);
-  const repositories = new Map(
-    projects.isError
-      ? []
-      : projects.data?.map((project) => [
-          project.slug,
-          project.repositoryDisplay,
-        ]),
+  const observedAt = Math.min(
+    sessions.dataUpdatedAt || Infinity,
+    inventory.dataUpdatedAt || Infinity,
+    projects.dataUpdatedAt || Infinity,
+    (taskRows && tasks.dataUpdatedAt) || Infinity,
+    (remoteInventory && remote.dataUpdatedAt) || Infinity,
+    (settlementAvailable && workState.query.dataUpdatedAt) || Infinity,
   );
-  const sessionsById = new Map(
-    actualSessions.map((session) => [session.threadId, session]),
-  );
-  const lanes = partitionHomeWorkItems({
-    items: scopedItems.filter(
-      (item) => facts.get(item.id)?.hostDetails !== false,
-    ),
-    now,
-    workFacts: facts,
-    snoozedUntil: new Map(Object.entries(readSnoozes(now, namespace))),
-    resolution: settlementAvailable
-      ? new Set(Object.keys(workState.settled))
-      : undefined,
-  });
-  const threads: WorkLaneThread[] = [];
-  const rows: [WorkLaneId, readonly HomeWorkItem[]][] = [
-    ['needsYou', lanes.needsYou],
-    ['running', lanes.running],
-    [
-      'idle',
-      [
-        ...lanes.idle,
-        ...lanes.recentlyFinished,
-        ...(!settlementAvailable ? lanes.settled : []),
-      ],
-    ],
-    ['snoozed', lanes.snoozed],
-    ['settled', settlementAvailable ? lanes.settled : []],
-  ];
-  for (const [lane, items] of rows) {
-    for (const item of items) {
-      const fact = facts.get(item.id);
-      const conversation = inventoryById.get(item.id);
-      const session = item.orchestrationThreadId
-        ? sessionsById.get(item.orchestrationThreadId)
-        : undefined;
-      const engineId = parseEngineId(
-        session?.provider ?? conversation?.provider,
-      );
-      const engineLabel = engineId ? engineDisplayLabel(engineId) : null;
-      const station = fact?.station ?? (session ? localStation : undefined);
-      const repository = item.projectSlug
-        ? repositories.get(item.projectSlug)
-        : undefined;
-      const diff = fact?.observedWorkspace?.diffStat;
-      threads.push({
-        id: item.id,
-        lane,
-        title: item.title,
-        status: workStatus(item, now, fact, lastKnown).word,
-        ...(repository ? { repository } : {}),
-        ...(station ? { station } : {}),
-        ...(engineId && engineLabel
-          ? { engine: { id: engineId, label: engineLabel } }
-          : {}),
-        ...(diff
-          ? {
-              diffStat: {
-                insertions: diff.insertions,
-                deletions: diff.deletions,
-                observedAt: diff.observedAt,
-              },
-            }
-          : {}),
-      });
+  const state =
+    !scope ||
+    !namespace ||
+    refused ||
+    (!sessions.data && (sessions.isError || sessions.isPaused))
+      ? 'unavailable'
+      : loading
+        ? 'loading'
+        : lastKnown
+          ? 'last-known'
+          : 'current';
+
+  const repositories = useMemo(() => {
+    const bySlug = new Map<string, string>();
+    for (const project of projects.data ?? []) {
+      if ('repositoryDisplay' in project && project.repositoryDisplay) {
+        bySlug.set(project.slug, project.repositoryDisplay);
+      }
     }
-  }
-  return projectWorkLanes({
-    state: lastKnown ? 'last-known' : 'current',
-    observedAt: sessions.dataUpdatedAt,
-    settlementAvailable,
-    threads,
-  });
+    return bySlug;
+  }, [projects.data]);
+  const observedSessionIds = useMemo(
+    () => new Set(actualSessions.map((session) => session.threadId)),
+    [actualSessions],
+  );
+  const snoozedUntil = useMemo(() => {
+    void snoozeVersion;
+    return new Map(Object.entries(readSnoozes(now, namespace)));
+  }, [now, namespace, snoozeVersion]);
+
+  return useCallback(
+    (projectSlug?: string) => {
+      if (state === 'loading' || state === 'unavailable') return { state };
+      const localStation =
+        stationName && namespace
+          ? { id: namespace, label: stationName }
+          : undefined;
+      const lanes = partitionHomeWorkItems({
+        items: workItems.filter(
+          (item) =>
+            (!projectSlug ||
+              (!item.environmentId && item.projectSlug === projectSlug)) &&
+            (item.kind === 'remote-session' ||
+              facts.get(item.id)?.hostDetails !== false),
+        ),
+        now,
+        workFacts: facts,
+        snoozedUntil,
+        resolution: settlementAvailable
+          ? new Set(Object.keys(workState.settled))
+          : undefined,
+      });
+      const threads: WorkLaneThread[] = [];
+      const rows: [WorkLaneId, readonly HomeWorkItem[]][] = [
+        ['needsYou', lanes.needsYou],
+        ['running', lanes.running],
+        ['idle', lanes.idle],
+        ['snoozed', lanes.snoozed],
+        ['settled', [...lanes.recentlyFinished, ...lanes.settled]],
+      ];
+      for (const [lane, items] of rows) {
+        for (const item of items) {
+          const fact = facts.get(item.id);
+          const localSession =
+            item.orchestrationThreadId &&
+            observedSessionIds.has(item.orchestrationThreadId);
+          const engineId =
+            item.provider ??
+            parseEngineId(inventoryById.get(item.id)?.provider);
+          const engineLabel = engineId ? engineDisplayLabel(engineId) : null;
+          const station =
+            item.environmentId && item.environmentLabel
+              ? { id: item.environmentId, label: item.environmentLabel }
+              : (fact?.station ?? (localSession ? localStation : undefined));
+          const repository =
+            item.projectSlug && !item.environmentId
+              ? repositories.get(item.projectSlug)
+              : undefined;
+          const diff = fact?.observedWorkspace?.diffStat;
+          const status = workStatus(item, now, fact, lastKnown);
+          threads.push({
+            id: item.id,
+            lane:
+              lane === 'idle' && isTerminalLifecycle(item.lifecycleLabel)
+                ? 'settled'
+                : lane,
+            title: item.title,
+            status: status.word,
+            ...(repository ? { repository } : {}),
+            ...(station ? { station } : {}),
+            ...(engineId && engineLabel
+              ? { engine: { id: engineId, label: engineLabel } }
+              : {}),
+            ...(diff
+              ? {
+                  diffStat: {
+                    insertions: diff.insertions,
+                    deletions: diff.deletions,
+                    observedAt: diff.observedAt,
+                  },
+                }
+              : {}),
+          });
+        }
+      }
+      return projectWorkLanes({
+        state,
+        observedAt,
+        settlementAvailable,
+        threads,
+      });
+    },
+    [
+      state,
+      stationName,
+      namespace,
+      workItems,
+      facts,
+      now,
+      snoozedUntil,
+      settlementAvailable,
+      workState.settled,
+      observedSessionIds,
+      inventoryById,
+      repositories,
+      lastKnown,
+      observedAt,
+    ],
+  );
 }
