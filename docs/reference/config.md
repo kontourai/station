@@ -15,8 +15,9 @@ For usage context, see [docs/guides/agent-configuration.md](../guides/agent-conf
 up to 200 characters) and `instructions` (up to 16,000 characters). Every new
 Project Session can receive these fields. The operator saves them in
 **Project settings → General → Instructions for agents**. When the operator
-chooses **Copy them here** and saves, `instructionsMigratedAt` records adoption
-of the copied rules.
+saves **Copy them here** or **Dismiss**, `legacyRulesResolution` records that
+choice. Older records can also carry `instructionsMigratedAt`. A creation-time
+stamp alone does not end legacy rules delivery.
 
 Saved `coordinatorEffort`, `taskProviderId`, `taskModel` and `taskEffort`
 choices apply with the `project-coordination` preview on. Clear these values in
