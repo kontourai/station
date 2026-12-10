@@ -1265,7 +1265,7 @@ export function useSessionEventWindow(
 /** How long a pointer or focus rests on a row before its window is read. */
 export const TRANSCRIPT_PREFETCH_DWELL_MS = 150;
 /** A cached window younger than this is warm enough to paint. */
-export const TRANSCRIPT_PREFETCH_FRESH_MS = 30_000;
+const TRANSCRIPT_PREFETCH_FRESH_MS = 30_000;
 
 /**
  * The host Station a dock reads its own conversations from: the same
@@ -1273,7 +1273,7 @@ export const TRANSCRIPT_PREFETCH_FRESH_MS = 30_000;
  * so a prefetch lands under the key a reader will look up. Absent (the
  * default) means no prefetch.
  */
-export interface TranscriptPrefetchTarget {
+interface TranscriptPrefetchTarget {
   apiBase: string;
   requestScope?: ApiRequestScope;
   namespace: string | null;

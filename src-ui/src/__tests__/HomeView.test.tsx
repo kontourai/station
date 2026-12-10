@@ -187,7 +187,9 @@ const CONTINUE_DECOY = {
   },
 };
 
-vi.mock('../contexts/open-chats-store', async () => {
+vi.mock('../contexts/open-chats-store', async (importOriginal) => {
+  const { useOpenChatStatus } =
+    await importOriginal<typeof import('../contexts/open-chats-store')>();
   // #1582 B9: the work selector shares the store's own predicate rather than
   // restating it, so this double cannot disagree with production about which
   // chats Home may name.
@@ -209,6 +211,7 @@ vi.mock('../contexts/open-chats-store', async () => {
       lifecycleLabel: chat.status === 'sending' ? 'Running' : 'Recent',
     }));
   return {
+    useOpenChatStatus,
     useOpenChats: () => map(Object.entries(fixtures.chats) as [string, any][]),
     useOpenWorkChats: () =>
       map(
