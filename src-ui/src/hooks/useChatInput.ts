@@ -173,6 +173,7 @@ interface UseChatInputOptions {
    * failure with NO visible surface at all.
    */
   isChatVisible?: boolean;
+  showSendFailureToast?: boolean;
   attachmentCapabilities?: {
     images: boolean;
     files: boolean;
@@ -213,6 +214,7 @@ export function useChatInput({
   onAuthError,
   onOpenNewChat,
   isChatVisible = true,
+  showSendFailureToast = true,
   attachmentCapabilities = { images: false, files: false },
   workingDirectory,
   mentionRequestScope,
@@ -366,7 +368,7 @@ export function useChatInput({
       // when the notice is BOTH backed by live session state AND actually
       // visible.
       const noticeHasVisibleSurface = hasSessionContext && isChatVisible;
-      if (!noticeHasVisibleSurface) {
+      if (showSendFailureToast && !noticeHasVisibleSurface) {
         showToast(describeStationFailure(error).body, 'error');
       }
     },
@@ -623,12 +625,16 @@ export function useChatInput({
         /** What became of this send at the server: see `useSendMessage`. */
         onAdmission?: (
           status: 'accepted' | 'not-invoked' | 'indeterminate',
+          error?: unknown,
         ) => void;
         onAccepted?: NonNullable<
           Parameters<typeof sendMessageAction>[7]
         >['onAccepted'];
-        onStationRefusal?: () => void;
-        onForegroundRequest?: () => void;
+        onStationRefusal?: (error: unknown) => void;
+        onForegroundRequest?: NonNullable<
+          Parameters<typeof sendMessageAction>[7]
+        >['onForegroundRequest'];
+        onPreparationRefusal?: (reason: string) => void;
         onPrepared?: (message: string, connection?: StationConnection) => void;
         startSignal?: AbortSignal;
       },
@@ -639,7 +645,9 @@ export function useChatInput({
       if (options?.startSignal?.aborted) return;
       if (!prepared) return;
       if ('refused' in prepared) {
-        showToast(prepared.refused, 'error');
+        if (options?.onPreparationRefusal)
+          options.onPreparationRefusal(prepared.refused);
+        else showToast(prepared.refused, 'error');
         return;
       }
       const { text, draft: canonicalDraft, quotes: submittedQuotes } = prepared;

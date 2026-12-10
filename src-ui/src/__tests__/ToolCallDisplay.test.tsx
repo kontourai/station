@@ -912,6 +912,45 @@ const SOFT_HYPHEN = String.fromCodePoint(0xad);
 const TAG_LATIN_A = String.fromCodePoint(0xe0061);
 const WOMAN_TECHNOLOGIST = String.fromCodePoint(0x1f469, 0x200d, 0x1f4bb);
 
+test('Codex transcript rows name the shell commands inside a code mode call', () => {
+  const args = [
+    '// tools.exec_command({cmd: "commented out"})',
+    'const sample = \'tools.exec_command({cmd: "quoted example"})\';',
+    'const results = await Promise.allSettled([',
+    '  tools.exec_command({cmd: "git log --format=\\"%s\\""}),',
+    "  tools.exec_command({cmd: 'git status --short'}),",
+    ']);',
+  ].join('\n');
+  const event = {
+    provider: 'codex' as const,
+    threadId: 'thread-codex',
+    turnId: 'turn-codex',
+    createdAt: '2026-10-05T00:00:00.000Z',
+  };
+  const part = projectRuntimeEventsToMessages([
+    { ...event, method: 'turn.started', eventId: 'start', prompt: 'Check git' },
+    {
+      ...event,
+      method: 'tool.started',
+      eventId: 'call',
+      itemId: 'exec-1',
+      toolCallId: 'exec-1',
+      toolName: 'exec',
+      arguments: args,
+    },
+  ])
+    .flatMap((message) => message.parts)
+    .find((part) => part.toolCallId === 'exec-1')!;
+  const [toolCall] = conversationPartToContentParts(part);
+  if (toolCall?.type !== 'tool-invocation') throw new Error('Missing tool row');
+  render(<ToolCallDisplay toolCall={toolCall} />);
+  fireEvent.click(screen.getByRole('button', { name: /Run git log/ }));
+  expect(
+    screen.getByText('Run git log --format="%s" (+1 command)'),
+  ).toBeTruthy();
+  expect(screen.getByText(/const results = await Promise/)).toBeTruthy();
+});
+
 describe('ToolCallDisplay — review round (#3382)', () => {
   test('a Codex command approval (no tool name, command in the payload) is a command row that counts its lines and opens', () => {
     // The request as the Codex adapter publishes it: the title is the

@@ -14,8 +14,8 @@ import {
 } from '@kontourai/station-contracts/child-work';
 import type { OrchestrationSessionEventWindow } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
-import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import { formatDuration as formatChildWorkElapsed } from './relativeTime';
+import { WORK_STATUS_WORDS } from './work-status-words';
 
 /**
  * The words every child-work surface (the Agents pane's row, the transcript's
@@ -26,9 +26,9 @@ import { formatDuration as formatChildWorkElapsed } from './relativeTime';
  * not confirmed" are not "Run finished" and not "Stopped".
  */
 export const CHILD_WORK_STATUS_LABEL: Record<ChildWorkDisplayStatus, string> = {
-  running: 'Running',
+  running: WORK_STATUS_WORDS.working,
   completed: 'Run finished',
-  failed: 'Failed',
+  failed: WORK_STATUS_WORDS.failed,
   cancelled: 'Stopped',
   // Decision F: a stop nobody confirmed is not a stop that happened.
   'stopped-unconfirmed': 'Stop requested — not confirmed',
@@ -48,7 +48,7 @@ export function childWorkStatusLabel(
   item: Pick<ChildWorkItem, 'status' | 'endedBy' | 'cutOff'>,
 ): string {
   return childWorkCutOff(item)
-    ? SESSION_STATUS_WORDS.cutOff
+    ? WORK_STATUS_WORDS.cutOff
     : CHILD_WORK_STATUS_LABEL[childWorkDisplayStatus(item)];
 }
 

@@ -256,6 +256,21 @@ Package-owned surfaces such as Station Connect retain their package boundary.
 They need their own behavior evidence; similar class names are not proof that
 they use Station's local component or inherit all of its behavior.
 
+## Anchored menus
+
+Use [AnchoredMenu](../../src-ui/src/components/AnchoredMenu.tsx) for a floating
+action list, contextual popover, or help tip. Pass the trigger ref for
+placement and focus return, and give the panel an accessible name. Action
+lists use `menu` and menu items so the arrow keys stay inside the list. Mixed
+popovers keep normal Tab order, and help tips leave focus on the trigger.
+Escape dismisses the topmost surface. Use a backdrop when the outside press
+should close the menu before the next press acts on the control underneath.
+
+The [anchored menu ratchet](../../scripts/anchored-menu-ratchet.mjs) counts
+portal calls and Escape key checks per UI source file outside the shared
+primitives. After removing an old implementation, run
+`node scripts/anchored-menu-ratchet.mjs --update` to lower its ceilings.
+
 ## Viewport and full-height workspaces
 
 Use [useIsMobile](../../src-ui/src/hooks/useIsMobile.ts) for JavaScript layout

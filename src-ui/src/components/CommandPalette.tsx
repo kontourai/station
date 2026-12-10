@@ -13,10 +13,10 @@ import {
 } from '@kontourai/station-shared/return-focus';
 import {
   type CSSProperties,
-  type KeyboardEventHandler,
+  createContext,
   type ReactNode,
-  type Ref,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -101,8 +101,17 @@ import {
 } from './plugin-command-registry';
 import { useSidebarPillRegions } from './project-sidebar/pill-region-open';
 import { sidebarLayoutPaneId } from './project-sidebar/pill-region-placement';
+import {
+  ResponsiveDialogSurface,
+  type ResponsiveDialogSurfaceProps,
+} from './ResponsiveDialogSurface';
 import { Empty, ErrorState, SkeletonBlock } from './state';
 import './CommandPalette.css';
+
+const PaletteOverlayContext = createContext<{
+  onClose: () => void;
+  sheet: boolean;
+} | null>(null);
 
 export function CommandPaletteOverlay({
   onClose,
@@ -114,20 +123,9 @@ export function CommandPaletteOverlay({
   children: ReactNode;
 }) {
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: backdrop dismiss; keyboard path is Escape.
-    <div
-      className={
-        sheet
-          ? 'command-palette-overlay command-palette-overlay--sheet'
-          : 'command-palette-overlay'
-      }
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
+    <PaletteOverlayContext.Provider value={{ onClose, sheet }}>
       {children}
-    </div>
+    </PaletteOverlayContext.Provider>
   );
 }
 
@@ -135,7 +133,6 @@ export function CommandPalettePanel({
   id,
   label,
   onKeyDown,
-  panelRef,
   bounds,
   coarsePointer = false,
   sheet = false,
@@ -143,18 +140,35 @@ export function CommandPalettePanel({
 }: {
   id?: string;
   label: string;
-  onKeyDown: KeyboardEventHandler<HTMLDivElement>;
-  panelRef?: Ref<HTMLDivElement>;
+  onKeyDown: ResponsiveDialogSurfaceProps['onPanelKeyDown'];
   bounds?: Pick<CSSProperties, 'top' | 'left' | 'width' | 'height'>;
   coarsePointer?: boolean;
   sheet?: boolean;
   children: ReactNode;
 }) {
+  const overlay = useContext(PaletteOverlayContext);
+  if (!overlay)
+    throw new Error('CommandPalettePanel needs CommandPaletteOverlay');
   return (
-    <div
-      ref={panelRef}
-      id={id}
-      className={[
+    <ResponsiveDialogSurface
+      layer="popover"
+      historyMode="none"
+      sheetGesture={false}
+      preserveInitialFocus
+      onClose={overlay.onClose}
+      ariaLabel={label}
+      overlayStyle={
+        {
+          '--responsive-host-raised-layer': 'var(--layer-palette)',
+        } as CSSProperties
+      }
+      overlayClassName={
+        overlay.sheet
+          ? 'command-palette-overlay command-palette-overlay--sheet responsive-sheet'
+          : 'command-palette-overlay'
+      }
+      panelAttributes={{ id }}
+      panelClassName={[
         'command-palette',
         bounds && 'chat-palette',
         bounds && coarsePointer && 'chat-palette--coarse',
@@ -162,14 +176,11 @@ export function CommandPalettePanel({
       ]
         .filter(Boolean)
         .join(' ')}
-      style={bounds}
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
-      onKeyDown={onKeyDown}
+      panelStyle={bounds && { ...bounds, maxWidth: bounds.width }}
+      onPanelKeyDown={onKeyDown}
     >
       {children}
-    </div>
+    </ResponsiveDialogSurface>
   );
 }
 
@@ -330,7 +341,6 @@ export function CommandPalette() {
     'idle' | 'loading' | 'failed'
   >('idle');
 
-  const inputRef = useRef<HTMLInputElement>(null);
   const returnFocusRef = useRef<HTMLElement[]>([]);
   // archive#3313: previewFlag-gated destinations (Developer, enabled previews)
   // appear here iff their flag is on — same set the sidebar filters with.
@@ -727,6 +737,9 @@ export function CommandPalette() {
   }, [openPalette]);
 
   const close = useCallback(() => {
+    const opener = returnFocusRef.current;
+    returnFocusRef.current = [];
+    if (opener.length) restoreReturnFocus(opener);
     setOpen(false);
     setWorkspaceSearch(false);
     setConnectedSearch(false);
@@ -1279,41 +1292,8 @@ export function CommandPalette() {
     });
   }, [ordered.length]);
 
-  // Manage focus: remember what was focused before, focus the input on open,
-  // and restore on close through the shared return-focus module (archive#1245).
-  //
-  // The palette's own restore used to be `previouslyFocused.current.focus?.`
-  // with no `isConnected` guard at all — worse than the archive#1126 shape the guard
-  // was added for, and the palette is where it bites hardest: every command
-  // navigates, so the element that opened the palette is routinely unmounted
-  // by the command the palette just ran. `.focus` on a detached node is a
-  // silent no-op and focus lands on `<body>`.
-  //
-  // Restoring on the next frame rather than synchronously is deliberate: the
-  // command's `navigate` has to commit first, or the chain is still attached
-  // and we would focus a node that is about to be torn down. Deferring also
-  // lets the destination view's own initial focus win — the shared module
-  // leaves an already-claimed focus alone (gap 1).
-  useEffect(() => {
-    if (open) {
-      // Defer so the input is mounted.
-      requestAnimationFrame(() => inputRef.current?.focus());
-      return;
-    }
-    const chain = returnFocusRef.current;
-    if (chain.length === 0) return;
-    returnFocusRef.current = [];
-    const frame = restoreReturnFocus(chain);
-    return () => cancelAnimationFrame(frame);
-  }, [open]);
-
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        close();
-        return;
-      }
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setActiveIndex((i) => (ordered.length ? (i + 1) % ordered.length : 0));
@@ -1332,7 +1312,7 @@ export function CommandPalette() {
         if (selected) runCommand(selected, { beside: e.metaKey || e.ctrlKey });
       }
     },
-    [ordered, activeIndex, close, runCommand],
+    [ordered, activeIndex, runCommand],
   );
 
   if (!open) return null;
@@ -1421,10 +1401,9 @@ export function CommandPalette() {
           <div className="command-palette__search-field">
             {SearchIcon}
             <input
-              ref={inputRef}
               // The palette is a modal the user explicitly summoned to type
               // into; landing anywhere else would be the surprise. Focus is
-              // returned to the opener on close (restoreReturnFocus above).
+              // returned to the opener on close.
               // biome-ignore lint/a11y/noAutofocus: user-invoked modal whose sole purpose is this input.
               autoFocus
               className="command-palette__input"

@@ -5,8 +5,8 @@ import {
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
 import type { TaskPullRequestFactsEntry } from '@kontourai/station-contracts/task-lane';
+import { AnchoredMenuActions } from '../../components/AnchoredMenuActions';
 import { Button } from '../../components/Button';
-import { RowMenu } from '../../components/notifications/RowMenu';
 import { StatusChip } from '../../components/StatusChip';
 import { toastStore } from '../../contexts/ToastContext';
 import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
@@ -193,7 +193,7 @@ export function TaskPullRequestRollup({
       {label}
     </Button>
   ) : (
-    <RowMenu
+    <AnchoredMenuActions
       label="Open a Task pull request"
       triggerClassName="choice-trigger"
       triggerContent={label}

@@ -649,11 +649,12 @@ describe('MessageBubble phone copy and details actions', () => {
           name: 'Add to Task: message',
         }),
       );
-      // The picker opens from the menu and stays open after the menu hides.
       expect(
         await screen.findByRole('dialog', { name: 'Add to Task' }),
       ).toBeTruthy();
-      expect(menu.hidden).toBe(true);
+      expect(
+        screen.queryByRole('menu', { name: 'Message actions' }),
+      ).toBeNull();
     } finally {
       mobile.current = true;
     }

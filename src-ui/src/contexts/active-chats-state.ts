@@ -471,6 +471,7 @@ export type ChatUIState = {
   peerChatTranscript?: unknown;
   peerChatInvalid?: boolean;
   taskShaping?: boolean;
+  startComparison?: true;
   /** #5463: the app this chat was sent from, named in its header. */
   sentFromApp?: string;
   skillExperienceDraft?: SkillExperienceDraft;

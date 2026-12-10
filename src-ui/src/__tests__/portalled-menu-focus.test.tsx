@@ -188,15 +188,9 @@ describe('arrow-key navigation belongs to a role=menu container', () => {
     expect(claimed.defaultPrevented).toBe(true);
     unmount();
 
-    // `OverflowMenu` shares this hook and deliberately never claimed the role
-    // (see its own comment on `menuitemcheckbox` ownership), so its Arrow keys
-    // stay the browser's and its rows stay Tab-navigable. Focus entry, the
-    // focusout dismissal and focus return — every test above — are unaffected.
+    // Mixed controls remain Tab-navigable without claiming the arrow keys.
     render(<Harness isOpen />);
-    const overflow = screen
-      .getByLabelText('Connections')
-      .closest('.app-toolbar__overflow-menu') as HTMLElement;
-    expect(overflow.getAttribute('role')).toBeNull();
+    const overflow = screen.getByRole('group', { name: 'More actions' });
     const firstRow = screen.getByLabelText('Connections');
     firstRow.focus();
     const unclaimed = createEvent.keyDown(overflow, { key: 'ArrowDown' });

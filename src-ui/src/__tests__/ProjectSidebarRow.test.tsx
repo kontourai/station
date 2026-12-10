@@ -472,6 +472,12 @@ describe('collapsed project view navigation', () => {
     ).toBeNull();
     expect(document.activeElement).toBe(trigger);
     fireEvent.click(trigger);
+    fireEvent.pointerDown(document.body);
+    expect(
+      screen.queryByRole('dialog', { name: 'Demo Project views' }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
     fireEvent.click(await screen.findByRole('button', { name: 'Coding' }));
     expect(setLayout).toHaveBeenCalledWith('demo', 'coding');
     expect(onNavigate).toHaveBeenCalledOnce();

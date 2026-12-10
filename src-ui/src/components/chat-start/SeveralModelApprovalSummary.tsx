@@ -1,12 +1,48 @@
+import { useAgents } from '../../contexts/AgentsContext';
 import { type ApprovalSources, useStartApproval } from './StartApprovalSummary';
 
-export function SeveralModelApprovalSummary({
+type StartModel = { label: string; agentSlug: string };
+
+export function SeveralModelStartNote({
+  blocked,
+  hasPrompt,
+  mainModel,
+  extraModels,
+  approvalSources,
+}: {
+  blocked: boolean;
+  hasPrompt: boolean;
+  mainModel: StartModel;
+  extraModels: readonly StartModel[];
+  approvalSources: ApprovalSources;
+}) {
+  if (blocked) return 'Remove models that cannot use these permissions.';
+  if (!hasPrompt) return 'Write a message to start these chats.';
+  const models = [mainModel, ...extraModels];
+  return (
+    <>
+      <span>
+        {models
+          .map(({ label }) => label)
+          .filter(Boolean)
+          .join(', ')}
+      </span>
+      <br />
+      Station checks each worktree before the next start. Each chat bills
+      separately.
+      <SeveralModelApprovalSummary models={models} {...approvalSources} />
+    </>
+  );
+}
+
+function SeveralModelApprovalSummary({
   models,
   ...sources
 }: ApprovalSources & {
-  models: readonly { label: string; agentSlug: string }[];
+  models: readonly StartModel[];
 }) {
-  const approvalFor = useStartApproval(sources);
+  const agents = useAgents();
+  const approvalFor = useStartApproval(sources, agents);
   const permissions = models.map(({ label, agentSlug }) => {
     const approval = approvalFor(agentSlug);
     return {

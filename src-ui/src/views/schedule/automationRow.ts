@@ -3,6 +3,7 @@ import type {
   SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
 import { runInstant } from '../../utils/runTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 
 /** "Mon 8:00 AM", with the date when it is more than six days away. */
 function runLabel(at: number, now: number): string {
@@ -60,6 +61,10 @@ export type AutomationStatus =
   | 'Running'
   | 'Done'
   | 'Missed';
+
+export function automationStatusLabel(status: AutomationStatus): string {
+  return status === 'Running' ? WORK_STATUS_WORDS.working : status;
+}
 
 export function automationStatus(
   job: SchedulerJob,

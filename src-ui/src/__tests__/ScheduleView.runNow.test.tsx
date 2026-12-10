@@ -31,6 +31,7 @@ const providers = vi.hoisted(() => ({
 }));
 const store = vi.hoisted(() => ({
   jobs: [] as Array<Record<string, unknown>>,
+  running: false,
 }));
 const refetchRuns = vi.hoisted(() => vi.fn());
 const runMutation = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
@@ -114,7 +115,7 @@ vi.mock('../hooks/useScheduler', () => ({
     isPending: false,
   }),
   useSchedulerEvents: () => ({
-    isRunning: () => false,
+    isRunning: () => store.running,
     markErrorShown,
     getMissedCount: () => 0,
   }),
@@ -163,6 +164,12 @@ const failedRun = () =>
 const timedOut = () => new StationHttpError(504, 'Gateway Timeout') as Error;
 
 const row = () => screen.getByTestId('job-row-digest');
+
+test('the list describes a running automation as Working', () => {
+  store.running = true;
+  render(<ScheduleView />);
+  expect(within(row()).getByText('Working')).toBeTruthy();
+});
 function menuRunNow(): HTMLButtonElement {
   fireEvent.click(screen.getByRole('button', { name: /^Actions for / }));
   return screen.getByRole('menuitem', { name: 'Run now' }) as HTMLButtonElement;
@@ -180,9 +187,11 @@ beforeEach(() => {
   vi.setSystemTime(START);
   window.history.replaceState({}, '', '/schedule');
   store.jobs = [digest()];
+  store.running = false;
   providers.capabilities = ['request-key-replay'];
   providers.requestKeyReplayMs = 7 * 24 * 60 * 60 * 1000;
   runMutation.mutate.mockReset();
+  inert.mutate.mockReset();
   runMutation.isPending = false;
   refetchRuns.mockReset().mockResolvedValue({ isError: false, data: [] });
   toast.showToast.mockReset();
@@ -192,6 +201,21 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+test('a failed pause offers one next step to open the affected automation', () => {
+  inert.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>
+    options.onError(new Error('The connection closed.')),
+  );
+  render(<ScheduleView />);
+  fireEvent.click(screen.getByRole('button', { name: /^Actions for / }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Pause' }));
+
+  const failure = within(screen.getByRole('alert'));
+  expect(failure.getByText(/Couldn't pause 'digest'/)).toBeTruthy();
+  expect(failure.getAllByRole('button')).toHaveLength(1);
+  fireEvent.click(failure.getByRole('button', { name: 'Open automation' }));
+  expect(navigateMock).toHaveBeenCalledWith('/automations/digest');
 });
 
 describe('Run now from the automation list', () => {

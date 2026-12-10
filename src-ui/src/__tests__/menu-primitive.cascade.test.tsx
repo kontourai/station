@@ -659,7 +659,15 @@ function fixtureHtml(): string {
     cleanup();
   }
   document.body.innerHTML = '';
-  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CONTROL_CSS_PATH)}\n${resolveCssImports(CHAT_CSS_PATH)}\n${resolveCssImports(BOARDS_CSS_PATH)}`;
+  const css = [
+    INDEX_CSS_PATH,
+    resolve(HERE, '../components/AnchoredMenu.css'),
+    CONTROL_CSS_PATH,
+    CHAT_CSS_PATH,
+    BOARDS_CSS_PATH,
+  ]
+    .map((path) => resolveCssImports(path))
+    .join('\n');
   assertNoImportsSurvive(css);
   return `<!doctype html>
 <html>
