@@ -13,11 +13,14 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createPeerCredentialRoutes } from '../../../routes/environments/peer-credential-routes.js';
+import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
 import {
   configureDevicePairingHostRoutes,
   configureDevicePairingPublicRoutes,
 } from '../../../runtime/routes/runtime-routes.js';
-import { setGrantedPairingScope } from '../../../security/pairing-route-scopes.js';
+import { getRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { createLogger } from '../../../utils/logger.js';
+import type { EventBus } from '../../orchestration/event-bus.js';
 import { DevicePairingService } from '../../ssh/device-pairing-service.js';
 import { HOST_STATION_COMPATIBILITY } from '../../ssh/environment-security-service.js';
 import {
@@ -117,12 +120,6 @@ async function stations(storeOptions?: PeerCredentialStoreOptions) {
       body.device.scope += ' terminal:operate';
     c.res = Response.json(body);
   });
-  receiver.use('/api/pairing/*', async (c, next) => {
-    if (c.req.header('authorization') !== 'Bearer operator')
-      return c.json({ error: 'Forbidden' }, 403);
-    setGrantedPairingScope(c, 'access:manage');
-    await next();
-  });
   receiver.get('/.well-known/station/v1', (c) =>
     c.json({
       schemaVersion: 1,
@@ -130,13 +127,36 @@ async function stations(storeOptions?: PeerCredentialStoreOptions) {
       authentication: { scheme: 'bearer', protocolVersion: 1 },
       transports: { http: 1, sse: 1, websocket: 1 },
       compatibility: HOST_STATION_COMPATIBILITY,
+      capabilities: { accessRequestMatchNumberV1: true },
     }),
   );
   configureDevicePairingPublicRoutes(receiver, pairing);
+  const verifyOperator = (credential: string) => credential === 'operator';
+  configureRuntimeHttp({
+    app: receiver as never,
+    logger: createLogger({ name: 'peer-enrollment-fixture' }),
+    eventBus: { emit() {} } as unknown as EventBus,
+    security: {
+      verifyCredential: verifyOperator,
+      recognizeCredential: verifyOperator,
+      resolveCredentialAuthority: (credential) =>
+        verifyOperator(credential) ? 'operator-credential' : undefined,
+      resolveGrantedScope: (credential) =>
+        verifyOperator(credential) ? 'access:manage' : undefined,
+    },
+  });
+  const operatorCurrent = (request: Request) => {
+    const actor = getRuntimeAuthenticatedRequestPrincipal(request);
+    return (
+      actor?.authority === 'operator-credential' &&
+      verifyOperator(actor.credential)
+    );
+  };
   configureDevicePairingHostRoutes(receiver, pairing, {
-    isRequestPrincipalCurrent: (request) =>
-      request.headers.get('authorization') === 'Bearer operator',
-    verifyOperatorCredential: (credential) => credential === 'operator',
+    isRequestPrincipalCurrent: operatorCurrent,
+    isApprovalCurrent: operatorCurrent,
+    verifyOperatorCredential: verifyOperator,
+    mayDenyPairingRequest: operatorCurrent,
   });
   const server = serve({
     fetch: receiver.fetch,
@@ -169,11 +189,23 @@ async function stations(storeOptions?: PeerCredentialStoreOptions) {
   const start = () => local.request('/enrollments', json(input));
   const complete = () =>
     local.request(`/enrollments/${input.id}/complete`, { method: 'POST' });
-  const approve = () =>
+  const confirm = (body: { matchNumber?: string }) =>
     receiver.request(
       `/api/pairing/requests/${pairing.listRequests()[0].requestId}/confirm`,
-      { method: 'POST', headers: { authorization: 'Bearer operator' } },
+      {
+        ...json(body),
+        headers: {
+          'Content-Type': 'application/json',
+          authorization: 'Bearer operator',
+        },
+      },
     );
+  const approve = async () => {
+    const { data } = await readEnrollment(
+      await local.request(`/enrollments/${input.id}`),
+    );
+    return confirm({ matchNumber: data.matchNumber });
+  };
   return {
     local,
     receiver,
@@ -184,6 +216,7 @@ async function stations(storeOptions?: PeerCredentialStoreOptions) {
     input,
     start,
     complete,
+    confirm,
     approve,
     refuseAccessRequest: (status: number, body: unknown) => {
       accessRequestRefusal = { status, body };
@@ -222,6 +255,19 @@ describe('server-owned peer enrollment through Station routes', () => {
     expect(started.status).toBe(201);
     const startBody = await readEnrollment(started);
     expect(startBody.data.status).toBe('pending');
+    expect(started.headers.get('cache-control')).toBe('no-store');
+    expect(startBody.data.matchNumber).toMatch(/^[0-9]{6}$/);
+    const pendingRead = await h.local.request(`/enrollments/${h.input.id}`);
+    expect(pendingRead.headers.get('cache-control')).toBe('no-store');
+    expect(await readEnrollment(pendingRead)).toEqual(startBody);
+    expect(startBody.data).not.toHaveProperty('proof');
+    expect(startBody.data).not.toHaveProperty('credential');
+    const missing = await h.confirm({});
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toMatchObject({
+      error: 'match_number_required',
+    });
+    expect(h.store.list()).toEqual([]);
     expect(h.pairing.listRequests()).toMatchObject([
       {
         deviceName: 'Kontour',
@@ -236,8 +282,11 @@ describe('server-owned peer enrollment through Station routes', () => {
     );
     expect((await h.approve()).status).toBe(200);
     const responses = await Promise.all([h.complete(), h.complete()]);
-    for (const response of responses)
-      expect((await readEnrollment(response)).data.status).toBe('connected');
+    for (const response of responses) {
+      const { data } = await readEnrollment(response);
+      expect(data.status).toBe('connected');
+      expect(data).not.toHaveProperty('matchNumber');
+    }
     expect(h.store.list()).toMatchObject([
       {
         environmentId: h.input.environmentId,
@@ -289,6 +338,23 @@ describe('server-owned peer enrollment through Station routes', () => {
         'utf8',
       ),
     ).not.toContain(credential!);
+  });
+
+  test('a wrong delegation number clears the sender’s receipt without issuing a grant', async () => {
+    const h = await stations();
+    const { data } = await readEnrollment(await h.start());
+    expect(data.matchNumber).toMatch(/^[0-9]{6}$/);
+    const wrong = data.matchNumber === '000000' ? '000001' : '000000';
+    const mismatch = await h.confirm({ matchNumber: wrong });
+    expect(mismatch.status).toBe(409);
+    expect(await mismatch.json()).toMatchObject({
+      error: 'match_number_mismatch',
+    });
+    const { data: result } = await readEnrollment(await h.complete());
+    expect(result.status).toBe('mismatch');
+    expect(result).not.toHaveProperty('matchNumber');
+    expect(h.store.list()).toEqual([]);
+    expect(h.pairing.listDevices()).toEqual([]);
   });
 
   // Names the receiver's own address (the Origin it refused) and both remedies.

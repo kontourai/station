@@ -160,7 +160,10 @@ describe('local-mode invariant: an access request needs explicit approval with n
           Origin: 'https://station.example.test',
           'Sec-Fetch-Site': 'same-origin',
         },
-        body: JSON.stringify({ deviceName: 'Local device' }),
+        body: JSON.stringify({
+          deviceName: 'Local device',
+          showsMatchNumber: true,
+        }),
       },
       LOOPBACK_PEER,
     );
