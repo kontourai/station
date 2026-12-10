@@ -227,6 +227,11 @@ disable modes above it. The composer distinguishes startup intent, confirmed eng
 next-turn requests and restart-required refusal. Its picker changes this chat;
 **Save as my … default** is a separate explicit action.
 
+The account store keeps interruption choices and snooze shortcuts in a
+separate document beside the main preferences file. Older readers can keep
+reading the main file. An interruption patch updates the named kinds under
+the sibling file's lock. A snooze patch replaces the ordered list.
+
 Implementation owners: [account store](../../src-server/services/identity/account-preferences.ts),
 [personal route](../../src-server/routes/me/account-preferences.ts),
 [authority-bound client](../../src-ui/src/contexts/AccountPreferencesProvider.tsx),
@@ -709,10 +714,12 @@ it is not warranted by anything this slice found).
 
 ## 5. Navigation
 
-station#2680 adds one flat UI catalog at
-`src-ui/src/views/settings/settings-catalog.ts`. Each rendered control target
-spreads `settingsRow(id)`, so its visible title, stable row anchor, search
-entry, and `data-catalog-id` completeness marker share one declaration.
+The [Settings catalog](../../src-ui/src/views/settings/settings-catalog.ts)
+combines the remaining hand-authored entries with rows projected from
+[data-only preference descriptors](../../src-ui/src/preferences/preference-descriptor.ts).
+A row mounted in Settings uses `settingsRow(id)` for its title, anchor and
+completeness marker. Density, Motion and Answer width use the same catalog
+for discovery and open their existing controls on Appearance.
 Composite and dynamically-sized controls (shortcuts, provider contexts,
 shares, host status, and personal knowledge) use one cataloged parent target;
 the mobile-only haptics target is explicitly conditional. Section labels and
