@@ -523,11 +523,10 @@ test.describe('Built-in runtime chat workflows', () => {
       .getByRole('complementary', { name: 'Chats', exact: true })
       .getByRole('region', { name: 'Open', exact: true })
       .getByRole('button', {
-        name: /^(?:Claude history|New chat) default Claude Runtime Idle .+$/,
+        name: /^Claude history default Claude Runtime Idle .+$/,
       });
     await expect(reopened).toBeVisible();
-    if ((await reopened.getAttribute('aria-current')) !== 'true')
-      await reopened.click();
+    await expect(reopened).toHaveAttribute('aria-current', 'true');
 
     await expect(
       page
@@ -564,11 +563,10 @@ test.describe('Built-in runtime chat workflows', () => {
       .getByRole('complementary', { name: 'Chats', exact: true })
       .getByRole('region', { name: 'Open', exact: true })
       .getByRole('button', {
-        name: /^(?:Codex history|New chat) default Codex Runtime Idle .+$/,
+        name: /^Codex history default Codex Runtime Idle .+$/,
       });
     await expect(reopened).toBeVisible();
-    if ((await reopened.getAttribute('aria-current')) !== 'true')
-      await reopened.click();
+    await expect(reopened).toHaveAttribute('aria-current', 'true');
 
     await expect(
       page

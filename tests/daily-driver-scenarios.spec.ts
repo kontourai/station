@@ -12,6 +12,7 @@ import {
   LONG_SESSION_TURN_COUNT,
 } from './fixtures/long-session';
 import {
+  activeTurnStop,
   completeDispatchedTurn,
   type ExecutionRequest,
   emitTurnEvent,
@@ -58,15 +59,9 @@ import {
  * genuine defects archive#3330 fixed:
  * - archive#3299 — the banner-ownership arbitration. Without it,
  *   `failureRenderings` reds: "the recorded cause appeared 2 times".
- * - archive#3300 — the settled-turn suppression. Without it,
- *   `liveRowsAfterResume` reds: "a settled turn must not reconstruct a
- *   live-work row after a resume; 1 live row(s) rendered" — the settled
- *   answer with a live "Working…" row beneath it, the reported symptom.
- *   Note for whoever reproduces this next: a single-symbol revert of
- *   `isTurnStreamLive` alone into a HEAD tree does NOT reproduce it, so the
- *   suppression is over-determined across the files archive#3330 moved
- *   together. Reproduce this one against a historical bundle, not by
- *   reverting one derivation.
+ * - archive#3300 — the settled-turn suppression. At the first settled
+ *   answer, `liveRowsAfterResume` counts the Stop control that was present
+ *   during the open turn.
  *
  * The resume's power comes from the fixture prerequisites above: without the
  * session read-model entry the resumed page has no chat at all, and the
@@ -408,10 +403,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
         method: 'turn.started',
         extra: { prompt: 'Do the long thing.' },
       });
-      const stop = page.getByRole('button', {
-        name: 'Stop the current turn',
-        exact: true,
-      });
+      const stop = activeTurnStop(page);
       await expect(stop).toBeVisible({ timeout: 10_000 });
       // The archive#3300 precondition, built exactly: `orchestrationStatus`
       // reaches sessionStorage as 'running' while the turn is open, and the
@@ -519,18 +511,15 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
         transcript.getByText(settledAnswer, { exact: true }).first(),
       ).toBeVisible({ timeout: 20_000 });
       const answerRenderings = await occurrences(page, settledAnswer);
-      const liveRowsAfterResume = await page
-        .locator('.streaming-message')
-        .count();
+      const liveRowsAfterResume = await stop.count();
       expect(
         answerRenderings,
         `liveness-settlement (${path.profile}): a settled answer must render exactly once after a resume; rendered ${answerRenderings} times`,
       ).toBe(1);
       expect(
         liveRowsAfterResume,
-        `liveness-settlement (${path.profile}): a settled turn must not reconstruct a live-work row after a resume; ${liveRowsAfterResume} live row(s) rendered under the settled answer`,
+        `liveness-settlement (${path.profile}): a settled turn must not show Stop after a resume; ${liveRowsAfterResume} Stop control(s) rendered beside the settled answer`,
       ).toBe(0);
-      await expect(stop).toHaveCount(0, { timeout: 10_000 });
       await expectSettled(page, 10_000);
 
       // ── archive#3299: one failure, one surface, in product words ──

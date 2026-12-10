@@ -245,23 +245,24 @@ test.describe('New Chat mobile project picker (390x844)', () => {
 
     const sheet = page.getByRole('dialog', { name: 'Choose project' });
     await expect(sheet).toBeVisible();
+    await settleSheetEntrance(sheet);
     const list = sheet.locator('.start-menu__list');
-
-    // The list is genuinely the only scroll container in play: it overflows
-    // its own box, and the modal behind it never moves.
-    const body = page.locator('.new-chat-modal .chat-start__body');
-    const bodyScrollBefore = await body.evaluate((el) => el.scrollTop);
+    const composer = modal.locator('form');
+    await expect(composer).toBeVisible();
+    const composerBefore = await composer.boundingBox();
+    expect(composerBefore).not.toBeNull();
     const before = await list.evaluate((el) => ({
       clientHeight: el.clientHeight,
       scrollHeight: el.scrollHeight,
     }));
     expect(before.scrollHeight).toBeGreaterThan(before.clientHeight);
 
-    await list.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await list.hover();
+    await page.mouse.wheel(0, before.scrollHeight);
     await expect
       .poll(() => list.evaluate((el) => el.scrollTop))
       .toBeGreaterThan(0);
-    expect(await body.evaluate((el) => el.scrollTop)).toBe(bodyScrollBefore);
+    expect(await composer.boundingBox()).toEqual(composerBefore);
 
     // The last project is reachable now that it has scrolled into view.
     // (Text-content match, not accessible-name match: the item's accessible
@@ -327,6 +328,42 @@ test.describe('New chat draft at keyboard height (390x560)', () => {
       localStorage.removeItem('recentAgents');
     });
     await seedRoutes(page);
+  });
+
+  test('keeps the visible engine setup body scrollable above the composer', async ({
+    page,
+  }) => {
+    await page.route('**/api/agents', (route) =>
+      route.fulfill(
+        json({
+          success: true,
+          data: AGENTS.map((agent) => ({
+            ...agent,
+            available: false,
+            unavailableReason: 'The selected engine is not connected.',
+          })),
+        }),
+      ),
+    );
+    const draft = await openNewChat(page);
+    const body = draft.locator('.chat-start__body');
+    await expect(
+      body.getByRole('heading', {
+        name: 'Connect an engine or model to start chatting',
+      }),
+    ).toBeVisible();
+    await expect(body).toHaveCSS('overflow-y', 'auto');
+    const composer = draft.getByRole('form', { name: 'Start work' });
+    await expect(composer).toBeVisible();
+    await expect
+      .poll(async () => {
+        const [setup, form] = await Promise.all([
+          body.boundingBox(),
+          composer.boundingBox(),
+        ]);
+        return setup && form ? setup.y + setup.height - form.y : Infinity;
+      })
+      .toBeLessThanOrEqual(0);
   });
 
   test('keeps Start on screen without an empty body taking space', async ({

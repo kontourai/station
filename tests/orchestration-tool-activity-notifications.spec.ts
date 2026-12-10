@@ -151,6 +151,44 @@ test.describe('Orchestration Tool Activity Notifications', () => {
       );
     }
 
+    const foregroundReceipt =
+      'The foreground stream processed the tool outcomes.';
+    const foreground = {
+      provider: 'codex',
+      threadId: 'session-1',
+      createdAt: '2026-04-05T12:00:09.000Z',
+      turnId: 'foreground-receipt',
+    };
+    await emitMockOrchestrationEvent(
+      page,
+      'orchestration:event',
+      {
+        event: {
+          ...foreground,
+          method: 'turn.started',
+          prompt: 'Confirm status.',
+        },
+      },
+      { sequence: 9 },
+    );
+    await emitMockOrchestrationEvent(
+      page,
+      'orchestration:event',
+      {
+        event: {
+          ...foreground,
+          method: 'turn.completed',
+          outputText: foregroundReceipt,
+        },
+      },
+      { sequence: 10 },
+    );
+    await expect(
+      page.getByRole('log', { name: 'Conversation transcript' }),
+    ).toContainText(foregroundReceipt);
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get('chat') === 'conv-1',
+    );
     const toolToasts = page.locator('[data-testid^="toast-card"]').filter({
       hasText: 'Tool activity',
     });
