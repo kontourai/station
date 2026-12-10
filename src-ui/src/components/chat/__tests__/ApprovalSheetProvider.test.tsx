@@ -210,7 +210,7 @@ describe('the conversation approval sheet', () => {
       .mockResolvedValue({ state: 'open', canRespond: true });
     transport.resolve
       .mockReset()
-      .mockImplementation((_base, query) =>
+      .mockImplementation((query) =>
         query.decision === 'decline'
           ? new Promise(() => {})
           : Promise.resolve({}),
