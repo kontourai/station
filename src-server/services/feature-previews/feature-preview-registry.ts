@@ -172,11 +172,6 @@ export class FeaturePreviewRegistry {
         'Offer installed visual skills when starting a chat: guided question rounds and optional plugin panes around a bundled Skill.',
     });
     this.rememberConsumer({
-      id: 'usage-views',
-      label: 'Usage views',
-      description: 'Chart recorded usage and save custom views on this device.',
-    });
-    this.rememberConsumer({
       id: 'integration-content-trust',
       label: 'Content trust settings',
       description:
@@ -211,6 +206,11 @@ export class FeaturePreviewRegistry {
       label: 'Engine program and environment',
       description:
         'On the engine page, choose the program an engine starts and, for Claude Code and Codex, add write-only environment variables. Changing either needs permission to run commands.',
+    });
+    this.rememberConsumer({
+      id: 'usage-views',
+      label: 'Usage views',
+      description: 'Chart recorded usage and save custom views on this device.',
     });
     this.state = new GrantsFileStore<FeaturePreviewState>({
       filePath: featurePreviewStatePath(homeDir),
