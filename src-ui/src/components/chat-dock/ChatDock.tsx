@@ -148,7 +148,7 @@ import {
   subscribeStreamConnectionState,
 } from '../../hooks/orchestration/streamConnectionState';
 import { useConversationActivityFeed } from '../../hooks/orchestration/useConversationActivityFeed';
-import { TranscriptPrefetchTargetProvider } from '../../hooks/orchestration/useTranscriptWindowPrefetch';
+import { TranscriptPrefetchTargetProvider } from '../../hooks/orchestration/useSessionEventWindow';
 import { useACPConnections } from '../../hooks/useACPConnections';
 import { useSendMessage } from '../../hooks/useActiveChatSessionMessaging';
 import { useRehydrateSessions } from '../../hooks/useActiveChatSessions';

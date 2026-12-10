@@ -32,7 +32,7 @@ import {
 import {
   TRANSCRIPT_PREFETCH_DWELL_MS,
   TranscriptPrefetchTargetProvider,
-} from '../hooks/orchestration/useTranscriptWindowPrefetch';
+} from '../hooks/orchestration/useSessionEventWindow';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 
 const NAMESPACE = 'v1|env=a|principal=human:a|grant=operator';
