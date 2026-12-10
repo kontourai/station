@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
 
+import type { SavedConnection } from '@kontourai/station-connect';
+import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import {
   DEFAULT_NOTIFICATION_SOUND_PREFERENCES,
   DEVICE_SETTINGS_REGISTRY,
@@ -15,6 +17,7 @@ import {
   authenticatedFetch,
   type CoreUpdateStatus,
 } from '@kontourai/station-sdk';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -26,7 +29,9 @@ import {
 } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { installStationConnectionAuthorityCapture } from '../connections/station-connection-authority';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import type { CoreUpdateCheck } from '../views/settings/CoreUpdateCheck';
 import {
   matchingSettingsRows,
@@ -46,11 +51,14 @@ vi.mock('@kontourai/station-connect', () => ({
   QRDisplay: () => <div />,
   useConnections: () => ({
     activeConnection: {
+      id: 'local-station',
       name: 'Local',
       ownerId: null,
       accessMethods: [],
       selectedAccessMethodId: null,
     },
+    connections: savedOverviewStations,
+    setActiveConnection: switchOverviewStation,
     apiBase: 'http://station.test',
     captureCredentialEvidence: () => null,
     isCredentialEvidenceCurrent: () => false,
@@ -65,6 +73,10 @@ vi.mock('@kontourai/station-connect', () => ({
   requestedScopeTokens: (scope: string) => scope.split(' ').filter(Boolean),
 }));
 let storagePreviewEnabled = false;
+let overviewPreviewEnabled = false;
+let settingsObservation: AuthorityObservation | null = null;
+let savedOverviewStations: SavedConnection[] = [];
+const switchOverviewStation = vi.fn(async (_id: string) => {});
 const systemStatusRead = vi.hoisted(() => vi.fn());
 // Host options' workload status. The ordinary case has no cleanup backlog,
 // so the abandoned-workloads block renders nothing unless a test sets one.
@@ -326,6 +338,12 @@ vi.mock('@kontourai/station-sdk', async () => {
           description: 'An engine-offered preview.',
           enabled: false,
         },
+        {
+          id: 'settings-overview',
+          label: 'Settings overview',
+          description: 'Show the overview',
+          enabled: overviewPreviewEnabled,
+        },
         ...(storagePreviewEnabled
           ? [
               {
@@ -378,7 +396,11 @@ vi.mock('@kontourai/station-sdk', async () => {
 });
 const updateAppLogLevel = vi.fn();
 vi.mock('@kontourai/station-sdk/app-config', () => ({ updateAppLogLevel }));
-let deviceSetupScope: { apiBase: string; authorityKey: string } | null = null;
+let deviceSetupScope: {
+  apiBase: string;
+  authorityKey: string;
+  isCurrent?: () => boolean;
+} | null = null;
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
   // This catalog fixture has no request-scoped account administration authority.
@@ -674,6 +696,10 @@ const saveRetry = () =>
 describe('settings catalog completeness', () => {
   beforeEach(() => {
     storagePreviewEnabled = false;
+    overviewPreviewEnabled = false;
+    settingsObservation = null;
+    savedOverviewStations = [];
+    switchOverviewStation.mockClear();
     telemetryDisclosureRevision = 'settings-revision';
     telemetryAuthorDestination = undefined;
     vi.mocked(authenticatedFetch).mockReset();
@@ -730,7 +756,15 @@ describe('settings catalog completeness', () => {
     // no-op.
     const tree = () => (
       <QueryClientProvider client={client}>
-        <SettingsView onBack={vi.fn()} />
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: settingsObservation ? 'verified' : 'unavailable',
+            observation: settingsObservation,
+            namespace: null,
+          }}
+        >
+          <SettingsView onBack={vi.fn()} />
+        </AuthorityPersistenceContext.Provider>
       </QueryClientProvider>
     );
     const result = render(tree());
@@ -749,6 +783,175 @@ describe('settings catalog completeness', () => {
       applyServerSnapshot: () => act(() => result.rerender(tree())),
     };
   }
+
+  test('the Settings landing groups cards by scope and opens their owning pages', async () => {
+    overviewPreviewEnabled = true;
+    settingsObservation = {
+      schemaVersion: 'station.authority-observation/v1',
+      environmentId: 'local-station',
+      principal: { kind: 'human', id: 'human:local:operator' },
+      grant: { kind: 'operator' },
+    };
+    window.history.replaceState({}, '', '/settings');
+    await renderSettings();
+    const account = within(
+      await screen.findByRole('region', { name: /^You\s*Account$/ }),
+    );
+    const device = within(screen.getByRole('region', { name: 'This device' }));
+    const station = within(
+      screen.getByRole('region', { name: /^Your Stations\s*Station$/ }),
+    );
+    expect(station.getByText('Owner')).toBeTruthy();
+    expect(station.getByText('Connected')).toBeTruthy();
+    for (const [group, links] of [
+      [
+        account,
+        {
+          Account:
+            'account-preferences&highlight=personal-all-engines-approval',
+          Appearance: 'appearance&highlight=theme',
+          'Chat preferences': 'chat&highlight=model-picker-preferences',
+        },
+      ],
+      [
+        device,
+        {
+          'Chat layout': 'chat&highlight=chat-auto-float-browser',
+          Notifications: 'notifications&highlight=push-notifications',
+          Voice: 'voice&highlight=speech-to-text',
+          'Keyboard shortcuts':
+            'keyboard-shortcuts&highlight=keyboard-shortcuts',
+        },
+      ],
+      [
+        station,
+        {
+          'Permissions and safety':
+            'permissions&highlight=default-approval-mode',
+          Workspaces: 'agent-runs&highlight=default-workspace-isolation',
+          'Privacy and data': 'telemetry&highlight=usage-telemetry',
+          Memory: 'knowledge&highlight=knowledge-conversation-history',
+          Updates: 'system&highlight=core-app-updates',
+        },
+      ],
+    ] as const) {
+      for (const [label, section] of Object.entries(links)) {
+        expect(
+          group.getByRole('link', { name: label }).getAttribute('href'),
+        ).toBe(`/settings?view=${section}`);
+      }
+    }
+    fireEvent.click(
+      station.getByRole('link', { name: 'Permissions and safety' }),
+    );
+    expect(navigateMock).toHaveBeenCalledWith(
+      '/settings?view=permissions&highlight=default-approval-mode',
+    );
+  });
+
+  test('a Member can view the current approval mode but cannot edit or save it', async () => {
+    overviewPreviewEnabled = true;
+    pluginVisibilityRefused = true;
+    settingsObservation = {
+      schemaVersion: 'station.authority-observation/v1',
+      environmentId: 'local-station',
+      principal: { kind: 'human', id: 'human:account:member' },
+      grant: {
+        kind: 'device',
+        deviceId: 'paired-device',
+        grantedScopes: ['config:read'],
+      },
+    };
+    configSnapshot = {
+      config: { ...INITIAL_CONFIG, defaultApprovalMode: 'ask' },
+      dataUpdatedAt: 2,
+    };
+    window.history.replaceState({}, '', '/settings?view=permissions');
+    await renderSettings();
+    const approval = await screen.findByRole<HTMLSelectElement>('combobox', {
+      name: 'Default approval mode',
+    });
+    expect(approval.value).toBe('ask');
+    expect(approval.matches(':disabled')).toBe(true);
+    expect(
+      screen.getByText(
+        'Members can view Station settings. Owners can change them.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(updateConfig).not.toHaveBeenCalled();
+  });
+
+  test('saved Stations use their own verified access when listed in Overview', async () => {
+    overviewPreviewEnabled = true;
+    const remote: SavedConnection = {
+      profileVersion: 4,
+      id: 'shared',
+      name: 'Shared Station',
+      environmentId: 'shared-environment',
+      url: 'https://shared.example.test',
+      endpoints: [],
+      selectedEndpointId: '',
+      accessMethods: [],
+      selectedAccessMethodId: '',
+      authProtocolVersion: null,
+      credentialRef: { credentialVersion: 1, kind: 'connection', id: 'shared' },
+      capabilities: null,
+      credentialState: 'device-session',
+    };
+    savedOverviewStations = [remote];
+    deviceSetupScope = {
+      apiBase: 'http://station.test',
+      authorityKey: 'owner',
+      isCurrent: () => true,
+    };
+    const requestScope = {
+      apiBase: remote.url,
+      authorityKey: 'member',
+      isCurrent: () => true,
+    };
+    const restore = installStationConnectionAuthorityCapture(async (id) => {
+      expect(id).toBe(remote.id);
+      return {
+        requestScope,
+        mutationAllowed: false,
+        isCurrent: requestScope.isCurrent,
+        release: () => {},
+      };
+    });
+    setClientCredentialResolver(() => ({
+      origin: remote.url,
+      requestAuthority: requestScope,
+      transport: async (url) => {
+        expect(String(url)).toBe(`${remote.url}/api/auth/authority`);
+        return Response.json({
+          schemaVersion: 'station.authority-observation/v1',
+          environmentId: remote.environmentId,
+          principal: { kind: 'human', id: 'human:account:member' },
+          grant: {
+            kind: 'device',
+            deviceId: 'shared-device',
+            grantedScopes: ['orchestration:read'],
+          },
+        });
+      },
+    }));
+    try {
+      await renderSettings();
+      expect(await screen.findByText('Member')).toBeTruthy();
+      expect(screen.getByText('Reachable')).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Open Shared Station' }),
+      );
+      await waitFor(() =>
+        expect(switchOverviewStation).toHaveBeenCalledWith('shared'),
+      );
+    } finally {
+      setClientCredentialResolver(undefined);
+      restore();
+      deviceSetupScope = null;
+    }
+  });
 
   test('Diagnostics opens a database storage report and shows the store warning', async () => {
     storagePreviewEnabled = true;

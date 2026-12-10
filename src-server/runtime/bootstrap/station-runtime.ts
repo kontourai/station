@@ -2108,6 +2108,12 @@ export class StationRuntime {
         description:
           'See reported subscription limits and reset times from the header. Station refreshes the readings while the app is open.',
       });
+      this.featurePreviews.bind({
+        id: 'settings-overview',
+        label: 'Settings overview',
+        description:
+          'Open Settings to an overview of your account, this device, and the Stations you can reach.',
+      });
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
