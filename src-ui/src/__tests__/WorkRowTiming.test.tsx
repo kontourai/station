@@ -1,0 +1,177 @@
+// @vitest-environment jsdom
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { createRef } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { InboxRow } from '../components/chat-dock/ChatDockInboxRows';
+import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
+import { WorkspaceChatRow } from '../components/chat-dock/WorkspaceChatRows';
+import type { HomeWorkItem } from '../views/home/home-view-model';
+import type { WorkFactsById } from '../views/home/work-facts';
+import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
+
+vi.mock('../contexts/ProjectsContext', () => ({
+  useProjects: () => ({ projects: [] }),
+}));
+
+const NOW = Date.parse('2026-08-18T12:00:00Z');
+
+function workItem(overrides: Partial<HomeWorkItem> = {}): HomeWorkItem {
+  return {
+    id: 'chat:shared',
+    kind: 'chat',
+    kindLabel: 'Direct chat',
+    title: 'Shared row title',
+    projectLabel: 'Shared project',
+    agentLabel: 'Claude Code',
+    modelLabel: 'Sonnet',
+    updatedAt: NOW - 60_000,
+    lifecycleLabel: 'Running',
+    chatSessionId: 'shared',
+    ...overrides,
+  };
+}
+
+function renderSheetHost(item: HomeWorkItem, workFacts?: WorkFactsById) {
+  return renderWithIsolatedConnections(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <MobileInboxPanel
+        open
+        tasks={[item]}
+        activeChatSessionId={null}
+        triggerRef={createRef<HTMLButtonElement>()}
+        onClose={vi.fn()}
+        onFocusChat={vi.fn()}
+        onOpenConversation={vi.fn()}
+        onOpenSession={vi.fn()}
+        now={NOW}
+        workFacts={workFacts}
+      />
+    </QueryClientProvider>,
+  );
+}
+
+describe('work row timing', () => {
+  const isoMinutesAgo = (minutes: number) =>
+    new Date(NOW - minutes * 60_000).toISOString();
+
+  const renderChatsRow = (item: HomeWorkItem, workFacts?: WorkFactsById) =>
+    render(
+      <WorkspaceChatRow
+        item={item}
+        now={NOW}
+        snoozed={false}
+        onActivate={vi.fn()}
+        workFacts={workFacts}
+      />,
+    );
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it.each([0, 2])(
+    'ticks from the turn start with %i sub-agents',
+    (childWorkCount) => {
+      const item = workItem({ updatedAt: NOW - 500 });
+      const turnStartedAt = new Date(NOW - 779_000).toISOString();
+      renderChatsRow(
+        item,
+        new Map([[item.id, { activity: { turnStartedAt, childWorkCount } }]]),
+      );
+
+      const name = /Shared row title/;
+      const row = screen.getByRole('button', {
+        name,
+        description: 'Running for 12 minutes',
+      });
+      expect(within(row).getByText('12m')).not.toBeNull();
+
+      act(() => vi.advanceTimersByTime(1000));
+      expect(within(row).getByText('13m')).not.toBeNull();
+      expect(
+        screen.getByRole('button', {
+          name,
+          description: 'Running for 13 minutes',
+        }),
+      ).toBe(row);
+    },
+  );
+
+  it('omits the duration when the host has no recorded turn start', () => {
+    renderChatsRow(workItem({ updatedAt: NOW - 500 }));
+
+    const row = screen.getByRole('button', {
+      name: /Shared row title.*Running/,
+      description: '',
+    });
+    expect(within(row).queryByText(/^(?:just )?now$/)).toBeNull();
+  });
+
+  it.each(['Chats', 'mobile Inbox', 'desktop Inbox'])(
+    'shows elapsed and quiet time in %s',
+    (surface) => {
+      const item = workItem({
+        updatedAt: NOW - 500,
+        turnProgress: {
+          lastProgressEventAt: isoMinutesAgo(5),
+          progressSilence: {
+            detectedAt: new Date(NOW).toISOString(),
+            silentSinceEventAt: isoMinutesAgo(5),
+            windowMs: 300_000,
+            provider: 'claude',
+          },
+        },
+      });
+      const fact = { activity: { turnStartedAt: isoMinutesAgo(34) } };
+      const facts = new Map([[item.id, fact]]);
+      if (surface === 'Chats') renderChatsRow(item, facts);
+      else if (surface === 'mobile Inbox') renderSheetHost(item, facts);
+      else
+        render(
+          <InboxRow
+            item={item}
+            now={NOW}
+            facts={fact}
+            isCurrent={false}
+            isSnoozed={false}
+            onActivate={vi.fn()}
+          />,
+        );
+
+      const row = screen.getByRole('button', {
+        name: /Shared row title/,
+        description: 'Running for 34 minutes, quiet for 5 minutes',
+      });
+      expect(within(row).getByText('34m · quiet 5m')).not.toBeNull();
+    },
+  );
+
+  it('keeps relative last activity for idle chats', () => {
+    const item = workItem({
+      lifecycleLabel: 'Ready',
+      updatedAt: NOW - 420_000,
+    });
+    renderChatsRow(
+      item,
+      new Map([[item.id, { activity: { turnStartedAt: isoMinutesAgo(34) } }]]),
+    );
+
+    const row = screen.getByRole('button', {
+      name: /Shared row title.*Idle/,
+      description: '',
+    });
+    expect(within(row).getByText('7m')).not.toBeNull();
+  });
+});

@@ -26,7 +26,6 @@ import type {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
-  cleanup,
   fireEvent,
   render,
   screen,
@@ -34,7 +33,7 @@ import {
   within,
 } from '@testing-library/react';
 import { createRef } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { snoozeChoices } from '../components/inbox-row/snooze-presets';
 
 vi.mock('../contexts/ProjectsContext', () => ({
@@ -49,12 +48,11 @@ import {
   inboxRowIconAgent,
 } from '../components/chat-dock/ChatDockInboxRows';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
-import { WorkspaceChatRow } from '../components/chat-dock/WorkspaceChatRows';
 import { navigationStore } from '../contexts/navigation-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import { buildHomeWorkItems } from '../views/home/home-view-model';
-import { buildWorkFacts, type WorkFactsById } from '../views/home/work-facts';
+import { buildWorkFacts } from '../views/home/work-facts';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
 const NOW = Date.parse('2026-08-18T12:00:00Z');
@@ -161,7 +159,6 @@ function renderSheetHost(
   item: HomeWorkItem,
   onCloseChat = vi.fn(),
   agents?: typeof AGENTS,
-  workFacts?: WorkFactsById,
 ) {
   return renderWithIsolatedConnections(
     <QueryClientProvider
@@ -181,7 +178,6 @@ function renderSheetHost(
         onCloseChat={onCloseChat}
         now={NOW}
         agents={agents}
-        workFacts={workFacts}
       />
     </QueryClientProvider>,
   );
@@ -202,127 +198,6 @@ function expectSharedRowAnatomy(root: ParentNode, recency = '1m ago') {
   expect(root.querySelector('.inbox-row__word')?.textContent).toBe('Running');
   expect(root.querySelector('.inbox-row__time')?.textContent).toBe(recency);
 }
-
-describe('work row timing', () => {
-  const isoMinutesAgo = (minutes: number) =>
-    new Date(NOW - minutes * 60_000).toISOString();
-
-  const renderChatsRow = (item: HomeWorkItem, workFacts?: WorkFactsById) =>
-    render(
-      <WorkspaceChatRow
-        item={item}
-        now={NOW}
-        snoozed={false}
-        onActivate={vi.fn()}
-        workFacts={workFacts}
-      />,
-    );
-
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-    vi.setSystemTime(NOW);
-  });
-
-  afterEach(() => {
-    cleanup();
-    vi.useRealTimers();
-  });
-
-  it.each([0, 2])(
-    'ticks from the turn start with %i sub-agents',
-    (childWorkCount) => {
-      const item = workItem({ updatedAt: NOW - 500 });
-      const turnStartedAt = new Date(NOW - 779_000).toISOString();
-      renderChatsRow(
-        item,
-        new Map([[item.id, { activity: { turnStartedAt, childWorkCount } }]]),
-      );
-
-      const name = /Shared row title/;
-      const row = screen.getByRole('button', {
-        name,
-        description: 'Running for 12 minutes',
-      });
-      expect(within(row).getByText('12m')).not.toBeNull();
-
-      act(() => vi.advanceTimersByTime(1000));
-      expect(within(row).getByText('13m')).not.toBeNull();
-      expect(
-        screen.getByRole('button', {
-          name,
-          description: 'Running for 13 minutes',
-        }),
-      ).toBe(row);
-    },
-  );
-
-  it('omits the duration when the host has no recorded turn start', () => {
-    renderChatsRow(workItem({ updatedAt: NOW - 500 }));
-
-    const row = screen.getByRole('button', {
-      name: /Shared row title.*Running/,
-      description: '',
-    });
-    expect(within(row).queryByText(/^(?:just )?now$/)).toBeNull();
-  });
-
-  it.each(['Chats', 'mobile Inbox', 'desktop Inbox'])(
-    'shows elapsed and quiet time in %s',
-    (surface) => {
-      const item = workItem({
-        updatedAt: NOW - 500,
-        turnProgress: {
-          lastProgressEventAt: isoMinutesAgo(5),
-          progressSilence: {
-            detectedAt: new Date(NOW).toISOString(),
-            silentSinceEventAt: isoMinutesAgo(5),
-            windowMs: 300_000,
-            provider: 'claude',
-          },
-        },
-      });
-      const fact = { activity: { turnStartedAt: isoMinutesAgo(34) } };
-      const facts = new Map([[item.id, fact]]);
-      if (surface === 'Chats') renderChatsRow(item, facts);
-      else if (surface === 'mobile Inbox')
-        renderSheetHost(item, vi.fn(), undefined, facts);
-      else
-        render(
-          <InboxRow
-            item={item}
-            now={NOW}
-            facts={fact}
-            isCurrent={false}
-            isSnoozed={false}
-            onActivate={vi.fn()}
-          />,
-        );
-
-      const row = screen.getByRole('button', {
-        name: /Shared row title/,
-        description: 'Running for 34 minutes, quiet for 5 minutes',
-      });
-      expect(within(row).getByText('34m · quiet 5m')).not.toBeNull();
-    },
-  );
-
-  it('keeps relative last activity for idle chats', () => {
-    const item = workItem({
-      lifecycleLabel: 'Ready',
-      updatedAt: NOW - 420_000,
-    });
-    renderChatsRow(
-      item,
-      new Map([[item.id, { activity: { turnStartedAt: isoMinutesAgo(34) } }]]),
-    );
-
-    const row = screen.getByRole('button', {
-      name: /Shared row title.*Idle/,
-      description: '',
-    });
-    expect(within(row).getByText('7m')).not.toBeNull();
-  });
-});
 
 describe('shared inbox rows render in both hosts (station#3312)', () => {
   it('retains the inbox search and list position while the conversation is shown', () => {
