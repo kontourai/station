@@ -22,6 +22,18 @@ const ROOTS = [
 // component-scoped custom properties are not legacy and stay out.
 export const LEGACY_TOKEN =
   /var\(\s*(--(?:space|text|radius|font|bg|border|accent|color|error|warning|success|shadow|health|status)-[\w-]+)/g;
+// A solid fill, or the foreground on one, that reads the kit's action role
+// directly. A device accent choice is written onto the Station accent role
+// (`--st-accent` and `--st-on-accent`, lib/accent-contrast.ts), not onto the
+// kit token, so such a fill stays kit green under a custom accent.
+const KIT_ACCENT_FILL =
+  /(?:^|[;{\s])(?:background|background-color|fill):\s*(?:var\(\s*--k-action(?:-contrast)?(?![\w-])|color-mix\([^;]*var\(\s*--k-action(?![\w-]))/g;
+// A callout offers at most one action, drawn as a link; a filled primary
+// button or a second control in its `action` is a finding. The shared API is
+// still a free-form node (step 3 changes it), so this refuses new sites.
+const CALLOUT_TAG = /^PageCallout$/;
+const CALLOUT_CONTROL =
+  /^(?:button|Button|ActionControl|NoticeAction|InlineLink|a|Link)$/;
 const STANDARD_ACTION =
   /(?:__action\b|__confirm\b|--(?:primary|secondary|danger)\b)/;
 const ACTION_TAG = /^(?:button|Button|ActionControl|NoticeAction)$/;
@@ -47,6 +59,12 @@ const REMEDIES = Object.freeze({
     'use StatusChip for a state, Tag for a kind or scope, Count for a number.',
   'retired-button':
     'use primary, secondary, ghost (tone="link" for a link) or danger, at size sm or md.',
+  'kit-accent-fill':
+    'a solid accent fill reads var(--st-accent) (and var(--st-on-accent) for its text), so a custom accent reaches it.',
+  'callout-action':
+    'a callout offers one link action (Button variant="ghost" tone="link"), never a filled primary button or a second control.',
+  'raw-select':
+    'use Select from @kontourai/ui/react (a trigger with .choice-trigger for a menu); a native select has OS chrome.',
   'alert-with-action':
     'use ErrorState with an action (variant="compact" inline). If the action is not a recovery (dismiss, conflict choice, navigation), baseline it with a reason in the PR.',
 });
@@ -313,6 +331,8 @@ export function inspectComponentStyle(file, source) {
     for (const match of css.matchAll(LEGACY_TOKEN)) {
       findings.push({ kind: 'legacy-token', key: match[1] });
     }
+    for (const _fill of css.matchAll(KIT_ACCENT_FILL))
+      findings.push({ kind: 'kit-accent-fill', key: '--k-action' });
     return findings;
   }
   const ast = ts.createSourceFile(
@@ -355,6 +375,54 @@ export function inspectComponentStyle(file, source) {
       const tag = node.tagName.getText(ast);
       if (tag === 'dialog') {
         findings.push({ kind: 'bespoke-dialog', key: tag });
+      }
+      if (CALLOUT_TAG.test(tag)) {
+        const action = node.attributes.properties.find(
+          (attribute) =>
+            ts.isJsxAttribute(attribute) &&
+            attribute.name.getText(ast) === 'action' &&
+            attribute.initializer,
+        );
+        if (action) {
+          let controls = 0;
+          let primary = false;
+          const count = (child) => {
+            if (
+              ts.isJsxOpeningElement(child) ||
+              ts.isJsxSelfClosingElement(child)
+            ) {
+              if (CALLOUT_CONTROL.test(child.tagName.getText(ast))) {
+                controls += 1;
+                for (const attribute of child.attributes.properties)
+                  if (
+                    ts.isJsxAttribute(attribute) &&
+                    attribute.name.getText(ast) === 'variant' &&
+                    attribute.initializer &&
+                    literalAttributeValues(attribute.initializer).includes(
+                      'primary',
+                    )
+                  )
+                    primary = true;
+              }
+            }
+            ts.forEachChild(child, count);
+          };
+          count(action.initializer);
+          // Counted independently, so an inherited filled primary cannot
+          // absorb a new control: a baselined callout that gains a second
+          // control raises `:extra` and fails, though its `:primary` is the
+          // same one the baseline already holds.
+          if (primary)
+            findings.push({ kind: 'callout-action', key: `${tag}:primary` });
+          for (let extra = 1; extra < controls; extra += 1)
+            findings.push({ kind: 'callout-action', key: `${tag}:extra` });
+        }
+      }
+      // A form choice is a Select; a native element brings the OS chevron and
+      // its own height. Only the lowercase tag is the native element: a
+      // component called Select is the shared owner.
+      if (tag === 'select') {
+        findings.push({ kind: 'raw-select', key: tag });
       }
       const resolved = resolveTag(node);
       const badgeName = resolved.badge;
@@ -485,7 +553,7 @@ if (invokedDirectly(import.meta.url)) {
     );
   }
   console.log(
-    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog, state-badge, retired-button or alert-with-action finding(s).`,
+    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog, state-badge, retired-button, raw-select, kit-accent-fill, callout-action or alert-with-action finding(s).`,
   );
   if (added.length) process.exitCode = 1;
   try {

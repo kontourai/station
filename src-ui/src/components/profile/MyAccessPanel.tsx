@@ -27,7 +27,7 @@ export function MyAccessPanel({ compact = false }: { compact?: boolean }) {
   const view = access.data;
   if (compact)
     return (
-      <span>
+      <span className="tool-access-panel--compact">
         {view.station.operator ? 'Operator' : 'Member'} on {view.station.name}
       </span>
     );

@@ -911,6 +911,7 @@ describe('tsc-slot runner', () => {
         'scripts/lib/module-entry.mjs',
         'scripts/lib/typecheck-host-slots.mjs',
         'scripts/lib/slot-holder-exec.mjs',
+        'scripts/lib/liveness-scale.mjs',
         'scripts/lib/heavy-check-slots.mjs',
         'packages/shared/src/process-identity.mjs',
         'packages/shared/src/windows-system-utility.mjs',

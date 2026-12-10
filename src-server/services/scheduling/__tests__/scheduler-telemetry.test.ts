@@ -122,9 +122,12 @@ test('scheduler route requests and confirmed executions export separate populati
       { attributes: { source: 'built-in', status: 'success' }, value: 1 },
     ]);
 
+    // A run whose turn started and ended in failure answers 422 with the run
+    // to open (docs/reference/api.md); only an outcome Station cannot know
+    // (indeterminate, deferred) is a 409.
     for (const [prompt, status] of [
       ['complete', 200],
-      ['fail', 409],
+      ['fail', 422],
       ['refuse', 422],
       ['unknown', 409],
     ] as const) {

@@ -8,9 +8,11 @@ import { JobDetail, relTime } from '../components/scheduler';
 import { jobLabel } from '../components/scheduler/jobName';
 import { runMatchesLink } from '../components/scheduler/runLink';
 import {
-  describeReadFailure,
   ErrorState,
   FilteredEmpty,
+  HeldReadNote,
+  ReadFailure,
+  readFailureRetryable,
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../components/state';
@@ -20,9 +22,9 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { useProjects } from '../contexts/ProjectsContext';
 import { schedulerJobDialogStore } from '../contexts/scheduler-job-dialog-store';
 import { useToast } from '../contexts/ToastContext';
+import { useOnline } from '../hooks/useOnline';
 import {
   useDeleteJob,
-  useRunJob,
   useRunsQuery,
   useSchedulerEvents,
   useSchedulerJobs,
@@ -36,7 +38,7 @@ import {
   hasFinished,
   statusRank,
 } from './schedule/automationRow';
-import { DeleteAutomationDialog } from './schedule/DeleteAutomationDialog';
+import { DeleteAutomationFlow } from './schedule/DeleteAutomationFlow';
 import {
   automationRowId,
   OutcomeLegend,
@@ -76,6 +78,7 @@ export function ScheduleView() {
     error: jobsFailure,
     refetch: refetchJobs,
     isFetching: fetchingJobs,
+    dataUpdatedAt: jobsUpdatedAt = 0,
   } = useSchedulerJobs();
   const {
     data: status,
@@ -85,20 +88,19 @@ export function ScheduleView() {
     refetch: refetchStatus,
     isFetching: fetchingStatus,
   } = useSchedulerStatus();
+  const online = useOnline();
   const runsQuery = useRunsQuery();
   const { data: runs = [], isPending: runsLoading } = runsQuery;
-  const retainedRunsFailure = useRetainedReadFailure(runsQuery);
-  const runsFailure =
-    retainedRunsFailure ??
-    (runsQuery.error
-      ? { error: runsQuery.error, retrying: runsQuery.fetchStatus !== 'idle' }
-      : null);
+  const runsFailure = useRetainedReadFailure(runsQuery, { held: true });
   const agents = useAgents();
   const { projects } = useProjects();
   const schedulerAvailable = !jobsError && !statusError;
+  // Rows from an earlier answer are held when the list was read once.
+  const jobsHeld = jobsUpdatedAt > 0;
+  // A refresh that failed over held rows: the rows stay and say so.
+  const refreshFailed = jobsHeld && jobsError;
   const { isRunning, markErrorShown, getMissedCount } =
     useSchedulerEvents(schedulerAvailable);
-  const runJob = useRunJob();
   const toggleJob = useToggleJob();
   const deleteJob = useDeleteJob();
   const { showToast } = useToast();
@@ -128,13 +130,18 @@ export function ScheduleView() {
   const [retryFailure, setRetryFailure] = useState<ReturnType<
     typeof selectSchedulerFailure
   > | null>(null);
-  const retryButton = useRef<HTMLButtonElement>(null);
+  // The Retry is off while its read is in flight, which drops focus to the
+  // page; it takes focus back when the read ends, if it was where focus was.
+  const failureRef = useRef<HTMLDivElement>(null);
   const returnRetryFocus = useRef(false);
   useEffect(() => {
     if (retryFailure || !returnRetryFocus.current) return;
     returnRetryFocus.current = false;
-    if (document.activeElement === document.body) retryButton.current?.focus();
+    if (document.activeElement === document.body)
+      failureRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
   }, [retryFailure]);
+  const refreshReads = () =>
+    Promise.allSettled([refetchJobs(), refetchStatus()]);
   const [runTarget, setRunTarget] = useState(() =>
     new URLSearchParams(window.location.search).get('run'),
   );
@@ -209,31 +216,30 @@ export function ScheduleView() {
     );
   }, [matchedDeepLinkedJob, navigate, runTarget]);
 
-  // T5 / SHELL-16: a primary action the user pressed always answers, on
-  // success as well as failure.
-  const startRun = useCallback(
+  // T5 / SHELL-16: a primary action the user pressed always answers. Each
+  // row's Run now is the keyed operation of the automation page (`useRunNow`):
+  // a started run is a toast here, and every other end (ran and failed, not
+  // run, couldn't confirm) is the chip in the row's status slot, with the
+  // action that fits it.
+  const runStarted = useCallback(
     (job: SchedulerJob) => {
-      const label = jobLabel(job);
       setRunError(null);
-      runJob.mutate(job.name, {
-        onSuccess: () => {
-          showToast(`Started a run of '${label}'.`);
-        },
-        onError: (e: Error) => {
-          markErrorShown(job.name);
-          const message = errorText(e);
-          setRunError(`Failed to run '${label}': ${message}`);
-          showToast(`Failed to run '${label}': ${message}`);
-        },
-      });
+      showToast(`Started a run of '${jobLabel(job)}'.`);
     },
-    [runJob, showToast, markErrorShown],
+    [showToast],
+  );
+  const runFailed = useCallback(
+    (job: SchedulerJob) => {
+      setRunError(null);
+      markErrorShown(job.name);
+    },
+    [markErrorShown],
   );
 
   // Pause, Resume and Delete answer the same way Run now does: a failure is
   // said on the page and in a toast, never left to a silent refetch.
   const changeJob = useCallback(
-    (job: SchedulerJob, action: PendingRowAction['action']) => {
+    (job: SchedulerJob, action: 'pause' | 'resume') => {
       const label = jobLabel(job);
       setRunError(null);
       const onError = (e: Error) => {
@@ -241,14 +247,12 @@ export function ScheduleView() {
         setRunError(message);
         showToast(message);
       };
-      if (action === 'delete') deleteJob.mutate(job.name, { onError });
-      else
-        toggleJob.mutate(
-          { target: job.name, enabled: action === 'resume' },
-          { onError },
-        );
+      toggleJob.mutate(
+        { target: job.name, enabled: action === 'resume' },
+        { onError },
+      );
     },
-    [deleteJob, toggleJob, showToast],
+    [toggleJob, showToast],
   );
   const pendingAction: PendingRowAction | undefined = deleteJob.isPending
     ? { name: String(deleteJob.variables), action: 'delete' }
@@ -266,41 +270,54 @@ export function ScheduleView() {
 
   // Both scheduler reads failed. What we may say about that is derived from
   // the errors themselves, not assumed — see `selectSchedulerFailure`.
-  if ((jobsError && statusError) || retryFailure) {
-    const notice =
-      retryFailure ?? selectSchedulerFailure(jobsFailure, statusFailure);
-    return (
-      <ErrorState
-        className="schedule__failure"
-        title={notice.title}
-        description={notice.description}
-        action={
-          <Button
-            ref={retryButton}
-            disabled={Boolean(retryFailure) || fetchingJobs || fetchingStatus}
-            onClick={async (event) => {
-              returnRetryFocus.current =
-                event.currentTarget === document.activeElement;
-              setRetryFailure(notice);
-              await Promise.allSettled([refetchJobs(), refetchStatus()]);
-              setRetryFailure(null);
-            }}
-          >
-            Retry
-          </Button>
-        }
-      />
-    );
-  }
+  // With nothing held, that is "Couldn't load automations" and one Retry.
+  // Rows from an earlier answer are never dropped for a failed refresh: they
+  // stay, under the shared held note (below).
+  // It is the family's compact row in the list's place, under the list's own
+  // title, with the page's action still in the frame.
+  const firstFailure =
+    ((jobsError && statusError) || retryFailure) && !jobsHeld
+      ? (retryFailure ?? selectSchedulerFailure(jobsFailure, statusFailure))
+      : null;
 
   const providers = Object.values(status?.providers ?? {});
-  // Scoped to the job actually being run: React Query reports the in-flight
-  // mutation's own variables, so one job's request cannot disable every other
-  // job's Run now.
-  const runPendingJob = runJob.isPending
-    ? (runJob.variables as string | undefined)
-    : undefined;
   const rowIssues = status?.providers['built-in']?.rowIssues ?? [];
+
+  // Runs are on this page when a link names a run whose automation is gone:
+  // the Scheduled run section lists it from the cached run history.
+  const runsOnPage = Boolean(exactRun) && !matchedDeepLinkedJob;
+  const runsHeldFailed = runsOnPage && Boolean(runsFailure?.held);
+  // One held note for the whole page, whichever of its reads failed or while
+  // offline. It sits under the list's title, so a failed jobs read and a failed
+  // runs read never say it twice.
+  // Offline, every held read is as old as the oldest of them.
+  const heldTimes = [
+    ...(refreshFailed || !runsHeldFailed ? [jobsUpdatedAt] : []),
+    ...(runsHeldFailed || (!online && runsOnPage)
+      ? [runsQuery.dataUpdatedAt ?? 0]
+      : []),
+  ].filter((time) => time > 0);
+  const heldNote = (
+    <HeldReadNote
+      since={heldTimes.length ? Math.min(...heldTimes) : 0}
+      failed={Boolean(refreshFailed) || runsHeldFailed}
+      retrying={
+        fetchingJobs ||
+        fetchingStatus ||
+        (runsHeldFailed && Boolean(runsQuery.isFetching))
+      }
+      onRefresh={
+        (!refreshFailed ||
+          readFailureRetryable(jobsFailure ?? statusFailure)) &&
+        (!runsHeldFailed || runsFailure?.retryable)
+          ? () => {
+              if (refreshFailed || !runsHeldFailed) void refreshReads();
+              if (runsHeldFailed) void runsQuery.refetch();
+            }
+          : undefined
+      }
+    />
+  );
 
   return (
     <div className="schedule">
@@ -320,12 +337,33 @@ export function ScheduleView() {
         </Button>
       </PageFrameActions>
 
-      {isLoading || loadingStatus ? (
+      {firstFailure ? (
+        <PageSection title="All automations" className="automations-section">
+          <div ref={failureRef} className="schedule__failure">
+            <ErrorState
+              variant="compact"
+              title="Couldn't load automations"
+              description={firstFailure.description}
+              retrying={Boolean(retryFailure) || fetchingJobs || fetchingStatus}
+              onRetry={async () => {
+                returnRetryFocus.current =
+                  failureRef.current?.contains(document.activeElement) ?? false;
+                setRetryFailure(firstFailure);
+                await refreshReads();
+                setRetryFailure(null);
+              }}
+            />
+          </div>
+        </PageSection>
+      ) : isLoading || loadingStatus ? (
         <SkeletonBlock count={4} label="Loading automations" />
       ) : (
         <>
+          {/* The held note (under the list's title, below) is the one answer
+              for a refresh that failed, and for being offline; the status
+              notice speaks only when the list itself read fine. */}
           <SchedulerNotice
-            statusError={statusError}
+            statusError={statusError && !refreshFailed}
             providers={providers}
             onRetry={() => void refetchStatus()}
           />
@@ -349,20 +387,11 @@ export function ScheduleView() {
           )}
           {runError && <p role="alert">{runError}</p>}
 
-          {runTarget && runsFailure ? (
-            <ErrorState
-              variant="compact"
-              title="Run history unavailable"
-              description={describeReadFailure(runsFailure.error)}
-              action={
-                <Button
-                  size="sm"
-                  pending={runsFailure.retrying}
-                  onClick={() => void runsQuery.refetch()}
-                >
-                  Retry
-                </Button>
-              }
+          {runTarget && runsFailure && !runsOnPage ? (
+            <ReadFailure
+              thing="run history"
+              failure={runsFailure}
+              onRetry={() => void runsQuery.refetch()}
             />
           ) : runTarget && runsLoading && !exactRun ? (
             <SkeletonBlock count={1} label="Loading scheduled run" />
@@ -380,22 +409,26 @@ export function ScheduleView() {
                 name={exactRun.sourceId ?? qualifiedRun?.jobName ?? ''}
                 providerId={exactRun.providerId}
                 autoOpenRun={runTarget}
+                showHistoryNotice={false}
               />
             </section>
           )}
 
           {jobs.length === 0 ? (
-            !exactRun && (
-              <ScheduleEmptyState
-                onSelectTemplate={(template) => {
-                  if (authority)
-                    schedulerJobDialogStore.open({
-                      authority,
-                      prefill: template,
-                    });
-                }}
-              />
-            )
+            <>
+              {heldNote}
+              {!exactRun && (
+                <ScheduleEmptyState
+                  onSelectTemplate={(template) => {
+                    if (authority)
+                      schedulerJobDialogStore.open({
+                        authority,
+                        prefill: template,
+                      });
+                  }}
+                />
+              )}
+            </>
           ) : (
             <>
               <PageSection
@@ -409,6 +442,7 @@ export function ScheduleView() {
                 className="automations-section"
                 actions={<OutcomeLegend jobs={jobs} />}
               >
+                {heldNote}
                 {filtering && (
                   <div className="schedule__filter">
                     <TableFilter
@@ -432,10 +466,10 @@ export function ScheduleView() {
                     onOpen={openAutomation}
                     isRunning={isRunning}
                     getMissedCount={getMissedCount}
-                    runPendingJob={runPendingJob}
                     pendingAction={pendingAction}
                     actions={{
-                      onRun: startRun,
+                      onRunStarted: runStarted,
+                      onRunFailed: runFailed,
                       onPause: (job, running) => {
                         if (!running) {
                           changeJob(job, 'pause');
@@ -474,21 +508,17 @@ export function ScheduleView() {
         </>
       )}
       {deleteTarget && (
-        <DeleteAutomationDialog
-          label={jobLabel(deleteTarget)}
+        <DeleteAutomationFlow
+          job={deleteTarget}
+          deleteJob={deleteJob}
           canPause={
             deleteTarget.enabled && !hasFinished(deleteTarget, Date.now())
           }
-          pending={false}
-          error={null}
           onPause={() => {
             changeJob(deleteTarget, 'pause');
             setDeleteTarget(null);
           }}
-          onDelete={() => {
-            changeJob(deleteTarget, 'delete');
-            setDeleteTarget(null);
-          }}
+          onDeleted={() => setDeleteTarget(null)}
           onCancel={() => {
             setFocusMenuOf(deleteTarget);
             setDeleteTarget(null);

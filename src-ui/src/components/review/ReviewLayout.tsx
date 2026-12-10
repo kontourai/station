@@ -147,7 +147,7 @@ export function ReviewLayout({
   ];
   const sourceNotices = [
     failedSources.length > 0
-      ? `Failed to load: ${failedSources.join(', ')}. Items may be pending that are not shown.`
+      ? `Couldn't load: ${failedSources.join(', ')}. Items may be pending that are not shown.`
       : null,
     ...partialNotices,
   ].filter((notice): notice is string => notice !== null);
@@ -287,7 +287,7 @@ export function ReviewLayout({
         searchPlaceholder="Search reviews…"
         listEmptyTitle={
           sourceNotices.length > 0
-            ? 'Some reviews could not load'
+            ? "Couldn't load some reviews"
             : 'Nothing to review'
         }
         listEmptyDescription={

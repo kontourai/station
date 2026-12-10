@@ -102,7 +102,7 @@ describe('coding pane layout read failure (Review H1)', () => {
 
       expect(screen.getByRole('alert')).toBeTruthy();
       expect(
-        screen.getByText("Unable to load this Project's layout"),
+        screen.getByText("Couldn't load this Project's layout"),
       ).toBeTruthy();
       expect(screen.getByText('Try again in a moment.')).toBeTruthy();
       expect(screen.queryByText('layout read failed')).toBeNull();

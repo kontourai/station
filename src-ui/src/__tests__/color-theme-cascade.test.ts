@@ -605,7 +605,8 @@ describe('color theme cascade', () => {
         expect(dark['--accent-primary']).toBe(mocha.accents.mauve.brand);
         expect(dark['--text-on-accent']).toBe(mocha.accents.mauve.contrast);
         expect(dark['--k-focus-ring']).toBe(mocha.accents.mauve.brand);
-        expect(dark['--error-text']).toBe(mocha.variables['--error-text']);
+        // Status colour follows the theme's roles: the danger role reads --k-negative.
+        expect(dark['--k-negative']).toBe(mocha.roles['--k-negative']);
         expect(dark['color-scheme']).toBe('dark');
 
         await page.evaluate(() => {
@@ -855,7 +856,7 @@ describe('color theme cascade', () => {
           expect(v['--k-action']).toBe(fl.accents[accent]!.brand);
           expect(v['--k-brand']).toBe(fl.accents[accent]!.brand);
           expect(v['--syntax-keyword']).toBe(fl.variables['--syntax-keyword']);
-          expect(v['--error-text']).toBe(fl.variables['--error-text']);
+          expect(v['--k-negative']).toBe(fl.roles['--k-negative']);
           expect(v['color-scheme']).toBe(fl.mode);
         } finally {
           await page.close();

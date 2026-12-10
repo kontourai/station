@@ -123,7 +123,7 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
         // with Retry; with stale agents still listed, one banner says so.
         error={agentsLoadFailed ? agentsLoadError : undefined}
         onRetry={() => void refetchAgents()}
-        listErrorTitle="Couldn’t load agents"
+        listErrorTitle="Couldn't load agents"
         listIntro={
           agentsLoadFailed && listItems.length > 0 ? (
             <ErrorState

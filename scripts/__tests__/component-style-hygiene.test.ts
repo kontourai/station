@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
@@ -188,6 +188,112 @@ describe('component and style policy', () => {
         inspectComponentStyle('src-ui/src/views/Panel.tsx', source),
       ).toEqual([]);
     }
+  });
+  it('flags a native select, and nothing the shared Select or a trigger renders', () => {
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/views/Panel.tsx',
+        '<><select value={v} onChange={set}><option>a</option></select><select /></>',
+      ),
+    ).toEqual([
+      { kind: 'raw-select', key: 'select' },
+      { kind: 'raw-select', key: 'select' },
+    ]);
+    for (const source of [
+      '<Select value={v} onChange={set} options={options} />',
+      '<Kit.Select value={v} />',
+      '<button type="button" className="choice-trigger">Model</button>',
+      'const note = "<select>";',
+    ]) {
+      expect(
+        inspectComponentStyle('src-ui/src/views/Panel.tsx', source),
+      ).toEqual([]);
+    }
+  });
+  it('flags a solid fill that reads the kit action token, and not the accent role or a soft tint of another token', () => {
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/views/Panel.css',
+        [
+          '.a { background: var(--k-action); color: var(--k-action-contrast); }',
+          '.b { background: color-mix(in srgb, var(--k-action) 12%, var(--k-panel)); }',
+          '.c { fill: var(--k-action, var(--k-brand)); }',
+        ].join(' '),
+      ),
+    ).toEqual([
+      { kind: 'kit-accent-fill', key: '--k-action' },
+      { kind: 'kit-accent-fill', key: '--k-action' },
+      { kind: 'kit-accent-fill', key: '--k-action' },
+    ]);
+    for (const css of [
+      '.a { background: var(--st-accent); color: var(--st-on-accent); }',
+      '.b { background: var(--k-action-soft); }',
+      '.c { color: var(--k-action); border-color: var(--k-action); }',
+      '.d { /* background: var(--k-action); */ }',
+    ])
+      expect(inspectComponentStyle('src-ui/src/views/Panel.css', css)).toEqual(
+        [],
+      );
+  });
+  it('flags a callout whose action is a primary button or holds a second control, and not one link', () => {
+    const file = 'src-ui/src/views/Panel.tsx';
+    expect(
+      inspectComponentStyle(
+        file,
+        '<PageCallout calloutId="a" action={<><Button variant="primary">Open</Button><InlineLink to="/x">More</InlineLink></>} />',
+      ),
+    ).toEqual([
+      { kind: 'callout-action', key: 'PageCallout:primary' },
+      { kind: 'callout-action', key: 'PageCallout:extra' },
+    ]);
+    expect(
+      inspectComponentStyle(
+        file,
+        '<PageCallout calloutId="a" action={<Button variant="primary">Start</Button>} />',
+      ),
+    ).toEqual([{ kind: 'callout-action', key: 'PageCallout:primary' }]);
+    for (const source of [
+      '<PageCallout calloutId="a" action={<Button variant="ghost" tone="link">Open</Button>} />',
+      '<PageCallout calloutId="a" action={<InlineLink to="/x">Open</InlineLink>} />',
+      '<PageCallout calloutId="a">Nothing to do.</PageCallout>',
+      '<Panel action={<><Button variant="primary">A</Button><Button>B</Button></>} />',
+    ])
+      expect(inspectComponentStyle(file, source)).toEqual([]);
+  });
+  it('a baselined callout that gains a control fails: the inherited primary does not absorb it', () => {
+    // The real baselined site: the automation callout's one filled primary.
+    const file = 'src-ui/src/views/schedule/AutomationFacts.tsx';
+    const baseline = JSON.parse(
+      readFileSync('scripts/component-style-hygiene-baseline.json', 'utf8'),
+    ).files;
+    expect(baseline[file]['callout-action:PageCallout:primary']).toBe(1);
+    const source = (action: string) =>
+      `<PageCallout calloutId="a" action={${action}} />`;
+    const inventoryOf = (action: string) => {
+      const counts: Record<string, number> = {};
+      for (const { kind, key } of inspectComponentStyle(file, source(action)))
+        counts[`${kind}:${key}`] = (counts[`${kind}:${key}`] ?? 0) + 1;
+      return { [file]: counts };
+    };
+    // Today's shape matches the baseline: nothing new.
+    expect(
+      compareComponentStyle(
+        inventoryOf('<Button variant="primary">Go</Button>'),
+        baseline,
+      ),
+    ).toEqual([]);
+    // A second, then a third control: each is a new finding, though the
+    // primary is the one the baseline already holds.
+    for (const [extra, added] of [
+      ['<Button>More</Button>', 1],
+      ['<Button>More</Button><Button>Again</Button>', 2],
+    ] as const)
+      expect(
+        compareComponentStyle(
+          inventoryOf(`<><Button variant="primary">Go</Button>${extra}</>`),
+          baseline,
+        ),
+      ).toEqual([{ file, key: 'callout-action:PageCallout:extra', added }]);
   });
   it('reads the kit badge and the retired Button props through an import alias, a namespace import and a conditional', () => {
     const file = 'src-ui/src/views/Panel.tsx';

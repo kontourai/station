@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { PAIRING_STATE_COPY_IDS, pairingStateCopy } from '../pairing-copy.js';
+import {
+  PAIRING_LABELS,
+  PAIRING_STATE_COPY_IDS,
+  pairingStateCopy,
+} from '../pairing-copy.js';
 
 /**
  * station#3849. The map exists to stop three components wording two pairing
@@ -95,5 +99,30 @@ describe('pairing-state copy (station#3849)', () => {
     expect(pairingStateCopy('declined-device', 'Kontour').message).toBe(
       'Kontour declined this device. Request access again if that was unexpected.',
     );
+  });
+});
+
+describe('pairing labels (#6048)', () => {
+  it('names each pairing action once, with none of the retired words', () => {
+    const labels = Object.values(PAIRING_LABELS);
+    expect(new Set(labels).size, 'two actions share one label').toBe(
+      labels.length,
+    );
+    for (const label of labels) {
+      // "Pair phone", "Revoke" and "host" are the words these replace.
+      expect(label).not.toMatch(/\b(?:pair|revoke|hosts?)\b/i);
+    }
+  });
+
+  it('uses the words the glossary gives the Connect a device flow, and no others', () => {
+    // Exact: a label no surface renders is a second word for an action. The
+    // component tests for each surface render these values.
+    expect(PAIRING_LABELS).toEqual({
+      connectDevice: 'Connect a device',
+      scanQrCode: 'Scan a QR code',
+      enterPairingCode: 'Enter a pairing code',
+      removeDevice: 'Remove',
+      devicesWithAccess: 'Devices with access',
+    });
   });
 });

@@ -488,7 +488,7 @@ describe('ProjectLayoutRenderer', () => {
     [
       'the catalog failing',
       { isError: true, entries: [], refetch: vi.fn() },
-      'Couldn’t load coding workspace',
+      "Couldn't load coding workspace",
     ],
     ['no Coding occurrence', { entries: [] }, 'Coding workspace unavailable'],
   ])('%s still shows the one centre Chat', (_state, catalog, text) => {
@@ -918,7 +918,7 @@ describe('ProjectLayoutRenderer', () => {
     render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />);
 
     expect(screen.getByRole('alert').textContent).toContain(
-      'Couldn’t load coding workspace',
+      "Couldn't load coding workspace",
     );
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
@@ -968,7 +968,7 @@ describe('ProjectLayoutRenderer', () => {
       <ProjectLayoutRenderer projectSlug="project-route" layoutSlug="coding" />,
     );
 
-    expect(screen.queryByText('Couldn’t load coding workspace')).toBeNull();
+    expect(screen.queryByText("Couldn't load coding workspace")).toBeNull();
     // The Coding occurrence is the layout's Chat position: the stack's Chat
     // page, never a pane of the host.
     expect(screen.getByTestId('coding-center-chat')).toBeTruthy();

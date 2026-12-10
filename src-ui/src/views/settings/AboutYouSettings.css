@@ -30,7 +30,7 @@
 }
 /* The choice shows on the option, not only in the radio dot. */
 .about-you__option:has(input:checked) {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel-raised);
 }
 .about-you__option:focus-within {

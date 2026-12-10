@@ -661,7 +661,7 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     const { container } = await renderProjectPage();
 
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText('Could not load project')).toBeTruthy();
+    expect(screen.getByText("Couldn't load project")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(container.querySelector('.project-page__loading')).toBeNull();
     expect(screen.queryByText('Loading…')).toBeNull();
@@ -778,7 +778,7 @@ describe('ProjectPage (#762 query-failure regression)', () => {
 
     await renderProjectPage();
 
-    expect(screen.getByText('Could not load layouts')).toBeTruthy();
+    expect(screen.getByText("Couldn't load layouts")).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: /^Open Healthy pane$/ }),
     ).toBeNull();
@@ -790,9 +790,9 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     );
     const picker = screen.getByRole('dialog', { name: 'Add workspace pane' });
     expect(within(picker).getByRole('alert').textContent).toContain(
-      'Could not load layouts.',
+      "Couldn't load layouts.",
     );
-    expect(screen.queryByRole('dialog', { name: 'Add Layout' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Add layout' })).toBeNull();
     expect(navigationMocks.navigate).not.toHaveBeenCalled();
   });
 
@@ -920,13 +920,13 @@ describe('ProjectPage (#762 query-failure regression)', () => {
 
     expect(screen.getByRole('button', { name: /Coding/ })).toBeTruthy();
     // A pane-catalog failure is not the project page's failure any more.
-    expect(screen.queryByText('Couldn’t load panes')).toBeNull();
+    expect(screen.queryByText("Couldn't load panes")).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: '+ Add pane' }));
 
     // The Project room on the same page has its own Retry: ask the picker's.
     const failure = screen
-      .getByText('Couldn’t load panes')
+      .getByText("Couldn't load panes")
       .closest<HTMLElement>('[role="alert"]');
     fireEvent.click(within(failure!).getByRole('button', { name: 'Retry' }));
     expect(sdkMocks.refetchPanes).toHaveBeenCalledTimes(1);

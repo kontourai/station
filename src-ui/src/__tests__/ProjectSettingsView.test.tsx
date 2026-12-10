@@ -1171,7 +1171,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     };
     sdkMocks.modelConnectionsError = new Error('Model catalog unavailable');
     renderProjectSettings('model');
-    expect(screen.getByText('Could not load providers')).toBeTruthy();
+    expect(screen.getByText("Couldn't load providers")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(sdkMocks.modelConnectionsRefetch).toHaveBeenCalledOnce();
     expect(inputValue(screen.getByLabelText('Provider'))).toBe(
@@ -1202,7 +1202,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
 
     expectPageFullRoot(container);
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText('Could not load project settings')).toBeTruthy();
+    expect(screen.getByText("Couldn't load project settings")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('Project not found')).toBeNull();
     expect(screen.queryByLabelText('Loading project')).toBeNull();

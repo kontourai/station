@@ -1,0 +1,25 @@
+{
+  "revision": "db9502196770c135ce828ffda3367a624dc9d063",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Edited: the scheduler paragraph now says the built-in scheduler advertises the run-key window as requestKeyReplayMs on its provider row and that Check sends a key again only inside it less an hour. Checked against builtin-scheduler.ts (requestKeyReplayMs = RUN_REQUEST_KEY_RETENTION_MS), scheduler-service.ts (listProviders carries it), scheduler.ts (contract field) and useRunNow.ts (withinReplayWindow); the 7-day replay and 7-day refusal claims beside it are unchanged and still match RUN_REQUEST_KEY_RETENTION_MS.","inputs":["docs/architecture/module-map.md","packages/contracts/src/scheduler.ts","src-server/services/__tests__/scheduler.test.ts","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Edited: SchedulerProviderInfo.requestKeyReplayMs is described beside the request-key-replay capability, as a window for a manual run's key only (a create's key lives with its job), with the client rule (younger than the window less an hour, never when absent). Matches the doc comment on the contract field and useRunNow.ts.","inputs":["docs/reference/contracts.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed against the scheduler.ts change (an optional requestKeyReplayMs on SchedulerProviderInfo). The page makes no claim about the provider row's fields or about run-key replay; its 7-day figure at the webhook delivery id is a different mechanism. No change needed.","inputs":["docs/design/automations.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed against the ISchedulerProvider change (an optional readonly requestKeyReplayMs). The page lists no scheduler provider members that this touches; a provider that omits the field is read as advertising no window, so existing plugins are unaffected. No change needed.","inputs":["docs/guides/plugins.md","src-server/providers/provider-interfaces.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed against builtin-scheduler.ts, which gained one readonly field beside capabilities. The page does not describe the scheduler's provider row or request keys. No change needed.","inputs":["docs/guides/starter-work.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed against builtin-scheduler.ts. The new field is a constant (RUN_REQUEST_KEY_RETENTION_MS), not a setting, and the page names no scheduler key retention. No change needed.","inputs":["docs/reference/config.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed against the scheduler.ts contract change. The page does not enumerate SchedulerProviderInfo fields. No change needed.","inputs":["docs/reference/shared.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed against the scheduler.ts contract change; the page describes the docs tool, not scheduler provider rows. The generated corpus was regenerated after the module-map and contracts edits. No change needed.","inputs":["docs/reference/station-docs.md","packages/contracts/src/scheduler.ts","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed against scheduler.ts, scheduler-service.ts and builtin-scheduler.ts. The GET /scheduler/providers paragraph now lacks requestKeyReplayMs; that page is not edited in this lane, and the text to apply at integration is in impl/aw-1/fix-round-2-docs-text.md (List Scheduler Providers block, with the window).","inputs":["docs/reference/api.md","packages/contracts/src/scheduler.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-service.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed against runtime-event-projection.ts: an approval that opened before its tool started is now bound to the tool row by exact call id (a Codex request's item id is its call id), else by tool name. The page covers policy delivery and approval guardians, not how a denial reads on its tool row. No change needed.","inputs":["docs/conformance/tool-policy-delivery.md","packages/shared/src/runtime-event-projection.ts"]}
+  ]
+}

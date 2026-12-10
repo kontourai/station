@@ -86,6 +86,7 @@ vi.mock('../../../components/home/HomeCardSlot', () => ({
   ),
 }));
 
+import { forgetOpener, peekOpener } from '../../../hooks/sectionFocusIntent';
 import { OVERVIEW_PRODUCT_NAME } from '../../../lib/productNames';
 import { HomeSurface } from '../HomeSurface';
 
@@ -620,12 +621,167 @@ describe('HomeSurface composition', () => {
 
   test('a failed load sends the reader to Activity rather than counting nothing', () => {
     const { model: m } = renderHome({ workItems: [], workError: true });
-    expect(screen.getByText('Recent work unavailable')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(screen.getByText("Couldn't load recent work")).toBeTruthy();
+    expect(screen.queryByText('Recent work unavailable')).toBeNull();
     expect(m.retryWork).not.toHaveBeenCalled();
+    // The family's one Retry: a ghost button, never a bare <button>.
+    const retries = screen.getAllByRole('button', { name: 'Retry' });
+    expect(retries).toHaveLength(1);
+    expect(retries[0].classList.contains('button--ghost')).toBe(true);
+    const region = screen.getByRole('region', { name: 'Recent work' });
+    expect(
+      [...region.querySelectorAll('button')].filter(
+        (button) => !button.className,
+      ),
+    ).toEqual([]);
+    fireEvent.click(retries[0]);
+    expect(m.retryWork).toHaveBeenCalledTimes(1);
     expect(
       screen.queryAllByRole('button', { name: LEGACY_SURFACE_LABEL }),
     ).toEqual([]);
+  });
+
+  test('rows held over a failed refresh say From {time} with Refresh, in the shared words', () => {
+    const { model: m } = renderHome({
+      workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
+      workHeld: { since: min(5), failed: true },
+    });
+    expect(screen.getByText('Held work')).toBeTruthy();
+    const note = screen.getByRole('status', { name: '' });
+    expect(note.textContent).toMatch(/^From .+·Refresh$/);
+    expect(screen.queryByText(/last known/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(m.retryWork).toHaveBeenCalledTimes(1);
+  });
+
+  test('offline, held rows read Offline · from {time}, with no Refresh and no Retry', async () => {
+    const { onlineManager } = await import('@tanstack/react-query');
+    onlineManager.setOnline(false);
+    try {
+      renderHome({
+        workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
+        workHeld: { since: min(5), failed: false },
+      });
+      expect(screen.getByRole('status').textContent).toMatch(
+        /^Offline · from /,
+      );
+      expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  test('the degraded read is the family row too: one ghost Retry, no description, no bare button', () => {
+    const { model: m } = renderHome({ workItems: [], workDegraded: true });
+    expect(
+      screen.getByText('Recent work is taking longer than expected'),
+    ).toBeTruthy();
+    expect(screen.queryByText("This view hasn't loaded yet.")).toBeNull();
+    const retries = screen.getAllByRole('button', { name: 'Retry' });
+    expect(retries).toHaveLength(1);
+    expect(retries[0].classList.contains('button--ghost')).toBe(true);
+    fireEvent.click(retries[0]);
+    expect(m.retryWork).toHaveBeenCalledTimes(1);
+  });
+
+  // B2: a list says a failure once, in the list. The header's status says
+  // only "Refreshing …" and "Updated".
+  describe('a failed refresh is said once, in the list, never in the header', () => {
+    const failedRefresh = {
+      run: vi.fn(),
+      phase: 'failed' as const,
+      recovering: false,
+    };
+    const headerOf = (name: string) =>
+      screen
+        .getByRole('region', { name })
+        .querySelector<HTMLElement>('.home-view__section-heading')!;
+
+    test('Recent work: held rows over a failed refresh', () => {
+      renderHome({
+        workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
+        workHeld: { since: min(5), failed: true },
+        refreshWork: failedRefresh,
+      });
+      const statements = screen.getAllByText(/couldn.t refresh|^From /i);
+      expect(statements).toHaveLength(1);
+      expect(headerOf('Recent work').textContent).not.toMatch(/refresh/i);
+      expect(
+        headerOf('Recent work').querySelector('.list-refresh__pill'),
+      ).toBeNull();
+    });
+
+    test('Recent work: offline says Offline · from {time} once', async () => {
+      const { onlineManager } = await import('@tanstack/react-query');
+      onlineManager.setOnline(false);
+      try {
+        renderHome({
+          workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
+          workHeld: { since: min(5), failed: false },
+          refreshWork: { ...failedRefresh, phase: 'refreshing' },
+        });
+        expect(screen.getAllByText(/^Offline · from /)).toHaveLength(1);
+        expect(screen.queryByText(/waiting for connection/i)).toBeNull();
+        expect(headerOf('Recent work').textContent).not.toMatch(
+          /waiting|offline|couldn.t/i,
+        );
+      } finally {
+        onlineManager.setOnline(true);
+      }
+    });
+
+    test('Continue (Recent work not drawn) carries the same one note', () => {
+      const only = item('a', 'Held work', 'Station', 3, 'Running');
+      renderHome({
+        workItems: [only],
+        primaryWorkItem: only,
+        workHeld: { since: min(5), failed: true },
+        refreshWork: failedRefresh,
+      });
+      expect(screen.queryByRole('region', { name: 'Recent work' })).toBeNull();
+      const note = screen.getByRole('status', { name: '' });
+      expect(note.textContent).toMatch(/^From .+·Refresh$/);
+      expect(screen.getAllByText(/couldn.t refresh|^From /i)).toHaveLength(1);
+      expect(headerOf('Continue').textContent).not.toMatch(/refresh/i);
+    });
+
+    test('Continue offline reads Offline · from {time} with no Refresh', async () => {
+      const { onlineManager } = await import('@tanstack/react-query');
+      onlineManager.setOnline(false);
+      try {
+        const only = item('a', 'Held work', 'Station', 3, 'Running');
+        renderHome({
+          workItems: [only],
+          primaryWorkItem: only,
+          workHeld: { since: min(5), failed: false },
+          refreshWork: failedRefresh,
+        });
+        expect(screen.getAllByText(/^Offline · from /)).toHaveLength(1);
+        expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      } finally {
+        onlineManager.setOnline(true);
+      }
+    });
+  });
+
+  test('held rows that are fresh and online carry no note at all', () => {
+    renderHome({
+      workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
+      workHeld: { since: min(1), failed: false },
+    });
+    expect(screen.queryByText(/^From /)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
+  test('the New Project card names itself, so closing the route can return focus to it', () => {
+    const { onNavigate } = renderHome({
+      workItems: [item('a', 'Some work', 'Station', 3, 'Running')],
+    });
+    fireEvent.click(screen.getByRole('button', { name: /New Project/ }));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'project-new' });
+    expect(peekOpener()).toBe('home-new-project');
+    forgetOpener();
   });
 
   test('an empty list renders no chart, only the one-line empty state', () => {

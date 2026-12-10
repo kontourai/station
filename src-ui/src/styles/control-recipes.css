@@ -1,5 +1,6 @@
 /* A compact control keeps its geometry while its hit area reaches 44px. */
 .action-row > :is(button, a)::after,
+.write-outcome > button::after,
 .action-overflow__trigger::after,
 .task-notice__details > summary::after,
 .unconfirmed-discard__button::after,
@@ -48,9 +49,20 @@
   padding-inline: var(--k-space-3) var(--k-space-6);
 }
 
+/* The kit Select draws its chevron with borders. It is the one caret the shell
+   shows: the same faint ink and about the same size (10 by 5) as `.choice-caret`
+   and the global native select chevron in index.css. A 7px box with 1.5px
+   borders turns into that V (about 10 wide) when rotated 45 degrees, and it follows the colour
+   theme because it reads the token, not a drawn image. The translate lifts the
+   box so the V, not the box, sits on the control's centre line. */
 .select__chevron {
   right: auto;
   inset-inline-end: var(--k-space-3);
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--st-text-faint);
+  border-bottom: 1.5px solid var(--st-text-faint);
+  transform: translateY(-85%) rotate(45deg);
 }
 
 .content-stack .control--select,

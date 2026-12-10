@@ -20,7 +20,7 @@ import { WorkspacePaneFailure } from '../WorkspacePaneFailure';
 
 /**
  * The pane-failure card's actions (Try again, Close this chat, Minimize) get
- * their 44px floor from the shared `__actions` rule and the card's own CSS, and
+ * their 44px floor from the shared ActionRow hit area and the card's own CSS, and
  * jsdom computes no layout, so nothing demonstrated them. This renders the real
  * card, with the production Chat labels, into Chromium with the real
  * stylesheets at phone widths and measures each control: at least 44px tall and
@@ -30,7 +30,11 @@ import { WorkspacePaneFailure } from '../WorkspacePaneFailure';
  * is why it is measured here rather than in a Playwright spec.
  */
 const REPO_ROOT = resolve(import.meta.dirname, '../../../..');
-const css = ['../../index.css', '../WorkspacePaneFailure.css']
+const css = [
+  '../../index.css',
+  '../../components/state/state-family.css',
+  '../WorkspacePaneFailure.css',
+]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
 assertNoImportsSurvive(css);

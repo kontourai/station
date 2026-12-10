@@ -18,3 +18,35 @@
   margin: 0;
   color: var(--k-text-muted);
 }
+
+/* The boot wait: the page gutter, one short line, and the wait beside Retry. */
+.local-ui-session-wait {
+  display: grid;
+  min-height: 100dvh;
+  align-content: center;
+  justify-items: center;
+  gap: var(--k-space-3);
+  padding: var(--st-space-page);
+  text-align: center;
+}
+
+.local-ui-session-wait p {
+  max-width: 36ch;
+  margin: 0;
+  color: var(--st-text);
+}
+
+.local-ui-session-wait__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--k-space-3);
+}
+
+/* The wait is the chip's own text, so it drops its side margin. */
+.local-ui-session-wait .elapsed-wait {
+  margin-inline-start: 0;
+  color: inherit;
+  font-size: inherit;
+}

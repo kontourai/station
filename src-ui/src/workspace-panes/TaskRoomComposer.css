@@ -63,8 +63,8 @@
   cursor: pointer;
 }
 .task-room-brief-choice input:checked {
-  border-color: var(--k-action);
-  background: var(--k-action);
+  border-color: var(--st-accent);
+  background: var(--st-accent);
 }
 /* The tick, drawn in the action's contrast colour. */
 .task-room-brief-choice input:checked::before {
@@ -74,7 +74,7 @@
   left: 5.5px;
   width: 5px;
   height: 10px;
-  border: solid var(--k-action-contrast);
+  border: solid var(--st-on-accent);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }

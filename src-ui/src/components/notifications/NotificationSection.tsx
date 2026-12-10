@@ -1,6 +1,7 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import type { ReactNode } from 'react';
 import { useNotificationAnswerability } from '../../hooks/useNotificationAnswerability';
+import { PageSection } from '../PageSection';
 import { Empty } from '../state';
 import { useInboxContext } from './inboxContext';
 import { groupByDay } from './inboxPresentation';
@@ -27,19 +28,7 @@ export function NotificationSection({
   // Rows arrive newest first (`sortNotifications`), so day groups are runs.
   const days = groupByDay(notifications, (row) => row.updatedAt);
   return (
-    <section
-      aria-labelledby="notification-history-heading"
-      className="notifications-page__section"
-    >
-      <div className="notifications-page__section-heading">
-        <h2
-          id="notification-history-heading"
-          className="notifications-page__section-title"
-        >
-          Activity
-        </h2>
-        {summary}
-      </div>
+    <PageSection region title="Activity" actions={summary}>
       {notifications.length === 0 ? (
         /* empty-state action: filter reset is adjacent */
         <Empty
@@ -80,6 +69,6 @@ export function NotificationSection({
           </div>
         ))
       )}
-    </section>
+    </PageSection>
   );
 }
