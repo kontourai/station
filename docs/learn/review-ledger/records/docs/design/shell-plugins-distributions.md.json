@@ -70,7 +70,11 @@
 
     "src-ui/src/app-shell/ShellBootBoundary.tsx",
 
-    "tests/shell-safe-mode.spec.ts"
+    "tests/shell-safe-mode.spec.ts",
+
+    "src-ui/src/components/chat-dock/ChatDock.tsx",
+
+    "src-ui/src/views/HomeView.tsx"
   ],
 
   "checks": [
