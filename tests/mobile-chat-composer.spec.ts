@@ -3478,7 +3478,7 @@ test('desktop chat settings opens the collapsed conversation dock', async ({
   ).toBeVisible();
 });
 
-test('Chat workspace opens the collapsed desktop dock and exposes Chats, settings and side resize', async ({
+test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details and side resize', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -3495,9 +3495,14 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, setting
   await expect(dock).toHaveClass(/is-collapsed/);
   await more.press('Enter');
   await expect(dock).not.toHaveClass(/is-collapsed/);
-  await page.getByRole('menuitem', { name: 'Chat settings' }).click();
   await expect(
-    page.getByRole('dialog', { name: 'Chat settings' }),
+    page.getByRole('menuitem', { name: 'Chat settings' }),
+  ).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
+  await expect(
+    page
+      .getByRole('dialog', { name: 'This chat', exact: true })
+      .getByRole('button', { name: 'More in Settings' }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
 

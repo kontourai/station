@@ -125,6 +125,14 @@ newer contents. Apply or dismiss a pending proposal before moving; unpublished
 content cannot travel into a Project. Saved dashboard sections and existing
 Layout tabs render in Main, a docked region, and the destination Project.
 
+With the **Plugin apps** preview on, the menu is an app's menu instead:
+**Open**, **Open beside chat**, **Move up** and **Move down**, **Rename** and
+**Remove…**. Your own Board keeps **Move to project…**; an installed app offers
+**Add to a project as a view…** and **About** instead. Station keeps the order
+you choose for you alone, across devices. **Remove…** asks first and offers
+**Undo** like **Delete**; removing an installed app's Board leaves the app
+installed.
+
 After you confirm **Delete**, or choose a Project in **Move to project…**, the
 Board leaves the sidebar and a notice offers **Undo**. **⌘Z** on macOS or
 **Ctrl+Z** on Windows and Linux also undoes the latest one. Station deletes or
