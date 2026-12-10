@@ -589,16 +589,24 @@ for (const access of ['owner', 'member', 'guest'] as const) {
               },
             }),
         );
-        await page.route(
-          '**/api/projects/' +
-            project.slug +
-            '/shared-work/' +
-            encodeURIComponent(task.id) +
-            '/document',
-          (route) =>
-            route.fulfill({
-              json: { success: true, data: { kind: 'unavailable' } },
-            }),
+        const documentPath =
+          '/api/projects/' +
+          project.slug +
+          '/shared-work/' +
+          encodeURIComponent(task.id) +
+          '/document';
+        const documentRoute =
+          access === 'guest'
+            ? (url: URL) =>
+                url.pathname === documentPath &&
+                url.searchParams.get('share') === summary.shareId
+            : '**' + documentPath;
+        await page.route(documentRoute, (route) =>
+          route.request().method() === 'GET'
+            ? route.fulfill({
+                json: { success: true, data: { kind: 'unavailable' } },
+              })
+            : rejectUnexpectedFixtureRequest(route),
         );
         if (access === 'guest') {
           // The guest entry must not retain the owner's Device cookie.
@@ -674,12 +682,14 @@ for (const access of ['owner', 'member', 'guest'] as const) {
           await page
             .getByRole('button', { name: 'Read Project details' })
             .click();
-          await page.getByRole('button', { name: 'Read shared Task' }).click();
-          await expect(
-            page.getByRole('region', { name: 'People and access' }),
-          ).toContainText(
+          const people = page.getByRole('region', {
+            name: 'People and access',
+          });
+          await expect(people).toContainText(
             'People and invitation management is limited to Project admins.',
           );
+          await page.getByRole('button', { name: 'Read shared Task' }).click();
+          await expect(people).toHaveCount(0);
           await expect(
             page.getByText(/This browser’s approval changed/),
           ).toHaveCount(0);
