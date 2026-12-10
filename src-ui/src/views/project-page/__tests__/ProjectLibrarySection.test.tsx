@@ -237,7 +237,8 @@ describe('ProjectLibrarySection', () => {
     expect(screen.getByText('rejected.md')).toBeTruthy();
     expect(await screen.findByText('second.md')).toBeTruthy();
     expect(screen.getByText('third.md')).toBeTruthy();
-    expect(screen.queryByText('rejected.md')).toBeNull();
+    const list = screen.getByRole('list', { name: 'Library files' });
+    expect(within(list).queryByText('rejected.md')).toBeNull();
     expect(addUpload.mock.calls).toEqual([
       ['rejected.md'],
       ['second.md'],

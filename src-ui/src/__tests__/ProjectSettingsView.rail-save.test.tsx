@@ -362,7 +362,11 @@ test('dismissing the legacy rules notice stops the old source only when the oper
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
-    expect(fixture.update).toHaveBeenCalledWith({ rulesDismissed: true }),
+    expect(fixture.update).toHaveBeenCalledWith({
+      slug: 'dispatch',
+      requestScope: fixture.scope,
+      rulesDismissed: true,
+    }),
   );
 });
 
