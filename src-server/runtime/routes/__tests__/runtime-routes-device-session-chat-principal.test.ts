@@ -64,6 +64,7 @@ import {
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
   pairingScopePresetString,
 } from '@kontourai/station-contracts/environment-security';
+import { INPUT_REQUEST_SCHEMA } from '@kontourai/station-contracts/input-request';
 import type { LocalAccountView } from '@kontourai/station-contracts/local-accounts';
 import {
   humanPrincipal,
@@ -755,6 +756,12 @@ describe('device-session chat principal resolution over the REAL auth path (stat
                 orchestration!.readableEngineStartWaits.bind(orchestration),
               canUserReadSession:
                 orchestration!.canUserReadSession.bind(orchestration),
+              canUserMutateSession:
+                orchestration!.canUserMutateSession.bind(orchestration),
+              isReadOnlyAttachedSession:
+                orchestration!.isReadOnlyAttachedSession.bind(orchestration),
+              readSessionEventWindow:
+                orchestration!.readSessionEventWindow.bind(orchestration),
               ...(orchestrationExtras.extraOwners
                 ? {
                     readSessionMessages:
@@ -3085,6 +3092,65 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       Authorization: `Bearer ${OPERATOR_SECRET}`,
       'Content-Type': 'application/json',
     };
+
+    test('the mounted Session window gives the operator the sign-in link', async () => {
+      const url = 'https://sign-in.example.test/consent';
+      const { app } = await principalSetup({
+        seed: (store) => {
+          store.appendEvent({
+            eventId: 'fixture-sign-in',
+            threadId: 'operator-owned',
+            turnId: 'operator-owned:turn',
+            provider: 'claude',
+            createdAt: '2026-09-04T00:00:03Z',
+            method: 'request.opened',
+            requestId: 'fixture-sign-in',
+            requestType: 'approval',
+            title: 'Open the sign-in page',
+            payload: {
+              inputRequest: {
+                schema: INPUT_REQUEST_SCHEMA,
+                source: 'harness:fixture',
+                requester: 'Fixture tool server',
+                message: 'Open the sign-in page',
+                body: { kind: 'url', purpose: 'mcp-sign-in', url },
+              },
+            },
+          });
+        },
+      });
+      const response = await app.request(
+        '/api/orchestration/sessions/operator-owned/event-window',
+        { headers: operatorHeaders },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(response.status).toBe(200);
+      const window = z
+        .object({
+          data: z.object({
+            events: z.array(
+              z.object({
+                event: z.object({
+                  eventId: z.string(),
+                  payload: z.unknown(),
+                }),
+              }),
+            ),
+          }),
+        })
+        .parse(await response.json());
+      const opened = window.data.events.find(
+        ({ event }) => event.eventId === 'fixture-sign-in',
+      );
+      const { inputRequest } = z
+        .object({ inputRequest: z.object({ body: z.unknown() }) })
+        .parse(opened?.event.payload);
+      expect(inputRequest.body).toEqual({
+        kind: 'url',
+        purpose: 'mcp-sign-in',
+        url,
+      });
+    });
 
     // #2568: the usage rollup reads receipts through the production usage
     // ref, with the request's own principal and the same personal-account

@@ -8831,6 +8831,12 @@ export function configureRuntimeRoutes(
       resolveAgentDispatchActor,
       stationControlDispatchScope,
       isRequestPrincipalCurrent,
+      mayRespondToInputRequest: (request) =>
+        runtimeRequestPrincipalMayAccessHttpRoute(
+          request,
+          context.environmentSecurityService,
+          { method: 'POST', path: '/api/orchestration/commands' },
+        ),
       mayRequestMemoryContinuation: (request, id) =>
         runtimeRequestPrincipalMayAccessHttpRoute(
           request,
