@@ -61,6 +61,12 @@ export interface ResponsiveDialogSurfaceProps {
   insetSheetMinHeight?: number;
   overlayStyle?: CSSProperties;
   panelStyle?: CSSProperties;
+  panelRef?: RefObject<HTMLDivElement | null>;
+  panelAttributes?: {
+    'aria-describedby'?: string;
+    'aria-modal'?: boolean;
+    [attribute: `data-${string}`]: string | undefined;
+  };
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: InitialFocusPolicy;
   returnFocusTarget?: HTMLElement | null;
@@ -68,6 +74,8 @@ export interface ResponsiveDialogSurfaceProps {
   preserveComposerFocus?: boolean;
   composerTextareaRef?: RefObject<HTMLTextAreaElement | null>;
   dismissible?: boolean;
+  /** Keep Escape available when clicking the scrim should leave the dialog open. */
+  dismissOnBackdrop?: boolean;
   /** Required: see {@link ResponsiveSurfaceLayer}. There is no default. */
   layer: ResponsiveSurfaceLayer;
   historyMode?: DialogHistoryMode;
@@ -212,12 +220,15 @@ export function ResponsiveDialogSurface({
   insetSheetMinHeight,
   overlayStyle,
   panelStyle,
+  panelRef: suppliedPanelRef,
+  panelAttributes,
   initialFocusRef,
   initialFocusPolicy = 'panel',
   returnFocusTarget,
   preserveComposerFocus = false,
   composerTextareaRef,
   dismissible = true,
+  dismissOnBackdrop = true,
   layer,
   historyMode = 'entry',
   anchorRef,
@@ -230,6 +241,13 @@ export function ResponsiveDialogSurface({
     useState<HTMLTextAreaElement | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const attachPanel = useMemo(
+    () => (panel: HTMLDivElement | null) => {
+      panelRef.current = panel;
+      if (suppliedPanelRef) suppliedPanelRef.current = panel;
+    },
+    [suppliedPanelRef],
+  );
   const onCloseRef = useRef(onClose);
   const isMobile = useIsMobile();
   const resolvedLayer =
@@ -678,7 +696,11 @@ export function ResponsiveDialogSurface({
       onPointerDown={(event) => {
         if (event.button === 0 && preservedTextarea === document.activeElement)
           event.preventDefault();
-        if (dismissible && event.target === event.currentTarget) {
+        if (
+          dismissible &&
+          dismissOnBackdrop &&
+          event.target === event.currentTarget
+        ) {
           if (returnFocusTarget instanceof HTMLTextAreaElement)
             event.preventDefault();
           onClose();
@@ -693,7 +715,7 @@ export function ResponsiveDialogSurface({
             (#4403 — the closed Coding tool sheet still read as one). */}
         {!open ? (
           <div
-            ref={panelRef}
+            ref={attachPanel}
             className={panelProps.className}
             style={panelStyle}
             inert
@@ -701,7 +723,12 @@ export function ResponsiveDialogSurface({
             {children}
           </div>
         ) : (
-          <div {...panelProps} role={role}>
+          <div
+            {...panelProps}
+            {...panelAttributes}
+            ref={attachPanel}
+            role={role}
+          >
             {children}
           </div>
         )}
