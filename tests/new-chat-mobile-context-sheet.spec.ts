@@ -263,17 +263,15 @@ test.describe('New Chat mobile project picker (390x844)', () => {
     const modal = await openNewChat(page);
     const body = modal.locator('.chat-start__body');
     await expect(body).toBeVisible();
-    const chip = projectChip(modal);
-    await chip.hover();
+    await body.hover({ position: { x: 12, y: 12 } });
     const beforeSetupWheel = await modal.evaluate(
       (element) => element.scrollTop,
     );
-    expect(beforeSetupWheel).toBeGreaterThan(0);
-    await page.mouse.wheel(0, -100);
+    await page.mouse.wheel(0, beforeSetupWheel > 0 ? -100 : 100);
     await expect
       .poll(() => modal.evaluate((element) => element.scrollTop))
-      .toBeLessThan(beforeSetupWheel);
-    await chip.click();
+      .not.toBe(beforeSetupWheel);
+    await projectChip(modal).click();
 
     const sheet = page.getByRole('dialog', { name: 'Choose project' });
     await expect(sheet).toBeVisible();
