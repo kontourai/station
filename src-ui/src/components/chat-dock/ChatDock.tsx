@@ -738,14 +738,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     props.placement === 'fullscreen' ? localShellChrome : props.shellChrome;
   const recoverAuth = useChatAuthRecovery();
   const requestAuth = onRequestAuth ?? recoverAuth;
-  // The composer's grouped "+" actions menu is the only persistently
-  // mounted anchor for Delegate/Commands/Files/Task-context (the menu
-  // items themselves unmount when the popover closes) — every launched
-  // surface below restores focus here on close.
   const composerMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const activeWorkPanelTriggerRef = useRef<HTMLElement | null>(null);
   const composerAgentTriggerRef = useRef<HTMLButtonElement>(null);
   const inboxTriggerRef = useRef<HTMLButtonElement>(null);
-  const activeWorkOpener = useRef<HTMLElement | null>(null);
   const activeWorkFocusReturn = useRef<string | null>(null);
   // Get data from contexts
   const { apiBase } = useApiBase();
@@ -2660,10 +2656,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               })
       : undefined;
   const handleToggleActiveWorkPanel = useCallback(
-    (panel: ActiveWorkPanel, opener?: HTMLElement | null) => {
+    (panel: ActiveWorkPanel, trigger?: HTMLElement) => {
       activeWorkFocusReturn.current = null;
-      activeWorkOpener.current =
-        opener ??
+      activeWorkPanelTriggerRef.current =
+        trigger ??
         (document.activeElement instanceof HTMLElement &&
         document.activeElement !== document.body
           ? document.activeElement
@@ -2674,8 +2670,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   const closeDesktopWorkPanel = () => {
     setActiveWorkPanel(null);
-    const opener = activeWorkOpener.current;
-    activeWorkOpener.current = null;
+    const opener = activeWorkPanelTriggerRef.current;
+    activeWorkPanelTriggerRef.current = null;
     opener?.focus();
     if (opener && document.activeElement === opener) return;
     activeWorkFocusReturn.current = opener?.dataset.workPanelOpener ?? null;
@@ -2761,22 +2757,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             group: 'chat',
             label: `Changed files${gitStatus?.isRepo && gitStatus.changes.length > 0 ? ` (${gitStatus.changes.length})` : ''}`,
             checked: activeWorkPanel === 'files',
-            onSelect: () =>
-              handleToggleActiveWorkPanel(
-                'files',
-                backgroundTasksTriggerRef.current,
-              ),
+            onSelect: (trigger) =>
+              handleToggleActiveWorkPanel('files', trigger),
           },
           {
             key: 'panel-context',
             group: 'chat',
             label: 'Task context',
             checked: activeWorkPanel === 'context',
-            onSelect: () =>
-              handleToggleActiveWorkPanel(
-                'context',
-                backgroundTasksTriggerRef.current,
-              ),
+            onSelect: (trigger) =>
+              handleToggleActiveWorkPanel('context', trigger),
           },
         ]
       : [];
@@ -4640,10 +4630,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const previewChangesOpen = inChatsRoute
     ? inspectorTab === 'changes'
     : activeWorkPanel === 'files';
-  const openPreviewChanges = () => {
+  const openPreviewChanges = (trigger?: HTMLElement) => {
     if (inChatsRoute)
       selectInspectorTab(inspectorTab === 'changes' ? null : 'changes');
-    else handleToggleActiveWorkPanel('files');
+    else handleToggleActiveWorkPanel('files', trigger);
   };
   const revealChatInDock = (chatId: string | null) =>
     navigate('/', {
@@ -4680,14 +4670,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     : activeWorkPanel === 'files',
                   onToggle: chatWorkspace
                     ? openPreviewChanges
-                    : () => handleToggleActiveWorkPanel('files'),
+                    : (trigger) =>
+                        handleToggleActiveWorkPanel('files', trigger),
                 }
               : undefined,
           taskContext:
             activeSession?.projectSlug && conversationCanMutate
               ? {
                   checked: activeWorkPanel === 'context',
-                  onToggle: () => handleToggleActiveWorkPanel('context'),
+                  onToggle: (trigger) =>
+                    handleToggleActiveWorkPanel('context', trigger),
                 }
               : undefined,
           browseTurns:
@@ -4982,7 +4974,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ? {
           count: previewChangeCount,
           open: previewChangesOpen,
-          onOpen: openPreviewChanges,
+          onOpen: () => openPreviewChanges(),
         }
       : undefined;
   const previewDetails =
@@ -7148,9 +7140,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   onOpenImportedSession={
                                     openImportedSessionInPane
                                   }
-                                  onOpenConversation={
-                                    openUserSelectedConversationInScopedPane
-                                  }
+                                  onOpenConversation={openConversationForDock}
                                   onForkFromTurn={
                                     hostConversation
                                       ? handleForkFromTurn
@@ -7254,10 +7244,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   session={activeSession}
                   gitStatus={gitStatus}
                   canOpenFiles={!!sessionCodingLayout}
-                  // The phone opens Active work from its Chat actions sheet; the
-                  // button that opened that sheet is the one still on screen.
                   returnFocusTarget={mobileChatActionsTrigger(
-                    composerMenuTriggerRef.current,
+                    activeWorkPanelTriggerRef.current ??
+                      composerMenuTriggerRef.current,
                   )}
                   onClose={() => setActiveWorkPanel(null)}
                   onOpenFile={(file) => {

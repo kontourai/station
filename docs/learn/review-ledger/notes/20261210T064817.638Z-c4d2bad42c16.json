@@ -1,0 +1,13 @@
+{
+  "revision": "0773c4395937e22b8ff406645ea283027572a82c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Read the isolated Task Review startup and actual Chromium capture flow. Startup reuses the prepared build while preserving the reviewer identity, real browser session and evidence assertions. The reviewed Browser Workspace and Settings guides retain their shared Task Review entry and prerequisites.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Read the isolated Task Review startup and actual Chromium capture flow. Startup reuses the prepared build while preserving the reviewer identity, real browser session and evidence assertions. The reviewed Browser Workspace and Settings guides retain their shared Task Review entry and prerequisites.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the isolated Task Review startup and actual Chromium capture flow. Startup reuses the prepared build while preserving the reviewer identity, real browser session and evidence assertions. The reviewed Browser Workspace and Settings guides retain their shared Task Review entry and prerequisites.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Read the isolated Task Review startup and actual Chromium capture flow. Startup reuses the prepared build while preserving the reviewer identity, real browser session and evidence assertions. The reviewed Browser Workspace and Settings guides retain their shared Task Review entry and prerequisites.","inputs":["tests/task-review.spec.ts"]}
+  ]
+}

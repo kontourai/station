@@ -203,7 +203,15 @@ export async function mockTaskFirstHome(
    */
   await page.route('**/config/app', (route) => route.fulfill(json(APP_CONFIG)));
   await page.route('**/api/**', async (route) => {
-    const path = new URL(route.request().url()).pathname;
+    const requestUrl = new URL(route.request().url());
+    const path = requestUrl.pathname;
+    if (
+      route.request().method() === 'GET' &&
+      path === '/api/projects/creation-requests'
+    ) {
+      await route.fulfill(json({ available: false }));
+      return;
+    }
     if (
       route.request().method() === 'GET' &&
       path === '/api/browser/projects/station/access'
@@ -559,6 +567,17 @@ export async function mockTaskFirstHome(
     // terminal runs, and a turn directory derived from the fixture's events.
     if (route.request().method() === 'GET') {
       const url = new URL(route.request().url());
+      if (path === '/api/me/notifications') {
+        await route.fulfill(json([]));
+        return;
+      }
+      if (
+        path ===
+        '/api/orchestration/sessions/task-first-home/worktree-settlement'
+      ) {
+        await route.fulfill(json({ settlement: null, worktree: null }));
+        return;
+      }
       if (path === '/api/orchestration/agent-schedule/task-first-home') {
         await route.fulfill(json({ wakeUps: [], jobProposals: [], jobs: [] }));
         return;
@@ -661,11 +680,16 @@ export async function mockTaskFirstHome(
       })(route);
       return;
     }
+    const historyInventory = path.match(
+      /^\/api\/orchestration\/sessions\/history-(\d+)\/inventory$/,
+    );
     if (
-      path === '/api/orchestration/sessions/task-first-home/inventory' &&
+      (path === '/api/orchestration/sessions/task-first-home/inventory' ||
+        (historyInventory &&
+          Number(historyInventory[1]) < (options.historyCount ?? 0))) &&
       route.request().method() === 'GET' &&
-      new URL(route.request().url()).searchParams.get('scope') ===
-        'whole-session'
+      requestUrl.searchParams.get('scope') === 'whole-session' &&
+      !requestUrl.searchParams.has('turnId')
     ) {
       await route.fulfill({
         status: 503,

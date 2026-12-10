@@ -358,7 +358,9 @@ test.describe('related panes from a plugin in the sandboxed frame', () => {
             await returnPage
               .getByRole('button', { name: 'Up to Reports', exact: true })
               .click();
-            expect(new URL(returnPage.url()).pathname).toBe(reportsRoute);
+            await expect(returnPage).toHaveURL(
+              (url) => url.pathname === reportsRoute,
+            );
             await expect(
               source.getByRole('heading', { name: 'Reports' }),
             ).toBeVisible();

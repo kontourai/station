@@ -1,0 +1,9 @@
+{
+  "revision": "df4394e0bfee30ba86f5300a8c91ea87828de10b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Verified the saved History regression after naming the fixture tab id explicitly for TypeScript. The same delayed Station response resolves the saved title and the actual selected chat.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Verified the saved History regression after naming the fixture tab id explicitly for TypeScript. The same delayed Station response resolves the saved title and the actual selected chat.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}
