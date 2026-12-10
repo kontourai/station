@@ -48,6 +48,7 @@ let paneCatalogMock: any = {
 };
 let selectedProjectLayoutMock: string | null = null;
 let messageSearchMock: any = { matches: [], instances: [] };
+let attentionProjection: unknown;
 // The operator read the palette asks for Device hosts: no answer by default,
 // as a refusal or a failed read leaves it.
 const NO_OPERATOR_ANSWER = { data: undefined, isError: true };
@@ -94,7 +95,7 @@ vi.mock('../components/command-palette-utils', async (importOriginal) => {
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useAgentsQuery: () => ({ data: agentsMock }),
-  useAttentionQuery: () => ({ data: undefined }),
+  useAttentionQuery: () => ({ data: attentionProjection }),
   useProjectsQuery: () => ({ data: projectsMock }),
   useSkillsQuery: () => ({ data: skillsMock }),
   usePersonalLayoutsQuery: () => ({ data: appsMock }),
@@ -311,6 +312,7 @@ afterEach(() => {
   paneCatalogMock = { descriptors: [], instances: [], availability: [] };
   selectedProjectLayoutMock = null;
   messageSearchMock = { matches: [], instances: [] };
+  attentionProjection = undefined;
   pluginVisibilityMock = NO_OPERATOR_ANSWER;
   registeredShortcutAvailability = {};
   registeredShortcutIdentity = {
@@ -429,6 +431,16 @@ async function renderCommandPalette(
     });
   });
 }
+
+test('opens the command palette when cached attention has no items field', async () => {
+  attentionProjection = [];
+  await renderCommandPalette({ chatWorkspace: true });
+  open();
+  expect(screen.getByRole('option', { name: /^New chat/ })).toBeTruthy();
+  expect(
+    screen.queryByRole('option', { name: /Review pending approvals/ }),
+  ).toBeNull();
+});
 
 test('runs the desktop quit command from the command palette', async () => {
   inDesktopApp = true;

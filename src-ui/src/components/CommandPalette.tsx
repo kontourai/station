@@ -488,7 +488,7 @@ export function CommandPalette() {
     enabled: open && chatWorkspace,
   });
   const approvalCount =
-    attention?.items.filter(
+    attention?.items?.filter(
       (item) =>
         item.kind === 'approval' &&
         isPendingAttentionItem(item) &&
