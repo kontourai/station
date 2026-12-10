@@ -698,12 +698,17 @@ test('Layouts settings: closing Add layout puts focus back on the Add layout but
       );
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      if (width <= 768)
-        await page
-          .getByLabel('Project settings section', { exact: true })
-          .selectOption('layouts');
-      else
+      if (width > 768) {
         await page.getByRole('link', { name: 'Layouts', exact: true }).click();
+        await page.waitForFunction(
+          () => document.activeElement?.id === 'section-layouts',
+        );
+      } else {
+        const sectionPicker = page.getByLabel('Project settings section', {
+          exact: true,
+        });
+        expect(await sectionPicker.inputValue()).toBe('layouts');
+      }
       const opener = page.getByRole('button', { name: 'Add layout' });
       await opener.focus();
       await page.keyboard.press('Enter');
