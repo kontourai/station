@@ -121,13 +121,6 @@ const fixture = (suspendFirstRender: boolean) => `
             onClose: vm.closeHelp,
             onSelectPrompt: vm.handleHelpPrompt,
             returnFocusTarget: vm.helpOpener,
-            // The controller's chat launch; no trial picks a prompt.
-            launch: {
-              useEngineConnections: () => [],
-              selectTarget: () => null,
-              resolveExecution: () => undefined,
-              track() {},
-            },
           }}
         />
       </div>
