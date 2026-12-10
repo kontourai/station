@@ -61,13 +61,26 @@ export interface ResponsiveDialogSurfaceProps {
   insetSheetMinHeight?: number;
   overlayStyle?: CSSProperties;
   panelStyle?: CSSProperties;
+  panelRef?: RefObject<HTMLDivElement | null>;
+  panelAttributes?: {
+    id?: string;
+    'aria-describedby'?: string;
+    'aria-modal'?: boolean;
+    [attribute: `data-${string}`]: string | undefined;
+  };
+  /** Return true when a key must bypass the surface handler. */
+  onPanelKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => boolean | void;
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: InitialFocusPolicy;
+  /** Respect focus a child already took while mounting. */
+  preserveInitialFocus?: boolean;
   returnFocusTarget?: HTMLElement | null;
   /** A compact composer popover can leave an already focused draft active. */
   preserveComposerFocus?: boolean;
   composerTextareaRef?: RefObject<HTMLTextAreaElement | null>;
   dismissible?: boolean;
+  /** Keep Escape available when clicking the scrim should leave the dialog open. */
+  dismissOnBackdrop?: boolean;
   /** Required: see {@link ResponsiveSurfaceLayer}. There is no default. */
   layer: ResponsiveSurfaceLayer;
   historyMode?: DialogHistoryMode;
@@ -221,12 +234,17 @@ function ResponsiveDialogFrame({
   insetSheetMinHeight,
   overlayStyle,
   panelStyle,
+  panelRef: suppliedPanelRef,
+  panelAttributes,
+  onPanelKeyDown,
   initialFocusRef,
   initialFocusPolicy = 'panel',
+  preserveInitialFocus = false,
   returnFocusTarget,
   preserveComposerFocus = false,
   composerTextareaRef,
   dismissible = true,
+  dismissOnBackdrop = true,
   layer,
   historyMode = 'entry',
   anchorRef,
@@ -239,6 +257,13 @@ function ResponsiveDialogFrame({
     useState<HTMLTextAreaElement | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const attachPanel = useMemo(
+    () => (panel: HTMLDivElement | null) => {
+      panelRef.current = panel;
+      if (suppliedPanelRef) suppliedPanelRef.current = panel;
+    },
+    [suppliedPanelRef],
+  );
   const onCloseRef = useRef(onClose);
   const isMobile = useIsMobile();
   const resolvedLayer =
@@ -418,7 +443,12 @@ function ResponsiveDialogFrame({
       returnFocusRef.current = captureReturnFocus(returnFocusTarget);
       capturedReturnFocus.current = true;
     }
-    if (preservedTextarea) return;
+    if (
+      preservedTextarea ||
+      (preserveInitialFocus &&
+        panelRef.current?.contains(document.activeElement))
+    )
+      return;
     const focusInitial =
       initialFocusPolicy === 'always' ||
       (initialFocusPolicy === 'desktop' && !isMobile);
@@ -433,6 +463,7 @@ function ResponsiveDialogFrame({
     returnFocusTarget,
     open,
     preservedTextarea,
+    preserveInitialFocus,
     preserveComposerFocus,
     textareaRef,
   ]);
@@ -584,7 +615,9 @@ function ResponsiveDialogFrame({
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
     tabIndex: -1,
-    onKeyDown: containFocus,
+    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+      if (!onPanelKeyDown?.(event)) containFocus(event);
+    },
   };
 
   // #1638/#1662: rendered at `document.body`, never where the consumer sits.
@@ -687,7 +720,11 @@ function ResponsiveDialogFrame({
       onPointerDown={(event) => {
         if (event.button === 0 && preservedTextarea === document.activeElement)
           event.preventDefault();
-        if (dismissible && event.target === event.currentTarget) {
+        if (
+          dismissible &&
+          dismissOnBackdrop &&
+          event.target === event.currentTarget
+        ) {
           if (returnFocusTarget instanceof HTMLTextAreaElement)
             event.preventDefault();
           onClose();
@@ -702,7 +739,7 @@ function ResponsiveDialogFrame({
             (#4403 — the closed Coding tool sheet still read as one). */}
         {!open ? (
           <div
-            ref={panelRef}
+            ref={attachPanel}
             className={panelProps.className}
             style={panelStyle}
             inert
@@ -710,7 +747,12 @@ function ResponsiveDialogFrame({
             {children}
           </div>
         ) : (
-          <div {...panelProps} role={role}>
+          <div
+            {...panelProps}
+            {...panelAttributes}
+            ref={attachPanel}
+            role={role}
+          >
             {children}
           </div>
         )}

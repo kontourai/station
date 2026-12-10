@@ -1,0 +1,6 @@
+{
+  "packages/connect/src/react/ConnectionManagerModalContent.tsx": 1,
+  "src-ui/src/components/badges/ComposerModeSheet.tsx": 1,
+  "src-ui/src/components/project-sidebar/SidebarPopover.tsx": 1,
+  "src-ui/src/workspace-panes/browser-pane/BrowserPageDialog.tsx": 1
+}

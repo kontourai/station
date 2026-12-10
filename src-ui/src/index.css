@@ -7680,21 +7680,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   font-style: normal;
 }
 
-/* Mobile context sheet — a true bottom sheet rendered in place of the
-   anchored dropdown when the viewport is at/below the mobile breakpoint. The
-   fixed overlay escapes the header's `overflow-y: auto` clipping box (that
-   ancestor never establishes a containing block for fixed descendants), so
-   the sheet is never clipped and there is exactly one scroll container
-   (the sheet's own list), never the nested header+dropdown scroll-fight. */
 .new-chat-modal__context-sheet-overlay {
   position: fixed;
   inset: 0;
-  /* Nested inside the New Chat modal's own stacking context (established by
-     `.responsive-surface-overlay`'s `--layer-dialog`), so this only needs to
-     out-rank sibling content within that context, not the dialog layer
-     itself — the same relationship the desktop `.new-chat-modal__dropdown`
-     already has with its plain `z-index: 10`. */
-  z-index: var(--layer-popover);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -7705,7 +7693,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-height: min(70dvh, 520px);
+  max-height: min(70%, 520px) !important;
   border: 1px solid var(--border-primary);
   border-top-left-radius: 14px;
   border-top-right-radius: 14px;
