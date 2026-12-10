@@ -11,7 +11,13 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { conversationConnection } from '../../components/conversation/__tests__/fixtures';
@@ -397,6 +403,18 @@ test('per chat, delegates are the background-tasks store’s cards — live, as 
   expect(screen.queryByText('Last week’s audit')).toBeNull();
 
   cleanup();
+  showSurface.mockClear();
+  render(<AgentsWorkspacePane runningFor={CHAT} />);
+  const panelCard = screen.getByTestId('subagent-card');
+  expect(within(panelCard).getByText('Audit the dependencies')).toBeTruthy();
+  fireEvent.click(within(panelCard).getByRole('button', { name: 'Open chat' }));
+  expect(showSurface).toHaveBeenCalledWith('chat', {
+    session: CHAT,
+    childSessionId: 'del-1',
+    childTitle: 'Audit the dependencies',
+  });
+
+  cleanup();
   backgroundTasksStore.ingest(
     {
       provider: 'codex',
@@ -482,6 +500,39 @@ test('#2457: a live Claude child with its cell wired shows exactly ONE Stop — 
   chooseAll();
   expect(screen.getAllByText('Investigate flaky test')).toHaveLength(1);
   expect(stopButtons()).toHaveLength(1);
+});
+
+test('the chat panel presents the child status and opens its chat from the same card as the transcript', () => {
+  openChat('codex');
+  const childId = '3f1c9b2e-8d4a-4c11-9e2f-5b7a6c0d1e2f';
+  childWorkGlobalStore.ingest(API, {
+    provider: 'codex',
+    threadId: 'exec-1',
+    createdAt: '2026-09-24T00:00:00.000Z',
+    method: 'child-work.updated',
+    delta: {
+      kind: 'upsert',
+      item: {
+        producer: 'engine-subagent',
+        reporterThreadId: 'exec-1',
+        childId,
+        status: 'running',
+        title: 'Review the patch',
+        transcript: { kind: 'codex-thread', threadId: childId },
+      },
+    },
+  });
+  render(<AgentsWorkspacePane runningFor={CHAT} />);
+  const list = screen.getByRole('list', { name: 'Running background tasks' });
+  const card = within(list).getByTestId('subagent-card');
+  expect(within(card).getByText('Review the patch')).toBeTruthy();
+  expect(within(card).getByText('Running')).toBeTruthy();
+  fireEvent.click(within(card).getByRole('button', { name: 'Open chat' }));
+  expect(showSurface).toHaveBeenCalledWith('chat', {
+    session: 'exec-1',
+    childId,
+    childTitle: 'Review the patch',
+  });
 });
 
 test('a Codex child with no stop seam gets no Stop per chat', () => {

@@ -1145,6 +1145,11 @@ child covers the chat, the dock header hides the parent's activity chip and
 the child's own "Subagent of …" row, since the header's breadcrumb (or the
 phone header's second line) is the way back.
 
+The chat inspector's running child work uses the same
+[delegated work card](../../src-ui/src/components/chat/DelegatedWorkCard.tsx)
+as the transcript. **Open chat** is available from the collapsed card when
+the child has a chat the reader can open. The title opens the child's details.
+
 **Implemented by #1969 (the Device pane), 2026-09-14.** A captured
 simulator or emulator screen as a dock tab (`device`, `exposure: 'catalog'`,
 no chord, dock regions only, `right` by default because a device screen is

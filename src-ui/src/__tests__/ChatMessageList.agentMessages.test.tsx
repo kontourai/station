@@ -488,6 +488,12 @@ describe('another agent’s message in the recipient’s transcript (#3419)', ()
     expect(
       rows[1]?.querySelector('.agent-incoming__header')?.textContent,
     ).toContain('Task result from Session other-se · Reviewer');
+    const senderLink = within(rows[0] as HTMLElement).getByRole('link', {
+      name: 'Open Check the Inbox row, the Session that sent this message',
+    });
+    expect(senderLink.getAttribute('href')).toBe(
+      `/?surface=chat&session=${SENDER_THREAD}`,
+    );
   });
 
   test('a delivered result names the chat it came from on the phone cause row', async () => {
@@ -569,6 +575,7 @@ describe('the sending call in the sender’s transcript (#3419)', () => {
     text = 'Please rebase onto main.',
   ) => [
     runtimeEvent({
+      threadId: SENDER_THREAD,
       method: 'tool.started',
       turnId: 's1',
       itemId: id,
@@ -582,6 +589,7 @@ describe('the sending call in the sender’s transcript (#3419)', () => {
       },
     }),
     runtimeEvent({
+      threadId: SENDER_THREAD,
       method: 'tool.completed',
       turnId: 's1',
       itemId: id,
@@ -593,8 +601,24 @@ describe('the sending call in the sender’s transcript (#3419)', () => {
   ];
 
   test('a start, a steer and a refusal each read as "Sent to <Session>" with their outcome and a link to it', async () => {
+    windowEvents.current = recipientEvents();
+    const incomingTranscript = renderTranscript();
+    const incoming = await screen.findByRole('group', {
+      name: 'Message from another agent: Fix login, Claude Code',
+    });
+    const incomingRow = incoming.closest<HTMLElement>('.message-row');
+    const senderAccents = ['--agent-accent-light', '--agent-accent-dark'].map(
+      (property) => incomingRow?.style.getPropertyValue(property),
+    );
+    expect(senderAccents).toEqual([
+      expect.stringMatching(/^#[0-9a-f]{6}$/u),
+      expect.stringMatching(/^#[0-9a-f]{6}$/u),
+    ]);
+    incomingTranscript.unmount();
+
     windowEvents.current = [
       runtimeEvent({
+        threadId: SENDER_THREAD,
         method: 'turn.started',
         turnId: 's1',
         prompt: 'Tell them',
@@ -625,7 +649,11 @@ describe('the sending call in the sender’s transcript (#3419)', () => {
         reason: 'turn-active',
         sessionId: 'other-recipient',
       }),
-      runtimeEvent({ method: 'turn.completed', turnId: 's1' }),
+      runtimeEvent({
+        threadId: SENDER_THREAD,
+        method: 'turn.completed',
+        turnId: 's1',
+      }),
     ];
     renderTranscript(
       chatSession({
@@ -659,6 +687,11 @@ describe('the sending call in the sender’s transcript (#3419)', () => {
       'Refused: Session is busy',
     ]);
     for (const row of rows) {
+      expect(
+        ['--agent-accent-light', '--agent-accent-dark'].map((property) =>
+          row.style.getPropertyValue(property),
+        ),
+      ).toEqual(senderAccents);
       expect(row.querySelector('svg')).not.toBeNull();
       expect(row.querySelector('.agent-outgoing__text')?.textContent).toBe(
         'Please rebase onto main.',

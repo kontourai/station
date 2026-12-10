@@ -1435,7 +1435,10 @@ function ToolCallDisplayComponent(
     !isToolCallAwaitingApproval(props.toolCall) &&
     props.toolCall.approvalStatus !== 'user-denied' &&
     props.toolCall.approvalStatus !== 'policy-denied' ? (
-    <OutgoingSessionMessage toolCall={props.toolCall} />
+    <OutgoingSessionMessage
+      toolCall={props.toolCall}
+      senderSessionId={props.sessionId}
+    />
   ) : (
     <ToolCallRow {...props} />
   );

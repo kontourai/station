@@ -89,7 +89,9 @@ export function IncomingAgentHeader({
       </span>
       <AgentSessionLink
         sessionId={sender.sessionId}
-        requestKey={sender.requestKey}
+        requestKey={
+          sender.kind === 'delegation-result' ? undefined : sender.requestKey
+        }
         direction="sent"
         className="agent-incoming__link"
         label={`Open ${session}, the Session that sent this message`}
