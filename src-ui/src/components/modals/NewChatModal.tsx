@@ -965,10 +965,10 @@ export function NewChatModal({
     projectDefaultUnavailable: selectionModel.projectChatDefaultsUnavailable,
     pick: approvalPick,
   };
-  const inheritedApproval = useStartApproval({
-    ...approvalSources,
-    pick: undefined,
-  });
+  const inheritedApproval = useStartApproval(
+    { ...approvalSources, pick: undefined },
+    agents,
+  );
 
   const handleSelect = (
     agent: AgentData,

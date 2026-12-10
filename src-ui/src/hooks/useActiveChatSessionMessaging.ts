@@ -2359,10 +2359,8 @@ export function useSendMessage(
           err.status >= 400
         )
           options.onStationRefusal(err);
-        options?.onAdmission?.(
-          isProvablyNotSent(err) ? 'not-invoked' : 'indeterminate',
-          err,
-        );
+        if (isProvablyNotSent(err)) options?.onAdmission?.('not-invoked', err);
+        else options?.onAdmission?.('indeterminate');
         return false;
       }
     },

@@ -53,16 +53,18 @@ export function startApprovalControl(
   };
 }
 
-export function useStartApproval({
-  acpConnections,
-  projectDefault,
-  projectDefaultUnavailable = false,
-  pick,
-}: ApprovalSources) {
+export function useStartApproval(
+  {
+    acpConnections,
+    projectDefault,
+    projectDefaultUnavailable = false,
+    pick,
+  }: ApprovalSources,
+  agents: readonly AgentData[],
+) {
   const account = useAccountPreferences();
   const managed = useManagedApprovalCeiling();
   const config = useConfig();
-  const agents = useAgents();
   return (agentSlug: string) => {
     const actual = agents.find((entry) => entry.slug === agentSlug);
     const { engine, acpControl, supported } = startApprovalControl(
@@ -120,13 +122,12 @@ export function StartApprovalSummary({
 } & ApprovalSources) {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const agents = useAgents();
   const { engine, resolved, startMode, label, managed, supported } =
-    useStartApproval({
-      acpConnections,
-      projectDefault,
-      projectDefaultUnavailable,
-      pick,
-    })(executionAgentId ?? agent.slug);
+    useStartApproval(
+      { acpConnections, projectDefault, projectDefaultUnavailable, pick },
+      agents,
+    )(executionAgentId ?? agent.slug);
   if (!supported) return null;
   const lowered = startMode !== resolved.mode;
   const title = `${

@@ -1,3 +1,4 @@
+import { useAgents } from '../../contexts/AgentsContext';
 import { type ApprovalSources, useStartApproval } from './StartApprovalSummary';
 
 export function SeveralModelApprovalSummary({
@@ -6,7 +7,8 @@ export function SeveralModelApprovalSummary({
 }: ApprovalSources & {
   models: readonly { label: string; agentSlug: string }[];
 }) {
-  const approvalFor = useStartApproval(sources);
+  const agents = useAgents();
+  const approvalFor = useStartApproval(sources, agents);
   const permissions = models.map(({ label, agentSlug }) => {
     const approval = approvalFor(agentSlug);
     return {
