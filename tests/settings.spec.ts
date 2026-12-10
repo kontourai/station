@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { ensureChatDockOpen } from './helpers/agents-journey';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openHeaderSettings } from './helpers/orchestration';
+import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
 
 async function goToSettings(page: import('@playwright/test').Page) {
   await page.goto('/');
@@ -274,7 +275,7 @@ test.describe('Settings', () => {
     await expect(page).toHaveURL(/\/apps$/);
     await expect(
       page.getByRole('heading', { name: 'Apps', exact: true }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
     // Apps is not a Customize item, so no Customize list stands beside it.
     await expect(
       page.getByRole('navigation', { name: 'Customize' }),
