@@ -15,6 +15,7 @@ import {
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 const parent = 'conv-running';
 const parentTitle =
@@ -77,6 +78,7 @@ async function seed(
   { includeTool = false } = {},
 ) {
   await seedOrchestrationRoutes(page);
+  await mockShellRecoveryStatus(page);
   await seedActiveChats(page, [
     {
       sessionId: parent,

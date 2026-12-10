@@ -6557,6 +6557,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
                 {(workspaceShown || showNewChatModal || isMobile) && (
                   <>
+                    {workspaceShown && chatWorkspace && (
+                      <WorkspaceStationState />
+                    )}
                     {/* The old second chrome bar (`ChatDockTabBar`) is retired on
                   desktop too (#3309) — mobile absorbed its rows into one bar
                   first (#1066), and the header above now carries its
@@ -6567,7 +6570,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       ref={workspaceRowRef}
                       hidden={!workspaceShown}
                     >
-                      {chatWorkspace && <WorkspaceStationState />}
                       {isMobile && (
                         <LazyBoundary
                           load={loadMobileInboxPanel}
