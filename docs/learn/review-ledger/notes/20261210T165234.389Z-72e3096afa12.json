@@ -1,0 +1,7 @@
+{
+  "revision": "fe3173dac51c6b3b5af78500a3d64200726d987b",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked the Tasks shelf disclosure name against its visible total and waiting count. It does not change Starter launch, Task navigation or status persistence.","inputs":["docs/guides/starter-work.md","src-ui/src/components/ProjectTaskBoard.tsx"]}
+  ]
+}
