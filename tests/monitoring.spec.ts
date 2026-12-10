@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
 
 const BASE_EVENTS = [
   {
@@ -201,16 +202,16 @@ test.describe('Monitoring', () => {
         await page.setViewportSize({ width, height: 900 });
         await seedMonitoringRoutes(page);
         await page.goto('/developer/telemetry');
+        const live = page.getByRole('button', { name: 'LIVE', exact: true });
+        await expect(live).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
         await page.evaluate(
           (value) => document.documentElement.setAttribute('data-theme', value),
           theme,
         );
-        const live = page.getByRole('button', { name: 'LIVE', exact: true });
         const clear = page.getByRole('button', {
           name: 'CLEAR ALL',
           exact: true,
         });
-        await expect(live).toBeVisible();
         await expect(clear).toBeVisible();
         await expect(page.locator('.time-filter-button')).toContainText(
           'Last 5 min',

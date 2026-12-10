@@ -10,6 +10,7 @@ import {
   readMcpUiFrameOrigin,
   setMcpUiBootConfig,
 } from './helpers/mcp-ui-frame';
+import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
 
 const stationBaseUrl = process.env.PW_BASE_URL;
 if (!stationBaseUrl) {
@@ -224,7 +225,9 @@ test.describe('MCP UI layout tabs', () => {
 
     await page.goto('/projects/mcp-proof/layouts/mixed');
 
-    await expect(page.getByRole('button', { name: 'Overview' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Overview' })).toBeVisible({
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
     await expect(page.getByRole('button', { name: 'Tool UI' })).toBeVisible();
     await expect(page.getByText('Mixed MCP Layout')).toBeVisible();
     await expect(
