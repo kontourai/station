@@ -2634,12 +2634,10 @@ test.describe('Task-first Home (#332, mocked)', () => {
         .getByTestId('chat-dock-mobile-header')
         .getByRole('button', { name: 'Chats', exact: true });
       await expect(back).toBeVisible();
-      await back.focus();
-      await expect(back).toBeFocused();
       await back.click();
       await expect(
         page.getByRole('region', { name: 'Chats', exact: true }),
-      ).toBeVisible();
+      ).toBeFocused();
 
       const geometry = await page.evaluate(() => ({
         overflow: document.documentElement.scrollWidth - window.innerWidth,
