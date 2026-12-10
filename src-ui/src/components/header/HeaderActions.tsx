@@ -19,6 +19,7 @@ import { afterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
+import { useAttentionPendingTotal } from '../../hooks/useAttentionPendingTotal';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
@@ -336,13 +337,16 @@ export function HeaderActions({
     failureStreak: connFailureStreak,
   });
   const { data: attention } = useAttentionQuery(apiBase);
+  // The same count the bell's list and the Inbox page's heading read: a row
+  // marked done and waiting behind its Undo is already gone from all three.
+  const attentionPending = useAttentionPendingTotal(attention);
   const notificationDestination = APP_DESTINATION_REGISTRY.get('notifications');
   if (!notificationDestination) {
     throw new Error('Notifications destination is not registered');
   }
   const notificationLabel = notificationDestination.label();
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount: attention?.pendingCount ?? 0,
+    attentionCount: attentionPending,
   });
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.

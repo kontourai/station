@@ -289,6 +289,7 @@ only when this Station's build can run it; if none is, the section says
 | `html-reply-choices` | Visual reply actions | Shows agent-declared choices and artifact actions beneath [visual replies](html-replies.md). Choosing fills the reply draft. | Off by default. Board pins still need access to the original conversation. Keeping a Task output uses Task storage. |
 | `dynamic-route-publications` | Dynamic HTTPS routes | Discovers this Station's existing Tailscale Serve app and separate approval origins live. The local operator can persist **Approval HTTPS origin** in Routes settings without restarting; enabled requests read the current saved configuration. See [HTTPS deployment](https://github.com/kontourai/station/blob/main/docs/guides/deployment.md#reaching-the-consent-origin-over-https). | Off by default. Saving a changed origin is refused while off; legacy environment/HTTP behavior remains. Does not provision Serve or grant access. Nearby TXT `appOrigin` is only an untrusted connection hint; Request Access and identity verification still apply. A loopback-only Station (the desktop app) with nearby discovery on advertises only through that one owned app address, which shows its tailnet name on the local network. Installed Android/iOS physical-device behavior is not established by adapter tests. |
 | `host-reachability` | Reachable from Connect a device | When no address a phone can reach exists, **Connect a device** says why (no Tailscale, MagicDNS or HTTPS off, Serve shares other apps, local-only listener) and offers the fix. **Make reachable on my tailnet** sets up Tailscale Serve for this Station on the first free HTTPS port (443, then 8443, 8444, …), checks the address answers as this Station, and shows the code. **Stop sharing on my tailnet** under More options undoes it. See [Connections](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#make-this-station-reachable-from-connect-a-device). | Off by default. Only the operator on this computer can publish or remove; a managed policy without remote clients refuses it. Never turns on Funnel and never changes a Serve listener another app uses. The tailnet can reach the Station's API; pairing still decides who may use it. Not offered on hosted Stations. |
+| `lan-listener` | Wi-Fi connections | Lets a Station that accepts only local connections, such as the desktop app, offer **Accept connections from this Wi-Fi** under Devices with access. With that setting on, it also listens on this computer's address on the network where it was turned on, on the same port, so a phone on the same Wi-Fi can reach it and find it in Nearby without Tailscale. See [Accept connections from this Wi-Fi](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#accept-connections-from-this-wi-fi). | Off by default, and the setting starts off too. Traffic on those listeners is unencrypted HTTP that others on the network can observe. Connecting still needs a pairing code or your approval, and a device on them never counts as this computer. A managed policy without remote clients refuses it. On another network it pauses until you choose **Use this network**. Turning the preview off closes the listener within five seconds. |
 | `desktop-nearby` | Desktop Nearby discovery | Lets a connected Windows or macOS desktop app browse local-network Station advertisements for a bounded foreground request. Enable it on the currently selected, authorized Station. | Off by default. While it is off or the Station cannot answer, the desktop app does not show Find nearby Stations and starts no native discovery scan; QR and address entry remain. The app asks when the Stations dialog or Connect a Station opens, so reopen it after turning the preview on. Browsing lasts at most five seconds, followed by up to 1.5 seconds for shutdown confirmation. Unconfirmed shutdown blocks more scans until restart. Hints never carry credentials, approve access, or change the selected Station. On macOS, the first scan can show the system Local Network prompt; if access is denied, Nearby Stations says so and names System Settings › Privacy & Security › Local Network, where Station can be turned back on. Linux desktop browsing and discovery across tailnets are not included. |
 | `chat-server-log-approval` | Server log approvals in chat | On a personal Station, lets the owner approve one server-log query or subsequent queries for the same Agent session from its active chat. The card shows severity, time bounds, and the maximum number of entries. | The card expires after one minute. Session grants end when the session stops or resets or the server restarts. Results are redacted and may still contain private conversation content. |
 | `durable-station-agent` | Crash-durable Station Agent | Keeps Station-engine text turns running after a client disconnect and resumes journaled steps after restart. Stop still cancels. | Experimental; writes every model/tool step to private SQLite and can add substantial latency. An uncertain model request is surfaced without automatic resend; pending approvals still require an answer. |
@@ -369,6 +370,7 @@ only when this Station's build can run it; if none is, the section says
 | `project-library` | Project Library | Adds a **Library** to a Project's **Files & connections** tab: files people add and files its Tasks keep, readable by every chat in the Project through `list_project_library` and `read_project_library_file`. | Uploads are stored on this Station, up to 25 MB each; hidden files and installed-package folders are skipped. Personal Stations only. Turning it off hides the Library and refuses its routes and tools; uploaded files are kept. |
 | `continue-in-project` | Save to Project | Adds **Save to Project…** to a chat’s More menu and **Setup recommendations** to a new Project. | Review the drafted Task or Project before creating it. Saving leaves the original chat available. |
 | `prompt-links` | Prompt links | Opens a new chat draft from a link, and adds **Copy link to this draft** to the start composer’s **⋯** menu. | A link fills the draft; you read it and press **Start**. Turning it off makes Station ignore such links. |
+| `engine-launch-settings` | Engine program and environment | Adds **Program** under Advanced on a Claude Code, Codex, Muse Code or GitHub Copilot SDK page, and write-only **Environment** variables under **Runs through** on a Claude Code or Codex page ([details](#engine-program-and-environment)). | Choosing a program is the preview's: with it off, the controls are hidden and a change to an engine's program is refused from the CLI and API as well, and a program already saved stays in force. Environment variables keep their own rules either way. Changing a program or a code-affecting variable always needs permission to run commands, with the preview on or off. A program that cannot run blocks the engine instead of falling back. |
 | `continue-unattended-after-restart` | Continue unattended work after restart | After a restart, continues Task and delegated work the restart cut off, once, with the restart note, oldest Task first. | Starts an agent turn per interrupted turn on its own; never for your chats, Automations or Tasks that are done, canceled or blocked. Waits for engine-start capacity. |
 | `paired-station-chats` | Paired Station chats | Starts text chats on a paired Station from New Chat, with that Station’s Project picker, transcript, replies and approvals. | Personal hosts only. Uses the destination’s providers and credits. Off disables reads and new operations; saved tabs and unconfirmed messages remain. Existing remote Tasks keep their separate flow. |
 | `visual-skills` | Visual skills | Offers installed visual skills in the start composer (**⋯ → Use a visual skill**) and the New Chat agent list. | Only the entry points are the preview: installing, validating and authoring visual skills work either way, and a chat already started with one keeps its skill view and any unsent next stage. Turning it off mid-draft stops New Chat showing or starting a chosen, unsent visual skill; turning it back on restores that choice. |
@@ -513,6 +515,35 @@ When a link opens:
 
 A link works for a browser that is signed in to the Station it names. The
 desktop and phone apps don’t open prompt links.
+
+<a id="engine-program-and-environment"></a>
+
+**Engine program and environment** (`engine-launch-settings`): on an engine's
+page, **Advanced** can name the program the engine starts, and **Runs through**
+lists the engine's environment variables by name. Both change what Station
+runs, so they are off until you turn the preview on.
+
+- **Program** (Claude Code, Codex, Muse Code, GitHub Copilot SDK). An
+  organization's locked pin comes first, then the program you set, then the
+  organization's unlocked pin, then Station's own search for the program by
+  name. A program you set that is missing, not runnable or not a full path stops
+  that engine and shows **Program not found**; Station does not start a
+  different program instead. Claude Code starts a program you set even when it
+  is older than the Claude Code bundled with Station.
+- **Environment** (Claude Code, Codex). Values are write-only: Station shows
+  names, never values. You can add or replace a variable whose name ends in
+  `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL` or `PAT` and keep the
+  others. Adding, changing or removing any other variable, or changing the
+  program, asks you to enter the remaining values again, because it can change
+  where a credential goes or what runs.
+
+With the preview off, Station refuses to change an engine's program, from
+these controls, the CLI or the API, and says to turn the preview on; a program
+already saved keeps working, and sending it back unchanged is not a change.
+The engine page shows install steps for a missing program, as it did before,
+with a line pointing to the preview. The preview grants nothing: with it on,
+Station still refuses a program or environment change from a device that cannot
+run commands.
 
 **Continue after restart** (`continue-interrupted-turn`): when Station
 restarts while an agent is working, the chat marks the cut-off turn ("Station
@@ -717,7 +748,12 @@ network or firewall. A computer that accepts only local connections, such as the
 desktop app, says so even while the switch is off; it is found only through its
 one HTTPS Tailscale address, with the **Dynamic HTTPS routes** preview on, so
 turning the switch on may share that tailnet address with the local network, on
-any Wi-Fi the computer joins. Connecting still needs your approval. See
+any Wi-Fi the computer joins. With the **Wi-Fi connections** preview on, such a
+computer instead offers **Accept connections from this Wi-Fi** above it: turned
+on, devices on the same network can reach it, unencrypted, and Nearby points
+them at this computer's network address. Only someone at the computer itself
+can turn it on. It works only on the network where it was turned on: on
+another one it pauses until you choose **Use this network**. Connecting still needs your approval. See
 [Connect your phone](getting-started.md#connect-your-phone).
 
 A server connection loss shows a brief reconnecting notice after three failed

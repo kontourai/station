@@ -49,7 +49,11 @@ import {
 } from '../../lib/queryDefaults';
 import type { NavigationView } from '../../types';
 import { withConversationInventory } from './conversation-inventory-facts';
-import { buildHomeWorkItems, type HomeWorkItem } from './home-view-model';
+import {
+  buildHomeWorkItems,
+  type HomeWorkItem,
+  withProjectNames,
+} from './home-view-model';
 import { useWorkFacts } from './useWorkFacts';
 import type { WorkFactsById } from './work-facts';
 import {
@@ -104,6 +108,16 @@ function useHomeWorkData(): HomeWorkData {
   const { namespace } = useAuthorityPersistence();
   const projectsQuery = useScopedProjectsQuery();
   const projects = projectsQuery.data ?? [];
+  const projectNames = useMemo(
+    () =>
+      new Map(
+        (projectsQuery.data ?? []).map((project) => [
+          project.slug,
+          project.name,
+        ]),
+      ),
+    [projectsQuery.data],
+  );
   const sessions = useOrchestrationSessionsQuery();
   const inventory = useConversationInventoryQuery();
   const tasks = useTasksQuery();
@@ -163,10 +177,14 @@ function useHomeWorkData(): HomeWorkData {
       remoteEnvironments,
       resolveModelLabel,
     });
-    return withConversationInventory(items, inventoryById);
+    return withProjectNames(
+      withConversationInventory(items, inventoryById),
+      projectNames,
+    );
   }, [
     agents,
     inventoryById,
+    projectNames,
     openChatItems,
     remoteEnvironments,
     resolveModelLabel,

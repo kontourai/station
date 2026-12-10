@@ -761,6 +761,9 @@ export function parseCliAuthState(
 
 export async function buildCliRuntimePrerequisites(input: {
   command: string;
+  /** Effective absolute path when the engine has an explicit program choice. */
+  binaryPath?: string;
+  programSource?: 'managed' | 'connection' | 'auto';
   displayName: string;
   versionArgs: string[];
   /** Ignored when `detectAuthState` is given. */
@@ -810,10 +813,13 @@ export async function buildCliRuntimePrerequisites(input: {
   signal?: AbortSignal;
 }): Promise<Prerequisite[]> {
   throwIfAborted(input.signal);
-  const binary = (
-    input.findBinary ??
-    (input.detectOnly ? findCliBinaryWithoutLoginShell : findCliBinary)
-  )(input.command);
+  const lookupCommand = input.binaryPath ?? input.command;
+  const binary = lookupCommand
+    ? (
+        input.findBinary ??
+        (input.detectOnly ? findCliBinaryWithoutLoginShell : findCliBinary)
+      )(lookupCommand)
+    : null;
   const installStatus = binary ? 'installed' : 'missing';
   const program =
     input.runtime === 'managed'
@@ -827,17 +833,32 @@ export async function buildCliRuntimePrerequisites(input: {
     input.signIn === 'station'
       ? `Sign in to ${input.displayName} from its sign-in panel in Customize › Engines.`
       : `${input.displayName} CLI is not authenticated.`;
+  const configuredProgram = input.programSource === 'connection';
+  const description = configuredProgram
+    ? binary
+      ? `Station launches ${binary}, the program set for this engine.`
+      : input.binaryPath
+        ? `The program set for this engine isn't at ${input.binaryPath}.`
+        : 'The program set for this engine needs a valid absolute path.'
+    : `Required to launch the ${input.displayName} engine.`;
+  const installStep = configuredProgram
+    ? 'Change the program path in Customize › Engines.'
+    : input.installStep;
 
   const prerequisites: Prerequisite[] = [
     {
       id: `${input.command}-cli`,
       name: program,
-      description: `Required to launch the ${input.displayName} engine.`,
+      description,
       status: installStatus,
       ...(binary ? { found: true } : {}),
+      ...(binary && input.programSource && input.programSource !== 'managed'
+        ? { programPath: binary }
+        : {}),
+      ...(configuredProgram ? { source: 'connection-override' } : {}),
       category: 'required',
       installGuide: {
-        steps: [input.installStep],
+        steps: [installStep],
       },
     },
   ];
@@ -850,7 +871,7 @@ export async function buildCliRuntimePrerequisites(input: {
       status: 'missing',
       category: 'required',
       installGuide: {
-        steps: [input.installStep, input.authStep],
+        steps: [installStep, input.authStep],
       },
     });
     return prerequisites;
@@ -882,6 +903,14 @@ export async function buildCliRuntimePrerequisites(input: {
     versionProbe,
     authProbe,
   ]);
+  if (configuredProgram && versionResult?.code !== 0) {
+    prerequisites[0] = {
+      ...prerequisites[0],
+      description: 'The program set for this engine failed to run.',
+      status: 'error',
+    };
+    return prerequisites;
+  }
   if (!versionResult) {
     prerequisites.push({
       id: `${input.command}-auth`,

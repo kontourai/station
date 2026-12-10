@@ -1,0 +1,9 @@
+{
+  "revision": "5e1bbeaa9e67a02cffcbfba67fe5ddd89d233e05",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the codex-adapter.test.ts change: the typed assertion on the global quota read's first argument is now wrapped to the formatter's line width. It is whitespace only, with no change to behavior or to any claim this guide makes about Codex accounts, programs or environment.","inputs":["docs/guides/connections.md","src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the codex-adapter.test.ts change: a line wrap of one assertion in a Codex adapter test. The development workflow this guide describes does not depend on it.","inputs":["docs/guides/development.md","src-server/providers/__tests__/codex-adapter.test.ts"]}
+  ]
+}

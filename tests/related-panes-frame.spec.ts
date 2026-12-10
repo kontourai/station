@@ -39,6 +39,7 @@ import {
 import {
   allocateLiveStation,
   type LiveStation,
+  prepareLiveStationBuild,
   startStation,
   stationRootForLiveHome,
   stopStation,
@@ -102,7 +103,8 @@ test.describe('related panes from a plugin in the sandboxed frame', () => {
     testInfo.setTimeout(420_000);
     live = await allocateLiveStation('station-related-frame-', 'related-frame');
     remoteUi = `http://${REMOTE_HOST}:${live.uiPort}`;
-    const bootstrapToken = await startStation(live, true, {
+    await prepareLiveStationBuild(live);
+    const bootstrapToken = await startStation(live, false, {
       logFile: testInfo.outputPath(`${live.instance}.log`),
       environment: {
         ...sanitizedLaunchEnvironment(),

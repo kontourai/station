@@ -24,19 +24,27 @@ type StatusChipTone = SemanticTone;
 export function StatusChip({
   tone,
   running = false,
+  role,
   className,
   children,
 }: {
   /** Left out, the tone is read from the words, as the kit's `Badge` did. */
   tone?: StatusChipTone;
   running?: boolean;
+  /** `status` for a chip that appears after an action, so it is announced. */
+  role?: 'status';
   className?: string;
   children: ReactNode;
 }) {
   const resolved =
     tone ?? (typeof children === 'string' ? toneForValue(children) : 'neutral');
   return (
-    <StatusChipFrame tone={resolved} running={running} className={className}>
+    <StatusChipFrame
+      tone={resolved}
+      running={running}
+      role={role}
+      className={className}
+    >
       {children}
     </StatusChipFrame>
   );

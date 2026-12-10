@@ -262,7 +262,6 @@ export default function TurnActionsMenu({
     <>
       {view === 'provenance' && provenance && (
         <Dialog
-          eyebrow="This turn"
           title="Provenance"
           subtitle="What Station observed about how this answer was produced."
           closeLabel="Close provenance"
@@ -281,7 +280,6 @@ export default function TurnActionsMenu({
       )}
       {view === 'reasoning' && reasoning && (
         <Dialog
-          eyebrow="This turn"
           title="Reasoning"
           subtitle={`${reasoningWordCount.toLocaleString()} ${reasoningWordCount === 1 ? 'word' : 'words'} recorded for this turn.`}
           closeLabel="Close reasoning"

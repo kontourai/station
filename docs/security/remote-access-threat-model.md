@@ -49,6 +49,30 @@ the hint can outlive a removed mapping or Funnel turning on until Tailscale
 answers again. It stays a hint: Origin admission reads ownership on its own (an
 answer trusted for at most 1 second) and fails closed.
 Its local-operator setting does not widen the listener or firewall.
+
+The separate **Accept connections from this Wi-Fi** setting
+(`lanListenerEnabled`, behind the default-off `lan-listener` Feature Preview)
+does widen it, deliberately and only on a loopback-only host: it adds one
+plain-HTTP listener on the default route interface's private IPv4 address,
+never a wildcard, another interface or a tunnel, VPN, bridge or virtual
+adapter, beside the unchanged `127.0.0.1` listener. Only the operator in
+person on this computer (home possession, never an agent and never a paired
+device, the owner's own included) may turn it on or confirm a network, and the
+managed policy without `remote` clients refuses it. It opens only on the
+network it was turned on for, identified by interface, subnet and gateway MAC
+address, so carrying the laptop to another network pauses it rather than
+exposing the Station there. Turning it, the preview or the network off closes
+the listener and ends its connections. Traffic on them is unencrypted, so any peer on that
+network can read requests and responses, including bearer credentials a paired
+device presents there; this is the exposure the switch's description names. A
+peer on them is classified by its socket address, which is never loopback:
+the desktop local grant and Station's own proxy attestation keep requiring a
+loopback socket, and a browser bootstrap from there mints no home-possession
+standing, so a Wi-Fi peer cannot become the local operator; pairing still needs a code or host approval, and the
+phone still asks for exact-origin unencrypted consent. The listeners are not
+held across a supervisor handoff, so a restart refuses Wi-Fi connections
+briefly rather than handing them to another generation.
+
 DNS-SD names, address records and HTTPS app-origin hints are
 untrusted hints; a malicious LAN advertiser can supply a plausible name.
 Selection enters host approval and identity verification before access or a
@@ -1945,6 +1969,17 @@ sufficient, so the handlers narrow further (owner decision, 2026-09-23):
   Choosing a command, or code Station will run, takes the same authority,
   decided by the same check (`refusesWorkingDirectoryChoice`), with its own
   code, `command-not-granted`, and nothing saved or run. It covers exactly:
+  - `PUT /api/connections/:id` and `PUT /config/app` for a native engine's
+    program setting, edits to environment variables whose names do more than
+    supply credentials, and removal of variables that affect routing or
+    execution. A save that changes the launch target or execution environment
+    also requires the caller to re-enter the values they want to keep. A
+    program value sent back unchanged, including the empty value a read shows
+    for an invalid saved path, is not a change and is kept as saved. The
+    `engine-launch-settings` Feature Preview gates choosing a program (a
+    change answers 404 `feature_preview_disabled` while it is off); it grants
+    nothing, and the command check above applies the same way with it on or
+    off. Environment writes are not part of the preview.
   - `POST /acp/connections`, and `PUT /acp/connections/:id` when `command`,
     `args` or `cwd` change (an empty `args` or `cwd` is the same as none;
     renaming, toggling, listing, removing, reconnecting and checking are

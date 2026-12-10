@@ -56,6 +56,12 @@ export function dropReturnIntent(): void {
  */
 let openerKey: string | null = null;
 
+/**
+ * The phone drawer's launchers leave with the drawer, so they name the header's
+ * menu button, the one control that survives, as where focus comes back to.
+ */
+export const MOBILE_NAVIGATION_RETURN_KEY = 'mobile-navigation';
+
 export function rememberOpener(key: string): void {
   openerKey = key;
 }
