@@ -20,7 +20,9 @@
 
     "packages/sdk/src/work-lanes.ts",
 
-    "packages/sdk/src/standing-agent-inventory.ts"
+    "packages/sdk/src/standing-agent-inventory.ts",
+
+    "examples/ops-cockpit/tsconfig.json"
   ],
 
   "checks": [
