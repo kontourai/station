@@ -359,17 +359,22 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
           headers: { 'Content-Type': 'application/json', Origin: receiver.ui },
           body: JSON.stringify({
             deviceName: 'Source Station',
+            showsMatchNumber: true,
             offerId: offer.offerId,
             proof: offer.challenge,
           }),
         },
       );
       expect(request.status).toBe(202);
-      const { requestId } = (await request.json()) as { requestId: string };
+      const { requestId, matchNumber } = (await request.json()) as {
+        requestId: string;
+        matchNumber: string;
+      };
       await stationJson(
         receiver,
         `/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
         'POST',
+        { matchNumber },
       );
       const exchange = await fetch(
         `${receiver.api}/.well-known/station/v1/pairing/exchange`,
@@ -584,12 +589,18 @@ export async function addDirectReceiver(page: Page, receiver: LiveStation) {
     .click();
   const request = await requested;
   expect(request.status()).toBe(202);
-  const { requestId } = (await request.json()) as { requestId: string };
+  const { requestId, matchNumber } = (await request.json()) as {
+    requestId: string;
+    matchNumber: string;
+  };
+  const shownNumber = `${matchNumber.slice(0, 3)} ${matchNumber.slice(3)}`;
   await expect(
     setup
       .getByRole('status')
       .filter({ hasText: /^Waiting for the code to be approved on / }),
-  ).toBeVisible();
+  ).toHaveText(
+    `Waiting for the code to be approved on ${receiver.api}. Your number is ${shownNumber}.`,
+  );
   await setup.getByRole('button', { name: 'Done', exact: true }).click();
   await openStationDetailsDialog(page);
   const details = page.getByRole('dialog', {
@@ -604,6 +615,7 @@ export async function addDirectReceiver(page: Page, receiver: LiveStation) {
     receiver,
     `/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
     'POST',
+    { matchNumber },
   );
   const paired = (await (await exchanged).json()) as {
     credential: string;

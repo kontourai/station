@@ -139,7 +139,10 @@ describe('Project feedback defaults over the REAL auth path', () => {
       source: 'tailnet',
       requester: { provider: 'tailscale-serve', login: 'owner@github' },
     });
-    pairing.confirmRequest(request.requestId, operatorApproval);
+    pairing.confirmRequest(request.requestId, operatorApproval, undefined, {
+      matchNumber: request.matchNumber,
+      mayDeny: true,
+    });
     const paired = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -311,10 +314,15 @@ describe('Project feedback defaults over the REAL auth path', () => {
       },
       accountCandidateSessionId: 'fixture-session-1',
     });
-    pairing.confirmRequest(request.requestId, operatorApproval, {
-      principalId: `human:deployment:${issuer}:guest-user`,
-      kind: 'account',
-    });
+    pairing.confirmRequest(
+      request.requestId,
+      operatorApproval,
+      {
+        principalId: `human:deployment:${issuer}:guest-user`,
+        kind: 'account',
+      },
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     return pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

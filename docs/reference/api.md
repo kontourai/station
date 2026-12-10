@@ -168,12 +168,20 @@ createdAt}`), or `null` when it has none of its own. It uses Session read
 authority and the orchestration read scope. With `?inspect=1`, for a person
 and while no settlement is settled (none, or a discard that did not finish),
 `data.inspection` says what a discard would lose now
-(`WorktreeDiscardInspection`): `missing`, `unreadable` with a detail, or
+(`WorktreeDiscardInspection`): `missing`, `left-behind` for a folder still on
+disk after a failed discard, `unreadable` with a detail, or
 `present` with the branch `head`, `uncommittedChanges`, `ignoredFiles` (the
 ignored paths a removal deletes), `commitsNotOnBase` (`null` when the branch
 has commits and the base names no branch to compare with), `baseBranch`,
 `turnRunning` and `branchCheckedOutElsewhere`. That read runs Git, one at a
-time for a Session; the plain read does not.
+time for a Session; the plain read does not. When Git holds submodule data for
+the worktree, inspection returns `containsSubmodules: true` and a
+server-authored `blockedDetail`. A running turn or a branch checked out
+elsewhere also has a `blockedDetail`. When the folder itself is gone,
+`missing` includes `folderMissing: true` and the branch `head` if available.
+Use that head as `expectedHead` when confirming or finishing a discard.
+`nothingLeftToDiscard: true` means the folder, its Git record, and the
+branch are absent and there is no pending discard to finish.
 
 A conversation's worktree belongs to its first Session, whose id is the
 conversation's. Any Session of the conversation names it in the path: a later
@@ -193,7 +201,12 @@ another commit is refused with `branch-moved` and nothing is removed. The
 Session must have started in a worktree of its own, and no turn may be running
 in it. A discard removes files the repository ignores without
 `acceptUncommittedLoss`; the record counts the ignored paths `git status`
-listed (`ignoredEntries`). A discard is refused while the branch has moved on
+listed (`ignoredEntries`). When the folder is already gone at inspection,
+the record carries `folderAlreadyMissing: true`; its last uncommitted state
+and ignored files could not be read. If Git still lists the worktree,
+Station clears that entry with `git worktree remove`. A worktree with
+submodule data is refused even when the folder is missing or
+`acceptUncommittedLoss` is true. A discard is refused while the branch has moved on
 or another checkout has it; only when it completes an earlier discard whose
 worktree is already gone does it keep the branch in those cases, and the
 record says so (`branchKept`). A `kept` base must name a local or
@@ -203,30 +216,30 @@ detached checkout, a tag or a commit id is refused. The cleanup record's
 `afterCleanup` reports what was observed gone afterwards, not who removed it.
 
 A new record answers 201 with `data:{status:'recorded', settlement}`; a replay
-of the same request key and request, or a discard that completed an earlier
-half-done one, answers 200 with `status:'existing'`. Session authority is
+of the same request key and request, a discard that completed an earlier
+half-done one, or a discard requested after another person already recorded
+it, answers 200 with `status:'existing'`. Session authority is
 checked again after Station's Git and forge reads, immediately before anything
 is recorded or removed. A refusal answers 409 (404 for a Session without its
 own worktree, or `authority-changed`) with a `code` such as
 `already-settled`, `request-key-mismatch`, `settlement-pending`,
-`session-running`, `uncommitted-changes`, `branch-checked-out-elsewhere`,
+`session-running`, `uncommitted-changes`, `worktree-has-submodules`,
+`branch-checked-out-elsewhere`,
 `branch-moved`, `removal-failed`, `folder-left-behind`,
 `worktree-path-not-a-directory`, `worktree-replaced`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal
-records and removes nothing, with one exception: `removal-failed` means Git
-did not remove the worktree, and the answer's sentence says which way. Git
-refused before deleting anything (the worktree is locked, or another refusal
-Git explains when asked directly), or Git stopped partway because a file in
-it is open in another program or a folder in it is read-only, and may have
-removed part of it. The discard stays recorded as pending. Git drops a
-worktree's registration even when it could not delete every file, so the next
-discard may find a folder Git no longer lists: it answers
-`folder-left-behind`, names the folder, and removes nothing. Station deletes
-no folder Git does not list as the worktree; once a person has deleted it, a
-discard finishes. While a discard is pending, the inspection reports that
-folder as `left-behind`. Any other failure is a 500, not one of these codes.
+records and removes nothing, with one exception. Discard refusals with
+`details.kind: 'worktree-discard-refusal'` have a host-authored sentence for
+display in the dialog. With `removal-failed`,
+Git refused, could not finish, or was interrupted by a signal. The reply
+describes what happened and the discard stays pending. Git can drop its
+record while files remain, or delete the folder while its record remains.
+If the folder is still on disk and Git no longer lists it, the next
+inspection reports `left-behind` and the discard answers `folder-left-behind`.
+The inspection reports a missing folder as `missing`, and a discard can
+finish it. Unhandled failures return 500.
 Outcomes, evidence and crash behavior are described in
 [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement).
 The SDK's `worktree-settlement` client reads this route and sends a discard;
@@ -8703,6 +8716,10 @@ follows the same rule.
 The optional `history` contains bounded hourly observations for the selected
 profile. Its `status: unavailable` reports a persistence failure.
 
+`GET /api/connections/:id/quota` reports the engine's active-account quota
+snapshot. It requires `access:manage` before starting the read and before
+returning the result. A caller refused at admission never starts the engine.
+
 Claude and Codex account rows can include a `providerAllowance` object with an
 opaque account key, provider, notice, notice revision, and enabled state. The
 operator can send `providerAllowanceReceipts: { "<account-key>": "<notice-revision>" }`
@@ -9259,10 +9276,10 @@ The daemon resolver checks this node's own Serve configuration against the
 Station API/UI-proxy port. This is configuration evidence, not phone reachability
 or approval; it does not enumerate other tailnet nodes, use allowed origins as
 mapping evidence or change Tailscale settings. The **Connect a device** step lists the
-HTTPS routes below and these Serve origins, and opens a pre-approved code on the
-first one. A pairing code carries a secret and the phone's decoder accepts only
-HTTPS, so cleartext LAN or Tailscale IP routes and loopback are never offered,
-although the offer service itself accepts private-network HTTP.
+HTTPS routes below and these Serve origins, and opens a code for request-time
+approval on the first one. A pairing code carries a secret and the phone's
+decoder accepts only HTTPS, so cleartext LAN or Tailscale IP routes and loopback
+are never offered. The offer service itself accepts private-network HTTP.
 
 `GET /api/system/routes` is a read-tier leaf any paired device may call. It
 answers `{ "environmentId": string, "routes": [{ "kind": "lan" | "tailscale" |
@@ -9310,10 +9327,11 @@ a current credential held on this computer (the desktop local grant or a
 
 
 `POST /api/pairing/offers` accepts `endpoint`, optional `scope`, and optional
-`approval: "on-create" | "on-request"`. The host CLI and pairing panel send
-`on-create`: creating the invitation approves the selected access, and its
-first recipient can request and exchange it once before expiry without another
-approval. The returned offer retains its existing wire shape; the approval
+`approval: "on-create" | "on-request"`. **Connect a device** sends
+`on-request`, including for a newly published tailnet address. Its recipient
+shows the matching number for the approver to type. The host CLI can send
+`on-create` to approve the selected access at creation. Its first recipient can
+then request and exchange it once before expiry. The returned offer retains its existing wire shape; the approval
 record is private server state. `DELETE /api/pairing/offers/:offerId` cancels it.
 
 The default is `on-request` for older callers and the desktop SSH flow. Public
@@ -9355,7 +9373,22 @@ not admit other Device-management routes or verified-person/account binding.
 Ordinary Device presets do not include the promotion.
 
 Each listed request carries the `scope` the device asked for (or its offer
-carried). A device's public access request
+carried). An authorized approver also sees `numberEntry` with `here` for a
+direct decision or `passkey-page` for entry on the consent origin.
+
+New clients send `"showsMatchNumber": true` on a public access request or a
+claim of a waiting pairing-code offer. A pre-approved offer can still be
+claimed without the declaration. A waiting request without it gets
+`400 update_required`. The requesting device receives a six-digit
+`matchNumber` in the 202 response with `Cache-Control: no-store`.
+
+For direct approval, submit the device's six digits as the string
+`matchNumber` in the `confirm` body. Missing or malformed values leave the
+request pending. A wrong six-digit value ends the request with
+`409 match_number_mismatch`. The requester can read
+`reason: "match_mismatch"` only in the denial for an exchange with that exact
+request's proof. An operator session stages the decision without a number.
+Enter it on the consent origin and confirm with a fresh passkey. A device's public access request
 (`POST /.well-known/station/v1/pairing/access-request`) may name `scope`:
 exactly one of `orchestration:read` (Read-only) or `orchestration:read
 orchestration:operate terminal:operate` (Standard), plus optionally
@@ -9532,7 +9565,7 @@ POST /api/pairing/requests/:requestId/confirm
 ```
 
 ```json
-{ "bindVerifiedIdentity": true }
+{ "bindVerifiedIdentity": true, "matchNumber": "482913" }
 ```
 
 This explicitly approves a **verified Tailscale-person binding** for a pending
@@ -9545,17 +9578,19 @@ Tailnet identity. The server chooses the subject; the body cannot supply one.
 Invalid fields/types return 400 and insufficient authority returns 403. This
 verified-person binding is unavailable in hosted mode (409
 `person_binding_unavailable`). Ordinary personal Device requests can still be
-approved without a body and remain device-only. Account/relay enrollment that
+approved with a matching number and remain device-only. Account/relay enrollment that
 requires an account binding cannot use that ordinary path. The separate
 `bindAccountIdentity` option is mutually exclusive with `bindVerifiedIdentity`.
 
 For browser account binding, `POST /api/pairing/requests/:requestId/account-consent`
 accepts an empty object and requires a current Device-bound operator session.
 It returns `202 step_up_required` with a transaction and consent review URL;
-the POST itself grants nothing. A fresh user-verified passkey on the consent
-origin commits the pinned request and account only after rechecking their state
-and the operator session. The existing `confirm` endpoint remains the host CLI
-path for `bindAccountIdentity`; ordinary unbound approvals are unchanged.
+the POST itself grants nothing. Enter the number on the consent origin and
+confirm with a fresh user-verified passkey. The server commits the pinned
+request and account after rechecking their state and the operator session.
+The `confirm` endpoint remains the host CLI path for `bindAccountIdentity`
+with the matching number. The dedicated provider-verified relay path can
+confirm its own server-marked enrollment without a number.
 
 Host `POST .../confirm` returns `personBindingApproved: true` and the binding
 receipt. The browser's consent decision returns `status: 'approved'`; the

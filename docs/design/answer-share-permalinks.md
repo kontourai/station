@@ -288,6 +288,10 @@ idempotent and does not move the recorded moment.
   exists exactly once and a self-dismissing notification could take the only
   copy of a capability with it. A failed clipboard write is never reported as a
   copy.
+- **Request pairing**: when sharing requires this browser to pair, request
+  access from the Provenance dialog. The status points to **Devices with
+  access** for approval and asks the person to share again afterwards. The
+  six-digit number sits below that status for whoever approves to enter.
 - **Manage**: Settings → Privacy & sharing → *Shared answers*, listing every share with
   its live/revoked/expired state in a sentence, and a two-click inline revoke
   (`PairedDeviceList`'s idiom). The list never shows a token or its digest.

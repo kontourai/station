@@ -102,9 +102,14 @@ describe('configureRuntimeRoutes: focus and in-app liveness reach delivery', () 
       proof: offer.challenge,
       deviceName: 'browser fixture',
     });
-    pairing.confirmRequest(pairingRequest.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      pairingRequest.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: pairingRequest.matchNumber, mayDeny: true },
+    );
     const browser = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -319,12 +324,11 @@ describe('configureRuntimeRoutes: focus and in-app liveness reach delivery', () 
       : pairing.requestPairing(base);
     pairing.confirmRequest(
       request.requestId,
-      options.localGrant
-        ? { kind: 'local-grant' }
-        : { kind: 'presented-credential' },
+      { kind: 'presented-credential' },
       options.tailnetLogin
         ? { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'verified-ingress' }
         : undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
     );
     return pairing.exchange({
       offerId: offer.offerId,

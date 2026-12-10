@@ -1,5 +1,3 @@
-import { PairingEndpointSuggestions } from './PairingEndpointSuggestions';
-import { StationExtensionsAccess } from './registry/StationExtensionsAccess';
 /**
  * OnboardingGate keeps the shell available when a Station endpoint is
  * unavailable. ConnectionBannerSource owns reachability disclosure while this
@@ -12,6 +10,7 @@ import {
   clearPendingExchange,
   connectionFailureCopy,
   loadPendingExchange,
+  PENDING_EXCHANGE_CHANGE_EVENT,
   type PendingPairingExchange,
   restoreHeldPairingExchanges,
   retryLocalSelfProvisionAfterRejection,
@@ -71,6 +70,8 @@ import {
 import { Button } from './Button';
 import { LazyBoundary } from './LazyBoundary';
 import { ManagedRemoteClientsNote } from './managed/ManagedRemoteClientsNote';
+import { PairingEndpointSuggestions } from './PairingEndpointSuggestions';
+import { StationExtensionsAccess } from './registry/StationExtensionsAccess';
 
 type ConnectionModalMode =
   | 'list'
@@ -157,6 +158,17 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const { showToast, upsertToast, dismissToast } = useToast();
   const bootstrapRecoveryError = nativeProfileBootstrapRecoveryError();
   const [showModal, setShowModal] = useState(false);
+  const [focusedPairing, setFocusedPairing] = useState<{
+    requestId: string;
+    apiBase: string;
+  }>();
+  const focusedPairingChangedStation =
+    focusedPairing !== undefined && focusedPairing.apiBase !== apiBase;
+  useEffect(() => {
+    if (!focusedPairingChangedStation) return;
+    setFocusedPairing(undefined);
+    setShowModal(false);
+  }, [focusedPairingChangedStation]);
   const [stationSetup, setStationSetup] =
     useState<OpenConnectionsModalDetail | null>(null);
   const [stationSetupOpen, setStationSetupOpen] = useState(false);
@@ -168,8 +180,11 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // The request the open manager is showing a waiting view for. The shell's
   // reconciler owns its completion; the manager closes once it settles.
   const modalAwaitingRequestIdRef = useRef<string | null>(null);
+  const [mismatchedRequestId, setMismatchedRequestId] = useState<string>();
   const closeConnectionModal = () => {
     modalAwaitingRequestIdRef.current = null;
+    setMismatchedRequestId(undefined);
+    setFocusedPairing(undefined);
     showModalRef.current = false;
     setShowModal(false);
     pairingPayloadRef.current = undefined;
@@ -228,6 +243,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     connectionLabel: string;
     title: string;
     message: string;
+    reason?: 'match_mismatch';
   } | null>(null);
   const credentialRequired = activeConnection?.credentialState === 'required';
   const connectionEvidence = `${activeConnection?.id ?? ''}:${activeConnection?.lastSuccessAt ?? ''}:${activeConnection?.credentialState ?? ''}`;
@@ -364,6 +380,11 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         return;
       }
       setStationSetupOpen(false);
+      setFocusedPairing(
+        detail?.mode === 'pair-host' && detail.focusRequestId
+          ? { requestId: detail.focusRequestId, apiBase }
+          : undefined,
+      );
       // Anything unrecognized falls back to the list, which is the only
       // panel that is correct for every connection state.
       setConnectionModalMode(
@@ -391,7 +412,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     if (pending) showConnections(pending);
     return () =>
       window.removeEventListener(OPEN_CONNECTIONS_MODAL_EVENT, openConnections);
-  }, []);
+  }, [apiBase]);
 
   // The durable service can only request this one reviewed destination. Consume
   // it once and strip it immediately so refreshes do not repeatedly reopen UI.
@@ -424,6 +445,14 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // transport state, so every health probe looks like a dead host until a
   // human approves it. Read the request persisted by the pairing flow and
   // disclose that real, bounded state above the generic offline strip.
+  const [pendingJournalRevision, setPendingJournalRevision] = useState(0);
+  useEffect(() => {
+    const refresh = () => setPendingJournalRevision((revision) => revision + 1);
+    window.addEventListener(PENDING_EXCHANGE_CHANGE_EVENT, refresh);
+    return () =>
+      window.removeEventListener(PENDING_EXCHANGE_CHANGE_EVENT, refresh);
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: journal writes invalidate the restored record.
   const restoredPendingExchange = useMemo(() => {
     const candidates = (connections ?? []).flatMap((connection) =>
       (['direct', 'code'] as const).map((requestKind) =>
@@ -441,7 +470,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           ),
       ) ?? null
     );
-  }, [connections]);
+  }, [connections, pendingJournalRevision]);
   const effectivePendingExchange =
     pendingExchange ??
     (restoredPendingExchange?.requestId === ignoredPendingRequestId
@@ -463,6 +492,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         effectivePendingExchange.expiresAt > Date.now())
         ? {
             requestKind: effectivePendingExchange.requestKind,
+            matchNumber: effectivePendingExchange.matchNumber,
             expiresAt: effectivePendingExchange.expiresAt,
             remainingMs: effectivePendingExchange.expiresAt - Date.now(),
           }
@@ -488,6 +518,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
             ? 'waiting-for-code-approval'
             : 'waiting-for-approval',
           serverLabel,
+          { matchNumber: pendingApproval.matchNumber },
         ).message;
     return waitMessage;
   }, [
@@ -623,12 +654,13 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       priority: BANNER_PRIORITY.connectionBlocking,
       tone: 'warning',
       badge: pairingFailure.title,
-      // The copy says "this device" without naming a Station, which reads as
-      // the Station in front of the reader. When that is a different one, say
-      // whose answer this is rather than withhold it.
-      message: pairingFailureIsForActiveConnection
-        ? pairingFailure.message
-        : `${pairingFailureSubjectName}: ${pairingFailure.message}`,
+      message:
+        pairingFailure.reason === 'match_mismatch'
+          ? pairingStateCopy('mismatch-device', pairingFailureSubjectName)
+              .message
+          : pairingFailureIsForActiveConnection
+            ? pairingFailure.message
+            : `${pairingFailureSubjectName}: ${pairingFailure.message}`,
       actions: [
         {
           label: 'Request access again',
@@ -740,8 +772,23 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
             // it wins the connectionBlocking band's id tie-break — a declined
             // phone went on reading that it was still waiting, with the
             // decline and its only remedy collapsed behind the stack cap.
-            onTerminalFailure: (title: string, message: string) => {
-              closeModalAwaiting(effectivePendingExchange.requestId);
+            onTerminalFailure: (
+              title: string,
+              message: string,
+              reason?: 'match_mismatch',
+            ) => {
+              const requestId = effectivePendingExchange.requestId;
+              if (
+                reason === 'match_mismatch' &&
+                modalAwaitingRequestIdRef.current === requestId
+              ) {
+                setMismatchedRequestId(requestId);
+                setPendingExchange(null);
+                setIgnoredPendingRequestId(requestId);
+                setWaitingForTransport(false);
+                return;
+              }
+              closeModalAwaiting(requestId);
               // The target is optional on the record's type. Every producer
               // sets it (`resolvePendingTarget`), and `restoredPendingExchange`
               // will not surface a record missing it — so the fallback is for a
@@ -758,6 +805,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
                   'That Station',
                 title,
                 message,
+                reason,
               });
               setPendingExchange(null);
               setIgnoredPendingRequestId(effectivePendingExchange.requestId);
@@ -805,8 +853,18 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         />
       ) : null}
       <ConnectionManagerModal
+        key={
+          connectionModalMode === 'pair-host'
+            ? focusedPairing?.requestId
+            : undefined
+        }
         connectionLabel={connectionLabel}
-        isOpen={showModal}
+        isOpen={showModal && !focusedPairingChangedStation}
+        focusRequestId={
+          connectionModalMode === 'pair-host'
+            ? focusedPairing?.requestId
+            : undefined
+        }
         onClose={closeConnectionModal}
         checkHealth={checkServerHealthDetailed}
         activeHealth={
@@ -890,14 +948,15 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           // modal's own success never passes through it.
           void primeNativeNotifications();
         }}
+        mismatchedRequestId={mismatchedRequestId}
         onApprovalPending={(pending) => {
+          setMismatchedRequestId(undefined);
           setPairingFailure(null);
           setPendingExchange(pending);
           setIgnoredPendingRequestId(null);
           setWaitingForTransport(false);
           setPairingPayload(undefined);
-          // The manager stays open on its waiting view (or closes itself for
-          // an address-only request); the reconciler polls either way.
+          // The manager stays open on its waiting view as the reconciler polls.
           modalAwaitingRequestIdRef.current = pending.requestId;
         }}
         onApprovalCancelled={(pending) => {

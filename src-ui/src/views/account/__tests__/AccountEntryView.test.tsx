@@ -1,5 +1,12 @@
 /** @vitest-environment jsdom */
 import { DEPLOYMENT_AUTHENTICATION_VERSION } from '@kontourai/station-contracts/deployment-authentication';
+import {
+  PUBLIC_HANDSHAKE_SCHEMA_VERSION,
+  PUBLIC_STATION_HANDSHAKE_PATH,
+  REMOTE_AUTH_PROTOCOL_VERSION,
+  STATION_COMPAT_MIN_CLIENT_PROTOCOL,
+  STATION_COMPAT_PROTOCOL_VERSION,
+} from '@kontourai/station-contracts/environment-security';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -187,6 +194,26 @@ beforeEach(() => {
               },
               grantsDeviceAccess: false,
             });
+      if (path === PUBLIC_STATION_HANDSHAKE_PATH && pairingMode !== 'none')
+        return Response.json({
+          schemaVersion: PUBLIC_HANDSHAKE_SCHEMA_VERSION,
+          environmentId: 'environment-account',
+          authentication: {
+            scheme: 'bearer',
+            protocolVersion: REMOTE_AUTH_PROTOCOL_VERSION,
+          },
+          transports: {
+            http: REMOTE_AUTH_PROTOCOL_VERSION,
+            sse: REMOTE_AUTH_PROTOCOL_VERSION,
+            websocket: REMOTE_AUTH_PROTOCOL_VERSION,
+          },
+          compatibility: {
+            serverVersion: '1.0.0',
+            protocolVersion: STATION_COMPAT_PROTOCOL_VERSION,
+            minClientProtocol: STATION_COMPAT_MIN_CLIENT_PROTOCOL,
+          },
+          capabilities: { accessRequestMatchNumberV1: true },
+        });
       if (
         path === '/.well-known/station/v1/pairing/access-request' &&
         pairingMode !== 'none'
@@ -197,6 +224,7 @@ beforeEach(() => {
             offerId: 'account-offer',
             proof: 'account-proof',
             requestId: 'account-request',
+            matchNumber: '482913',
             expiresAt: Date.now() + 60_000,
             ...(pairingMode === 'personal'
               ? {}
@@ -570,7 +598,10 @@ describe('invitation entry through real account SDK requests', () => {
     );
     expect(request).toBeDefined();
     expect(exchange).toBeDefined();
-    expect(request?.body).toMatchObject({ requireAccountBinding: true });
+    expect(request?.body).toMatchObject({
+      requireAccountBinding: true,
+      showsMatchNumber: true,
+    });
     expect(exchange?.body).toMatchObject({
       clientInstanceId: (request!.body as { clientInstanceId: string })
         .clientInstanceId,

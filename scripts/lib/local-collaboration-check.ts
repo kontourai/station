@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { TLSSocket } from 'node:tls';
 import {
   type DevicePairingBearerExchangeResponse,
+  type DevicePairingCodeRequestResponse,
   type DevicePairingOffer,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
@@ -151,17 +152,24 @@ async function enroll(
         requester: { provider: 'tailscale-serve', login: person },
       })
     : (
-        await send<{ requestId: string }>(PUBLIC_DEVICE_PAIRING_REQUEST_PATH, {
-          method: 'POST',
-          body: { ...proof, deviceName: name },
-        })
+        await send<DevicePairingCodeRequestResponse>(
+          PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+          {
+            method: 'POST',
+            body: { ...proof, deviceName: name, showsMatchNumber: true },
+          },
+        )
       ).body;
+  assert.equal(pending.status, 'pending');
   const approve = await send<{ personBindingApproved?: boolean }>(
     `/api/pairing/requests/${pending.requestId}/confirm`,
     {
       method: 'POST',
       credential: endpoint.operatorCredential,
-      body: person ? { bindVerifiedIdentity: true } : {},
+      body: {
+        matchNumber: pending.matchNumber,
+        ...(person ? { bindVerifiedIdentity: true } : {}),
+      },
     },
   );
   assert.equal(approve.status, 200, 'current operator approves');

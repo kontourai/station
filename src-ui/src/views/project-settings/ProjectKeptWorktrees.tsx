@@ -137,7 +137,6 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
                 <WorktreeDiscardControl
                   conversationId={row.conversationId}
                   path={row.path}
-                  unfinished={row.discardPending}
                   triggerLabel={`Discard worktree of ${row.title}`}
                 />
               )
