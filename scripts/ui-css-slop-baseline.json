@@ -323,11 +323,11 @@
       "radius-literal": 1
     },
     "src-ui/src/index.css": {
-      "radius-literal": 71,
+      "radius-literal": 69,
       "numeric-z-index": 10,
       "font-size-relative": 36,
       "heavy-weight": 8,
-      "shadow-literal": 8,
+      "shadow-literal": 7,
       "infinite-animation": 6,
       "gradient": 3
     },

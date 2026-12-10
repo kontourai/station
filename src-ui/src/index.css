@@ -983,6 +983,11 @@ button:hover:where(:not(:disabled)) {
   /* The body scrolls, not the panel: header and footer stay put, so the
      commit action can never fall below the fold on a long form. */
   max-height: min(92vh, 880px);
+}
+
+.station-dialog,
+.engine-picker__panel,
+.new-chat-modal__context-sheet {
   background: var(--st-overlay);
   border: 1px solid var(--st-line);
   border-radius: var(--st-radius-card);
@@ -7697,11 +7702,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   flex-direction: column;
   width: 100%;
   max-height: min(70%, 520px) !important;
-  border: 1px solid var(--border-primary);
-  border-top-left-radius: 14px;
-  border-top-right-radius: 14px;
-  background: var(--bg-primary);
-  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.28);
   /* The sheet's max-height must actually clip, otherwise the single flex
      child below just grows past it instead of becoming the scroll box. */
   overflow: hidden;
