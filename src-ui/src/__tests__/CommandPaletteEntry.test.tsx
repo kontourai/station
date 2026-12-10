@@ -18,6 +18,10 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { commandFrecencyStorage } from '../components/command-frecency-storage';
 import {
   emptyQueryGroups,
@@ -159,7 +163,7 @@ function stubFrame() {
   return frame;
 }
 
-async function renderShell() {
+async function renderShell(chatWorkspace = false) {
   const values = new Map<string, string>();
   const store = new ConnectionStore({
     storage: {
@@ -176,10 +180,17 @@ async function renderShell() {
     render(
       <QueryClientProvider client={queryClient}>
         <ConnectionsProvider store={store}>
-          <header>
-            <CommandPaletteEntry />
-          </header>
-          <CommandPalette />
+          <ChatWorkspacePreviewContext.Provider
+            value={{
+              ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+              enabled: chatWorkspace,
+            }}
+          >
+            <header>
+              <CommandPaletteEntry />
+            </header>
+            <CommandPalette />
+          </ChatWorkspacePreviewContext.Provider>
         </ConnectionsProvider>
       </QueryClientProvider>,
     );
@@ -309,22 +320,31 @@ describe('CommandPalette empty query (navigation-22)', () => {
     expect(newChat).not.toHaveBeenCalled();
   });
 
-  test('a typed query replaces the empty groups', async () => {
-    await renderShell();
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Search or jump to…/ }),
-    );
-    fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: 'alpha' },
-    });
-    const options = within(screen.getByRole('listbox')).getAllByRole('option');
-    expect(options[0]?.textContent).toMatch(/^Alpha/);
-    expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
-    expect(sectionLabels()).toEqual([]);
-    expect(
-      document.querySelector('.command-palette__group-rows--columns'),
-    ).toBeNull();
-  });
+  test.each([true, false])(
+    'a typed query replaces the empty groups with Chat workspace %s',
+    async (chatWorkspace) => {
+      await renderShell(chatWorkspace);
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Search or jump to…/ }),
+      );
+      expect(sectionLabels()).toContain('Go to');
+
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: 'alpha' },
+      });
+      const results = within(screen.getByRole('listbox'));
+      expect(results.getAllByRole('option')[0]).toBe(
+        results.getByRole('option', { name: /^Alpha/ }),
+      );
+      expect(
+        Boolean(results.queryByRole('option', { name: /^Ask Station/ })),
+      ).toBe(!chatWorkspace);
+      expect(sectionLabels()).toEqual([]);
+      expect(
+        document.querySelector('.command-palette__group-rows--columns'),
+      ).toBeNull();
+    },
+  );
 
   test('shows the footer: Move, Open, Open beside and the actions-only hint', async () => {
     await renderShell();

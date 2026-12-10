@@ -12,6 +12,7 @@ import {
   render as renderView,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
@@ -20,6 +21,8 @@ import { NewChatModal } from '../components/modals/NewChatModal';
 import { GLOBAL_CONTEXT } from '../components/modals/new-chat-modal-utils';
 import type { AgentData } from '../contexts/AgentsContext';
 import { navigationStore } from '../contexts/navigation-store';
+
+const previews = vi.hoisted(() => ({ chatWorkspace: false }));
 
 // NewChatModal's Enable posts to `/agents/materialize-engine` through this
 // SDK mutation; a minimal mock keeps react-query's provider requirement out
@@ -42,9 +45,11 @@ vi.mock('@kontourai/station-sdk', () => ({
   // paired Stations, so only this one.
   useSshEnvironmentsQuery: () => ({ isSuccess: false, isError: false }),
   usePeerCredentialsQuery: () => ({ isSuccess: false, isError: false }),
-  // The visual-skills Feature Preview on, so the start composer offers them.
   useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'visual-skills', enabled: true }],
+    data: [
+      { id: 'visual-skills', enabled: true },
+      { id: 'chat-workspace', enabled: previews.chatWorkspace },
+    ],
   }),
   useSkillExperienceInventoryQuery: () => ({
     data: { experiences: [], diagnostics: [] },
@@ -241,6 +246,7 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
 
 afterEach(() => {
   cleanup();
+  previews.chatWorkspace = false;
   vi.restoreAllMocks();
 });
 beforeAll(() => {
@@ -256,81 +262,94 @@ beforeAll(() => {
 });
 
 describe('NewChatModal engine chips', () => {
-  test('opens the shared rich model picker and preserves its exact provider choice for launch', async () => {
-    const onSelect = vi.fn();
-    render(
-      <NewChatModal
-        projectIconBySlug={new Map()}
-        agents={[NATIVE_OPENCODE]}
-        projects={[]}
-        onSelect={onSelect}
-        onClose={vi.fn()}
-      />,
-    );
+  test.each([true, false])(
+    'preserves the exact provider choice for launch with Chat workspace %s',
+    async (chatWorkspace) => {
+      previews.chatWorkspace = chatWorkspace;
+      const onSelect = vi.fn();
+      render(
+        <NewChatModal
+          projectIconBySlug={new Map()}
+          agents={[NATIVE_OPENCODE]}
+          projects={[]}
+          onSelect={onSelect}
+          onClose={vi.fn()}
+        />,
+      );
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /Model: shared-model/ }),
-    );
+      fireEvent.click(
+        screen.getByRole('button', { name: /Model: shared-model/ }),
+      );
 
-    expect(
-      await screen.findByRole('dialog', { name: 'Agent & model' }),
-    ).toBeTruthy();
-    expect(
-      await screen.findByRole('searchbox', { name: 'Search models' }),
-    ).toBeTruthy();
-    expect(
-      screen
-        .getByRole('button', { name: 'All 2' })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
-    expect(
-      screen
-        .getByRole('button', { name: /^Shared model · Provider two/ })
-        .getAttribute('aria-current'),
-    ).toBe('true');
-    expect(screen.queryByRole('group', { name: 'Effort' })).toBeNull();
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Shared model · Provider one/ }),
-    );
-    // Choosing a Model finishes the picker, as it does in a chat's composer.
-    await waitFor(() =>
+      const picker = within(
+        await screen.findByRole('dialog', { name: 'Agent & model' }),
+      );
       expect(
-        screen.queryByRole('dialog', { name: 'Agent & model' }),
-      ).toBeNull(),
-    );
-
-    fireEvent.click(
-      screen.getByRole('button', { name: /Model: Shared model/ }),
-    );
-    await screen.findByRole('dialog', { name: 'Agent & model' });
-    // The reset names the default's source, never the choice it clears.
-    expect(
-      screen.getByRole('button', { name: 'Use agent default' }),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: /session override/ }),
-    ).toBeNull();
-    // An effort change keeps the picker open.
-    fireEvent.click(screen.getByRole('radio', { name: 'High' }));
-    expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Shared model · Provider two/ }),
-    );
-    await waitFor(() =>
+        picker.getByRole('searchbox', { name: 'Search models' }),
+      ).toBeTruthy();
+      const collections = within(
+        picker.getByRole('navigation', { name: 'Model collections' }),
+      );
       expect(
-        screen.queryByRole('dialog', { name: 'Agent & model' }),
-      ).toBeNull(),
-    );
-    fireEvent.click(
-      document.querySelector(
-        '[data-agent-slug="opencode"]',
-      ) as HTMLButtonElement,
-    );
+        collections.getByRole('button', { name: 'Favorites' }),
+      ).toBeTruthy();
+      expect(collections.getByRole('button', { name: 'Recent' })).toBeTruthy();
+      expect(
+        collections
+          .getByRole('button', { name: chatWorkspace ? 'All 2' : 'All models' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(
+        screen
+          .getByRole('button', { name: /^Shared model · Provider two/ })
+          .getAttribute('aria-current'),
+      ).toBe('true');
+      expect(screen.queryByRole('group', { name: 'Effort' })).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Shared model · Provider one/ }),
+      );
+      // Choosing a Model finishes the picker, as it does in a chat's composer.
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Agent & model' }),
+        ).toBeNull(),
+      );
 
-    expect(onSelect.mock.calls[0]?.[9]).toBe('provider-two');
-    expect(onSelect.mock.calls[0]?.[10]).toBe('ollama');
-    expect(onSelect.mock.calls[0]?.[8]).not.toHaveProperty('effort');
-  });
+      fireEvent.click(
+        screen.getByRole('button', { name: /Model: Shared model/ }),
+      );
+      await screen.findByRole('dialog', { name: 'Agent & model' });
+      // The reset names the default's source, never the choice it clears.
+      expect(
+        screen.getByRole('button', { name: 'Use agent default' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: /session override/ }),
+      ).toBeNull();
+      // An effort change keeps the picker open.
+      fireEvent.click(screen.getByRole('radio', { name: 'High' }));
+      expect(
+        screen.getByRole('dialog', { name: 'Agent & model' }),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Shared model · Provider two/ }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Agent & model' }),
+        ).toBeNull(),
+      );
+      fireEvent.click(
+        document.querySelector(
+          '[data-agent-slug="opencode"]',
+        ) as HTMLButtonElement,
+      );
+
+      expect(onSelect.mock.calls[0]?.[9]).toBe('provider-two');
+      expect(onSelect.mock.calls[0]?.[10]).toBe('ollama');
+      expect(onSelect.mock.calls[0]?.[8]).not.toHaveProperty('effort');
+    },
+  );
 
   test('disambiguates the two identically-named OpenCode entries with engine chips', () => {
     render(
