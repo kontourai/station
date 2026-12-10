@@ -47,9 +47,17 @@ describe('deriveRegistryAppFacts', () => {
       manifest: {
         workspacePaneHost: {
           actions: [
-            { label: 'Daily overview', intent: { kind: 'plugin-prompt' } },
-            { label: 'Summarize', intent: { kind: 'prompt' } },
+            {
+              label: 'Daily overview',
+              intent: { kind: 'plugin-prompt', promptId: 'daily' },
+            },
+            {
+              label: 'Summarize',
+              intent: { kind: 'prompt', prompt: 'Summarize this' },
+            },
             { label: 'Open settings', intent: { kind: 'navigate' } },
+            // Names no prompt, so sends none.
+            { label: 'Nothing', intent: { kind: 'plugin-prompt' } },
           ],
         },
       },
@@ -60,7 +68,7 @@ describe('deriveRegistryAppFacts', () => {
     });
   });
 
-  test('counts a prompt once when a package action and a tab action send it', () => {
+  test('a tab action of a plugin layout adds no prompt of its own (#5462)', () => {
     const facts = deriveRegistryAppFacts({
       manifest: {
         name: 'demo',
@@ -97,9 +105,30 @@ describe('deriveRegistryAppFacts', () => {
         },
       ],
     });
-    expect(facts).toMatchObject({
-      promptActions: ['Log activity', 'Summarize'],
+    // The first tab action runs as the package action it names; Station
+    // refuses the second at runtime, so it sends nothing.
+    expect(facts).toMatchObject({ promptActions: ['Log activity'] });
+  });
+
+  test('a pane action counts its prompt text, and one with none is not counted (#5462)', () => {
+    const facts = deriveRegistryAppFacts({
+      manifest: {
+        workspacePanes: [
+          {
+            name: 'Pulse',
+            placement: { supportedRegions: ['primary'] },
+            actions: [
+              { type: 'prompt', label: 'Explain', data: 'Explain this' },
+              { type: 'prompt', label: 'Explain again', data: 'Explain this' },
+              { type: 'prompt', label: 'Empty' },
+              { type: 'prompt', label: 'Empty' },
+            ],
+          },
+        ],
+      },
+      layouts: [],
     });
+    expect(facts).toMatchObject({ promptActions: ['Explain'] });
   });
 
   test('says whether screen code runs inside Station', () => {

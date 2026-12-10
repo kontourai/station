@@ -64,22 +64,7 @@ type Toast = {
   message: string;
   sessionId?: string;
   duration?: number;
-  // 'pairing-request' (archive#1982): NotificationContainer.tsx already
-  // renders a dedicated Allow/Deny card for this variant — grouped into the
-  // persistent approval queue alongside 'tool-approval', never the ephemeral
-  // toast stack — and routes both actions through the same
-  // `/api/notifications/:id/action/:actionId` handler `handleAction` already
-  // calls. No producer constructs one yet (nothing calls `show` with this
-  // type), so it is currently unreachable at runtime; it belongs in this
-  // union regardless, because the rendering code already switches on it and
-  // a real device-pairing notification producer is meant to opt into this
-  // exact shape next, not invent a second one.
-  type?:
-    | ToastTone
-    | 'tool-approval'
-    | 'tool-activity'
-    | 'turn-activity'
-    | 'pairing-request';
+  type?: ToastTone | 'tool-approval' | 'tool-activity' | 'turn-activity';
   toolName?: string;
   /**
    * #1545: a bounded, single-line, redacted preview naming which command, or
@@ -362,8 +347,7 @@ class ToastStore {
     if (options.onDismiss) this.dismissHandlers.set(id, options.onDismiss);
     this.resetExpiration(toast);
     const transients = this.toasts.filter(
-      (item) =>
-        item.type !== 'tool-approval' && item.type !== 'pairing-request',
+      (item) => item.type !== 'tool-approval',
     );
     for (const item of transients.slice(
       0,

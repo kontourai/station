@@ -1,0 +1,21 @@
+[
+  {
+    "id": 720010,
+    "number": 10,
+    "html_url": "https://github.com/kontourai/station/pull/10",
+    "author_association": "COLLABORATOR",
+    "created_at": "2026-12-06T08:01:23Z",
+    "draft": true,
+    "title": "Fixture pull request title",
+    "body": "Fixture pull request body",
+    "base": {
+      "ref": "main",
+      "repo": { "id": 1349007611, "full_name": "kontourai/station" }
+    },
+    "head": {
+      "sha": "60cfe67b1706c34b19b6555c65d61e166052947c",
+      "ref": "fixture-fork-branch",
+      "repo": { "id": 9876, "full_name": "fixture-outside-author/station" }
+    }
+  }
+]

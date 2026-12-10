@@ -71,17 +71,17 @@ On a phone: The same list in one column.
 On a phone: The same page in one column.
 
 1. **"What it puts in your sidebar": one Apps row, plus its 4 real tab names.** This is from the real Enterprise manifest and layout. _(layout; slice 5.9)_
-2. **What it brings: an agent, 4 prompts (the distinct prompts its actions send), the Meeting notes collection, and sample data providers.** Its tab actions and package actions name the same four prompt files, so they are counted once each. _(layout; slice 5.9)_
+2. **What it brings: an agent, 4 prompts (the distinct prompts its actions send), the Meeting notes collection, and sample data providers.** Its tab actions and package actions name the same four prompt files, so they are counted once each. Amended while building (#5462): a plugin layout's tab action runs only as the package action it names, so it adds no prompt of its own; an action with no prompt to send is not counted. Enterprise still brings 4. _(layout; slice 5.9)_
 3. **Permission tiers, each with its plain meaning.** The tiers are the real ones. _(copy; slice 5.9)_
 4. **"Its screen runs inside Station's window, as you."** In-process code has no isolation today. _(copy; slice 5.9)_
-5. **"What it uses from Station": the app's SDK hooks named in plain words (send to chat, its agent, current project, toasts).** _(copy; slice 5.9)_
+5. **"What it uses from Station": the capabilities the app declares, named in plain words (send to chat, run agents, open the chat beside it).** Amended while building (#5462): Station cannot see which SDK hooks an app's code calls, only what its manifest declares, so hooks that need no declaration, such as the current project or toasts, are not listed. _(copy; slice 5.9)_
 6. **Where it can open: sidebar, project view, beside chat.** _(layout; slice 5.9)_
 
 ### `apps-05` Install review
 
 On a phone: A bottom sheet.
 
-1. **"Where it goes": the sidebar (only you) and, optionally, a project as a view.** The sidebar placement is new, because there is no UI path today. The clone and personal-layout API exist. _(new screen state; slice 5.9)_
+1. **"Where it goes": the sidebar (only you) and, optionally, a project as a view.** The sidebar placement is new, because there is no UI path today. Amended while building (#5462): the clone API copies a personal layout and cannot read a plugin's layout, so a new route, `POST /api/me/layouts/from-plugin-layout`, adds it to your apps once, behind the Plugin apps preview and the `pluginLayoutApps` capability. A layout that needs a repository is offered only as a project view. _(new screen state; slice 5.9)_
 2. **Per-component checkboxes.** These exist today. _(layout; slice 5.9)_
 3. **Permissions, with extension code off on this device until allowed.** This exists today. _(layout; slice 5.9)_
 
@@ -141,9 +141,9 @@ On a phone: The same lists in one column.
 
 On a phone: The same transcript with a bottom sheet for the review.
 
-1. **Plain steps: "Looked through apps you can add · 7 found" and "Checked Enterprise 1.0.0".** The two tools behind these steps exist. _(layout; slice 5.9)_
-2. **The proposal card: goes to, brings, allows.** This card exists today. _(layout; slice 5.9)_
-3. **"Review and add…" opens the same Apps install review, naming the chat that asked.** The person completes the install there. _(layout; slice 5.9)_
+1. **Plain steps: "Looked through apps you can add · 7 found" and "Checked Enterprise 1.0.0".** The two tools behind these steps exist. Amended while building (#5462): there is no tool that lists the apps you can add (tracked in #4285), and a step's words come only from the call's arguments, never its result, so the steps read "Listed your apps", "Checked an app" and "Proposed adding an app", with no count or version. _(layout; slice 5.9)_
+2. **The proposal card: goes to, brings, allows.** This card exists today. Amended while building (#5462): the card is the Needs attention row, and a proposal records only its source. Where it goes, what it brings and what it allows are read from the package in the review the card opens. _(layout; slice 5.9)_
+3. **"Review and add…" opens the same Apps install review, naming the chat that asked.** The person completes the install there. The chat is named by its title only when Station's runtime reported it; a chat the agent named itself stays as written. _(layout; slice 5.9)_
 
 ## Feature calls
 

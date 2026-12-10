@@ -297,6 +297,51 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
     expect(ids(await offered(false))).toEqual(['settle-when-done']);
   });
 
+  // #5869: the real runtime composition binds the GitHub new item triggers
+  // preview on a personal Station only.
+  test('hosted runtimes do not offer GitHub new item triggers; a personal runtime offers it', async () => {
+    const offered = async (hosted: boolean) => {
+      const home = makeTempDir('station-new-items-previews-');
+      if (hosted) {
+        const registryPath = join(home, 'tenants.json');
+        writeFileSync(
+          registryPath,
+          JSON.stringify({
+            schemaVersion: 1,
+            tenants: [{ id: 'alpha', authority: 'alpha.example.test' }],
+          }),
+        );
+        process.env[registryFileEnv] = registryPath;
+      } else delete process.env[registryFileEnv];
+      const previews = new FeaturePreviewRegistry(
+        home,
+        createLogger({ name: 'new-items-previews-test', level: 'error' }),
+      );
+      const persistence = new FileStorageAdapter(home);
+      const app = new Hono();
+      bindOperatorPrincipal(app);
+      await configureRuntimeRoutes(
+        runtimeContext(app, home, {
+          featurePreviews: previews,
+          storageAdapter: persistence,
+          knowledgeStoreProvider: new KnowledgeStoreProvider(persistence),
+        }),
+      );
+      return previews;
+    };
+    const ids = (previews: FeaturePreviewRegistry) =>
+      previews
+        .list()
+        .map((preview) => preview.id)
+        .filter((id) => id === 'github-automation-new-items');
+    const hosted = await offered(true);
+    expect(ids(hosted)).toEqual([]);
+    await expect(
+      hosted.setEnabled('github-automation-new-items', true),
+    ).rejects.toThrow();
+    expect(ids(await offered(false))).toEqual(['github-automation-new-items']);
+  });
+
   test.each([false, true])(
     'gateway mounting follows the host boundary (hosted: %s)',
     async (hosted) => {

@@ -38,6 +38,7 @@ export function AttentionSection({
   items,
   pendingTotal,
   pendingVisible,
+  pendingPairingCount,
   filtered = false,
   focusedApprovalId,
   focusedPairingRequestId,
@@ -47,6 +48,7 @@ export function AttentionSection({
   items: AttentionItem[];
   pendingTotal: number;
   pendingVisible: number;
+  pendingPairingCount?: number;
   filtered?: boolean;
   focusedApprovalId?: string;
   focusedPairingRequestId?: string;
@@ -104,6 +106,7 @@ export function AttentionSection({
             <AttentionCard
               key={item.id}
               item={item}
+              pendingPairingCount={pendingPairingCount}
               context={contextFor.forAttention(item)}
               onMarkDone={onMarkDone}
               menuItems={

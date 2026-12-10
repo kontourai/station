@@ -557,8 +557,10 @@ Every approval surface (the **Devices with access** inbox, **Needs attention**, 
 asks for, summarized ("asks for full device access"), and approves it as asked
 unless the approver narrows it under **Limit access** (or with `--scope`). In
 **Needs attention** the request is a one-line card whose **Review** opens a
-dialog with that summary and Approve/Deny for ordinary requests. An
-account-binding-required request instead opens pairing management; its attention
+dialog with that summary, Deny, and an approval action. Direct approvers type
+the six digits shown on the requesting device. An operator-session action
+continues to entry and fresh confirmation on the passkey consent page. An
+account-binding-required request instead opens pairing management. Its attention
 item does not disclose the account identity. The confirm
 route takes the kept scope as `scope`, which must be a non-empty subset of the
 request; omitted, the device gets what it asked for. Requested extras are the
@@ -629,9 +631,9 @@ remove the saved peer instead of claiming the pending request was cancelled.
 For a browser already open at the Station URL, choose **Connections → Request
 access to this Station**. Station creates a rate-limited, five-minute request
 for that same origin without asking for a URL, camera, code, or operator
-credential. An already trusted session must approve the displayed device name
-and scope or explicitly deny the request; the requesting browser cannot decide
-either outcome itself. If the name is already reserved or in use, Station may
+credential. The waiting device shows a six-digit number. Whoever reviews the
+request checks the device name and scope and types that number to approve.
+Deny is a separate action. A different number turns the request down. If the name is already reserved or in use, Station may
 add a numeric suffix when it accepts the request or exchanges the approved
 request for access, and approval still applies to the request ID. The host inbox shows the remaining lifetime and removes
 expired requests automatically. It distinguishes same-origin requests from
@@ -644,7 +646,7 @@ the browser receives the durable HttpOnly device session described below.
 
 When no browser is trusted yet, the waiting screen includes a local operator
 command containing only the short-lived request ID. Run it in a terminal on the
-Station host or over SSH:
+Station host or over SSH. Approve prompts for the number shown on the device.
 
 ```bash
 station environment access list
@@ -701,7 +703,7 @@ computer** step and invite a device to the selected Station server. A host that 
 remote clients) passes its explanation as `pairingRefusal`: the modal then
 disables **Connect a device** in the Station menu and the Devices list, and shows
 the explanation in place of the pairing panel. The panel asks the Station for its reachable
-routes (`GET /api/system/routes`) and opens straight to a pre-approved code on
+routes (`GET /api/system/routes`) and opens straight to a pairing code on
 the first HTTPS one (a code carries a secret, and the phone's decoder accepts
 only HTTPS, so cleartext LAN and Tailscale IP routes are not listed). With
 several routes, a full-width **Reach this Station through** list sits above the
@@ -725,9 +727,13 @@ server address: the phone needs a reachable HTTPS address, not localhost.
 The panel warns when the address is a loopback one, and remembers the last
 reachable address an offer was created with for that Station, offering it back
 as the field's starting value the next time (#2228).
-Scan the code with the phone camera to open the selected
-installed Station channel, then redeem the invitation. Creating it approves
-the selected access; no second approval is needed. Station’s in-app scanner reads
+Scan the code with the phone camera to open the selected installed Station
+channel. The receiving Station assigns a matching number when the phone
+requests access. Review the request on the receiving Station and type the
+six digits shown on the phone. This applies to a published tailnet address
+and to an address you enter yourself. If the digits do not match, Station
+ends the request. Create a new pairing code on the receiving Station and
+enter it on the phone. Station’s in-app scanner reads
 that same QR (the app link of any channel), so **Scanner inside Station** under
 **More options**, which shows the raw payload instead, is optional.
 **Devices with access → Connect a device** also opens the invitation panel. The step
@@ -768,11 +774,12 @@ The CLI equivalent is `station environment offer --browser-url=<web-origin>`.
 App links and raw scanner payloads remain available for installed Station apps.
 
 On the other device, choose **Scan a QR code** or **Enter a pairing code**, and
-name the device. An invitation approved at creation can be exchanged once for
-a random device credential. Legacy offers and offers created with
-`station environment offer --require-approval` still require the host to confirm
-the displayed name and scope before exchange. Unsolicited **Request access**
-requests always require approval. When
+name the device. A CLI invitation that explicitly approves at creation can
+be exchanged once for a random device credential. **Connect a device**,
+legacy offers, and offers created with
+`station environment offer --require-approval` require the host to review the
+displayed name and scope and enter the digits shown on the requesting device
+before exchange. Unsolicited **Request access** requests use the same ceremony. When
 the Station endpoint is the browser's own origin, the server returns only safe
 device/environment metadata and stores that credential in a host-only,
 persistent `HttpOnly` `SameSite=Strict` cookie. Closing and reopening the phone
@@ -790,20 +797,23 @@ rejected.
 The typed-code form asks the Station about this page's address before it
 spends a code (`GET /.well-known/station/v1/pairing/address-status`, one
 yes or no with no name). The Name this device field appears once the address is
-accepted; a Station too old to answer is not refused. A Station built before the
+accepted. A Station built before the
 check has no such route (`404`/`405`) or refuses it through its scope gate (`403`
 with no CORS headers, which a browser reports as a failed fetch). When the check's
 fetch fails, or it answers `403` with a body that is not an address-check answer,
 `checkPairingAddress` (`packages/connect/src/core/pairingAddressCheck.ts`, loaded with the pairing panel) reads the public handshake
 (`/.well-known/station/v1`) within the same 6-second deadline: a `200` Station
-handshake there means an older Station, so the result is `unchecked` and
-**Connect** is allowed. Anything else, including a page that is not a Station, is
+handshake there means the address check is `unchecked` and the form offers
+**Connect**. Anything else, including a page that is not a Station, is
 `unreachable`. Any other refusal (`400`, `429`, `5xx`) comes from a Station
 that has the check and stays `unreachable` without the handshake read, so a
 rate limit never lets a code go to an address that may be refused. A failed
 read is never `accepted`, and a Station that answers the check with
 `accepts: false` stays `blocked`. Both bodies are read in chunks and dropped
-past their size cap. A browser page asks for
+past their size cap. Before a code or access request goes out, the Station
+must advertise matching-number support in its public handshake. If it
+doesn't, update the Station you are connecting to and try again. The form
+keeps the unsent code. A browser page asks for
 access only from the Station's own address: from another address the dialog
 offers the way there and sends nothing. After a code, a scanned link or an
 approved request, the connect screen's `onPairingSucceeded` is told the
@@ -856,7 +866,8 @@ review records terminal denial, and the panel shows **Cancelled**. See
 [Operator passkeys](../guides/operator-passkeys.md).
 An operator session can also request a passkey review for an ordinary Device
 pairing approval. The review binds the pending request and selected scope;
-the request stays pending until confirmation.
+the approver enters the six digits on that origin and confirms with a fresh
+passkey assertion.
 A device explicitly granted `access:approve` can list and decide pending requests (a
 device tied to a person only while that person's Station group is Admin); that
 does not grant device-inventory or offer-management access. The native desktop's local grant, minted using proof of Station-home possession, can manage pairing within its current scope. A host-browser `ui-bootstrap` grant has only the exact Device-administration leaves described above; it does not gain the native desktop consent broker's `local-grant` authority.

@@ -2,7 +2,12 @@ import type {
   PeerEnrollment,
   PeerEnrollmentInput,
 } from '@kontourai/station-contracts/environment-security';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type UseQueryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type { ApiRequestScope } from '../client/http';
 import {
   cancelPeerEnrollment,
@@ -31,9 +36,10 @@ export function usePeerEnrollmentQuery(
   apiBase: string,
   id: string | undefined,
   requestScope?: ApiRequestScope,
-  config?: QueryConfig<PeerEnrollment>,
+  config?: Omit<QueryConfig<PeerEnrollment>, 'refetchInterval'> &
+    Pick<UseQueryOptions<PeerEnrollment>, 'refetchInterval'>,
 ) {
-  return useQuery({
+  return useQuery<PeerEnrollment>({
     ...peerEnrollmentQueries.detail(apiBase, id ?? '', requestScope),
     ...config,
     enabled: Boolean(id) && (config?.enabled ?? true),
