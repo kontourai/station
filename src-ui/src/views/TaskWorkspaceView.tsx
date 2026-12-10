@@ -576,7 +576,7 @@ function TaskWorkspaceContent({
   setTab: (tab: string) => void;
   threadAddress: { id: string | undefined; open(id: string | undefined): void };
 }) {
-  const supervisionAuthority = useHostRequestAuthorityScope();
+  const requestScope = useHostRequestAuthorityScope();
   const { updateParams } = useNavigationActions();
   const references = useMemo(() => taskReferences(graph), [graph]);
   // AW-4: the list is derived from what this Station has actually
@@ -842,7 +842,7 @@ function TaskWorkspaceContent({
             projectId={projectId}
             projectSlug={projectSlug}
             taskCreatedAt={graph.task.createdAt}
-            authority={supervisionAuthority ?? undefined}
+            authority={requestScope ?? undefined}
           />
         ) : null}
       </div>
@@ -859,7 +859,10 @@ function TaskWorkspaceContent({
             execution !== 'unreadable' &&
             (execution.threadId === task.sessionId ||
               dispatchSessionIds.includes(execution.threadId)) && (
-              <TaskPendingApproval session={execution} />
+              <TaskPendingApproval
+                session={execution}
+                scope={requestScope ?? undefined}
+              />
             )}
           {/* #5869: a Needs you row opens here, so a stepped automation's
               open question is answerable first. */}
@@ -944,23 +947,23 @@ function TaskWorkspaceContent({
             }}
           />
         )}
-        {reviewEnabled && supervisionAuthority && (
+        {reviewEnabled && requestScope && (
           <TaskRoomVerification
-            key={`${supervisionAuthority.apiBase}:${supervisionAuthority.authorityKey}:${projectId}:${graph.task.id}:${graph.task.createdAt}`}
-            authority={supervisionAuthority}
+            key={`${requestScope.apiBase}:${requestScope.authorityKey}:${projectId}:${graph.task.id}:${graph.task.createdAt}`}
+            authority={requestScope}
             projectId={projectId}
             projectSlug={projectSlug}
             graph={graph}
             visible={tab === 'Details'}
           />
         )}
-        {supervisionAuthority && (
+        {requestScope && (
           <TaskSupervisionPanel
             projectSlug={projectSlug}
             taskId={graph.task.id}
             taskCreatedAt={graph.task.createdAt}
             projectId={graph.task.projectId}
-            authority={supervisionAuthority}
+            authority={requestScope}
           />
         )}
         <AutomationRunHistory links={graph.links} />
@@ -1049,10 +1052,7 @@ function TaskWorkspaceContent({
         ) : (
           <TaskExperienceBoundary experience={activeExperience} />
         )}
-        <TaskRoomHistoryDetails
-          taskId={taskId}
-          requestScope={supervisionAuthority}
-        />
+        <TaskRoomHistoryDetails taskId={taskId} requestScope={requestScope} />
       </div>
     </div>
   );

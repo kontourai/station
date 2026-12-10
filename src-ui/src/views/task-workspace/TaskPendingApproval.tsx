@@ -1,4 +1,7 @@
-import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
+import type {
+  ApiRequestScope,
+  OrchestrationSessionSummary,
+} from '@kontourai/station-sdk';
 import { useMemo } from 'react';
 import { PendingApprovalStrip } from '../../components/chat/PendingApprovalStrip';
 import {
@@ -6,18 +9,18 @@ import {
   useConversationConnection,
 } from '../../components/conversation/ConversationConnectionContext';
 import { useApprovalAnswering } from '../../components/conversation/useApprovalAnswering';
-import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { unansweredApprovalRequests } from '../../hooks/orchestration/pendingRequestRows';
 import { useSessionTranscriptEvents } from '../../hooks/orchestration/useSessionTranscriptEvents';
 
 export function TaskPendingApproval({
   session,
+  scope,
 }: {
   session: OrchestrationSessionSummary;
+  scope?: ApiRequestScope & { isCurrent(): boolean };
 }) {
-  const scope = useHostRequestAuthorityScope();
   if (
-    !scope ||
+    !scope?.isCurrent() ||
     !session.answerability.answerable ||
     session.controlMode === 'read-only-attached'
   )
