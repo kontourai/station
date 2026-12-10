@@ -63,14 +63,10 @@ these two — there is no third shape.
     (verified) and imports/renders `DetailHeader` for its detail-pane header.
   - `src-ui/src/views/SettingsView.tsx` — root is `<div className="settings page page--narrow">`
     (verified, combined-form root class).
-  - `src-ui/src/views/ProjectSettingsView.tsx` — already imports and renders `DetailHeader`
-    (verified: `import { DetailHeader } from '../components/DetailHeader'`, used as the header of
-    its returned JSX) — this is the proven, shipping `DetailHeader` pattern the Knowledge port
-    below reuses. Its own **root wrapper** is still the bespoke `<div className="project-settings">`
-    (verified), not yet the literal `page` class — ProjectSettingsView.tsx is itself one of the
-    five views still tracked by the shell-conformance ratchet (§4) pending its own future archive#193
-    port (steal-list order item 4). It is cited here only as the `DetailHeader`-adoption
-    exemplar, not as an already-fully-converged root.
+  - Project Settings uses the Project frame. Its desktop editor uses `.page-columns`
+    with `SectionNavigation`. Its phone section list opens one editor at a time.
+    The editor uses `CustomizeDetailTitle` and shares the draft save bar across
+    sections.
 
 ## 2. Decision rule — which skeleton does a view get?
 

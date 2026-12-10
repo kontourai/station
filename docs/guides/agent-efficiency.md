@@ -9,7 +9,7 @@ additional tool permission.
 
 ## Review a Project's working configuration
 
-In **Project settings → Sources → Working configuration**, discover the
+In **Files → Folder and repositories → Working configuration**, discover the
 repository guidance, then choose **Review defaults** to select instruction
 files and validation commands. **Advanced defaults** opens source previews,
 editable instruction excerpts, completion criteria, checkpoints and evidence
@@ -185,7 +185,7 @@ not a candidate.
 
 ## Review and use a learning
 
-In **Project settings → Sources → Learning review**, choose an exact standing
+In **Files → Folder and repositories → Learning review**, choose an exact standing
 record from a done Task, or a rated response whose canonical turn belongs to
 this Project. Edit the candidate's wording and expected effect, inspect its
 supporting and conflicting evidence, then submit an evaluation and decision.

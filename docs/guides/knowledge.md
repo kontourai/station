@@ -157,10 +157,10 @@ refused ("Station can't scan that folder") and nothing is listed or stored. It h
 you chose while it reads: each file is opened once and checked against what
 the walk saw, and its real location must still lie inside the chosen folder, so
 a path swapped for a link after the walk is not read; a file that grows past
-the size bound while it is read is cut off and skipped. To narrow it, use the exclude patterns
-in the scan dialog under the Project's Files & connections; the button in
-Project settings › Project knowledge scans with no patterns. The scan API and
-`useKnowledgeScanMutation` accept `includePatterns` and `excludePatterns` too.
+the size bound while it is read is cut off and skipped. To narrow the scan, use
+the include or exclude patterns in the scan dialog under **Files → Knowledge**.
+The scan API and `useKnowledgeScanMutation` accept `includePatterns` and
+`excludePatterns` too.
 
 For a concrete example, [browse Station's repository graph](repository-knowledge-graph.md)
 or see [the captured Knowledge Library](../learn/walkthroughs.md#explore-repository-knowledge).
