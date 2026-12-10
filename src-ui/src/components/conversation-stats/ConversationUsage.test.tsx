@@ -94,3 +94,39 @@ test('chat Usage exposes the same cache split and child totals in the chart and 
     within(agents).getByRole('row', { name: /Review .* 110 No, own chat/ }),
   ).toBeTruthy();
 });
+
+test('engine changes keep each engine’s own cache-inclusive interpretation', () => {
+  render(
+    <ConversationUsage
+      stats={{
+        modelId: 'codex',
+        turns: 4,
+        toolCalls: 0,
+        measurement: { source: 'engine-events', provider: 'codex' },
+        engines: [
+          {
+            provider: 'claude',
+            turns: 2,
+            toolCalls: 0,
+            totalTokens: 25,
+            cacheReadTokens: 220,
+            cacheWriteTokens: 20,
+          },
+          {
+            provider: 'codex',
+            turns: 2,
+            toolCalls: 0,
+            totalTokens: 790,
+            cacheReadTokens: 500,
+          },
+        ],
+      }}
+      retryTree={() => {}}
+    />,
+  );
+  const table = within(screen.getByRole('table', { name: 'Tokens by engine' }));
+  expect(table.getByRole('row', { name: 'Claude Code 265' })).toBeTruthy();
+  expect(table.getByRole('row', { name: 'Codex 790' })).toBeTruthy();
+  expect(screen.getByText('Reported by engine')).toBeTruthy();
+  expect(screen.queryByText('1,055')).toBeNull();
+});

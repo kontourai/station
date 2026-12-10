@@ -4,7 +4,10 @@ import type {
   ThreadUsageNode,
   ThreadUsageTree,
 } from '@kontourai/station-contracts/thread-usage-tree';
-import { providerPromptCacheInclusivity } from '@kontourai/station-shared/usage-fold';
+import {
+  cacheInclusiveTotalTokens,
+  providerPromptCacheInclusivity,
+} from '@kontourai/station-shared/usage-fold';
 import {
   enginesReportingTokensSeparately,
   formatMeasuredTokens,
@@ -79,11 +82,8 @@ export function ConversationUsage({
   const cache = providerPromptCacheInclusivity(stats.measurement?.provider);
   const split = tokenSplit(stats);
   const total =
-    stats.totalTokens !== undefined && cache === 'disjoint'
-      ? stats.totalTokens +
-        (stats.cacheReadTokens ?? 0) +
-        (stats.cacheWriteTokens ?? 0)
-      : stats.totalTokens;
+    cacheInclusiveTotalTokens(stats.measurement?.provider, stats) ??
+    stats.totalTokens;
   const measuredSegments = split.filter((part) => part.value !== undefined);
   const noCache =
     stats.cacheReadTokens === undefined && stats.cacheWriteTokens === undefined;
@@ -174,10 +174,17 @@ export function ConversationUsage({
             </tr>
           </thead>
           <tbody>
-            {byEngine.map(({ provider, totalTokens }) => (
-              <tr key={provider}>
-                <th scope="row">{engineDisplayLabel(provider) ?? provider}</th>
-                <td>{formatMeasuredTokens(totalTokens)}</td>
+            {byEngine.map((engine) => (
+              <tr key={engine.provider}>
+                <th scope="row">
+                  {engineDisplayLabel(engine.provider) ?? engine.provider}
+                </th>
+                <td>
+                  {formatMeasuredTokens(
+                    cacheInclusiveTotalTokens(engine.provider, engine) ??
+                      engine.totalTokens,
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
