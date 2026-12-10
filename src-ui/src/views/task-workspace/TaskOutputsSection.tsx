@@ -260,7 +260,7 @@ export function TaskOutputsSection({
   );
 }
 
-export function TaskOutputRow({
+function TaskOutputRow({
   taskId,
   taskCreatedAt,
   output,

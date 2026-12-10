@@ -24,7 +24,7 @@ export function useConfirmTerminalStatus() {
     onConfirm(): void;
   }>();
   return {
-    confirm(status: keyof typeof copy, onConfirm: () => void) {
+    confirmStatusChange(status: keyof typeof copy, onConfirm: () => void) {
       setDecision({ status, onConfirm });
     },
     modal: decision && (

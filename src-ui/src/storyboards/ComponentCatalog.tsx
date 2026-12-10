@@ -189,7 +189,7 @@ function Catalog() {
         <section id="states">
           <h2>Empty, error and loading states</h2>
           <SkeletonList count={2} label="Loading Tasks" />
-          <Empty variant="compact" label="No open Tasks" />
+          <Empty variant="compact" label="Nothing here" />
           <ErrorState
             variant="compact"
             title="Couldn't load Tasks"

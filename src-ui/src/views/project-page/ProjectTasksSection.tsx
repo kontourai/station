@@ -428,7 +428,10 @@ export function ProjectTasksSection({
     const task = tasksById.get(taskId);
     if (!task) return;
     if (action.kind === 'mark-done' && !confirmed) {
-      terminal.confirm('done', () => void runTaskAction(taskId, action, true));
+      terminal.confirmStatusChange(
+        'done',
+        () => void runTaskAction(taskId, action, true),
+      );
       return;
     }
     switch (action.kind) {

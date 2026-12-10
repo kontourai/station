@@ -279,7 +279,7 @@ function TaskStatusControl({ task }: { task: TaskRecord }) {
           const apply = () =>
             void status.run({ from: task.status, to: target });
           if (target === 'done' || target === 'canceled')
-            terminal.confirm(target, apply);
+            terminal.confirmStatusChange(target, apply);
           else apply();
         },
       },

@@ -23,7 +23,7 @@ interface WorkflowStatusLineEntry {
   matchKind?: WorkflowMatchKind;
 }
 
-export function WorkflowStatusLine({
+function WorkflowStatusLine({
   entry,
   showSlug = false,
 }: {

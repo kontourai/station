@@ -173,6 +173,7 @@ function ProjectTaskSharingControlInner({
     return (
       <div
         className="task-room-share"
+        role="group"
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget))
             setReasonOpen(false);
@@ -192,6 +193,7 @@ function ProjectTaskSharingControlInner({
         </Button>
         <div
           className="task-room-share__popover"
+          role="group"
           aria-label="Why sharing is unavailable"
           hidden={!reasonOpen}
         >
