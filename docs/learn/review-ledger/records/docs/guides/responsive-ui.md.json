@@ -192,7 +192,11 @@
 
     "scripts/anchored-menu-ratchet.mjs",
 
-    "src-ui/src/__tests__/AnchoredMenu.test.tsx"
+    "src-ui/src/__tests__/AnchoredMenu.test.tsx",
+
+    "src-ui/src/components/inbox-row/ChatRowCorners.tsx",
+
+    "src-ui/src/components/inbox-row/ChatRowDetails.tsx"
   ],
 
   "checks": [
