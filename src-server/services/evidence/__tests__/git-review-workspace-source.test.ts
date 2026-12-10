@@ -166,7 +166,10 @@ describe('GitReviewWorkspaceSource', () => {
     );
     roots.push(coordination);
     const git = (path: string, ...args: string[]) =>
-      execFileSync('git', ['-C', path, ...args], { encoding: 'utf8' }).trim();
+      execFileSync('git', ['-C', path, ...args], {
+        encoding: 'utf8',
+        windowsHide: true,
+      }).trim();
     git(
       repo.root,
       '-c',
@@ -230,6 +233,7 @@ describe('GitReviewWorkspaceSource', () => {
       await mkdir(bin);
       const realGit = execFileSync('/bin/sh', ['-c', 'command -v git'], {
         encoding: 'utf8',
+        windowsHide: true,
       }).trim();
       await writeFile(
         join(bin, 'git'),
