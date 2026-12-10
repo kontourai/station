@@ -2567,6 +2567,24 @@ test('permission search finds the Settings page and opens the active chat’s ex
   }
 });
 
+test.each([false, true])(
+  'Settings fuzzy matching respects Chat workspace (%s)',
+  async (chatWorkspace) => {
+    await renderCommandPalette({ chatWorkspace });
+    open();
+    await typeQuery('terminal shell');
+    const terminal = { name: /Settings: Terminal shell/i };
+    expect(screen.getByRole('option', terminal)).toBeTruthy();
+
+    await typeQuery('trmnl shll');
+    if (chatWorkspace) {
+      expect(screen.queryByRole('option', terminal)).toBeNull();
+    } else {
+      expect(screen.getByRole('option', terminal)).toBeTruthy();
+    }
+  },
+);
+
 test('Arrow keys and Enter open a Settings page found by synonym', async () => {
   await renderCommandPalette({ chatWorkspace: true });
   open();

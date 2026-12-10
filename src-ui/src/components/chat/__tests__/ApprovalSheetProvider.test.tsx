@@ -315,9 +315,13 @@ describe('the conversation approval sheet', () => {
         return;
       }
       expect(grant).toBeTruthy();
-      fireEvent.click(grant!);
-      await screen.findByRole('dialog', { name: 'Approvals (1)' });
+      await act(async () => {
+        fireEvent.click(grant!);
+      });
       expect(approve.mock.calls).toEqual([[first, 'trust-all']]);
+      expect(
+        screen.getByRole('dialog', { name: 'Approvals (1)' }),
+      ).toBeTruthy();
     },
   );
 

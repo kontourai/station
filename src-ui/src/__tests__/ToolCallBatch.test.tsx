@@ -169,7 +169,7 @@ describe('ToolCallBatch', () => {
     expect(button.tagName).toBe('BUTTON');
   });
 
-  test('with Chat workspace off, the summary opens the tool call sheet', async () => {
+  test('with Chat workspace off, the summary opens the tool call sheet', () => {
     const run = runFor([
       {
         type: 'tool-invocation',
@@ -199,9 +199,11 @@ describe('ToolCallBatch', () => {
 
     expect(screen.queryByTestId('tool-call-detail-0')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: summary }));
+    const trigger = screen.getByRole('button', { name: summary });
+    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(trigger);
 
-    const sheet = within(await screen.findByRole('dialog'));
+    const sheet = within(screen.getByRole('dialog'));
     expect(sheet.getByTestId('tool-call-detail-0')).toBeTruthy();
     expect(sheet.getByTestId('tool-call-detail-1')).toBeTruthy();
     expect(sheet.getByTestId('tool-call-detail-2')).toBeTruthy();

@@ -229,16 +229,18 @@ const other = {
 function PreviewComposer({
   onModelSelect,
   agentLabel,
+  preview = true,
 }: {
   onModelSelect: (model: string) => void;
   agentLabel?: string;
+  preview?: boolean;
 }) {
   const [query, setQuery] = useState<string | null>(null);
   const [selected, setSelected] = useState(current.id);
   return (
     <ChatWorkspacePreviewContext.Provider
       value={{
-        enabled: true,
+        enabled: preview,
         foldLeft: false,
         foldRight: false,
         foldSidebar: false,
@@ -301,6 +303,25 @@ describe('ChatInputArea', () => {
     expect(document.activeElement).toBe(choice);
     fireEvent.click(choice);
     expect(onModelSelect).toHaveBeenCalledWith('large');
+  });
+
+  test('with Chat workspace off, the composer can pick a model on another engine', async () => {
+    const onModelSelect = vi.fn();
+    render(
+      <PreviewComposer
+        agentLabel="Coder"
+        onModelSelect={onModelSelect}
+        preview={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
+    const picker = within(
+      await screen.findByRole('dialog', { name: 'Agent & model' }),
+    );
+    await picker.findByRole('searchbox');
+    expect(picker.getByRole('button', { name: 'All models' })).toBeTruthy();
+    fireEvent.click(picker.getByRole('button', { name: /^External/ }));
+    expect(onModelSelect).toHaveBeenCalledExactlyOnceWith('external');
   });
 
   test('favorites on other engines are kept and counted without appearing in the list', async () => {
