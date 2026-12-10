@@ -32,5 +32,5 @@
   gap: var(--k-space-1) var(--k-space-2);
   padding: var(--k-space-1) var(--k-space-2);
   border-block-start: 1px solid var(--k-line);
-  font-size: var(--k-text-xs);
+  font-size: var(--st-meta);
 }

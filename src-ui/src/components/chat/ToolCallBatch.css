@@ -116,7 +116,7 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--k-space-1);
-  font-size: var(--k-text-xs);
+  font-size: var(--st-meta);
   font-variant-numeric: tabular-nums;
 }
 
