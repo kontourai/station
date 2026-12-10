@@ -1,3 +1,4 @@
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import type { StationSection } from '../../types';
 
 /**
@@ -33,7 +34,7 @@ export const STATION_SECTIONS: readonly StationSectionDefinition[] = [
   {
     id: 'devices',
     path: `${STATION_PATH}/devices`,
-    label: 'Devices with access',
+    label: PAIRING_LABELS.devicesWithAccess,
     scope: 'station',
   },
   {

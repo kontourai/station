@@ -126,7 +126,7 @@ test('host and peer dock adopt the same writable conversation controls', async (
   await captureConnectionState(page, testInfo, 'direct-idle');
   const inbox = await ensureConnectionInboxOpen(page);
   await inbox
-    .getByRole('button', { name: /^Check the local project\.,/ })
+    .getByRole('button', { name: /^Check the local project\.(?:\s|$)/ })
     .click();
   await expect(transcript).toContainText('Local approval completed.');
   await expect(transcript).not.toContainText(
@@ -413,7 +413,7 @@ test('attached record fixture requires consent and opens the owned child in the 
     .fill('Continue this exact draft.');
   expect(commands).toEqual([]);
   // One action, no confirmation: Continue adopts and carries the draft.
-  await detail
+  await page
     .getByRole('button', { name: 'Continue in Station', exact: true })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -589,16 +589,24 @@ for (const access of ['owner', 'member', 'guest'] as const) {
               },
             }),
         );
-        await page.route(
-          '**/api/projects/' +
-            project.slug +
-            '/shared-work/' +
-            encodeURIComponent(task.id) +
-            '/document',
-          (route) =>
-            route.fulfill({
-              json: { success: true, data: { kind: 'unavailable' } },
-            }),
+        const documentPath =
+          '/api/projects/' +
+          project.slug +
+          '/shared-work/' +
+          encodeURIComponent(task.id) +
+          '/document';
+        const documentRoute =
+          access === 'guest'
+            ? (url: URL) =>
+                url.pathname === documentPath &&
+                url.searchParams.get('share') === summary.shareId
+            : '**' + documentPath;
+        await page.route(documentRoute, (route) =>
+          route.request().method() === 'GET'
+            ? route.fulfill({
+                json: { success: true, data: { kind: 'unavailable' } },
+              })
+            : rejectUnexpectedFixtureRequest(route),
         );
         if (access === 'guest') {
           // The guest entry must not retain the owner's Device cookie.
@@ -674,12 +682,14 @@ for (const access of ['owner', 'member', 'guest'] as const) {
           await page
             .getByRole('button', { name: 'Read Project details' })
             .click();
-          await page.getByRole('button', { name: 'Read shared Task' }).click();
-          await expect(
-            page.getByRole('region', { name: 'People and access' }),
-          ).toContainText(
+          const people = page.getByRole('region', {
+            name: 'People and access',
+          });
+          await expect(people).toContainText(
             'People and invitation management is limited to Project admins.',
           );
+          await page.getByRole('button', { name: 'Read shared Task' }).click();
+          await expect(people).toHaveCount(0);
           await expect(
             page.getByText(/This browser’s approval changed/),
           ).toHaveCount(0);

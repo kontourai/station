@@ -235,6 +235,9 @@
     "src-ui/src/components/LocalUiSessionGate.tsx": {
       "literal-alert:p": 2
     },
+    "src-ui/src/components/MobileWelcomeBoundary.tsx": {
+      "literal-alert:p": 1
+    },
     "src-ui/src/components/ModelRuntimeOptionFields.tsx": {
       "raw-select:select": 2
     },
@@ -995,7 +998,7 @@
       "legacy-token:--accent-primary": 16,
       "legacy-token:--space-3": 8,
       "legacy-token:--font-sans": 1,
-      "legacy-token:--error-fill": 3,
+      "legacy-token:--error-fill": 1,
       "legacy-token:--warning-text": 1,
       "legacy-token:--space-2": 15,
       "legacy-token:--border-primary": 12,
@@ -2277,7 +2280,8 @@
       "literal-alert:p": 1
     },
     "src-ui/src/views/project-page/ProjectTaskDetail.tsx": {
-      "literal-alert:p": 1
+      "literal-alert:p": 1,
+      "literal-alert:div": 1
     },
     "src-ui/src/views/project-settings/AccessPanelView.tsx": {
       "literal-alert:p": 1

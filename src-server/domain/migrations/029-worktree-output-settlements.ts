@@ -33,6 +33,10 @@ CREATE TABLE IF NOT EXISTS worktree_output_settlements (
   CHECK (state = 'settled' OR outcome = 'discarded'),
   CHECK ((actor_kind = 'station') = (outcome = 'cleaned-up-without-decision'))
 );
+CREATE TABLE IF NOT EXISTS worktree_cleanup_preservations (
+  session_id TEXT PRIMARY KEY CHECK (length(session_id) BETWEEN 1 AND 512),
+  reason TEXT NOT NULL CHECK (reason = 'submodules')
+);
 CREATE TRIGGER IF NOT EXISTS worktree_output_settlements_final_update
 BEFORE UPDATE ON worktree_output_settlements
 WHEN OLD.state = 'settled'

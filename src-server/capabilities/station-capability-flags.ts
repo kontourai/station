@@ -217,6 +217,10 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // personal-layouts.ts) adds a plugin pane as the caller's own app. A
   // static fact: the off `pane-apps` preview answers its own typed 404.
   pluginPaneApps: true,
+  // #6086: GET /api/me/layouts/from-plugin-pane/boards and POST
+  // /api/me/layouts/from-plugin-pane/remove take away a removed plugin's
+  // unchanged apps. A static fact, like pluginPaneApps.
+  pluginPaneAppRemoval: true,
   // #5462: POST /api/me/layouts/from-plugin-layout (src-server/routes/me/
   // personal-layouts.ts) adds a plugin layout as the caller's own app. Like
   // pluginPaneApps, the off `pane-apps` preview answers its own typed 404.

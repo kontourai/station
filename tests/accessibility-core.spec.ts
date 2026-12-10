@@ -47,6 +47,14 @@ async function mockCoreApp(page: Page, firstRun = false) {
   );
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (
+      route.request().method() === 'GET' &&
+      (path === '/api/usage-telemetry/disclosure' ||
+        path === '/api/usage-telemetry/status')
+    ) {
+      await route.fallback();
+      return;
+    }
     if (path === '/api/system/status') {
       await route.fulfill({
         status: 200,
@@ -166,14 +174,14 @@ test.describe('core journey accessibility gate', () => {
     {
       name: 'settings',
       path: '/settings',
-      // A settings section heading; the pictogram span beside it is
-      // aria-hidden, so the accessible name is the bare title. #2182 retired
-      // the "Station configuration" heading this used to wait for — and this
-      // is a READINESS GATE, so a stale name does not fail the audit, it
-      // hangs the spec until the suite deadline. "Sources" is the first card
-      // of the first group and is unconditional.
+      // General is the Settings landing page. Wait for its own content
+      // before axe checks Settings.
       ready: (page: Page) =>
-        page.getByRole('heading', { name: 'Sources', level: 2 }),
+        page.getByRole('heading', {
+          name: 'Your account',
+          exact: true,
+          level: 2,
+        }),
     },
   ]) {
     test(`${surface.name} has no unaccepted serious or critical violations`, async ({

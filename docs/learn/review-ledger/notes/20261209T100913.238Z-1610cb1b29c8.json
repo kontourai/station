@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/guides/release-channel-ports.md","note":"tray.rs changed only the device item text; channel port claims unaffected.","inputs":["docs/guides/release-channel-ports.md","src-desktop/src/tray.rs"]}
+  ]
+}

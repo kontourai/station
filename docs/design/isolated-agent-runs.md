@@ -219,7 +219,15 @@ is retried. For a populated submodule outside that record, a plain
 attempted. If a Task needs a new checkout after its old folder disappears,
 Station preserves the old Git record when it holds submodule repositories.
 Dispatch refuses before it would clear the record or use Git to replace
-the checkout at the same path.
+the checkout at the same path. Station checks all stale records for locks
+and submodule data before clearing any of them. A locked record stays in
+Git even when its drive is offline. Station uses plain Git removal for an
+unlocked, missing checkout once the checks pass. Station adds a replacement
+with a plain Git add. On POSIX, Git receives SIGTERM first when creation
+times out so it can clean up. Station refuses adoption, reuse and
+continuation when Git's record shows an initializing lock and no index.
+Station can use a complete checkout that a person locked. An operator can check the unfinished folder and use
+`git worktree remove --force --force` before dispatching again.
 
 **Cleanup policy.** Session-exit cleanup records
 `cleaned-up-without-decision` only when it removed the worktree and no
@@ -231,7 +239,8 @@ exited is observed absent too. Unlike a discard, it writes no intent first: a
 crash between that removal and its record leaves no record. A cleanup policy
 that would remove the worktree does not run on a path that is a symlink or
 holds another repository; a preserve policy leaves it untouched. A worktree
-whose Git record holds submodule repositories is also preserved.
+whose Git record holds submodule repositories is also preserved. Its typed
+reason is stored separately from the settlement and shown in Kept worktrees.
 
 **A conversation's own worktree.** A conversation that starts in a Project
 whose mode is worktree is provisioned with the preserve policy. This covers

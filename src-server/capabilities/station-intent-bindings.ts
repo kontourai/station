@@ -53,6 +53,7 @@ import type { OrchestrationService } from '../services/orchestration/orchestrati
 import type { SessionOwnerStamp } from '../services/orchestration/session-owner-attribution.js';
 import type { TaskDispatcher } from '../services/projects/task-dispatcher.js';
 import type { TaskGraphService } from '../services/projects/task-graph-service.js';
+import type { TaskWorktreeRefusal } from '../services/projects/worktree-provisioning-service.js';
 import {
   STATION_HOST_COMMAND_CATALOG,
   STATION_HOST_COMMAND_PRODUCT,
@@ -149,6 +150,15 @@ function taskStatusExecute(deps: StationIntentBindingDeps) {
   };
 }
 
+export class TaskDispatchIntentRefusal extends Error {
+  constructor(
+    message: string,
+    readonly worktreeRefusal: TaskWorktreeRefusal,
+  ) {
+    super(message);
+  }
+}
+
 function taskDispatchExecute(deps: StationIntentBindingDeps) {
   return async (intent: StationIntent): Promise<void> => {
     if (hostedExecution(deps)) return;
@@ -173,6 +183,11 @@ function taskDispatchExecute(deps: StationIntentBindingDeps) {
         ? { ownerAttribution: owner.ownerAttribution }
         : {}),
     });
+    if (outcome.kind === 'failed' && outcome.worktreeRefusal)
+      throw new TaskDispatchIntentRefusal(
+        outcome.reason,
+        outcome.worktreeRefusal,
+      );
     if (outcome.kind !== 'dispatched') throw new Error(outcome.reason);
   };
 }

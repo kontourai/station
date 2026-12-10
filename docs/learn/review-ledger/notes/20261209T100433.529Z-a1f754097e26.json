@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Updated the fresh-phone welcome sentence to the Camera-app-first welcome with the inline code card; OnboardingGate now picks the pairing app channel from the Station build for browser pages, which this design does not describe.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/OnboardingGate.test.tsx","src-ui/src/components/MobileWelcomeBoundary.tsx","src-ui/src/components/OnboardingGate.tsx"]}
+  ]
+}

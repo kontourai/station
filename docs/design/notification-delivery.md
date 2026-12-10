@@ -1358,7 +1358,11 @@ and the right conversation.
   switches (`setActiveConnection`), and only then navigates, and only when
   this is still the newest tap and the store committed that Station (the
   connection provider resolves a selection a newer one overtook without
-  committing it). A tap for the active Station while an earlier tap is
+  committing it). The switch restores the committed Station's remembered
+  place as it commits, before `setActiveConnection` resolves (#6116), so the
+  tap's navigation lands after it and that place never replaces the tap's
+  conversation.
+  A tap for the active Station while an earlier tap is
   still switching away re-selects the active Station, so the last tap wins.
   A Station not saved on this device, or a failed or overtaken switch,
   shows a notice with Manage Stations (and Retry for a failed switch)

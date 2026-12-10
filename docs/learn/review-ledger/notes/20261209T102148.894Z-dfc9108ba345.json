@@ -1,0 +1,7 @@
+{
+  "revision": "41c74517e1d104d80aea5072fb7fed66683737a9",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Updated the QR paragraph (Camera app, Opens Station/Station Nightly with Change, Scan with → Station app: Scan a QR code) and documented focusOnOpen next to the cursor rule; checked devicePairing origin_forbidden copy, title util, ConnectionListPanel labels and GuidedConnect steps.","inputs":["docs/reference/connect.md","packages/connect/src/core/devicePairing.ts","packages/connect/src/react/DevicePairingPanel.tsx","packages/connect/src/react/connection-manager-modal-utils.ts","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx","src-ui/src/components/GuidedConnect.tsx"]}
+  ]
+}

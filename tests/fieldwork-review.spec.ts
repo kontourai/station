@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { authenticatedE2EFetch } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import {
@@ -68,6 +68,54 @@ async function removePlugin() {
   } catch {}
 }
 
+async function grantFieldworkLayout(page: Page) {
+  await page.goto('/plugins');
+  await page.getByText('Fieldwork Review', { exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Review request', exact: true })
+    .click();
+  await expect(
+    page.getByRole('dialog').getByText('plugin.server', { exact: true }),
+  ).toBeVisible();
+
+  const popupPromise = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Review trusted access' }).click();
+  const approvalPage = await popupPromise;
+  // Bounded deliberately. This click is where the 2026-08-23 product baseline
+  // hung for 30s per run: the whole approval walk up to here happens on the
+  // main page, under whatever overlay a fresh home had open, and an unbounded
+  // click turns that into a wall-clock test timeout that names nothing. The
+  // bound makes the same failure report as a named action failure instead.
+  await approvalPage
+    .getByRole('button', { name: 'Approve trusted access' })
+    .click({ timeout: 10_000 });
+  await expect(
+    approvalPage.getByRole('heading', { name: 'Approved' }),
+  ).toBeVisible();
+
+  const layout = await (
+    await authenticatedE2EFetch(
+      `${API}/api/projects/${PROJECT_SLUG}/layouts/from-plugin`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plugin: PLUGIN_NAME }),
+      },
+    )
+  ).json();
+  expect(layout.success).toBe(true);
+  expect(layout.data.slug).toBe('fieldwork-review');
+}
+
+async function ensureFieldworkLayout(page: Page) {
+  const response = await authenticatedE2EFetch(
+    `${API}/api/projects/${PROJECT_SLUG}/layouts/fieldwork-review`,
+  );
+  if (response.ok) return;
+  expect(response.status).toBe(404);
+  await grantFieldworkLayout(page);
+}
+
 test.describe('Fieldwork Review plugin', () => {
   test.describe.configure({ mode: 'serial' });
 
@@ -109,42 +157,7 @@ test.describe('Fieldwork Review plugin', () => {
   test('grants server access and adds the Fieldwork layout to the project', async ({
     page,
   }) => {
-    await page.goto('/plugins');
-    await page.getByText('Fieldwork Review', { exact: true }).click();
-    await page
-      .getByRole('button', { name: 'Review request', exact: true })
-      .click();
-    await expect(
-      page.getByRole('dialog').getByText('plugin.server', { exact: true }),
-    ).toBeVisible();
-
-    const popupPromise = page.waitForEvent('popup');
-    await page.getByRole('button', { name: 'Review trusted access' }).click();
-    const approvalPage = await popupPromise;
-    // Bounded deliberately. This click is where the 2026-08-23 product baseline
-    // hung for 30s per run: the whole approval walk up to here happens on the
-    // main page, under whatever overlay a fresh home had open, and an unbounded
-    // click turns that into a wall-clock test timeout that names nothing. The
-    // bound makes the same failure report as a named action failure instead.
-    await approvalPage
-      .getByRole('button', { name: 'Approve trusted access' })
-      .click({ timeout: 10_000 });
-    await expect(
-      approvalPage.getByRole('heading', { name: 'Approved' }),
-    ).toBeVisible();
-
-    const layout = await (
-      await authenticatedE2EFetch(
-        `${API}/api/projects/${PROJECT_SLUG}/layouts/from-plugin`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ plugin: PLUGIN_NAME }),
-        },
-      )
-    ).json();
-    expect(layout.success).toBe(true);
-    expect(layout.data.slug).toBe('fieldwork-review');
+    await grantFieldworkLayout(page);
   });
 
   test('launches confined project files and embeds the protected review surface responsively', async ({
@@ -153,6 +166,7 @@ test.describe('Fieldwork Review plugin', () => {
     // Cold plugin loading, run creation, and review startup each retain their
     // action deadline; the complete journey must outlive their combined work.
     test.setTimeout(90_000);
+    await ensureFieldworkLayout(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/projects/${PROJECT_SLUG}/layouts/fieldwork-review`);
     await expect(page.getByTestId('fieldwork-review')).toBeVisible({
@@ -239,18 +253,24 @@ test.describe('Fieldwork Review plugin', () => {
   test('uninstall disposes an open Fieldwork capability service', async ({
     page,
   }) => {
+    test.setTimeout(90_000);
+    await ensureFieldworkLayout(page);
     await page.goto(`/projects/${PROJECT_SLUG}/layouts/fieldwork-review`);
-    await expect(page.getByRole('button', { name: 'Open review' })).toBeVisible(
-      {
-        timeout: 20_000,
-      },
-    );
-    await page.getByRole('button', { name: 'Open review' }).click();
+    await page.getByTestId('fieldwork-launch').click();
+    await expect(page.getByText('1 proposal')).toBeVisible({ timeout: 20_000 });
+    const openReview = page.getByRole('button', {
+      name: 'Open review',
+      exact: true,
+    });
+    await expect(openReview).toBeVisible({ timeout: 20_000 });
+    await openReview.click();
     const frame = page.getByTestId('fieldwork-review-frame');
     await expect(frame).toBeVisible({ timeout: 20_000 });
     const reviewUrl = await frame.getAttribute('src');
     expect(reviewUrl).toMatch(/^http:\/\/127\.0\.0\.1:/);
-    expect((await fetch(reviewUrl!)).status).toBe(200);
+    expect(
+      (await fetch(reviewUrl!, { signal: AbortSignal.timeout(5_000) })).status,
+    ).toBe(200);
 
     const removed = await authenticatedE2EFetch(
       `${API}/api/plugins/${PLUGIN_NAME}`,
@@ -263,13 +283,18 @@ test.describe('Fieldwork Review plugin', () => {
       .poll(
         async () => {
           try {
-            return (await fetch(reviewUrl!)).status;
-          } catch {
-            return 0;
+            await fetch(reviewUrl!, { signal: AbortSignal.timeout(2_000) });
+            return false;
+          } catch (error) {
+            return (
+              error instanceof Error &&
+              (error.cause as NodeJS.ErrnoException | undefined)?.code ===
+                'ECONNREFUSED'
+            );
           }
         },
         { timeout: 10_000 },
       )
-      .toBe(0);
+      .toBe(true);
   });
 });

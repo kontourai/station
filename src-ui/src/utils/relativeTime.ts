@@ -195,14 +195,12 @@ export function relativeTimeAgoFromIso(
 /**
  * The one elapsed-duration format, distinct from relative timestamps:
  * `12s` under a minute, then `4m 10s`, then `1h 4m` (`2h` on the hour). How long
- * a turn has run, how long a run has been quiet — every row, card, strip and
- * sentence that says how long something has lasted reads it here, so the
- * same item never reads "4m 10s" on one surface and "4m" on another.
- * Live clocks retain seconds under an hour.
+ * a turn has run or been quiet. The compact and spoken row formats show
+ * whole minutes once a minute has elapsed.
  */
 export function formatDuration(
   elapsedMs: number,
-  mode: 'live' | 'coarse' = 'live',
+  mode: 'live' | 'coarse' | 'compact' | 'spoken' = 'live',
 ): string {
   const seconds = Number.isFinite(elapsedMs)
     ? Math.max(0, Math.floor(elapsedMs / 1000))
@@ -215,10 +213,24 @@ export function formatDuration(
     const hours = Math.round(minutes / 60);
     return `about ${hours} hour${hours === 1 ? '' : 's'}`;
   }
-  if (seconds < 60) return `${seconds}s`;
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
+  if (mode === 'spoken') {
+    if (minutes === 0) return durationUnit(seconds, 'second');
+    if (hours === 0) return durationUnit(minutes, 'minute');
+    const hoursText = durationUnit(hours, 'hour');
+    return rest === 0
+      ? hoursText
+      : `${hoursText} ${durationUnit(rest, 'minute')}`;
+  }
+  if (minutes === 0) return `${seconds}s`;
+  if (hours === 0) {
+    return mode === 'compact' ? `${minutes}m` : `${minutes}m ${seconds % 60}s`;
+  }
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+}
+
+function durationUnit(value: number, unit: string): string {
+  return `${value} ${unit}${value === 1 ? '' : 's'}`;
 }
