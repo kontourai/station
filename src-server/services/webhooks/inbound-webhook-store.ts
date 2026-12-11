@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type {
-  InboundWebhookConfiguration,
-  InboundWebhookStartGrant,
-  InboundWebhookToken,
+import {
+  type InboundWebhookConfiguration,
+  type InboundWebhookStartGrant,
+  type InboundWebhookToken,
+  isInboundWebhookTokenId,
 } from '@kontourai/station-contracts/inbound-webhook';
 import { writeJsonDurably } from '@kontourai/station-shared/durable-json-file';
 import type {
@@ -56,6 +57,8 @@ function isToken(value: unknown): value is InboundWebhookToken {
     isNonEmptyString(token.id) &&
     isNonEmptyString(token.name) &&
     isNonEmptyString(token.secret) &&
+    (token.standingAgentRoutines === undefined ||
+      typeof token.standingAgentRoutines === 'boolean') &&
     (token.revokedAt === undefined || isNonEmptyString(token.revokedAt)) &&
     (token.starts === undefined ||
       (Array.isArray(token.starts) && token.starts.every(isStartGrant)))
@@ -107,9 +110,6 @@ function assertSecretFloor(configuration: InboundWebhookConfiguration): void {
   }
 }
 
-/** The documented token-id format, the one the request header must match. */
-const INBOUND_WEBHOOK_TOKEN_ID = /^[A-Za-z0-9_-]{1,128}$/;
-
 /**
  * Every token id must have the documented format and must not contain any
  * configured secret. Telltale redacts every secret it has verified with from
@@ -121,7 +121,7 @@ const INBOUND_WEBHOOK_TOKEN_ID = /^[A-Za-z0-9_-]{1,128}$/;
 function assertTokenIds(configuration: InboundWebhookConfiguration): void {
   const tokens = configuration.tokens ?? [];
   tokens.forEach((token, index) => {
-    if (!INBOUND_WEBHOOK_TOKEN_ID.test(token.id)) {
+    if (!isInboundWebhookTokenId(token.id)) {
       throw new InboundWebhookConfigurationError(
         `Inbound webhook token at position ${index + 1} has an id that is not 1 to 128 letters, digits, _ or -. Rename it.`,
       );

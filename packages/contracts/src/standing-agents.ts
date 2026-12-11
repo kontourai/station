@@ -1,6 +1,23 @@
+import type { InboundWebhookEventTrigger } from './inbound-webhook.js';
 import type { SchedulerManualRunReceipt } from './scheduler.js';
 
 export const STANDING_AGENT_PREVIEW = 'standing-agents';
+export const STANDING_AGENT_ROUTINE_PREFIX = 'standing-agent-';
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const ROUTINE_NAME = new RegExp(
+  `^${STANDING_AGENT_ROUTINE_PREFIX}(${UUID})-${UUID}$`,
+);
+const ROUTINE_TURN = new RegExp(`^standing-agent:(${UUID}):scheduler:`);
+
+export function standingAgentIdForRoutine(name: string): string | undefined {
+  return ROUTINE_NAME.exec(name)?.[1];
+}
+
+export function standingAgentIdForRoutineTurn(
+  turnId: string,
+): string | undefined {
+  return ROUTINE_TURN.exec(turnId)?.[1];
+}
 
 export const STANDING_AGENT_STARTERS = {
   'dependency-keeper': {
@@ -25,6 +42,21 @@ export type StandingAgentHost =
   | { kind: 'local' }
   | { kind: 'peer'; stationId: string };
 export type StandingAgentChannelRef = { kind: string; id: string };
+export type StandingAgentChannelOption = StandingAgentChannelRef & {
+  label: string;
+  state: 'available' | 'disabled' | 'unauthorized';
+  bound: boolean;
+};
+export type StandingAgentPeerStatus =
+  | 'peer_authorized'
+  | 'peer_unpaired'
+  | 'peer_unreachable'
+  | 'peer_unauthorized';
+export type StandingAgentPlacement = {
+  status: 'local' | StandingAgentPeerStatus;
+  canManageRoutines: boolean;
+  reason?: string;
+};
 export type StandingAgentRoutineRun = Pick<
   SchedulerManualRunReceipt,
   'outcome' | 'runId'
@@ -37,6 +69,7 @@ export type StandingAgentRoutineLink = {
   name: string;
   enabled: boolean;
   cron?: string;
+  eventTrigger?: InboundWebhookEventTrigger;
   nextRun?: string;
 };
 
@@ -59,14 +92,16 @@ export type CreateStandingAgent = Pick<
 > & { conversationId?: string };
 
 export type UpdateStandingAgent = Partial<
-  Pick<StandingAgentRecord, 'name' | 'instructions' | 'channels' | 'memory'>
+  Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory'>
 >;
 
 export type CreateStandingAgentRoutine = {
   name: string;
   prompt: string;
-  cron: string;
-};
+} & (
+  | { cron: string; eventTrigger?: never }
+  | { eventTrigger: InboundWebhookEventTrigger; cron?: never }
+);
 
 export type StandingAgentInventory = {
   agents: StandingAgentRecord[];

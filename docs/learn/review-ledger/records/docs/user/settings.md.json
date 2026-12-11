@@ -160,7 +160,15 @@
 
     "src-ui/src/views/station/station-sections.ts",
 
-    "src-ui/src/views/station/__tests__/StationFleet.test.tsx"
+    "src-ui/src/views/station/__tests__/StationFleet.test.tsx",
+
+    "src-server/services/orchestration/standing-agent-peer.ts",
+
+    "src-ui/src/views/standing-agents/StandingAgentChannels.tsx",
+
+    "src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts",
+
+    "src-ui/src/views/standing-agents/__tests__/StandingAgentsView.test.tsx"
   ],
 
   "checks": [

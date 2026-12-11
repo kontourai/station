@@ -4159,6 +4159,17 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'PATCH', path: '/api/orchestration/standing-agents/:id' },
     { method: 'DELETE', path: '/api/orchestration/standing-agents/:id' },
     { method: 'POST', path: '/api/orchestration/standing-agents/:id/start' },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id/placement' },
+    {
+      method: 'GET',
+      path: '/api/orchestration/standing-agents/:id/event-sources',
+    },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id/channels' },
+    { method: 'POST', path: '/api/orchestration/standing-agents/:id/channels' },
+    {
+      method: 'DELETE',
+      path: '/api/orchestration/standing-agents/:id/channels',
+    },
     { method: 'GET', path: '/api/orchestration/standing-agents/:id/routines' },
     { method: 'POST', path: '/api/orchestration/standing-agents/:id/routines' },
     {

@@ -1,0 +1,7 @@
+{
+  "revision": "8d67f1c911421459360a95e200cebcdcd02018d0",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the detailed Safe mode rules against the module-level capture listener and active kernel. The two failed retries can follow a failure after a healthy render. An empty project list still renders Home.","inputs":["docs/design/shell-plugins-distributions.md"]}
+  ]
+}

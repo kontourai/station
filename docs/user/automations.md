@@ -29,6 +29,10 @@ for **Run now**, **Pause** or **Resume**, **Edit**, **Duplicate** and
 name each show **Created** and the date, so you can tell them apart. Select
 the name, or a run in **Next 7 days**, to open the automation's own page.
 
+[Standing Agent routines](settings.md#feature-previews) also show their
+runs here. Manage, pause, or run them from the home chat inspector. Routines
+with a signed webhook trigger have no next scheduled time.
+
 If a refresh fails, the rows stay, and one note below **All automations** says
 how old they are: **From 4:52 PM · Refresh**, or **Offline · from 4:52 PM**
 with no action while the device is offline. If the first read fails with
