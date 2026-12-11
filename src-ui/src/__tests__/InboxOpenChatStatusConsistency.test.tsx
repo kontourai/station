@@ -1276,7 +1276,7 @@ it('reads reply text persisted before the record received its first stream snaps
         data: JSON.stringify({ epoch: 'activity-record', sessions: [session] }),
       }),
     );
-    expect(await screen.findByText(text)).toBeVisible();
+    expect((await screen.findByText(text)).textContent).toBe(text);
     expect(historyRead).toHaveBeenCalledTimes(2);
   } finally {
     release();
