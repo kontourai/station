@@ -2,6 +2,7 @@ import type {
   AccountPreferences,
   AccountPreferencesPatch,
   AccountPreferencesUpdate,
+  AccountPreferencesView,
 } from '@kontourai/station-contracts/account-preferences';
 import {
   getAccountPreferences,
@@ -71,6 +72,10 @@ export function AccountPreferencesProvider({
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: each request authority owns a separate pending-write queue.
   const pending = useMemo(() => new Map<number, PendingWrite>(), [queryKey]);
+  const lastPickerReceipt = useRef<{
+    queryKey: typeof queryKey;
+    revision: AccountPreferencesView['revision'];
+  } | null>(null);
   const nextWrite = useRef(0);
   const [pendingVersion, publishPending] = useReducer(
     (value: number) => value + 1,
@@ -123,14 +128,20 @@ export function AccountPreferencesProvider({
       await write.client.cancelQueries({ queryKey: write.queryKey });
     },
     onSuccess: async (data, write) => {
+      await write.client.cancelQueries({ queryKey: write.queryKey });
       write.pending.delete(write.id);
       write.onResult?.(true);
-      if (Object.hasOwn(write.patch, 'modelPickerPreferences'))
+      const pickerWrite = Object.hasOwn(write.patch, 'modelPickerPreferences');
+      if (pickerWrite)
         for (const queued of write.pending.values())
           if (queued.revision === write.revision)
             queued.revision = data.revision;
-      await write.client.cancelQueries({ queryKey: write.queryKey });
       if (write.scope.isCurrent()) {
+        if (pickerWrite)
+          lastPickerReceipt.current = {
+            queryKey: write.queryKey,
+            revision: data.revision,
+          };
         write.client.setQueryData(write.queryKey, data);
         publishPending();
       }
@@ -210,6 +221,15 @@ export function AccountPreferencesProvider({
         return;
       }
       const id = ++nextWrite.current;
+      const receipt = lastPickerReceipt.current;
+      const cachedRevision =
+        queryClient.getQueryData<AccountPreferencesView>(queryKey)?.revision;
+      // The optimistic picker can act again before React binds our receipt.
+      // An unseen read from another device must still conflict.
+      const revision =
+        receipt?.queryKey === queryKey && receipt.revision === cachedRevision
+          ? cachedRevision
+          : query.data?.revision;
       const write: PendingWrite = {
         patch,
         onlyMissing,
@@ -223,7 +243,7 @@ export function AccountPreferencesProvider({
         revision:
           [...pending.values()].find((item) =>
             Object.hasOwn(item.patch, 'modelPickerPreferences'),
-          )?.revision ?? query.data?.revision,
+          )?.revision ?? revision,
       };
       pending.set(id, write);
       publishPending();
