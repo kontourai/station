@@ -1632,8 +1632,9 @@ tool calls, reply and usage after the notice belong to that turn. Consecutive
 notices reuse the same provider turn while it is waiting for content. Older
 Station imports that stored a notice as prompt text show the corresponding
 marker when replayed. Stored notice origin takes precedence. For rows without
-origin or prompt provenance, replay requires Claude's standalone notice with
-task ID, status, and summary fields. The stored host observation must also
+origin or prompt provenance, replay recognizes standalone Claude notices with
+task ID, status, and summary fields, or Monitor notices with task ID, summary,
+and event fields in that order. The stored host observation must also
 predate the first #6120 implementation because older rows carry no writer
 version and the Claude transcript date can be older than its import. An exact
 notice pasted as a prompt before that cutoff is indistinguishable from an

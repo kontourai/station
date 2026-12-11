@@ -20824,6 +20824,13 @@ function hasLegacyClaudeNoticeShape(prompt: unknown): boolean {
   const end = '</task-notification>';
   if (!text.endsWith(end) || text.indexOf(end) !== text.length - end.length)
     return false;
+  // Monitor notices carry an event in place of a status and its result body.
+  if (
+    /^<task-notification>\r?\n<task-id>[ \t]*[^\s<][^<\r\n]*<\/task-id>\r?\n<summary>[ \t]*[^\s<][^<\r\n]*<\/summary>\r?\n<event>[ \t]*[^\s<][^<\r\n]*<\/event>\r?\n<\/task-notification>$/.test(
+      text,
+    )
+  )
+    return true;
   return /^<task-notification>\r?\n<task-id>[^<\r\n]+<\/task-id>\r?\n(?:<tool-use-id>[^<\r\n]*<\/tool-use-id>\r?\n)?(?:<output-file>[^<\r\n]*<\/output-file>\r?\n)?<status>[^<\r\n]+<\/status>\r?\n<summary>[\s\S]*?<\/summary>\r?\n/.test(
     text,
   );

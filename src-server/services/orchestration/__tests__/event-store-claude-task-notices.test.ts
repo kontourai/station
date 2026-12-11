@@ -20,6 +20,15 @@ const notice = [
   '</task-notification>',
 ].join('\n');
 
+// Redacted field layout from a Claude Code Monitor transcript capture.
+const monitorNotice = [
+  '<task-notification>',
+  '<task-id>[TASK ID]</task-id>',
+  '<summary>[SUMMARY]</summary>',
+  '<event>[EVENT]</event>',
+  '</task-notification>',
+].join('\n');
+
 test.each<{
   name: string;
   prompt: string;
@@ -60,13 +69,29 @@ test.each<{
     observedAt: CURRENT_WRITE,
   },
   {
+    name: 'replays a pre-cutoff Claude Monitor notice as an event line',
+    prompt: monitorNotice,
+    observedAt: LEGACY_WRITE,
+    marker: 'Background task update',
+  },
+  {
+    name: 'preserves a person prompt quoting a full Monitor notice',
+    prompt: `Explain this Claude record:\n${monitorNotice}`,
+    observedAt: LEGACY_WRITE,
+  },
+  {
+    name: 'preserves a post-cutoff Monitor wrapper-only prompt',
+    prompt: monitorNotice,
+    observedAt: CURRENT_WRITE,
+  },
+  {
     name: 'honors a stored prompt provenance flag during replay',
     prompt: notice,
     observedAt: LEGACY_WRITE,
     metadata: { claudeTranscriptPrompt: true },
   },
   {
-    name: 'renders an explicitly flagged task notice regardless of its age',
+    name: 'accepts explicit task-notice origin on replay if a future writer provides it',
     prompt: 'Monitor reported an update',
     observedAt: CURRENT_WRITE,
     metadata: { origin: { kind: 'task-notification' } },
