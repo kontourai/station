@@ -4768,6 +4768,8 @@ import them.
 Injects an explicitly supplied SDK context into a plugin tree. Station supplies
 it through its plugin boundary; custom hosts and isolated tests can mount it
 themselves. It forwards the value without populating missing optional slots.
+Hosts can pass a `WorkLanesStore` as `workLanesStore` to bind `useWorkLanes()`.
+The hook reports `unavailable` when it has no binding.
 
 ```tsx
 <SDKProvider value={sdkContextValue}>
