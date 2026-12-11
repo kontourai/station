@@ -1,0 +1,57 @@
+{
+  "revision": "cc82d4cb60515e6d9c64baaecd3dd8c7f458f91f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked record conversation composition and request recovery. The error row presents an unexplained failure once and retains specific failure details. The bound sending, interruption and recovery actions use their existing owners.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/RecordConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the dock ownership and navigation claims against Changed files closing. The same conversation and placement own the panel. Focus returns within that conversation and a later focus move cancels a deferred handoff. Checked record conversation composition and request recovery. The error row presents an unexplained failure once and retains specific failure details. The bound sending, interruption and recovery actions use their existing owners.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/conversation/RecordConversationBody.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the approval queue and exact request path. The toast opens inspection without deciding. The inspector stays mounted through removal of the toast, retains a decision receipt and checks current Station authority before offering another decision.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the dock ownership and navigation claims against Changed files closing. The same conversation and placement own the panel. Focus returns within that conversation and a later focus move cancels a deferred handoff.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the dock ownership and navigation claims against Changed files closing. The same conversation and placement own the panel. Focus returns within that conversation and a later focus move cancels a deferred handoff.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked record conversation composition and request recovery. The error row presents an unexplained failure once and retains specific failure details. The bound sending, interruption and recovery actions use their existing owners.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/RecordConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the dock ownership and navigation claims against Changed files closing. The same conversation and placement own the panel. Focus returns within that conversation and a later focus move cancels a deferred handoff.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked record conversation composition and request recovery. The error row presents an unexplained failure once and retains specific failure details. The bound sending, interruption and recovery actions use their existing owners.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/RecordConversationBody.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the published ErrorState pending label behavior against the SDK component and its compatibility regression. Callers can provide retryingLabel while pending. A caller that omits it keeps Retry while the spinner is visible.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the dock ownership and navigation claims against Changed files closing. The same conversation and placement own the panel. Focus returns within that conversation and a later focus move cancels a deferred handoff.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Knowledge scan and viewer entries against their Dialog owners and the corresponding renderer and browser specs. Both use the shared Dialog surface and its phone sheet. Checked the dock ownership and navigation claims against Changed files closing. The same conversation and placement own the panel. Focus returns within that conversation and a later focus move cancels a deferred handoff.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-surfaces.json","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the exact-request steps against the existing inspector and capture. Request identity and the available undecided actions match the documented steps. The inspector can now remain visible for a decision receipt after the originating approval toast has disappeared.","inputs":["docs/guides/starter-work.md","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the Knowledge scan and viewer entries against their Dialog owners and the corresponding renderer and browser specs. Both use the shared Dialog surface and its phone sheet.","inputs":["docs/guides/theming.md","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the exact-request steps against the existing inspector and capture. Request identity and the available undecided actions match the documented steps. The inspector can now remain visible for a decision receipt after the originating approval toast has disappeared.","inputs":["docs/learn/walkthroughs.md","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the Knowledge scan and viewer entries against their Dialog owners and the corresponding renderer and browser specs. Both use the shared Dialog surface and its phone sheet.","inputs":["docs/patterns/backend.md","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the Knowledge scan and viewer entries against their Dialog owners and the corresponding renderer and browser specs. Both use the shared Dialog surface and its phone sheet.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the dock ownership and navigation claims against Changed files closing. The same conversation and placement own the panel. Focus returns within that conversation and a later focus move cancels a deferred handoff.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the dock ownership and navigation claims against Changed files closing. The same conversation and placement own the panel. Focus returns within that conversation and a later focus move cancels a deferred handoff.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the published ErrorState pending label behavior against the SDK component and its compatibility regression. Callers can provide retryingLabel while pending. A caller that omits it keeps Retry while the spinner is visible. Checked the bound reply path. An unexplained read failure uses one load heading with Retry. A specific refusal can still supply a reason. The request context and answer remain bound to their current Station.","inputs":["docs/reference/sdk.md","src-ui/src/components/attention/NeedsInputReply.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Knowledge scan action and document read failure in the live component source and updated the action labels and failure copy. Checked the dock ownership and navigation claims against Changed files closing. The same conversation and placement own the panel. Focus returns within that conversation and a later focus move cancels a deferred handoff.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the exact-request steps against the existing inspector and capture. Request identity and the available undecided actions match the documented steps. The inspector can now remain visible for a decision receipt after the originating approval toast has disappeared. Checked the dock ownership and navigation claims against Changed files closing. The same conversation and placement own the panel. Focus returns within that conversation and a later focus move cancels a deferred handoff.","inputs":["docs/user/getting-started.md","src-ui/src/components/attention/RequestInspectionDialog.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the dock ownership and navigation claims against Changed files closing. The same conversation and placement own the panel. Focus returns within that conversation and a later focus move cancels a deferred handoff.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the published ErrorState pending label behavior against the SDK component and its compatibility regression. Callers can provide retryingLabel while pending. A caller that omits it keeps Retry while the spinner is visible.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked record conversation composition and request recovery. The error row presents an unexplained failure once and retains specific failure details. The bound sending, interruption and recovery actions use their existing owners.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/RecordConversationBody.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the exact-request steps against the existing inspector and capture. Request identity and the available undecided actions match the documented steps. The inspector can now remain visible for a decision receipt after the originating approval toast has disappeared.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the exact-request steps against the existing inspector and capture. Request identity and the available undecided actions match the documented steps. The inspector can now remain visible for a decision receipt after the originating approval toast has disappeared.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/attention/RequestInspectionDialog.tsx"]}
+  ]
+}
