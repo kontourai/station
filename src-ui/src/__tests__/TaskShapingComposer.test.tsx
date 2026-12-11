@@ -154,7 +154,7 @@ test.each([
     });
     expect(host.setDockState).toHaveBeenCalledExactlyOnceWith(true, true);
     expect(toastStore.getSnapshot().map(({ message }) => message)).toEqual([
-      'Chat is opening for New Task. Try again when it opens.',
+      'Open Chat, then choose New Task again.',
     ]);
 
     const takeDraft = vi.fn((event: Event) => event.preventDefault());

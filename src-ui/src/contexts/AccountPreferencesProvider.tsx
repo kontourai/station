@@ -39,9 +39,6 @@ import { toastStore } from './ToastContext';
 /** How long a caller waits on the preference writes in flight. */
 const SAVE_WAIT_MS = 8_000;
 
-// An acknowledgement belongs to the write queue for one request authority.
-const savedPickerRevisions = new WeakMap<object, string>();
-
 /**
  * The Stations that refused a pin operation as a preference they do not know,
  * for this session. A Station's answer does not change under a running page,
@@ -74,20 +71,26 @@ export function AccountPreferencesProvider({
     [authority.namespace, scope?.authorityKey],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: each request authority owns a separate pending-write queue.
-  const pending = useMemo(() => new Map<number, PendingWrite>(), [queryKey]);
+  const pending = useMemo<PendingWrites>(
+    () => new Map<number, PendingWrite>(),
+    [queryKey],
+  );
   const nextWrite = useRef(0);
   const [pendingVersion, publishPending] = useReducer(
     (value: number) => value + 1,
     0,
   );
+  interface PendingWrites extends Map<number, PendingWrite> {
+    pickerRevision?: string;
+  }
   type PendingWrite = AccountPreferencesUpdate & {
     apiBase: string;
     scope: NonNullable<typeof scope>;
     queryKey: typeof queryKey;
     client: typeof queryClient;
-    pending: Map<number, PendingWrite>;
+    pending: PendingWrites;
     id: number;
-    revision?: string;
+    picker?: { revision?: string };
     onResult?: (saved: boolean) => void;
   };
   const query = useQuery({
@@ -115,9 +118,8 @@ export function AccountPreferencesProvider({
         write.patch,
         {
           requestScope: write.scope,
-          ...(write.revision &&
-          Object.hasOwn(write.patch, 'modelPickerPreferences')
-            ? { headers: { 'If-Match': write.revision } }
+          ...(write.picker?.revision
+            ? { headers: { 'If-Match': write.picker.revision } }
             : {}),
         },
         write.onlyMissing,
@@ -130,14 +132,9 @@ export function AccountPreferencesProvider({
       await write.client.cancelQueries({ queryKey: write.queryKey });
       write.pending.delete(write.id);
       write.onResult?.(true);
-      const pickerWrite = Object.hasOwn(write.patch, 'modelPickerPreferences');
-      if (pickerWrite)
-        for (const queued of write.pending.values())
-          if (queued.revision === write.revision)
-            queued.revision = data.revision;
+      if (write.picker) write.picker.revision = data.revision;
       if (write.scope.isCurrent()) {
-        if (pickerWrite && data.revision)
-          savedPickerRevisions.set(write.pending, data.revision);
+        if (write.picker) write.pending.pickerRevision = data.revision;
         write.client.setQueryData(write.queryKey, data);
         publishPending();
       }
@@ -217,14 +214,20 @@ export function AccountPreferencesProvider({
         return;
       }
       const id = ++nextWrite.current;
-      const receipt = savedPickerRevisions.get(pending);
-      const cachedRevision =
-        queryClient.getQueryData<AccountPreferencesView>(queryKey)?.revision;
-      // The optimistic picker can act again before React binds our receipt.
-      // An unseen read from another device must still conflict.
-      const revision =
-        (receipt === cachedRevision ? receipt : undefined) ??
-        query.data?.revision;
+      const receipt = pending.pickerRevision;
+      // Continue from our receipt while React still binds the optimistic
+      // picker. Use the rendered revision if the cache holds a different read.
+      const picker = Object.hasOwn(patch, 'modelPickerPreferences')
+        ? ([...pending.values()].find((write) => write.picker)?.picker ?? {
+            revision:
+              receipt &&
+              receipt ===
+                queryClient.getQueryData<AccountPreferencesView>(queryKey)
+                  ?.revision
+                ? receipt
+                : query.data?.revision,
+          })
+        : undefined;
       const write: PendingWrite = {
         patch,
         onlyMissing,
@@ -235,10 +238,7 @@ export function AccountPreferencesProvider({
         pending,
         id,
         onResult,
-        revision:
-          [...pending.values()].find((item) =>
-            Object.hasOwn(item.patch, 'modelPickerPreferences'),
-          )?.revision ?? revision,
+        picker,
       };
       pending.set(id, write);
       publishPending();
