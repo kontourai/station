@@ -44,24 +44,7 @@
 <p>A conversation can retain at most 32 pages and 32 MiB of serialized page data. Pages belong to their publishing execution session. Closing or archiving work retains them. Physical deletion of that session deletes its pages in the same transaction; deleting every member of a conversation lineage deletes every page in it. See the <a href="https://github.com/kontourai/station/blob/main/docs/decisions/html-replies.md">security and deletion decision</a>.</p>
 <h2 id="which-agents-receive-the-tools">Which Agents receive the tools</h2>
 <p>The built-in <strong>Station Assistant</strong> Agent receives station-control's full catalog by default, including visual replies, when its selected engine supports that MCP passthrough. The runtime default Agent also receives the full catalog. Preview and render are bounded writes on Station's auto-approved tool list; the engine or session's approval mode can still refuse them. Preview runs in a disposable browser with profile-wide RTC routing restrictions and denied DNS/HTTP egress. These controls are separate from the accepted viewer-side WebRTC limitation above.</p>
-<p>Other authored Agents, including direct Claude and Codex Agents, need the built-in <code>station-control</code> MCP server attached. In the Agent's tool settings, attach it and select <code>html_preview</code> and <code>html_render</code>. For Claude and Codex, the equivalent configuration is:</p>
-<pre><code>
-{
-  &quot;tools&quot;: {
-    &quot;mcpServers&quot;: [&quot;station-control&quot;],
-    &quot;available&quot;: [&quot;station-control_html_preview&quot;, &quot;station-control_html_render&quot;]
-  }
-}
-</code></pre>
-<p>For an Agent using an <strong>ACP engine</strong>, attach the server without an <code>available</code> filter:</p>
-<pre><code>
-{
-  &quot;tools&quot;: {
-    &quot;mcpServers&quot;: [&quot;station-control&quot;]
-  }
-}
-</code></pre>
-<p>ACP passthrough exposes the server's full tool catalog. Station refuses per-tool <code>available</code> filters or disabled-tool selections on this path with <code>engine-unsupported</code>; do not copy the Claude/Codex filter into an Agent using an ACP engine. An ACP engine without MCP passthrough cannot use these tools. Merge server entries into existing arrays rather than removing other tool servers. Start a new conversation after saving tool settings. Authored Agents may optionally configure auto-approval; otherwise approve the calls when the engine asks. Codex policy <code>never</code>, for example, can refuse either call.</p>
+<p>Use Station Assistant, or a designated coordinator session on an engine that supports Station Control. Station provides the server to those sessions automatically. Ordinary Agents and Project tool defaults cannot attach it. An ACP engine needs MCP passthrough to receive Station Control. Approval still depends on the session’s approval mode and Station policy.</p>
 <h2 id="choose-or-keep-a-visual-reply">Choose or keep a visual reply</h2>
 <p>Turn on <strong>Visual reply actions</strong> in <strong>Settings → Advanced → Feature previews</strong>. When an agent publishes choices, select <strong>Choose</strong> below the visual reply to add that choice to your draft. Review the draft and send it when ready. A page can highlight one of its choices to point it out. Choices stay visible while the reply composer is unavailable and become selectable when it is ready.</p>
 <p><strong>Open beside</strong> opens the same reply in the right region when there is room. <strong>Pin to Board</strong> adds it to the Session or Task Board. A pin follows access to the original conversation. When the conversation belongs to a Task, use <strong>Keep in Task</strong> to save a downloadable copy in its Outputs. The action may appear under <strong>More visual reply actions</strong>. A downloaded copy can run scripts outside Station's sandbox when you open it in a browser.</p>
