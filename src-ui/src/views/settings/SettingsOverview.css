@@ -38,6 +38,6 @@ fieldset.settings__scope-group,
 
 .settings-overview__token-bars > span {
   flex: 1;
-  background: var(--k-action);
+  background: var(--st-accent);
   border-radius: var(--k-radius-sm);
 }
