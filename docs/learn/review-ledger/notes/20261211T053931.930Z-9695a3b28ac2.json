@@ -1,0 +1,7 @@
+{
+  "revision": "080434695438e7693e0f023a7336eaa5703916fe",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked Appearance link handoff on a cold page. The reveal uses the existing startup completion signal and waits for the app to accept focus. User interaction can retain focus while the row is revealed.","inputs":["docs/design/settings-architecture.md","src-ui/src/pages/AppearancePage.tsx"]}
+  ]
+}
