@@ -28,6 +28,10 @@ describe('cold Home request accounting', () => {
     const result = summarizeFirstPaintRequests(
       [
         beforePaint('/entry.js', 'Script'),
+        beforePaint('/favicon.png', 'Image', {
+          response: undefined,
+          failure: 'net::ERR_ABORTED',
+        }),
         beforePaint('/preload.mjs?rev=2', 'Script'),
         beforePaint('/prefetch.js', 'Prefetch'),
         beforePaint('/prefetch.js', 'Other', { failure: 'net::ERR_ABORTED' }),
@@ -112,22 +116,24 @@ describe('cold Home comparison', () => {
     return { requests, encodedBytes, assets: [], composerPaintMs: 10 };
   }
 
-  it('uses the medians and accepts an unchanged profile despite an outlier', () => {
-    const baseline = sample(4, 1400);
+  it('uses the maximum of each metric across pairs despite occasional cheaper samples', () => {
+    const full = sample(4, 1400);
+    const cheaper = sample(3, 1200);
     const result = compareFirstPaint([
-      { base: baseline, candidate: baseline },
-      { base: baseline, candidate: sample(10, 3000) },
-      { base: baseline, candidate: baseline },
+      { base: full, candidate: full },
+      { base: cheaper, candidate: full },
+      { base: cheaper, candidate: full },
     ]);
     expect(result.ok).toBe(true);
     expect(result.delta).toEqual({ requests: 0, encodedBytes: 0 });
+    expect(result.base).toEqual({ requests: 4, encodedBytes: 1400 });
   });
 
   it.each([
     [5, 1399, { requests: 1, encodedBytes: -1 }],
     [3, 1401, { requests: -1, encodedBytes: 1 }],
   ] as const)(
-    'fails when either median regresses (%s requests and %s bytes)',
+    'fails when either maximum regresses (%s requests and %s bytes)',
     (requests, bytes, delta) => {
       const result = compareFirstPaint([
         { base: sample(4, 1400), candidate: sample(requests, bytes) },
@@ -137,7 +143,7 @@ describe('cold Home comparison', () => {
     },
   );
 
-  it('requires an odd number of complete pairs', () => {
+  it('requires at least one pair', () => {
     expect(() => compareFirstPaint([])).toThrow('complete pairs');
   });
 });

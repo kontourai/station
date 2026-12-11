@@ -1667,6 +1667,21 @@ describe('persistent runner policy', () => {
       expect(expressionReadsCredential(expression), expression).toBe(false);
   });
 
+  test('keeps the cold Home browser job off pull-request executions', () => {
+    expect(
+      persistentRunnerPolicyFindings(
+        primaryCiJobFixture('ui-first-paint', (job) => {
+          job.if = "github.event_name != 'push'";
+        }),
+      ),
+    ).toContainEqual({
+      file: '.github/workflows/ci.yml',
+      jobId: 'ui-first-paint',
+      message:
+        'Cold Home first paint must stay merge-group-only on hosted runners with read-only contents',
+    });
+  });
+
   describe('ui-bundle-delta report job (#1703)', () => {
     type Step = Record<string, unknown> & {
       name?: string;

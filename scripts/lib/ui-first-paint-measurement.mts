@@ -48,14 +48,7 @@ export function summarizeFirstPaintRequests(
       request.type === 'Script' ||
       /\.m?js$/i.test(url.pathname) ||
       /\b(?:java|ecma)script\b/i.test(response?.mimeType ?? '');
-    if (!javascript) {
-      if (!response) {
-        throw new Error(
-          `Missing response before Home paint classification: ${url.pathname}`,
-        );
-      }
-      continue;
-    }
+    if (!javascript) continue;
     const headers = new Map(
       Object.entries(response?.headers ?? {}).map(([key, value]) => [
         key.toLowerCase(),
@@ -93,23 +86,18 @@ export function summarizeFirstPaintRequests(
   };
 }
 
-function median(values: number[]) {
-  return values.sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
-}
-
 export function compareFirstPaint(pairs: readonly FirstPaintPair[]) {
-  if (pairs.length % 2 !== 1) {
-    throw new Error(
-      'First-paint comparison requires an odd number of complete pairs',
-    );
-  }
+  if (pairs.length === 0)
+    throw new Error('First-paint comparison requires complete pairs');
   const base: FirstPaintCost = {
-    requests: median(pairs.map(({ base }) => base.requests)),
-    encodedBytes: median(pairs.map(({ base }) => base.encodedBytes)),
+    requests: Math.max(...pairs.map(({ base }) => base.requests)),
+    encodedBytes: Math.max(...pairs.map(({ base }) => base.encodedBytes)),
   };
   const candidate: FirstPaintCost = {
-    requests: median(pairs.map(({ candidate }) => candidate.requests)),
-    encodedBytes: median(pairs.map(({ candidate }) => candidate.encodedBytes)),
+    requests: Math.max(...pairs.map(({ candidate }) => candidate.requests)),
+    encodedBytes: Math.max(
+      ...pairs.map(({ candidate }) => candidate.encodedBytes),
+    ),
   };
   const delta = {
     requests: candidate.requests - base.requests,

@@ -1298,7 +1298,7 @@ Do not run `npm run full:regression` locally merely because `main` moved.
 The `Cold Home first paint` check in `PR: CI` builds the merge group's exact
 base and composed candidate. Against the base, the candidate may start zero
 extra JavaScript requests and zero extra encoded JavaScript bytes before the
-Home composer paints. The probe compares medians across five cold Chromium
+Home composer paints. The probe compares the maximum of each metric across five cold Chromium
 pairs with network and CPU throttling. It charges the full encoded response
 body for every JavaScript request that starts before the composer marker,
 including modulepreloads and prefetches. Composer paint time is reported with

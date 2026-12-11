@@ -327,7 +327,7 @@ async function run(baseDir: string, candidateDir: string, output?: string) {
     }
 
     const result = compareFirstPaint(pairs);
-    const summary = `Cold Home first paint: ${result.ok ? 'PASS' : 'FAIL'} | requests ${result.base.requests} → ${result.candidate.requests} (Δ ${result.delta.requests}) | encoded JS bytes ${result.base.encodedBytes} → ${result.candidate.encodedBytes} (Δ ${result.delta.encodedBytes})`;
+    const summary = `Cold Home first paint: ${result.ok ? 'PASS' : 'FAIL'} | max requests ${result.base.requests} → ${result.candidate.requests} (Δ ${result.delta.requests}) | max encoded JS bytes ${result.base.encodedBytes} → ${result.candidate.encodedBytes} (Δ ${result.delta.encodedBytes})`;
     console.log(summary);
     if (output) {
       fs.writeFileSync(
