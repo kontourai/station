@@ -6640,12 +6640,17 @@ async function showGalleryKnowledgeLibraries(
       }
     }
     await libraries.getByRole('button', { name: 'Check library' }).click();
-    await expect(
-      libraries.getByRole('status').filter({ hasText: 'Ready to connect.' }),
-    ).toBeVisible();
-    await libraries
-      .getByRole('button', { name: 'Connect library' })
-      .scrollIntoViewIfNeeded();
+    const ready = libraries
+      .getByRole('status')
+      .filter({ hasText: 'Ready to connect.' });
+    await expect(ready).toBeVisible();
+    await libraries.evaluate((section) =>
+      section.scrollIntoView({ block: 'center' }),
+    );
+    if (mobile) {
+      const box = await ready.boundingBox();
+      expect(box && box.y + box.height).toBeLessThan(MOBILE.height - 60);
+    }
     return;
   }
   if (state === 'knowledge-libraries-error') {
