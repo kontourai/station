@@ -44,6 +44,55 @@ accepts `{ requestScope }` as its fourth argument. Pass a captured
 authority checks apply through credential resolution, dispatch and reading the
 receipt. This does not make a server command reversible.
 
+## Work lanes and Standing Agents
+
+`useWorkLanes(projectSlug?)` reads threads from the mounted plugin host. The
+host shares one reader across subscribed panes and stops its reads and polling
+when the last subscriber unmounts. Pass a Project slug to narrow the selected
+Station's inventory. The host uses the
+same `workStatus` and lane partition as Home, including device-local snoozes
+and the caller's settlement records when **Open and Settled inbox** is on.
+The inventory includes local sessions, durable Tasks, and sessions reached
+through the selected Station's remote execution environments.
+`WORK_LANE_LABELS` provides the ordered Needs you, Running, Idle, Snoozed and
+Settled headings. Idle contains unfinished work. Settled includes finished
+work even when personal settlement is off. `settlementAvailable` describes
+whether the caller's personal settlement records were available for this
+Station. Drafts and third-party sessions have their own Home and Chats shelves.
+Chats open against another Station belong to that Station's inventory.
+
+The result is `loading`, `unavailable`, `current` or `last-known`. Loss of
+Station authority or a refusal of the core inventory makes the projection
+unavailable. The Task and remote inventories can fail independently. A refused
+source contributes no rows, while a transient failure can retain its previous
+rows. A failed or paused read can leave a partial result marked `last-known`,
+with the oldest contributing successful read as its timestamp. Keep that
+label visible.
+Thread metadata is optional. `repository` comes from the authorized Project's
+observed remote, `station` and `engine` from their host projections, and
+`diffStat` includes its own `observedAt` stamp.
+`projectWorkLanes(observation)` groups host-classified threads and preserves
+the observation state.
+
+`useStationReadScope()` supplies the mounted host's captured request scope.
+Treat an absent capture as unavailable and request a new one after a Station
+switch. `useStandingAgentInventory()` uses that scope for the read-only
+`GET /api/orchestration/standing-agents` route. A successful read supplies
+ids, names, host references, and whether each home chat has started. The home
+chat flag records setup progress. The inventory also reports `loading`,
+`preview-off`, `unauthorized`, `unavailable` or `last-known`. After a
+failed refresh, `last-known` includes the previous authorized inventory and
+its timestamp. A warm inventory stays visible during a refresh. The
+**Standing Agents** preview pauses the inventory while off and enables it
+when switched on. A server preview refusal or `unauthorized` also pauses
+inventory polling. For an explicit scoped read, use
+`fetchStandingAgentInventory(scope, signal)` and handle transport errors.
+
+The [Ops Cockpit reference](../../examples/ops-cockpit/README.md) shows these
+general read-only hooks in a granted Chat layout. Its **Ops Cockpit** preview
+controls the reference pane's content. The Standing Agents route uses its
+own **Standing Agents** preview and Station access checks.
+
 ## Terminal sessions
 
 `TerminalSessionStore` (from `@kontourai/station-sdk` and
@@ -4726,6 +4775,8 @@ import them.
 Injects an explicitly supplied SDK context into a plugin tree. Station supplies
 it through its plugin boundary; custom hosts and isolated tests can mount it
 themselves. It forwards the value without populating missing optional slots.
+Hosts can pass a `WorkLanesStore` as `workLanesStore` to bind `useWorkLanes()`.
+The hook reports `unavailable` when it has no binding.
 
 ```tsx
 <SDKProvider value={sdkContextValue}>
