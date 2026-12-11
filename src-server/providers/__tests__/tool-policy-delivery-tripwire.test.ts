@@ -202,30 +202,43 @@ async function stationApproves(
   const spec = {
     name: 'Planner',
     prompt: '',
-    tools: { autoApprove: withRule ? [pattern] : [] },
+    tools: {
+      mcpServers: mcp ? [mcp.server] : [],
+      autoApprove: withRule ? [pattern] : [],
+    },
   };
   const hooks = createAgentHooks({
     spec,
-    appConfig: {},
+    appConfig: { defaultModel: '', invokeModel: '', structureModel: '' },
     configLoader: new ConfigLoader({ projectHomeDir: process.cwd() }),
     agentFixedTokens: new Map(),
     memoryAdapters: new Map(),
     toolNameMapping: mapping,
     logger,
   });
-  const registry = new ApprovalRegistry(logger);
-  vi.spyOn(registry, 'register').mockResolvedValue(false);
-  const elicitation = createElicitationCallback(
-    spec,
-    mapping,
-    registry,
-    new InjectableStream(),
-    logger,
-    () => 'conversation',
-  );
-  hooks.registerApprovalRequester('conversation', (tool, guardianReason) =>
-    elicitation({ ...tool, type: 'tool-approval' }, guardianReason),
-  );
+  if (mcp && RESERVED_BUILTIN_SERVER_IDS.includes(mcp.server)) {
+    // Chat checks the original built-in name when the pre-tool hook asks.
+    const registry = new ApprovalRegistry(logger);
+    vi.spyOn(registry, 'register').mockResolvedValue(false);
+    const elicitation = createElicitationCallback(
+      spec,
+      mapping,
+      registry,
+      new InjectableStream(),
+      logger,
+      () => 'conversation',
+    );
+    hooks.registerApprovalRequester(
+      'conversation',
+      async (tool, guardianReason) =>
+        (await elicitation(
+          { ...tool, type: 'tool-approval' },
+          guardianReason,
+        )) === true,
+    );
+  } else {
+    hooks.registerApprovalRequester('conversation', async () => false);
+  }
   if (!hooks.beforeToolCall) throw new Error('Missing Station pre-tool hook');
   return (
     (await hooks.beforeToolCall(
