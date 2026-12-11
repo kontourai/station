@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AnchoredMenu } from './AnchoredMenu';
+import { ComposerAnchoredPopup } from './ComposerAnchoredPopup';
 
 export interface AutocompleteItem {
   id: string;
@@ -111,8 +111,8 @@ export function AutocompleteSelector({
 
   if (items.length === 0) {
     return (
-      <AnchoredMenu
-        composer={{ anchorRef }}
+      <ComposerAnchoredPopup
+        composerAnchorRef={anchorRef}
         onClose={onClose}
         focusOnOpen={false}
         dismissOnOutsidePress={false}
@@ -137,13 +137,13 @@ export function AutocompleteSelector({
         }}
       >
         {emptyMessage}
-      </AnchoredMenu>
+      </ComposerAnchoredPopup>
     );
   }
 
   return (
-    <AnchoredMenu
-      composer={{ anchorRef }}
+    <ComposerAnchoredPopup
+      composerAnchorRef={anchorRef}
       onClose={onClose}
       focusOnOpen={false}
       dismissOnOutsidePress={false}
@@ -281,6 +281,6 @@ export function AutocompleteSelector({
           </div>
         </div>
       ))}
-    </AnchoredMenu>
+    </ComposerAnchoredPopup>
   );
 }

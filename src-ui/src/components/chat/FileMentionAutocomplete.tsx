@@ -4,7 +4,7 @@ import {
   useCodingFileMentionCandidatesQuery,
 } from '@kontourai/station-sdk/coding-file-mentions-query';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { AnchoredMenu } from '../AnchoredMenu';
+import { ComposerAnchoredPopup } from '../ComposerAnchoredPopup';
 
 function flatten(entries: readonly CodingFileEntry[]): CodingFileEntry[] {
   return entries.flatMap((entry) => [entry, ...flatten(entry.children ?? [])]);
@@ -120,8 +120,8 @@ export function FileMentionAutocomplete({
   }, [keyboardController, onActiveDescendantChange]);
 
   return (
-    <AnchoredMenu
-      composer={{ anchorRef }}
+    <ComposerAnchoredPopup
+      composerAnchorRef={anchorRef}
       id={listboxId}
       className="file-mention-picker"
       role="listbox"
@@ -164,6 +164,6 @@ export function FileMentionAutocomplete({
           <span>{entry.path}</span>
         </button>
       ))}
-    </AnchoredMenu>
+    </ComposerAnchoredPopup>
   );
 }

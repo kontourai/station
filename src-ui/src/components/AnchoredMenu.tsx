@@ -4,7 +4,6 @@ import {
   type RefObject,
   useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -23,7 +22,7 @@ type MenuLayer =
   | '--layer-popover'
   | '--layer-surface-popover';
 
-interface AnchoredMenuProps
+export interface AnchoredMenuProps
   extends Pick<
     HTMLAttributes<HTMLDivElement>,
     | 'id'
@@ -39,12 +38,9 @@ interface AnchoredMenuProps
   focusOnOpen?: boolean;
   onEscape?: () => void;
   dismissOnOutsidePress?: boolean;
-  /** Composer popups retain input focus and can also render in place. */
-  composer?: {
-    anchorRef?: RefObject<HTMLElement | null>;
-    centeredOn?: RefObject<HTMLElement | null>;
-    maxWidth?: number;
-  };
+  inline?: boolean;
+  /** The caller supplies popup geometry and handles pointer focus. */
+  externalPosition?: boolean;
   onClose?: () => void;
   label?: string;
   role?: 'menu' | 'dialog' | 'tooltip' | 'group' | 'listbox' | 'presentation';
@@ -70,7 +66,8 @@ export function AnchoredMenu({
   keepMounted = false,
   retainAnchorFocus = true,
   onEscape,
-  composer,
+  inline = false,
+  externalPosition = false,
   onClose,
   label,
   role = 'menu',
@@ -89,13 +86,6 @@ export function AnchoredMenu({
   backdropClassName = '',
   ...panelProps
 }: AnchoredMenuProps) {
-  const composerPosition = useComposerPopupPosition(
-    composer?.anchorRef,
-    composer?.centeredOn,
-    composer?.maxWidth,
-  );
-  const inline = Boolean(composer && !composer.anchorRef);
-  const visible = open && (!composer?.anchorRef || Boolean(composerPosition));
   const opener = useMemo(
     () => anchorRef ?? { current: anchor ?? null },
     [anchorRef, anchor],
@@ -106,7 +96,7 @@ export function AnchoredMenu({
     [],
   );
   const { containerRef: menuRef, dismissOnEscape } = useMenuFocusHandlers(
-    visible,
+    open,
     onClose,
     panelRef,
     {
@@ -217,17 +207,7 @@ export function AnchoredMenu({
     };
   }, [open, menuRef, opener, anchor, placement, x, y, gap, onClose]);
 
-  if (!visible && !keepMounted) return null;
-  const positionedStyle = composer
-    ? composerPosition && {
-        ...composerPosition,
-        zIndex: 'calc(var(--layer-dock, 9200) + 1)',
-      }
-    : {
-        ...((placement || at) && position),
-        position: 'fixed' as const,
-        zIndex: raisedLayer ?? `var(${layer})`,
-      };
+  if (!open && !keepMounted) return null;
   const backdropLayer =
     layer === '--layer-toolbar-menu' ? '--layer-navigation' : layer;
   const panel = (
@@ -246,7 +226,11 @@ export function AnchoredMenu({
         data-positioned={placement || at ? '' : undefined}
         style={{
           ...style,
-          ...positionedStyle,
+          ...(!externalPosition && {
+            ...((placement || at) && position),
+            position: 'fixed',
+            zIndex: raisedLayer ?? `var(${layer})`,
+          }),
         }}
         onKeyDown={dismissOnEscape}
         onClickCapture={(event) => {
@@ -285,7 +269,7 @@ export function AnchoredMenu({
         onMouseDown={(event) => {
           // A portalled submenu is still inside its host menu. Keep
           // legacy document-level mouse-away listeners from closing it.
-          if (!composer) event.stopPropagation();
+          if (!externalPosition) event.stopPropagation();
         }}
         onContextMenu={at ? (event) => event.preventDefault() : undefined}
       />
@@ -336,77 +320,4 @@ export function AnchoredMenu({
     </div>
   );
   return <ResponsiveDialogSurface anchored>{content}</ResponsiveDialogSurface>;
-}
-
-function useComposerPopupPosition(
-  anchorRef: RefObject<HTMLElement | null> | undefined,
-  centeredOn?: RefObject<HTMLElement | null>,
-  maxWidth = Infinity,
-) {
-  const [popupStyle, setPopupStyle] = useState<CSSProperties>();
-  // A passive effect, not a layout one: the popups render before their anchor
-  // textarea, so in the commit that mounts both, a layout effect here runs
-  // before the anchor's ref is attached and would never place the popup.
-  useEffect(() => {
-    const anchor = anchorRef?.current;
-    if (!anchor) return;
-    const surface = anchor.closest('.chat-input__capsule') ?? anchor;
-    const viewport = window.visualViewport;
-    const place = () => {
-      // A hidden composer must not leave its popup pinned to the top of the
-      // page.
-      if (surface.checkVisibility?.() === false) {
-        setPopupStyle(undefined);
-        return;
-      }
-      const rect = surface.getBoundingClientRect();
-      const top = viewport?.offsetTop ?? 0;
-      const left = viewport?.offsetLeft ?? 0;
-      const width = viewport?.width ?? window.innerWidth;
-      const height = viewport?.height ?? window.innerHeight;
-      const above = Math.max(0, rect.top - top - 16);
-      const below = Math.max(0, top + height - rect.bottom - 16);
-      const placeAbove = above >= 160 || above >= below;
-      const popupWidth = Math.min(
-        rect.width,
-        Math.max(0, width - 16),
-        maxWidth,
-      );
-      const center = centeredOn?.current?.getBoundingClientRect();
-      const preferredLeft = center
-        ? center.left + (center.width - popupWidth) / 2
-        : rect.left;
-      setPopupStyle({
-        position: 'fixed',
-        top: placeAbove ? rect.top - 8 : rect.bottom + 8,
-        left: Math.max(
-          left + 8,
-          Math.min(preferredLeft, left + width - popupWidth - 8),
-        ),
-        width: popupWidth,
-        right: 'auto',
-        bottom: 'auto',
-        marginBottom: 0,
-        transform: placeAbove ? 'translateY(-100%)' : undefined,
-        maxHeight: Math.min(300, placeAbove ? above : below),
-      });
-    };
-    place();
-    const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
-    observer?.observe(surface);
-    if (centeredOn?.current) observer?.observe(centeredOn.current);
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', place, true);
-    viewport?.addEventListener('resize', place);
-    viewport?.addEventListener('scroll', place);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', place);
-      window.removeEventListener('scroll', place, true);
-      viewport?.removeEventListener('resize', place);
-      viewport?.removeEventListener('scroll', place);
-    };
-  }, [anchorRef, centeredOn, maxWidth]);
-  return popupStyle;
 }

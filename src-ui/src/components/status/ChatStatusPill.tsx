@@ -15,7 +15,7 @@ import { createPortal } from 'react-dom';
 import { useElapsedClock } from '../../hooks/useElapsedClock';
 import { motionTokenMs, prefersReducedMotion } from '../../lib/reduced-motion';
 import { formatDuration } from '../../utils/relativeTime';
-import { AnchoredMenu } from '../AnchoredMenu';
+import { ComposerAnchoredPopup } from '../ComposerAnchoredPopup';
 import { useIsChildChatCovered } from '../chat-dock/ChildChatNavigationContext';
 import { ArrowDownGlyph, ArrowUpGlyph, CloseGlyph } from '../icons/Glyph';
 import {
@@ -66,12 +66,10 @@ function PillDetails({
     host.current?.closest<HTMLElement>('.chat-input') ?? null,
   );
   return (
-    <AnchoredMenu
-      composer={{
-        anchorRef: anchor.current ? anchor : undefined,
-        centeredOn: host,
-        maxWidth: 360,
-      }}
+    <ComposerAnchoredPopup
+      composerAnchorRef={anchor.current ? anchor : undefined}
+      centeredOn={host}
+      maxWidth={360}
       anchorRef={host}
       focusOnOpen={false}
       role="presentation"
@@ -88,7 +86,7 @@ function PillDetails({
         </p>
       ))}
       {children}
-    </AnchoredMenu>
+    </ComposerAnchoredPopup>
   );
 }
 
