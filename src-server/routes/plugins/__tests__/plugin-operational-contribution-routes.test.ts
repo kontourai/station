@@ -1,7 +1,7 @@
 import {
   existsSync,
   mkdirSync,
-  readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -58,6 +58,10 @@ const admittedCatalog = {
   automationTriggers: [{ pluginId: name, ...trigger }],
   standingAgentTemplates: [{ pluginId: name, ...template }],
 };
+const fixtureServerModule = `
+    import { writeFileSync } from 'node:fs';
+    writeFileSync(new URL('./executed', import.meta.url), '');
+  `;
 
 function fixture(bootRequested = false) {
   const home = makeTempDir('station-plugin-operational-contributions-');
@@ -144,13 +148,7 @@ function writeManifest(root: string, channelVersion = 1) {
       prompt: 'Review the proposed changes.',
     }),
   );
-  writeFileSync(
-    join(root, 'server.mjs'),
-    `
-    import { writeFileSync } from 'node:fs';
-    writeFileSync(new URL('./executed', import.meta.url), '');
-  `,
-  );
+  writeFileSync(join(root, 'server.mjs'), fixtureServerModule);
 }
 
 async function installReviewer(
@@ -378,14 +376,13 @@ test('the composed chat core rechecks adapter registration, permission, kill swi
   expect(await core.isDisabled(app)).toBe(false);
 
   const modulePath = join(root, 'server.mjs');
-  const original = readFileSync(modulePath);
   writeFileSync(modulePath, 'export const changed = true;');
   await refused('not-connected');
   expect(await core.resolveBinding(context)).toBeUndefined();
   expect(await core.links.lookup(app, link.externalUserId)).toEqual({
     state: 'unlinked',
   });
-  writeFileSync(modulePath, original);
+  writeFileSync(modulePath, fixtureServerModule);
   expect(await core.isDisabled(app)).toBe(false);
 
   await revokeGrants(f.home, name, [channelGrant]);
@@ -396,12 +393,13 @@ test('the composed chat core rechecks adapter registration, permission, kill swi
   await refused('not-connected');
 
   const grantsPath = pluginGrantsPath(f.home);
-  const originalGrants = readFileSync(grantsPath);
+  const grantsBackup = `${grantsPath}.original`;
+  renameSync(grantsPath, grantsBackup);
   writeFileSync(grantsPath, 'corrupt grants');
   await refused('not-connected');
   expect((await f.routes.request(path)).status).toBe(503);
 
-  writeFileSync(grantsPath, originalGrants);
+  renameSync(grantsBackup, grantsPath);
   await grantPermissions(f.home, name, [channelGrant]);
   await expect(core.deliver(context, 'Restored')).resolves.toBe(true);
   rmSync(root, { recursive: true });
