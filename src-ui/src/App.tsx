@@ -67,7 +67,7 @@ import { PushNotificationsProvider } from './contexts/PushNotificationsContext';
 import { useRegionModelOptional } from './contexts/RegionModelContext';
 import { useToast } from './contexts/ToastContext';
 import { useShowSurface } from './contexts/useShowSurface';
-import { useDeveloperFeatures } from './hooks/useDeveloperFeatures';
+import { PluginWorkLanesHost } from './core/PluginWorkLanesHost';
 import { useDockSlotPlacement } from './hooks/useIsMobile';
 import { useSurfaceVisibility } from './hooks/useSurfaceVisibilityFlags';
 import { isMainDesktopWindow } from './platform/native/mainWindow';
@@ -111,25 +111,8 @@ const loadDeferredAppOverlays = () =>
 const loadChatWorkspaceGeometry = () =>
   import('./app-shell/ChatWorkspaceGeometrySource');
 
-// Update availability is asynchronous chrome: it never contributes to the
-// first painted shell, and only presents a banner after its status request
-// resolves. Keep its feed validation and version comparison out of that
-// first-paint graph without changing the banner it eventually renders.
-const loadCoreUpdateLaunchCheck = () =>
-  import('./components/CoreUpdateLaunchCheck').then((module) => ({
-    default: module.CoreUpdateLaunchCheck,
-  }));
-
-// A connected server older than this app (#2675): same reasoning.
-const loadServerOlderLaunchCheck = () =>
-  import('./components/ServerOlderLaunchCheck').then((module) => ({
-    default: module.ServerOlderLaunchCheck,
-  }));
-
-const loadStationRouteLearning = () =>
-  import('./components/connections/useStationRoutes').then((module) => ({
-    default: module.StationRouteLearning,
-  }));
+const loadStationLaunchChecks = () =>
+  import('./components/StationLaunchChecks');
 
 const loadOutboundQueueFlushMount = () =>
   import('./hooks/OutboundQueueFlushMount').then((module) => ({
@@ -284,7 +267,6 @@ function App({
   } = useScopedProjectsQuery();
   const appConfig = useConfig();
   const { settings: featureSettings } = useFeatureSettings();
-  const { stationRoutes } = useDeveloperFeatures();
   const pushNotifications = usePushNotifications({
     enabled: featureSettings.pushNotificationsEnabled,
     apiBase: API_BASE,
@@ -768,14 +750,9 @@ function App({
           above the whole shell — an unguarded 404 after a deploy rebuilt
           dist-ui would blank the app rather than lose one piece of chrome. */}
             <LazyBoundary
-              load={loadCoreUpdateLaunchCheck}
+              load={loadStationLaunchChecks}
               pending={null}
               componentProps={{ apiBase: API_BASE }}
-            />
-            <LazyBoundary
-              load={loadServerOlderLaunchCheck}
-              pending={null}
-              componentProps={{}}
             />
             <LazyBoundary
               load={loadOutboundQueueFlushMount}
@@ -831,13 +808,6 @@ function App({
                   )}
                   <ConnectionBannerSource />
                   <HomeRecoveryBannerSource />
-                  {stationRoutes && (
-                    <LazyBoundary
-                      load={loadStationRouteLearning}
-                      componentProps={{}}
-                      pending={null}
-                    />
-                  )}
                   <StationDetailsHost />
 
                   {showShortcutsCheatsheet && (
@@ -997,7 +967,9 @@ function AppWithStationConnections(props: Parameters<typeof App>[0]) {
   return (
     <StationConnectionsProvider>
       <ChatSidebarSlotsProvider>
-        <App {...props} />
+        <PluginWorkLanesHost>
+          <App {...props} />
+        </PluginWorkLanesHost>
       </ChatSidebarSlotsProvider>
     </StationConnectionsProvider>
   );

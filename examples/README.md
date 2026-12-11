@@ -27,6 +27,7 @@ prove.
 | Example | Focus |
 | --- | --- |
 | [Workspace Pane Starter](workspace-pane-starter/README.md) | Portable data-only Pane backed by a sandboxed MCP App |
+| [Ops Cockpit](ops-cockpit/README.md) | Preview layout with live work lanes and read-only Standing Agents |
 | [Enterprise Layout](enterprise-layout/README.md) | Multi-provider layout, dependencies, knowledge, and command skills |
 | [Builder Delivery Viewer](builder-delivery-viewer/README.md) | Builder delivery artifacts through a server module |
 | [Survey Review Workbench](survey-review-workbench/README.md) | Review workflow and trusted server module |

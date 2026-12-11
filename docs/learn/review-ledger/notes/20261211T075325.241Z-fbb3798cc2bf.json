@@ -1,0 +1,29 @@
+{
+  "revision": "4ee8fef2c079d3d6166cfc46372f4e818ac9f547",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the share route dispatch and its independent lazy boundary in main.tsx. Cache-backed appearance still settles before renderApp selects the share branch.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Help launch path from header preload through HelpMenuController to useLaunchChat. The same engine inventory, target policy, execution binding, and project scope reach the composer.","inputs":["docs/design/chat-composer.md","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/HelpMenuController.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked HeaderActions and its Help controller. The Station details and switcher actions keep their current owners, and loading the Help engine inventory inside its controller preserves the Connections route for an unavailable Help target.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the boot render promise and NativeRelayEntryBoundary focused suite. A cached custom appearance settles before the first React render, and native relay admission still owns its provider branch. This is source and renderer fixture evidence.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked main.tsx viewport and fold publishers and the Chromium Help return-focus suite. The appearance imports leave the viewport publisher and region layout in place.","inputs":["docs/guides/responsive-ui.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Traced the cached appearance startup through the conditional controller import, existing parser and CSS guard, and renderApp. Cached appearance and tab safe mode keep pre-render handling, and the account bridge still reconciles the server answer. The Chromium appearance suite passed.","inputs":["docs/guides/theming.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the main.tsx provider composition and appearance bridge. The bridge still uses the host request authority and the same SDK query when the account shell mounts.","inputs":["docs/patterns/backend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the existing LazyBoundary and provider composition in main.tsx. The appearance bridge has a leaf boundary and the entry render still waits for cached appearance and color theme.","inputs":["docs/patterns/frontend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked that main.tsx still uses the existing API-base and platform resolution paths. The appearance gate reads its own browser storage and safe-mode URL flag.","inputs":["docs/reference/env-vars.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the main.tsx appearance bridge and its SDK query. The query and published custom-appearance contract stay the same, including the public safe-mode constants.","inputs":["docs/reference/sdk.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked HeaderActions trigger ownership and Station menu loading. The engine query moves with the Help controller, leaving the historical Station manager focus evidence and its scope intact.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the entry render promise and native mount marker relationship in main.tsx. Cached appearance settles before the React render, and boot failure still reaches the existing recovery path.","inputs":["docs/user/native-recovery.md","src-ui/src/main.tsx"]}
+  ]
+}

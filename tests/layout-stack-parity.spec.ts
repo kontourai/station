@@ -25,7 +25,10 @@ import type { WorkspacePaneInstance } from '@kontourai/station-contracts/workspa
 import { expect, type Page, test } from '@playwright/test';
 import { authenticatedE2EFetch } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
-import { installPluginWithConsent } from './helpers/install-plugin';
+import {
+  buildExamplePlugin,
+  installPluginWithConsent,
+} from './helpers/install-plugin';
 
 const api = resolveE2EApiBase();
 const projectSlug = 'layout-stack-parity';
@@ -104,6 +107,13 @@ const railItem = (page: Page, name: string) =>
   rail(page).getByRole('button', {
     name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(,|$)`),
   });
+const setOpsCockpitPreview = (enabled: boolean) =>
+  authenticatedE2EFetch(`${api}/api/feature-previews/ops-cockpit`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled }),
+  });
+
 const chatPage = (page: Page) => page.locator('.coding-workbench__page--chat');
 const drillInPage = (page: Page) =>
   page.locator('.coding-workbench__page--drill-in');
@@ -157,6 +167,15 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
         presentation: 'stack',
       });
     }
+  });
+
+  test.afterAll(async () => {
+    expect((await setOpsCockpitPreview(false)).ok).toBe(true);
+    const removed = await authenticatedE2EFetch(
+      `${api}/api/registry/plugins/ops-cockpit`,
+      { method: 'DELETE' },
+    );
+    expect([200, 404]).toContain(removed.status);
   });
 
   test.afterAll(async () => {
@@ -259,6 +278,105 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
       await expect(page.locator('#chat-dock')).toHaveCount(0);
     });
   }
+
+  test('Ops Cockpit gates the work rail and keeps Chat available on desktop and phone', async ({
+    page,
+  }, testInfo) => {
+    const source = resolve('examples/ops-cockpit');
+    buildExamplePlugin(source);
+    const installed = await installPluginWithConsent(api, source);
+    expect(installed.success, JSON.stringify(installed)).toBe(true);
+    await applyLayout('plugin:ops-cockpit:ops-cockpit');
+    const route = `/projects/${projectSlug}/layouts/ops-cockpit`;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(route);
+    await railItem(page, 'Work lanes').click();
+    const work = drillInPage(page);
+    await expect(
+      work.getByText(
+        'Enable Ops Cockpit in Settings → Advanced → Feature previews.',
+      ),
+    ).toBeVisible();
+    await expect(work.getByRole('heading', { name: /^Needs you/ })).toHaveCount(
+      0,
+    );
+    await expect(
+      work.getByRole('button', { name: 'Standing Agents' }),
+    ).toHaveCount(0);
+    await railItem(page, 'Work lanes').click();
+    await expect(work).toBeHidden();
+
+    const taskTitle = 'Review the Ops Cockpit rollout';
+    const task = await authenticatedE2EFetch(`${api}/api/tasks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId: projectSlug, title: taskTitle }),
+    });
+    expect(task.status, await task.text()).toBe(201);
+    expect((await setOpsCockpitPreview(true)).ok).toBe(true);
+    await page.goto(route);
+    await expect(centreChat(page)).toBeVisible();
+    await railItem(page, 'Work lanes').click();
+    const standing = page.getByRole('button', { name: 'Standing Agents' });
+    const taskRow = work
+      .getByRole('region', { name: 'Idle' })
+      .getByRole('listitem')
+      .filter({ hasText: taskTitle });
+    await expect(
+      work.getByRole('heading', { name: /^Needs you/ }),
+    ).toBeVisible();
+    await expect(taskRow).toBeVisible();
+    await expect(centreChat(page)).toBeVisible();
+    await expect
+      .poll(async () => {
+        const chat = await centreChat(page).boundingBox();
+        const side = await work.boundingBox();
+        return (
+          !!chat &&
+          !!side &&
+          (chat.x + chat.width <= side.x || side.x + side.width <= chat.x)
+        );
+      })
+      .toBe(true);
+    await expect(standing).toBeVisible();
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.screenshot({
+        path: testInfo.outputPath(`ops-cockpit-1440-${colorScheme}.png`),
+        animations: 'disabled',
+      });
+    }
+    await railItem(page, 'Work lanes').click();
+    await expect(work).toBeHidden();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(route);
+    await page
+      .getByRole('button', { name: 'Switch tool, current: Chat' })
+      .click();
+    await railItem(page, 'Work lanes').click();
+    await expect(
+      work.getByRole('heading', { name: /^Needs you/ }),
+    ).toBeVisible();
+    await expect(taskRow).toBeVisible();
+    await expect(centreChat(page)).toBeHidden();
+    const touchTarget = await standing.boundingBox();
+    expect(touchTarget?.height).toBeGreaterThanOrEqual(44);
+    await standing.click();
+    await expect(standing).toHaveAttribute('aria-expanded', 'false');
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.screenshot({
+        path: testInfo.outputPath(`ops-cockpit-390-${colorScheme}.png`),
+        animations: 'disabled',
+      });
+    }
+    await page
+      .getByRole('navigation', { name: 'Ops Cockpit navigation' })
+      .getByRole('button', { name: 'Chat', exact: true })
+      .click();
+    await expect(centreChat(page)).toBeVisible();
+  });
 
   test('realistic plugin pane opens from its catalog route and legacy Project bookmark at 390px', async ({
     page,
