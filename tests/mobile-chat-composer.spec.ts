@@ -6815,7 +6815,13 @@ for (const width of [320, 431]) {
     await expect(page).toHaveURL(
       (url) => url.pathname === '/usage' && !url.searchParams.has('chat'),
     );
-    await expect(page.getByText('No chat open', { exact: true })).toBeVisible();
+    const main = page.getByRole('main');
+    await expect(
+      main.getByRole('region', { name: 'Chats', exact: true }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole('tabpanel', { name: 'Usage', exact: true }),
+    ).toHaveCount(0);
     await expect(page.getByText('No conversation ID available.')).toHaveCount(
       0,
     );
