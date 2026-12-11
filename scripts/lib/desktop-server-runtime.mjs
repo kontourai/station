@@ -303,13 +303,12 @@ function hasReviewedSemanticConventionNodeExports(pkg) {
  *   build/src under normal Node import and require. Only prune its bundler
  *   distributions while the manifest retains the reviewed default targets
  *   and conditions; a new Node import/require condition keeps every variant.
- * - koffi (#4524) is the FFI the managed policy's Windows registry and ACL
- *   reader loads with `require('koffi')` on first use, and only on Windows
- *   (packages/shared/src/managed-policy-windows.ts). Keep `src/`: the public
+ * - The Windows managed policy and macOS Project Library load koffi on first
+ *   use. Keep `src/`: the public
  *   entrypoint loads JavaScript from it. `vendor/` and `doc/` are build inputs
  *   and documentation, never loaded at runtime. The
  *   runtime binary comes from `lib/native` or the `@koromix/koffi-<os>-<arch>`
- *   package. Off Windows nothing requires it at all, so koffi and its
+ *   package. On Linux nothing requires it, so koffi and its
  *   platform package keep only their metadata and license there.
  * - flow-agents 9.14 ships its per-harness install bundles as one pack,
  *   `bundles/flow-agents-bundles.pack` (~7 MB). Only its own CLI reads it:
@@ -381,10 +380,10 @@ export const RUNTIME_PACKAGE_PRUNE_RULES = Object.freeze([
       segments[1] === 'flow-agents-bundles.pack',
   }),
   Object.freeze({
-    id: 'koffi-off-windows',
+    id: 'koffi-linux-licenses',
     package: '*',
     excludes: (segments, target, packageName) =>
-      target.platform !== 'win32' &&
+      target.platform === 'linux' &&
       (packageName === 'koffi' || packageName.startsWith('@koromix/koffi-')) &&
       !/^(?:package\.json|LICENSE(?:\.txt|\.md)?)$/i.test(segments.join('/')),
   }),

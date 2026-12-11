@@ -19,6 +19,13 @@ import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import './ProjectSourcesSection.css';
+
+function libraryFormat(id: string, displayName: string) {
+  if (id === 'kit-default-store') return 'Station file library';
+  if (id === 'kit-obsidian-store') return 'Obsidian vault';
+  return displayName;
+}
 
 export default function ProjectKnowledgeSources({
   slug,
@@ -74,9 +81,10 @@ export default function ProjectKnowledgeSources({
   const projectRoots =
     currentRoots?.filter((root) => isProjectKnowledgeRoot(root, projectId)) ??
     [];
-  const legacyRoots =
+  const attachableLibraries =
     currentRoots?.filter(
-      (root) =>
+      (root): root is KnowledgeStoreRoot =>
+        Boolean(root.storeRoot) &&
         root.scope.kind === 'project' &&
         root.scope.projectSlug === slug &&
         root.readPolicy === undefined &&
@@ -106,60 +114,95 @@ export default function ProjectKnowledgeSources({
     try {
       const result = await validate.mutateAsync({ adapterId, storeRoot: path });
       if (result.ok) setChecked(candidate);
-      else setError("Couldn't check the library path.");
+      else
+        setError(
+          "Station can't use this path as a library. Check the path and format.",
+        );
     } catch {
       setError("Couldn't check the library path.");
     }
   }
   return (
-    <PageSection title="Knowledge libraries">
+    <PageSection
+      title="Knowledge libraries"
+      region
+      bodyClassName="project-sources"
+      actions={
+        !roots.isPending &&
+        !roots.isError && (
+          <Button
+            disabled={busy || roots.isFetching}
+            onClick={() => void roots.refetch()}
+          >
+            Refresh libraries
+          </Button>
+        )
+      }
+    >
       {roots.isPending ? (
-        <SkeletonBlock count={1} label="Loading sources" />
+        <SkeletonBlock count={1} label="Loading libraries" />
       ) : roots.isError ? (
         <ErrorState
           title="Couldn't load knowledge libraries"
           action={
-            <Button onClick={() => void roots.refetch()}>Retry sources</Button>
+            <Button onClick={() => void roots.refetch()}>
+              Retry libraries
+            </Button>
           }
         />
       ) : (
         <>
           {projectRoots.length ? (
             <ul className="project-sources__list">
-              {projectRoots.map((root) => (
-                <li key={root.id}>
-                  <div>
-                    <strong>{root.displayName}</strong>
-                    <details className="project-sources__diagnostics">
-                      <summary>Library details</summary>
-                      <p>Format: {root.adapterId}</p>
-                      <code>{root.storeRoot}</code>
-                    </details>
-                  </div>
-                  {canManage && (
-                    <Button
-                      disabled={busy || root.adapterId === 'conversation-store'}
-                      onClick={() => {
-                        setSelected(root);
-                        disconnect.reset();
-                      }}
-                    >
-                      Disconnect
-                    </Button>
-                  )}
-                </li>
-              ))}
+              {projectRoots.map((root) => {
+                const format = adapters.data?.find(
+                  ({ id }) => id === root.adapterId,
+                )?.displayName;
+                const storeRoot = canManage ? root.storeRoot : undefined;
+                return (
+                  <li key={root.id}>
+                    <div>
+                      <strong>{root.displayName}</strong>
+                      {(format || storeRoot) && (
+                        <details className="project-sources__diagnostics">
+                          <summary>Library details</summary>
+                          {format && (
+                            <p>
+                              Format: {libraryFormat(root.adapterId, format)}
+                            </p>
+                          )}
+                          {storeRoot && <code>{storeRoot}</code>}
+                        </details>
+                      )}
+                    </div>
+                    {storeRoot && root.adapterId !== 'conversation-store' && (
+                      <Button
+                        disabled={busy}
+                        onClick={() => {
+                          setSelected({ ...root, storeRoot });
+                          disconnect.reset();
+                        }}
+                      >
+                        Disconnect
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
-          ) : (
-            <p>No document library is connected yet.</p>
-          )}
-          {legacyRoots.length > 0 &&
+          ) : canManage ? (
+            <p className="project-sources__empty">
+              The Station operator can connect an optional library. Documents
+              below work independently.
+            </p>
+          ) : null}
+          {attachableLibraries.length > 0 &&
             canManage &&
             capabilities.data?.canAttachLegacy && (
               <div>
-                <h3>Stores awaiting attachment</h3>
+                <h3>Libraries waiting to be attached</h3>
                 <ul className="project-sources__list">
-                  {legacyRoots.map((root) => (
+                  {attachableLibraries.map((root) => (
                     <li key={root.id}>
                       <div>
                         <strong>{root.displayName}</strong>
@@ -179,28 +222,22 @@ export default function ProjectKnowledgeSources({
                 </ul>
               </div>
             )}
-          <Button
-            disabled={busy || roots.isFetching}
-            onClick={() => void roots.refetch()}
-          >
-            Refresh sources
-          </Button>
           {canManage && (
-            <div className="project-sources__form">
-              <details className="project-sources__diagnostics">
-                <summary>Connect an existing library on this Station</summary>
+            <details className="project-sources__diagnostics">
+              <summary>Connect an existing library on this Station</summary>
+              <div className="project-sources__form">
                 {adapters.isError ? (
                   <ErrorState
-                    title="Couldn't load store formats"
+                    title="Couldn't load library formats"
                     action={
                       <Button onClick={() => void adapters.refetch()}>
-                        Retry store formats
+                        Retry formats
                       </Button>
                     }
                   />
                 ) : (
                   <label htmlFor={formatId}>
-                    Store format
+                    Library format
                     <Select
                       id={formatId}
                       value={adapterId}
@@ -216,14 +253,14 @@ export default function ProjectKnowledgeSources({
                         )
                         .map((adapter) => (
                           <option key={adapter.id} value={adapter.id}>
-                            {adapter.displayName}
+                            {libraryFormat(adapter.id, adapter.displayName)}
                           </option>
                         ))}
                     </Select>
                   </label>
                 )}
                 <label>
-                  Source name (optional)
+                  Library name (optional)
                   <input
                     value={name}
                     disabled={busy}
@@ -254,7 +291,7 @@ export default function ProjectKnowledgeSources({
                     pending={validate.isPending}
                     onClick={() => void check()}
                   >
-                    Check source
+                    Check library
                   </Button>
                   <Button
                     disabled={
@@ -264,7 +301,7 @@ export default function ProjectKnowledgeSources({
                     }
                     onClick={() => void connect()}
                   >
-                    Connect store
+                    Connect library
                   </Button>
                 </ResponsiveSurfaceActions>
                 {checked?.path === path && checked?.adapterId === adapterId && (
@@ -273,29 +310,26 @@ export default function ProjectKnowledgeSources({
                     separately.
                   </p>
                 )}
-              </details>
-            </div>
+              </div>
+            </details>
           )}
           {!canManage && !checkingPermissions && !capabilities.isError && (
-            <p>
-              This connection can read Project stores. Source setup is available
-              to the Station operator.
+            <p className="project-sources__empty">
+              You can read connected libraries. The Station operator manages
+              them.
             </p>
           )}
         </>
       )}
       {checkingPermissions && (
-        <SkeletonBlock
-          count={1}
-          label="Checking source management permission"
-        />
+        <SkeletonBlock count={1} label="Checking library permissions" />
       )}
       {capabilities.isError && (
         <ErrorState
-          title="Couldn't check source permissions"
+          title="Couldn't check library permissions"
           action={
             <Button onClick={() => void capabilities.refetch()}>
-              Retry source permissions
+              Retry permissions
             </Button>
           }
         />
@@ -304,19 +338,19 @@ export default function ProjectKnowledgeSources({
       {notice && <p role="status">{notice}</p>}
       <ConfirmModal
         isOpen={Boolean(legacy)}
-        title="Attach knowledge store?"
+        title="Attach this library?"
         overlayClassName="responsive-sheet"
-        message={`Attach ${legacy?.displayName ?? 'this store'} to this Project's current identity. Project members with view access can read its records. Its files stay in place.`}
-        confirmLabel="Attach store"
+        message={`Attach ${legacy?.displayName ?? 'this library'} to this Project. Members with view access can read its records. Its files stay in place.`}
+        confirmLabel="Attach library"
         confirmDisabled={!canManage || !capabilities.data?.canAttachLegacy}
         pending={attach.isPending}
         error={
           checkingPermissions
-            ? 'Checking source management permission…'
+            ? 'Checking library permissions…'
             : !canManage || !capabilities.data?.canAttachLegacy
-              ? 'Source attachment is no longer available to this connection.'
+              ? 'This connection can no longer attach libraries.'
               : attach.isError
-                ? "Couldn't attach the knowledge store."
+                ? "Couldn't attach the library."
                 : undefined
         }
         onCancel={() => setLegacy(undefined)}
@@ -331,19 +365,19 @@ export default function ProjectKnowledgeSources({
       />
       <ConfirmModal
         isOpen={Boolean(selected)}
-        title="Disconnect knowledge source?"
+        title="Disconnect this library?"
         overlayClassName="responsive-sheet"
-        message={`Disconnect ${selected?.displayName ?? 'this source'} from Station's registry. Its files remain on the host.`}
+        message={`Disconnect ${selected?.displayName ?? 'this library'} from this Project. Its files stay on the Station host.`}
         confirmLabel="Disconnect"
         confirmDisabled={!canManage}
         pending={disconnect.isPending}
         error={
           checkingPermissions
-            ? 'Checking source management permission…'
+            ? 'Checking library permissions…'
             : !canManage
-              ? 'Source management is no longer available to this connection.'
+              ? 'This connection can no longer manage libraries.'
               : disconnect.isError
-                ? "Couldn't disconnect the knowledge source."
+                ? "Couldn't disconnect the library."
                 : undefined
         }
         onCancel={() => setSelected(undefined)}

@@ -1,4 +1,4 @@
-import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
+import type { KnowledgeStoreRootView } from '@kontourai/station-contracts/knowledge-store';
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
@@ -16,7 +16,7 @@ export function LearningSourceAction({
   root,
   recordId,
 }: {
-  root: KnowledgeStoreRoot;
+  root: KnowledgeStoreRootView;
   recordId: string;
 }) {
   const authority = useHostRequestAuthorityScope();
@@ -32,7 +32,11 @@ export function LearningSourceAction({
     setSelected(null);
     setUnavailable(false);
   }, [authority?.authorityKey, rootIdentity, recordId]);
-  if (root.scope.kind !== 'personal' || root.adapterId !== 'kit-default-store')
+  if (
+    !root.storeRoot ||
+    root.scope.kind !== 'personal' ||
+    root.adapterId !== 'kit-default-store'
+  )
     return null;
   return (
     <>

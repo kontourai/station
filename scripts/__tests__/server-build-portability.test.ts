@@ -1246,14 +1246,14 @@ describe('server build package portability', () => {
       'node-pty-foreign-prebuilds',
       'koffi-build-sources',
       'flow-agents-harness-bundle-pack',
-      'koffi-off-windows',
+      'koffi-linux-licenses',
     ]);
     expect(RUNTIME_DEPENDENCY_EXCLUSIONS.map((rule) => rule.id)).toEqual([
       'flow-agents-bundle-builder-esbuild',
     ]);
   });
 
-  it('keeps a loadable koffi for Windows staging and only its licenses elsewhere (#4524)', async () => {
+  it('keeps a loadable koffi for macOS and Windows staging and license metadata on Linux', async () => {
     const root = makeTempDir('station-runtime-koffi-');
     const stage = (platform: NodeJS.Platform) => {
       const output = join(root, platform);
@@ -1267,29 +1267,27 @@ describe('server build package portability', () => {
       return join(output, 'node_modules');
     };
 
-    // Use the installed host binary with the Windows retention rules. This
-    // reaches koffi's real loader without pretending to run Win32 APIs here.
-    const windows = stage('win32');
-    const probe = await execFileAsync(
-      process.execPath,
-      ['-e', "console.log(require('koffi').sizeof('uint32_t'));"],
-      { cwd: dirname(windows), windowsHide: true, timeout: 10_000 },
-    );
-    expect(probe.stdout.trim()).toBe('4');
-    for (const dir of ['vendor', 'doc'])
-      expect(existsSync(join(windows, 'koffi', dir))).toBe(false);
-
-    for (const platform of ['linux', 'darwin'] as const) {
+    for (const platform of ['win32', 'darwin'] as const) {
       const staged = stage(platform);
-      expect(readdirSync(join(staged, 'koffi')).sort()).toEqual([
-        'LICENSE.txt',
+      // Use the installed host binary with each target's retention rules.
+      const probe = await execFileAsync(
+        process.execPath,
+        ['-e', "console.log(require('koffi').sizeof('uint32_t'));"],
+        { cwd: dirname(staged), windowsHide: true, timeout: 10_000 },
+      );
+      expect(probe.stdout.trim()).toBe('4');
+      for (const dir of ['vendor', 'doc'])
+        expect(existsSync(join(staged, 'koffi', dir))).toBe(false);
+    }
+    const linux = stage('linux');
+    expect(readdirSync(join(linux, 'koffi')).sort()).toEqual([
+      'LICENSE.txt',
+      'package.json',
+    ]);
+    for (const native of readdirSync(join(linux, '@koromix'))) {
+      expect(readdirSync(join(linux, '@koromix', native))).toEqual([
         'package.json',
       ]);
-      for (const native of readdirSync(join(staged, '@koromix'))) {
-        expect(readdirSync(join(staged, '@koromix', native))).toEqual([
-          'package.json',
-        ]);
-      }
     }
   });
 

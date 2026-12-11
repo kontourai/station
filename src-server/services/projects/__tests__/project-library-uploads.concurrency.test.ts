@@ -3,11 +3,17 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import * as pinned from '../project-library-directory.js';
 import { ProjectLibraryUploads } from '../project-library-uploads.js';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs/promises')>();
   return { ...real, lstat: vi.fn(real.lstat), rename: vi.fn(real.rename) };
+});
+
+vi.mock('../project-library-directory.js', async (importOriginal) => {
+  const real = await importOriginal<typeof pinned>();
+  return { ...real, withLibraryDirectory: vi.fn(real.withLibraryDirectory) };
 });
 
 const makeTempDir = trackTempDirs();
@@ -36,21 +42,23 @@ test('Library delete refuses a different file identity and keeps the checked byt
   const original = join(library.folderFor('project'), 'note.txt');
   const other = join(library.folderFor('project'), 'other.txt');
   const independentIdentity = await fs.lstat(other);
-  const observed = vi.mocked(fs.lstat);
-  const lstat = observed.getMockImplementation()!;
-  let checks = 0;
-  observed.mockImplementation((...args) =>
-    args[0] === original && ++checks > 1
-      ? Promise.resolve(independentIdentity)
-      : lstat(...args),
+  const directory = vi.mocked(pinned.withLibraryDirectory);
+  const withDirectory = directory.getMockImplementation()!;
+  directory.mockImplementationOnce((root, path, use) =>
+    withDirectory(root, path, (opened, identity) =>
+      use(
+        {
+          ...opened,
+          stat: (name) =>
+            name === 'note.txt' ? independentIdentity : opened.stat(name),
+        },
+        identity,
+      ),
+    ),
   );
-  try {
-    await expect(
-      library.remove('project', 'note.txt', () => true),
-    ).rejects.toThrow('Library path changed');
-  } finally {
-    observed.mockImplementation(lstat);
-  }
+  await expect(
+    library.remove('project', 'note.txt', () => true),
+  ).rejects.toThrow('Library path changed');
   expect(await readFile(original, 'utf8')).toBe('Original note');
   expect(await readFile(other, 'utf8')).toBe('Independent note');
 });
@@ -103,27 +111,72 @@ test.each(['remove', 'overwrite'] as const)(
     const unrelated = join(folder, 'replacement.txt');
     await library.write('project', 'report.txt', Buffer.from('Library report'));
     await fs.writeFile(unrelated, 'Independent report');
-    const move = vi.mocked(fs.rename);
-    const rename = move.getMockImplementation()!;
-    move.mockImplementationOnce(async (source, destination) => {
-      await rename(source, prior);
-      await rename(unrelated, source);
-      await rename(source, destination);
-    });
-    try {
-      const result =
-        operation === 'remove'
-          ? library.remove('project', 'report.txt', () => true)
-          : library.write('project', 'report.txt', Buffer.from('New contents'));
-      await expect(result).rejects.toThrow('Library path changed');
-    } finally {
-      move.mockImplementation(rename);
-    }
+    const directory = vi.mocked(pinned.withLibraryDirectory);
+    const withDirectory = directory.getMockImplementation()!;
+    directory.mockImplementationOnce((root, path, use) =>
+      withDirectory(root, path, (opened, identity) =>
+        use(
+          {
+            ...opened,
+            async rename(source, destination) {
+              await fs.rename(filename, prior);
+              await fs.rename(unrelated, filename);
+              await opened.rename(source, destination);
+            },
+          },
+          identity,
+        ),
+      ),
+    );
+    const result =
+      operation === 'remove'
+        ? library.remove('project', 'report.txt', () => true)
+        : library.write('project', 'report.txt', Buffer.from('New contents'));
+    await expect(result).rejects.toThrow('Library path changed');
     expect(await fs.readFile(filename, 'utf8')).toBe('Independent report');
     expect(await fs.readFile(prior, 'utf8')).toBe('Library report');
     expect((await fs.readdir(folder)).sort()).toEqual([
       'original.txt',
       'report.txt',
     ]);
+  },
+);
+
+test.skipIf(process.platform === 'win32')(
+  'Library deletion restores the original name when the checked directory moves after quarantine',
+  async () => {
+    const homeDir = makeTempDir('library-parent-move-');
+    const library = new ProjectLibraryUploads({ homeDir });
+    const folder = library.folderFor('project');
+    const parent = join(folder, 'notes');
+    const moved = join(folder, 'moved');
+    await library.write(
+      'project',
+      'notes/report.txt',
+      Buffer.from('Project notes'),
+    );
+    const directory = vi.mocked(pinned.withLibraryDirectory);
+    const withDirectory = directory.getMockImplementation()!;
+    directory.mockImplementationOnce((root, path, use) =>
+      withDirectory(root, path, (opened, identity) =>
+        use(
+          {
+            ...opened,
+            async rename(source, destination) {
+              await opened.rename(source, destination);
+              await fs.rename(parent, moved);
+            },
+          },
+          identity,
+        ),
+      ),
+    );
+    await expect(
+      library.remove('project', 'notes/report.txt', () => true),
+    ).rejects.toThrow('Library path changed');
+    expect(await fs.readdir(moved)).toEqual(['report.txt']);
+    expect(await fs.readFile(join(moved, 'report.txt'), 'utf8')).toBe(
+      'Project notes',
+    );
   },
 );

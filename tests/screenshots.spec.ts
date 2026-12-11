@@ -6254,11 +6254,17 @@ function projectLibraryScreens(): Screen[] {
     'library-recovered',
     'library-full',
     'files-top',
+    'knowledge-libraries-connect',
+    'knowledge-libraries-disconnect',
+    'knowledge-libraries-attach',
+    'knowledge-libraries-read-only',
+    'knowledge-libraries-error',
   ] as const;
   return states.flatMap(projectLibraryStateScreens);
 }
 
 function projectLibraryStateScreens(state: string): Screen[] {
+  const capturesKnowledgeLibraries = state.startsWith('knowledge-libraries-');
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].map((device): Screen => {
       const width = device.width === DESKTOP.width ? 'desktop' : 'mobile';
@@ -6285,6 +6291,16 @@ function projectLibraryStateScreens(state: string): Screen[] {
           createdProjectSlug = slug;
           const fixture = (await project.json()).data;
           const projectId = fixture.id as string;
+          if (capturesKnowledgeLibraries) {
+            cleanups.push(
+              ...(await withGalleryKnowledgeLibraries(
+                page,
+                state,
+                slug,
+                projectId,
+              )),
+            );
+          }
           cleanups.push(
             await withRoute(page, `**/api/projects/${slug}`, (route) => {
               if (route.request().method() !== 'GET')
@@ -6425,6 +6441,14 @@ function projectLibraryStateScreens(state: string): Screen[] {
               exact: true,
             }),
           ).toHaveCount(0);
+          if (capturesKnowledgeLibraries) {
+            await showGalleryKnowledgeLibraries(
+              files,
+              state,
+              width === 'mobile',
+            );
+            return;
+          }
           if (state === 'files-top') {
             await expect(
               files.getByText('/work/research', { exact: true }),
@@ -6503,6 +6527,164 @@ function projectLibraryStateScreens(state: string): Screen[] {
       return screen;
     }),
   );
+}
+
+async function withGalleryKnowledgeLibraries(
+  page: Page,
+  state: string,
+  slug: string,
+  projectId: string,
+) {
+  const readOnly = state === 'knowledge-libraries-read-only';
+  const attach = state === 'knowledge-libraries-attach';
+  const displayName = attach ? 'Research archive' : 'Research notes';
+  const root = {
+    id: 'root:fixture-research',
+    scope: { kind: 'project', projectSlug: slug },
+    ...(!attach && { projectId, registrationId: 'fixture-research' }),
+    adapterId: 'kit-default-store',
+    displayName,
+    ...(!readOnly && { storeRoot: '/work/research-notes' }),
+    createdAt: '2026-11-14T16:20:00.000Z',
+  };
+  return [
+    await withRoute(page, '**/api/knowledge/roots', (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      if (state === 'knowledge-libraries-error')
+        return route.fulfill({
+          status: 503,
+          json: {
+            success: false,
+            error: 'Knowledge libraries could not be loaded.',
+          },
+        });
+      return route.fulfill({
+        json: {
+          success: true,
+          data: state === 'knowledge-libraries-connect' ? [] : [root],
+        },
+      });
+    }),
+    await withRoute(page, '**/api/knowledge/adapters', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: {
+              success: true,
+              data: [
+                {
+                  id: 'kit-default-store',
+                  displayName: 'Station file library',
+                },
+              ],
+            },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+    ),
+    await withRoute(page, '**/api/knowledge/capabilities', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: {
+              success: true,
+              data: {
+                canManageSources: !readOnly,
+                canAttachLegacy: !readOnly,
+                canCheckHostPaths: !readOnly,
+              },
+            },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+    ),
+    await withRoute(page, '**/api/knowledge/roots/validate', (route) => {
+      if (
+        route.request().method() !== 'POST' ||
+        state !== 'knowledge-libraries-connect'
+      )
+        return rejectUnexpectedFixtureRequest(route);
+      expect(route.request().postDataJSON()).toEqual({
+        adapterId: 'kit-default-store',
+        storeRoot: '/work/research-notes',
+      });
+      return route.fulfill({ json: { success: true, data: { ok: true } } });
+    }),
+  ];
+}
+
+async function showGalleryKnowledgeLibraries(
+  files: Locator,
+  state: string,
+  mobile: boolean,
+) {
+  const libraries = files.getByRole('region', { name: 'Knowledge libraries' });
+  const heading = libraries.getByRole('heading', {
+    name: 'Knowledge libraries',
+  });
+  await expect(heading).toBeVisible();
+  if (state === 'knowledge-libraries-connect') {
+    await libraries
+      .getByText('Connect an existing library on this Station')
+      .click();
+    const path = libraries.getByRole('textbox', {
+      name: 'Path on the Station host',
+    });
+    const name = libraries.getByRole('textbox', {
+      name: 'Library name (optional)',
+    });
+    await name.fill('Research notes');
+    await path.fill('/work/research-notes');
+    if (mobile) {
+      for (const input of [name, path]) {
+        const box = await input.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box?.width).toBeGreaterThan(270);
+      }
+    }
+    await libraries.getByRole('button', { name: 'Check library' }).click();
+    await expect(
+      libraries.getByRole('status').filter({ hasText: 'Ready to connect.' }),
+    ).toBeVisible();
+    await libraries
+      .getByRole('button', { name: 'Connect library' })
+      .scrollIntoViewIfNeeded();
+    return;
+  }
+  if (state === 'knowledge-libraries-error') {
+    await expect(
+      libraries.getByText("Couldn't load knowledge libraries"),
+    ).toBeVisible();
+    await heading.scrollIntoViewIfNeeded();
+    return;
+  }
+  if (state === 'knowledge-libraries-read-only') {
+    await expect(
+      libraries.getByText(
+        'You can read connected libraries. The Station operator manages them.',
+      ),
+    ).toBeVisible();
+    await expect(
+      libraries.getByRole('button', { name: 'Disconnect' }),
+    ).toHaveCount(0);
+    await heading.scrollIntoViewIfNeeded();
+    return;
+  }
+  const attach = state === 'knowledge-libraries-attach';
+  await libraries
+    .getByRole('button', {
+      name: attach ? 'Attach to this Project' : 'Disconnect',
+    })
+    .click();
+  const dialog = files.page().getByRole('dialog', {
+    name: attach ? 'Attach this library?' : 'Disconnect this library?',
+  });
+  await expect(dialog).toBeVisible();
+  if (mobile) {
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        return box ? Math.abs(box.y + box.height - 844) : Infinity;
+      })
+      .toBeLessThan(2);
+  }
 }
 
 /** Real dock composition with an engine-owned child transcript, under a controlled provider. */

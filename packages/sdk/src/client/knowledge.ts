@@ -310,6 +310,7 @@ import type {
   KnowledgeAdapterDescriptor,
   KnowledgeRootScope,
   KnowledgeStoreRoot,
+  KnowledgeStoreRootView,
 } from '@kontourai/station-contracts/knowledge-store';
 
 /** Body for `POST /api/knowledge/roots`. `storeRoot`/`displayName` are optional —
@@ -345,13 +346,13 @@ export type KnowledgeAdapterSummary = Pick<
   'id' | 'displayName'
 >;
 
-/** `GET /api/knowledge/roots` — list every registered knowledge-store root. */
+/** `GET /api/knowledge/roots` — registrations visible to this caller. */
 export async function listKnowledgeRoots(
   apiBase: string,
   opts?: ClientRequestOptions,
-): Promise<KnowledgeStoreRoot[]> {
+): Promise<KnowledgeStoreRootView[]> {
   const response = await getJson(`${apiBase}/api/knowledge/roots`, opts);
-  return unwrapKnowledgeResponse<KnowledgeStoreRoot[]>(response);
+  return unwrapKnowledgeResponse<KnowledgeStoreRootView[]>(response);
 }
 
 /**

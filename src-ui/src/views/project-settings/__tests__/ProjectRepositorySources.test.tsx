@@ -341,7 +341,7 @@ test('failed refresh retains source identity but withdraws cached verified paths
   });
   await screen.findByText('/srv/code/station');
   replies.failResolution = true;
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh sources' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh repositories' }));
   await screen.findByText('Checkout details unavailable');
   expect(screen.getByText('Station repository')).toBeTruthy();
   expect(

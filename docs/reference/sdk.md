@@ -3307,6 +3307,11 @@ Adds a layout from an installed plugin to a project.
 
 ### Knowledge API Functions
 
+`listKnowledgeRoots` and `useKnowledgeRootsQuery` return the library
+registrations visible to the current caller. The Station operator also receives
+`storeRoot`. Other callers receive the registration metadata with that field
+omitted.
+
 Project Knowledge reads and writes use the active Station's authenticated
 transport. A saved encrypted broker route never sends Knowledge documents or
 rules through a direct Station HTTP request.

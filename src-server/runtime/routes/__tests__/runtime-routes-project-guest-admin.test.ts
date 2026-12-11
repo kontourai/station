@@ -4957,8 +4957,18 @@ describe('project guest administration over the production composition', () => {
     });
     const list = await h.request('/api/knowledge/roots', guest());
     expect(list.status, await list.clone().text()).toBe(200);
+    expect(await list.clone().text()).not.toContain(allowed.storeRoot);
     const body = await readJson<{ data: { id: string }[] }>(list);
     expect(body.data.map((root) => root.id)).toEqual([allowed.id]);
+    expect(body.data[0]).not.toHaveProperty('storeRoot');
+    const operatorList = await h.request(
+      '/api/knowledge/roots',
+      h.operatorHeaders(),
+    );
+    expect(operatorList.status).toBe(200);
+    expect(
+      (await readJson<{ data: unknown[] }>(operatorList)).data,
+    ).toContainEqual(allowed);
     for (const path of [
       `/api/knowledge/roots/${encodeURIComponent(authorPrivate.id)}/records?type=raw`,
       `/api/knowledge/roots/${encodeURIComponent(authorPrivate.id)}/records/${privateId}`,

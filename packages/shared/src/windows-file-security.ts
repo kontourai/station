@@ -303,6 +303,19 @@ function releaseAncestors(ancestors: number[]): void {
     );
 }
 
+/** Keep the containing directories in place for a Windows pathname operation. */
+export async function withWindowsPlainAncestors<T>(
+  file: string,
+  use: () => Promise<T>,
+): Promise<T> {
+  const ancestors = retainAncestors(file);
+  try {
+    return await use();
+  } finally {
+    releaseAncestors(ancestors);
+  }
+}
+
 function retainAncestors(file: string, privateDirectory = false): number[] {
   const { functions } = api();
   const paths: string[] = [];

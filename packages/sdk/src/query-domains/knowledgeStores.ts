@@ -16,6 +16,7 @@ import type {
   KnowledgeDocumentImportReceipt,
   KnowledgeSourceCapabilities,
   KnowledgeStoreRoot,
+  KnowledgeStoreRootView,
 } from '@kontourai/station-contracts/knowledge-store';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
@@ -149,15 +150,15 @@ function requireValidScope(
     throw new StationRequestAuthorityError();
 }
 
-/** `GET /api/knowledge/roots` — every registered knowledge-store root. */
+/** `GET /api/knowledge/roots` — registrations visible to this caller. */
 export function useKnowledgeRootsQuery(
-  config?: KnowledgeStoreQueryConfig<KnowledgeStoreRoot[]>,
+  config?: KnowledgeStoreQueryConfig<KnowledgeStoreRootView[]>,
 ) {
   const scope = capturedScope(config?.requestScope);
   const required = Boolean(
     config?.requireRequestScope || config?.requestScope !== undefined,
   );
-  return useApiQuery<KnowledgeStoreRoot[]>(
+  return useApiQuery<KnowledgeStoreRootView[]>(
     [
       ...KNOWLEDGE_ROOTS_QUERY_KEY,
       ...(scope

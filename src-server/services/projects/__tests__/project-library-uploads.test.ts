@@ -9,7 +9,10 @@ import {
 import { join } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { ProjectLibraryUploads } from '../project-library-uploads.js';
+import {
+  ProjectLibraryPathError,
+  ProjectLibraryUploads,
+} from '../project-library-uploads.js';
 
 const makeTempDir = trackTempDirs();
 const failure = new Error('injected upload I/O failure');
@@ -99,4 +102,16 @@ test('a changed upload folder leaves no temporary files beside the independent f
   expect(await readFile(join(parked, 'report.txt'), 'utf8')).toBe(
     'Library report',
   );
+});
+
+test('an upload whose parent disappears during exclusive open returns a Library refusal', async () => {
+  const homeDir = makeTempDir('library-missing-parent-');
+  const library = new ProjectLibraryUploads({ homeDir });
+  const folder = library.folderFor('project');
+  beforeExclusiveOpen = () =>
+    rename(join(folder, 'notes'), join(folder, 'parked'));
+  await expect(
+    library.write('project', 'notes/report.txt', Buffer.from('Draft')),
+  ).rejects.toBeInstanceOf(ProjectLibraryPathError);
+  expect(await readdir(join(folder, 'parked'))).toEqual([]);
 });

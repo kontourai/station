@@ -1,6 +1,6 @@
 import {
   isProjectKnowledgeRoot,
-  type KnowledgeStoreRoot,
+  type KnowledgeStoreRootView,
 } from '@kontourai/station-contracts/knowledge-store';
 import {
   KnowledgeRecallBrowser,
@@ -26,7 +26,7 @@ function StoreRecords({
   root,
   authority,
 }: {
-  root: KnowledgeStoreRoot;
+  root: KnowledgeStoreRootView;
   authority: ApiRequestScope;
 }) {
   function useScopedGraph(rootId: string | undefined) {
@@ -72,7 +72,7 @@ function Store({
   root,
   authority,
 }: {
-  root: KnowledgeStoreRoot;
+  root: KnowledgeStoreRootView;
   authority: ApiRequestScope;
 }) {
   const [open, setOpen] = useState(false);

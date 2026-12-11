@@ -78,6 +78,10 @@
   margin-top: var(--k-space-3);
 }
 
+.project-settings__rules-offer {
+  margin-top: var(--k-space-3);
+}
+
 .project-settings__brief-label {
   font-size: var(--k-text-sm);
   font-weight: 600;

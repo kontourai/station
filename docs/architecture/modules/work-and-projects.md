@@ -92,6 +92,12 @@ and kept outputs from [TaskOutputModule](../../../src-server/services/projects/t
 nothing on a hosted Station. The station-control side reads the Project
 recorded on a verified Session owned by the operator.
 
+Upload replacement and removal use an opened parent directory so the operation
+and its rollback stay with the directory whose identity was checked. The
+Library restores the original name when it can do so without replacing a file.
+If the upload path changes during the write, the route returns a Library path
+refusal.
+
 ## Project working configuration
 
 [ProjectWorkingConfigurationService](../../../src-server/services/projects/project-working-configuration.ts)

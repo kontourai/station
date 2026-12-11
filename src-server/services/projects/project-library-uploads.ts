@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { constants, type Dirent, type Stats } from 'node:fs';
 import {
-  link,
   lstat,
   mkdir,
   open,
@@ -9,10 +8,9 @@ import {
   realpath,
   rename,
   rm,
-  rmdir,
   unlink,
 } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import {
   PROJECT_LIBRARY_LIST_MAX_UPLOADS,
   PROJECT_LIBRARY_MAX_UPLOAD_BYTES,
@@ -21,7 +19,12 @@ import {
   projectLibraryUploadPath,
 } from '@kontourai/station-contracts/project-library';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import { createLogger } from '../../utils/logger.js';
 import { isCanonicalPathStrictlyWithin } from '../../utils/path-containment.js';
+import {
+  type LibraryDirectory,
+  withLibraryDirectory,
+} from './project-library-directory.js';
 
 /** A path the Library refuses: invalid, hidden, `node_modules`, or a link. */
 export class ProjectLibraryPathError extends Error {}
@@ -30,6 +33,25 @@ export class ProjectLibraryTooLargeError extends Error {}
 export class ProjectLibraryFullError extends Error {}
 
 const PROJECT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,239}$/;
+const logger = createLogger({ name: 'project-library-uploads' });
+const PATH_CHANGE_ERRORS = new Set([
+  'ENOENT',
+  'ENOTDIR',
+  'ELOOP',
+  'EISDIR',
+  'EEXIST',
+]);
+
+function refuseChangedPath(error: unknown): never {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  if (code && PATH_CHANGE_ERRORS.has(code))
+    throw new ProjectLibraryPathError('Library path changed');
+  throw error;
+}
+
+function sameIdentity(actual: Stats, expected: Stats) {
+  return actual.dev === expected.dev && actual.ino === expected.ino;
+}
 const MEDIA_TYPES: Record<string, string> = {
   csv: 'text/csv',
   gif: 'image/gif',
@@ -137,79 +159,103 @@ export class ProjectLibraryUploads {
     if (bytes.byteLength > PROJECT_LIBRARY_UPLOAD_MAX_BYTES)
       throw new ProjectLibraryTooLargeError('Upload is too large');
     const folder = this.folderFor(projectId);
-    return this.writes.run(projectId, async () => {
-      if (isCurrent && !(await isCurrent())) return undefined;
-      const target = join(folder, ...path.split('/'));
-      const parent = dirname(target);
-      const previousParent = (await this.assertDirectories(parent)).at(-1);
-      const existing = await this.statIfPresent(target);
-      if (existing && !existing.isFile())
-        throw new ProjectLibraryPathError('Upload path is not a file');
-      const { uploads, truncated } = await this.list(projectId);
-      const size = uploads.reduce((sum, item) => sum + item.byteLength, 0);
-      if (
-        truncated ||
-        uploads.length + (existing ? 0 : 1) >
-          PROJECT_LIBRARY_LIST_MAX_UPLOADS ||
-        size - (existing?.size ?? 0) + bytes.byteLength >
-          PROJECT_LIBRARY_MAX_UPLOAD_BYTES
-      )
-        throw new ProjectLibraryFullError();
-      await this.assertDirectories(parent);
-      if (previousParent)
-        await this.assertIdentity(previousParent.path, previousParent.identity);
-      await mkdir(parent, { recursive: true });
-      await this.assertDirectories(parent);
-      await this.assertInside(folder, parent, true);
-      const parentIdentity = await lstat(parent);
-      const temporary = join(parent, `.upload-${randomUUID()}.tmp`);
-      await this.assertDirectoryIdentity(parent, parentIdentity);
-      const handle = await open(temporary, 'wx', 0o600);
-      let temporaryIdentity: Stats | undefined;
-      let displaced: string | undefined;
-      let installed = false;
-      let info: Stats;
-      try {
+    return this.runMutation<ProjectLibraryUpload | undefined>(
+      projectId,
+      async () => {
+        if (isCurrent && !(await isCurrent())) return undefined;
+        const target = join(folder, ...path.split('/'));
+        const parent = dirname(target);
+        const previousParent = (await this.assertDirectories(parent)).at(-1);
+        const existing = await this.statIfPresent(target);
+        if (existing && !existing.isFile())
+          throw new ProjectLibraryPathError('Upload path is not a file');
+        const { uploads, truncated } = await this.list(projectId);
+        const size = uploads.reduce((sum, item) => sum + item.byteLength, 0);
+        if (
+          truncated ||
+          uploads.length + (existing ? 0 : 1) >
+            PROJECT_LIBRARY_LIST_MAX_UPLOADS ||
+          size - (existing?.size ?? 0) + bytes.byteLength >
+            PROJECT_LIBRARY_MAX_UPLOAD_BYTES
+        )
+          throw new ProjectLibraryFullError();
+        await this.assertDirectories(parent);
+        if (previousParent)
+          await this.assertIdentity(
+            previousParent.path,
+            previousParent.identity,
+          );
+        await mkdir(parent, { recursive: true });
+        await this.assertDirectories(parent);
+        await this.assertInside(folder, parent, true);
+        const parentIdentity = await lstat(parent);
+        const temporary = join(parent, `.upload-${randomUUID()}.tmp`);
+        await this.assertDirectoryIdentity(parent, parentIdentity);
+        const handle = await open(temporary, 'wx', 0o600);
+        let temporaryIdentity: Stats | undefined;
+        let info: Stats;
         try {
-          temporaryIdentity = await handle.stat();
+          try {
+            temporaryIdentity = await handle.stat();
+            await this.assertDirectoryIdentity(parent, parentIdentity);
+            await this.assertIdentity(temporary, temporaryIdentity);
+            await handle.writeFile(bytes);
+            await handle.sync();
+            info = await handle.stat();
+          } finally {
+            await handle.close();
+          }
+          if (isCurrent && !(await isCurrent())) return undefined;
           await this.assertDirectoryIdentity(parent, parentIdentity);
           await this.assertIdentity(temporary, temporaryIdentity);
-          await handle.writeFile(bytes);
-          await handle.sync();
-          info = await handle.stat();
+          await this.withCheckedDirectory(
+            parent,
+            parentIdentity,
+            async (directory) => {
+              const name = basename(target);
+              const upload = basename(temporary);
+              await this.assertDirectoryFile(directory, upload, info);
+              const displaced = existing
+                ? await this.quarantine(directory, name, existing)
+                : undefined;
+              try {
+                await this.assertDirectoryIdentity(parent, parentIdentity);
+                // Exclusive publication preserves any entry created in the meantime.
+                await directory.link(upload, name);
+              } catch (error) {
+                if (displaced)
+                  await this.restoreQuarantine(directory, displaced, name);
+                throw error;
+              }
+              if (displaced && existing) {
+                try {
+                  await this.assertDirectoryFile(
+                    directory,
+                    displaced,
+                    existing,
+                  );
+                  await directory.unlink(displaced);
+                } catch {
+                  logger.warn('Could not clear a quarantined Library file', {
+                    quarantined: displaced,
+                  });
+                }
+              }
+            },
+          );
         } finally {
-          await handle.close();
+          if (temporaryIdentity)
+            await this.removeOwnedFile(temporary, temporaryIdentity);
         }
-        if (isCurrent && !(await isCurrent())) return undefined;
-        await this.assertDirectoryIdentity(parent, parentIdentity);
-        await this.assertIdentity(temporary, temporaryIdentity);
-        if (existing)
-          displaced = await this.quarantine(target, existing, parentIdentity);
-        await this.assertDirectoryIdentity(parent, parentIdentity);
-        // Publish exclusively so an entry that appeared after quarantine
-        // cannot be replaced by this upload.
-        await link(temporary, target).catch((error: NodeJS.ErrnoException) => {
-          if (error.code === 'EEXIST')
-            throw new ProjectLibraryPathError('Library path changed');
-          throw error;
-        });
-        installed = true;
-      } finally {
-        if (displaced && existing) {
-          if (installed) await this.removeOwnedFile(displaced, existing);
-          else await this.restoreQuarantine(displaced, target, existing);
-        }
-        if (temporaryIdentity)
-          await this.removeOwnedFile(temporary, temporaryIdentity);
-      }
-      return {
-        kind: 'upload',
-        relativePath: path,
-        byteLength: info.size,
-        mediaType: projectLibraryMediaType(path),
-        modifiedAt: info.mtime.toISOString(),
-      };
-    });
+        return {
+          kind: 'upload',
+          relativePath: path,
+          byteLength: info.size,
+          mediaType: projectLibraryMediaType(path),
+          modifiedAt: info.mtime.toISOString(),
+        };
+      },
+    );
   }
 
   async read(
@@ -280,7 +326,7 @@ export class ProjectLibraryUploads {
   ): Promise<boolean> {
     const path = this.parse(relativePath);
     const folder = this.folderFor(projectId);
-    return this.writes.run(projectId, async () => {
+    return this.runMutation<boolean>(projectId, async () => {
       if (!(await isCurrent())) return false;
       const target = join(folder, ...path.split('/'));
       const parents = await this.assertDirectories(dirname(target));
@@ -291,20 +337,41 @@ export class ProjectLibraryUploads {
       const parent = parents.at(-1);
       if (!parent || parent.path !== dirname(target))
         throw new ProjectLibraryPathError('Library path changed');
-      const quarantined = await this.quarantine(target, info, parent.identity);
-      try {
-        await this.assertIdentity(quarantined, info);
-        await unlink(quarantined);
-      } catch (error) {
-        await this.restoreQuarantine(quarantined, target, info);
-        throw error;
-      }
-      for (const directory of parents.reverse()) {
+      await this.withCheckedDirectory(
+        parent.path,
+        parent.identity,
+        async (directory) => {
+          const name = basename(target);
+          const quarantined = await this.quarantine(directory, name, info);
+          try {
+            await this.assertDirectoryIdentity(parent.path, parent.identity);
+            await this.assertDirectoryFile(directory, quarantined, info);
+            await directory.unlink(quarantined);
+          } catch (error) {
+            await this.restoreQuarantine(directory, quarantined, name);
+            throw error;
+          }
+        },
+      );
+      for (let index = parents.length - 1; index > 0; index -= 1) {
+        const directory = parents[index];
         if (directory.path === folder) break;
         try {
-          await this.assertDirectories(dirname(directory.path));
-          await this.assertIdentity(directory.path, directory.identity);
-          await rmdir(directory.path);
+          const containing = parents[index - 1];
+          await this.withCheckedDirectory(
+            containing.path,
+            containing.identity,
+            async (opened) => {
+              const name = basename(directory.path);
+              const identity = await opened.stat(name);
+              if (
+                !identity.isDirectory() ||
+                !sameIdentity(identity, directory.identity)
+              )
+                throw new ProjectLibraryPathError('Library path changed');
+              await opened.rmdir(name);
+            },
+          );
         } catch {
           break;
         }
@@ -343,6 +410,10 @@ export class ProjectLibraryUploads {
     });
   }
 
+  private runMutation<T>(projectId: string, run: () => Promise<T>) {
+    return this.writes.run(projectId, run).catch(refuseChangedPath);
+  }
+
   private parse(relativePath: string): string {
     const parsed = projectLibraryUploadPath(relativePath);
     if (!parsed.ok) throw new ProjectLibraryPathError(parsed.reason);
@@ -358,41 +429,63 @@ export class ProjectLibraryUploads {
     }
   }
 
-  private async quarantine(target: string, expected: Stats, parent: Stats) {
-    const directory = dirname(target);
-    const quarantined = join(directory, `.remove-${randomUUID()}`);
-    await this.assertDirectoryIdentity(directory, parent);
-    await this.assertIdentity(target, expected);
-    await rename(target, quarantined);
-    const moved = await this.statIfPresent(quarantined);
+  private withCheckedDirectory<T>(
+    parent: string,
+    expected: Stats,
+    action: (directory: LibraryDirectory) => Promise<T>,
+  ) {
+    return withLibraryDirectory(
+      this.root,
+      parent,
+      async (directory, identity) => {
+        if (!identity.isDirectory() || !sameIdentity(identity, expected))
+          throw new ProjectLibraryPathError('Library path changed');
+        await this.assertDirectoryIdentity(parent, expected);
+        return action(directory);
+      },
+    );
+  }
+
+  private async assertDirectoryFile(
+    directory: LibraryDirectory,
+    name: string,
+    expected: Stats,
+  ) {
+    const actual = await directory.stat(name);
+    if (!actual.isFile() || !sameIdentity(actual, expected))
+      throw new ProjectLibraryPathError('Library path changed');
+  }
+
+  private async quarantine(
+    directory: LibraryDirectory,
+    target: string,
+    expected: Stats,
+  ) {
+    const quarantined = `.remove-${randomUUID()}`;
+    await this.assertDirectoryFile(directory, target, expected);
+    await directory.rename(target, quarantined);
     try {
-      await this.assertDirectoryIdentity(directory, parent);
-      if (
-        !moved?.isFile() ||
-        moved.dev !== expected.dev ||
-        moved.ino !== expected.ino
-      )
-        throw new ProjectLibraryPathError('Library path changed');
+      await this.assertDirectoryFile(directory, quarantined, expected);
     } catch (error) {
-      if (moved?.isFile())
-        await this.restoreQuarantine(quarantined, target, moved);
+      await this.restoreQuarantine(directory, quarantined, target);
       throw error;
     }
     return quarantined;
   }
 
   private async restoreQuarantine(
+    directory: LibraryDirectory,
     quarantined: string,
     target: string,
-    expected: Stats,
   ) {
     try {
-      await this.assertIdentity(quarantined, expected);
-      // Restoring must never replace a file created in the meantime.
-      await link(quarantined, target);
-      await this.removeOwnedFile(quarantined, expected);
+      // Link refuses to replace an occupied original name.
+      await directory.link(quarantined, target);
+      await directory.unlink(quarantined);
     } catch {
-      // Keep the quarantined file when the original name is no longer safe.
+      logger.warn('Could not restore a quarantined Library file', {
+        quarantined,
+      });
     }
   }
 

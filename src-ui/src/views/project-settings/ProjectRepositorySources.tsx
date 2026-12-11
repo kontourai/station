@@ -88,7 +88,7 @@ export function ProjectRepositorySources({
               void resolution.refetch();
             }}
           >
-            Refresh sources
+            Refresh repositories
           </Button>
         )}
       </div>

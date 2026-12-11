@@ -43,6 +43,7 @@ import type {
   KnowledgeRootScope,
   KnowledgeStoreProvider,
   KnowledgeStoreRoot,
+  KnowledgeStoreRootView,
 } from '@kontourai/station-contracts/knowledge-store';
 import { type Context, Hono } from 'hono';
 import { parseKnowledgeStoreRoots } from '../../domain/file-storage-schemas.js';
@@ -54,6 +55,7 @@ import {
   KNOWLEDGE_ROOT_NOT_FOUND_ERROR,
   RUNTIME_ROOT_DELETE_FORBIDDEN_ERROR,
 } from '../../knowledge-store/session-backed-roots.js';
+import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { expandTilde } from '../../utils/paths.js';
 import { errorMessage, param } from '../schemas/schemas.js';
 
@@ -126,7 +128,7 @@ export function createKnowledgeStoreRoutes(deps: KnowledgeStoreRouteDeps) {
     });
   });
 
-  // GET /roots — every registered root (personal + project), all scopes.
+  // Public listing keeps registration metadata separate from the host path.
   app.get('/roots', async (c) => {
     try {
       const roots = await deps.store.listRoots();
@@ -137,12 +139,21 @@ export function createKnowledgeStoreRoutes(deps: KnowledgeStoreRouteDeps) {
       const visibleRoots = visible
         ? roots.filter((_, index) => visible[index])
         : roots;
-      const response = c.json({ success: true, data: visibleRoots });
+      const canReadPaths = await deps.mayRegisterRoot?.(c.req.raw);
+      const data: KnowledgeStoreRootView[] = canReadPaths
+        ? visibleRoots
+        : visibleRoots.map(({ storeRoot: _storeRoot, ...root }) => root);
+      const response = c.json({ success: true, data }, 200, {
+        'Cache-Control': 'private, no-store',
+      });
       return deps.guardReadResponse
         ? deps.guardReadResponse(c.req.raw, visibleRoots, response)
         : response;
-    } catch (e: unknown) {
-      return c.json({ success: false, error: errorMessage(e) }, 500);
+    } catch {
+      return c.json(
+        { success: false, error: 'Knowledge libraries could not be loaded.' },
+        500,
+      );
     }
   });
 
@@ -422,10 +433,9 @@ export function createKnowledgeStoreRoutes(deps: KnowledgeStoreRouteDeps) {
     let projectSlug: string;
     let projectId: string;
     try {
-      const raw = await c.req.text();
-      if (Buffer.byteLength(raw) > 16384)
-        throw new Error('Oversize source reference');
-      const body = JSON.parse(raw);
+      const input = await readBoundedRequestBody(c.req.raw, 16_384);
+      if (input.status !== 'ok') throw new Error('Invalid source reference');
+      const body = JSON.parse(input.body);
       if (
         !body ||
         Object.keys(body).sort().join(',') !==

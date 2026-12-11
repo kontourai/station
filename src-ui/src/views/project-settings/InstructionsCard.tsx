@@ -7,6 +7,7 @@ import { getJson } from '@kontourai/station-sdk/client';
 import { useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageSection } from '../../components/PageSection';
+import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { ErrorState } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { ProjectForm, SetProjectField } from './types';
@@ -160,29 +161,31 @@ export function InstructionsCard({
         </span>
       </div>
       {showOffer && !!rules.data?.length && (
-        <div>
-          <p>
+        <div className="content-stack project-settings__rules-offer">
+          <p className="project-settings__brief-hint">
             Agents on Station's engine still get this project's rules from
             Knowledge › Rules &amp; Steering.
           </p>
-          <p>
+          <p className="project-settings__brief-hint">
             Copy them into Instructions, or dismiss them so agents stop getting
             them. Save to apply.
           </p>
-          <Button
-            pending={copying}
-            disabled={!authority}
-            onClick={() => void copyRules()}
-          >
-            Copy them here
-          </Button>
-          <Button
-            variant="ghost"
-            disabled={copying}
-            onClick={() => setField('rulesDismissed', true)}
-          >
-            Dismiss
-          </Button>
+          <ResponsiveSurfaceActions>
+            <Button
+              pending={copying}
+              disabled={!authority}
+              onClick={() => void copyRules()}
+            >
+              Copy them here
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={copying}
+              onClick={() => setField('rulesDismissed', true)}
+            >
+              Dismiss
+            </Button>
+          </ResponsiveSurfaceActions>
           {copyError && <ErrorState variant="compact" title={copyError} />}
         </div>
       )}

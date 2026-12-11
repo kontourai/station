@@ -35,6 +35,11 @@ export interface KnowledgeStoreRoot {
   createdAt: string; // ISO-8601
 }
 
+/** Read projection. Only the Station operator receives the registered host path. */
+export type KnowledgeStoreRootView = Omit<KnowledgeStoreRoot, 'storeRoot'> & {
+  storeRoot?: string;
+};
+
 export interface KnowledgeSourceCapabilities {
   canManageSources: boolean;
   canAttachLegacy: boolean;
@@ -43,7 +48,7 @@ export interface KnowledgeSourceCapabilities {
 
 /** A name match never establishes ownership after Project rename or replacement. */
 export function isProjectKnowledgeRoot(
-  root: KnowledgeStoreRoot,
+  root: Pick<KnowledgeStoreRoot, 'scope' | 'projectId' | 'readPolicy'>,
   projectId: string | undefined,
 ): boolean {
   return (

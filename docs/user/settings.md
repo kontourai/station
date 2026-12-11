@@ -111,7 +111,7 @@ inviting people, archiving and deleting apply when you confirm them.
 
 **Workspace** sets the folder, the computer that runs chats and Tasks, and
 how chats use the folder. The folder path belongs to that Station. Open
-**Files** to manage attached repositories, the Library and knowledge. In **Knowledge libraries**, the Station operator can connect an existing library, attach a store that is waiting for this Project, or disconnect a source. Disconnecting leaves the source files on the Station.
+**Files** to manage attached repositories, the Library and knowledge. The Station operator can optionally connect an existing library, attach a library waiting for this Project, or disconnect one under **Knowledge libraries**. Its files stay on the Station after disconnecting. Members can read connected libraries without seeing the Station’s folder paths.
 
 **Chat defaults** lets you pick the starting agent, model and approval mode.
 The composer can override these. For an outside engine, the provider and
