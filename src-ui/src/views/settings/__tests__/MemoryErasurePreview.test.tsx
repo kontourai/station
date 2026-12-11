@@ -194,7 +194,7 @@ test('refuses an impact response for a different target', async () => {
   fireEvent.click(
     await screen.findByRole('button', { name: 'Look up proposal' }),
   );
-  expect(await screen.findByText('Couldn’t load memory')).toBeTruthy();
+  expect(await screen.findByText("Couldn't load memory")).toBeTruthy();
   expect(screen.queryByText('Wrong target')).toBeNull();
 });
 
