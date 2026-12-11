@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { once } from 'node:events';
 import fs from 'node:fs';
@@ -14,16 +15,18 @@ import {
   fulfillStationShellRead,
   SHELL_FIXTURE_ENVIRONMENT_ID,
 } from '../tests/helpers/station-shell-fixtures.js';
+import { readFirstPaintApproval } from './lib/ui-first-paint-approval.mjs';
 import {
   compareFirstPaint,
   type FirstPaintPair,
   type FirstPaintRequest,
+  loadFirstPaintAssetSizes,
   summarizeFirstPaintRequests,
 } from './lib/ui-first-paint-measurement.mjs';
 
 const selector = '.home-view [aria-label="What would you like done?"]';
 const marker = 'cold-home-composer-painted';
-const pairCount = 5;
+const pairCount = 7;
 const timeout = 90_000;
 const viewport = { width: 1440, height: 900 };
 const network = {
@@ -326,20 +329,50 @@ async function run(baseDir: string, candidateDir: string, output?: string) {
       await browser.close();
     }
 
-    const result = compareFirstPaint(pairs);
-    const summary = `Cold Home first paint: ${result.ok ? 'PASS' : 'FAIL'} | max requests ${result.base.requests} → ${result.candidate.requests} (Δ ${result.delta.requests}) | max encoded JS bytes ${result.base.encodedBytes} → ${result.candidate.encodedBytes} (Δ ${result.delta.encodedBytes})`;
+    const result = compareFirstPaint(
+      pairs,
+      loadFirstPaintAssetSizes(baseDir),
+      loadFirstPaintAssetSizes(candidateDir),
+    );
+    const approved =
+      !result.ok &&
+      (await readFirstPaintApproval(process.env, (base: string, head: string) =>
+        Number(
+          execFileSync('git', ['rev-list', '--count', `${base}..${head}`], {
+            encoding: 'utf8',
+            windowsHide: true,
+          }),
+        ),
+      ));
+    const verdict = result.ok || approved ? 'PASS' : 'FAIL';
+    const summary = `Cold Home first paint: ${verdict} | majority requests ${result.base.requests} → ${result.candidate.requests} (Δ ${result.delta.requests}) | normalized Brotli JS bytes ${result.base.encodedBytes} → ${result.candidate.encodedBytes} (Δ ${result.delta.encodedBytes})${approved ? ' | Owner approved the increase (first-paint-approved)' : ''}`;
     console.log(summary);
+    if (!result.ok) {
+      for (const asset of result.assets) {
+        console.log(
+          `${asset.identity} #${asset.occurrence}: ${asset.baseStarts}/${pairCount} → ${asset.candidateStarts}/${pairCount} starts, ${asset.baseBytes} → ${asset.candidateBytes} B`,
+        );
+      }
+    }
     if (output) {
       fs.writeFileSync(
         output,
-        JSON.stringify({ viewport, network, cpuRate, pairs, result }, null, 2) +
-          '\n',
+        JSON.stringify(
+          { viewport, network, cpuRate, pairs, result, approved },
+          null,
+          2,
+        ) + '\n',
       );
     }
     if (process.env.GITHUB_STEP_SUMMARY) {
       fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n${summary}\n`);
     }
-    if (!result.ok) process.exitCode = 1;
+    if (verdict === 'FAIL') {
+      if (process.env.GITHUB_OUTPUT) {
+        fs.appendFileSync(process.env.GITHUB_OUTPUT, 'regression=true\n');
+      }
+      process.exitCode = 1;
+    }
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
@@ -353,4 +386,13 @@ if (!baseDir || !candidateDir || extra.length) {
     'Usage: npm run ui:first-paint -- BASE_BUILD_DIR CANDIDATE_BUILD_DIR [REPORT_JSON]',
   );
 }
-await run(path.resolve(baseDir), path.resolve(candidateDir), output);
+try {
+  await run(path.resolve(baseDir), path.resolve(candidateDir), output);
+} catch (error) {
+  const message =
+    'Cold Home first paint: infrastructure failure, not a regression';
+  console.error(message, error);
+  if (process.env.GITHUB_STEP_SUMMARY)
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n${message}\n`);
+  process.exitCode = 1;
+}

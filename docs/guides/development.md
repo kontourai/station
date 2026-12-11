@@ -1298,12 +1298,14 @@ locally merely because `main` moved.
 
 The `Cold Home first paint` check in `PR: CI` builds the merge group's exact
 base and composed candidate. Against the base, the candidate may start zero
-extra JavaScript requests and zero extra encoded JavaScript bytes before the
-Home composer paints. The probe compares the maximum of each metric across five cold Chromium
-pairs with network and CPU throttling. It charges the full encoded response
-body for every JavaScript request that starts before the composer marker,
-including modulepreloads and prefetches. Composer paint time is reported with
-each sample. [#6061](https://github.com/kontourai/station/issues/6061)
+extra JavaScript requests and zero extra normalized encoded JavaScript bytes
+before the Home composer paints. The probe runs seven cold Chromium pairs
+with throttled network and CPU. It charges any asset that starts before the
+marker in at least four samples on that side, including modulepreloads and
+prefetches. Repeated requests are charged when the repeat also reaches four
+samples. Vite content hashes are normalized before measuring full Brotli-11
+body sizes. The report includes raw transfer sizes and composer paint time
+for each sample. [#6061](https://github.com/kontourai/station/issues/6061)
 
 The marker is the second consecutive animation frame in which the Home
 composer is visible within the viewport and the startup frame is absent.
@@ -1323,6 +1325,20 @@ Then run the same probe from the candidate worktree:
 npm run install:playwright:ci
 npm run ui:first-paint -- <base-worktree>/dist-ui-first-paint dist-ui-first-paint [report.json]
 ```
+
+If a feature needs more JavaScript before Home paints, explain the increase
+in its PR and get the owner's approval. The owner or a designated maintainer
+then applies `first-paint-approved`. The check honors the label only on a
+single-PR queue candidate and records both the measured increase and the
+approval. The repository variable `STATION_FIRST_PAINT_APPROVERS` lists
+the designated GitHub logins. GitHub's label permissions may also let
+triagers apply the label. The check verifies who applied it.
+
+For the initial hosted qualification, dispatch
+`Cold Home first-paint A/A` with a full main SHA. One dispatch starts ten
+independent comparisons that build that commit twice. Review ten passing jobs
+and their sample artifacts before requiring `Cold Home first paint`. GitHub
+enables the dispatch once the workflow exists on the default branch.
 
 The web build prints normalized and raw gzip entry sizes. The 450,000-byte
 normalized JS figure is a reporting reference. The build still checks the

@@ -1381,6 +1381,9 @@ jobs:
         run: npm run install:playwright:ci
 
       - name: Compare cold Home startup
+        id: first-paint-probe
+        env:
+          STATION_FIRST_PAINT_APPROVERS: ${{ vars.STATION_FIRST_PAINT_APPROVERS }}
         run: >-
           npm run ui:first-paint --
           "$RUNNER_TEMP/station-first-paint-base/dist-ui-first-paint"
@@ -1394,6 +1397,13 @@ jobs:
           name: ui-first-paint-${{ github.event.merge_group.head_sha }}
           path: ${{ runner.temp }}/ui-first-paint.json
           if-no-files-found: ignore
+
+      - name: Report first-paint infrastructure failure
+        if: ${{ failure() && steps.first-paint-probe.outputs.regression != 'true' }}
+        run: |
+          message='Cold Home first paint: infrastructure failure, not a regression'
+          echo "::error::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
 
   diff:
     if: github.event_name == 'merge_group'

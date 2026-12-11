@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  firstPaintApprovalSource,
+  firstPaintLabelApproved,
+} from '../lib/ui-first-paint-approval.mjs';
+import {
   compareFirstPaint,
   type FirstPaintRequest,
   type FirstPaintSample,
@@ -112,38 +116,136 @@ describe('cold Home request accounting', () => {
 });
 
 describe('cold Home comparison', () => {
-  function sample(requests: number, encodedBytes: number): FirstPaintSample {
-    return { requests, encodedBytes, assets: [], composerPaintMs: 10 };
-  }
+  const sample = (...assets: [string, number][]): FirstPaintSample => ({
+    requests: assets.length,
+    encodedBytes: assets.reduce((sum, [, bytes]) => sum + bytes, 0),
+    assets: assets.map(([path, encodedBytes]) => ({
+      path,
+      encodedBytes,
+      encoding: 'br',
+    })),
+    composerPaintMs: 10,
+  });
+  const sizeOf = ({
+    path,
+    encodedBytes,
+  }: FirstPaintSample['assets'][number]) => ({
+    identity: path.replace(/-[a-f0-9]{8}\.js$/, '.js'),
+    normalizedBytes: encodedBytes,
+  });
+  const summarize = (base: FirstPaintSample[], candidate: FirstPaintSample[]) =>
+    compareFirstPaint(
+      base.map((item, index) => ({ base: item, candidate: candidate[index] })),
+      sizeOf,
+      sizeOf,
+    );
 
-  it('uses the maximum of each metric across pairs despite occasional cheaper samples', () => {
-    const full = sample(4, 1400);
-    const cheaper = sample(3, 1200);
-    const result = compareFirstPaint([
-      { base: full, candidate: full },
-      { base: cheaper, candidate: full },
-      { base: cheaper, candidate: full },
-    ]);
+  it('charges an identity at four starts and ignores a three-start boundary asset', () => {
+    const base = sample(['/entry-12345678.js', 100]);
+    const candidate = sample(['/entry-abcdefab.js', 100]);
+    const boundary = ['/boundary.js', 20] as const;
+    const result = summarize(
+      Array(7).fill(base),
+      Array.from({ length: 7 }, (_, i) =>
+        i < 3 ? sample(['/entry-abcdefab.js', 100], [...boundary]) : candidate,
+      ),
+    );
     expect(result.ok).toBe(true);
     expect(result.delta).toEqual({ requests: 0, encodedBytes: 0 });
-    expect(result.base).toEqual({ requests: 4, encodedBytes: 1400 });
+    expect(
+      result.candidate.assets.find(
+        ({ identity }) => identity === '/boundary.js',
+      )?.starts,
+    ).toBe(3);
+
+    const regressed = summarize(
+      Array(7).fill(base),
+      Array.from({ length: 7 }, (_, i) =>
+        i < 4 ? sample(['/entry-abcdefab.js', 100], [...boundary]) : candidate,
+      ),
+    );
+    expect(regressed.ok).toBe(false);
+    expect(regressed.delta).toEqual({ requests: 1, encodedBytes: 20 });
+    expect(regressed.assets).toEqual([
+      {
+        identity: '/boundary.js',
+        occurrence: 1,
+        baseStarts: 0,
+        candidateStarts: 4,
+        baseBytes: 0,
+        candidateBytes: 20,
+      },
+    ]);
   });
 
-  it.each([
-    [5, 1399, { requests: 1, encodedBytes: -1 }],
-    [3, 1401, { requests: -1, encodedBytes: 1 }],
-  ] as const)(
-    'fails when either maximum regresses (%s requests and %s bytes)',
-    (requests, bytes, delta) => {
-      const result = compareFirstPaint([
-        { base: sample(4, 1400), candidate: sample(requests, bytes) },
-      ]);
-      expect(result.ok).toBe(false);
-      expect(result.delta).toEqual(delta);
-    },
-  );
+  it('charges a repeated early request only if the repeat also reaches the threshold', () => {
+    const base = sample(['/entry.js', 100]);
+    const repeated = sample(['/entry.js', 100], ['/entry.js', 100]);
+    const result = summarize(Array(7).fill(base), [
+      base,
+      repeated,
+      repeated,
+      repeated,
+      base,
+      repeated,
+      base,
+    ]);
+    expect(result.ok).toBe(false);
+    expect(result.delta).toEqual({ requests: 1, encodedBytes: 100 });
+  });
+
+  it('fails on bytes alone when the same number of requests starts', () => {
+    const result = summarize(
+      Array(7).fill(sample(['/entry.js', 100])),
+      Array(7).fill(sample(['/entry.js', 101])),
+    );
+    expect(result.ok).toBe(false);
+    expect(result.delta).toEqual({ requests: 0, encodedBytes: 1 });
+  });
 
   it('requires at least one pair', () => {
-    expect(() => compareFirstPaint([])).toThrow('complete pairs');
+    expect(() => compareFirstPaint([], sizeOf, sizeOf)).toThrow(
+      'complete pairs',
+    );
+  });
+});
+
+describe('cold Home approval', () => {
+  it('accepts queue attribution only for the exact head and a single queued PR', () => {
+    const base = 'a'.repeat(40);
+    const head = 'b'.repeat(40);
+    const event = {
+      action: 'checks_requested',
+      merge_group: {
+        head_ref: `refs/heads/gh-readonly-queue/main/pr-6244-${base}`,
+        base_ref: 'refs/heads/main',
+        base_sha: base,
+        head_sha: head,
+      },
+    };
+    expect(firstPaintApprovalSource(event, head, () => 1)).toBe(6244);
+    expect(firstPaintApprovalSource(event, head, () => 2)).toBeNull();
+    expect(firstPaintApprovalSource(event, base, () => 1)).toBeNull();
+    expect(
+      firstPaintApprovalSource({ action: 'checks_requested' }, head, () => 1),
+    ).toBeNull();
+  });
+
+  it('requires the current approval label to have come from an approved maintainer', () => {
+    const maintainers = new Set(['maintainer']);
+    const labeled = {
+      event: 'labeled',
+      label: { name: 'first-paint-approved' },
+      actor: { login: 'Maintainer' },
+    };
+    const unlabeled = { ...labeled, event: 'unlabeled' };
+    const reapplied = { ...labeled, actor: { login: 'triager' } };
+    expect(firstPaintLabelApproved([labeled], maintainers)).toBe(true);
+    expect(firstPaintLabelApproved([labeled, unlabeled], maintainers)).toBe(
+      false,
+    );
+    expect(
+      firstPaintLabelApproved([labeled, unlabeled, reapplied], maintainers),
+    ).toBe(false);
   });
 });

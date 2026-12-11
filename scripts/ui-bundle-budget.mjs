@@ -108,7 +108,7 @@ export function normalizeViteContentHashEntropy(source, knownHashes) {
   );
 }
 
-function collectBuiltContentHashes(outputDir) {
+export function collectBuiltContentHashes(outputDir) {
   const hashes = [];
   const pending = [outputDir];
   while (pending.length > 0) {
