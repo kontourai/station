@@ -390,6 +390,7 @@
   gap: var(--k-space-2);
 }
 .start-composer__workspace {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-1);
@@ -403,6 +404,11 @@
   font: inherit;
   font-size: var(--k-text-sm);
   white-space: nowrap;
+}
+.start-composer__workspace::before {
+  position: absolute;
+  inset: calc(-1 * var(--k-space-2)) 0;
+  content: "";
 }
 .start-composer__workspace svg {
   width: var(--k-space-4);
