@@ -293,9 +293,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         ) : (
           <div className="chat-workspace-header__title">
             <span title={title}>{title}</span>
-            {(isMobile || props.showMeta) && props.meta && (
-              <small>{props.meta}</small>
-            )}
+            {!compactInboxOpen &&
+              (isMobile || props.showMeta) &&
+              props.meta && <small>{props.meta}</small>}
           </div>
         )}
       </div>

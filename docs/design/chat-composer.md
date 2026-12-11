@@ -45,11 +45,6 @@ and Clear message to preserve the toolbar targets. The full summary remains in t
 and hover title, and the touch target stays at least 44px. The existing setup
 owner opens above the toolbar on desktop and as a bottom sheet on phones.
 
-With **Chat workspace** on, the model has its own chip. At composer widths of
-420px or less, Run setup folds to its marks and caret. A dot signals that the
-Agent default differs, and the accessible description and open panel still
-name the session engine and Agent default.
-
 ## Interaction stability and conversation continuity
 
 For a memory-exhausted turn restored from history, the dock offers Continue
@@ -437,11 +432,10 @@ connection. Returning to an earlier Session of the selected Agent can resume
 its engine context when Station verifies the original binding and engine
 support.
 
-With the Chat workspace preview enabled, the reply composer's model chip opens a
-searchable picker anchored to the chip on desktop and in a sheet on phones. It
-uses the current engine's catalog for changes within this chat and shows
-thinking effort on the selected model. The other engines appear under one
-**New chat** action. A compatible Agent uses the existing handoff flow.
+With **Chat workspace** enabled, **Model** in the reply composer's **Agent & model**
+panel opens a searchable picker. The picker uses the current engine's catalog
+for changes within this chat and shows thinking effort on the selected model.
+Choose a model under **Switches agent** to open the Agent handoff.
 
 New chat, the default reply composer and the handoff dialog use the shared model picker.
 Their catalogs prefer the executing engine's models; another engine's profile
@@ -1039,9 +1033,9 @@ chord are not shown on a coarse primary pointer. A touch tablet with a hardware
 keyboard loses them too; Station has no keyboard-presence signal, and that
 limit is accepted.
 
-The pill uses compact state labels such as Sending, Starting, Running,
-Thinking, and Reconnecting. During a tool call, Running includes the tool
-name and the elapsed turn time.
+The pill uses compact state labels such as Sending, Starting, Thinking, and
+Reconnecting. The **Chat workspace** preview shows **Running** with the active
+tool name and the elapsed turn time when available.
 **Sending** covers the chat's own send until Station's delivery lookup says it
 has the message; from then until the agent has its turn (no turn open on the
 server yet) the pill says **Starting**, and its detail uses the same words as

@@ -1412,9 +1412,26 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     newChatScopeRef,
   });
   const mobileInboxShown = (isMobile || compactDesktopInbox) && mobileInboxOpen;
+  const wasPreviewInboxColumn = useRef(previewInboxColumn);
   useLayoutEffect(() => {
-    if (!isMobile && !compactDesktopInbox) setMobileInboxOpen(false);
-  }, [isMobile, compactDesktopInbox, setMobileInboxOpen]);
+    const wasColumn = wasPreviewInboxColumn.current;
+    wasPreviewInboxColumn.current = previewInboxColumn;
+    if (isMobile || !chatWorkspace || wasColumn === previewInboxColumn) return;
+    if (previewInboxColumn) {
+      if (mobileInboxOpen) setDeviceSetting('inboxOpen', true);
+      setMobileInboxOpen(false);
+    } else if (isInboxOpen) {
+      setMobileInboxOpen(true);
+    }
+  }, [
+    chatWorkspace,
+    isInboxOpen,
+    isMobile,
+    mobileInboxOpen,
+    previewInboxColumn,
+    setDeviceSetting,
+    setMobileInboxOpen,
+  ]);
   const [mobileInboxToolsHost, setMobileInboxToolsHost] =
     useState<HTMLDivElement | null>(null);
   const [isChildReaderOpen, setIsChildReaderOpen] = useState(false);

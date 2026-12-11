@@ -3282,7 +3282,7 @@ function LiveConversationBody({
                 'the agent'
               }
             />
-            {(!chatWorkspace || !stopInPill) && (
+            {!chatWorkspace && (
               <>
                 {'. '}
                 <ConversationStopControl
