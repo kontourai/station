@@ -155,6 +155,25 @@ test('a refused request read renders safe refusal copy and a real retry action',
   expect(api.send).not.toHaveBeenCalled();
 });
 
+test('an unexplained read failure has one message and Retry can show a specific reason', async () => {
+  api.context
+    .mockRejectedValueOnce(new Error('Unrecognized fixture error'))
+    .mockRejectedValueOnce(
+      Object.assign(new Error('Validation failed'), {
+        status: 400,
+        stationEnvelope: true,
+        details: { formErrors: ['The original request is no longer open.'] },
+      }),
+    );
+  mount();
+  await screen.findByText("Couldn't load this request");
+  expect(screen.queryByText('Request failed.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(
+    await screen.findByText('The original request is no longer open.'),
+  ).toBeTruthy();
+});
+
 test('a definite refusal leaves the answer editable without an uncertainty warning', async () => {
   api.send.mockRejectedValueOnce(
     Object.assign(new Error('private_machine_scope'), {

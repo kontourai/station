@@ -29,7 +29,11 @@ import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { requestTroubleshoot } from '../../lib/troubleshootEvents';
 import { relativeTime } from '../../utils/relativeTime';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
-import { RequestInspectionAction } from '../attention/RequestInspectionAction';
+import {
+  RequestInspectionAction,
+  type RequestInspectionSelection,
+  RequestInspectionSurface,
+} from '../attention/RequestInspectionAction';
 import { Button } from '../Button';
 import { CheckGlyph, WarningGlyph } from '../icons/Glyph';
 import {
@@ -62,6 +66,7 @@ function ToastCard({
   swipeToDismiss = false,
   queueKey,
   onMenuOpenChange,
+  onInspect,
 }: {
   notification: Notification;
   dismissToast: (id: string) => void;
@@ -82,6 +87,7 @@ function ToastCard({
   queueKey?: string;
   /** Approval queue only: whether this card's session-grant menu is open. */
   onMenuOpenChange?: (open: boolean) => void;
+  onInspect?: (selection: RequestInspectionSelection) => void;
 }) {
   const isApproval = notification.type === 'tool-approval';
   const isActivity = notification.type === 'tool-activity';
@@ -455,11 +461,13 @@ function ToastCard({
       {!linkOnly &&
         (ownActions.length > 0 || notification.approvalReference) && (
           <div className="toast-card__actions">
-            {notification.approvalReference &&
+            {onInspect &&
+              notification.approvalReference &&
               toastStore.isCurrentScope(notification.stationScope) && (
                 <RequestInspectionAction
                   compact
                   reference={notification.approvalReference}
+                  onInspect={onInspect}
                 />
               )}
             {ownActions.map((action, index) =>
@@ -550,6 +558,8 @@ export function NotificationContainer() {
   const approvalQueueRef = useRef<HTMLDivElement>(null);
   const approvalQueueTriggerRef = useRef<HTMLButtonElement>(null);
   const [approvalQueueOpen, setApprovalQueueOpen] = useState(false);
+  const [inspection, setInspection] =
+    useState<RequestInspectionSelection | null>(null);
   /**
    * archive#1259. This popover is the one surface in the app whose own action
    * removes the control it has to hand focus back to: approving or denying the
@@ -635,7 +645,7 @@ export function NotificationContainer() {
     ({ key, phase }) => phase !== 'exiting' || !activeToastIds.has(key),
   );
   useEffect(() => {
-    if (!approvalQueueOpen) return;
+    if (!approvalQueueOpen || inspection) return;
 
     // A card's open session-grant menu owns Escape and outside presses
     // first: it closes itself and returns focus to its trigger. The queue
@@ -666,7 +676,7 @@ export function NotificationContainer() {
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [approvalQueueOpen, closeApprovalQueue]);
+  }, [approvalQueueOpen, closeApprovalQueue, inspection]);
 
   useEffect(() => {
     if (approvals.length > 0 || !approvalQueueOpen) return;
@@ -744,12 +754,12 @@ export function NotificationContainer() {
    * `/notifications` is a routed destination reachable at zero notifications.
    * An overlay with nothing to show must render nothing.
    */
-  if (activeNotifications.length === 0 && renderedToasts.length === 0)
-    return null;
+  const showStack = activeNotifications.length > 0 || renderedToasts.length > 0;
+  if (!showStack && !inspection) return null;
 
   const approvalCountLabel = `${approvals.length} pending approval${approvals.length === 1 ? '' : 's'}`;
 
-  return (
+  const stack = (
     <div
       ref={
         approvals.length || stackedTransients.length ? measureStack : undefined
@@ -814,6 +824,7 @@ export function NotificationContainer() {
                 clickable={false}
                 queueKey={approvalQueueKey}
                 onMenuOpenChange={trackToastMenu}
+                onInspect={setInspection}
               />
             ))}
           </section>
@@ -840,8 +851,8 @@ export function NotificationContainer() {
             {' · View all'}
           </Button>
           {/* In the row at every threshold: wherever the row shows, the
-              person can clear the lot from it (two toasts on a phone: one
-              card and this row). */}
+          person can clear the lot from it (two toasts on a phone: one
+          card and this row). */}
           <Button
             variant="ghost"
             size="sm"
@@ -899,5 +910,17 @@ export function NotificationContainer() {
         </div>
       )}
     </div>
+  );
+
+  return (
+    <>
+      {showStack && stack}
+      {inspection && (
+        <RequestInspectionSurface
+          selection={inspection}
+          onClose={() => setInspection(null)}
+        />
+      )}
+    </>
   );
 }

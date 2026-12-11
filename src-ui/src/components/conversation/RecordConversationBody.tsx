@@ -141,7 +141,9 @@ function RecordBody(
             <ErrorState
               variant="compact"
               title={translated?.title ?? 'Request failed'}
-              description={translated?.body}
+              description={
+                translated?.unexplained ? undefined : translated?.body
+              }
               action={
                 <Button
                   onClick={() => {

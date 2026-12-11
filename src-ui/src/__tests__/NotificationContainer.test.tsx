@@ -3,11 +3,17 @@
  */
 
 import {
+  attentionRequestQueryKey,
+  setClientCredentialResolver,
+} from '@kontourai/station-sdk';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
   act,
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -31,6 +37,23 @@ const setProject = vi.fn();
 const setLayout = vi.fn();
 const navigate = vi.fn();
 let notifications: Array<Record<string, unknown>> = [];
+const inspectionFixture = vi.hoisted(() => {
+  const fixture = { current: true };
+  return {
+    fixture,
+    authority: {
+      apiBase: 'https://station.test',
+      authorityKey: 'approval-toast-fixture',
+      isCurrent: () => fixture.current,
+    },
+  };
+});
+
+vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/ApiBaseContext')>()),
+  useApiBase: () => ({ apiBase: inspectionFixture.authority.apiBase }),
+  useHostRequestAuthorityScope: () => inspectionFixture.authority,
+}));
 
 vi.mock('../contexts/ToastContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/ToastContext')>()),
@@ -62,6 +85,171 @@ vi.mock('../contexts/NavigationContext', () => {
     ) => (selector ? selector(navigation()) : navigation()),
     useNavigationActions: navigation,
   };
+});
+
+describe('approval toast inspection', () => {
+  const reference = {
+    threadId: 'fixture-chat',
+    requestId: 'fixture-request',
+    requestEventId: 'fixture-event',
+  };
+  const reply = (data: unknown, extra?: object) =>
+    new Response(JSON.stringify({ success: true, data, ...extra }), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  const open = {
+    state: 'open',
+    reference,
+    requestType: 'permission',
+    provider: 'claude',
+    title: 'Read the review checklist',
+    openedAt: '2026-09-04T00:00:00Z',
+    answerability: { answerable: true },
+    canRespond: true,
+  };
+
+  beforeEach(() => {
+    inspectionFixture.fixture.current = true;
+    vi.stubGlobal('matchMedia', matchMediaFor({ coarse: false }));
+    setClientCredentialResolver(() => ({
+      origin: inspectionFixture.authority.apiBase,
+      credential: 'fixture',
+      requestAuthority: inspectionFixture.authority,
+    }));
+    notifications = [
+      {
+        id: 'approval-inspection',
+        message: open.title,
+        type: 'tool-approval',
+        timestamp: Date.now(),
+        dismissed: false,
+        approvalReference: reference,
+      },
+    ];
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    setClientCredentialResolver(undefined);
+  });
+
+  async function inspect() {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <main>Conversation</main>
+        <NotificationContainer />
+      </QueryClientProvider>
+    );
+    const view = render(tree());
+    fireEvent.click(screen.getByRole('button', { name: '1 pending approval' }));
+    const opener = screen.getByRole('button', { name: 'Inspect' });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Inspect request',
+    });
+    const approve = await within(dialog).findByRole('button', {
+      name: 'Approve once',
+    });
+    return {
+      opener,
+      dialog,
+      approve,
+      client,
+      refresh: () => view.rerender(tree()),
+    };
+  }
+
+  function closeInspection(dialog: HTMLElement) {
+    const close = within(dialog).getByRole('button', {
+      name: 'Close request inspection',
+    });
+    close.focus();
+    fireEvent.click(close);
+  }
+
+  test('closing inspection returns focus to its approval toast', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply(open)),
+    );
+    const { opener, dialog } = await inspect();
+    expect(document.activeElement).not.toBe(opener);
+    closeInspection(dialog);
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test('a decision receipt survives removal of the last approval toast and a failed refresh', async () => {
+    let finish!: (response: Response) => void;
+    const fetch = vi.fn(async (_url: unknown, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? new Promise<Response>((resolve) => {
+            finish = resolve;
+          })
+        : finish
+          ? new Response(null, { status: 503 })
+          : reply(open),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const { opener, dialog, approve, client, refresh } = await inspect();
+    approve.focus();
+    fireEvent.click(approve);
+    await waitFor(() => expect(finish).toBeTypeOf('function'));
+    notifications = [];
+    refresh();
+    expect(opener.isConnected).toBe(false);
+    expect(screen.getByRole('dialog', { name: 'Inspect request' })).toBe(
+      dialog,
+    );
+    await act(async () =>
+      finish(reply(null, { receipt: { commandId: 'fixture-receipt' } })),
+    );
+    expect(await within(dialog).findByText('Decision accepted.')).toBeTruthy();
+    const queryKey = attentionRequestQueryKey(
+      reference,
+      inspectionFixture.authority,
+    );
+    await act(() => client.refetchQueries({ queryKey, exact: true }));
+    expect(client.getQueryState(queryKey)?.status).toBe('error');
+    expect(within(dialog).getByText('fixture-receipt')).toBeTruthy();
+    closeInspection(dialog);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('main')),
+    );
+  });
+
+  test('a dismissed toast keeps its inspector open and refuses stale authority', async () => {
+    const fetch = vi.fn(async (_url: unknown, _init?: RequestInit) =>
+      reply(open),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const { approve, dialog, refresh } = await inspect();
+    notifications = notifications.map((notification) => ({
+      ...notification,
+      dismissed: true,
+    }));
+    refresh();
+    expect(screen.getByRole('dialog', { name: 'Inspect request' })).toBe(
+      dialog,
+    );
+    inspectionFixture.fixture.current = false;
+    fireEvent.click(approve);
+    refresh();
+    expect(within(dialog).getByRole('alert').textContent).toContain(
+      'Station authorization changed',
+    );
+    expect(
+      within(dialog).queryByRole('button', { name: 'Approve once' }),
+    ).toBeNull();
+    expect(
+      fetch.mock.calls.filter((call) => call[1]?.method === 'POST'),
+    ).toEqual([]);
+  });
 });
 
 import { NotificationContainer } from '../components/notifications/NotificationContainer';

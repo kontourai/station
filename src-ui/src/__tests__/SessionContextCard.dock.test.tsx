@@ -800,32 +800,46 @@ describe('the Activity row speaks the status ladder', () => {
 });
 
 describe('each row opens the existing surface', () => {
-  test('closing Changed files restores focus when the Branch action remounts', async () => {
-    renderDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    const opener = screen.getByRole('button', {
-      name: /^Branch feature\/parser\s*2 changed files/,
-    });
-    opener.focus();
-    fireEvent.click(opener);
-    const panel = await screen.findByRole('complementary', {
-      name: 'Active work files',
-    });
-    await resizeSurface(600);
-    await waitFor(() => expect(card()).toBeNull());
-    const close = within(panel).getByRole('button', { name: 'Close files' });
-    close.focus();
-    fireEvent.click(close);
-    expect(
-      screen.queryByRole('complementary', { name: 'Active work files' }),
-    ).toBeNull();
-    await resizeSurface(1200);
-    const remounted = await screen.findByRole('button', {
-      name: /^Branch feature\/parser\s*2 changed files/,
-    });
-    expect(remounted).not.toBe(opener);
-    await waitFor(() => expect(document.activeElement).toBe(remounted));
-  });
+  test.each([false, true])(
+    'closing Changed files respects subsequent focus moves (%s)',
+    async (moveFocus) => {
+      renderDock();
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      try {
+        await waitFor(() => expect(card()).not.toBeNull());
+        const opener = screen.getByRole('button', {
+          name: /^Branch feature\/parser\s*2 changed files/,
+        });
+        opener.focus();
+        fireEvent.click(opener);
+        const panel = await screen.findByRole('complementary', {
+          name: 'Active work files',
+        });
+        await resizeSurface(600);
+        await waitFor(() => expect(card()).toBeNull());
+        const close = within(panel).getByRole('button', {
+          name: 'Close files',
+        });
+        close.focus();
+        fireEvent.click(close);
+        expect(
+          screen.queryByRole('complementary', { name: 'Active work files' }),
+        ).toBeNull();
+        if (moveFocus) outside.focus();
+        await resizeSurface(1200);
+        const remounted = await screen.findByRole('button', {
+          name: /^Branch feature\/parser\s*2 changed files/,
+        });
+        expect(remounted).not.toBe(opener);
+        await waitFor(() =>
+          expect(document.activeElement).toBe(moveFocus ? outside : remounted),
+        );
+      } finally {
+        outside.remove();
+      }
+    },
+  );
 
   test('Activity opens Background tasks', async () => {
     renderDock();

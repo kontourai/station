@@ -30,17 +30,8 @@
  * resolved), and enumerate EVERY `button, a` under `.notification-container`
  * as an exact, ordered class-name list.
  *
- * The approval queue is deliberately NOT in this fixture, for two different
- * reasons that do not both apply to both of its parts:
- * `.notification-approval-queue__trigger` renders whenever
- * `approvals.length > 0` — nothing gates it closed — but archive#3513 is
- * scoped to the transient-toast controls named above, and the trigger
- * already clears the floor (measured independently at 180.08x44 — NOT
- * verified by this file, since it never renders here). Its PANEL's controls
- * (Allow/Deny, dismiss) genuinely are closed by default
- * (`display: none` until `.is-open`) and would need the panel opened before
- * measurement, which this file does not attempt. An approval-queue audit
- * belongs with whatever issue actually targets it.
+ * Approval coverage opens the real queue and measures Inspect alongside its
+ * neighbouring decision and dismissal actions.
  *
  * PRECONDITION / RESOURCE CLASSIFICATION: identical to
  * `BannerHost.touch-target.test.tsx` — this launches a real Chromium via
@@ -52,7 +43,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { render } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import {
   isWslHost,
@@ -159,17 +150,22 @@ function presentFixtureNotifications(showMenu: boolean): void {
   ];
 }
 
-function renderFixtureMarkup(showMenu: boolean): string {
-  presentFixtureNotifications(showMenu);
+function renderFixtureMarkup(openApproval = false): string {
   const { container, unmount } = render(<NotificationContainer />);
+  if (openApproval)
+    fireEvent.click(
+      within(container).getByRole('button', {
+        name: '1 pending approval',
+      }),
+    );
   const markup = container.innerHTML;
   unmount();
   return markup;
 }
 
-function buildFixtureHtml(showMenu = false): string {
+function fixtureHtml(openApproval = false): string {
   const css = buildFixtureCss();
-  const markup = renderFixtureMarkup(showMenu);
+  const markup = renderFixtureMarkup(openApproval);
   return `<!doctype html>
 <html>
   <head>
@@ -178,6 +174,11 @@ function buildFixtureHtml(showMenu = false): string {
   </head>
   <body>${markup}</body>
 </html>`;
+}
+
+function buildFixtureHtml(showMenu = false): string {
+  presentFixtureNotifications(showMenu);
+  return fixtureHtml();
 }
 
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
@@ -250,6 +251,75 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
             'Open chat',
           ]);
           expect(tapAreaProblems(taps, MIN_TOUCH_TARGET_PX)).toEqual([]);
+        } finally {
+          await page.close();
+        }
+      },
+    );
+
+    test.each([1440, 390])(
+      'approval Inspect has an unobstructed 44px area and the time clears dismiss at %ipx',
+      async (width) => {
+        notifications = [
+          {
+            id: 'approval-geometry',
+            type: 'tool-approval',
+            message:
+              'Read the generated report and compare its findings with the original request before making changes.',
+            timestamp: Date.now(),
+            dismissed: false,
+            approvalReference: {
+              threadId: 'fixture-chat',
+              requestId: 'fixture-request',
+              requestEventId: 'fixture-event',
+            },
+            actions: [
+              { label: 'Allow once', variant: 'primary', onClick: vi.fn() },
+              { label: 'Deny', variant: 'danger', onClick: vi.fn() },
+            ],
+          },
+        ];
+        const page = await browser.newPage({
+          viewport: { width, height: width === 390 ? 844 : 900 },
+          hasTouch: width === 390,
+          reducedMotion: 'reduce',
+        });
+        try {
+          await page.setContent(fixtureHtml(true));
+          const taps = await measureTapAreas(
+            page,
+            '.toast-card--approval :is(.toast-card__action, .toast-card__dismiss)',
+          );
+          const inspect = taps.targets.find(
+            (target) => target.name === 'Inspect',
+          );
+          if (!inspect) throw new Error('Expected the approval Inspect action');
+          expect(taps.targets.map((target) => target.name)).toEqual([
+            'Dismiss approval alert',
+            'Inspect',
+            'Allow once',
+            'Deny',
+          ]);
+          expect(
+            tapAreaProblems(
+              { ...taps, targets: [inspect] },
+              MIN_TOUCH_TARGET_PX,
+            ),
+          ).toEqual([]);
+          const time = page.locator('.toast-card--approval time');
+          expect(await time.textContent()).toBe('now');
+          const timeBox = await time.boundingBox();
+          const dismiss = await page
+            .getByRole('button', { name: 'Dismiss approval alert' })
+            .boundingBox();
+          if (!timeBox || !dismiss)
+            throw new Error('Expected the approval time and dismiss control');
+          expect(timeBox.x + timeBox.width).toBeLessThanOrEqual(dismiss.x);
+          const message = await page
+            .locator('.toast-card--approval .toast-card__message')
+            .boundingBox();
+          if (!message) throw new Error('Expected the approval message');
+          expect(dismiss.y).toBeLessThan(message.y);
         } finally {
           await page.close();
         }

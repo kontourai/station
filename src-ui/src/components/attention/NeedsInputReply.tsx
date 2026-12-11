@@ -211,6 +211,9 @@ export function NeedsInputReply({
         description="This answer belongs to another Station and can't be sent here."
       />
     );
+  const readFailure = query.isError
+    ? describeStationFailure(query.error)
+    : null;
   return (
     <form
       className="attention-answer input-reply"
@@ -229,13 +232,15 @@ export function NeedsInputReply({
       ) : !context && !changed ? (
         <ErrorState
           title={
-            query.isError
-              ? describeStationFailure(query.error).title
-              : 'Input request unavailable'
+            readFailure?.unexplained
+              ? "Couldn't load this request"
+              : (readFailure?.title ?? 'Input request unavailable')
           }
           description={
-            query.isError
-              ? describeStationFailure(query.error).body
+            readFailure
+              ? readFailure.unexplained
+                ? undefined
+                : readFailure.body
               : "Couldn't confirm this chat can accept a reply. Your draft is saved."
           }
           action={<Button onClick={() => void query.refetch()}>Retry</Button>}

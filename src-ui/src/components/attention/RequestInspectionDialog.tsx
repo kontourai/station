@@ -267,14 +267,19 @@ export function RequestInspectionDialog({
   reference,
   authority,
   openHref,
+  focusReturn,
   onClose,
 }: {
   reference: AttentionRequestReference;
   authority: CapturedAuthority;
   openHref?: string;
+  focusReturn?: readonly HTMLElement[];
   onClose: () => void;
 }) {
   useDecisionSurface('request-inspection-dialog');
+  const [returnFocusTarget] = useState(() =>
+    focusReturn?.find((element) => element.isConnected),
+  );
   const answer = useApprovalAnswering(authority.apiBase);
   const {
     attempted,
@@ -296,6 +301,7 @@ export function RequestInspectionDialog({
       title="Inspect request"
       closeLabel="Close request inspection"
       onClose={onClose}
+      returnFocusTarget={returnFocusTarget}
       footer={
         <>
           {openHref ? (
@@ -315,6 +321,15 @@ export function RequestInspectionDialog({
           <p role="alert">
             Station authorization changed. Close and inspect the request again.
           </p>
+        ) : response.isSuccess ? (
+          <div role="status">
+            <p>Decision accepted.</p>
+            {receiptId ? (
+              <p>
+                Receipt: <code>{receiptId}</code>
+              </p>
+            ) : null}
+          </div>
         ) : failure ? (
           <ReadFailure
             thing="this request"
@@ -325,15 +340,6 @@ export function RequestInspectionDialog({
           />
         ) : query.isLoading ? (
           <SkeletonList count={3} label="Checking the exact request" />
-        ) : response.isSuccess ? (
-          <div role="status">
-            <p>Decision accepted.</p>
-            {receiptId ? (
-              <p>
-                Receipt: <code>{receiptId}</code>
-              </p>
-            ) : null}
-          </div>
         ) : response.isError ? null : result?.state === 'open' ? (
           <>
             <h3>{result.title}</h3>
