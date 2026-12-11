@@ -208,6 +208,13 @@ function classify(method: string, rawPath: string): Surface | undefined {
     APPROVAL_ANSWERS.some(([m, pattern]) => m === method && pattern.test(path))
   )
     return { kind: 'approval-answer', command: false };
+  if (
+    read &&
+    /^\/api\/orchestration\/sessions\/[^/]+\/(?:input-requests|requests)\/[^/]+$/.test(
+      path,
+    )
+  )
+    return { kind: 'approval-answer', command: false };
   if (method === 'POST' && path === COMMANDS_PATH)
     return { kind: 'approval-answer', command: true };
   if (LIST_PATHS.has(path))

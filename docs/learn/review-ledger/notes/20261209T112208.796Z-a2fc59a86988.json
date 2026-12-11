@@ -1,0 +1,35 @@
+{
+  "revision": "311c288e2e576eae4913418e62625a934c52f6ff",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Rechecked the Inbox pairing and approval card decision paths and the documented request handling. Accepted decisions update the viewer's Inbox from the mutation result, including when the card closes before the request completes.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Rechecked the Inbox pairing and approval card decision paths and the documented request handling. Accepted decisions update the viewer's Inbox from the mutation result, including when the card closes before the request completes.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed paired approval dispatch and Station authority against the session contract. Older peers may return an approval request ID without an event ID. Confirmed decisions retire the matching Inbox entry in the current viewer scope, and exact-event handling keeps newer requests distinct.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed paired approval dispatch and Station authority against the session contract. Older peers may return an approval request ID without an event ID. Confirmed decisions retire the matching Inbox entry in the current viewer scope, and exact-event handling keeps newer requests distinct.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed paired approval dispatch and Station authority against the session contract. Older peers may return an approval request ID without an event ID. Confirmed decisions retire the matching Inbox entry in the current viewer scope, and exact-event handling keeps newer requests distinct.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed paired approval dispatch and Station authority against the session contract. Older peers may return an approval request ID without an event ID. Confirmed decisions retire the matching Inbox entry in the current viewer scope, and exact-event handling keeps newer requests distinct.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the Inbox popover against the documented attention and approval workflow. The popover consumes shared mutation evidence and retains its own confirmed receipt and focus.","inputs":["src-ui/src/components/notifications/NotificationHistory.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the review-layout decision flow against its responsibility boundaries. Bulk review publishes only results that succeeded, even if the originating view closes while the requests complete.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Reviewed the review-layout decision flow against its responsibility boundaries. Bulk review publishes only results that succeeded, even if the originating view closes while the requests complete.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the review-layout decision flow against its responsibility boundaries. Bulk review publishes only results that succeeded, even if the originating view closes while the requests complete.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Rechecked the Inbox overview, filters and links against the documented usage. Deep links resolve through the scoped request identity, and accepted decisions propagate from the mutation to the page and popover.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Rechecked the Inbox overview, filters and links against the documented usage. Deep links resolve through the scoped request identity, and accepted decisions propagate from the mutation to the page and popover.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Rechecked the Inbox overview, filters and links against the documented usage. Deep links resolve through the scoped request identity, and accepted decisions propagate from the mutation to the page and popover.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Rechecked the Inbox overview, filters and links against the documented usage. Deep links resolve through the scoped request identity, and accepted decisions propagate from the mutation to the page and popover.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rechecked the Inbox overview, filters and links against the documented usage. Deep links resolve through the scoped request identity, and accepted decisions propagate from the mutation to the page and popover.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]}
+  ]
+}

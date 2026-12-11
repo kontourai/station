@@ -1,666 +1,520 @@
+import {
+  isNeedsYouAttentionItem,
+  isPendingAttentionItem,
+} from '@kontourai/station-contracts/attention';
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
+import type { AttentionItem } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
+import { useEffect, useRef, useState } from 'react';
+import { AttentionDecisionReceipt } from '../components/attention/AttentionCard';
 import {
-  type AttentionItem,
-  acknowledgeAttentionItem,
-  dismissNotification,
-  useQueryClient,
-} from '@kontourai/station-sdk';
-import { useMutation } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AttentionSection } from '../components/attention/AttentionSection';
+  AttentionSection,
+  UnavailableAttentionSources,
+} from '../components/attention/AttentionSection';
+import { Button } from '../components/Button';
+import { IconButton } from '../components/IconButton';
+import { SearchGlyph, SettingsGlyph } from '../components/icons/Glyph';
+import { failedTurnPairs } from '../components/notifications/failed-turn-pairs';
+import { InboxUpdateRows } from '../components/notifications/InboxUpdateRows';
 import {
-  attentionDoneKey,
-  offerAttentionMarkedDone,
-} from '../components/attention/markAttentionDone';
-import { ConfirmModal } from '../components/modals/ConfirmModal';
-import { NotificationSection } from '../components/notifications/NotificationSection';
+  INBOX_EMPTY_DESCRIPTION,
+  inboxUpdates,
+  useInboxUpdateCompletion,
+} from '../components/notifications/inbox-updates';
+import {
+  attentionKindMark,
+  InboxMarkTile,
+  notificationMark,
+} from '../components/notifications/inboxPresentation';
 import { PersonMentionsSection } from '../components/notifications/PersonMentionsSection';
+import {
+  formatSnoozeUntil,
+  isDeferredNotification,
+  useInboxSnooze,
+} from '../components/notifications/snooze';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import {
   describeReadFailureDetail,
   Empty,
   ErrorState,
+  FilteredEmpty,
   readFailureRetryable,
   SkeletonList,
 } from '../components/state';
-import { useApiBase } from '../contexts/ApiBaseContext';
+import { Tabs, tabElementId, tabPanelElementId } from '../components/Tabs';
 import { useNavigation } from '../contexts/NavigationContext';
+import { useProjects } from '../contexts/ProjectsContext';
 import { toastStore, useNotificationHistory } from '../contexts/ToastContext';
 import { useAttentionInbox } from '../hooks/useAttentionInbox';
-import { useAttentionPendingTotal } from '../hooks/useAttentionPendingTotal';
+import { useIsMobile } from '../hooks/useIsMobile';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../lib/startup-presentation';
 import {
   attentionKindLabel,
-  countPendingAttention,
-  isAcknowledgeableAttentionItem,
-  pendingAttentionItems,
+  isPendingPairingRequest,
 } from '../utils/attention';
-import { errorText } from '../utils/errorText';
 import { notificationCategoryLabel } from '../utils/notificationLabels';
-import { StationUiError } from '../utils/StationUiError';
-import '../views/page-layout.css';
-import './NotificationsPage.css';
-import { Button } from '../components/Button';
-import { SearchGlyph } from '../components/icons/Glyph';
-import { failedTurnPairs } from '../components/notifications/failed-turn-pairs';
-import {
-  attentionKindMark,
-  InboxMarkTile,
-  notificationMark,
-} from '../components/notifications/inboxPresentation';
-import {
-  formatSnoozeUntil,
-  isDeferredNotification,
-  useInboxSnooze,
-} from '../components/notifications/snooze';
-import {
-  offerUndoableAction,
-  usePendingUndoKeys,
-} from '../components/undo/undoable-actions';
 import {
   EMPTY_NOTIFICATION_HISTORY_FILTERS,
   filterNotificationHistory,
-  hasNotificationHistoryFilters,
-  isNotificationHistoryDateRangeValid,
   type NotificationHistoryFilters,
-  notificationHistoryCategories,
+  notificationProjectSlug,
   readNotificationHistoryFilters,
   writeNotificationHistoryFilters,
 } from './notificationHistoryFilters';
+import '../views/page-layout.css';
+import './NotificationsPage.css';
 
-/**
- * The bulk acknowledgement keeps its own word: it acts on every eligible
- * attention row at once, behind a confirmation, not on one row.
- */
-const BULK_ACKNOWLEDGE_LABEL = 'Dismiss';
-
-const notificationDoneKey = (id: string) => `inbox-notification:${id}`;
+const INBOX_TABS_ID = 'station-inbox';
 
 export function NotificationsPage() {
   const { navigate } = useNavigation();
-  const { apiBase } = useApiBase();
+  const { projects } = useProjects();
+  const mobile = useIsMobile();
   const inbox = useAttentionInbox();
-  const [showDismissConfirm, setShowDismissConfirm] = useState(false);
-  const [filters, setFilters] = useState(() =>
-    readNotificationHistoryFilters(new URLSearchParams(window.location.search)),
-  );
-  const [approvalTarget, setApprovalTarget] = useState(
-    () => new URLSearchParams(window.location.search).get('approval') ?? '',
-  );
-  const [pairingTarget, setPairingTarget] = useState(
-    () => new URLSearchParams(window.location.search).get('pairing') ?? '',
-  );
-  const loadError =
-    inbox.attentionQuery.error ?? inbox.notificationsQuery.error;
-  const filtered = useMemo(
-    () => filterNotificationHistory(inbox.items, inbox.notifications, filters),
-    [filters, inbox.items, inbox.notifications],
-  );
-  // One failed run is one row: the failed-Session item stands for its
-  // thread's failed-turn notification whether it is still pending or was
-  // already marked done, so the notification never comes back on its own.
-  const pairs = useMemo(
-    () => failedTurnPairs(inbox.items, inbox.notifications),
-    [inbox.items, inbox.notifications],
-  );
-  const paired = useMemo(() => new Set([...pairs.values()].flat()), [pairs]);
-  // A chip is offered only for rows the page lists. A failed run's
-  // notification is folded into its Session row, so a chip for it would lead
-  // to a filter that matches nothing ("0 of 1").
-  const categories = useMemo(
-    () =>
-      notificationHistoryCategories(
-        inbox.items,
-        inbox.notifications.filter(
-          (notification) => !paired.has(notification.id),
-        ),
-        filters.categories,
-      ),
-    [filters.categories, inbox.items, inbox.notifications, paired],
-  );
-  const filtersActive = hasNotificationHistoryFilters(filters);
-  const exactApproval = useMemo(
-    () =>
-      approvalTarget
-        ? (inbox.items.find(
-            (item) =>
-              item.kind === 'approval' &&
-              item.source.notificationId === approvalTarget,
-          ) ?? null)
-        : null,
-    [approvalTarget, inbox.items],
-  );
-  const exactApprovalNotification = useMemo(
-    () =>
-      approvalTarget
-        ? (inbox.notifications.find(
-            (notification) =>
-              notification.id === approvalTarget &&
-              notification.source === 'approval-inbox' &&
-              notification.category === 'approval-request',
-          ) ?? null)
-        : null,
-    [approvalTarget, inbox.notifications],
-  );
-  const exactPairing = useMemo(
-    () =>
-      pairingTarget
-        ? (inbox.items.find(
-            (item) =>
-              item.kind === 'device-pairing' &&
-              item.source.requestId === pairingTarget,
-          ) ?? null)
-        : null,
-    [pairingTarget, inbox.items],
-  );
-  // Rows marked done whose write still waits behind its Undo read as gone.
-  const markingDone = usePendingUndoKeys();
-  const attentionItems = useMemo(() => {
-    const pending = pendingAttentionItems(filtered.items);
-    const targets = [exactApproval, exactPairing].flatMap((item) =>
-      item && !pending.some((pendingItem) => pendingItem.id === item.id)
-        ? [item]
-        : [],
-    );
-    return [...targets, ...pending].filter(
-      (item) => !markingDone.has(attentionDoneKey(item.id)),
-    );
-  }, [exactApproval, exactPairing, filtered.items, markingDone]);
-  // The heading's count leaves out rows hidden behind a pending Undo, so it
-  // never counts a row the list no longer shows. It is the bell badge's number
-  // too: both read `useAttentionPendingTotal`.
-  const pendingTotal = useAttentionPendingTotal(inbox);
-  const dismissibleItems = attentionItems.filter(
-    isAcknowledgeableAttentionItem,
-  );
+  const current = inbox.authority?.isCurrent();
   const snooze = useInboxSnooze();
-  // Snoozed rows leave their lists until they come back, and are listed
-  // together below with the time each returns. Off while the preview is.
-  const snoozedItems = useMemo(
-    () =>
-      snooze.enabled ? filtered.items.filter((item) => item.snoozedUntil) : [],
-    [filtered.items, snooze.enabled],
+  const completion = useInboxUpdateCompletion(inbox);
+  const [params, setParams] = useState(
+    () => new URLSearchParams(window.location.search),
   );
-  const deferredNotifications = useMemo(
-    () =>
-      snooze.enabled
-        ? filtered.notifications.filter((notification) =>
-            isDeferredNotification(notification),
-          )
-        : [],
-    [filtered.notifications, snooze.enabled],
-  );
-  const activityTotal = inbox.notifications.filter(
-    (notification) =>
-      !paired.has(notification.id) &&
-      !(snooze.enabled && isDeferredNotification(notification)),
-  ).length;
-  const activityNotifications = useMemo(() => {
-    const current = filtered.notifications.filter(
-      (notification) =>
-        !deferredNotifications.includes(notification) &&
-        !paired.has(notification.id) &&
-        !markingDone.has(notificationDoneKey(notification.id)),
-    );
-    return exactApprovalNotification &&
-      !current.some(
-        (notification) => notification.id === exactApprovalNotification.id,
-      )
-      ? [exactApprovalNotification, ...current]
-      : current;
-  }, [
-    deferredNotifications,
-    exactApprovalNotification,
-    filtered.notifications,
-    paired,
-    markingDone,
-  ]);
-  const queryClient = useQueryClient();
-  const currentApiBase = useRef(apiBase);
-  currentApiBase.current = apiBase;
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['attention'] }),
-      queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-    ]);
-  const markAttentionDone = (item: AttentionItem) => {
-    const base = apiBase;
-    offerAttentionMarkedDone({
-      item,
-      pairedIds: pairs.get(item.id) ?? [],
-      apiBase: base,
-      isCurrent: () => currentApiBase.current === base,
-      refresh,
-    });
-  };
-  const markNotificationDone = (id: string) => {
-    const base = apiBase;
-    offerUndoableAction({
-      key: notificationDoneKey(id),
-      message: 'Notification dismissed',
-      restoredMessage: 'Notification restored',
-      failureMessage: "Couldn't dismiss the notification.",
-      isCurrent: () => currentApiBase.current === base,
-      commit: async () => {
-        await dismissNotification(id);
-        await refresh();
-      },
-    });
-  };
-  const dismissAllAttention = useMutation({
-    // `allSettled`, not `all`: these acknowledgements are independent and
-    // already persisted server-side one by one, so there is nothing to roll
-    // back. Rejecting the batch on the first failure (#890 review) discarded
-    // the outcome of every other item — a single failure reported the whole
-    // dismissal as failed while most of it had in fact happened. Settle them
-    // all, then report only what actually failed, with a count so the user
-    // knows the batch was partial rather than lost.
-    mutationFn: async () => {
-      // #1536 D8 review M1: a standing notice is not one of these. It is
-      // still true after the dismissal, the server refuses its
-      // acknowledgement, and posting one anyway would report a failure for
-      // every batch that contained it.
-      const outcomes = await Promise.allSettled(
-        dismissibleItems.map((item) =>
-          acknowledgeAttentionItem(item.id, apiBase),
-        ),
-      );
-      // A failed run's notification goes with its row, as one row's Mark
-      // done takes it too.
-      await Promise.allSettled(
-        dismissibleItems.flatMap((item) =>
-          (pairs.get(item.id) ?? []).map((id) => dismissNotification(id)),
-        ),
-      );
-      const failures = outcomes.filter(
-        (outcome) => outcome.status === 'rejected',
-      );
-      if (failures.length === 0) return;
-      throw new StationUiError(
-        `${failures.length} of ${outcomes.length} could not be dismissed: ${errorText(failures[0].reason)}`,
-      );
-    },
-    // Settled, not success: a partial batch still dismissed some items, and
-    // the rows that did clear must leave the inbox even though the mutation
-    // reports failure. The refetch is the source of truth for what remains.
-    onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['attention'] });
-    },
-    onSuccess: () => {
-      // The confirm is answered; leaving it open re-rendered it against the
-      // now-empty queue as "Dismiss 0 items needing attention?" over a page
-      // that had already dismissed them — a live confirmation for an action
-      // with nothing left to act on. On failure it stays open, carrying the
-      // error.
-      setShowDismissConfirm(false);
-    },
-  });
-
-  const updateFilters = useCallback((next: NotificationHistoryFilters) => {
-    const url = new URL(window.location.href);
-    url.search = writeNotificationHistoryFilters(
-      url.searchParams,
-      next,
-    ).toString();
-    window.history.replaceState(window.history.state, '', url);
-    setFilters(next);
-  }, []);
-
+  const [linkSelection, setLinkSelection] = useState<{
+    key: string;
+    tab: NotificationHistoryFilters['tab'];
+  }>();
   useEffect(() => {
-    const syncFromLocation = () => {
-      const params = new URLSearchParams(window.location.search);
-      setFilters(readNotificationHistoryFilters(params));
-      setApprovalTarget(params.get('approval') ?? '');
-      setPairingTarget(params.get('pairing') ?? '');
-    };
-    window.addEventListener('popstate', syncFromLocation);
-    return () => window.removeEventListener('popstate', syncFromLocation);
+    const sync = () => setParams(new URLSearchParams(window.location.search));
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
   }, []);
-
-  // 6-OPS-23 shape: the frame a page owns is known before its data is. This
-  // used to replace the WHOLE page — header, title, settings link and all —
-  // with one grey sentence, so for the length of the read the route rendered
-  // nothing that identified it. Header first, skeleton only the list the page
-  // is actually waiting on.
-  if (inbox.attentionQuery.isLoading || inbox.notificationsQuery.isLoading) {
-    return (
-      <div className="notifications-page">
-        <NotificationsHeader
-          dismissibleCount={0}
-          filtered={false}
-          onDismissAll={() => setShowDismissConfirm(true)}
-          onOpenSettings={() =>
-            navigate('/settings', { view: 'notifications' })
-          }
-        />
-        {/* The reader's own mentions (#4799), whatever else is pending. */}
-        <PersonMentionsSection />
-        <SkeletonList count={4} label="Loading notifications" />
-        <RecentAppMessages />
-      </div>
-    );
+  const filters = readNotificationHistoryFilters(params);
+  const updateFilters = (next: NotificationHistoryFilters) => {
+    const url = new URL(window.location.href);
+    const search = writeNotificationHistoryFilters(url.searchParams, next);
+    url.search = search.toString();
+    window.history.replaceState(window.history.state, '', url);
+    if (next.query) search.set('q', next.query);
+    setParams(search);
+  };
+  const approval = params.has('station')
+    ? undefined
+    : (params.get('approval') ?? undefined);
+  const pairing = params.has('station')
+    ? undefined
+    : (params.get('pairing') ?? undefined);
+  const toolRequest = params.has('station')
+    ? undefined
+    : (params.get('toolRequest') ?? undefined);
+  const linkKey = approval
+    ? `approval:${approval}`
+    : pairing
+      ? `device-pairing:${pairing}`
+      : toolRequest
+        ? `tool-request:${toolRequest}`
+        : undefined;
+  const linkedRequest = linkKey
+    ? inbox.items.find(
+        (item) =>
+          (item.kind === 'approval' &&
+            approval === item.source.notificationId) ||
+          (item.kind === 'device-pairing' &&
+            pairing === item.source.requestId) ||
+          (item.kind === 'tool-request' &&
+            toolRequest === item.source.requestId),
+      )
+    : undefined;
+  const focused =
+    linkedRequest && isPendingAttentionItem(linkedRequest)
+      ? linkedRequest
+      : undefined;
+  const focusedSnoozed =
+    snooze.enabled && linkedRequest?.snoozedUntil ? linkedRequest : undefined;
+  const { error, loading } = inbox;
+  const attentionReady =
+    inbox.attentionComplete && inbox.unavailableSources.length === 0;
+  const allReady = attentionReady && inbox.notificationsComplete;
+  const missingTarget =
+    !!current && !!linkKey && inbox.attentionComplete && !linkedRequest;
+  const selectedLink =
+    linkSelection?.key === linkKey ? linkSelection : undefined;
+  if (!selectedLink) {
+    const initialTab = linkedRequest?.snoozedUntil
+      ? 'snoozed'
+      : focused
+        ? 'all'
+        : filters.tab;
+    if (linkKey && current && inbox.attentionComplete) {
+      setLinkSelection({ key: linkKey, tab: initialTab });
+    } else if (linkSelection) {
+      setLinkSelection(undefined);
+    }
   }
-  // the failure branch dropped the header the wait branch above
-  // deliberately preserves, so a read that failed took the route's own title,
-  // Clear and Settings controls down with it. The frame a page owns does not
-  // depend on the read (6-OPS-23) — in a wait OR in a failure.
-  if (loadError) {
-    return (
-      <div className="notifications-page">
-        <NotificationsHeader
-          dismissibleCount={0}
-          filtered={false}
-          onDismissAll={() => setShowDismissConfirm(true)}
-          onOpenSettings={() =>
-            navigate('/settings', { view: 'notifications' })
+  const tab = selectedLink?.tab ?? filters.tab;
+  const activeTab = tab === 'snoozed' && !snooze.enabled ? 'all' : tab;
+  const wakeItem = (item: AttentionItem) => {
+    const onLinkedWake =
+      selectedLink && item === focusedSnoozed
+        ? () => {
+            if (!inbox.authority?.isCurrent()) return;
+            setLinkSelection((selection) =>
+              selection === selectedLink
+                ? { ...selection, tab: 'all' }
+                : selection,
+            );
           }
-        />
-        <ErrorState
-          title="Couldn't load notifications"
-          description={describeReadFailureDetail(loadError)}
-          onRetry={
-            readFailureRetryable(loadError)
-              ? () => void inbox.retry()
-              : undefined
-          }
-        />
-        <RecentAppMessages />
-      </div>
-    );
-  }
+        : undefined;
+    snooze.unsnooze(item, onLinkedWake);
+  };
+  const pairs = failedTurnPairs(inbox.items, inbox.notifications);
+  const paired = new Set([...pairs.values()].flat());
+  const notifications = inbox.notifications.filter(
+    (item) => !paired.has(item.id),
+  );
+  const listedItems = inbox.items.filter(
+    (item) =>
+      isPendingAttentionItem(item) || (snooze.enabled && item.snoozedUntil),
+  );
+  const projectSlugs = new Set([
+    ...listedItems.map((item) => item.projectSlug ?? 'none'),
+    ...notifications.map((item) => notificationProjectSlug(item) ?? 'none'),
+  ]);
+  const snoozedCount = snooze.enabled
+    ? listedItems.filter((item) => item.snoozedUntil).length +
+      notifications.filter((item) => isDeferredNotification(item)).length
+    : 0;
+  const narrowed = Boolean(filters.query.trim() || filters.project);
+  const filtered = filterNotificationHistory(
+    listedItems,
+    notifications,
+    filters,
+  );
+  const needsYou = filtered.items.filter(isNeedsYouAttentionItem);
+  const pending =
+    focused && !needsYou.includes(focused) ? [focused, ...needsYou] : needsYou;
+  const history = filtered.notifications.filter(
+    (item) => !snooze.enabled || !isDeferredNotification(item),
+  );
+  const updates = inboxUpdates(filtered.items, history, paired).filter(
+    (row) => !completion.phase(row),
+  );
+  const snoozedItems = filtered.items.filter((item) => item.snoozedUntil);
+  if (focusedSnoozed && !snoozedItems.includes(focusedSnoozed))
+    snoozedItems.unshift(focusedSnoozed);
+  const snoozedNotifications = filtered.notifications.filter((item) =>
+    isDeferredNotification(item),
+  );
+  const hasSnoozed = snoozedItems.length > 0 || snoozedNotifications.length > 0;
+  const empty =
+    pending.length === 0 && (activeTab !== 'all' || updates.length === 0);
+  const showEmpty =
+    empty &&
+    (activeTab === 'all' ? allReady : attentionReady) &&
+    !missingTarget;
+  const showNeedsYou =
+    pending.length > 0 ||
+    (attentionReady &&
+      !missingTarget &&
+      (activeTab === 'needs-you' || (allReady && !showEmpty)));
+  const filteredEmpty = (
+    <FilteredEmpty
+      query={filters.query}
+      title="Nothing matches this filter"
+      clearLabel="Show all"
+      onClear={() =>
+        updateFilters({ ...EMPTY_NOTIFICATION_HISTORY_FILTERS, tab: activeTab })
+      }
+    />
+  );
 
   return (
-    <>
-      <div className="notifications-page">
-        <NotificationsHeader
-          dismissibleCount={dismissibleItems.length}
-          filtered={filtersActive}
-          onDismissAll={() => setShowDismissConfirm(true)}
-          isDismissing={dismissAllAttention.isPending}
-          onOpenSettings={() =>
-            navigate('/settings', { view: 'notifications' })
-          }
+    <div className="notifications-page">
+      <PageFrameActions>
+        <IconButton
+          aria-label="Notification settings"
+          onClick={() => navigate('/settings', { view: 'notifications' })}
+        >
+          <SettingsGlyph />
+        </IconButton>
+      </PageFrameActions>
+      <div
+        className={`notifications-page__filter-row${mobile ? ' notifications-page__filter-row--mobile' : ''}`}
+      >
+        <Tabs
+          id={INBOX_TABS_ID}
+          aria-label="Inbox views"
+          fill={mobile}
+          activation="automatic"
+          activeKey={activeTab}
+          onSelect={(key) => {
+            const url = new URL(window.location.href);
+            for (const selector of ['approval', 'pairing', 'toolRequest'])
+              url.searchParams.delete(selector);
+            const search = writeNotificationHistoryFilters(url.searchParams, {
+              ...filters,
+              tab: key as NotificationHistoryFilters['tab'],
+            });
+            url.search = search.toString();
+            window.history.replaceState(window.history.state, '', url);
+            setParams(search);
+          }}
+          items={[
+            { key: 'all', label: 'All' },
+            {
+              key: 'needs-you',
+              label: 'Needs you',
+              count: inbox.attentionComplete ? inbox.needsYouCount : undefined,
+            },
+            ...(snooze.enabled
+              ? [
+                  {
+                    key: 'snoozed',
+                    label: 'Snoozed',
+                    count: allReady ? snoozedCount : undefined,
+                  },
+                ]
+              : []),
+          ]}
         />
-        {inbox.pendingCount === 0 &&
-        inbox.notifications.length === 0 &&
-        // A snoozed item still has a row to lift its snooze from.
-        !(snooze.enabled && inbox.items.some((item) => item.snoozedUntil)) &&
-        inbox.unavailableSources.length === 0 &&
-        !approvalTarget &&
-        !pairingTarget ? (
-          /* when BOTH regions are empty they collapse into one PROMINENT
-             empty, not a paragraph floating at the top of an empty page.
-             #2064 review (c): NOT when a source could not be read. This
-             branch does not mount AttentionSection at all, so a partial read
-             skipped the gap notice entirely and answered with the most
-             confident sentence on the page — "Nothing needs your attention
-             right now" on evidence that does not support it. An unreadable
-             source keeps the sectioned layout, which says what it could not
-             read. */
-          // The person's own mentions decide whether this is truly empty.
-          <PersonMentionsSection
-            loading={<SkeletonList count={4} label="Loading notifications" />}
-            empty={
-              <Empty
-                variant="prominent"
-                label="All caught up"
-                description="Nothing needs your attention right now."
-              />
+        <div className="notifications-page__filter-controls">
+          <Select
+            aria-label="Project"
+            value={filters.project}
+            onChange={(event) =>
+              updateFilters({ ...filters, project: event.target.value })
             }
+          >
+            <option value="">All projects</option>
+            {[...projectSlugs]
+              .filter((slug) => slug !== 'none')
+              .sort()
+              .map((slug) => (
+                <option key={slug} value={slug}>
+                  {projects.find((project) => project.slug === slug)?.name ??
+                    slug}
+                </option>
+              ))}
+            {projectSlugs.has('none') && (
+              <option value="none">No project</option>
+            )}
+            {filters.project && !projectSlugs.has(filters.project) && (
+              <option value={filters.project}>Selected project</option>
+            )}
+          </Select>
+          <label className="notifications-page__search">
+            <SearchGlyph className="notifications-page__search-glyph" />
+            <input
+              aria-label="Search the inbox"
+              className="notifications-page__search-input"
+              type="search"
+              placeholder="Search the inbox…"
+              value={filters.query}
+              onChange={(event) =>
+                updateFilters({ ...filters, query: event.target.value })
+              }
+            />
+          </label>
+        </div>
+      </div>
+      <div
+        className="notifications-page__panel"
+        role="tabpanel"
+        id={tabPanelElementId(INBOX_TABS_ID, activeTab)}
+        aria-labelledby={tabElementId(INBOX_TABS_ID, activeTab)}
+      >
+        {current && missingTarget && (
+          <p role="status">
+            {approval
+              ? 'That approval request is no longer available.'
+              : pairing
+                ? 'That pairing request is no longer available.'
+                : 'That tool request is no longer available.'}
+          </p>
+        )}
+        {!current ? (
+          <ErrorState
+            title="Couldn't load the inbox"
+            description="Connect to this Station to see its inbox."
           />
+        ) : loading &&
+          !inbox.attentionComplete &&
+          !inbox.notificationsComplete ? (
+          <SkeletonList label="Loading inbox" count={4} />
         ) : (
           <>
-            {/* The reader's own mentions (#4799), above their inbox. */}
-            <PersonMentionsSection />
-            <NotificationHistoryFilterBar
-              categories={categories}
-              filters={filters}
-              onChange={updateFilters}
-            />
-            <AttentionSection
-              items={attentionItems}
-              pendingTotal={pendingTotal}
-              pendingVisible={countPendingAttention(attentionItems)}
-              pendingPairingCount={
-                inbox.items.filter(
-                  (item) =>
-                    item.kind === 'device-pairing' && item.viewerCanDecide,
-                ).length
-              }
-              filtered={filtersActive}
-              focusedApprovalId={approvalTarget || undefined}
-              focusedPairingRequestId={pairingTarget || undefined}
-              unavailableSources={inbox.unavailableSources}
-              onMarkDone={markAttentionDone}
-            />
-            {approvalTarget && !exactApproval && !exactApprovalNotification && (
-              <p role="status">That approval request is no longer available.</p>
-            )}
-            {pairingTarget && !exactPairing && (
-              <p role="status">That pairing request is no longer available.</p>
-            )}
-            <NotificationSection
-              notifications={activityNotifications}
-              onDismiss={markNotificationDone}
-              filtered={filtersActive}
-              focusedNotificationId={
-                exactApproval ? undefined : approvalTarget || undefined
-              }
-              summary={
-                <span
-                  className="notifications-page__result-summary"
-                  aria-live="polite"
-                >
-                  Showing {activityNotifications.length} of {activityTotal}{' '}
-                  activity items
-                </span>
-              }
-            />
-            {snoozedItems.length + deferredNotifications.length > 0 && (
-              <SnoozedSection
-                items={snoozedItems}
-                notifications={deferredNotifications}
-                onUnsnooze={snooze.unsnooze}
-                isUnsnoozing={snooze.unsnoozePending}
-                unsnoozingItemId={snooze.unsnoozingItemId}
+            {error && (
+              <ErrorState
+                title="Couldn't load the inbox"
+                description={describeReadFailureDetail(error)}
+                onRetry={
+                  readFailureRetryable(error)
+                    ? () => void inbox.retry()
+                    : undefined
+                }
               />
+            )}
+            <UnavailableAttentionSources sources={inbox.unavailableSources} />
+            {activeTab === 'snoozed' ? (
+              allReady && narrowed && !hasSnoozed ? (
+                filteredEmpty
+              ) : (
+                (hasSnoozed || (allReady && !missingTarget)) && (
+                  <SnoozedSection
+                    items={snoozedItems}
+                    notifications={snoozedNotifications}
+                    focusedInstanceKey={
+                      focusedSnoozed && requestInstanceKey(focusedSnoozed)
+                    }
+                    receiptFor={inbox.receiptFor}
+                    onUnsnooze={wakeItem}
+                    isUnsnoozing={snooze.unsnoozePending}
+                    unsnoozingInstanceKey={snooze.unsnoozingInstanceKey}
+                  />
+                )
+              )
+            ) : (
+              <>
+                {activeTab === 'all' && (
+                  <PersonMentionsSection
+                    empty={
+                      showEmpty && !narrowed && !snoozedCount ? (
+                        <Empty
+                          variant="prominent"
+                          label="Nothing needs you"
+                          description={INBOX_EMPTY_DESCRIPTION}
+                        />
+                      ) : undefined
+                    }
+                  />
+                )}
+                {showEmpty && narrowed
+                  ? filteredEmpty
+                  : showNeedsYou && (
+                      <AttentionSection
+                        items={pending}
+                        pendingTotal={inbox.needsYouCount}
+                        pendingVisible={pending.length}
+                        pendingPairingCount={
+                          inbox.items.filter(isPendingPairingRequest).length
+                        }
+                        filtered={narrowed}
+                        focusedInstanceKey={
+                          focused && requestInstanceKey(focused)
+                        }
+                        receiptFor={inbox.receiptFor}
+                      />
+                    )}
+                {activeTab === 'all' && inbox.notificationsLoading && (
+                  <SkeletonList
+                    label="Loading inbox"
+                    count={pending.length ? 1 : 4}
+                  />
+                )}
+                {activeTab === 'all' && updates.length > 0 && (
+                  <PageSection
+                    region
+                    title={`Updates · ${updates.length}`}
+                    actions={
+                      updates.some(completion.eligible) ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => completion.offer(updates, true)}
+                        >
+                          Mark all done
+                        </Button>
+                      ) : undefined
+                    }
+                  >
+                    <div className="notifications-page__list">
+                      <InboxUpdateRows
+                        rows={updates}
+                        inbox={inbox}
+                        completion={completion}
+                      />
+                    </div>
+                  </PageSection>
+                )}
+                {activeTab === 'all' && <RecentAppMessages />}
+              </>
             )}
           </>
         )}
-        <RecentAppMessages />
       </div>
-      {/*
-       * archive#3779: the bulk action ACKNOWLEDGES, so it keeps the word
-       * "Dismiss" — read from the shared action model, which is now the only
-       * place either verb is chosen. This confirm exists because the action
-       * is bulk (N rows at once), not because the word was ambiguous; the
-       * destructive row action has its own confirm and its own word.
-       */}
-      <ConfirmModal
-        isOpen={showDismissConfirm}
-        title={`${BULK_ACKNOWLEDGE_LABEL} eligible attention items`}
-        message={`${BULK_ACKNOWLEDGE_LABEL} ${
-          dismissibleItems.length
-        } eligible item${
-          dismissibleItems.length === 1 ? '' : 's'
-        }${filtersActive ? ' in this view' : ''}? Activity stays.`}
-        confirmLabel={`${BULK_ACKNOWLEDGE_LABEL} eligible items`}
-        variant="warning"
-        onConfirm={() => {
-          dismissAllAttention.mutate();
-        }}
-        onCancel={() => setShowDismissConfirm(false)}
-        pending={dismissAllAttention.isPending}
-        error={
-          dismissAllAttention.error
-            ? errorText(dismissAllAttention.error)
-            : null
-        }
-      />
-    </>
+    </div>
   );
 }
 
-function NotificationHistoryFilterBar({
-  categories,
-  filters,
-  onChange,
-}: {
-  categories: string[];
-  filters: NotificationHistoryFilters;
-  onChange: (filters: NotificationHistoryFilters) => void;
-}) {
-  const active = hasNotificationHistoryFilters(filters);
-  const validRange = isNotificationHistoryDateRangeValid(filters);
-
-  return (
-    <section
-      className="notifications-page__filters"
-      aria-label="Filter notifications"
-    >
-      <div className="notifications-page__filter-row">
-        <label className="notifications-page__search">
-          <span className="sr-only">Search</span>
-          <SearchGlyph className="notifications-page__search-glyph" />
-          <input
-            type="search"
-            className="notifications-page__search-input"
-            placeholder="Search titles, details, sources…"
-            value={filters.query}
-            onChange={(event) =>
-              onChange({ ...filters, query: event.currentTarget.value })
-            }
-          />
-        </label>
-        <div className="notifications-page__date-filter">
-          <label className="notifications-page__date-field">
-            <span>From</span>
-            <input
-              type="date"
-              className="notifications-page__date-input"
-              value={filters.from}
-              max={filters.to || undefined}
-              aria-invalid={!validRange}
-              onChange={(event) =>
-                onChange({ ...filters, from: event.currentTarget.value })
-              }
-            />
-          </label>
-          <label className="notifications-page__date-field">
-            <span>To</span>
-            <input
-              type="date"
-              className="notifications-page__date-input"
-              value={filters.to}
-              min={filters.from || undefined}
-              aria-invalid={!validRange}
-              onChange={(event) =>
-                onChange({ ...filters, to: event.currentTarget.value })
-              }
-            />
-          </label>
-        </div>
-      </div>
-      {(categories.length > 0 || active) && (
-        <div className="notifications-page__chip-row">
-          {categories.length > 0 && (
-            <fieldset className="notifications-page__category-filter">
-              <legend className="sr-only">Categories</legend>
-              <div className="notifications-page__category-chips">
-                {categories.map((category) => {
-                  const selected = filters.categories.includes(category);
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      className="notifications-page__category-chip"
-                      aria-pressed={selected}
-                      onClick={() =>
-                        onChange({
-                          ...filters,
-                          categories: selected
-                            ? filters.categories.filter(
-                                (value) => value !== category,
-                              )
-                            : [...filters.categories, category],
-                        })
-                      }
-                    >
-                      {notificationCategoryLabel(category)}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-          )}
-          {active && (
-            <button
-              type="button"
-              className="notifications-page__reset-filters"
-              onClick={() => onChange(EMPTY_NOTIFICATION_HISTORY_FILTERS)}
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
-      )}
-      {!validRange && (
-        <p className="notifications-page__filter-error" role="alert">
-          From date must be on or before To date.
-        </p>
-      )}
-    </section>
-  );
-}
-
-/**
- * Everything snoozed, with when it comes back. An attention snooze can be
- * lifted here; a stored notification's snooze is a new delivery time, which
- * has no "lift" on the server, so it says when it returns and nothing more.
- */
 function SnoozedSection({
   items,
   notifications,
+  focusedInstanceKey,
+  receiptFor,
   onUnsnooze,
   isUnsnoozing,
-  unsnoozingItemId,
+  unsnoozingInstanceKey,
 }: {
   items: AttentionItem[];
   notifications: Notification[];
+  focusedInstanceKey?: string;
+  receiptFor: (item: AttentionItem) => string | undefined;
   onUnsnooze: (item: AttentionItem) => void;
   isUnsnoozing: boolean;
-  unsnoozingItemId?: string;
+  unsnoozingInstanceKey?: string;
 }) {
+  const focusedRow = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!focusedInstanceKey) return;
+    const focusRow = () => focusedRow.current?.focus();
+    if (initialStartupIsActive()) return afterInitialStartup(focusRow);
+    focusRow();
+  }, [focusedInstanceKey]);
   return (
     <PageSection
       region
-      title={`Snoozed (${items.length + notifications.length})`}
+      title={`Snoozed · ${items.length + notifications.length}`}
     >
       <ul className="notifications-page__snoozed">
-        {items.map((item) => (
-          <li key={item.id} className="notifications-page__snoozed-row">
-            <InboxMarkTile mark={attentionKindMark(item.kind)} />
-            <div className="notifications-page__snoozed-text">
-              <span className="notifications-page__snoozed-title">
-                {item.title}
-              </span>
-              <span className="notifications-page__snoozed-when">
-                {attentionKindLabel(item.kind)} · back{' '}
-                {formatSnoozeUntil(item.snoozedUntil ?? '')}
-              </span>
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onUnsnooze(item)}
-              pending={item.id === unsnoozingItemId}
-              disabled={isUnsnoozing}
-              pendingLabel="Waking…"
+        {items.map((item) => {
+          const key = requestInstanceKey(item);
+          const receipt = receiptFor(item);
+          return (
+            <li
+              key={key}
+              ref={key === focusedInstanceKey ? focusedRow : undefined}
+              className="notifications-page__snoozed-row"
+              tabIndex={key === focusedInstanceKey ? -1 : undefined}
             >
-              Wake now
-            </Button>
-          </li>
-        ))}
+              <InboxMarkTile mark={attentionKindMark(item.kind)} />
+              <div className="notifications-page__snoozed-text">
+                <span className="notifications-page__snoozed-title">
+                  {item.title}
+                </span>
+                <span className="notifications-page__snoozed-when">
+                  {attentionKindLabel(item.kind)} · back{' '}
+                  {formatSnoozeUntil(item.snoozedUntil ?? '')}
+                </span>
+              </div>
+              {receipt ? (
+                <AttentionDecisionReceipt item={item} label={receipt} />
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onUnsnooze(item)}
+                  pending={key === unsnoozingInstanceKey}
+                  disabled={isUnsnoozing}
+                  pendingLabel="Waking…"
+                >
+                  Wake now
+                </Button>
+              )}
+            </li>
+          );
+        })}
         {notifications.map((notification) => (
           <li key={notification.id} className="notifications-page__snoozed-row">
             <InboxMarkTile mark={notificationMark(notification)} />
@@ -734,52 +588,5 @@ function RecentAppMessages() {
         ))}
       </ol>
     </section>
-  );
-}
-
-function NotificationsHeader({
-  dismissibleCount,
-  filtered,
-  onDismissAll,
-  onOpenSettings,
-  isDismissing = false,
-}: {
-  dismissibleCount: number;
-  filtered: boolean;
-  onDismissAll: () => void;
-  onOpenSettings: () => void;
-  isDismissing?: boolean;
-}) {
-  /**
-   * The bulk action acknowledges the eligible subset of the rows this view
-   * shows — never "everything outstanding". Two narrowings are invisible in
-   * the row list: an active filter, and the kinds the server refuses to
-   * acknowledge (standing notices, undecided reviews and gates). Naming the
-   * eligible scope keeps the control from promising rows it will not touch;
-   * the count stays on the confirmation, where the rows it names are visible.
-   */
-  const bulkLabel = `${BULK_ACKNOWLEDGE_LABEL} eligible items${
-    filtered ? ' in this view' : ''
-  }`;
-  return (
-    <PageFrameActions>
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={onDismissAll}
-        disabled={dismissibleCount === 0}
-        pending={isDismissing}
-        pendingLabel="Dismissing…"
-      >
-        {bulkLabel}
-      </Button>
-      <button
-        type="button"
-        className="notifications-page__settings"
-        onClick={onOpenSettings}
-      >
-        Notification settings
-      </button>
-    </PageFrameActions>
   );
 }

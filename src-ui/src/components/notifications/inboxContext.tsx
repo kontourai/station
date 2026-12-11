@@ -14,7 +14,10 @@ import {
   useMemo,
 } from 'react';
 import { useAgents } from '../../contexts/AgentsContext';
-import { useApiBase } from '../../contexts/ApiBaseContext';
+import {
+  useApiBase,
+  useHostRequestAuthorityScope,
+} from '../../contexts/ApiBaseContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { sessionsByThreadId } from '../../utils/answerability';
 import { notificationSessionTitle } from '../../utils/notifications';
@@ -186,7 +189,12 @@ function metadataString(
  * the answerability annotation reads, so the inbox costs no extra fetch.
  */
 export function useInboxContext() {
-  const sessionsQuery = useOrchestrationSessionsQuery();
+  const authority = useHostRequestAuthorityScope();
+  const current = !!authority?.isCurrent();
+  const sessionsQuery = useOrchestrationSessionsQuery(
+    { enabled: current },
+    authority ?? null,
+  );
   const agents = useAgents();
   const { projects } = useProjects();
   const identities = useCallback(
@@ -227,8 +235,8 @@ export function useInboxContext() {
   const { apiBase } = useApiBase();
   const device = useDevicePresentation(apiBase);
   const sessions = useMemo(
-    () => sessionsByThreadId(sessionsQuery.data ?? []),
-    [sessionsQuery.data],
+    () => sessionsByThreadId(current ? (sessionsQuery.data ?? []) : []),
+    [current, sessionsQuery.data],
   );
   const localStationName = device?.hostName;
   const forAttention = useCallback(

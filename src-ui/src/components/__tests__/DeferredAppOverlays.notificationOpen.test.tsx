@@ -69,6 +69,7 @@ vi.mock('@kontourai/station-connect', () => ({
   }),
 }));
 vi.mock('../../contexts/NavigationContext', () => ({
+  navigationStore: { getHistoryIndex: () => 0 },
   useNavigationActions: () => ({ navigate }),
 }));
 // Siblings with their own owners and no notification edge.

@@ -21,7 +21,7 @@ import {
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { createChildDelegationContext } from '../../../runtime/agents/delegation.js';
-import { createStationEngineAvailabilityReader } from '../../../runtime/plugins/runtime-provider-resolution.js';
+import { createStationEngineAvailabilityDiagnosisReader } from '../../../runtime/plugins/runtime-provider-resolution.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
 import { deriveConnectionReadinessEvidence } from '../../../services/connections/connection-readiness-evidence.js';
@@ -139,7 +139,7 @@ describe('registry-backed enriched Agent routes', () => {
         prompt: 'Write.',
         execution: { modelConnectionId: 'local-ollama' },
       }),
-      resolveAvailability: createStationEngineAvailabilityReader({
+      resolveAvailability: createStationEngineAvailabilityDiagnosisReader({
         providerService,
         connectionService,
         getLiveAppConfig: () => ({ defaultModel: 'llama3.2' }),
@@ -747,7 +747,7 @@ describe('registry-backed enriched Agent routes', () => {
         .fn()
         .mockResolvedValue([{ slug: 'station', name: 'Station' }]),
       getRuntimeConnections: vi.fn().mockResolvedValue([]),
-      resolveAvailability: vi.fn(() => reason),
+      resolveAvailability: vi.fn(() => ({ reason })),
     });
 
     const body = await json(await app.request('/'));
@@ -762,6 +762,52 @@ describe('registry-backed enriched Agent routes', () => {
     // Station's own default is never an engine-default alias awaiting an
     // authored spec — even unavailable, it must not carry the enable signal.
     expect(body.data[0].enable).toBeUndefined();
+  });
+
+  test('the Agent catalog and detail expose the same closed ambiguity diagnosis from live saved configuration', async () => {
+    const resolveAvailability = createStationEngineAvailabilityDiagnosisReader({
+      getLiveAppConfig: () => ({ defaultModel: 'scripted-selector' }),
+      providerService: {
+        listProviderConnections: () =>
+          ['first', 'second'].map((id) => ({
+            id,
+            type: 'ollama',
+            name: id,
+            enabled: true,
+            capabilities: ['llm'],
+            config: { defaultModel: 'scripted-selector' },
+          })),
+      },
+      connectionService: { checkGatedModelConnectionIds: () => new Map() },
+    });
+    const { app } = setup({
+      activeAgents: new Map(),
+      getDefaultAgentIds: vi.fn().mockResolvedValue(new Set(['station'])),
+      listAgents: vi
+        .fn()
+        .mockResolvedValue([{ slug: 'station', name: 'Station' }]),
+      getRuntimeConnections: vi.fn().mockResolvedValue([]),
+      resolveAvailability,
+    });
+
+    const list = await app.request('/');
+    const detail = await app.request('/station');
+    expect(list.status).toBe(200);
+    expect(detail.status).toBe(200);
+    const expected = {
+      slug: 'station',
+      available: false,
+      unavailableReason:
+        'More than one provider is turned on and Station can’t tell which one to use.',
+      unavailableFix: {
+        kind: 'model-connection',
+        code: 'model_provider_ambiguous',
+      },
+    };
+    expect((await json(list)).data).toEqual([
+      expect.objectContaining(expected),
+    ]);
+    expect((await json(detail)).data).toMatchObject(expected);
   });
 
   test('does not manufacture an Agent from an unregistered runtime connection', async () => {

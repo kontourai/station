@@ -2132,6 +2132,7 @@ mod tests {
             "/?surface=activity&session=s-1",
             "/projects/demo?chat=c&dock=open",
             "/notifications",
+            "/inbox?openedNotification=n-1&station=env-a",
         ] {
             assert_eq!(in_app_link(Some(good)).as_deref(), Some(good), "{good}");
         }

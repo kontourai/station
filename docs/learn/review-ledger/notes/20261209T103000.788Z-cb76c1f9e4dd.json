@@ -1,0 +1,23 @@
+{
+  "revision": "70be91cfe01674fb600f0eb25e5f4cf530ec5e5c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rechecked the documented local and paired request dispatch and captured Station authority. The inline exact receipt now enters shared evidence from the guarded decision's success callback, after the originating surface holds focus. The command and its scope use the existing exact request contract.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Rechecked the documented local and paired request dispatch and captured Station authority. The inline exact receipt now enters shared evidence from the guarded decision's success callback, after the originating surface holds focus. The command and its scope use the existing exact request contract.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Rechecked the documented local and paired request dispatch and captured Station authority. The inline exact receipt now enters shared evidence from the guarded decision's success callback, after the originating surface holds focus. The command and its scope use the existing exact request contract.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Rechecked the documented local and paired request dispatch and captured Station authority. The inline exact receipt now enters shared evidence from the guarded decision's success callback, after the originating surface holds focus. The command and its scope use the existing exact request contract.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Rechecked the exact request reader after the browser focus regression. The confirmed response lets the originating surface retain focus and its accepted decision receipt before other surfaces receive the shared terminal state. Unconfirmed attempts keep the existing error and recovery handling.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Rechecked the exact request reader after the browser focus regression. The confirmed response lets the originating surface retain focus and its accepted decision receipt before other surfaces receive the shared terminal state. Unconfirmed attempts keep the existing error and recovery handling.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Rechecked the exact request reader after the browser focus regression. The confirmed response lets the originating surface retain focus and its accepted decision receipt before other surfaces receive the shared terminal state. Unconfirmed attempts keep the existing error and recovery handling.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Rechecked the exact request reader after the browser focus regression. The confirmed response lets the originating surface retain focus and its accepted decision receipt before other surfaces receive the shared terminal state. Unconfirmed attempts keep the existing error and recovery handling.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rechecked the exact request reader after the browser focus regression. The confirmed response lets the originating surface retain focus and its accepted decision receipt before other surfaces receive the shared terminal state. Unconfirmed attempts keep the existing error and recovery handling.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]}
+  ]
+}

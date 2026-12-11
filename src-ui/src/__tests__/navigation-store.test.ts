@@ -985,16 +985,14 @@ describe('navigationStore route-change query hygiene (6-OPS-30)', () => {
 
   test('drops the source route’s params when the pathname changes', () => {
     // Measured, three independent instances in one run:
-    //   /settings?view=notifications  → /notifications?view=notifications
+    //   /settings?view=notifications  → /inbox?view=notifications
     //   /settings?view=knowledge      → /connections/knowledge?view=knowledge
     //   /settings?view=developer-tools → ⌘K → a surface?view=developer-tools
     // Harmless only while the destination ignores what it inherited;
-    // /notifications already reads ?category= from the URL.
+    // /inbox already reads ?approval= from the URL.
     window.history.replaceState({}, '', '/settings?view=notifications');
-    navigationStore.navigate('/notifications');
-    expect(window.location.pathname + window.location.search).toBe(
-      '/notifications',
-    );
+    navigationStore.navigate('/inbox');
+    expect(window.location.pathname + window.location.search).toBe('/inbox');
 
     window.history.replaceState({}, '', '/settings?view=developer-tools');
     navigationStore.navigate('/agents');
@@ -1122,31 +1120,28 @@ describe('navigationStore route-change query hygiene (6-OPS-30)', () => {
     ['web', 'http://localhost/agents/new'],
     ['Tauri', 'tauri://localhost/agents/new'],
   ])('preserves repeated destination params on %s', (_platform, base) => {
-    const target = parseNavigationTarget(
-      '/notifications?category=a&category=b',
-      base,
-    );
-    expect(target.searchParams.getAll('category')).toEqual(['a', 'b']);
+    const target = parseNavigationTarget('/inbox?approval=a&approval=b', base);
+    expect(target.searchParams.getAll('approval')).toEqual(['a', 'b']);
   });
 
   test('preserves repeated params through direct navigation and ui:navigate', () => {
-    navigationStore.navigate('/notifications?category=a&category=b');
+    navigationStore.navigate('/inbox?approval=a&approval=b');
     expect(
-      new URL(window.location.href).searchParams.getAll('category'),
+      new URL(window.location.href).searchParams.getAll('approval'),
     ).toEqual(['a', 'b']);
 
-    handleUiNavigate({ path: '/notifications?category=c&category=d' });
+    handleUiNavigate({ path: '/inbox?approval=c&approval=d' });
     expect(
-      new URL(window.location.href).searchParams.getAll('category'),
+      new URL(window.location.href).searchParams.getAll('approval'),
     ).toEqual(['c', 'd']);
   });
 
   test('structured params deliberately override every repeated destination value', () => {
-    navigationStore.navigate('/notifications?category=a&category=b', {
-      category: 'override',
+    navigationStore.navigate('/inbox?approval=a&approval=b', {
+      approval: 'override',
     });
     expect(
-      new URL(window.location.href).searchParams.getAll('category'),
+      new URL(window.location.href).searchParams.getAll('approval'),
     ).toEqual(['override']);
   });
 
@@ -1227,15 +1222,15 @@ describe('the Customize page by address', () => {
   ])(
     'an old Connections address %s lands on %s in one history entry',
     async (legacy, current) => {
-      navigationStore.navigate('/notifications');
+      navigationStore.navigate('/inbox');
       navigationStore.navigate(legacy);
       expect(window.location.pathname).toBe(current);
       expect(navigationStore.getSnapshot().pathname).toBe(current);
       // The redirect replaced the old address rather than stacking on it, so
       // Back leaves the item instead of bouncing through the redirect.
       window.history.back();
-      await settleOn('/notifications');
-      expect(navigationStore.getSnapshot().pathname).toBe('/notifications');
+      await settleOn('/inbox');
+      expect(navigationStore.getSnapshot().pathname).toBe('/inbox');
     },
   );
 });

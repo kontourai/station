@@ -5527,6 +5527,8 @@ function channelNavigationScreens(): Screen[] {
                         success: true,
                         data: {
                           pendingCount: 1,
+                          needsYouCount: 1,
+                          needsYouCountByProject: { [slug]: 1 },
                           items: [
                             {
                               id: 'approval:gallery-sidebar',
@@ -5628,6 +5630,7 @@ function channelNavigationScreens(): Screen[] {
               return;
             }
             if (scene === 'rail' || scene === 'attention') {
+              const needsYouBadge = '[title="Needs you: 1"]';
               if (scene === 'rail') {
                 const collapse = page.getByRole('button', {
                   name: 'Collapse workspace map',
@@ -5643,9 +5646,10 @@ function channelNavigationScreens(): Screen[] {
                 const project = sidebar.getByRole('button', {
                   name: /^Onboarding revamp views/,
                 });
-                await expect(project).toHaveAccessibleName(
-                  /Needs attention: 1/,
-                );
+                await expect(project).toHaveAccessibleName(/, Needs you: 1$/);
+                const badge = sidebar.locator(needsYouBadge);
+                await expect(badge).toBeVisible();
+                await expect(badge).toHaveText('1');
                 await project.click();
                 const views = page.getByRole('dialog', {
                   name: 'Onboarding revamp views',
@@ -5663,14 +5667,14 @@ function channelNavigationScreens(): Screen[] {
                   name: /^Onboarding revamp/,
                 });
                 await expect(project).toHaveAccessibleName(
-                  /Needs attention: 1/,
+                  'Onboarding revamp Needs you: 1',
                 );
-                await expect(
-                  project.locator('[title="Needs attention: 1"]'),
-                ).toBeVisible();
+                const badge = project.locator(needsYouBadge);
+                await expect(badge).toBeVisible();
+                await expect(badge).toHaveText('1');
                 await expect(
                   sidebar.getByRole('button', { name: /^Kontour site/ }),
-                ).not.toHaveAccessibleName(/Needs attention/);
+                ).toHaveAccessibleName('Kontour site');
               }
               await page.mouse.move(0, 0);
               return;

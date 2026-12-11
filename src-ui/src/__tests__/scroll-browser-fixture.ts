@@ -20,6 +20,7 @@ export async function scrollBrowserFixture(
     jsx: 'automatic',
     write: false,
     outdir: '/virtual',
+    loader: { '.png': 'dataurl' },
     alias: {
       '@shared': resolve(ROOT, 'src-shared'),
       '@': resolve(ROOT, 'src-ui/src'),
@@ -29,6 +30,17 @@ export async function scrollBrowserFixture(
       'import.meta.env': '{"MODE":"test"}',
     },
     plugins: [
+      {
+        name: 'public-favicons',
+        setup(builder) {
+          builder.onResolve(
+            { filter: /^\/favicon(?:-dev|-nightly)?\.png$/ },
+            ({ path }) => ({
+              path: resolve(ROOT, 'src-ui/public', path.slice(1)),
+            }),
+          );
+        },
+      },
       {
         name: 'workspace-connect-source',
         setup(builder) {

@@ -3,6 +3,11 @@ import type {
   AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
 import {
+  eventRequestInstance,
+  peerRequestInstanceKey,
+  registryRequestInstance,
+} from '@kontourai/station-contracts/attention-request-instance';
+import {
   attentionRequestQueryKey,
   submitToolApproval,
 } from '@kontourai/station-sdk';
@@ -16,6 +21,7 @@ import { useActiveChatActions } from '../../contexts/ActiveChatsContext';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useToast } from '../../contexts/ToastContext';
+import { useCaptureInboxDecision } from '../../hooks/useRecordInboxDecision';
 import type { ToolApprovalOutcome } from '../chat/ToolCallDisplay';
 import { useOptionalConversationConnection } from './ConversationConnectionContext';
 import { createTaskConversationActions } from './task-conversation-actions';
@@ -30,6 +36,19 @@ type ToolApprovalAction =
 type CapturedApprovalAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
 >;
+
+export function isAcceptedRequestReceipt(receipt: unknown, threadId: string) {
+  return (
+    !!receipt &&
+    typeof receipt === 'object' &&
+    'status' in receipt &&
+    receipt.status === 'accepted' &&
+    'threadId' in receipt &&
+    receipt.threadId === threadId &&
+    'commandType' in receipt &&
+    receipt.commandType === 'respondToRequest'
+  );
+}
 
 /** The decision an orchestration adapter's `respondToRequest` understands. */
 function orchestrationDecisionForToolApproval(
@@ -81,6 +100,7 @@ export function useApprovalAnswering(apiBase: string) {
   const target = useOptionalConversationConnection();
   apiBase = target?.apiBase ?? apiBase;
   const actions = useActiveChatActions(true);
+  const capture = useCaptureInboxDecision();
   const updateChat = actions?.updateChat ?? activeChatsStore.updateChat;
   const toast = useToast(true);
   const dismissToast = toast?.dismissToast;
@@ -156,13 +176,15 @@ export function useApprovalAnswering(apiBase: string) {
     [target],
   );
   const task = useCallback(
-    (
+    async (
       reference: AttentionPeerRequestReference,
       decision: 'accept' | 'decline',
       scope: CapturedApprovalAuthority,
+      key = peerRequestInstanceKey(reference),
     ) => {
       if (!scope.isCurrent()) throw new StationRequestAuthorityError();
-      return createTaskConversationActions({
+      const record = capture(key, scope);
+      const result = await createTaskConversationActions({
         apiBase: scope.apiBase,
         requestScope: scope,
         capabilities: {
@@ -174,19 +196,29 @@ export function useApprovalAnswering(apiBase: string) {
         environmentId: reference.environmentId,
         decision,
       });
+      if (
+        result.status === 'resolved' &&
+        result.requestId === reference.requestId
+      )
+        record(decision === 'accept' ? 'Allowed.' : 'Denied.');
+      return result;
     },
-    [],
+    [capture],
   );
 
   const input = useCallback(
-    (
+    async (
       reference: AttentionRequestReference,
       decision: 'accept' | 'decline' | 'cancel',
       content: Parameters<typeof respondToRequest>[1]['content'],
       scope: CapturedApprovalAuthority,
     ) => {
       assert(scope, 'inputAnswer');
-      return respondToRequest(
+      const record = capture(
+        eventRequestInstance(reference.requestEventId),
+        scope,
+      );
+      const result = await respondToRequest(
         target?.apiBase ?? scope.apiBase,
         {
           threadId: reference.threadId,
@@ -197,20 +229,25 @@ export function useApprovalAnswering(apiBase: string) {
         },
         { requestScope: scope },
       );
+      if (isAcceptedRequestReceipt(result.receipt, reference.threadId))
+        record(decision === 'accept' ? 'Answer sent.' : 'Request declined.');
+      return result;
     },
-    [assert, target],
+    [assert, capture, target],
   );
   const taskInput = useCallback(
-    (
+    async (
       reference: AttentionPeerRequestReference & {
         threadId: string;
         requestEventId: string;
       },
       message: string,
       scope: CapturedApprovalAuthority,
+      key = peerRequestInstanceKey(reference),
     ) => {
       if (!scope.isCurrent()) throw new StationRequestAuthorityError();
-      return createTaskConversationActions({
+      const record = capture(key, scope);
+      const result = await createTaskConversationActions({
         apiBase: scope.apiBase,
         requestScope: scope,
         capabilities: {
@@ -227,8 +264,10 @@ export function useApprovalAnswering(apiBase: string) {
           requestEventId: reference.requestEventId,
         },
       });
+      record('Answer sent.');
+      return result;
     },
-    [],
+    [capture],
   );
 
   const answer = useCallback(
@@ -262,6 +301,9 @@ export function useApprovalAnswering(apiBase: string) {
       let outcome: ToolApprovalOutcome = 'answered';
 
       if (approvalThreadId) {
+        const record = approvalEventId
+          ? capture(eventRequestInstance(approvalEventId), target?.requestScope)
+          : undefined;
         // Loaded on demand (entry-chunk budget); a failed load rejects, which
         // the card reports as a decision that did not land.
         const { answerOrchestrationRequest } = await import(
@@ -283,15 +325,28 @@ export function useApprovalAnswering(apiBase: string) {
                 ? { sessionGrantScope: 'all' }
                 : {}),
         });
+        if (outcome === 'answered')
+          record?.(
+            action === 'once'
+              ? 'Allowed once.'
+              : approved
+                ? 'Allowed.'
+                : 'Denied.',
+          );
       } else {
         if (station && station.routeKind !== 'host')
           throw new Error('This approval needs a current request reference.');
+        const record = capture(
+          registryRequestInstance(approvalId),
+          target?.requestScope,
+        );
         const result = await submitToolApproval(approvalId, approved);
         if (!result?.success) {
           throw new Error(
             result?.error || 'Station did not accept this approval decision.',
           );
         }
+        record(approved ? 'Allowed once.' : 'Denied.');
       }
 
       if (target?.record) {
@@ -381,7 +436,7 @@ export function useApprovalAnswering(apiBase: string) {
       }
       return outcome;
     },
-    [apiBase, target, updateChat, dismissToast],
+    [apiBase, capture, target, updateChat, dismissToast],
   );
   return Object.assign(answer, {
     inspect,

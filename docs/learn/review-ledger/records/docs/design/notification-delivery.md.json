@@ -110,7 +110,11 @@
 
     "src-ui/src/components/notifications/NotificationHistoryRow.tsx",
 
-    "src-ui/src/components/notifications/inboxContext.tsx"
+    "src-ui/src/components/notifications/inboxContext.tsx",
+
+    "src-ui/src/lib/notification-open-runtime.ts",
+
+    "src-ui/src/hooks/useTurnNotificationReads.ts"
   ],
 
   "checks": [

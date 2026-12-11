@@ -2,6 +2,10 @@ import { useConnections } from '@kontourai/station-connect';
 import type { ToolPolicyDelivery } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
+  MODEL_PROVIDER_AMBIGUOUS_CLAUSE,
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
   ENGINE_MEMORY_EXHAUSTED_CODE,
   ENGINE_SIGN_IN_REQUIRED_CODE,
   isAcpFamilyEngine,
@@ -79,7 +83,6 @@ import {
 } from '../../utils/approvalMode';
 import { ambientContextForSend } from '../../utils/chatAmbientContext';
 import {
-  currentChatError,
   formatChatErrorDisplay,
   MEMORY_EXHAUSTION_CONTINUE_TEXT,
   MEMORY_EXHAUSTION_CONTINUING_DISPLAY,
@@ -101,6 +104,7 @@ import {
   sessionAdapterSupportsSteering,
   sessionSteeringPlacement,
 } from '../../utils/execution';
+import { currentChatError } from '../../utils/historyChatError';
 import type {
   ModelProviderOption,
   SelectableModel,
@@ -166,6 +170,7 @@ import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { StatusChip } from '../StatusChip';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
@@ -2978,6 +2983,14 @@ function LiveConversationBody({
       */}
       <SessionFailureAlert
         failureText={recoveryOpen || resolvingOpen ? null : bannerFailureText}
+        failureCode={
+          recoveryOpen || resolvingOpen
+            ? undefined
+            : activeOrchestrationSession?.terminalAttribution?.code
+        }
+        target={
+          station ? { environmentId: station.environmentId } : 'active-station'
+        }
         className="chat-dock__session-failure"
         testId="chat-dock-session-failure"
         note={
@@ -3045,7 +3058,19 @@ function LiveConversationBody({
               thread would overclaim. `onNewChat()` with no arguments opens the
               new-chat picker, which is where the real Enable affordance lives.
             */}
-            {resolveNewChatAgentEnable(agent) ? (
+            {agent.unavailableFix?.code === MODEL_PROVIDER_AMBIGUOUS_CODE ? (
+              <>
+                <strong>This agent can’t start:</strong>{' '}
+                {MODEL_PROVIDER_AMBIGUOUS_CLAUSE}{' '}
+                <ProviderAmbiguityRecovery
+                  target={
+                    station
+                      ? { environmentId: station.environmentId }
+                      : 'active-station'
+                  }
+                />
+              </>
+            ) : resolveNewChatAgentEnable(agent) ? (
               <>
                 <strong>This agent isn't set up yet.</strong> No Agent has been
                 created for this engine, so this conversation can't continue —

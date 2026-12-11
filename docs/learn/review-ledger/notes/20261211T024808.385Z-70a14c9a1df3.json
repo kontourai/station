@@ -1,0 +1,17 @@
+{
+  "revision": "f93694e2787824192c118a0a2e15a121a4f260ac",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the local restart notice in OnboardingGate. Retry still calls the same restart operation and keeps the current notice across overlapping responses. Its link action now uses the shared 44 px minimum.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the renderer's local restart callback. The Retry touch area is larger, with the same native capability call and response ordering.","inputs":["docs/design/native-capabilities.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the toast action state and renderer. The restart Retry action alone opts into the shared 44 px minimum. Action dispatch, pending state, placement and notification lifetime preserve their documented behavior.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationContainer.tsx","src-ui/src/contexts/ToastContext.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the local restart control against the connection recovery flow. Retry continues to restart the same local Station through the existing callback, with a larger link hit area.","inputs":["docs/guides/connections.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the renderer's Retry action and the Chromium restart matrix. The touch geometry change keeps the existing restart callback and response ordering. The browser fixture exercises the UI boundary for this change.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the OnboardingGate diff and its telemetry notice callers. The edit adds a presentation option to the local restart toast action. Telemetry disclosures, receipts and startup choices follow their existing paths.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/OnboardingGate.tsx"]}
+  ]
+}

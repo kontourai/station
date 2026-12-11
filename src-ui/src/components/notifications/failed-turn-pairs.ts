@@ -15,19 +15,27 @@ export function failedTurnPairs(
   items: readonly AttentionItem[],
   notifications: readonly Notification[],
 ): ReadonlyMap<string, readonly string[]> {
-  const byThread = new Map<string, string>();
+  const byThread = new Map<
+    string,
+    Extract<AttentionItem, { kind: 'session-failed' }>
+  >();
   for (const item of items)
     if (item.kind === 'session-failed')
-      byThread.set(item.source.threadId, item.id);
+      byThread.set(item.source.threadId, item);
   const pairs = new Map<string, string[]>();
   if (byThread.size === 0) return pairs;
   for (const notification of notifications) {
     if (notification.category !== 'turn-failed') continue;
     const threadId = notification.metadata?.threadId;
-    const itemId =
+    const item =
       typeof threadId === 'string' ? byThread.get(threadId) : undefined;
-    if (!itemId) continue;
-    pairs.set(itemId, [...(pairs.get(itemId) ?? []), notification.id]);
+    if (!item) continue;
+    if (
+      (item.code || notification.metadata?.failureCode) &&
+      (!item.turnId || item.turnId !== notification.metadata?.turnId)
+    )
+      continue;
+    pairs.set(item.id, [...(pairs.get(item.id) ?? []), notification.id]);
   }
   return pairs;
 }

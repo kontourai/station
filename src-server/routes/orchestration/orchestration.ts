@@ -1,3 +1,5 @@
+import { UnavailableAgentProviderAmbiguousError } from '../../services/execution-target/execution-target-resolver.js';
+
 export { isCreateRequestHandle as isForegroundDispatchHandle } from '../../services/orchestration/create-request-claims.js';
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -59,6 +61,10 @@ import {
   executionProfileAgentId,
 } from '@kontourai/station-contracts/execution-target';
 import { MANAGED_POLICY_ENGINE_REFUSED_CODE } from '@kontourai/station-contracts/managed-policy-engines';
+import {
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+  MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import type {
   OrchestrationEngineStartWaitFrame,
   OrchestrationSequencedEvent,
@@ -4109,8 +4115,14 @@ export function createOrchestrationRoutes(
       return c.json(
         {
           success: false,
-          error: errorMessage(error),
+          error:
+            errorCode(error) === MODEL_PROVIDER_AMBIGUOUS_CODE
+              ? MODEL_PROVIDER_AMBIGUOUS_SUMMARY
+              : errorMessage(error),
           ...(errorCode(error) ? { code: errorCode(error) } : {}),
+          ...(error instanceof UnavailableAgentProviderAmbiguousError
+            ? providerFailure('model_unavailable', 'refused')
+            : {}),
           ...(error instanceof OrchestrationCommandDispatchError &&
           error.kind !== undefined
             ? {
@@ -5090,8 +5102,14 @@ export function createOrchestrationRoutes(
         return c.json(
           {
             success: false,
-            error: errorMessage(error),
+            error:
+              errorCode(error) === MODEL_PROVIDER_AMBIGUOUS_CODE
+                ? MODEL_PROVIDER_AMBIGUOUS_SUMMARY
+                : errorMessage(error),
             ...(errorCode(error) ? { code: errorCode(error) } : {}),
+            ...(error instanceof UnavailableAgentProviderAmbiguousError
+              ? providerFailure('model_unavailable', 'refused')
+              : {}),
             ...(error instanceof OrchestrationCommandDispatchError &&
             error.kind !== undefined
               ? {

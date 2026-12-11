@@ -2184,10 +2184,13 @@ read-only. Both require a host-captured scope matching `apiBase`, rejecting abse
 or mismatched scopes before transport. Older servers return `UnifiedSearchRequestError.kind: 'unsupported'`
 on 404/405, never fabricated empty results.
 
-`filters.projectId` names a Project by its id or its slug. The server resolves
-it to the slug that Tasks and messages are scoped by, and answers `400` for one
-that names no Project rather than an empty result. A Project whose slug starts
-with another's is a different Project.
+`filters.projectId` accepts the id or slug of a Project the caller can read.
+Tasks match either stored form. Messages use the Project's slug and retain
+their conversation read scope. A missing or unreadable Project answers
+`400 project_not_found`, exposed as
+`UnifiedSearchRequestError.kind: 'project-not-found'`. A 400 without this code,
+including on older Stations, still reads as `'unavailable'`. Unfiltered Task
+search and Task open also respect the caller's readable Projects.
 
 Import `searchStation`, `resolveSearchOpen`, and `UnifiedSearchRequestError`
 from `@kontourai/station-sdk/client`. The root `@kontourai/station-sdk` entry
@@ -5298,6 +5301,20 @@ interface ProviderMetadata {
 
 ## Notifications API
 
+### Revision-bound Inbox completion
+
+Use the current Station request scope for Inbox reads. The attention query
+accepts that scope as its target. The notification query accepts the scope
+as its third argument, after the list filter and query options. Set
+`inbox: true` on the list filter to request the completion revision on
+eligible stored updates.
+
+`completeInboxUpdate(target, requestScope)` completes one displayed
+revision. Pass `{kind: 'attention', id, version}` for a projected item,
+using its `updatedAt`, or `{kind: 'notification', id, revision}` from a stored
+row's `completionRevision`. The server returns whether it saved the update.
+A 404 from an older Station asks the user to update.
+
 ### Attention and notification snooze hooks
 
 These exports from `@kontourai/station-sdk` use Station's authenticated
@@ -6107,6 +6124,18 @@ Invalid-key validation happens before a key is chosen.
 The accessor does not prove dispatch, acceptance or completion. Queue, handoff,
 steer, delegation, answer, invoke and raw framework helpers do not yet register
 their errors with it.
+
+An authenticated foreground refusal with `model_provider_ambiguous` carries
+`ChatHttpError.kind: 'model_unavailable'`, `failurePhase: 'refused'`, and
+`retryable: false`. This diagnostic requires the current Station response
+marker for `stationEnvelope`. Without proof, delivery remains unconfirmed.
+A Station-marked HTTP 409 `client_turn_in_flight` preserves the earlier attempt’s
+custody. Inspect delivery with the original key. `client_turn_input_conflict`
+reports that the key already identifies different input.
+
+The foreground client loads its response decoder before sending. Decoding
+Station's refusal or the accepted provider turn ID requires no further asset
+request after dispatch.
 
 Retain the key and the original input when inspecting an uncertain outcome.
 The SDK does not retry automatically. A `SyntaxError` can come from parsing a

@@ -184,6 +184,7 @@ vi.mock('../platform/useBundledServerStatus', () => ({
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
+  useHostRequestAuthorityScope: () => undefined,
 }));
 
 vi.mock('../views/agent-editor/ToolLibraryContext', () => ({
@@ -226,6 +227,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
 
 vi.mock('@kontourai/station-sdk', () => ({
   useAttentionQuery: () => ({ data: { items: [], pendingCount: 0 } }),
+  useNotificationsQuery: () => ({ data: [], isLoading: false }),
   // The phone overflow's Live work row reads the session inventory.
   useOrchestrationSessionsQuery: () => ({ data: [], isError: false }),
 }));

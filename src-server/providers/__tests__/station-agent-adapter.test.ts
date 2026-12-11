@@ -2438,8 +2438,8 @@ describe('StationAgentAdapter', () => {
       const result = await readChatRejectionReason(
         new Response(JSON.stringify({ error: reason }), { status: 409 }),
       );
-      expect(result).toHaveLength(501);
-      expect(result?.endsWith('…')).toBe(true);
+      expect(result?.reason).toHaveLength(501);
+      expect(result?.reason.endsWith('…')).toBe(true);
     });
 
     test('control characters are normalized out of the reason', async () => {
@@ -2453,7 +2453,7 @@ describe('StationAgentAdapter', () => {
           { status: 409 },
         ),
       );
-      expect(result).toBe('line one line two [31mred');
+      expect(result?.reason).toBe('line one line two [31mred');
     });
 
     test('a body that never closes resolves undefined at the deadline instead of hanging', async () => {
@@ -2485,9 +2485,9 @@ describe('StationAgentAdapter', () => {
         }),
         { status: 409 },
       );
-      await expect(readChatRejectionReason(response)).resolves.toBe(
-        'chunked reason',
-      );
+      await expect(readChatRejectionReason(response)).resolves.toMatchObject({
+        reason: 'chunked reason',
+      });
     });
 
     test('a complete JSON prefix followed by a stall is NOT trusted (closure-round MED)', async () => {
@@ -2556,7 +2556,9 @@ describe('StationAgentAdapter', () => {
             { status: 413 },
           ),
         ),
-      ).resolves.toBe('request body too large (limit 5242880 bytes)');
+      ).resolves.toMatchObject({
+        reason: 'request body too large (limit 5242880 bytes)',
+      });
     });
 
     test('reads a structured code with no limit_bytes', async () => {
@@ -2566,7 +2568,7 @@ describe('StationAgentAdapter', () => {
             status: 429,
           }),
         ),
-      ).resolves.toBe('rate_limited');
+      ).resolves.toMatchObject({ reason: 'rate_limited' });
     });
 
     test('still reads a plain string error alongside the structured shape', async () => {
@@ -2579,7 +2581,9 @@ describe('StationAgentAdapter', () => {
             { status: 409 },
           ),
         ),
-      ).resolves.toBe('Agent is not currently launchable.');
+      ).resolves.toMatchObject({
+        reason: 'Agent is not currently launchable.',
+      });
     });
   });
 

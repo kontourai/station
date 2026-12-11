@@ -4,6 +4,7 @@ import {
   AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
   classifyManagedModelBinding,
 } from '@kontourai/station-contracts/managed-model-binding';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   createEmbeddingProvider,
@@ -40,8 +41,16 @@ export interface ResolvedManagedModelIdentity {
   region?: string;
 }
 
+export type ManagedAvailabilityDiagnosis = {
+  reason: string;
+  code?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
+};
+
 export class ManagedModelUnavailableError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly code?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE,
+  ) {
     super(message);
     this.name = 'ManagedModelUnavailableError';
   }
@@ -290,7 +299,7 @@ export function resolveManagedChatBinding(
  * detects the ambiguous/missing-connection and missing-model triggers, which
  * is exactly the class of failure that leaves an agent unregistered.
  */
-export function resolveManagedAvailabilityReason(
+function resolveManagedAvailabilityDiagnosis(
   spec: Pick<AgentSpec, 'model' | 'execution' | 'region'>,
   options: {
     appConfig: Pick<
@@ -301,7 +310,7 @@ export function resolveManagedAvailabilityReason(
     /** See `resolveManagedModelIdentity`; legibility only. */
     gatedConnectionIds?: ReadonlyMap<string, 'failed' | 'unreachable'>;
   },
-): string | null {
+): ManagedAvailabilityDiagnosis | null {
   // An Agent bound to a connection saved without a setting it cannot run
   // without is not ready: the relay refuses it with this same sentence, so
   // readiness must not report it runnable. The binding is judged before the
@@ -316,7 +325,7 @@ export function resolveManagedAvailabilityReason(
     );
     if (bound.kind === 'resolved') {
       const unusable = boundConnectionUnusableMessage(bound.connection);
-      if (unusable) return unusable;
+      if (unusable) return { reason: unusable };
     }
   }
   try {
@@ -324,10 +333,19 @@ export function resolveManagedAvailabilityReason(
     return null;
   } catch (error) {
     if (error instanceof ManagedModelUnavailableError) {
-      return error.message;
+      return {
+        reason: error.message,
+        ...(error.code ? { code: error.code } : {}),
+      };
     }
     throw error;
   }
+}
+
+export function resolveManagedAvailabilityReason(
+  ...args: Parameters<typeof resolveManagedAvailabilityDiagnosis>
+): string | null {
+  return resolveManagedAvailabilityDiagnosis(...args)?.reason ?? null;
 }
 
 /**
@@ -373,8 +391,17 @@ export interface StationEngineAvailabilitySource {
 export function createStationEngineAvailabilityReader(
   source: StationEngineAvailabilitySource,
 ): (spec: Pick<AgentSpec, 'model' | 'execution' | 'region'>) => string | null {
+  const read = createStationEngineAvailabilityDiagnosisReader(source);
+  return (spec) => read(spec)?.reason ?? null;
+}
+
+export function createStationEngineAvailabilityDiagnosisReader(
+  source: StationEngineAvailabilitySource,
+): (
+  spec: Pick<AgentSpec, 'model' | 'execution' | 'region'>,
+) => ManagedAvailabilityDiagnosis | null {
   return (spec) =>
-    resolveManagedAvailabilityReason(spec, {
+    resolveManagedAvailabilityDiagnosis(spec, {
       appConfig: source.getLiveAppConfig(),
       listProviderConnections: () =>
         source.providerService.listProviderConnections(),
@@ -535,7 +562,10 @@ function resolveManagedProviderConnection(
     providerConnections,
   );
   if (resolution.kind === 'resolved') return resolution.connection;
-  throw new ManagedModelUnavailableError(resolution.reason);
+  throw new ManagedModelUnavailableError(
+    resolution.reason,
+    resolution.kind === 'ambiguous' ? MODEL_PROVIDER_AMBIGUOUS_CODE : undefined,
+  );
 }
 
 // The selector is never empty here: `resolveManagedModelIdentity` derives it

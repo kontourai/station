@@ -1,0 +1,13 @@
+{
+  "revision": "282a4a674619aca373a723633d17d930e97d42e3",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed the Gallery delta against the documented reduced-motion scenes. The channel navigation assertions now match the Needs you badge and accessible count. The reduced-motion scenes and computed motion checks remain accurate.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the channel navigation Gallery assertions and the fixture's Attention response. The capture checks the accessible name, visible count and a project without requests. The documented capture verdict, UI audit and main attribution still apply.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the Gallery delta against the sample workspace reference. The changed channel navigation fixture creates its own projects and models their Attention response. The Gallery sample automation continues to use the shared firstRun seed.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the Gallery delta against the telemetry reference. The channel navigation fixture and badge assertions are separate from the usage sharing, outbox and feedback scenes. The reference continues to describe those scenes as controlled local evidence.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

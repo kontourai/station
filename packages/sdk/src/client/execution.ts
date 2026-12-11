@@ -16,6 +16,7 @@ import type {
   ExecutionResolutionReceipt,
   ExecutionTarget,
 } from '@kontourai/station-contracts/execution-target';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   type ConversationHandoffStatusProjection,
   type ConversationInboxEntry,
@@ -31,6 +32,7 @@ import {
   parsePeerChatTargetRefusal,
   parsePeerConversationHandoffReceipt,
 } from '@kontourai/station-contracts/peer-chat';
+import { CLIENT_TURN_IN_FLIGHT_CODE } from '@kontourai/station-contracts/provider';
 import type {
   SkillExperienceInventoryV1,
   SkillExperienceStartInputV1,
@@ -240,15 +242,24 @@ function chatRefusal(
           mutationKey: binding.mutationKey,
         })
       : null;
+  const failure = envelopeError(response, body, fallback);
+  const needsMarker =
+    failure.code === MODEL_PROVIDER_AMBIGUOUS_CODE ||
+    failure.code === CLIENT_TURN_IN_FLIGHT_CODE;
   const stationEnvelope = relay
     ? !!observation ||
       (hasStationEnvelopeMarker(response) &&
         [401, 403].includes(response.status))
-    : isStationAnswer(response, body);
-  return new ChatHttpError(
-    envelopeError(response, body, fallback),
-    stationEnvelope,
-  );
+    : isStationAnswer(response, body) &&
+      (!needsMarker ||
+        (!response.redirected &&
+          hasStationEnvelopeMarker(response) &&
+          typeof body === 'object' &&
+          body !== null &&
+          'success' in body &&
+          body.success === false &&
+          !('outcome' in body)));
+  return new ChatHttpError(failure, stationEnvelope);
 }
 
 /**

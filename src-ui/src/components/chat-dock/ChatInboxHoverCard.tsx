@@ -20,6 +20,7 @@ import {
   WorkStatusLineText,
 } from '../inbox-row/InboxRowStatus';
 import { inboxRowCopyTargets } from '../inbox-row/inbox-row-actions';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -647,6 +648,21 @@ function ChatInboxCardBody({
       {(status.detail || status.reason) && (
         <p className="chat-dock-inbox-hover-card__notice">
           {status.detail ?? status.reason}
+          {typeof item.failureNotice === 'object' &&
+            item.failureNotice.recovery === 'providers' && (
+              <>
+                {' '}
+                <ProviderAmbiguityRecovery
+                  target={
+                    !item.environmentId &&
+                    item.orchestrationThreadId &&
+                    item.delegationEnvironmentKind !== 'peer'
+                      ? 'active-station'
+                      : { environmentId: item.environmentId }
+                  }
+                />
+              </>
+            )}
         </p>
       )}
       {gitSection}

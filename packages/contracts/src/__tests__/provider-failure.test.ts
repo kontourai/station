@@ -124,6 +124,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['mcp_sign_in_required', 'auth', false],
     ['model-override-unsupported', 'input_unsupported', false],
     ['model_not_advertised', 'model_unavailable', false],
+    ['model_provider_ambiguous', 'model_unavailable', false],
     ['muse-approval-decide-failed', 'warning', false],
     ['muse-approval-expired', 'warning', false],
     ['muse-approval-mode-not-applied', 'warning', false],

@@ -85,10 +85,10 @@ async function eachViewport(
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await check(`${width}px ${theme}`);
-      await page.evaluate(() =>
-        Promise.all(document.getAnimations().map((a) => a.finished)),
-      );
-      await page.screenshot({ path: `${out}/${name}-${width}-${theme}.png` });
+      await page.screenshot({
+        path: `${out}/${name}-${width}-${theme}.png`,
+        animations: 'disabled',
+      });
     }
   }
 }

@@ -748,6 +748,18 @@ Deleting the conversation deletes its held messages. `@kontourai/station-sdk/cli
 exposes these as `queueExecutionMessage`, `listConversationInbox` and
 `cancelConversationInboxEntry`.
 
+An Agent whose provider cannot be selected can refuse a foreground
+`/api/orchestration/chat` or `/api/orchestration/chat/:id/continue` request with
+HTTP 400 and `code: 'model_provider_ambiguous'`, `kind: 'model_unavailable'`,
+`retryable: false`, and `failurePhase: 'refused'`. The per-agent
+`/api/agents/:slug/chat` may answer HTTP 409 with the same diagnostic code.
+Its pre-effect marker is reserved for Station’s own authenticated local relay.
+The catalog and foreground refusal use fixed provider wording. The new
+foreground response omits the internal diagnostic. A response that cannot
+establish custody keeps the caller’s key unresolved. A Station-marked HTTP 409
+`client_turn_in_flight` reports existing custody. Inspect delivery for that key.
+`client_turn_input_conflict` instead reports a different input for the same key.
+
 ### Submit steer, follow-up or display input
 
 Read `GET /api/orchestration/conversations/<conversationId>/inbox` for
@@ -2701,16 +2713,20 @@ completing; the diagnostic deliberately does not answer it for you.
 
 ## Review work in the attention inbox
 
-`GET /api/attention` returns `{success: true, data: {items, pendingCount}}`.
-Acknowledged and actively snoozed items remain in `items`; `pendingCount` is
-exactly `items.filter(isPendingAttentionItem).length`, where pending means
-neither `acknowledgedAt` nor `snoozedUntil` is present. The
-[attention contract](../../packages/contracts/src/attention.ts) also derives
-project counts from that predicate.
+`GET /api/attention` returns `{success: true, data: {items, pendingCount, needsYouCount, needsYouCountByProject}}`.
+Acknowledged and actively snoozed items remain in `items`. The general
+`pendingCount` counts every pending item. `needsYouCount` counts the viewer's
+pending decision kinds and drives the Inbox badge. `needsYouCountByProject`
+uses the same viewer-scoped items and includes only Projects with pending
+decisions. Clients connected to older Stations can apply
+`isNeedsYouAttentionItem` to their scoped items to get missing counts.
 
 `POST /api/attention/:id/ack` acknowledges the server-derived current item
 version. Standing notices such as `setup-incomplete` and decision-resolved
-kinds such as `proposed-change` and `gate-review` still refuse acknowledgement.
+kinds such as `proposed-change` and `gate-review` refuse acknowledgement.
+`POST /api/attention/:id/ack-version?version=<updatedAt>` completes only an
+eligible pending update whose version matches. The response includes
+`data.saved`. A changed, unavailable or ineligible row returns `saved: false`.
 
 With **Attention snooze** (`attention-snooze`) enabled in **Settings → Advanced →
 Feature previews**:
@@ -2776,8 +2792,8 @@ standing to see them.
 Items carry `projectSlug` when the projection could derive one from the item's
 own source. It is absent, never guessed, for a generic notification-backed
 approval or a project-less session. Per-project counts are derived from
-`items` by counting that field under the same pending predicate as
-`pendingCount` (`attentionCountForProject`, `@kontourai/station-contracts/attention`);
+`items` by counting that field under the same Needs you predicate as
+`needsYouCount` (`attentionCountForProject`, `@kontourai/station-contracts/attention`);
 the server publishes no per-project number for a client to trust.
 
 `needs_input` and `review_pending` items carry `environmentKind: 'peer'`, plus

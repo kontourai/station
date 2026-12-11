@@ -103,7 +103,7 @@ describe('composeWebPushPayload', () => {
     const n = notification({ metadata: undefined });
     // The tap's link names the record it opens, so the client marks it read.
     expect(composeWebPushPayload(n)?.payload.url).toBe(
-      '/notifications?openedNotification=n-1',
+      '/inbox?openedNotification=n-1',
     );
   });
 

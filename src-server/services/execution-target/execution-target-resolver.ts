@@ -22,6 +22,7 @@ import {
   executionBindingAgentId,
   executionProfileAgentId,
 } from '@kontourai/station-contracts/execution-target';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   type EngineId,
   isAcpFamilyEngine,
@@ -57,6 +58,10 @@ import { approvalKnobSupported } from '../orchestration/approval-posture.js';
 
 export const CATALOG_REFRESHING_REASON =
   'Agent catalog is refreshing after a configuration change; retrying automatically.';
+
+export class UnavailableAgentProviderAmbiguousError extends Error {
+  readonly code = MODEL_PROVIDER_AMBIGUOUS_CODE;
+}
 
 export class AgentCatalogRefreshingError extends Error {
   constructor() {
@@ -94,7 +99,7 @@ export interface ExecutionTargetAgentView extends Partial<AgentSpec> {
   available?: boolean;
   unavailableReason?: string;
   /** The catalog's repair kind; `policy` is a managed engine refusal (#4515). */
-  unavailableFix?: { kind: string; target?: string };
+  unavailableFix?: { kind: string; target?: string; code?: string };
 }
 
 interface ResolvedProjectView {
@@ -728,6 +733,14 @@ export async function resolveExecutionTarget(
       agent.unavailableReason === CATALOG_REFRESHING_REASON
     )
       throw new AgentCatalogRefreshingError();
+    if (
+      access.kind === 'current' &&
+      agent.unavailableFix?.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+    ) {
+      throw new UnavailableAgentProviderAmbiguousError(
+        agent.unavailableReason || `Agent '${resolvedAgentId}' is unavailable`,
+      );
+    }
     throw new Error(
       agent.unavailableReason || `Agent '${resolvedAgentId}' is unavailable`,
     );

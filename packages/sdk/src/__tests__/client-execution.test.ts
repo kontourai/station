@@ -1,4 +1,8 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import {
+  STATION_ENVELOPE_HEADER,
+  STATION_ENVELOPE_HEADER_VALUE,
+} from '@kontourai/station-contracts/http';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ChatHttpError as ClientChatHttpError, sentTurnKey } from '../client';
 import {
@@ -795,6 +799,40 @@ describe('client execution', () => {
     });
     expect(error).toBeInstanceOf(ChatHttpError);
   });
+
+  test.each([true, false])(
+    'a retained-key conflict is a verified Station answer only with its marker (%s)',
+    async (marked) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn<typeof fetch>().mockResolvedValue(
+          Response.json(
+            {
+              success: false,
+              code: 'client_turn_in_flight',
+              error: 'An earlier attempt holds the key.',
+            },
+            {
+              status: 409,
+              headers: marked
+                ? { [STATION_ENVELOPE_HEADER]: STATION_ENVELOPE_HEADER_VALUE }
+                : {},
+            },
+          ),
+        ),
+      );
+      await expect(
+        continueExecutionMessage('http://station.test', 'conv', {
+          message: 'Keep the original message',
+          clientTurnId: 'held-key',
+        }),
+      ).rejects.toMatchObject({
+        code: 'client_turn_in_flight',
+        status: 409,
+        stationEnvelope: marked,
+      });
+    },
+  );
 
   test('continues through the server-verified conversation binding', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(

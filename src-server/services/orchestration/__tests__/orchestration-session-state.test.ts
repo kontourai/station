@@ -4123,6 +4123,7 @@ describe('terminal attribution projection (station#4054 slice 2)', () => {
     expect(summary(events).terminalAttribution).toEqual({
       kind: 'runtime_error',
       detail: 'The engine reported an error: The retry was refused.',
+      turnId: 'turn-2',
     });
   });
 
@@ -4150,6 +4151,7 @@ describe('terminal attribution projection (station#4054 slice 2)', () => {
     expect(summary(events).terminalAttribution).toEqual({
       kind: 'runtime_error',
       detail: 'The engine reported an error: The model refused this request.',
+      turnId: 'turn-1',
     });
   });
 
@@ -4286,6 +4288,7 @@ describe('terminal attribution projection (station#4054 slice 2)', () => {
     expect(attribution).toEqual({
       kind: 'runtime_error',
       detail: 'The engine reported an error: The engine rejected the request.',
+      turnId: 'turn-1',
     });
   });
 
@@ -4307,6 +4310,7 @@ describe('terminal attribution projection (station#4054 slice 2)', () => {
     expect(attribution).toEqual({
       kind: 'runtime_error',
       detail: 'The engine reported an error: First sentence. Second sentence.',
+      turnId: 'turn-1',
     });
   });
 });

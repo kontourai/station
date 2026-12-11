@@ -1,6 +1,7 @@
-import type {
-  AttentionRequestInspection,
-  AttentionRequestReference,
+import {
+  ATTENTION_DECISION_BODY_MAX_CHARS,
+  type AttentionRequestInspection,
+  type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
 import { normalizeRequestAnswerability } from '@kontourai/station-contracts/orchestration';
 import { type ClientRequestOptions, getJson } from './http';
@@ -66,6 +67,11 @@ export function parseAttentionRequestInspection(
       provider: data.provider,
       title: data.title,
       ...(data.body ? { body: data.body as string } : {}),
+      ...(typeof data.decisionBody === 'string' &&
+      data.decisionBody.length <= ATTENTION_DECISION_BODY_MAX_CHARS &&
+      data.decisionBody.trim()
+        ? { decisionBody: data.decisionBody }
+        : {}),
       ...(typeof data.guardianReason === 'string' &&
       data.guardianReason.length <= 512
         ? { guardianReason: data.guardianReason }

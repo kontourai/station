@@ -1,0 +1,333 @@
+{
+  "revision": "822239523167518897cce3e33930710c629ac50d",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the bell, Inbox, in-app toast, shared notification projection and exact decision path. The operational copy now describes the two groups, scoped update completion and read-only evidence conditions.","inputs":["docs/design/notification-delivery.md","src-desktop/src/notification_feed.rs","src-ui/src/components/notifications/NotificationContainer.tsx","src-ui/src/components/notifications/NotificationHistoryRow.tsx","src-ui/src/components/notifications/inboxContext.tsx"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed member route classification and Inbox write guards. The text records the exact inspection and input-context refusal and revision-bound completion that cannot answer an approval.","inputs":["docs/design/project-membership.md","src-server/runtime/bootstrap/agent-audience-gate.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the Inbox term against the canonical destination, its bell, the scoped predicate and the Chat dock. The glossary distinguishes attention kinds from updates.","inputs":["docs/glossary.md","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the principal feed audience and its For you placement on the Inbox. Per-person push and a dedicated private-feed view remain future capabilities.","inputs":["docs/guides/web-push-notifications.md","src-server/services/notifications/notification-deep-link.ts","src-server/services/notifications/notification-service.ts","src-server/services/projects/attention-projection.ts","src-ui/src/views/settings/VoiceFeaturesSection.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the new inline evidence and the existing inspector. The example describes the current Allow once wording and identifies its older recorded inspector layout.","inputs":["docs/learn/walkthroughs.md","src-server/routes/orchestration/attention.ts","src-ui/src/components/attention/RequestInspectionDialog.tsx","src-ui/src/pages/NotificationsPage.css","src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed scoped SDK reads, optional fields for older Stations and revision-bound completion. The example never uses legacy dismissal as a decision path.","inputs":["docs/reference/sdk.md","packages/contracts/src/notification.ts","packages/sdk/src/client/request-inspection.ts","packages/sdk/src/index.ts","packages/sdk/src/query-domains/notificationPreferences.ts","src-server/routes/operations/notifications.ts","src-server/security/pairing-route-scopes.ts","src-server/services/notifications/notification-service.ts","src-server/services/orchestration/request-inspection.ts","src-ui/src/components/attention/NeedsInputReply.tsx","src-ui/src/workspace-panes/RelatedPaneStrip.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the exact request inspection and approval contracts, the separation of a bounded preview from complete evidence, the viewer scoped count and the attention revision guard.","inputs":["docs/reference/session-api.md","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the operating path through the bell, Inbox filters and settings, the visible approval evidence and the meaning of completion and Undo.","inputs":["docs/user/getting-started.md","src-server/routes/orchestration/attention.ts","src-ui/src/__tests__/activity-retirement.test.ts","src-ui/src/components/attention/RequestInspectionDialog.tsx","src-ui/src/pages/NotificationsPage.css","src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the bell, Inbox, in-app toast, shared notification projection and exact decision path. The operational copy now describes the two groups, scoped update completion and read-only evidence conditions.","inputs":["docs/design/notification-delivery.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Reviewed the Inbox term against the canonical destination, its bell, the scoped predicate and the Chat dock. The glossary distinguishes attention kinds from updates.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Reviewed the Inbox term against the canonical destination, its bell, the scoped predicate and the Chat dock. The glossary distinguishes attention kinds from updates.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the principal feed audience and its For you placement on the Inbox. Per-person push and a dedicated private-feed view remain future capabilities.","inputs":["docs/guides/web-push-notifications.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the new inline evidence and the existing inspector. The example describes the current Allow once wording and identifies its older recorded inspector layout.","inputs":["docs/learn/walkthroughs.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed scoped SDK reads, optional fields for older Stations and revision-bound completion. The example never uses legacy dismissal as a decision path.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed scoped SDK reads, optional fields for older Stations and revision-bound completion. The example never uses legacy dismissal as a decision path.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the exact request inspection and approval contracts, the separation of a bounded preview from complete evidence, the viewer scoped count and the attention revision guard.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared row and sheet geometry and verified fixture coverage at 390px. Removed three inventory entries for retired action layouts.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the shared row and sheet geometry and verified fixture coverage at 390px. Removed three inventory entries for retired action layouts.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the shared row and sheet geometry and verified fixture coverage at 390px. Removed three inventory entries for retired action layouts.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the shared row and sheet geometry and verified fixture coverage at 390px. Removed three inventory entries for retired action layouts.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed pending and snoozed semantics, the exhaustive Needs you classifier and the optional decision-grade inspection text against the projection and SDK parser.","inputs":["packages/contracts/src/attention.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the optional completion revision and the existing notification envelopes. Only the Inbox listing presents the revision and the persisted store checks it again.","inputs":["packages/contracts/src/notification.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the optional completion revision and the existing notification envelopes. Only the Inbox listing presents the revision and the persisted store checks it again.","inputs":["packages/contracts/src/notification.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Reviewed the new optional failure code in session summaries. It describes a recorded runtime failure alongside the existing lifecycle and answerability fields.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the new optional failure code in session summaries. It describes a recorded runtime failure alongside the existing lifecycle and answerability fields.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the new optional failure code in session summaries. It describes a recorded runtime failure alongside the existing lifecycle and answerability fields.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the new optional failure code in session summaries. It describes a recorded runtime failure alongside the existing lifecycle and answerability fields.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the new optional failure code in session summaries. It describes a recorded runtime failure alongside the existing lifecycle and answerability fields.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed exact event binding and bounded decision-grade content at both the server producer and SDK reader. The existing conversation review owns spilled and redacted scope.","inputs":["packages/sdk/src/client/request-inspection.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed exact event binding and bounded decision-grade content at both the server producer and SDK reader. The existing conversation review owns spilled and redacted scope.","inputs":["packages/sdk/src/client/request-inspection.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the added Inbox completion SDK surface and the existing package boundary. The client uses existing authentication, typed read results and request-scope handling.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Reviewed the added Inbox completion SDK surface and the existing package boundary. The client uses existing authentication, typed read results and request-scope handling.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Reviewed the added Inbox completion SDK surface and the existing package boundary. The client uses existing authentication, typed read results and request-scope handling.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the added Inbox completion SDK surface and the existing package boundary. The client uses existing authentication, typed read results and request-scope handling.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the added Inbox completion SDK surface and the existing package boundary. The client uses existing authentication, typed read results and request-scope handling.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the added Inbox completion SDK surface and the existing package boundary. The client uses existing authentication, typed read results and request-scope handling.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the added Inbox completion SDK surface and the existing package boundary. The client uses existing authentication, typed read results and request-scope handling.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the added Inbox completion SDK surface and the existing package boundary. The client uses existing authentication, typed read results and request-scope handling.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Reviewed the added Inbox completion SDK surface and the existing package boundary. The client uses existing authentication, typed read results and request-scope handling.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Reviewed the added Inbox completion SDK surface and the existing package boundary. The client uses existing authentication, typed read results and request-scope handling.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the Inbox query surface against the SDK request-scope and invalidation owners. Existing consumers can still use the general notification query.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the Inbox query surface against the SDK request-scope and invalidation owners. Existing consumers can still use the general notification query.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the Inbox query surface against the SDK request-scope and invalidation owners. Existing consumers can still use the general notification query.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the Inbox query surface against the SDK request-scope and invalidation owners. Existing consumers can still use the general notification query.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the Inbox query surface against the SDK request-scope and invalidation owners. Existing consumers can still use the general notification query.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the shared preference read and patch with the captured Station authority. The existing preference document and endpoint stay compatible.","inputs":["packages/sdk/src/query-domains/notificationPreferences.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the actual proof script negative fixture. A Knowledge query refetch passes and replacing it with a direct network call makes the proof refuse.","inputs":["scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Checked that the old dismiss-collapse animation has retired. The remaining literal motion declarations are the two pinned VoicePill smoothing transitions.","inputs":["scripts/motion-contract-baseline.json"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Knowledge view query retry against the raw-fetch predicate and its direct-call negative fixture.","inputs":["scripts/proof-repo-guardrails.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the native absolute same-origin URL validator and added a canonical Inbox path with both alert selectors to the test matrix. This is a source review and makes no native runtime claim.","inputs":["src-desktop/src/notification_feed.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the native absolute same-origin URL validator and added a canonical Inbox path with both alert selectors to the test matrix. This is a source review and makes no native runtime claim.","inputs":["src-desktop/src/notification_feed.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the native absolute same-origin URL validator and added a canonical Inbox path with both alert selectors to the test matrix. This is a source review and makes no native runtime claim.","inputs":["src-desktop/src/notification_feed.rs"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed persisted notification reads, the legacy actions, and the Inbox-only versioned completion route. Completion rechecks the same visible record while the store mutation is locked.","inputs":["src-server/routes/operations/notifications.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the exact attention revision write against current per-reader projection and legacy acknowledgement. The old API family remains distinct from the Inbox page address.","inputs":["src-server/routes/orchestration/attention.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the exact attention revision write against current per-reader projection and legacy acknowledgement. The old API family remains distinct from the Inbox page address.","inputs":["src-server/routes/orchestration/attention.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the exact attention revision write against current per-reader projection and legacy acknowledgement. The old API family remains distinct from the Inbox page address.","inputs":["src-server/routes/orchestration/attention.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the exact attention revision write against current per-reader projection and legacy acknowledgement. The old API family remains distinct from the Inbox page address.","inputs":["src-server/routes/orchestration/attention.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the exact attention revision write against current per-reader projection and legacy acknowledgement. The old API family remains distinct from the Inbox page address.","inputs":["src-server/routes/orchestration/attention.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the member turn refusal on the exact approval and input context reads. The same request audience checks still decide access to the rest of the shared Agent surface.","inputs":["src-server/runtime/bootstrap/agent-audience-gate.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the member turn refusal on the exact approval and input context reads. The same request audience checks still decide access to the rest of the shared Agent surface.","inputs":["src-server/runtime/bootstrap/agent-audience-gate.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Reviewed the two Inbox completion endpoints in the paired-device registry. Each uses the existing access family for its own write, and no paired credential receives a new grant from the route rename.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the same-origin deep link normalizer and canonical Inbox fallback, including the Station and opened record selectors used at handoff.","inputs":["src-server/services/notifications/notification-deep-link.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed Inbox revision issuance, exact store completion, hosted visibility and shared scheduler redaction. List, delivery and older notification actions still use the same public projection.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed Inbox revision issuance, exact store completion, hosted visibility and shared scheduler redaction. List, delivery and older notification actions still use the same public projection.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed Inbox revision issuance, exact store completion, hosted visibility and shared scheduler redaction. List, delivery and older notification actions still use the same public projection.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed Inbox revision issuance, exact store completion, hosted visibility and shared scheduler redaction. List, delivery and older notification actions still use the same public projection.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed exact event binding and bounded decision-grade content at both the server producer and SDK reader. The existing conversation review owns spilled and redacted scope.","inputs":["src-server/services/orchestration/request-inspection.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the recorded failure code projection alongside the existing session failure lifecycle. The new field is present only with its runtime evidence.","inputs":["src-server/services/orchestration/session-lifecycle-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the authorized, decorated read model and the shared pending predicate before UI filters. Both generic counts and Needs you are derived from that projection.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the authorized, decorated read model and the shared pending predicate before UI filters. Both generic counts and Needs you are derived from that projection.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the authorized, decorated read model and the shared pending predicate before UI filters. Both generic counts and Needs you are derived from that projection.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the starter route fixture against the canonical Inbox link. Its selected request and receipt evidence still exercises the same starter flow.","inputs":["src-server/services/starter-work/__tests__/starter-registry.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the starter recipe link and exact approval jump. Newly minted references lead to the canonical Inbox while legacy addresses still redirect.","inputs":["src-server/services/starter-work/starter-registry.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the starter recipe link and exact approval jump. Newly minted references lead to the canonical Inbox while legacy addresses still redirect.","inputs":["src-server/services/starter-work/starter-registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the starter recipe link and exact approval jump. Newly minted references lead to the canonical Inbox while legacy addresses still redirect.","inputs":["src-server/services/starter-work/starter-registry.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the real-browser compact header measurement. It still checks accessible count and stable sibling geometry under the Inbox naming.","inputs":["src-ui/src/__tests__/HeaderActions.connection-reflow.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the bell lazy mount and dismissal coverage after the rename. Other menu entry points keep their shared composition.","inputs":["src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the project badge fixtures against the authoritative attention projection, the per-Project scope and the independently observed running state.","inputs":["src-ui/src/__tests__/ProjectSidebar.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the retired Activity address coverage. Session-bearing routes keep their conversation and activity without a session goes to the Inbox.","inputs":["src-ui/src/__tests__/activity-retirement.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the eager page frame and the deferred route dispatch. The same route boundary owns error, pending and surface identity while the Inbox and other management content load.","inputs":["src-ui/src/app-shell/AppViewContent.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the canonical Inbox address and badge test through the public destination registry.","inputs":["src-ui/src/app-shell/__tests__/destination-registry.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Inbox route, label, palette terms and Needs you badge. The header still owns the bell entry and the Project sidebar keeps project-scoped counts.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the Inbox route, label, palette terms and Needs you badge. The header still owns the bell entry and the Project sidebar keeps project-scoped counts.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Reviewed the Inbox route, label, palette terms and Needs you badge. The header still owns the bell entry and the Project sidebar keeps project-scoped counts.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the Inbox route, label, palette terms and Needs you badge. The header still owns the bell entry and the Project sidebar keeps project-scoped counts.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the Inbox route, label, palette terms and Needs you badge. The header still owns the bell entry and the Project sidebar keeps project-scoped counts.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the Inbox route, label, palette terms and Needs you badge. The header still owns the bell entry and the Project sidebar keeps project-scoped counts.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the Inbox route, label, palette terms and Needs you badge. The header still owns the bell entry and the Project sidebar keeps project-scoped counts.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Reviewed the actual Inbox frame at both desktop and phone widths, including its canonical title, shared gear action and removal of the redundant subtitle.","inputs":["src-ui/src/app-shell/page-frame-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the early single-hop Inbox rewrite against the legacy matrix, alert selector ownership, and retained Project and chat paths. Unrelated shell routing contracts still use their existing owners.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed the early single-hop Inbox rewrite against the legacy matrix, alert selector ownership, and retained Project and chat paths. Unrelated shell routing contracts still use their existing owners.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/modality-ladder.md","note":"Reviewed the early single-hop Inbox rewrite against the legacy matrix, alert selector ownership, and retained Project and chat paths. Unrelated shell routing contracts still use their existing owners.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Reviewed the early single-hop Inbox rewrite against the legacy matrix, alert selector ownership, and retained Project and chat paths. Unrelated shell routing contracts still use their existing owners.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the early single-hop Inbox rewrite against the legacy matrix, alert selector ownership, and retained Project and chat paths. Unrelated shell routing contracts still use their existing owners.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the early single-hop Inbox rewrite against the legacy matrix, alert selector ownership, and retained Project and chat paths. Unrelated shell routing contracts still use their existing owners.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the early single-hop Inbox rewrite against the legacy matrix, alert selector ownership, and retained Project and chat paths. Unrelated shell routing contracts still use their existing owners.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the early single-hop Inbox rewrite against the legacy matrix, alert selector ownership, and retained Project and chat paths. Unrelated shell routing contracts still use their existing owners.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the early single-hop Inbox rewrite against the legacy matrix, alert selector ownership, and retained Project and chat paths. Unrelated shell routing contracts still use their existing owners.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the early single-hop Inbox rewrite against the legacy matrix, alert selector ownership, and retained Project and chat paths. Unrelated shell routing contracts still use their existing owners.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the scoped public Inbox row and the existing conversation review path. The Inbox exposes only exact decision controls supported by the inspected event.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the scoped public Inbox row and the existing conversation review path. The Inbox exposes only exact decision controls supported by the inspected event.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed local exact input context, the held send guard and retained request authority. The shared composer keeps its draft, attachment scopes and bounded capabilities.","inputs":["src-ui/src/components/attention/NeedsInputReply.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the exact response hook, the retained full review path and the current Allow once wording. The archived inspector capture is explicitly described as earlier layout evidence.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the exact response hook, the retained full review path and the current Allow once wording. The archived inspector capture is explicitly described as earlier layout evidence.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the exact response hook, the retained full review path and the current Allow once wording. The archived inspector capture is explicitly described as earlier layout evidence.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the exact response hook, the retained full review path and the current Allow once wording. The archived inspector capture is explicitly described as earlier layout evidence.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the exact response hook, the retained full review path and the current Allow once wording. The archived inspector capture is explicitly described as earlier layout evidence.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the shared decision action presentation. Inbox controls preserve Deny and Allow once and use verified completeness for any positive decision.","inputs":["src-ui/src/components/chat/InputRequestDecision.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the current-viewer badge, compatibility recount and the bell mount. The separate Station and connection controls retain their own authority and geometry.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the current-viewer badge, compatibility recount and the bell mount. The separate Station and connection controls retain their own authority and geometry.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed the current-viewer badge, compatibility recount and the bell mount. The separate Station and connection controls retain their own authority and geometry.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the View all route for the existing transient stack and the existing toast decisions and delivery behavior.","inputs":["src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the shared envelope destination and mute logic against readable, scoped notification records. Existing source attribution retains its role.","inputs":["src-ui/src/components/notifications/NotificationEnvelopeControls.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed desktop popover and phone sheet geometry in both themes. The obsolete timed row animation is gone and the shared Undo timer controls the hold.","inputs":["src-ui/src/components/notifications/NotificationHistory.css"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the bell row limits, exact decision and reply presentation, scoped update completion and shared sheet semantics. Failures and partial reads retain explicit states.","inputs":["src-ui/src/components/notifications/NotificationHistory.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the shared update row management and swipe handoff. Each row exposes one next action and uses the existing scoped route handler.","inputs":["src-ui/src/components/notifications/NotificationHistoryRow.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the delivered Project, Agent and chat context with the current viewer and the retained single title in both Inbox surfaces.","inputs":["src-ui/src/components/notifications/inboxContext.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the shared per-viewer Needs you derivation, existing Project navigation and independent running-status count. No off-Station sum is introduced.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Reviewed the shared per-viewer Needs you derivation, existing Project navigation and independent running-status count. No off-Station sum is introduced.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed the shared per-viewer Needs you derivation, existing Project navigation and independent running-status count. No off-Station sum is introduced.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Reviewed the shared per-viewer Needs you derivation, existing Project navigation and independent running-status count. No off-Station sum is introduced.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the shared per-viewer Needs you derivation, existing Project navigation and independent running-status count. No off-Station sum is introduced.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Reviewed the shared per-viewer Needs you derivation, existing Project navigation and independent running-status count. No off-Station sum is introduced.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed existing Project row interaction and the projected Needs you badge label. The row remains the navigation target.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Reviewed existing Project row interaction and the projected Needs you badge label. The row remains the navigation target.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed that audible deliveries load sound synthesis only on demand and recheck authority. Silent envelopes and turn completion toast routing retain their existing behavior.","inputs":["src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the filtered Inbox and inline decision layout in the 1440px and 390px fixtures. Old date/filter layouts and an obsolete page-local media rule were retired.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the filtered Inbox and inline decision layout in the 1440px and 390px fixtures. Old date/filter layouts and an obsolete page-local media rule were retired.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the filtered Inbox and inline decision layout in the 1440px and 390px fixtures. Old date/filter layouts and an obsolete page-local media rule were retired.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the filtered Inbox and inline decision layout in the 1440px and 390px fixtures. Old date/filter layouts and an obsolete page-local media rule were retired.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the filtered Inbox and inline decision layout in the 1440px and 390px fixtures. Old date/filter layouts and an obsolete page-local media rule were retired.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the current Inbox against routing, scoped fetch and exact decisions. It groups eligible updates, preserves mentions and recent messages, and reports incomplete reads.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the current Inbox against routing, scoped fetch and exact decisions. It groups eligible updates, preserves mentions and recent messages, and reports incomplete reads.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the current Inbox against routing, scoped fetch and exact decisions. It groups eligible updates, preserves mentions and recent messages, and reports incomplete reads.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the current Inbox against routing, scoped fetch and exact decisions. It groups eligible updates, preserves mentions and recent messages, and reports incomplete reads.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the current Inbox against routing, scoped fetch and exact decisions. It groups eligible updates, preserves mentions and recent messages, and reports incomplete reads.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Reviewed the project invitation controls and its Inbox deep-link destination. The recorded invitation layout shows the same unchanged authorizing control, with the route now canonical when followed.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Reviewed the project invitation controls and its Inbox deep-link destination. The recorded invitation layout shows the same unchanged authorizing control, with the route now canonical when followed.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Reviewed the project invitation controls and its Inbox deep-link destination. The recorded invitation layout shows the same unchanged authorizing control, with the route now canonical when followed.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Reviewed the project invitation controls and its Inbox deep-link destination. The recorded invitation layout shows the same unchanged authorizing control, with the route now canonical when followed.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the notification settings link against the Inbox route. Browser push subscription and voice settings retain their existing ownership.","inputs":["src-ui/src/views/settings/VoiceFeaturesSection.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the Inbox link in the retained pane strip. The pane relationship and Up behavior use the same owner as before.","inputs":["src-ui/src/workspace-panes/RelatedPaneStrip.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the Inbox link in the retained pane strip. The pane relationship and Up behavior use the same owner as before.","inputs":["src-ui/src/workspace-panes/RelatedPaneStrip.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the pane Up fixture against the canonical Inbox destination. It preserves the existing relationship selection behavior.","inputs":["src-ui/src/workspace-panes/__tests__/RelatedPaneStrip.up.test.tsx"]}
+  ]
+}

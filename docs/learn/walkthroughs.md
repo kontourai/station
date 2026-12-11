@@ -98,16 +98,16 @@ owns runtime observations.
 
 ## Inspect an approval
 
-An attention item can point to an exact pending request. An approval answers
-on its row: **Details** shows the request, and **Approve once** or **Deny**
-answers that exact version. A review request opens **Inspect request**,
-pictured below; **Request identity** exposes the underlying identifiers, and
-opening the panel does not approve the action.
+The Inbox can show an exact pending approval. Read the full command or tool
+arguments before choosing **Allow once** or **Deny**. Expand a clipped command
+with **Show all**. **Details** shows who asked and when. When the row needs
+more information, **Open chat** takes you to the request's review path.
 
-![A request inspector with Deny and Approve once actions.](media/inspect-request.png)
+The capture shows the request inspector from an earlier version. Its positive
+action now reads **Allow once**, and **Open chat** sits beside **Close**.
+**Request identity** still shows the inspected identifiers.
 
-The picture predates the shared dialog layout: the link under the buttons now
-reads **Open chat**, and it sits in a footer beside **Close**.
+![An archived capture of the exact-request inspector.](media/inspect-request.png)
 
 This example uses a controlled provider behind real request routes and an event
 store. It inspects a synthetic file-read request without deciding it or contacting

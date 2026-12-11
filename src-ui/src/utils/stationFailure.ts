@@ -1,3 +1,4 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
 import { envelopeReasons } from '@kontourai/station-sdk/client';
 import { hostLabel } from '../components/host-action/host-action-copy';
@@ -72,6 +73,7 @@ export function describeStationFailure(
   const remoteStatus = target?.remoteStatus ?? status;
   const refused = Boolean(
     verified &&
+      code !== MODEL_PROVIDER_AMBIGUOUS_CODE &&
       (target ||
         (status !== undefined &&
           status >= 400 &&

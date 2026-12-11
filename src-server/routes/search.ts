@@ -1,12 +1,15 @@
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
+import type { UnifiedSearchOpenResolution } from '@kontourai/station-contracts/unified-search';
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
+import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod/v3';
 import {
-  type ProjectIdentityLookup,
+  localProjectIdFor,
   projectSlugFor,
 } from '../services/projects/project-local-id.js';
 import type { RuntimeSearch } from '../services/search/runtime-search.js';
+import { MAX_TASK_PROJECT_REFS } from '../services/search/task-search-protocol.js';
 import { unifiedSearchReads } from '../telemetry/metrics.js';
 import { getBody, validate } from './schemas/schemas.js';
 
@@ -61,18 +64,62 @@ const openSchema = z.discriminatedUnion('kind', [
     .strict(),
 ]);
 
+type ReadableProject = { id: string; slug: string };
+
+function findProject(
+  projects: readonly ReadableProject[],
+  identity: string,
+): ReadableProject | undefined {
+  const lookup = { listProjects: () => projects };
+  const id = localProjectIdFor(lookup, identity);
+  const slug = projectSlugFor(lookup, identity);
+  return id && slug ? { id, slug } : undefined;
+}
+
+function findReadableProject(
+  catalogue: readonly ReadableProject[],
+  readable: readonly ReadableProject[],
+  identity: string,
+) {
+  const project = findProject(catalogue, identity);
+  return project &&
+    readable.some(({ id, slug }) => id === project.id && slug === project.slug)
+    ? project
+    : undefined;
+}
+
+function readableTaskRefs(
+  catalogue: readonly ReadableProject[],
+  projects: readonly ReadableProject[],
+) {
+  const ids = new Set(catalogue.map(({ id }) => id));
+  return [
+    ...new Set(
+      projects.flatMap(({ id, slug }) => (ids.has(slug) ? [id] : [id, slug])),
+    ),
+  ];
+}
+
+function unknownProject(c: Context) {
+  return c.json(
+    { success: false, error: 'Unknown project', code: 'project_not_found' },
+    400,
+  );
+}
+
+function searchUnavailable(c: Context) {
+  return c.json({ success: false, error: 'Search unavailable' }, 503);
+}
+
 /** Read-only transport. Neither owner identity nor authority is accepted from JSON. */
 export function createSearchRoutes(
   search: RuntimeSearch | undefined,
   options: {
     readAuthorityForRequest: (request: Request) => SessionReadAuthority;
     isRequestPrincipalCurrent: (request: Request) => boolean;
-    /**
-     * Resolves `filters.projectId`, which callers may give as a Project id or
-     * slug, to the slug Tasks and messages are scoped by. A filter that names
-     * no Project is refused rather than answered as "no results".
-     */
-    projects?: ProjectIdentityLookup;
+    listProjects: () => readonly ReadableProject[];
+    readableProjects: (request: Request) => Promise<readonly ReadableProject[]>;
+    usesOperatorProjectRules: (request: Request) => Promise<boolean>;
   },
 ) {
   const app = new Hono();
@@ -119,27 +166,82 @@ export function createSearchRoutes(
     async (c) => {
       if (!search || !options.isRequestPrincipalCurrent(c.req.raw))
         return c.json({ success: false, error: 'Search unavailable' }, 503);
-      let request = getBody(c);
+      const request = getBody(c);
+      const raw = c.req.raw;
       const projectIdentity = request.filters?.projectId;
-      if (projectIdentity !== undefined && options.projects) {
-        const projectSlug = projectSlugFor(options.projects, projectIdentity);
-        if (!projectSlug)
+      try {
+        const operator = await options.usesOperatorProjectRules(raw);
+        const projects =
+          projectIdentity === undefined && operator
+            ? []
+            : await options.readableProjects(raw);
+        const catalogue =
+          projectIdentity === undefined && operator
+            ? []
+            : options.listProjects();
+        const project =
+          projectIdentity === undefined
+            ? undefined
+            : findReadableProject(catalogue, projects, projectIdentity);
+        if (projectIdentity !== undefined && !project) return unknownProject(c);
+
+        const projectRefs =
+          project || !operator
+            ? readableTaskRefs(catalogue, project ? [project] : projects)
+            : undefined;
+        if (projectRefs && projectRefs.length > MAX_TASK_PROJECT_REFS)
+          return searchUnavailable(c);
+
+        const result = await search.search(
+          project
+            ? {
+                ...request,
+                filters: { ...request.filters, projectId: project.slug },
+              }
+            : request,
+          context(raw),
+          projectRefs,
+        );
+        unifiedSearchReads.add(1, {
+          operation: 'search',
+          outcome: result.state,
+        });
+
+        if (project && projectIdentity !== undefined) {
+          const current = await options.readableProjects(raw);
+          const currentCatalogue = options.listProjects();
+          const match = findReadableProject(
+            currentCatalogue,
+            current,
+            projectIdentity,
+          );
+          if (!match || match.id !== project.id || match.slug !== project.slug)
+            return unknownProject(c);
+          const currentRefs = readableTaskRefs(currentCatalogue, [match]);
+          if (projectRefs?.some((ref) => !currentRefs.includes(ref)))
+            return unknownProject(c);
+        } else if (operator) {
+          if (!(await options.usesOperatorProjectRules(raw)))
+            return searchUnavailable(c);
+        } else if (projectRefs?.length) {
+          const current = await options.readableProjects(raw);
+          const currentRefs = new Set(
+            readableTaskRefs(options.listProjects(), current),
+          );
+          if (projectRefs.some((ref) => !currentRefs.has(ref)))
+            return searchUnavailable(c);
+        }
+        if (!options.isRequestPrincipalCurrent(raw))
+          return searchUnavailable(c);
+        if (result.state === 'invalid')
           return c.json(
             { success: false, error: 'Invalid search request' },
             400,
           );
-        request = {
-          ...request,
-          filters: { ...request.filters, projectId: projectSlug },
-        };
+        return c.json({ success: true, data: result });
+      } catch {
+        return searchUnavailable(c);
       }
-      const result = await search.search(request, context(c.req.raw));
-      unifiedSearchReads.add(1, { operation: 'search', outcome: result.state });
-      if (!options.isRequestPrincipalCurrent(c.req.raw))
-        return c.json({ success: false, error: 'Search unavailable' }, 503);
-      if (result.state === 'invalid')
-        return c.json({ success: false, error: 'Invalid search request' }, 400);
-      return c.json({ success: true, data: result });
     },
   );
   app.post(
@@ -148,14 +250,41 @@ export function createSearchRoutes(
     async (c) => {
       if (!search || !options.isRequestPrincipalCurrent(c.req.raw))
         return c.json({ success: false, error: 'Search unavailable' }, 503);
-      const result = await search.open(getBody(c), context(c.req.raw));
-      unifiedSearchReads.add(1, {
-        operation: 'resolve-open',
-        outcome: result.state,
-      });
-      if (!options.isRequestPrincipalCurrent(c.req.raw))
-        return c.json({ success: false, error: 'Search unavailable' }, 503);
-      return c.json({ success: true, data: result });
+      const locator = getBody(c);
+      const raw = c.req.raw;
+      const missing: UnifiedSearchOpenResolution = { state: 'not-found' };
+      try {
+        const project =
+          locator.kind === 'task'
+            ? findReadableProject(
+                options.listProjects(),
+                await options.readableProjects(raw),
+                locator.projectId,
+              )
+            : undefined;
+        if (locator.kind === 'task' && !project)
+          return c.json({ success: true, data: missing });
+        let result = await search.open(locator, context(raw));
+        if (project && locator.kind === 'task') {
+          const current = await options.readableProjects(raw);
+          const match = findReadableProject(
+            options.listProjects(),
+            current,
+            locator.projectId,
+          );
+          if (!match || match.id !== project.id || match.slug !== project.slug)
+            result = missing;
+        }
+        unifiedSearchReads.add(1, {
+          operation: 'resolve-open',
+          outcome: result.state,
+        });
+        if (!options.isRequestPrincipalCurrent(raw))
+          return searchUnavailable(c);
+        return c.json({ success: true, data: result });
+      } catch {
+        return searchUnavailable(c);
+      }
     },
   );
   return app;

@@ -173,6 +173,10 @@
   line-height: var(--st-leading);
 }
 
+.toast-card .provider-ambiguity-link {
+  font-size: var(--k-text-sm);
+}
+
 .toast-card__detail {
   margin-top: var(--k-space-1);
   color: var(--st-text-muted);
@@ -382,6 +386,12 @@
   padding-inline: 0;
 }
 
+.toast-card .toast-card__action--link[data-touch-target] {
+  min-width: var(--st-touch);
+  min-height: var(--st-touch);
+  justify-content: flex-start;
+}
+
 .toast-card__action--secondary {
   border-color: var(--st-line-strong);
   background: var(--st-surface);
@@ -558,6 +568,21 @@
     );
   }
 
+  /* Keep the Inbox heading and settings reachable while an Undo is offered. */
+  :root:has(.inbox-frame)
+    .notification-container:has(> .toast-stack):not(
+      :has(> .notification-approval-queue)
+    ) {
+    top: auto;
+    bottom: calc(var(--dock-bottom-clearance) + var(--k-space-2));
+    max-height: calc(
+      100dvh -
+      var(--app-toolbar-total-height) -
+      var(--dock-bottom-clearance) -
+      var(--k-space-4)
+    );
+  }
+
   /* With Inbox open, leave room for the controls and its own scrolling list. */
   :root:has(.mobile-inbox:not([hidden])) .notification-container {
     max-height: 45dvh;
@@ -612,7 +637,7 @@
     display: none;
   }
 
-  .toast-card--turn .toast-card__message,
+  .toast-card--turn:not(.toast-card--provider-refusal) .toast-card__message,
   .toast-card--turn .toast-card__conversation span {
     overflow: hidden;
     text-overflow: ellipsis;

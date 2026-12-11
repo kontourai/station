@@ -1,10 +1,8 @@
 /**
  * The reading half of the outbound-queue external store.
  *
- * `useOutboundQueueSnapshot` is reachable from the entry chunk — the dock
- * chrome that consumes it is eagerly mounted — and the entry ceiling has no
- * headroom, so that module holds only what `useSyncExternalStore` needs
- * synchronously: the cached projection, its listeners, and the two functions
+ * `useOutboundQueueSnapshot` is used by the dock and Inbox. Its owner
+ * holds only what `useSyncExternalStore` needs synchronously: the cached projection, its listeners, and the two functions
  * React calls. Everything that runs only once something subscribes lives here
  * and is loaded on the first subscription.
  *
@@ -17,7 +15,7 @@
 import {
   getOutboundQueueSnapshot,
   publishOutboundQueueSnapshot,
-} from '../hooks/useOutboundQueueSnapshot';
+} from '../hooks/useMessageDeliveryState';
 
 /**
  * Bumped by every attach and detach. An attach whose dynamic import resolves

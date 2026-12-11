@@ -8,6 +8,7 @@ import {
   type AgentPolicyService,
   getAgentPolicyService,
 } from '../../services/agents/agent-policy-service.js';
+import type { ModelProviderAmbiguousError } from '../../services/connections/model-provider-ambiguous-error.js';
 import { stationWorkflowActorKey } from '../../services/evidence/orchestration-workflow-sidecar.js';
 import { expandTilde } from '../../utils/paths.js';
 import { errorMessage } from '../schemas/schemas.js';
@@ -67,6 +68,7 @@ interface PrepareChatRequestContext {
    * caller cannot name a connection the Agent is not bound to.
    */
   agentModelConnectionId?: string;
+  onAmbiguousSelection?: (error: ModelProviderAmbiguousError) => void;
 }
 
 export async function prepareChatRequest(
@@ -122,6 +124,9 @@ export async function prepareChatRequest(
         // guard's "must be supplied together" rejection.
         allowModelOnlyFallback: true,
         agentModelConnectionId: context.agentModelConnectionId,
+        ...(context.onAmbiguousSelection
+          ? { onAmbiguousSelection: context.onAmbiguousSelection }
+          : {}),
       });
       if (resolved.model) {
         options.model = resolved.model;

@@ -71,11 +71,10 @@ function Harness({
   startIntent = 'workspace',
 }: {
   empty?: boolean;
-  complete: (slug: string, layout?: string) => void;
+  complete: (slug: string, intent?: ProjectStartIntent) => void;
   startIntent?: ProjectStartIntent;
 }) {
   const submission = useNewProjectSubmit({
-    apiBase: host.scope.apiBase,
     isOpen: true,
     derivedSlug: empty ? '' : draft.slug,
     normalizedDirectory: empty ? '' : draft.workingDirectory,
@@ -159,7 +158,7 @@ test('a knowledge start keeps its destination across lost creation response and 
         id = body.creationRequestId;
         posts++;
         expect(body).not.toHaveProperty('startIntent');
-        expect(body.starterLayoutId).toBeNull();
+        expect(body.starterLayoutId).toBeUndefined();
         throw new Error('Lost creation response');
       }
       if (id && url.endsWith(`/creation-requests/${id}`))
@@ -189,20 +188,14 @@ test('a knowledge start keeps its destination across lost creation response and 
   );
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() =>
-    expect(restored.complete).toHaveBeenCalledWith(
-      'research',
-      undefined,
-      'knowledge',
-    ),
+    expect(restored.complete).toHaveBeenCalledWith('research', 'knowledge'),
   );
   expect(posts).toBe(1);
 });
 
-test('lost creation and starter responses recover after remount without duplicating either effect or replacing the selected starter', async () => {
+test('a lost create response reopens the confirmed Project from an older browser record without applying a starter', async () => {
   let requestId = '';
   let projectPosts = 0;
-  let starterPosts = 0;
-  let applied = false;
   const project = {
     id: 'project-original',
     slug: 'research',
@@ -220,10 +213,8 @@ test('lost creation and starter responses recover after remount without duplicat
         const body = JSON.parse(String(init.body));
         requestId = body.creationRequestId;
         projectPosts += 1;
-        expect(body).toMatchObject({
-          ...draft,
-          starterLayoutId: 'builtin:coding',
-        });
+        expect(body).toMatchObject(draft);
+        expect(body.starterLayoutId).toBeUndefined();
         throw new Error('response lost after Project publication');
       }
       if (
@@ -235,89 +226,30 @@ test('lost creation and starter responses recover after remount without duplicat
           projectId: project.id,
           phase: 'created',
           project,
-          ...(applied
-            ? {
-                starter: {
-                  catalogId: 'builtin:coding',
-                  layoutId: 'layout-original',
-                  phase: 'applied',
-                  layoutSlug: 'coding',
-                },
-              }
-            : {}),
         });
-      if (
-        url === 'http://station.test/api/projects/research/layouts/apply' &&
-        init?.method === 'POST'
-      ) {
-        starterPosts += 1;
-        expect(JSON.parse(String(init.body))).toMatchObject({
-          layoutId: 'builtin:coding',
-          creationRequestId: requestId,
-        });
-        applied = true;
-        throw new Error('response lost after starter publication');
-      }
       throw new Error(`Unexpected fixture request: ${url}`);
     }),
   );
-  // New Project no longer offers a starter layout, but a setup an earlier build
-  // saved still carries its choice and must apply it exactly once.
+  const first = mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await screen.findByText('Project observed');
+  expect(localStorage.getItem(storageKey())).toContain(requestId);
+  first.unmount();
+  first.client.clear();
   localStorage.setItem(
     storageKey(),
     JSON.stringify({
-      requestId: '3a7c1d5e-5b0f-4f2e-9d46-8f1e6a2b7c90',
-      draft,
+      ...JSON.parse(localStorage.getItem(storageKey())!),
       starterLayoutId: 'builtin:coding',
-      startIntent: 'workspace',
     }),
   );
-  const first = mount();
-  await screen.findByText('Saved creation');
-  await waitFor(() =>
-    expect(
-      screen.getByRole('button', { name: 'Continue' }).matches(':disabled'),
-    ).toBe(false),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await waitFor(() => expect(projectPosts).toBe(1));
-  expect(localStorage.getItem(storageKey())).toContain(requestId);
-  await waitFor(() =>
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    ),
-  );
-  first.unmount();
-  first.client.clear();
-  const second = mount(vi.fn(), true);
+  const reopened = mount(vi.fn(), true);
   await screen.findByText('Project observed');
-  await waitFor(() =>
-    expect(
-      screen.getByRole('button', { name: 'Continue' }).matches(':disabled'),
-    ).toBe(false),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await waitFor(() => expect(starterPosts).toBe(1));
-  await waitFor(() =>
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    ),
-  );
-  second.unmount();
-  second.client.clear();
-  const third = mount(vi.fn(), true);
-  await screen.findByText('Project observed');
-  await waitFor(() =>
-    expect(
-      screen.getByRole('button', { name: 'Continue' }).matches(':disabled'),
-    ).toBe(false),
-  );
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() =>
-    expect(third.complete).toHaveBeenCalledWith('research', 'coding'),
+    expect(reopened.complete).toHaveBeenCalledWith('research'),
   );
   expect(projectPosts).toBe(1);
-  expect(starterPosts).toBe(1);
   expect(localStorage.getItem(storageKey())).toBeNull();
 });
 
@@ -370,7 +302,7 @@ test('saved setup is hidden from another account and recovers on the creating ac
   );
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() =>
-    expect(returning.complete).toHaveBeenCalledWith('research', undefined),
+    expect(returning.complete).toHaveBeenCalledWith('research'),
   );
   expect(reads.every((owner) => owner === 'account-a')).toBe(true);
 });
@@ -433,9 +365,7 @@ test('a successful first response clears the saved request before completion', a
   );
   const view = mount();
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await waitFor(() =>
-    expect(view.complete).toHaveBeenCalledWith('research', undefined),
-  );
+  await waitFor(() => expect(view.complete).toHaveBeenCalledWith('research'));
   expect(localStorage.getItem(storageKey())).toBeNull();
 });
 
@@ -458,9 +388,7 @@ test('a Station predating the capability endpoint keeps the ordinary create prot
   );
   const view = mount();
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await waitFor(() =>
-    expect(view.complete).toHaveBeenCalledWith('research', undefined),
-  );
+  await waitFor(() => expect(view.complete).toHaveBeenCalledWith('research'));
   expect(received).toEqual(draft);
   expect(localStorage.getItem(storageKey())).toBeNull();
 });

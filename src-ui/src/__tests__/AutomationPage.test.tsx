@@ -1,3 +1,4 @@
+import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 /**
  * @vitest-environment jsdom
  *
@@ -19,6 +20,8 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 
 const state = vi.hoisted(() => ({
   jobs: [] as Array<Record<string, unknown>>,
@@ -87,6 +90,7 @@ vi.mock('../contexts/ProjectsContext', () => ({
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate, updateParams: vi.fn() }),
+  useNavigationOptional: () => ({ navigate }),
 }));
 vi.mock('../contexts/ToastContext', () => ({ useToast: () => toast }));
 vi.mock('../contexts/open-chats-store', () => ({
@@ -1295,10 +1299,64 @@ describe('when Station paused the automation itself', () => {
     render(<AutomationPage name="digest" />);
     expect(
       screen.getByText(
-        /^All 5 ended the same way: Couldn’t start: more than one provider is turned on/,
+        /^All 5 ended the same way\. Couldn’t start: more than one provider is turned on/,
       ),
     ).toBeTruthy();
   });
+
+  test.each([true, false])(
+    'a coded automation pause uses a primary provider action only when permitted (%s)',
+    (allowed) => {
+      pausedItself({
+        pausedItself: {
+          failures: 5,
+          at: '2026-11-20T02:00:00.000Z',
+          reasonCode: 'model_provider_ambiguous',
+          reason: 'Private diagnostic not matching the history sentence',
+        },
+      });
+      render(
+        <AuthorityPersistenceContext.Provider
+          value={{
+            namespace: 'fixture-authority',
+            status: 'verified',
+            observation: {
+              schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+              environmentId: 'fixture-station',
+              principal: { kind: 'human', id: 'fixture-reader' },
+              grant: {
+                kind: 'device',
+                deviceId: 'fixture-device',
+                grantedScopes: [
+                  allowed ? 'orchestration:operate' : 'orchestration:read',
+                ],
+              },
+            },
+          }}
+        >
+          <AutomationPage name="digest" />
+        </AuthorityPersistenceContext.Provider>,
+      );
+      if (allowed) {
+        const action = screen.getByRole('button', { name: 'Open providers' });
+        fireEvent.click(action);
+        expect(navigate).toHaveBeenCalledWith('/customize/providers');
+      } else {
+        expect(
+          screen.queryByRole('button', { name: 'Open providers' }),
+        ).toBeNull();
+        expect(
+          screen.getByText('Ask the Station owner to turn one off.'),
+        ).toBeTruthy();
+      }
+      expect(
+        screen.getByText(
+          /^All 5 ended the same way\. Couldn’t start: more than one provider is turned on/,
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByText(/Private diagnostic not matching/)).toBeNull();
+    },
+  );
 
   test('offers the agent’s own repair as the one step, and flags the engine', () => {
     pausedItself();

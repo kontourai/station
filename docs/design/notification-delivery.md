@@ -55,23 +55,17 @@ cards keep their explicit dismiss. When the phone Inbox is open, it reserves
 space for the displayed notification stack so the scope and search controls
 stay reachable. Taller stacks and the Inbox list scroll independently.
 
-The bell groups **Needs attention** and **Activity** in equal-width tabs.
-Tap a notification to open its destination. A session failure leads with its
-next step: the cause's own recovery when Station knows one, otherwise
-**Open session**. **Mark done**, in the row menu and the swipe actions, clears
-it from Needs attention. On phones, drag the shared handle to resize the
-panel; with the **Swipe actions** preview, swipe a row to reveal the
-available management actions. The row menu offers the same snooze choices and
-dismiss action. Snoozing or dismissing a row leaves the panel open. Activity
-dismissals offer **Undo** before Station saves them.
+The bell shows up to three **Needs you** rows and five **Updates**.
+**Open inbox** opens the full list, where the person can filter by Project or
+search. The bell and the Inbox use the same viewer-scoped count and context
+line. Each row can include the Agent, Project and chat that Station recorded.
+A failed chat offers its known recovery step or **Open chat**. **Mark done**
+and bulk completion are held behind **Undo** and only save eligible
+updates at the displayed revision. The row menu includes the available
+snooze choices. On phones, drag the shared handle to resize the bell sheet.
+The **Swipe actions** preview exposes available management actions by swipe.
 
-The bell and the Notifications page share the same context line. It names
-the agent, Project and chat when Station has them, using the Agent and Project
-icons when available. A title that already names the chat appears once.
-Approvals keep the projected, redacted tool summary beside the request, with
-full request information available through **Details** when Station has it.
-
-Server-backed silent notifications remain in History and do not play a
+Server-backed silent notifications remain in the Inbox and do not play a
 browser sound or show a transient toast. An otherwise audible turn completion
 keeps its category sound. The existing foreground check suppresses the toast
 for the chat the person is reading.
@@ -290,17 +284,13 @@ the same `perProject` level, from silently muting turn and approval alerts.
 ## Approval actions in the running client
 
 The in-app approval toast sends the selected decision and opens its originating
-conversation. An accepted approval action in notification history or Attention
-also opens that conversation; a runtime Activity link is converted to the chat
-dock for this decision action. An Attention row's own Open session link is that
-dock href (`notificationSessionHref`) for a session on this Station, a failed
-one included, so the row and its alert open the same chat. A stored Activity
-link still opens the session reader in Chat. These client actions do not add
-approval buttons to native push or change background delivery guarantees. A
-request answered with a form (a harness question) carries no decision actions
-in notification history or Attention: an Allow or Deny there names no answer
-and no exact request event, so the command route would refuse it. Its Open
-session link leads to the form.
+conversation. Inbox and bell rows bind a decision to the current viewer and the
+inspected request event. A confirmed decision stays in the row with an **Open
+chat** link. A positive decision requires the complete command or tool
+arguments to be visible. Forms and requests without complete, safely
+displayable evidence use their existing chat review path. A stored Activity
+link still opens the session reader in Chat. Native push carries links to
+Station surfaces and uses the existing background delivery rules.
 A request whose content, or the content of a call it gates, was stored out of
 line carries only Deny there: allowing it needs the whole request loaded,
 which the conversation's card does ([event content spill](event-content-spill.md)).

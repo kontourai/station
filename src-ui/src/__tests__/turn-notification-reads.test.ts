@@ -12,18 +12,19 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-const { markNotificationRead } = vi.hoisted(() => ({
+const { markNotificationRead, notificationFeed } = vi.hoisted(() => ({
   markNotificationRead: vi.fn(),
+  notificationFeed: [] as Notification[],
 }));
 vi.mock('@kontourai/station-sdk/notification-read', () => ({
   markNotificationRead,
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useNotificationsQuery: () => ({ data: [] }),
+  useNotificationsQuery: () => ({ data: notificationFeed }),
 }));
 
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { navigationStore } from '../contexts/NavigationContext';
 import { FOCUS_INPUT_RECENCY_MS } from '../hooks/focusReporter';
@@ -33,7 +34,23 @@ import {
 } from '../hooks/orchestration/turnNotificationReads';
 import { useTurnNotificationReads } from '../hooks/useTurnNotificationReads';
 import { activateNotification } from '../lib/notification-activation';
+import { openNotificationTarget } from '../lib/notification-open-runtime';
 import { subscribeToNotificationOpen } from '../lib/notificationOpen';
+
+let principal = 'operator';
+let readerBase = 'https://station.test';
+vi.mock('../contexts/ApiBaseContext', async (original) => ({
+  ...(await original<object>()),
+  useHostRequestAuthorityScope: () => {
+    const captured = principal;
+    const apiBase = readerBase;
+    return {
+      apiBase,
+      authorityKey: captured,
+      isCurrent: () => captured === principal && apiBase === readerBase,
+    };
+  },
+}));
 
 const CHAT = 'thread-watched';
 let focused = true;
@@ -83,6 +100,9 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
   vi.setSystemTime(new Date('2026-10-19T12:00:00Z'));
   focused = true;
+  principal = 'operator';
+  readerBase = 'https://station.test';
+  notificationFeed.length = 0;
   vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
   markNotificationRead.mockReset().mockResolvedValue('read');
@@ -215,6 +235,19 @@ test('an alert opened before the reader loads is still read once it does', async
   view.unmount();
 });
 
+test('the first input starts the reader and marks the notification for the visible chat', async () => {
+  notificationFeed.push(turnRecord('n-attended'));
+  const view = renderHook(() => useTurnNotificationReads());
+  try {
+    expect(readIds()).toEqual([]);
+    input();
+    await vi.dynamicImportSettled();
+    expect(readIds()).toEqual(['n-attended']);
+  } finally {
+    view.unmount();
+  }
+});
+
 test('a desktop alert click: the app navigates to the link and reads the record it names', async () => {
   const view = renderHook(() => useTurnNotificationReads());
   await vi.dynamicImportSettled();
@@ -231,6 +264,82 @@ test('a desktop alert click: the app navigates to the link and reads the record 
     new URLSearchParams(window.location.search).has('openedNotification'),
   ).toBe(false);
   unsubscribe();
+  view.unmount();
+});
+
+test('an alert opened before the reader loads cannot mark a record under a replacement authority', async () => {
+  const view = renderHook(() => useTurnNotificationReads());
+  navigationStore.navigate('/inbox', { openedNotification: 'n-previous' });
+  principal = 'replacement';
+  view.rerender();
+  await vi.dynamicImportSettled();
+  expect(readIds()).toEqual([]);
+  view.unmount();
+});
+
+test('an Inbox alert from a saved Station reads only after the verified origin is selected', async () => {
+  const sending = {
+    id: 'sending',
+    name: 'Reports',
+    url: 'https://reports.test',
+    environmentId: 'reports',
+  };
+  const other = {
+    id: 'other',
+    name: 'Other',
+    url: 'https://other.test',
+    environmentId: 'other',
+  };
+  let active = other;
+  readerBase = other.url;
+  const view = renderHook(() => useTurnNotificationReads());
+  expect(markNotificationRead).not.toHaveBeenCalled();
+  const deps = {
+    connections: () => [sending, other],
+    active: () => active,
+    committedActiveId: () => active.id,
+    setActiveConnection: async (id: string) => {
+      expect(id).toBe(sending.id);
+      active = sending;
+      principal = 'reports-owner';
+      readerBase = sending.url;
+      await act(async () => view.rerender());
+    },
+    navigate: (pathname: string, params: Record<string, string>) =>
+      navigationStore.navigate(pathname, params),
+  };
+  await expect(
+    openNotificationTarget(
+      {
+        pathname: '/inbox',
+        origin: sending.url,
+        stationId: 'reports',
+        params: { openedNotification: 'n-report' },
+      },
+      deps,
+    ),
+  ).resolves.toBe('switched');
+  await vi.dynamicImportSettled();
+  expect(markNotificationRead).toHaveBeenCalledExactlyOnceWith({
+    id: 'n-report',
+    clientSessionId: expect.any(String),
+    requestScope: expect.objectContaining({
+      apiBase: sending.url,
+      authorityKey: 'reports-owner',
+    }),
+  });
+  await expect(
+    openNotificationTarget(
+      {
+        pathname: '/inbox',
+        origin: sending.url,
+        stationId: 'other',
+        params: { openedNotification: 'n-foreign' },
+      },
+      deps,
+    ),
+  ).resolves.toBe('not-saved');
+  expect(readIds()).toEqual(['n-report']);
   view.unmount();
 });
 

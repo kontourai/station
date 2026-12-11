@@ -31,6 +31,7 @@ import type {
   ExternalMonitorState,
 } from '@kontourai/station-contracts/external-monitor';
 import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-webhook';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   AUTOMATION_RUN_POLICY,
   SCHEDULER_RECENT_OUTCOMES_LIMIT,
@@ -124,9 +125,14 @@ const PAUSE_REASON_MAX_CHARS = 300;
 function failureReasons(
   runs: readonly SchedulerLogEntry[],
   count: number,
-): { shared?: string; differed: boolean } {
+): {
+  shared?: string;
+  code?: SchedulerLogEntry['failureCode'];
+  differed: boolean;
+} {
   const decided = new Set<string>();
   const reasons = new Set<string>();
+  const codes = new Set<SchedulerLogEntry['failureCode']>();
   let missing = false;
   for (let index = runs.length - 1; index >= 0; index -= 1) {
     if (decided.size === count) break;
@@ -136,10 +142,16 @@ function failureReasons(
     if (decided.has(occurrence)) continue;
     decided.add(occurrence);
     const reason = run.error?.trim() ?? '';
+    codes.add(run.failureCode);
     if (reason) reasons.add(reason);
     else missing = true;
   }
-  if (missing || decided.size < count) return { differed: false };
+  if (decided.size < count) return { differed: false };
+  const [code] = codes;
+  if (codes.size === 1 && code === MODEL_PROVIDER_AMBIGUOUS_CODE)
+    return { code, differed: false };
+  if (missing || codes.size > 1)
+    return { differed: reasons.size > 1 && !missing };
   const [only] = reasons;
   if (reasons.size === 1 && only)
     return { shared: only.slice(0, PAUSE_REASON_MAX_CHARS), differed: false };
@@ -237,6 +249,7 @@ export interface SchedulerDispatchReceipt {
   recordNotInvoked(input: {
     completedAt: string;
     error: string;
+    failureCode?: SchedulerLogEntry['failureCode'];
   }): SchedulerNotInvokedOutcome;
   settle(outcome: SchedulerDispatchSettlement): SchedulerSettlementOutcome;
 }
@@ -248,6 +261,7 @@ export type SchedulerDispatchSettlement = Readonly<{
   durationSecs: number;
   output?: string;
   error?: string;
+  failureCode?: SchedulerLogEntry['failureCode'];
   /** Legacy callers may pass `true`; all generic settlements are terminal. */
   terminal?: true;
 }>;
@@ -2153,8 +2167,8 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             .prepare(
               `INSERT OR IGNORE INTO scheduler_fatigue_announcements(
                  id, job_id, job_name, failures, created_at, reason,
-                 reasons_differed
-               ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                 reasons_differed, reason_code
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .run(
               announcement.id,
@@ -2164,6 +2178,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
               new Date().toISOString(),
               reasons.shared ?? null,
               reasons.differed ? 1 : 0,
+              reasons.code ?? null,
             ) as { changes?: number };
           if (owed.changes === 1) created.push(announcement);
         }
@@ -2440,7 +2455,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
   ): SchedulerJob['pausedItself'] {
     const row = this.db
       .prepare(
-        `SELECT failures, created_at, reason, reasons_differed
+        `SELECT failures, created_at, reason, reasons_differed, reason_code
            FROM scheduler_fatigue_announcements
           WHERE job_id = ? ORDER BY created_at DESC LIMIT 1`,
       )
@@ -2450,6 +2465,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           created_at: string;
           reason: string | null;
           reasons_differed: number | null;
+          reason_code: string | null;
         }
       | undefined;
     if (!row) return undefined;
@@ -2460,6 +2476,9 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       failures: row.failures,
       at: row.created_at,
       ...(row.reason ? { reason: row.reason } : {}),
+      ...(row.reason_code === MODEL_PROVIDER_AMBIGUOUS_CODE
+        ? { reasonCode: row.reason_code }
+        : {}),
       // Null on a pause stored before this was recorded: unknown, so absent.
       ...(row.reasons_differed === null
         ? {}
@@ -3855,10 +3874,9 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       outputPath: () => this.outputPath(row.run_id, attempt),
       releaseDeferred: () => this.releaseDeferred(row, attempt),
       beginInvocation: () => this.beginInvocation(row, attempt),
-      recordNotInvoked: (input: {
-        completedAt: string;
-        error: string;
-      }): SchedulerNotInvokedOutcome => {
+      recordNotInvoked: (
+        input: Parameters<SchedulerDispatchReceipt['recordNotInvoked']>[0],
+      ): SchedulerNotInvokedOutcome => {
         if (settlementIntent !== undefined) return { kind: 'stale' };
         const intent = JSON.stringify(input);
         if (notInvokedIntent !== undefined && notInvokedIntent !== intent) {
@@ -3923,6 +3941,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           manual: Boolean(claim.manual),
           output: settlement.output,
           error: settlement.error,
+          failureCode: settlement.failureCode,
           attempt,
           maxAttempts: claim.max_attempts,
           state: settlement.state,
@@ -3997,6 +4016,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             manual: Boolean(claim.manual),
             output: settlement.output,
             error: settlement.error,
+            failureCode: settlement.failureCode,
             attempt,
             maxAttempts: claim.max_attempts,
             state: settlement.state,
@@ -4106,7 +4126,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     claim: ClaimRow,
     job: StoredSchedulerJob,
     attempt: number,
-    input: { completedAt: string; error: string },
+    input: Parameters<SchedulerDispatchReceipt['recordNotInvoked']>[0],
   ): SchedulerNotInvokedOutcome {
     const terminal = attempt >= claim.max_attempts;
     const entry: SchedulerLogEntry = {
@@ -4125,6 +4145,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       missedCount: claim.missed_count,
       manual: Boolean(claim.manual),
       error: input.error,
+      failureCode: input.failureCode,
       attempt,
       maxAttempts: claim.max_attempts,
       state: 'failed',
@@ -4697,6 +4718,9 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     // Pauses stored before the reason was kept have none.
     add('ALTER TABLE scheduler_fatigue_announcements ADD COLUMN reason TEXT');
     add(
+      'ALTER TABLE scheduler_fatigue_announcements ADD COLUMN reason_code TEXT',
+    );
+    add(
       'ALTER TABLE scheduler_fatigue_announcements ADD COLUMN reasons_differed INTEGER',
     );
     add('ALTER TABLE external_monitor_triggers ADD COLUMN task_id TEXT');
@@ -5088,7 +5112,8 @@ const SCHEDULER_LEDGER_SCHEMA = `
     lease_until_ms INTEGER,
     lease_token TEXT,
     reason TEXT,
-    reasons_differed INTEGER
+    reasons_differed INTEGER,
+    reason_code TEXT
   );
   CREATE TABLE IF NOT EXISTS scheduler_ledger_meta (
     key TEXT PRIMARY KEY,

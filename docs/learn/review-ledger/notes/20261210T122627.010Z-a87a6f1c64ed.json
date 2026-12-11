@@ -1,0 +1,25 @@
+{
+  "revision": "874d8b46f130b9c249a6f8c7201b60f369f9d46b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed ChatDock and its active-chat synchronization imports. The dock still opens the exact requested chat and reports a refused or missing notification target with the existing recovery label.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/useChatDockActiveChatSync.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed cold link capture, the queued opener, and the deferred Station resolver. Cold capture still holds the target before navigation, and the loaded resolver verifies the sending Station before opening it. The shared store still holds opening and failure notices.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationStationOpener.tsx","src-ui/src/lib/notificationStationOpen.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the ChatDock import change. Notification-marked chat opens still use the existing navigation and pane owners, and the dock retains its established placement.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the ChatDock import change. Notification navigation still resolves the Station before opening the chat, and companion positioning remains with the dock and pane layout.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the ChatDock opening-label import. The loaded dock still renders the opening label and retains its phone and desktop placement and focus contracts.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the ChatDock opening-label import. The server routes, credential checks and refusal responses involved in notification opens have the same public contract.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the ChatDock opening-label import. The notification open path still uses the saved Station address and existing connection settings.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the ChatDock opening-label import. A notification still opens the exact chat on its sending Station and reports why a chat could not open.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the ChatDock opening-label import against the Inbox and first-Task walkthrough. The recipient still sees the exact chat after the sending Station is selected.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the ChatDock opening-label import. Personal boards keep their existing surface and pane behavior when a chat opens from a notification.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

@@ -171,6 +171,7 @@ import { scrubBootInternalSecrets } from './child-process-environment.js';
 import {
   OWN_PROCESS_GROUP,
   runInProcessGroup,
+  stopProcessTree,
   trackGroup,
 } from './process-group-exec.js';
 
@@ -737,11 +738,17 @@ export function execGitSync(
 }
 
 /** `spawn('git', …)`, scrubbed and hardened (see header). */
-export function spawnGit(args: string[], opts: Hardened<SpawnOptions> = {}) {
-  const [spawnOptions, hardening] = splitHardening(opts);
+export function spawnGit(
+  args: string[],
+  opts: Hardened<SpawnOptions> & Pick<GitRunOptions, 'assertCurrent'> = {},
+) {
+  const { assertCurrent, ...options } = opts;
+  const [spawnOptions, hardening] = splitHardening(options);
+  assertCurrent?.();
   const operator = needsOperatorSettings(args)
     ? readOperatorSettingsSync(args, spawnOptions.cwd, spawnOptions.env)
     : null;
+  assertCurrent?.();
   // Its own process group, so a caller that stops it can stop everything
   // under it (`killGitProcessTree`).
   return trackGroup(
@@ -758,6 +765,44 @@ export function spawnGit(args: string[], opts: Hardened<SpawnOptions> = {}) {
       windowsHide: true,
     }),
   );
+}
+
+/** A clone whose caller owns the child and can cancel it explicitly. */
+export function spawnCancellableGit(
+  args: string[],
+  {
+    timeout,
+    ...options
+  }: Hardened<Pick<GitRunOptions, 'assertCurrent' | 'cwd' | 'env' | 'timeout'>>,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const child = spawnGit(args, { ...options, stdio: 'ignore' });
+  const completed = new Promise<void>((resolve, reject) => {
+    let stopped = false;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      stopProcessTree(child, { onlyWhileRunning: true });
+    };
+    const deadline = timeout ? setTimeout(stop, timeout) : undefined;
+    const release = () => {
+      clearTimeout(deadline);
+      signal.removeEventListener('abort', stop);
+    };
+    child.once('error', (error) => {
+      release();
+      reject(error);
+    });
+    child.once('close', (code) => {
+      release();
+      if (code === 0 && !stopped) resolve();
+      else reject(new Error('Git clone did not complete.'));
+    });
+    signal.addEventListener('abort', stop, { once: true });
+    if (signal.aborted) stop();
+  });
+  return { child, completed };
 }
 
 /**

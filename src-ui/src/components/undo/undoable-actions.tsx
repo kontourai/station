@@ -1,10 +1,33 @@
 import { useSyncExternalStore } from 'react';
 import { ToastActionError, toastStore } from '../../contexts/ToastContext';
-import {
-  resetPendingUndoForTest,
-  trackPendingUndo,
-  untrackPendingUndo,
-} from './UndoableActionShortcut';
+
+let pendingUndoNotices: string[] = [];
+
+/** Records a notice whose Undo is still available, newest last. */
+export function trackPendingUndo(toastId: string) {
+  pendingUndoNotices = [...pendingUndoNotices, toastId];
+}
+
+/** Forgets a notice once its action was undone, committed or dropped. */
+export function untrackPendingUndo(toastId: string) {
+  pendingUndoNotices = pendingUndoNotices.filter((id) => id !== toastId);
+}
+
+/** Test seam: forgets every tracked notice. */
+export function resetPendingUndoForTest() {
+  pendingUndoNotices = [];
+}
+
+/**
+ * Undoes the most recent pending action through its notice, so a refusal is
+ * shown in the same place as a click's. False when nothing is pending.
+ */
+export function undoLatestAction(): boolean {
+  const latest = pendingUndoNotices.at(-1);
+  if (!latest) return false;
+  toastStore.runAction(latest, 0);
+  return true;
+}
 
 /**
  * General Undo (#4688): one way to take back a reversible action.
@@ -25,6 +48,7 @@ import {
 export type UndoableAction = {
   /** Stable identity of the affected record, e.g. `board:<slug>`. */
   key: string;
+  relatedKeys?: readonly string[];
   /** What happened, as the toast says it. */
   message: string;
   /** Announced after Undo, e.g. `Restored Daily brief`. */
@@ -158,7 +182,9 @@ export function offerUndoableAction(action: UndoableAction): void {
  */
 export function undoPendingAction(key: string): void {
   const entry = entries.find(
-    (candidate) => candidate.key === key && candidate.state === 'pending',
+    (candidate) =>
+      (candidate.key === key || candidate.relatedKeys?.includes(key)) &&
+      candidate.state === 'pending',
   );
   if (!entry) return;
   try {
@@ -189,8 +215,10 @@ export function pendingUndoKeys(): ReadonlySet<string> {
 function pendingUndoPhases(): ReadonlyMap<string, 'pending' | 'committing'> {
   const phases = new Map<string, 'pending' | 'committing'>();
   for (const entry of entries) {
-    if (entry.state === 'pending' || entry.state === 'committing')
+    if (entry.state === 'pending' || entry.state === 'committing') {
       phases.set(entry.key, entry.state);
+      for (const key of entry.relatedKeys ?? []) phases.set(key, entry.state);
+    }
   }
   return phases;
 }

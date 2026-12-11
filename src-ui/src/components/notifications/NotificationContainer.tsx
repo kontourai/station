@@ -1,3 +1,5 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import {
   captureReturnFocus,
   restoreReturnFocus,
@@ -31,6 +33,7 @@ import { relativeTime } from '../../utils/relativeTime';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { CheckGlyph, WarningGlyph } from '../icons/Glyph';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import {
   focusRenderedApprovalCard,
   getApprovalClaims,
@@ -182,6 +185,7 @@ function ToastCard({
     label: string;
     inMenu: boolean;
     index?: number;
+    touchTarget?: boolean;
     run: () => void;
   };
   const items: ToastItem[] = [];
@@ -192,6 +196,7 @@ function ToastCard({
         label: action.label,
         inMenu: Boolean(action.inMenu),
         index,
+        touchTarget: action.touchTarget,
         run: () => runToastAction(index),
       });
     });
@@ -259,8 +264,14 @@ function ToastCard({
     ) : null;
   const message = notification.message.trim();
   const firstLine = message.split(/\r?\n/, 1)[0] ?? message;
+  const providerRefusal =
+    notification.metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
+      ? notification.metadata
+      : undefined;
   const headline =
-    firstLine.length > 160 ? `${firstLine.slice(0, 157)}…` : firstLine;
+    !providerRefusal && firstLine.length > 160
+      ? `${firstLine.slice(0, 157)}…`
+      : firstLine;
   const attribution =
     typeof notification.metadata?.attribution === 'string'
       ? notification.metadata.attribution
@@ -302,6 +313,7 @@ function ToastCard({
           : '',
         isApproval ? 'toast-card--approval' : '',
         isTurn ? 'toast-card--turn' : '',
+        providerRefusal ? 'toast-card--provider-refusal' : '',
         clickable ? 'toast-card--clickable' : '',
         swipeToDismiss ? 'toast-card--swipe' : '',
         swipe.dragging ? 'toast-card--dragging' : '',
@@ -373,6 +385,16 @@ function ToastCard({
           {attribution && (
             <div className="toast-card__conversation">{attribution}</div>
           )}
+          {providerRefusal && (
+            <ProviderAmbiguityRecovery
+              target={{
+                environmentId:
+                  typeof providerRefusal.environmentId === 'string'
+                    ? providerRefusal.environmentId
+                    : null,
+              }}
+            />
+          )}
           {details ? (
             <details
               className="toast-card__diagnostics"
@@ -422,6 +444,7 @@ function ToastCard({
               tone="link"
               size="sm"
               className="toast-card__action toast-card__action--link"
+              data-touch-target={items[firstVisible]?.touchTarget || undefined}
               disabled={notification.pendingAction !== undefined}
               aria-busy={
                 (items[firstVisible]?.index !== undefined &&
@@ -732,7 +755,7 @@ export function NotificationContainer() {
    * chrome underneath it. The issue asked for an empty state on the surfaces a
    * user *navigates to*, and both already have one: the header popover
    * (`NotificationHistory`) renders its zero-notifications `Empty` card, and
-   * `/notifications` is a routed destination reachable at zero notifications.
+   * `/inbox` is a routed destination reachable at zero notifications.
    * An overlay with nothing to show must render nothing.
    */
   if (activeNotifications.length === 0 && renderedToasts.length === 0)
@@ -820,7 +843,7 @@ export function NotificationContainer() {
             variant="ghost"
             tone="link"
             size="sm"
-            onClick={() => navigate('/notifications')}
+            onClick={() => navigate(INBOX_PATH)}
           >
             {`${transientNotifications.length - stackedTransients.length} more `}
             <span className="sr-only">

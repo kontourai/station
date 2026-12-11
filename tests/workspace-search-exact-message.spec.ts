@@ -6,7 +6,12 @@ import { getOrchestrationDatabasePath } from '../src-server/domain/migrations/00
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../src-server/services/identity/principal-resolver';
 import { EventStore } from '../src-server/services/orchestration/event-store';
 import { expect, test } from './helpers/authenticated-request';
+import { contrastRatio } from './helpers/color-contrast';
 import { resolveE2EApiBase } from './helpers/e2e-target';
+import {
+  test as fixtureTest,
+  rejectUnexpectedFixtureRequest,
+} from './helpers/fixture-audit';
 
 function runnerOwnedHome(): string {
   const home = process.env.STATION_E2E_HOME;
@@ -260,3 +265,218 @@ test('global search opens a historical message from the header and restores its 
     }
   }
 });
+
+for (const width of [1440, 390]) {
+  for (const theme of ['light', 'dark'] as const) {
+    fixtureTest(
+      `Project search fits ${width} in ${theme} and reports a removed scope`,
+      async ({ page, baseURL }, testInfo) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.emulateMedia({
+          colorScheme: theme,
+          reducedMotion: 'reduce',
+        });
+        const slug = `search-fixture-${randomUUID().slice(0, 8)}`;
+        const project = await page.request.post('/api/projects', {
+          data: { name: 'Search fixture', slug },
+          headers: { Origin: baseURL! },
+        });
+        expect(project.ok(), await project.text()).toBe(true);
+        await page.route('**/api/search', async (route) => {
+          if (route.request().method() !== 'POST')
+            return rejectUnexpectedFixtureRequest(route);
+          const request = route.request().postDataJSON();
+          expect(request.filters.projectId).toBe(slug);
+          if (request.query === 'removed scope') {
+            await route.fulfill({
+              status: 400,
+              json: {
+                success: false,
+                error: 'Unknown project',
+                code: 'project_not_found',
+              },
+            });
+            return;
+          }
+          if (request.query === 'unavailable fixture') {
+            await route.fulfill({
+              status: 503,
+              json: { success: false, error: 'Search unavailable' },
+            });
+            return;
+          }
+          const version = 'station.unified-search/v1';
+          const providerId = 'station.tasks';
+          const owner = { kind: 'station', stationId: 'fixture-station' };
+          await route.fulfill({
+            json: {
+              success: true,
+              data: {
+                version,
+                state: request.query === 'no matches' ? 'complete' : 'partial',
+                sources: [
+                  {
+                    providerId,
+                    owner,
+                    state:
+                      request.query === 'no matches' ? 'available' : 'partial',
+                  },
+                ],
+                results: Array.from(
+                  { length: request.query === 'no matches' ? 0 : 12 },
+                  (_, index) => ({
+                    version,
+                    owner,
+                    providerId,
+                    id: `fixture-task-${index}`,
+                    key: `fixture-key-${index}`,
+                    kind: 'task',
+                    title: `Release checklist ${index + 1}`,
+                    snippet: 'Review the deployment checklist before shipping.',
+                    scope: {
+                      projectId: 'sample',
+                      taskId: `fixture-task-${index}`,
+                    },
+                    matchedFields: ['title'],
+                    currentness: {
+                      state: 'current',
+                      observedAt: '2026-01-01T00:00:00.000Z',
+                    },
+                    relevance: 1,
+                    openIntent: {
+                      kind: 'task',
+                      projectId: 'sample',
+                      taskId: `fixture-task-${index}`,
+                    },
+                  }),
+                ),
+              },
+            },
+          });
+        });
+
+        await page.goto(`/projects/${slug}`);
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        const palette = page.getByRole('dialog', { name: 'Search project' });
+        const input = palette.getByRole('combobox');
+        await input.fill('release');
+        await expect(palette.getByRole('option')).toHaveCount(12);
+        await expect(palette.getByText('Partial', { exact: true })).toHaveCount(
+          1,
+        );
+        await expect(
+          palette.getByRole('listbox').getByText('Partial'),
+        ).toHaveCount(0);
+        const selected = palette.getByRole('option', { selected: true });
+        const edge = await selected.evaluate((row) => {
+          const style = getComputedStyle(row, '::after');
+          return {
+            content: style.content,
+            width: style.borderInlineStartWidth,
+          };
+        });
+        expect(edge).toEqual({ content: '""', width: '2px' });
+        for (const text of [
+          'Release checklist 1',
+          'Task',
+          'Review the deployment checklist before shipping.',
+        ]) {
+          expect(
+            await contrastRatio(selected.getByText(text, { exact: true })),
+            text,
+          ).toBeGreaterThanOrEqual(5);
+        }
+        const bounds = await palette.boundingBox();
+        expect(bounds!.width).toBeLessThanOrEqual(width);
+        if (width === 390) {
+          const field = palette.locator('.workspace-search__field');
+          const fieldBounds = (await field.boundingBox())!;
+          const results = palette.getByRole('listbox');
+          await input.press('ArrowUp');
+          await expect(palette.getByRole('option').last()).toHaveAttribute(
+            'aria-selected',
+            'true',
+          );
+          expect(
+            await results.evaluate((list) => list.scrollTop),
+          ).toBeGreaterThan(0);
+          expect((await field.boundingBox())!.y).toBeCloseTo(fieldBounds.y, 0);
+          expect((await results.boundingBox())!.y).toBeGreaterThanOrEqual(
+            fieldBounds.y + fieldBounds.height,
+          );
+        }
+        await palette.screenshot({
+          path: testInfo.outputPath(`project-search-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+        await input.fill('removed scope');
+        await expect(
+          palette.getByText("Can't find that project on this Station."),
+        ).toBeVisible();
+        await expect(
+          palette.getByRole('button', { name: 'Retry' }),
+        ).toHaveCount(0);
+        await palette.screenshot({
+          path: testInfo.outputPath(`search-unknown-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+        await input.fill('no matches');
+        await expect(
+          palette.getByText('No matching work in this project'),
+        ).toBeVisible();
+        await palette.screenshot({
+          path: testInfo.outputPath(`search-empty-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+        await input.fill('unavailable fixture');
+        await expect(palette.getByText(/^Couldn't search /)).toBeVisible();
+        await expect(
+          palette.getByRole('button', { name: 'Retry' }),
+        ).toBeVisible();
+        await palette.screenshot({
+          path: testInfo.outputPath(`search-unavailable-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+
+        await page.route('**/api/feature-previews', async (route) => {
+          if (route.request().method() !== 'GET')
+            return rejectUnexpectedFixtureRequest(route);
+          const response = await route.fetch();
+          expect(response.ok()).toBe(true);
+          const catalog = await response.json();
+          const preview = catalog.data.find(
+            (item: { id: string }) => item.id === 'global-find',
+          );
+          expect(preview).toBeDefined();
+          preview.enabled = true;
+          await route.fulfill({ response, json: catalog });
+        });
+        const previewCatalog = page.waitForResponse((response) =>
+          response.url().endsWith('/api/feature-previews'),
+        );
+        const [catalog] = await Promise.all([previewCatalog, page.reload()]);
+        expect(await catalog.finished()).toBeNull();
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        const globalFind = page.getByRole('dialog', { name: 'Search project' });
+        const scope = globalFind.getByRole('combobox', {
+          name: 'Project scope',
+        });
+        await expect(
+          scope.getByRole('option', { name: 'All projects', exact: true }),
+        ).toHaveCount(1);
+        await globalFind
+          .getByRole('combobox', { name: 'Search' })
+          .fill('removed scope');
+        await expect(
+          globalFind.getByRole('button', { name: 'Search all projects' }),
+        ).toBeVisible();
+        await globalFind.screenshot({
+          path: testInfo.outputPath(
+            `global-find-unknown-${width}-${theme}.png`,
+          ),
+          animations: 'disabled',
+        });
+      },
+    );
+  }
+}

@@ -8,17 +8,20 @@ import {
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
 import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
-import { telemetry, useAttentionQuery } from '@kontourai/station-sdk';
+import { telemetry } from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
-import { useApiBase } from '../../contexts/ApiBaseContext';
+import {
+  useApiBase,
+  useHostRequestAuthorityScope,
+} from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
-import { useAttentionPendingTotal } from '../../hooks/useAttentionPendingTotal';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
+import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { retryableUiChunk } from '../../lib/retryableUiChunk';
 import { hasRealSavedConnection } from '../../lib/saved-connections';
@@ -30,6 +33,7 @@ import { recordStationUse } from '../../lib/stationSwitcher';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
+import { needsYouAttentionTotal } from '../../utils/attention';
 import { resolveAgentExecution } from '../../utils/execution';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
 import { Count } from '../Count';
@@ -332,17 +336,15 @@ export function HeaderActions({
     pendingApproval: pendingApproval !== null,
     failureStreak: connFailureStreak,
   });
-  const { data: attention } = useAttentionQuery(apiBase);
-  // The same count the bell's list and the Inbox page's heading read: a row
-  // marked done and waiting behind its Undo is already gone from all three.
-  const attentionPending = useAttentionPendingTotal(attention);
+  const authority = useHostRequestAuthorityScope();
+  const { attention } = useScopedAttention(authority);
   const notificationDestination = APP_DESTINATION_REGISTRY.get('notifications');
   if (!notificationDestination) {
     throw new Error('Notifications destination is not registered');
   }
   const notificationLabel = notificationDestination.label();
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount: attentionPending,
+    attentionCount: needsYouAttentionTotal(attention),
   });
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.

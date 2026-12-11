@@ -26,6 +26,7 @@ import {
   type AttentionRequestInspection,
   type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
+import { observePeerRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   type AutopilotGrant,
   type AutopilotPosture,
@@ -258,6 +259,7 @@ import {
   ClientTurnInputConflictError,
   PersonAuthoredTurnRequiredError,
   ProviderTurnEndedError,
+  RelayedTurnRefusedError,
   SendTurnRefusedError,
   SessionStartRefusedError,
 } from '../../providers/adapter-shape.js';
@@ -1662,6 +1664,8 @@ function samePeerPendingRequest(
 ): boolean {
   return (
     a.id === b.id &&
+    a.instanceId === b.instanceId &&
+    a.instanceEventId === b.instanceEventId &&
     a.type === b.type &&
     a.title === b.title &&
     a.eventId === b.eventId &&
@@ -6098,9 +6102,18 @@ export class OrchestrationService {
       Array.from(reported.threadId).length <= ATTENTION_REQUEST_ID_MAX_CHARS
         ? { eventId: reported.eventId, threadId: reported.threadId }
         : undefined;
+    const observationId = `peer-pending-request:${threadId}:${crypto.randomUUID()}`;
     const next = id
       ? {
           id,
+          ...observePeerRequestInstance(
+            input.environmentId,
+            input.taskId,
+            id,
+            observationId,
+            binding?.eventId,
+            current,
+          ),
           ...(isPeerRequestType(reported?.type) ? { type: reported.type } : {}),
           ...(title ? { title: boundedPeerRequestTitle(title) } : {}),
           ...(binding ?? {}),
@@ -6127,7 +6140,7 @@ export class OrchestrationService {
     )
       return false;
     this.projectAndPublishEvent({
-      eventId: `peer-pending-request:${threadId}:${crypto.randomUUID()}`,
+      eventId: observationId,
       provider: session.provider,
       threadId,
       createdAt: new Date().toISOString(),
@@ -12748,6 +12761,10 @@ export class OrchestrationService {
                             const settled = boundary.recordDefinitiveRefusal(
                               new Date().toISOString(),
                             );
+                            if (error instanceof RelayedTurnRefusedError)
+                              error.finishAfterSettlement(
+                                settled.kind === 'applied',
+                              );
                             if (settled.kind !== 'applied')
                               throw new SessionTurnStartIndeterminateError();
                             if (turnInput.invocationId)
@@ -12786,6 +12803,10 @@ export class OrchestrationService {
                               turnInput.clientTurnId ??
                               turnInput.threadId,
                           );
+                          if (error instanceof RelayedTurnRefusedError)
+                            error.finishAfterSettlement(
+                              retired.kind === 'applied',
+                            );
                           if (retired.kind !== 'applied') {
                             claimOutcome = 'retain';
                             boundary.indeterminate(new Date().toISOString());

@@ -2,10 +2,10 @@
 
 import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openNotificationTarget } from '../../lib/notification-open-runtime';
 import {
   getNotificationOpenNotice,
   installNotificationOpener,
-  openNotificationTarget,
   setNotificationOpenNotice,
 } from '../../lib/notificationStationOpen';
 import { completeNativeCapabilityReport } from '../../platform/native/__tests__/completeNativeCapabilityReportFixture';

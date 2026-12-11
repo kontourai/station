@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 import {
   AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
   AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
@@ -22,6 +23,7 @@ import { evaluateFlowGate } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 
 const action = vi.fn();
@@ -112,16 +114,18 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: pairingMocks.confirmPairingState.isPending,
     error: pairingMocks.confirmPairingState.error,
     variables: pairingMocks.confirmPairingState.variables,
-    mutate: pairingMocks.confirmPairing,
+    mutateAsync: async (...args: unknown[]) =>
+      pairingMocks.confirmPairing(...args),
   }),
   useDenyDevicePairingRequestMutation: () => ({
     isPending: pairingMocks.denyPairingState.isPending,
     error: pairingMocks.denyPairingState.error,
-    mutate: pairingMocks.denyPairing,
+    mutateAsync: async (...args: unknown[]) =>
+      pairingMocks.denyPairing(...args),
   }),
   useDismissNotificationMutation: () => ({
     isPending: false,
-    mutate: dismiss,
+    mutateAsync: async (...args: unknown[]) => dismiss(...args),
   }),
   useSystemStatusForApiBaseQuery: () => ({
     data: { build: { channel: pairingMocks.statusChannel } },
@@ -129,11 +133,11 @@ vi.mock('@kontourai/station-sdk', () => ({
   useDismissPluginLifecycleProposalMutation: () => ({
     isPending: false,
     error: null,
-    mutate: dismissProposal,
+    mutateAsync: async (...args: unknown[]) => dismissProposal(...args),
   }),
   useNotificationActionMutation: () => ({
     isPending: false,
-    mutate: action,
+    mutateAsync: async (...args: unknown[]) => action(...args),
   }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
@@ -178,10 +182,27 @@ function baseFailure(
   };
 }
 
-function renderCard(item: AttentionItem) {
+function renderCard(item: AttentionItem, mayManageProviders = false) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <AttentionCard item={item} />
+      {mayManageProviders ? (
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'fixture-authority',
+            observation: {
+              schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+              environmentId: 'fixture-station',
+              principal: { kind: 'human', id: 'fixture-reader' },
+              grant: { kind: 'operator' },
+            },
+          }}
+        >
+          <AttentionCard item={item} />
+        </AuthorityPersistenceContext.Provider>
+      ) : (
+        <AttentionCard item={item} />
+      )}
     </QueryClientProvider>,
   );
 }
@@ -267,7 +288,7 @@ describe('AttentionCard — dismiss affordance', () => {
     // match, so a regression that drops one — or that collapses them back
     // into one string — is visible.
     expect(container.querySelector('.attention-item__type')?.textContent).toBe(
-      'Session failed',
+      'Failed',
     );
     expect(
       container.querySelector('.attention-item__message')?.textContent,
@@ -736,7 +757,7 @@ describe('AttentionCard — setup incomplete (#1536 D8)', () => {
   test("names the requirement in the server's own sentence and offers the route out", () => {
     renderCard(setupIncomplete());
 
-    expect(screen.getByText('Setup incomplete')).toBeTruthy();
+    expect(screen.getByText('Blocked')).toBeTruthy();
     expect(screen.getByText('Station cannot run yet')).toBeTruthy();
     expect(
       screen.getByText('No enabled LLM provider connection is configured.'),
@@ -783,7 +804,7 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
     render(<AttentionCard item={proposalItem()} />);
     // The row's actions load on demand (off the first paint).
     await screen.findByRole('link', { name: 'Review and add…' });
-    expect(screen.getByText('Plugin proposal')).toBeTruthy();
+    expect(screen.getByText('Needs approval')).toBeTruthy();
     expect(
       screen.getByTestId('attention-plugin-proposal-author').textContent,
     ).toBe('Proposed by station in conversation c1');
@@ -1124,10 +1145,12 @@ describe.each(AMBIGUITY_CASES)(
       expect(outside.textContent).not.toContain(message);
     });
 
-    test('offers "Open providers", which opens that list and acknowledges the row', () => {
-      renderCard(baseFailure({ body: RAW }));
+    test('offers "Open providers", which opens that list and acknowledges the row', async () => {
+      renderCard(baseFailure({ body: RAW }), true);
 
-      fireEvent.click(screen.getByRole('link', { name: 'Open providers' }));
+      fireEvent.click(
+        await screen.findByRole('link', { name: 'Open providers' }),
+      );
 
       expect(navigate).toHaveBeenCalledWith('/customize/providers');
       expect(acknowledgeAsync).toHaveBeenCalledWith(

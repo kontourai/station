@@ -8,9 +8,10 @@ import type {
   ReviewPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
+import { setClientCredentialResolver } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 /**
  * A `needs_input` item for a task running on a PAIRED Station names this
@@ -41,7 +42,8 @@ vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [] }),
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
   // The page's For you section (#4799): this reader has no mentions.
   usePersonNotificationsQuery: () => ({
     data: [],
@@ -67,7 +69,6 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: false,
   }),
   useOrchestrationSessionsQuery: () => ({ data: [], isSuccess: true }),
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   sendOrchestrationTurn: (...args: unknown[]) => sendTurn(...args),
   useClearNotificationActivityMutation: () => ({ mutate: vi.fn() }),
   useDismissNotificationMutation: () => ({ isPending: false, mutate: vi.fn() }),
@@ -91,9 +92,15 @@ vi.mock('@kontourai/station-sdk', () => ({
   acknowledgeAttentionItem: vi.fn(),
 }));
 
+const scope = {
+  apiBase: 'http://station.test',
+  authorityKey: 'operator',
+  isCurrent: () => true,
+};
+
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: 'http://station.test' }),
-  useHostRequestAuthorityScope: () => null,
+  useApiBase: () => ({ apiBase: scope.apiBase }),
+  useHostRequestAuthorityScope: () => scope,
 }));
 
 vi.mock('../contexts/NavigationContext', () => ({
@@ -231,14 +238,50 @@ describe('Notifications inbox: a paired-Station item offers no local reply', () 
 });
 
 describe('Notifications inbox: a paired-Station review offers no request inspection', () => {
+  const command = 'npm run test:focused -- report.test.ts';
+  const localReview = reviewItem('Local review', 'thread-local-review', false);
+  const inspect = vi.fn(async (url: string) => {
+    const request = new URL(url);
+    expect(request.pathname).toBe(
+      '/api/orchestration/sessions/thread-local-review/requests/req-1',
+    );
+    expect(request.searchParams.get('eventId')).toBe('evt-1');
+    return Response.json({
+      success: true,
+      data: {
+        state: 'open',
+        reference: localReview.requestReference,
+        requestType: 'approval',
+        provider: 'acp',
+        title: localReview.title,
+        decisionBody: command,
+        openedAt: now,
+        canRespond: true,
+        answerability: { answerable: true },
+      },
+    });
+  });
+
   beforeEach(() => {
     attention = {
       items: [
-        reviewItem('Local review', 'thread-local-review', false),
+        localReview,
         reviewItem('Peer review', 'peer-delegation-review', true),
       ],
       pendingCount: 2,
     };
+    inspect.mockClear();
+    vi.stubGlobal('fetch', inspect);
+    setClientCredentialResolver(() => ({
+      origin: scope.apiBase,
+      credential: 'fixture',
+      requestAuthority: scope,
+    }));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setClientCredentialResolver(undefined);
   });
 
   function renderPage() {
@@ -249,20 +292,25 @@ describe('Notifications inbox: a paired-Station review offers no request inspect
     );
   }
 
-  test('the local review keeps Inspect request (control)', () => {
+  test('the local review reads the exact request and offers a decision (control)', async () => {
     renderPage();
     const local = row('attention-item', 'Local review');
+    expect(await within(local).findByText(command)).toBeTruthy();
     expect(
-      within(local).getByRole('button', { name: 'Inspect request' }),
+      within(local).getByRole('button', { name: 'Allow once' }),
     ).toBeTruthy();
+    expect(inspect).toHaveBeenCalledOnce();
   });
 
-  test('the peer review has no Inspect request and uses the generic sentence without a name', () => {
+  test('the peer review offers no local decision and uses the generic sentence without a name', async () => {
     renderPage();
+    await within(row('attention-item', 'Local review')).findByText(command);
     const peer = row('attention-item', 'Peer review');
+    expect(within(peer).queryByRole('button', { name: 'Details' })).toBeNull();
     expect(
-      within(peer).queryByRole('button', { name: 'Inspect request' }),
+      within(peer).queryByRole('button', { name: 'Allow once' }),
     ).toBeNull();
+    expect(inspect).toHaveBeenCalledOnce();
     expect(
       within(peer).getByTestId('attention-peer-elsewhere').textContent,
     ).toBe('Answer this on the paired Station that runs the task.');
@@ -277,11 +325,13 @@ describe('Notifications inbox: a paired-Station review offers no request inspect
 describe('Bell popover: a paired-Station item says where it is answered', () => {
   function renderBell() {
     return render(
-      <NotificationHistory
-        isOpen={true}
-        onClose={vi.fn()}
-        onViewAll={vi.fn()}
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <NotificationHistory
+          isOpen={true}
+          onClose={vi.fn()}
+          onViewAll={vi.fn()}
+        />
+      </QueryClientProvider>,
     );
   }
 
@@ -293,11 +343,13 @@ describe('Bell popover: a paired-Station item says where it is answered', () => 
     expect(notes[0].textContent).toBe(
       'Answer this on Station B, the paired Station that runs the task.',
     );
-    const peerRow = notes[0].closest('.notification-history__item');
-    expect(peerRow?.textContent).toContain('Peer task needs input');
+    const peerRow = row('attention-item', 'Peer task needs input');
+    expect(within(peerRow).getByTestId('attention-peer-elsewhere')).toBe(
+      notes[0],
+    );
     expect(
-      within(peerRow as HTMLElement)
-        .getByRole('link', { name: 'Peer task needs input' })
+      within(peerRow)
+        .getByRole('link', { name: 'Open in Activity' })
         .getAttribute('href'),
     ).toBe(PEER_HREF);
   });

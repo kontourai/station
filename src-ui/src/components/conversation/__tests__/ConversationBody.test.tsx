@@ -3,6 +3,10 @@ import {
   agentId,
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
+import {
+  AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+  type AuthorityObservation,
+} from '@kontourai/station-contracts/authority-observation';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -13,6 +17,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ChatWorkspacePreviewContext } from '../../../app-shell/chat-workspace-preview';
 import { ActiveChatsProvider } from '../../../contexts/ActiveChatsContext';
 import type { AgentData } from '../../../contexts/AgentsContext';
+import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
 import { PreviewProvider } from '../../../contexts/PreviewContext';
 import { useChatInput } from '../../../hooks/useChatInput';
@@ -30,8 +35,8 @@ vi.mock('@kontourai/station-connect', () => ({
   }),
 }));
 vi.mock('../../../contexts/AgentsContext', () => ({
-  useAgents: () => [agent],
-  useAgent: () => agent,
+  useAgents: () => [unavailableAgent ?? agent],
+  useAgent: () => unavailableAgent ?? agent,
   useAgentsLoaded: () => true,
 }));
 const hostAuthority = vi.hoisted(() => ({
@@ -49,6 +54,7 @@ vi.mock('../../../contexts/ToastContext', () => ({
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigationActions: () => ({ navigate: vi.fn() }),
   useNavigation: () => ({ navigate: vi.fn() }),
+  useNavigationOptional: () => null,
 }));
 vi.mock('../../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: null }),
@@ -128,9 +134,11 @@ const agent: AgentData = {
   name: 'Codex',
   available: true,
 };
+let unavailableAgent: AgentData | undefined;
 const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
+  unavailableAgent = undefined;
   workState.current = {
     supported: false,
     settled: {},
@@ -1015,3 +1023,92 @@ describe('a conversation this person settled', () => {
     expect(screen.queryByText('Sending reopens this conversation')).toBeNull();
   });
 });
+
+test.each(['operator', 'read-only', 'unknown', 'other-station'] as const)(
+  'the unavailable chat banner explains provider ambiguity for %s authority',
+  async (authority) => {
+    const connection = conversationConnection('host');
+    setClientCredentialResolver(() => ({
+      origin: connection.requestScope.apiBase,
+      credential: 'fixture-token',
+      requestAuthority: { ...connection.requestScope, isCurrent: () => true },
+    }));
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    clients.push(client);
+    unavailableAgent = {
+      ...agent,
+      available: false,
+      unavailableReason: 'Private provider diagnostic for the recorded agent',
+      unavailableFix: {
+        kind: 'model-connection',
+        code: 'model_provider_ambiguous',
+      },
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (request) =>
+        Response.json({
+          success: true,
+          data: String(request).endsWith('/api/agents')
+            ? [unavailableAgent]
+            : [],
+        }),
+      ),
+    );
+    const observation: AuthorityObservation | null =
+      authority === 'unknown'
+        ? null
+        : {
+            schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+            environmentId:
+              authority === 'other-station'
+                ? 'another-station'
+                : connection.environmentId,
+            principal: { kind: 'human', id: 'reader' },
+            grant:
+              authority === 'read-only'
+                ? {
+                    kind: 'device',
+                    deviceId: 'reader-device',
+                    grantedScopes: ['orchestration:read'],
+                  }
+                : { kind: 'operator' },
+          };
+    render(
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: observation ? 'verified' : 'unavailable',
+          namespace: observation ? 'fixture-authority' : null,
+          observation,
+        }}
+      >
+        <QueryClientProvider client={client}>
+          <PreviewProvider>
+            <Harness route="host" />
+          </PreviewProvider>
+        </QueryClientProvider>
+      </AuthorityPersistenceContext.Provider>,
+    );
+    expect(await screen.findByText('This agent can’t start:')).toBeTruthy();
+    expect(
+      screen.getByText(/more than one provider is turned on/),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('Private provider diagnostic for the recorded agent'),
+    ).toBeNull();
+    if (authority === 'operator') {
+      expect(
+        (
+          await screen.findByRole('link', { name: 'Open providers' })
+        ).getAttribute('href'),
+      ).toBe('/customize/providers');
+    } else {
+      expect(
+        await screen.findByText('Ask the Station owner to turn one off.'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Open providers' })).toBeNull();
+    }
+  },
+);

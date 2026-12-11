@@ -273,6 +273,7 @@ import {
   type WorkspacePathResolver,
 } from '../../services/projects/project-workspace-path.js';
 import type { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
+import { RepositoryAcquisitionService } from '../../services/projects/repository-acquisition-service.js';
 import { composeTaskBriefSource } from '../../services/projects/task-brief-source.js';
 import { composeTaskDispatcher } from '../../services/projects/task-dispatch-composition.js';
 import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
@@ -1382,6 +1383,7 @@ export class StationRuntime {
   private layoutService!: LayoutService;
   private storageAdapter!: FileStorageAdapter;
   private projectService!: ProjectService;
+  private repositoryAcquisitions!: RepositoryAcquisitionService;
   private providerService!: ProviderService;
   private proposedChangeService!: ProposedChangeService;
   private connectionService!: ConnectionService;
@@ -2478,6 +2480,10 @@ export class StationRuntime {
         services.secretBindingIntegrationAdministration;
       this.layoutService = services.layoutService;
       this.projectService = services.projectService;
+      this.repositoryAcquisitions = new RepositoryAcquisitionService(
+        this.configLoader.getProjectHomeDir(),
+        () => this.projectService.listProjects(),
+      );
       this.providerService = services.providerService;
       this.proposedChangeService = services.proposedChangeService;
       this.knowledgeService = services.knowledgeService;
@@ -5038,6 +5044,7 @@ export class StationRuntime {
           timers: this.timers,
           configLoader: this.configLoader,
           storageAdapter: this.storageAdapter,
+          repositoryAcquisitions: this.repositoryAcquisitions,
           validateProjectTools: async (slug, spec, input) => {
             const policy = new ToolLibraryService(
               this.configLoader.getProjectHomeDir(),
@@ -6142,6 +6149,7 @@ export class StationRuntime {
       providerService: this.providerService,
       proposedChangeService: this.proposedChangeService,
       projectService: this.projectService,
+      repositoryAcquisitions: this.repositoryAcquisitions,
       agentService: this.agentService,
       connectionService: this.connectionService,
       sshEnvironmentService: this.sshEnvironmentService,

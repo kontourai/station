@@ -7,6 +7,7 @@ import {
   RequestedScopeChecklist,
 } from '@kontourai/station-connect';
 import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import { MATCH_NUMBER_PATTERN } from '@kontourai/station-contracts/environment-security';
 import { pairingApprovalCopy } from '@kontourai/station-contracts/pairing-copy';
 import {
@@ -19,6 +20,10 @@ import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
+import {
+  publishInboxDecision,
+  useRecordInboxDecision,
+} from '../../hooks/useRecordInboxDecision';
 import { consentReviewUrl } from '../../utils/consentReviewUrl';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ConfirmWithPasskey } from '../../views/station/ConfirmWithPasskey';
@@ -45,6 +50,7 @@ export function AccessRequestReview({
   const confirm = useConfirmDevicePairingRequestMutation(apiBase);
   const deny = useDenyDevicePairingRequestMutation(apiBase);
   const requestId = request.source.requestId;
+  const recordDecision = useRecordInboxDecision();
   const requested = request.requestedScope ?? request.delegationScope ?? '';
   const [kept, setKept] = useState(() => defaultKeptScope(requested));
   const [mode, setMode] = useState(request.numberEntry ?? 'here');
@@ -172,14 +178,20 @@ export function AccessRequestReview({
     }
     setError(null);
     const staged = mode === 'passkey-page';
-    confirm.mutate(
-      staged
-        ? { requestId, scope, stage: true }
-        : { requestId, scope, matchNumber: number },
-      {
-        onSuccess: onClose,
-        onError: (failure) => onFailure(failure, 'approve', staged),
-      },
+    const record = staged
+      ? undefined
+      : recordDecision(requestInstanceKey(request), 'Approved.');
+    publishInboxDecision(
+      confirm.mutateAsync(
+        staged
+          ? { requestId, scope, stage: true }
+          : { requestId, scope, matchNumber: number },
+        {
+          onSuccess: onClose,
+          onError: (failure) => onFailure(failure, 'approve', staged),
+        },
+      ),
+      record,
     );
   }
 
@@ -217,10 +229,17 @@ export function AccessRequestReview({
                 disabled={busy}
                 onClick={() => {
                   setError(null);
-                  deny.mutate(requestId, {
-                    onSuccess: onClose,
-                    onError: (failure) => onFailure(failure, 'deny', false),
-                  });
+                  const record = recordDecision(
+                    requestInstanceKey(request),
+                    'Denied.',
+                  );
+                  publishInboxDecision(
+                    deny.mutateAsync(requestId, {
+                      onSuccess: onClose,
+                      onError: (failure) => onFailure(failure, 'deny', false),
+                    }),
+                    record,
+                  );
                 }}
               >
                 Deny

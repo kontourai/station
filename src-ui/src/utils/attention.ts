@@ -1,8 +1,10 @@
 import {
   isAcknowledgeableAttentionKind,
+  isNeedsYouAttentionItem,
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import type {
   ApprovalAttentionItem,
   AttentionItem,
@@ -112,23 +114,17 @@ export function countPendingAttention(items: AttentionItem[]): number {
   return pendingAttentionItems(items).length;
 }
 
-/**
- * How many items still need the person right now: the projection's
- * `pendingCount` (the badge's own population) less the rows already marked
- * done and held behind their Undo, which read as gone everywhere. The bell
- * badge, the bell list's heading and the Inbox page's heading all take their
- * number from here, so the three agree at every moment, the Undo window
- * included (slice 4.15). Undo puts the row back and the number follows.
- */
-export function pendingAttentionTotal(
-  items: AttentionItem[],
-  pendingCount: number,
-  isMarkedDone: (item: AttentionItem) => boolean,
+/** Shared by the Inbox page, the bell list and the bell badge. */
+export function needsYouAttentionTotal(
+  attention:
+    | { items: readonly AttentionItem[]; needsYouCount?: number }
+    | undefined,
 ): number {
-  const held = countPendingAttention(
-    pendingAttentionItems(items).filter(isMarkedDone),
+  return (
+    attention?.needsYouCount ??
+    attention?.items.filter(isNeedsYouAttentionItem).length ??
+    0
   );
-  return Math.max(0, pendingCount - held);
 }
 
 /**
@@ -151,6 +147,11 @@ export function suppressMirroredNotifications<T extends { id: string }>(
   notifications: T[],
   items: AttentionItem[],
 ): T[] {
+  const mirrored = mirroredNotificationIds(items);
+  return notifications.filter((notification) => !mirrored.has(notification.id));
+}
+
+function mirroredNotificationIds(items: readonly AttentionItem[]) {
   const mirrored = new Set<string>();
   for (const item of items) {
     if (item.kind === 'approval') {
@@ -163,7 +164,7 @@ export function suppressMirroredNotifications<T extends { id: string }>(
       mirrored.add(item.source.notificationId);
     }
   }
-  return notifications.filter((notification) => !mirrored.has(notification.id));
+  return mirrored;
 }
 
 /**
@@ -248,14 +249,27 @@ export interface SessionFailureExplanation {
   cause: string;
   /** The recorded text, only when `cause` is a translation of it. */
   details?: string;
-  action?: { label: string; href: string };
+  recovery?: 'providers';
+  signInEngine?: string;
 }
 
 export function explainSessionFailure(
   item: SessionFailedAttentionItem,
 ): SessionFailureExplanation {
-  const provider = item.body ? describeProviderDefaultFailure(item.body) : null;
-  if (!provider || !item.body) {
+  const engine = item.engine && engineDisplayLabel(item.engine);
+  if (
+    item.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE &&
+    item.engine &&
+    engine
+  ) {
+    return {
+      cause: `${engine} isn't signed in.`,
+      details: item.body,
+      signInEngine: item.engine,
+    };
+  }
+  const provider = describeProviderDefaultFailure(item.body ?? '', item.code);
+  if (!provider) {
     if (
       item.body &&
       /^Claude model "[^"]+" failed: Claude Code process exited with code \d+$/.test(
@@ -270,9 +284,9 @@ export function explainSessionFailure(
     return { cause: sessionFailureCause(item) };
   }
   return {
-    cause: provider.summary,
+    cause: provider.body,
     details: item.body,
-    action: { label: provider.actionLabel, href: provider.actionHref },
+    recovery: provider.recovery,
   };
 }
 
@@ -383,4 +397,12 @@ export function peerRequestDecision(
       requestEventId: reference.requestEventId as string,
     },
   };
+}
+
+export function isPendingPairingRequest(item: AttentionItem): boolean {
+  return (
+    item.kind === 'device-pairing' &&
+    item.viewerCanDecide &&
+    isNeedsYouAttentionItem(item)
+  );
 }

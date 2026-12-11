@@ -1,3 +1,4 @@
+import type { ManagedAvailabilityDiagnosis } from '../../runtime/plugins/runtime-provider-resolution.js';
 /** Registry-backed enriched Agent catalog routes. */
 
 import {
@@ -13,6 +14,10 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
+import {
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+  MODEL_PROVIDER_AMBIGUOUS_SENTENCE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import { agentOwnershipFinding } from '@kontourai/station-contracts/project-reference-integrity';
 import type {
   ConnectionCheckEvidence,
@@ -192,7 +197,9 @@ export interface EnrichedAgentDeps {
   /** Test override for the bounded optional attribution on detail reads. */
   detailAttributionTimeoutMs?: number;
   logger: Logger;
-  resolveAvailability?: (spec: AgentSpec) => string | null;
+  resolveAvailability?: (
+    spec: AgentSpec,
+  ) => ManagedAvailabilityDiagnosis | null;
   /** Why a repeatedly-failed activation was abandoned, per slug. */
   getActivationFailure?: (
     slug: string,
@@ -774,18 +781,24 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
             runtimeConnectionsById,
           )
         : null;
-    const reason =
-      externalConnectionUnavailable?.reason ??
-      deps.resolveAvailability?.(spec) ??
-      null;
+    const diagnosis =
+      externalConnectionUnavailable ?? deps.resolveAvailability?.(spec);
     return {
       ...payload,
       available: false,
-      unavailableReason: reason ?? 'Agent is not currently launchable.',
+      unavailableReason:
+        diagnosis &&
+        'code' in diagnosis &&
+        diagnosis.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+          ? MODEL_PROVIDER_AMBIGUOUS_SENTENCE
+          : (diagnosis?.reason ?? 'Agent is not currently launchable.'),
       unavailableFix: externalConnectionUnavailable?.fix ?? {
         kind: spec.execution?.agentConnectionId
           ? 'agent-configuration'
           : 'model-connection',
+        ...(diagnosis && 'code' in diagnosis && diagnosis.code
+          ? { code: diagnosis.code }
+          : {}),
       },
     };
   }

@@ -9,11 +9,14 @@ import { getPathForView, resolveViewFromPath } from '../app-shell/routing';
  * someone goes looking for it.
  */
 describe('the notification inbox is a destination', () => {
-  it('round-trips its own route', () => {
-    expect(resolveViewFromPath('/notifications')).toEqual({
+  it('the page is named Inbox at /inbox', () => {
+    expect(APP_DESTINATION_REGISTRY.get('notifications')?.label()).toBe(
+      'Inbox',
+    );
+    expect(resolveViewFromPath('/inbox')).toEqual({
       type: 'notifications',
     });
-    expect(getPathForView({ type: 'notifications' })).toBe('/notifications');
+    expect(getPathForView({ type: 'notifications' })).toBe('/inbox');
   });
 
   it('is advertised where a person can find it without a notification', () => {

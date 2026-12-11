@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import type { ApprovalAttentionItem } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -37,7 +36,6 @@ vi.mock('../../../lib/openApprovalConversation', () => ({
 
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { AttentionCard } from '../AttentionCard';
-import { AttentionHistoryItem } from '../AttentionHistoryItem';
 import { ExactRequestInline } from '../ExactRequestInline';
 
 const open = {
@@ -46,7 +44,8 @@ const open = {
   requestType: 'permission',
   provider: 'claude',
   title: 'Run a shell command',
-  body: 'Command: pnpm install --frozen-lockfile',
+  body: 'Command: npm run lint:check',
+  decisionBody: 'Command: npm run lint:check',
   openedAt: '2026-09-04T00:00:00Z',
   answerability: { answerable: true },
   canRespond: true,
@@ -55,12 +54,6 @@ const ok = (data: unknown, extra: object = {}) =>
   new Response(JSON.stringify({ success: true, data, ...extra }), {
     headers: { 'Content-Type': 'application/json' },
   });
-
-const fetchCalls = () =>
-  (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls as [
-    unknown,
-    RequestInit | undefined,
-  ][];
 
 function wrap(node: ReactNode) {
   const client = new QueryClient({
@@ -84,16 +77,23 @@ afterEach(() => {
   setClientCredentialResolver(undefined);
 });
 
-test('Approve once answers the exact request once, through the guarded path', async () => {
+test('Allow once answers the exact request once, through the guarded path', async () => {
   const fetch = vi.fn(async (_url: unknown, init?: RequestInit) =>
     init?.method === 'POST'
-      ? ok(null, { receipt: { commandId: 'receipt-a' } })
+      ? ok(null, {
+          receipt: {
+            commandId: 'receipt-a',
+            status: 'accepted',
+            threadId: reference.threadId,
+            commandType: 'respondToRequest',
+          },
+        })
       : ok(open),
   );
   vi.stubGlobal('fetch', fetch);
   wrap(<ExactRequestInline reference={reference} openHref="/?chat=a" />);
 
-  const approve = await screen.findByRole('button', { name: 'Approve once' });
+  const approve = await screen.findByRole('button', { name: 'Allow once' });
   // Custom CSS is held off while this decision is on screen.
   expect(mountedDecisionSurfaces()).toContain('exact-request-decision');
   await waitFor(() =>
@@ -102,9 +102,9 @@ test('Approve once answers the exact request once, through the guarded path', as
   fireEvent.click(approve);
   fireEvent.click(approve);
 
-  expect(await screen.findByText(/Decision sent\./)).toBeTruthy();
+  expect(await screen.findByText(/Allowed once\./)).toBeTruthy();
   // As every accepted inbox approval does, it opens the conversation.
-  expect(openConversation).toHaveBeenCalledWith('/?chat=a');
+  expect(openConversation).not.toHaveBeenCalled();
   const writes = fetch.mock.calls.filter((call) => call[1]?.method === 'POST');
   expect(writes).toHaveLength(1);
   expect(JSON.parse(String(writes[0]?.[1]?.body))).toMatchObject({
@@ -113,21 +113,17 @@ test('Approve once answers the exact request once, through the guarded path', as
   });
 });
 
-test('Details shows the full request inline, on demand', async () => {
+test('the command is visible before Details opens its metadata', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => ok(open)),
   );
   wrap(<ExactRequestInline reference={reference} />);
-  await screen.findByRole('button', { name: 'Approve once' });
-  expect(
-    screen.queryByText('Command: pnpm install --frozen-lockfile'),
-  ).toBeNull();
+  await screen.findByRole('button', { name: 'Allow once' });
+  expect(screen.getByText('Command: npm run lint:check')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Details' }));
-  expect(
-    await screen.findByText('Command: pnpm install --frozen-lockfile'),
-  ).toBeTruthy();
+  expect(await screen.findByText('Command: npm run lint:check')).toBeTruthy();
   expect(screen.getByText(/Asked by Claude Code/)).toBeTruthy();
 });
 
@@ -147,10 +143,7 @@ test('an already-answered request says so and offers no decision', async () => {
   expect(
     await screen.findByText(/This request was already answered\./),
   ).toBeTruthy();
-  expect(
-    (screen.getByRole('button', { name: 'Approve once' }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
   expect(screen.getByRole('link', { name: 'Open chat' })).toBeTruthy();
 });
 
@@ -172,7 +165,7 @@ test('a failed decision stays on the row, checks in the background, and falls ba
   });
   vi.stubGlobal('fetch', fetch);
   wrap(<ExactRequestInline reference={reference} />);
-  const approve = await screen.findByRole('button', { name: 'Approve once' });
+  const approve = await screen.findByRole('button', { name: 'Allow once' });
   await waitFor(() =>
     expect((approve as HTMLButtonElement).disabled).toBe(false),
   );
@@ -183,10 +176,7 @@ test('a failed decision stays on the row, checks in the background, and falls ba
   expect(await screen.findByText("Couldn't confirm the decision")).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
   // An unconfirmed attempt is never re-sent from here.
-  expect(
-    (screen.getByRole('button', { name: 'Approve once' }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
   await act(async () => {
     window.dispatchEvent(new Event('online'));
   });
@@ -196,53 +186,17 @@ test('a failed decision stays on the row, checks in the background, and falls ba
   ).toHaveLength(1);
 });
 
-test("the tray row answers an exact request inline and never through the notification's own action", async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ok(open)),
-  );
-  const onAction = vi.fn();
-  const item: ApprovalAttentionItem = {
-    id: 'approval:notif-1',
-    kind: 'approval',
-    title: 'Run a shell command',
-    createdAt: '2026-09-04T00:00:00Z',
-    updatedAt: '2026-09-04T00:00:00Z',
-    openHref: '/?chat=session-a',
-    source: { notificationId: 'notif-1', notificationSource: 'approval-inbox' },
-    actions: [{ id: 'accept', label: 'Allow once', variant: 'primary' }],
-    requestReference: reference,
-  };
-  wrap(
-    <AttentionHistoryItem
-      onMarkDone={vi.fn()}
-      item={item}
-      isPending={false}
-      isDismissPending={false}
-      onAction={onAction}
-      onClose={vi.fn()}
-      onDismiss={vi.fn()}
-    />,
-  );
-
-  expect(screen.getByTestId('exact-request-inline')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
-  const approve = await screen.findByRole('button', { name: 'Approve once' });
-  await waitFor(() =>
-    expect((approve as HTMLButtonElement).disabled).toBe(false),
-  );
-  fireEvent.click(approve);
-  // Answered through the exact-request route, never the notification action.
-  await waitFor(() =>
-    expect(fetchCalls().some((call) => call[1]?.method === 'POST')).toBe(true),
-  );
-  expect(onAction).not.toHaveBeenCalled();
-});
-
 test('a newer exact request on the same row can be answered again', async () => {
   const fetch = vi.fn(async (url: unknown, init?: RequestInit) => {
     if (init?.method === 'POST')
-      return ok(null, { receipt: { commandId: 'r' } });
+      return ok(null, {
+        receipt: {
+          commandId: 'r',
+          status: 'accepted',
+          threadId: reference.threadId,
+          commandType: 'respondToRequest',
+        },
+      });
     const eventId =
       new URL(String(url)).searchParams.get('eventId') ?? 'event-a';
     return ok({
@@ -253,14 +207,14 @@ test('a newer exact request on the same row can be answered again', async () => 
   vi.stubGlobal('fetch', fetch);
   const view = wrap(<ExactRequestInline reference={reference} />);
   const click = async () => {
-    const approve = await screen.findByRole('button', { name: 'Approve once' });
+    const approve = await screen.findByRole('button', { name: 'Allow once' });
     await waitFor(() =>
       expect((approve as HTMLButtonElement).disabled).toBe(false),
     );
     fireEvent.click(approve);
   };
   await click();
-  await screen.findByText(/Decision sent\./);
+  await screen.findByText(/Allowed once\./);
 
   view.rerender(
     <QueryClientProvider client={new QueryClient()}>
@@ -380,7 +334,7 @@ test('an AskUserQuestion form keeps an exact Attention inspection route and inpu
   expect(screen.getAllByText('Needs input').length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole('button', { name: 'Inspect request' }));
   expect(
-    await screen.findByText('Answer the agent’s questions in the chat.'),
+    await screen.findByText('Respond to this request in the chat.'),
   ).toBeTruthy();
   expect(fetch.mock.calls.length).toBeGreaterThan(0);
   expect(screen.queryByRole('textbox')).toBeNull();

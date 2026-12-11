@@ -581,11 +581,11 @@ function ResponsiveDialogFrame({
 
   const containFocus = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return;
-    if (event.key === 'Escape' && dismissible) {
+    if (event.key === 'Escape') {
       if (dismissLayerRef.current && !dismissLayerRef.current.isTop()) return;
       event.preventDefault();
       event.stopPropagation();
-      onClose();
+      if (dismissible) onClose();
       return;
     }
     if (event.key !== 'Tab' || preservedTextarea) return;

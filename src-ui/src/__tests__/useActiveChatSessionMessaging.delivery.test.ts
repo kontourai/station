@@ -80,6 +80,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
 
 import {
   ChatHttpError,
+  StationHttpError,
   StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import { activeChatsStore } from '../contexts/active-chats-store';
@@ -187,6 +188,62 @@ describe('useSendMessage: durable before the request', () => {
     activeChatsStore.removeChat(chat);
     activeChatsStore.removeChat('peer-stop-tab');
   });
+
+  it.each(['refused', 'failed', 'indeterminate', undefined] as const)(
+    'a provider ambiguity diagnostic with phase %s reflects only verified refusal evidence',
+    async (failurePhase) => {
+      const error = new ChatHttpError(
+        new StationHttpError(400, 'Unrelated recorded diagnostic', {
+          code: 'model_provider_ambiguous',
+          kind: 'model_unavailable',
+          failurePhase,
+        }),
+        true,
+      );
+      sendExecutionMessageMock.mockRejectedValueOnce(error);
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      const onAdmission = vi.fn();
+      const onStationRefusal = vi.fn();
+      await act(async () => {
+        const sent = result.current(
+          chat,
+          'codex',
+          undefined,
+          'A message with a coded outcome',
+          undefined,
+          undefined,
+          undefined,
+          { onAdmission, onStationRefusal },
+        );
+        if (failurePhase === 'refused') await sent;
+        else
+          await expect(sent).rejects.toMatchObject({
+            code: 'model_provider_ambiguous',
+          });
+      });
+      const state = activeChatsStore.getSnapshot()[chat]!;
+      const message = state.messages?.find((entry) => entry.role === 'user');
+      if (!message) throw new Error('Expected the submitted message');
+      if (failurePhase === 'refused') {
+        expect(onStationRefusal).toHaveBeenCalledWith(error);
+        expect(onAdmission).toHaveBeenCalledWith('not-invoked', error);
+        expect(message.deliveryNotice).toMatchObject({
+          state: 'not-sent',
+          code: 'model_provider_ambiguous',
+          description:
+            'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+        });
+        expect(message.action).toBeUndefined();
+        expect(await outboundDispatch.snapshot()).toEqual([]);
+      } else {
+        expect(message.deliveryNotice).toBeUndefined();
+        expect(messageDeliveryStateFor(state, message)).toBe('unconfirmed');
+        expect(await outboundDispatch.snapshot()).toEqual([
+          expect.objectContaining({ status: 'may-have-started' }),
+        ]);
+      }
+    },
+  );
 
   it.each(['host', 'peer'] as const)(
     'keeps a %s turn settled when completion precedes the admission response',
@@ -1179,6 +1236,52 @@ describe('useSendMessage: durable before the request', () => {
       messageDeliveryStateFor(activeChatsStore.getSnapshot()[chat], bubble!),
     ).toBe('unconfirmed');
   });
+
+  it.each([
+    ['client_turn_in_flight', true],
+    ['client_turn_input_conflict', false],
+  ] as const)(
+    'a Station 409 for %s preserves only an existing delivery claim',
+    async (code, unconfirmed) => {
+      const clientTurnId = 'held-by-station';
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new ChatHttpError(
+          new StationHttpError(409, 'Station refused the current attempt', {
+            code,
+          }),
+          true,
+        ),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+
+      await act(async () => {
+        const send = result.current(
+          chat,
+          'codex',
+          undefined,
+          'A message with an existing key',
+          undefined,
+          undefined,
+          clientTurnId,
+        );
+        if (unconfirmed) await expect(send).rejects.toMatchObject({ code });
+        else await send;
+      });
+
+      const state = activeChatsStore.getSnapshot()[chat]!;
+      const message = state.messages?.find((entry) => entry.role === 'user');
+      if (unconfirmed) {
+        expect(message).toBeDefined();
+        expect(messageDeliveryStateFor(state, message!)).toBe('unconfirmed');
+        expect(await outboundDispatch.snapshot()).toEqual([
+          expect.objectContaining({ clientTurnId, status: 'may-have-started' }),
+        ]);
+      } else {
+        expect(await outboundDispatch.snapshot()).toEqual([]);
+        expect(state.deliveryChecks?.[clientTurnId]).not.toBe('indeterminate');
+      }
+    },
+  );
 
   const indeterminateFor = (threadId: string) =>
     Object.assign(

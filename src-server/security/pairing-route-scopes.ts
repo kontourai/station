@@ -4685,6 +4685,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // on local state with no cross-environment read, so the family default
     // (POST → orchestration:operate) is exactly right.
     { method: 'POST', path: '/api/attention/:id/ack' },
+    { method: 'POST', path: '/api/attention/:id/ack-version' },
     { method: 'POST', path: '/api/attention/:id/snooze' },
     { method: 'DELETE', path: '/api/attention/:id/snooze' },
     { method: 'GET', path: '/api/auth/badge-photo/:id' },
@@ -6035,6 +6036,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'POST', path: '/notifications/:id/read' },
     { method: 'POST', path: '/notifications/:id/snooze' },
     { method: 'DELETE', path: '/notifications/activity' },
+    { method: 'DELETE', path: '/notifications/activity/:id' },
     { method: 'GET', path: '/notifications/providers' },
     { method: 'GET', path: '/scheduler/events' },
     { method: 'GET', path: '/scheduler/jobs' },

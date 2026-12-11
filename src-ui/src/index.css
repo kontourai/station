@@ -2012,8 +2012,23 @@ button:hover:where(:not(:disabled)) {
 .menu-row[aria-pressed="true"],
 .menu-row[aria-current="page"],
 .menu-row--active {
+  position: relative;
   background: var(--st-selected);
   color: var(--st-text);
+}
+
+.menu-row:is(
+  [aria-checked="true"],
+  [aria-pressed="true"],
+  [aria-current="page"],
+  .menu-row--active
+)::after {
+  position: absolute;
+  inset-block: var(--k-space-1);
+  inset-inline-start: 0;
+  border-inline-start: 2px solid var(--st-text);
+  content: "";
+  pointer-events: none;
 }
 
 /* A destructive row is in danger ink, whichever menu draws it. */

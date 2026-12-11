@@ -1,0 +1,7 @@
+{
+  "revision": "846465af10892cb3bf165fe8d4207515eb285bd2",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the runtime composition fixture correction. The ownerless Search fixture now binds the same authority at the effective Request boundary after body buffering, preserving the sibling monitoring and usage-export coverage and its production callers.","inputs":["docs/guides/monitoring.md","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]}
+  ]
+}

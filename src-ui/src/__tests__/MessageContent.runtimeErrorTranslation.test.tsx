@@ -225,3 +225,32 @@ test('a station-agent failure never renders provider text under its code', async
   );
   expect(container.textContent).not.toContain('sk-live-SECRET');
 });
+
+test.each([undefined, 'station_agent_turn_unavailable'] as const)(
+  'a stored provider ambiguity with code %s shows the provider title and keeps the original under closed Details',
+  async (runtimeErrorCode) => {
+    const raw =
+      'Station agent did not accept the task turn: Multiple enabled LLM provider connections require an explicit default.';
+    const { container } = renderPart({
+      type: 'text',
+      content: `⚠️ ${raw}`,
+      runtimeError: true,
+      runtimeErrorCode,
+    });
+    await waitFor(() =>
+      expect(container.textContent).toContain(
+        'Station can’t choose a provider',
+      ),
+    );
+    expect(container.textContent).toContain(
+      'Couldn’t start: more than one provider',
+    );
+    const detail = container.querySelector('details');
+    expect(detail?.open).toBe(false);
+    expect(detail?.textContent).toContain(raw);
+    const outside = container.cloneNode(true) as HTMLElement;
+    outside.querySelector('details')?.remove();
+    expect(outside.textContent).not.toContain(raw);
+    expect(outside.textContent).not.toContain('Not sent');
+  },
+);

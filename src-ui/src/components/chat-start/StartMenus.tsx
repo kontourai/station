@@ -1,3 +1,4 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import React, { type RefObject, useCallback, useRef, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
@@ -30,6 +31,7 @@ import {
   type NewChatModalContextOption,
   type NewChatWorkspaceHint,
   resolveNewChatAgentEnable,
+  resolveNewChatAgentUnavailability,
   scheduleSelectedAgentVisibility,
   workspaceHintText,
 } from '../modals/new-chat-modal-utils';
@@ -126,6 +128,7 @@ export function StartAgentMenu({
   const searchRef = useRef<HTMLInputElement>(null);
   const selected = flatList.findIndex((agent) => agent.slug === selectedSlug);
   const [activeIndex, setActiveIndex] = useState(Math.max(0, selected));
+  const [refusal, setRefusal] = useState<string>();
   const selectedRef = useCallback((element: HTMLButtonElement | null) => {
     scheduleSelectedAgentVisibility(element);
   }, []);
@@ -157,6 +160,7 @@ export function StartAgentMenu({
         onChange={(event) => {
           onSearch(event.target.value);
           setActiveIndex(0);
+          setRefusal(undefined);
         }}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') {
@@ -180,6 +184,8 @@ export function StartAgentMenu({
               agentFixRoute(row) === 'enable'
             )
               onFix(row, 'enable');
+            else if (row.unavailableFix?.code === MODEL_PROVIDER_AMBIGUOUS_CODE)
+              setRefusal(resolveNewChatAgentUnavailability(row)?.description);
           }
         }}
       />
@@ -188,6 +194,9 @@ export function StartAgentMenu({
           <div className="new-chat-modal__compat-warning" role="note">
             <WarningGlyph /> {notice}
           </div>
+        )}
+        {refusal && (
+          <ErrorState variant="compact" mark="glyph" title={refusal} />
         )}
         {flatList.length === 0 &&
           (loading ? (

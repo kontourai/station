@@ -1,0 +1,13 @@
+{
+  "revision": "e9c7d39229be57e19216fdd98e4e9c78c2cead9e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the fallback WorkspaceSearchPalette through the existing shared Dialog and lazy search mount. The field stays fixed above its scrolling result list. Search orchestration continues to use the existing SDK and route module documented here.","inputs":["docs/architecture/module-map.md","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the Global find and fallback entry points and the fallback keyboard handler. Arrow controls bring the selected option into view inside its list, and the shared dialog keeps the query visible. The documented command, Global find scope and fallback choice still apply.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the added test assertions in the runtime device composition suite. The new case checks ownerless Task search with Project fixtures and does not alter the separate analytics and usage-export cases this guide cites.","inputs":["docs/guides/monitoring.md","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the fallback palette's query, SDK retry, and exact-locator open callers. The CSS scroll boundary and keyboard selection do not change request scope, status mapping or result handling.","inputs":["docs/reference/sdk.md","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]}
+  ]
+}

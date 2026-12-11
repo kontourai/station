@@ -163,7 +163,8 @@ const summary = (threadId: string, overrides: Record<string, unknown>) => ({
   ...overrides,
 });
 
-vi.mock('../contexts/NavigationContext', () => ({
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
   useNavigation: () => ({
     navigate: (pathname: string, params?: Record<string, string | null>) => {
       if (params === undefined) navigate(pathname);
