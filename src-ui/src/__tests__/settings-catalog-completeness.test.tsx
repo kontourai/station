@@ -938,15 +938,11 @@ describe('settings catalog completeness', () => {
       '/settings?view=chat&highlight=reply-signature',
     );
     const regular = await renderSettings();
-    expect(
-      screen.queryByRole('button', { name: 'Customize', exact: true }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
     regular.unmount();
 
     await renderSettings(true);
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Customize', exact: true }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }));
     const dialog = await screen.findByRole('dialog', {
       name: 'Reply signature',
     });
