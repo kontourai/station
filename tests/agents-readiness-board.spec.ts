@@ -55,41 +55,51 @@ test('the authored row shows why the agent cannot start and opens its page', asy
 });
 
 testWithReadyEngine(
-  "a Ready row's Chat action opens a chat with that agent",
+  'an authored Ready Agent opens a draft with that Agent selected',
   async ({ page, authenticatedRequest, readyEngine }) => {
-    await waitForSeededAgent(authenticatedRequest, readyEngine.id);
-    const runnable = (await readAgentCatalog(authenticatedRequest)).find(
-      (agent) => agent.slug === readyEngine.id,
-    );
-    if (!runnable) throw new Error('Fixture engine Agent is missing');
-    expect(runnable.available).not.toBe(false);
+    const readySlug = 'e2e-readiness-authored';
+    const readyName = 'E2E Readiness Authored';
+    await deleteAgent(authenticatedRequest, readySlug);
+    await waitForAgentRemoved(authenticatedRequest, readySlug);
+    try {
+      await seedAgent(authenticatedRequest, {
+        slug: readySlug,
+        name: readyName,
+        execution: { agentConnectionId: readyEngine.id },
+      });
+      await waitForSeededAgent(authenticatedRequest, readySlug);
+      const runnable = (await readAgentCatalog(authenticatedRequest)).find(
+        (agent) => agent.slug === readySlug,
+      );
+      expect(runnable?.available).toBe(true);
 
-    await page.goto('/agents');
-    await waitForAgentsRail(page);
+      await page.goto('/agents');
+      await waitForAgentsRail(page);
 
-    await expect(agentRowStatus(page, runnable.name)).toHaveText('Ready');
-    await agentRow(page, runnable.name)
-      .getByRole('link', {
-        name: runnable.name,
-        exact: true,
-      })
-      .click();
-    await page.getByRole('button', { name: 'Chat', exact: true }).click();
+      await expect(agentRowStatus(page, readyName)).toHaveText('Ready');
+      await agentRow(page, readyName)
+        .getByRole('link', { name: readyName, exact: true })
+        .click();
+      await page.getByRole('button', { name: 'Chat', exact: true }).click();
 
-    const draft = page.getByRole('region', { name: 'New chat', exact: true });
-    const composer = draft.getByRole('form', { name: 'Start work' });
-    await expect(
-      composer.getByRole('textbox', {
-        name: 'What would you like done?',
-        exact: true,
-      }),
-    ).toBeVisible({ timeout: 20_000 });
-    await expect(
-      composer.getByRole('button', {
-        name: `${runnable.name}; Default`,
-        exact: true,
-      }),
-    ).toBeVisible();
+      const draft = page.getByRole('region', { name: 'New chat', exact: true });
+      const composer = draft.getByRole('form', { name: 'Start work' });
+      await expect(
+        composer.getByRole('textbox', {
+          name: 'What would you like done?',
+          exact: true,
+        }),
+      ).toBeVisible({ timeout: 20_000 });
+      await expect(
+        composer.getByRole('button', {
+          name: `${readyName}; Default`,
+          exact: true,
+        }),
+      ).toBeVisible();
+    } finally {
+      await deleteAgent(authenticatedRequest, readySlug);
+      await waitForAgentRemoved(authenticatedRequest, readySlug);
+    }
   },
 );
 
