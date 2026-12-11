@@ -13,10 +13,7 @@ import {
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useOptionalPreview } from '../../contexts/PreviewContext';
-import {
-  AGENT_MODEL_LABEL,
-  useAgentModelLabel,
-} from '../../hooks/useAgentModelLabel';
+import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useFileAttachment } from '../../hooks/useFileAttachment';
 import { useDockSlotDevice } from '../../hooks/useIsMobile';
@@ -553,15 +550,15 @@ export function StartComposer({
       className="start-composer__chip start-composer__chip--model"
       aria-haspopup="dialog"
       aria-label={
-        agentName || agentModel
+        agentModel
           ? agentIdentity.accessibleName
-          : `${AGENT_MODEL_LABEL}: Not reported`
+          : `${agentIdentity.accessibleName}${agentName ? ',' : ':'} Not reported`
       }
       aria-description={agent.modelNote}
       title={agent.modelNote}
       disabled={!agent.agent}
       onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
-      caption="Model"
+      caption={null}
       valueClassName="chat-input__model-name"
       value={agentIdentity.modelAndEffort || 'Not reported'}
     />
