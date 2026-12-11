@@ -3549,7 +3549,7 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
   const chats = dock.getByRole('button', { name: /^Show chats/ });
   const inbox = dock.getByRole('region', { name: 'Chats', exact: true });
   await expect(inbox).toBeVisible();
-  await page.keyboard.press('Escape');
+  await dock.getByRole('button', { name: 'Back to chat', exact: true }).click();
   await expect(inbox).toBeHidden();
   await chats.click();
   await expect(inbox).toBeFocused();
