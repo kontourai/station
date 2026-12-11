@@ -475,14 +475,15 @@ different Station, and delegation to it fails at once with that reason.
 
 Open the Station menu from the Station chip (a bordered button: its dot, the
 Station's name and a chevron on a desktop; the dot and chevron on a phone), or
-press **Switch Station** (⌘⇧S, Ctrl+Shift+S elsewhere) once two are saved. A
-state word follows the name only while the Station is not connected:
-**Reconnecting…**, **Can't connect**, **Awaiting approval**, **Needs access**
+press **Switch Station** (⌘⇧S, Ctrl+Shift+S elsewhere) once two are saved. The
+chip can show **Reconnecting…**, **Can't connect**, **Awaiting approval**, **Needs access**
 (this device's credential was refused) or **Station changed** (the address now
-answers as a different Station). The chip says a state, never a verb: it opens
+answers as a different Station) after the Station name. Select the chip to open
 the menu. A small **!** beside the dot means the Station has notices. The
 chip's name for assistive technology is the Station's name, then the state
-word, then **Station menu**.
+word, then **Station menu**. When the browser is offline, the chip uses the
+error dot and announces **Offline**. The web shell shows the offline notice
+above the workspace.
 
 The menu's header names the Station in use, with its state, how it is reached
 and when it was last checked ("Connected · over Tailscale · checked just now").
