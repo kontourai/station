@@ -192,7 +192,8 @@ async function composeOver(
           store.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
       }),
       delegationResultStore,
-      readGlobalSequence: (eventId: string) => store.readGlobalSequence(eventId),
+      readGlobalSequence: (eventId: string) =>
+        store.readGlobalSequence(eventId),
       listEventsByMethods: (threadId: string, methods: readonly string[]) =>
         store.listEventsByMethods(threadId, methods),
       listTurnEventsByMethods: (
@@ -508,7 +509,7 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
       );
     const outgoing = () =>
       transcript(CHILD).flatMap((message) =>
-        (message.contentParts ?? []).flatMap((part) =>
+        message.parts.flatMap((part) =>
           part.type === 'tool-invocation' &&
           part.toolName === 'mcp__station-control__send_to_session'
             ? [part]
@@ -518,12 +519,13 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     await vi.waitFor(() => expect(outgoing()).toHaveLength(1));
     const incoming = transcript(PARENT).filter(
       (message) =>
-        message.role === 'user' && message.sender?.kind === 'delegation-result',
+        message.role === 'user' &&
+        message.metadata?.sender?.kind === 'delegation-result',
     );
     expect(incoming).toHaveLength(1);
-    const requestKey = incoming[0]?.sender?.requestKey;
+    const requestKey = incoming[0]?.metadata?.sender?.requestKey;
     expect(requestKey).toEqual(expect.any(String));
-    expect(incoming[0]?.sender?.sessionId).toBe(CHILD);
+    expect(incoming[0]?.metadata?.sender?.sessionId).toBe(CHILD);
     expect(outgoing()[0]).toMatchObject({
       args: { sessionId: PARENT, requestKey, mode: 'auto' },
       state: 'result',
