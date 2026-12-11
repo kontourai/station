@@ -2905,7 +2905,7 @@ describe('ChatInputArea queued-retry Discard', () => {
   );
 });
 
-test('an unnamed selection uses the Chat settings label and identifies the missing Agent', () => {
+test('an unnamed selection uses the Run settings label and identifies the missing Agent', () => {
   renderChatInputArea({
     agentSlug: '',
     agentLabel: undefined,
@@ -2916,7 +2916,7 @@ test('an unnamed selection uses the Chat settings label and identifies the missi
   });
   expect(
     screen.getByTestId('run-setup-trigger').getAttribute('aria-label'),
-  ).toBe('Chat settings');
+  ).toBe('Run settings');
   const setup = within(screen.getByRole('dialog', { name: 'Run settings' }));
   expect(
     setup.getByRole('button', { name: 'Agent: Not reported' }),

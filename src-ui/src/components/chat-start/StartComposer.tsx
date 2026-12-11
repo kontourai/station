@@ -553,7 +553,7 @@ export function StartComposer({
       className="start-composer__chip start-composer__chip--model"
       aria-haspopup="dialog"
       aria-label={
-        agentModel
+        agentName || agentModel
           ? agentIdentity.accessibleName
           : `${AGENT_MODEL_LABEL}: Not reported`
       }

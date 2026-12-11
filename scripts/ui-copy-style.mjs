@@ -329,8 +329,10 @@ function hasRetiredAgentModelCopy(root = process.cwd()) {
     if (!existsSync(path)) continue;
     const match = readFileSync(path, 'utf8').match(retired)?.[0];
     if (!match) continue;
+    const replacement =
+      match === 'Run setup' ? 'Run settings' : 'Agent & model';
     console.error(
-      `${file}: retired agent and model copy "${match}". Use "Agent & model" for the picker.`,
+      `${file}: retired agent and model copy "${match}". Use "${replacement}".`,
     );
     found = true;
   }

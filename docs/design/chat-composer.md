@@ -1776,7 +1776,7 @@ admission before it tears down the current provider process.
 
 ### Return on this device
 
-**Run settings → Return in chat** is saved in the existing device-settings
+**Chat settings → Return in chat** is saved in the existing device-settings
 record and applies to software and attached keyboards. Automatic sends on a
 fine-pointer desktop and inserts a new line on coarse-pointer touch devices,
 including tablets and landscape phones. Narrow desktop windows retain desktop

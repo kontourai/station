@@ -47,6 +47,7 @@ import {
   seedHomeStartProjectForTests,
 } from '../hooks/useStartSelection';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { MODEL_NOT_REPORTED } from '../utils/modelCapabilities';
 
 /** jsdom runs `history.back()` as chained 0ms tasks; let queued ones land. */
 async function flushHistory() {
@@ -3193,4 +3194,31 @@ test('start setup names the requested effort on the trigger and the Model row', 
       name: 'Agent & model: Claude Code, Opus, high effort',
     }),
   ).toBeTruthy();
+});
+
+test('start setup names the known Agent when its model is not reported', () => {
+  render(
+    <StartComposer
+      prompt=""
+      onPromptChange={vi.fn()}
+      agent={{
+        status: 'ready',
+        needsSetup: false,
+        agent: CLAUDE,
+        modelLabel: MODEL_NOT_REPORTED,
+      }}
+      onOpenAgents={vi.fn()}
+      onOpenModel={vi.fn()}
+      project={{ status: 'ready', label: 'No project', isGlobal: true }}
+      onOpenProject={vi.fn()}
+      canStart={false}
+      pending={false}
+      onStart={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByTestId('run-setup-trigger'));
+  const settings = within(screen.getByRole('dialog', { name: 'Run settings' }));
+  expect(
+    settings.getByRole('button', { name: 'Agent & model: Claude' }).textContent,
+  ).toContain('Not reported');
 });

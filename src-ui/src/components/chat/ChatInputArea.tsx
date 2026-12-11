@@ -1076,7 +1076,7 @@ export function ChatInputArea({
     models: availableModels,
     providerId: currentProviderId,
     runtimeOptions: modelRuntimeOptions,
-    fallback: 'Chat settings',
+    fallback: 'Run settings',
   });
   const modelLabel = model ?? (childReply ? 'Model not reported' : 'Model');
   const modelSource =

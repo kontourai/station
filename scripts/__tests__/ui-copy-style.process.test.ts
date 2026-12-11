@@ -131,21 +131,24 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
 
   const hook = 'src-ui/src/hooks/useAgentModelLabel.ts';
   mkdirSync(join(cwd, 'src-ui/src/hooks'));
-  for (const [file, source, phrase] of [
+  for (const [file, source, phrase, replacement] of [
     [
       hook,
       'export const CURRENT_AGENT_LABEL = "Current Agent";',
       'Current Agent',
+      'Agent & model',
     ],
     [
       'src-ui/src/views/Sync.tsx',
       'export const V = () => <button title="Engine & model" />;',
       'Engine & model',
+      'Agent & model',
     ],
     [
       'src-ui/src/views/Sync.test.tsx',
       'const label = "Run setup";',
       'Run setup',
+      'Run settings',
     ],
   ]) {
     const target = join(cwd, file);
@@ -153,7 +156,7 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
     const retired = run('--update', '--allow-growth');
     expect(retired.status, retired.stdout).toBe(1);
     expect(retired.stderr).toContain(
-      `${file}: retired agent and model copy "${phrase}"`,
+      `${file}: retired agent and model copy "${phrase}". Use "${replacement}".`,
     );
     writeFileSync(target, 'export {};');
   }

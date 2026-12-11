@@ -324,6 +324,7 @@ describe('ChatDockBody composer engine chip', () => {
     expect(disagreement).toBe(
       'Session engine: Codex. Agent default: OpenCode.',
     );
+    expect(name).not.toContain('Session engine:');
     // An open Session keeps its engine: nothing predicts the next turn moves.
     expect(name).not.toMatch(/new session|next turn/i);
   });
