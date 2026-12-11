@@ -87,6 +87,26 @@ for (const [width, viewport] of VIEWPORTS) {
       }
     });
 
+    test(`${name} reconnect fallback keeps the transcript in place`, async () => {
+      const { browser, page, errors } = await tailFixture(viewport, { theme });
+      try {
+        await settledAtTail(page);
+        const before = await rowTop(page);
+        await setNotice(page, 'reconnect-fallback');
+        const status = await box(
+          page,
+          '.chat-input [role="status"]:has-text("Reconnecting live updates")',
+        );
+        expect(status.y).toBeGreaterThanOrEqual(await lastContentBottom(page));
+        expect(await rowTop(page)).toBeCloseTo(before, 0);
+        await setNotice(page);
+        expect(await rowTop(page)).toBeCloseTo(before, 0);
+        expect(errors).toEqual([]);
+      } finally {
+        await browser.close();
+      }
+    });
+
     test(`${name} at the end the pill covers no message and takes no press meant for the transcript`, async () => {
       const { browser, page, errors } = await tailFixture(viewport, { theme });
       try {

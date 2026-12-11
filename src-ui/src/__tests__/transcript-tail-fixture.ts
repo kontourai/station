@@ -127,6 +127,7 @@ export async function tailFixture(
     import {ChatMessageList} from './src-ui/src/components/chat/ChatMessageList';
     import {reloadKeepsHeld} from './src-ui/src/hooks/orchestration/readerPlace';
     import {ChatInputArea} from './src-ui/src/components/chat/ChatInputArea';
+    import {ChatStreamStatusFallback} from './src-ui/src/components/status/ChatStreamStatusFallback';
     import {ConversationOpenRecoveryNotice} from './src-ui/src/components/chat-dock/ConversationOpenRecoveryNotice';
     import {ChatStatusPill} from './src-ui/src/components/status/ChatStatusPill';
     const output = Array.from({length: 40}, (_, i) => 'file-' + i + '.ts').join('\\n');
@@ -282,7 +283,9 @@ export async function tailFixture(
             agentLabel="Dev Agent" agentIcon={<svg width="24" height="24"/>}
             agentEngineMove={nextTurn?{to:'Codex',nextTurn:true}:undefined}
             activityRef={setActivity}
-            activity={<ChatStatusPill status={status} onResync={noop}/>}
+            activity={notice==='reconnect-fallback'
+              ? <ChatStreamStatusFallback status={{kind:'reconnecting',label:'Reconnecting live updates…',blocked:false}} onRepair={noop}/>
+              : <ChatStatusPill status={status} onResync={noop}/>}
             onInputChange={noop} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
         </div>
       </QueryClientProvider>;
@@ -359,7 +362,8 @@ export async function setStatus(page: Page, kind?: StatusKind) {
 }
 
 export type NoticeKind = 'recovery' | 'queued' | 'stream-status' | 'wait';
-export async function setNotice(page: Page, kind?: NoticeKind) {
+type TailNoticeKind = NoticeKind | 'reconnect-fallback';
+export async function setNotice(page: Page, kind?: TailNoticeKind) {
   await callWindow(page, '__setNotice', kind);
   await frames(page);
 }
