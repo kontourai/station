@@ -39,6 +39,9 @@ import { toastStore } from './ToastContext';
 /** How long a caller waits on the preference writes in flight. */
 const SAVE_WAIT_MS = 8_000;
 
+// An acknowledgement belongs to the write queue for one request authority.
+const savedPickerRevisions = new WeakMap<object, string>();
+
 /**
  * The Stations that refused a pin operation as a preference they do not know,
  * for this session. A Station's answer does not change under a running page,
@@ -72,10 +75,6 @@ export function AccountPreferencesProvider({
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: each request authority owns a separate pending-write queue.
   const pending = useMemo(() => new Map<number, PendingWrite>(), [queryKey]);
-  const lastPickerReceipt = useRef<{
-    queryKey: typeof queryKey;
-    revision: AccountPreferencesView['revision'];
-  } | null>(null);
   const nextWrite = useRef(0);
   const [pendingVersion, publishPending] = useReducer(
     (value: number) => value + 1,
@@ -137,11 +136,8 @@ export function AccountPreferencesProvider({
           if (queued.revision === write.revision)
             queued.revision = data.revision;
       if (write.scope.isCurrent()) {
-        if (pickerWrite)
-          lastPickerReceipt.current = {
-            queryKey: write.queryKey,
-            revision: data.revision,
-          };
+        if (pickerWrite && data.revision)
+          savedPickerRevisions.set(write.pending, data.revision);
         write.client.setQueryData(write.queryKey, data);
         publishPending();
       }
@@ -221,15 +217,14 @@ export function AccountPreferencesProvider({
         return;
       }
       const id = ++nextWrite.current;
-      const receipt = lastPickerReceipt.current;
+      const receipt = savedPickerRevisions.get(pending);
       const cachedRevision =
         queryClient.getQueryData<AccountPreferencesView>(queryKey)?.revision;
       // The optimistic picker can act again before React binds our receipt.
       // An unseen read from another device must still conflict.
       const revision =
-        receipt?.queryKey === queryKey && receipt.revision === cachedRevision
-          ? cachedRevision
-          : query.data?.revision;
+        (receipt === cachedRevision ? receipt : undefined) ??
+        query.data?.revision;
       const write: PendingWrite = {
         patch,
         onlyMissing,

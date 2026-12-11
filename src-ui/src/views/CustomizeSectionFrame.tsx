@@ -55,6 +55,10 @@ const SECTION_COPY: Readonly<
   },
 };
 
+function focusProviderLink(link: HTMLSpanElement | null) {
+  link?.focus({ preventScroll: true });
+}
+
 /** What an item's own page names in the frame's header, in place of the item. */
 interface CustomizeDetailHeader {
   title: ReactNode;
@@ -151,7 +155,7 @@ function CustomizeSectionFrameInner({
                 {
                   label: section.title,
                   onClick: () => navigate(section.path),
-                  focusOnMount: focusProviderBreadcrumb,
+                  ref: focusProviderBreadcrumb ? focusProviderLink : undefined,
                 },
               ]
             : []),

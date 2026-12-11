@@ -32,9 +32,7 @@ export function TaskShapingHost() {
   const authority = useHostRequestAuthorityScope();
   const navigation = useNavigationActions();
   const pending = useRef<TaskShapingOperation | null>(null);
-  const pendingDraft = useRef<Pick<TaskShapingRequest, 'projectSlug'> | null>(
-    null,
-  );
+  const pendingDraft = useRef<TaskShapingRequest | null>(null);
   const [operation, setOperation] = useState<TaskShapingOperation | null>(null);
   const [Controller, setController] = useState<ComponentType<{
     operation: TaskShapingOperation | null;
@@ -53,13 +51,12 @@ export function TaskShapingHost() {
       return;
     }
     if (!request.source) {
-      const draft = { projectSlug: request.projectSlug };
-      pendingDraft.current = draft;
+      pendingDraft.current = request;
       try {
         showChatPageOrDock(() => navigation.setDockState(true, true));
         const location = navigationStore.captureLocation();
         const isCurrent = () =>
-          pendingDraft.current === draft &&
+          pendingDraft.current === request &&
           authority?.isCurrent() !== false &&
           navigationStore.isCurrentLocation(location);
         const opened = await openNewChatDraft(
@@ -74,7 +71,7 @@ export function TaskShapingHost() {
         if (!opened && isCurrent())
           toastStore.show('Open Chat, then choose New Task again.');
       } finally {
-        if (pendingDraft.current === draft) pendingDraft.current = null;
+        if (pendingDraft.current === request) pendingDraft.current = null;
       }
       return;
     }

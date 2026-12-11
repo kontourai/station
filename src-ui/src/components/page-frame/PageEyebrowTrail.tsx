@@ -1,15 +1,11 @@
-import React from 'react';
+import React, { type Ref } from 'react';
 import { activatable } from '../../utils/activatable';
 
 export interface EyebrowSegment {
   label: string;
   /** Present when this segment navigates; absent segments are plain text. */
   onClick?: () => void;
-  focusOnMount?: boolean;
-}
-
-function focusSegment(segment: HTMLSpanElement | null) {
-  segment?.focus({ preventScroll: true });
+  ref?: Ref<HTMLSpanElement>;
 }
 
 /**
@@ -29,7 +25,7 @@ export function PageEyebrowTrail({ segments }: { segments: EyebrowSegment[] }) {
           {segment.onClick ? (
             <span
               className="page__label-link"
-              ref={segment.focusOnMount ? focusSegment : undefined}
+              ref={segment.ref}
               {...activatable(segment.onClick, { role: 'link' })}
             >
               {segment.label}
