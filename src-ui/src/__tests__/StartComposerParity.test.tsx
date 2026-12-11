@@ -2126,6 +2126,31 @@ describe('Home and the dock start the same way', () => {
       expect(startButton().textContent).toBe('Start');
     });
 
+    test('Start delivers the original message once when the dock finishes mounting', async () => {
+      renderHome();
+      fireEvent.change(field(), { target: { value: 'Keep this' } });
+      await waitFor(() => expect(startButton().disabled).toBe(false));
+      fireEvent.click(startButton());
+
+      const accepted: CustomEvent[] = [];
+      window.addEventListener('station:open-new-chat', (event) => {
+        event.preventDefault();
+        accepted.push(event as CustomEvent);
+      });
+
+      await waitFor(() => expect(accepted).toHaveLength(1));
+      expect(accepted[0]?.detail).toMatchObject({
+        startWithDefault: true,
+        initialPrompt: 'Keep this',
+      });
+      expect(field().value).toBe('Keep this');
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      act(() => accepted[0]?.detail.onClosed('started'));
+      expect(field().value).toBe('');
+      expect(accepted).toHaveLength(1);
+    });
+
     test('with no chat dock open, a hand-off keeps the message and says so', async () => {
       renderHome();
       fireEvent.change(field(), { target: { value: 'Keep this' } });
