@@ -92,7 +92,9 @@
 
     "tests/container-self-host.spec.ts",
 
-    "src-server/services/orchestration/create-request-claims.ts"
+    "src-server/services/orchestration/create-request-claims.ts",
+
+    "src-server/services/orchestration/peer-delegation-recovery.ts"
   ],
 
   "checks": [
