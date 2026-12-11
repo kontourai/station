@@ -400,12 +400,13 @@ describe.skipIf(!chromiumAvailable)(
   'Workspace in a narrow New chat toolbar',
   () => {
     test.each([
-      ['right dock', 1440, 392],
-      ['bottom dock', 1024, 508],
-      ['Home', 390, 358],
+      ['right dock', 1440, 392, 'Start'],
+      ['right dock with sign-in', 1440, 392, 'Sign in and start'],
+      ['bottom dock', 1024, 508, 'Start'],
+      ['Home', 390, 358, 'Start'],
     ] as const)(
       '%s keeps Workspace, Agent & model, and Attach visible',
-      async (surface, viewportWidth, composerWidth) => {
+      async (surface, viewportWidth, composerWidth, startLabel) => {
         assertNoImportsSurvive(CSS);
         const browser = await chromium.launch();
         try {
@@ -445,7 +446,7 @@ describe.skipIf(!chromiumAvailable)(
               <fieldset class="composer-choices start-composer__chips">
                 ${chipMarkup}
               </fieldset>
-              <button type="submit" class="button button--primary start-composer__start">Start</button>
+              <button type="submit" class="button button--primary start-composer__start">${startLabel}</button>
             </div></div>
           </div>
         </form></main></body></html>`);
@@ -488,10 +489,14 @@ describe.skipIf(!chromiumAvailable)(
                         b.top < a.bottom,
                     ),
                 );
-                const outside = controls.some(
-                  (control) =>
-                    control.left < toolbar.left ||
-                    control.right > toolbar.right,
+                const horizontalOverflow = Math.max(
+                  0,
+                  ...controls.map((control) =>
+                    Math.max(
+                      toolbar.left - control.left,
+                      control.right - toolbar.right,
+                    ),
+                  ),
                 );
                 const model = actions
                   .querySelector('.composer-run-control__model')!
@@ -511,7 +516,7 @@ describe.skipIf(!chromiumAvailable)(
                   textSpace: rect.width - paddingAndBorder,
                   textWidth,
                   overlaps,
-                  outside,
+                  horizontalOverflow,
                 };
               },
             );
@@ -521,7 +526,7 @@ describe.skipIf(!chromiumAvailable)(
             expect(measurement.modelWidth).toBeGreaterThanOrEqual(44);
             expect(measurement.caretInside).toBe(true);
             expect(measurement.overlaps).toBe(false);
-            expect(measurement.outside).toBe(false);
+            expect(measurement.horizontalOverflow).toBe(0);
             expect(
               await page
                 .getByRole('button', { name: 'Attach files' })
