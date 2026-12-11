@@ -1,6 +1,7 @@
 import {
   type CSSProperties,
   type HTMLAttributes,
+  type PointerEvent,
   type RefObject,
   useCallback,
   useContext,
@@ -146,20 +147,18 @@ export function AnchoredMenu({
       const height = panel.offsetHeight;
       const maxLeft = window.innerWidth - width - GUTTER;
       const maxTop = window.innerHeight - height - GUTTER;
-      const clampLeft = (left: number) =>
-        Math.max(GUTTER, Math.min(left, maxLeft));
+      let left: number;
+      let top: number;
       if (x !== undefined && y !== undefined) {
-        setPosition({
-          left: clampLeft(x),
-          top: Math.max(GUTTER, y <= maxTop ? y : y - height),
-        });
-      } else if (rect && placement === 'beside') {
-        setPosition({
-          left: clampLeft(rect.right + gap),
-          top: Math.max(GUTTER, Math.min(rect.top, maxTop)),
-        });
-      } else if (rect) {
-        const left =
+        left = x;
+        top = y <= maxTop ? y : y - height;
+      } else if (!rect) {
+        return;
+      } else if (placement === 'beside') {
+        left = rect.right + gap;
+        top = Math.min(rect.top, maxTop);
+      } else {
+        left =
           placement === 'end'
             ? rect.right - width
             : placement === 'center'
@@ -168,14 +167,12 @@ export function AnchoredMenu({
         const below = rect.bottom + gap;
         const flip =
           below > maxTop && rect.top > window.innerHeight - rect.bottom;
-        setPosition({
-          left: clampLeft(left),
-          top: Math.max(
-            GUTTER,
-            flip ? rect.top - height - gap : Math.min(below, maxTop),
-          ),
-        });
+        top = flip ? rect.top - height - gap : Math.min(below, maxTop);
       }
+      setPosition({
+        left: Math.max(GUTTER, Math.min(left, maxLeft)),
+        top: Math.max(GUTTER, top),
+      });
     };
     place();
     let frame: number | undefined;
@@ -208,6 +205,16 @@ export function AnchoredMenu({
   }, [open, menuRef, opener, anchor, placement, x, y, gap, onClose]);
 
   if (!open && !keepMounted) return null;
+  const dismissBackdrop = (event: { stopPropagation(): void }) => {
+    event.stopPropagation();
+    onClose?.();
+  };
+  const releaseBackdrop = (event: PointerEvent<HTMLButtonElement>) => {
+    if (pressedBackdrop.current !== (event.pointerId ?? 0)) return;
+    pressedBackdrop.current = null;
+    if (event.type === 'pointerup') dismissBackdrop(event);
+    else onClose?.();
+  };
   const backdropLayer =
     layer === '--layer-toolbar-menu' ? '--layer-navigation' : layer;
   const panel = (
@@ -224,14 +231,16 @@ export function AnchoredMenu({
         data-surface={open && onClose ? 'menu' : undefined}
         data-escape-owner={open && onClose ? '' : undefined}
         data-positioned={placement || at ? '' : undefined}
-        style={{
-          ...style,
-          ...(!externalPosition && {
-            ...((placement || at) && position),
-            position: 'fixed',
-            zIndex: raisedLayer ?? `var(${layer})`,
-          }),
-        }}
+        style={
+          externalPosition
+            ? style
+            : {
+                ...style,
+                ...((placement || at) && position),
+                position: 'fixed',
+                zIndex: raisedLayer ?? `var(${layer})`,
+              }
+        }
         onKeyDown={dismissOnEscape}
         onClickCapture={(event) => {
           const target = event.target;
@@ -298,21 +307,9 @@ export function AnchoredMenu({
             pressedBackdrop.current =
               event.button > 0 ? null : (event.pointerId ?? 0);
           }}
-          onPointerUp={(event) => {
-            if (pressedBackdrop.current !== (event.pointerId ?? 0)) return;
-            pressedBackdrop.current = null;
-            event.stopPropagation();
-            onClose?.();
-          }}
-          onClick={(event) => {
-            event.stopPropagation();
-            onClose?.();
-          }}
-          onPointerCancel={(event) => {
-            if (pressedBackdrop.current !== (event.pointerId ?? 0)) return;
-            pressedBackdrop.current = null;
-            onClose?.();
-          }}
+          onPointerUp={releaseBackdrop}
+          onClick={dismissBackdrop}
+          onPointerCancel={releaseBackdrop}
           onContextMenu={(event) => event.preventDefault()}
         />
       )}

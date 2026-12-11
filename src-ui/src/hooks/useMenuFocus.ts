@@ -84,10 +84,8 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
   // the end of the document — so without this, Tab walks out of an open menu
   // and into the app behind it, leaving a popover open over content the user
   // is now interacting with.
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  const onEscapeRef = useRef(options?.onEscape);
-  onEscapeRef.current = options?.onEscape;
+  const callbacks = useRef({ onClose, onEscape: options?.onEscape });
+  callbacks.current = { onClose, onEscape: options?.onEscape };
   const dismissible = Boolean(onClose);
   // A close requested by Escape, Tab, or an outside press can move focus, and
   // the focus leaving must not ask a second time. Only that follow-on is held
@@ -97,7 +95,7 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
   const askClose = useCallback((by: 'dismiss' | 'focus') => {
     if (by === 'focus' && Date.now() - dismissedAt.current < 100) return;
     if (by === 'dismiss') dismissedAt.current = Date.now();
-    onCloseRef.current?.();
+    callbacks.current.onClose?.();
   }, []);
   const dismissOnEscape = useCallback(
     (
@@ -115,7 +113,7 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
       event.preventDefault();
       event.stopPropagation();
       askClose('dismiss');
-      onEscapeRef.current?.();
+      callbacks.current.onEscape?.();
       return true;
     },
     [askClose],
@@ -214,7 +212,7 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     const onTab = (event: KeyboardEvent) => {
       if (event.key !== 'Tab' || event.defaultPrevented || !container) return;
       const opener = returnFocus[0];
-      if (!opener?.isConnected || !onCloseRef.current) return;
+      if (!opener?.isConnected || !callbacks.current.onClose) return;
       const stops = tabStops(container);
       const first = stops[0];
       const last = stops[stops.length - 1];
