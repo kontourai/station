@@ -1,0 +1,25 @@
+{
+  "revision": "cb9974275ad14d84d26f544c025e32693f5fdcfa",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Workspace control loads only when a draft has the Project workspace preview choice. Its placeholder keeps the touch target's space while the chunk loads, and the existing location and blocking checks render from draft state. The preview-off learning captures omit this slot.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The Workspace control loads only when a draft has the Project workspace preview choice. Its placeholder keeps the touch target's space while the chunk loads, and the existing location and blocking checks render from draft state. The preview-off learning captures omit this slot.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"The Workspace control loads only when a draft has the Project workspace preview choice. Its placeholder keeps the touch target's space while the chunk loads, and the existing location and blocking checks render from draft state. The preview-off learning captures omit this slot.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"The Workspace control loads only when a draft has the Project workspace preview choice. Its placeholder keeps the touch target's space while the chunk loads, and the existing location and blocking checks render from draft state. The preview-off learning captures omit this slot.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"The Workspace control loads only when a draft has the Project workspace preview choice. Its placeholder keeps the touch target's space while the chunk loads, and the existing location and blocking checks render from draft state. The preview-off learning captures omit this slot.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"The Workspace control loads only when a draft has the Project workspace preview choice. Its placeholder keeps the touch target's space while the chunk loads, and the existing location and blocking checks render from draft state. The preview-off learning captures omit this slot.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The Workspace control loads only when a draft has the Project workspace preview choice. Its placeholder keeps the touch target's space while the chunk loads, and the existing location and blocking checks render from draft state. The preview-off learning captures omit this slot.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Chromium verified the loaded and waiting Workspace slot and toolbar share identical bounds in both affected narrow dock layouts. Existing preview-off captures continue to show the default start path.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Chromium verified the loaded and waiting Workspace slot and toolbar share identical bounds in both affected narrow dock layouts. Existing preview-off captures continue to show the default start path.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Chromium verified the loaded and waiting Workspace slot and toolbar share identical bounds in both affected narrow dock layouts. Existing preview-off captures continue to show the default start path.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}
