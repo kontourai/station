@@ -1,0 +1,9 @@
+{
+  "revision": "37abec7dcb22bf3278d7d4061658cfd2300c0997",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Tasks load-failure branch beside its start, held-read and retry paths. An unanswered first read now uses the stacked error row. Task creation, retry ownership and navigation keep the documented behavior.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed Project Tasks and the pull-to-refresh guide against the stacked failed-read row. The Retry action still refetches Tasks and held content still carries its age.","inputs":["docs/user/getting-started.md"]}
+  ]
+}
