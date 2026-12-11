@@ -410,14 +410,14 @@ describe('HeaderActions — self-describing connection surface', () => {
 
       startPress();
       act(() => vi.advanceTimersByTime(600));
-      expect(screen.getByRole('tooltip').textContent).toBe('Default');
+      vi.useRealTimers();
+      expect((await screen.findByRole('tooltip')).textContent).toBe('Default');
       fireEvent.pointerUp(button);
       fireEvent.click(button);
       expect(openStation).not.toHaveBeenCalled();
 
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.queryByRole('tooltip')).toBeNull();
-      vi.useRealTimers();
       fireEvent.click(button);
       await screen.findByRole('menu', { name: 'Choose Station' });
       expect(openStation).not.toHaveBeenCalled();

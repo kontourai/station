@@ -114,64 +114,10 @@ interface HeaderActionsProps {
   onViewAllNotifications: () => void;
 }
 
-function ConnectionNameHint({
-  anchor,
-  id,
-  label,
-  onClose,
-}: {
-  anchor: HTMLElement;
-  id: string;
-  label: string;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ left: 12, top: 0 });
-  useLayoutEffect(() => {
-    const box = anchor.getBoundingClientRect();
-    const width = ref.current?.getBoundingClientRect().width ?? 0;
-    setPosition({
-      left: Math.max(
-        12,
-        Math.min(
-          window.innerWidth - width - 12,
-          box.left + box.width / 2 - width / 2,
-        ),
-      ),
-      top: box.bottom + 8,
-    });
-  }, [anchor]);
-  useEffect(() => {
-    const dismissOutside = (event: PointerEvent) => {
-      if (!anchor.contains(event.target as Node)) onClose();
-    };
-    const dismissEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('pointerdown', dismissOutside);
-    document.addEventListener('keydown', dismissEscape);
-    window.addEventListener('scroll', onClose, true);
-    window.addEventListener('resize', onClose);
-    return () => {
-      document.removeEventListener('pointerdown', dismissOutside);
-      document.removeEventListener('keydown', dismissEscape);
-      window.removeEventListener('scroll', onClose, true);
-      window.removeEventListener('resize', onClose);
-    };
-  }, [anchor, onClose]);
-  return createPortal(
-    <div
-      ref={ref}
-      id={id}
-      role="tooltip"
-      className="tooltip app-toolbar__conn-tooltip"
-      style={position}
-    >
-      {label}
-    </div>,
-    document.body,
-  );
-}
+const loadConnectionNameHint = () =>
+  import('./ConnectionNameHint').then((module) => ({
+    default: module.ConnectionNameHint,
+  }));
 
 /**
  * Toggles the Station switcher. It opens on the previous Station, or on its
@@ -585,12 +531,16 @@ export function HeaderActions({
         />
       )}
       {connectionNameAnchor && (
-        <ConnectionNameHint
+        <LazyBoundary
           key={connDisplayLabel}
-          anchor={connectionNameAnchor}
-          id={connectionHintId}
-          label={connDisplayLabel}
-          onClose={() => setConnectionNameAnchor(null)}
+          load={loadConnectionNameHint}
+          pending={null}
+          componentProps={{
+            anchor: connectionNameAnchor,
+            id: connectionHintId,
+            label: connDisplayLabel,
+            onClose: () => setConnectionNameAnchor(null),
+          }}
         />
       )}
 
