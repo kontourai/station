@@ -1,0 +1,11 @@
+{
+  "revision": "d912ff7a694304ad4589b9c49f0fae9e65f8c7c3",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reused the shared Select end-padding token and verified the undefined custom properties scan. This style is scoped to the preview-only selector, which is absent from the preview-off captures.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reused the shared Select end-padding token and verified the undefined custom properties scan. This style is scoped to the preview-only selector, which is absent from the preview-off captures.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reused the shared Select end-padding token and verified the undefined custom properties scan. This style is scoped to the preview-only selector, which is absent from the preview-off captures.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}
