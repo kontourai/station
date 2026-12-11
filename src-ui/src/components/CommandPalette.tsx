@@ -21,6 +21,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -62,6 +63,10 @@ import { openConnectionsModal } from '../lib/connectionModalEvents';
 import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
 import { openNewChatDraft } from '../lib/newChatIntent';
 import { requestReportProblem } from '../lib/reportProblemEvents';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../lib/startup-presentation';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
@@ -176,6 +181,10 @@ export function CommandPalettePanel({
   const overlay = useContext(PaletteOverlayContext);
   if (!overlay)
     throw new Error('CommandPalettePanel needs CommandPaletteOverlay');
+  useLayoutEffect(() => {
+    if (initialStartupIsActive())
+      return afterInitialStartup(() => searchRef.current?.focus());
+  }, [searchRef]);
   return (
     <ResponsiveDialogSurface
       layer="popover"
