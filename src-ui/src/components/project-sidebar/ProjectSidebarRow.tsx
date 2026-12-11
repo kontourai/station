@@ -401,6 +401,9 @@ export function ProjectSidebarRow({
       )}
       {showProjectViews && conversations}
       <SidebarPopover
+        className="sidebar__popover"
+        role="dialog"
+        placement="beside"
         open={collapsed && menuOpen}
         anchorRef={triggerRef}
         label={projectViewsLabel}

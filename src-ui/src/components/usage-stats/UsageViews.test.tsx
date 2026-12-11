@@ -1,0 +1,309 @@
+/** @vitest-environment jsdom */
+
+import { defaultStorage } from '@kontourai/station-connect';
+import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
+import type {
+  UsageRollupGroupBy,
+  UsageRollupRow,
+} from '@kontourai/station-contracts/usage-rollup';
+import type { UsageRollupQuery } from '@kontourai/station-sdk/usage-rollup-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, expect, test, vi } from 'vitest';
+import { setShowEstimatedCosts } from '../../lib/cost-formatting';
+import {
+  ChatDetailsUsage,
+  SharedChatUsage,
+} from '../conversation-stats/ContextPercentage';
+import { UsageViews } from './UsageViews';
+import { defaultUsageView } from './usage-view-model';
+
+const fixture = vi.hoisted(() => ({
+  observation: null as AuthorityObservation | null,
+  agentEnabled: true,
+  queries: [] as UsageRollupQuery[],
+  splitQueries: [] as UsageRollupQuery[],
+}));
+
+const groupKeys: Record<UsageRollupGroupBy, string> = {
+  day: '2026-12-09',
+  model: 'gpt-6',
+  provider: 'codex',
+  project: 'station',
+  agent: '"reviewer"',
+  station: 'anderson',
+  conversation: 'chat-1',
+  task: 'task-1',
+  connection: '"primary"',
+  modelConnection: '"model-connection"',
+};
+function results(query: UsageRollupQuery) {
+  const group = query.groupBy ?? 'provider';
+  const provider = query.provider ?? 'codex';
+  const split = Boolean(query.provider);
+  const row: UsageRollupRow = {
+    key: `${group}:${groupKeys[group]}`,
+    stationId: 'anderson',
+    provider,
+    ...(group === 'agent'
+      ? { agentId: 'reviewer', agentName: 'Build reviewer' }
+      : {}),
+    inputTokens: split ? (provider === 'codex' ? 8 : 4) : 12,
+    outputTokens: split ? (provider === 'codex' ? 5 : 3) : 8,
+    reportedCost: { amount: 0.25, currency: 'USD' },
+    estimatedCost: {
+      amount: 0.45,
+      currency: 'USD',
+      pricingSnapshotId: 'published',
+    },
+    pricingStatus: 'priced',
+    receiptCount: split ? 1 : 2,
+  };
+  return {
+    rows: [row],
+    coverage: [
+      {
+        state: 'complete',
+        providers: [{ provider: 'claude' }, { provider: 'codex' }],
+      },
+    ],
+  };
+}
+
+vi.mock('@kontourai/station-sdk/usage-rollup-query', () => ({
+  useUsageRollupQuery(query: UsageRollupQuery) {
+    fixture.queries.push(query);
+    return { data: results(query) };
+  },
+  async fetchUsageRollup(query: UsageRollupQuery) {
+    fixture.splitQueries.push(query);
+    return results(query);
+  },
+}));
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'usage-by-agent', enabled: fixture.agentEnabled }],
+  }),
+  useConversationUsageTreeQuery: () => ({}),
+}));
+vi.mock('../../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'anderson',
+    isCurrent: () => true,
+  }),
+}));
+vi.mock('../../contexts/ProjectsContext', () => ({
+  useProjects: () => ({ projects: [{ slug: 'station', name: 'Station' }] }),
+}));
+vi.mock('../../contexts/AuthorityPersistenceContext', () => ({
+  useAuthorityPersistence: () => ({ observation: fixture.observation }),
+}));
+vi.mock('../../contexts/StatsContext', () => ({
+  useStats: () => ({
+    stats: {
+      modelId: 'qwen',
+      turns: 2,
+      toolCalls: 1,
+      totalTokens: 300,
+      estimatedCost: 0.95,
+      reportedCosts: [{ amount: 0.075, unit: 'credit' }],
+      measurement: { source: 'station-memory' },
+    },
+    refetch: vi.fn(),
+  }),
+}));
+
+function renderViews() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(<UsageViews />, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+}
+
+function change(label: string, value: string) {
+  fireEvent.change(screen.getByRole('combobox', { name: label }), {
+    target: { value },
+  });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  fixture.observation = {
+    schemaVersion: 'station.authority-observation/v1',
+    environmentId: 'anderson',
+    principal: { kind: 'human', id: 'human:account:alice' },
+    grant: { kind: 'operator' },
+  };
+  setShowEstimatedCosts(true);
+  fixture.agentEnabled = true;
+  fixture.queries.length = 0;
+  fixture.splitQueries.length = 0;
+});
+
+test('a saved view survives re-pairing by the same person and stays private to their Station', () => {
+  defaultStorage.set(
+    'station-usage-views:v1|env=anderson|principal=human:human%3Aaccount%3Aalice|grant=device:old:scopes=old',
+    JSON.stringify([
+      { id: 'saved-legacy', name: 'Old view', ...defaultUsageView },
+    ]),
+  );
+  const first = renderViews();
+  expect(screen.getByRole('tab', { name: 'Old view' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'New view' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
+    target: { value: 'My view' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
+  first.unmount();
+  const owner = fixture.observation!;
+  fixture.observation = {
+    ...owner,
+    grant: { kind: 'device', deviceId: 'new', grantedScopes: ['read'] },
+  };
+  const paired = renderViews();
+  expect(screen.getByRole('tab', { name: 'Old view' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'My view' })).toBeTruthy();
+  paired.unmount();
+  fixture.observation = {
+    ...owner,
+    principal: { kind: 'human', id: 'human:account:bob' },
+  };
+  const otherPerson = renderViews();
+  expect(screen.queryByRole('tab', { name: 'My view' })).toBeNull();
+  otherPerson.unmount();
+  fixture.observation = { ...owner, environmentId: 'different-station' };
+  renderViews();
+  expect(screen.queryByRole('tab', { name: 'My view' })).toBeNull();
+});
+
+test('each preset loads its grouping and displays its recorded identity', () => {
+  renderViews();
+  for (const [name, groupBy, label] of [
+    ['By day', 'day', 'Dec 9'],
+    ['By model', 'model', 'gpt-6'],
+    ['By provider', 'provider', 'Codex'],
+    ['By project', 'project', 'station'],
+    ['By agent', 'agent', 'Build reviewer'],
+  ] as const) {
+    fireEvent.click(screen.getByRole('tab', { name }));
+    expect(screen.getByRole('tab', { name, selected: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: label })).toBeTruthy();
+    expect(fixture.queries.at(-1)).toMatchObject({ groupBy, localOnly: true });
+  }
+});
+
+test('turning off the server preview hides the Agent preset and grouping', () => {
+  const view = renderViews();
+  fireEvent.click(screen.getByRole('tab', { name: 'By agent' }));
+  fixture.agentEnabled = false;
+  fixture.queries.length = 0;
+  view.rerender(<UsageViews />);
+  expect(screen.queryByRole('tab', { name: 'By agent' })).toBeNull();
+  expect(screen.queryByRole('option', { name: 'Agent' })).toBeNull();
+  expect(
+    screen.getByRole('tab', { name: 'By day', selected: true }),
+  ).toBeTruthy();
+  expect(fixture.queries.length).toBeGreaterThan(0);
+  expect(fixture.queries.every((query) => query.groupBy === 'day')).toBe(true);
+});
+
+test('saves a configured view and reopens it as a tab after remount', async () => {
+  const first = renderViews();
+  fireEvent.click(screen.getByRole('button', { name: 'New view' }));
+  fireEvent.click(screen.getByRole('button', { name: '30 days' }));
+  change('Show', 'outputTokens');
+  change('Over', 'model');
+  change('Split by', 'provider');
+  change('Filter', 'station');
+  change('Chart', 'table');
+  fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
+    target: { value: 'Station output' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
+  expect(
+    screen.getByRole('tab', { name: 'Station output', selected: true }),
+  ).toBeTruthy();
+  first.unmount();
+  renderViews();
+  fireEvent.click(screen.getByRole('tab', { name: 'Station output' }));
+  const table = await screen.findByRole('table', {
+    name: 'Output tokens by model',
+  });
+  expect(
+    await within(table).findByRole('row', {
+      name: /gpt-6 .*Claude Code.*3 tokens/,
+    }),
+  ).toBeTruthy();
+  expect(
+    within(table).getByRole('row', { name: /gpt-6 .*Codex.*5 tokens/ }),
+  ).toBeTruthy();
+  expect(fixture.splitQueries.slice(-2)).toEqual([
+    expect.objectContaining({
+      days: 30,
+      groupBy: 'model',
+      projectSlug: 'station',
+      provider: 'claude',
+    }),
+    expect.objectContaining({
+      days: 30,
+      groupBy: 'model',
+      projectSlug: 'station',
+      provider: 'codex',
+    }),
+  ]);
+});
+
+test('bar tooltip leads with the measured value on pointer and keyboard and the table shows the same value', () => {
+  renderViews();
+  const bar = screen.getByRole('button', { name: 'Dec 9' });
+  fireEvent.mouseEnter(bar);
+  expect(screen.getByRole('tooltip').textContent).toMatch(/^20 tokens · Dec 9/);
+  fireEvent.mouseLeave(bar);
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  act(() => bar.focus());
+  expect(screen.getByRole('tooltip').textContent).toMatch(/^20 tokens/);
+  fireEvent.keyDown(bar, { key: 'Escape' });
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  change('Chart', 'table');
+  const table = screen.getByRole('table', { name: 'Tokens by day' });
+  expect(within(table).getByRole('cell', { name: '20 tokens' })).toBeTruthy();
+});
+
+test('Usage preference updates already mounted chat Details and Usage, keeping reported cost', () => {
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <UsageViews />
+      <SharedChatUsage
+        source={{
+          agentSlug: 'reviewer',
+          conversationId: 'chat-1',
+          apiBase: 'http://station.test',
+        }}
+        readTarget={null}
+      >
+        <ChatDetailsUsage />
+      </SharedChatUsage>
+    </QueryClientProvider>,
+  );
+  change('Chart', 'table');
+  const toggle = screen.getByRole('switch', {
+    name: 'Show estimated costs',
+    checked: true,
+  });
+  expect(screen.getByText('$0.2500 · $0.4500 est.')).toBeTruthy();
+  expect(screen.getByText(/0\.075 credits.*\$0\.9500 est\./)).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(screen.queryByText(/\$0\.(4500|9500)/)).toBeNull();
+  expect(screen.getByText('$0.2500')).toBeTruthy();
+  expect(screen.getByText(/0\.075 credits/)).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(screen.getByText('$0.2500 · $0.4500 est.')).toBeTruthy();
+  expect(screen.getByText(/\$0\.9500 est\./)).toBeTruthy();
+});

@@ -30,6 +30,7 @@ import {
   act,
   cleanup,
   fireEvent,
+  isInaccessible,
   render,
   screen,
   waitFor,
@@ -430,7 +431,16 @@ beforeAll(() => {
   });
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json({ success: true, data: [] })),
+    vi.fn(async (input: RequestInfo | URL) =>
+      Response.json({
+        success: true,
+        data: String(input).endsWith(
+          '/api/conversations/saved-conversation/open',
+        )
+          ? savedDockResolution('saved-conversation', 'Saved conversation')
+          : [],
+      }),
+    ),
   );
 });
 
@@ -1064,6 +1074,7 @@ test.each([
 test('closing a linked phone reader after a fragment does not replay the opening slide', async () => {
   dockProbe.mobile = true;
   openChatA();
+  window.history.replaceState(window.history.state, '', '/');
   navigationStore.navigate('/', { chat: 'chat-a', dock: 'open' });
   renderDockedPane();
   await screen.findByRole('textbox', { name: 'Chat composer' });
@@ -1091,15 +1102,19 @@ test('closing a linked phone reader after a fragment does not replay the opening
     );
     slide.mockClear();
 
+    const linkedUrl = window.location.href;
     act(() => {
       window.location.hash = 'anything';
     });
     await flushHistory();
+    expect(window.location.href).toBe(`${linkedUrl}#anything`);
     const mac = /mac/i.test(navigator.platform);
     fireEvent.keyDown(document.body, { key: 'x', metaKey: mac, ctrlKey: !mac });
-    expect(
-      new URLSearchParams(window.location.search).get('surface'),
-    ).toBeNull();
+    await waitFor(() =>
+      expect(
+        new URLSearchParams(window.location.search).get('surface'),
+      ).toBeNull(),
+    );
     await screen.findByRole('textbox', { name: 'Chat composer' });
     await act(
       () => new Promise<void>((done) => requestAnimationFrame(() => done())),
@@ -2099,6 +2114,205 @@ function addSavedConversation() {
   ]);
 }
 
+function savedDockResolution(
+  id: string,
+  title: string,
+): ConversationOpenResolution {
+  const conversation: ConversationListItem = {
+    id,
+    source: 'runtime',
+    agentSlug: agentId('assistant'),
+    title,
+    projectSlug: 'pulse',
+    createdAt: '2026-12-06T12:00:00.000Z',
+    updatedAt: '2026-12-06T12:01:00.000Z',
+    messageCount: 1,
+    mutable: true,
+    answerability: { answerable: true },
+  };
+  return {
+    status: 'resolved',
+    conversation,
+    currentSessionId: id,
+    transcript: { available: true, owner: 'runtime', messageCount: 1 },
+    canContinue: true,
+    answerability: { answerable: true },
+    recoveryActions: [],
+  };
+}
+
+function mockSavedDockOpen(id: string, title: string, tabId: string) {
+  const fetchBefore = globalThis.fetch;
+  const resolution = savedDockResolution(id, title);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith(`/api/conversations/${id}/open`)
+        ? Promise.resolve(Response.json({ success: true, data: resolution }))
+        : fetchBefore(input, init),
+    ),
+  );
+  openConversationAction.mockImplementationOnce(async (...args) => {
+    dockProbe.sessions.push({
+      ...chatSession(tabId),
+      conversationId: id,
+      title: 'New chat',
+    });
+    activeChatsStore.initChat(tabId, {
+      agentSlug: resolution.conversation.agentSlug,
+      agentName: 'Assistant',
+      title: 'New chat',
+      conversationId: id,
+      projectSlug: 'pulse',
+    });
+    args[8]?.initialized(tabId);
+    return tabId;
+  });
+  updateChat.mockImplementation((id, patch) =>
+    activeChatsStore.updateChat(id, patch),
+  );
+  return () => vi.stubGlobal('fetch', fetchBefore);
+}
+
+test('Inbox selects a cold saved chat with its authoritative title', async () => {
+  dockProbe.mobile = true;
+  openChatA();
+  const restore = mockSavedDockOpen(
+    'saved-conversation',
+    'Saved Station title',
+    'late-saved-tab',
+  );
+  try {
+    navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+    renderDockedPane();
+    await act(async () => {});
+    act(addSavedConversation);
+    fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Saved conversation\b/ }),
+    );
+    await waitFor(() => {
+      expect(navigationStore.getSnapshot().activeChat).toBe(
+        'saved-conversation',
+      );
+      expect(activeChatsStore.getSnapshot()['late-saved-tab']?.title).toBe(
+        'Saved Station title',
+      );
+    });
+  } finally {
+    restore();
+  }
+});
+
+test('a desktop Inbox open superseded by focusing another tab stays quiet', async () => {
+  openChatA();
+  dockProbe.sessions.push({ ...chatSession('chat-b'), title: 'Other tab' });
+  activeChatsStore.initChat('chat-b', {
+    agentSlug: agentId('assistant'),
+    agentName: 'Assistant',
+    title: 'Other tab',
+    projectSlug: 'pulse',
+  });
+  let finishOpen!: (response: Response) => void;
+  const response = new Promise<Response>((resolve) => {
+    finishOpen = resolve;
+  });
+  const openRead = vi.fn(() => response);
+  const fetchBefore = globalThis.fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith('/api/conversations/saved-conversation/open')
+        ? openRead()
+        : fetchBefore(input, init),
+    ),
+  );
+  try {
+    navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+    renderDockedPane();
+    act(addSavedConversation);
+    const inbox = await screen.findByRole('complementary', { name: 'Chats' });
+    fireEvent.click(
+      await within(inbox).findByRole('button', {
+        name: /^Saved conversation\b/,
+      }),
+    );
+    await waitFor(() => expect(openRead).toHaveBeenCalledOnce());
+    act(() => openChatsStore.focus({ sessionId: 'chat-b' }));
+    await waitFor(() =>
+      expect(navigationStore.getSnapshot().activeChat).toBe('chat-b'),
+    );
+    await act(async () => {
+      finishOpen(
+        Response.json({
+          success: true,
+          data: savedDockResolution('saved-conversation', 'Saved conversation'),
+        }),
+      );
+    });
+    expect(
+      within(inbox).getByRole('button', { name: /^Saved conversation\b/ }),
+    ).toBeTruthy();
+    expect(navigationStore.getSnapshot().activeChat).toBe('chat-b');
+    expect(openConversationAction).not.toHaveBeenCalled();
+    expect(
+      toastStore.getSnapshot().map(({ message }) => message),
+    ).not.toContain('Could not open this conversation. Try again.');
+  } finally {
+    vi.stubGlobal('fetch', fetchBefore);
+  }
+});
+
+test('an Inbox row without its execution Session opens the recovery notice', async () => {
+  openChatA();
+  const id = 'saved-conversation';
+  const { conversation } = savedDockResolution(id, 'Saved conversation');
+  const resolution: ConversationOpenResolution = {
+    status: 'missing-session',
+    conversation,
+    transcript: { available: false, owner: 'runtime' },
+    canContinue: false,
+    answerability: { answerable: true },
+    recoveryActions: ['retry', 'start-new'],
+  };
+  const fetchBefore = globalThis.fetch;
+  const openRead = vi.fn(async () =>
+    Response.json({ success: true, data: resolution }),
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith(`/api/conversations/${id}/open`)
+        ? openRead()
+        : fetchBefore(input, init),
+    ),
+  );
+  try {
+    navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+    renderDockedPane();
+    act(addSavedConversation);
+    const inbox = await screen.findByRole('complementary', { name: 'Chats' });
+    fireEvent.click(
+      await within(inbox).findByRole('button', {
+        name: /^Saved conversation\b/,
+      }),
+    );
+    await waitFor(() => expect(openRead).toHaveBeenCalledOnce());
+    const readOnly = await screen.findByText('This chat is read-only.');
+    expect(readOnly.getAttribute('title')).toBe('Saved conversation');
+    expect(isInaccessible(readOnly)).toBe(false);
+    expect(
+      isInaccessible(
+        screen.getByText('Its execution session is no longer available.'),
+      ),
+    ).toBe(false);
+    expect(screen.getByRole('button', { name: /^Retry$/ })).toBeTruthy();
+    expect(openConversationAction).not.toHaveBeenCalled();
+  } finally {
+    vi.stubGlobal('fetch', fetchBefore);
+  }
+});
+
 test('a real failed history open stays at Inbox instead of falling back to the imported reader', async () => {
   dockProbe.mobile = true;
   openChatA();
@@ -2111,7 +2325,11 @@ test('a real failed history open stays at Inbox instead of falling back to the i
     name: /^Saved conversation\b/,
   });
   fireEvent.click(saved);
-  await act(async () => {});
+  await waitFor(() =>
+    expect(toastStore.getSnapshot().map(({ message }) => message)).toContain(
+      'Could not open this conversation. Try again.',
+    ),
+  );
   expect(openConversationAction).toHaveBeenCalledOnce();
   expect(screen.getByRole('region', { name: 'Chats' })).toBeTruthy();
   expect(navigationStore.getSnapshot().activeChat).toBe('chat-a');
@@ -2290,7 +2508,7 @@ test.each(['another-chat', 'new-chat', 'same-loading-chat'] as const)(
     fireEvent.click(
       await screen.findByRole('button', { name: /^Saved conversation\b/ }),
     );
-    expect(finishOpen).toBeDefined();
+    await waitFor(() => expect(finishOpen).toBeDefined());
     if (next === 'same-loading-chat') {
       dockProbe.sessions.push({
         ...chatSession('late-saved-tab'),
@@ -3636,25 +3854,63 @@ describe('side chats', () => {
 
   test('an older, sent side chat reopened by link outside the loaded inventory has its way back to a parent outside it, the way back opens the parent, and the menu offers no side chat', async () => {
     sideChats.enabled = true;
-    stationForksAndOpens();
-    openConversationAction.mockReset().mockResolvedValue('chat-a');
-    reopenedSideChat();
-    await act(async () => {});
-    // No inventory page is loaded, so only the chat's own point read can say
-    // what it is and which chat it came from.
-    const back = await screen.findByRole(
-      'button',
-      { name: 'Back to Pulse chat' },
-      { timeout: 10_000 },
+    sideChats.lookup = pointRead;
+    const restore = mockSavedDockOpen(PARENT, 'Pulse chat', 'chat-a');
+    try {
+      reopenedSideChat();
+      const back = await screen.findByRole(
+        'button',
+        { name: 'Back to Pulse chat' },
+        { timeout: 10_000 },
+      );
+      await waitFor(() => expect(rowState()).toBe('none'));
+      fireEvent.click(back);
+      await waitFor(() => {
+        expect(navigationStore.getSnapshot().activeChat).toBe(PARENT);
+        expect(activeChatsStore.getSnapshot()['chat-a']?.title).toBe(
+          'Pulse chat',
+        );
+      });
+      expect(openConversationAction.mock.calls[0]?.slice(0, 2)).toEqual([
+        PARENT,
+        'assistant',
+      ]);
+    } finally {
+      restore();
+    }
+  });
+
+  test('a cold side-chat parent whose open read fails keeps its point-read recovery', async () => {
+    sideChats.enabled = true;
+    sideChats.lookup = pointRead;
+    const fetchBefore = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        String(input).endsWith(`/api/conversations/${PARENT}/open`)
+          ? Promise.resolve(
+              Response.json(
+                { success: false, error: 'Open unavailable' },
+                { status: 503 },
+              ),
+            )
+          : fetchBefore(input, init),
+      ),
     );
-    await waitFor(() => expect(rowState()).toBe('none'));
-    fireEvent.click(back);
-    await waitFor(() => expect(openConversationAction).toHaveBeenCalled());
-    // The parent, by id, through the ordinary open path.
-    expect(openConversationAction.mock.calls[0]?.slice(0, 2)).toEqual([
-      PARENT,
-      'assistant',
-    ]);
+    try {
+      reopenedSideChat();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Back to Pulse chat' }),
+      );
+      const notice = await screen.findByText("Couldn't check this chat.");
+      expect(notice.getAttribute('title')).toBe('Pulse chat');
+      expect(isInaccessible(notice)).toBe(false);
+      expect(screen.getByRole('button', { name: /^Retry$/ })).toBeTruthy();
+      expect(navigationStore.getSnapshot().activeChat).toBe('side-tab');
+      expect(openConversationAction).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal('fetch', fetchBefore);
+    }
   });
 
   test('until the chat on screen has been read it is neither offered a side chat nor given a way back, and the answer then decides', async () => {

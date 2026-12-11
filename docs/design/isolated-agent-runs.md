@@ -133,7 +133,7 @@ or at the forge.
 
 | Outcome | Recorded when | Git effect |
 | --- | --- | --- |
-| `discarded` | A person asks. | Station removes the worktree and branch it created for that Session, and nothing else. It is refused while the branch has moved on or is checked out elsewhere; only completing an earlier discard whose worktree is already gone keeps the branch then. |
+| `discarded` | A person asks. | Station can remove its worktree and branch or leave the path and remove the branch. It can also clear an empty record. |
 | `kept` | The base ref's current tip contains the branch head commit. | None. Station does not merge. |
 | `released` | The forge reports an `OPEN` or `MERGED` pull request whose head branch and head commit equal the worktree branch's. | None. |
 | `cleaned-up-without-decision` | The Session-exit cleanup policy removed the worktree and no settlement existed. | The cleanup policy's own removal. |
@@ -175,11 +175,12 @@ pull request read, or what the discard removed and whether it accepted losing
 uncommitted changes. A recorded outcome does not change when the base moves
 later; it states what was true when it was made.
 
-**Once only.** A second settlement is refused (`already-settled`) and the first
-record is unchanged. The same request key with the same request returns the
-original record; the same key with a different request is refused
-(`request-key-mismatch`). The table's triggers refuse any update or delete of
-a settled row.
+**Once only.** The same request key with the same request returns the original
+record. Reusing the key with a different request is refused
+(`request-key-mismatch`). A different discard request can return an existing
+discard when its expected head is absent or equals the recorded head. Other
+settlements are refused (`already-settled`). The table's triggers refuse any
+update or delete of a settled row.
 
 **Discard and crashes.** No outcome is recorded while a turn runs in the
 Session's worktree (`session-running`), the rule Task finalization follows.
@@ -211,6 +212,18 @@ requester). A new discard can also start with the folder already missing.
 It clears any matching worktree entry with the same Git command and deletes
 the branch at the recorded head. Its evidence has `folderAlreadyMissing: true`
 because Station could not observe the folder's last uncommitted state.
+
+When the path holds something other than the chat's worktree, `leaveFolder`
+allows discarding only its branch at the head shown. The contents and Git's
+worktree record stay. This includes a checkout on another branch or a
+detached checkout. If a rebase or bisect already uses the branch, Station
+refuses before it writes a pending decision. It also checks branches that a
+rebase is scheduled to update. A checkout on an offline drive still protects
+its branch. If another worktree starts using the branch during ref deletion,
+Station restores it at the recorded head while the ref is still absent. `expectedAbsent` clears an empty record
+after Station rechecks that the folder, Git's record, branch and a pending
+discard are all absent. Clearing the empty record writes no Git state.
+
 When Git holds submodule repositories under its worktree record, Station
 refuses the discard before writing an intent, including when the worktree
 folder has already been deleted. The check also applies when an older discard
@@ -221,8 +234,13 @@ Station preserves the old Git record when it holds submodule repositories.
 Dispatch refuses before it would clear the record or use Git to replace
 the checkout at the same path. Station checks all stale records for locks
 and submodule data before clearing any of them. A locked record stays in
-Git even when its drive is offline. Station uses plain Git removal for an
-unlocked, missing checkout once the checks pass. Station adds a replacement
+Git even when its drive is offline. A stale Task record also stays while the
+checkout's parent directory is unavailable. This is a filesystem check.
+An empty mount point that remains after a drive is disconnected still looks
+like an accessible parent. Station checks the parent and samples the checkout
+immediately before a plain Git removal. A missing
+chat or review checkout is rechecked before launch as well. Git can still
+see a drive return after that final check. Station adds a replacement
 with a plain Git add. On POSIX, Git receives SIGTERM first when creation
 times out so it can clean up. Station refuses adoption, reuse and
 continuation when Git's record shows an initializing lock and no index.
@@ -233,14 +251,19 @@ Station can use a complete checkout that a person locked. An operator can check 
 `cleaned-up-without-decision` only when it removed the worktree and no
 settlement existed; a decision made first stands. Its `afterCleanup` evidence
 is what Station observed afterwards (`present`, `absent`, or `unknown` when
-git could not tell), not who removed it: cleanup's branch deletion may fail
-for a branch checked out elsewhere, and a folder deleted before the Session
-exited is observed absent too. Unlike a discard, it writes no intent first: a
+Git could not tell). This records what remains. A folder deleted before the
+Session exited is observed absent too. Cleanup tries plain Git removal first.
+When the recorded policy allows cleanup, it can force removal if Git refuses
+because of ordinary uncommitted changes. It keeps submodule repositories.
+The chat's branch is deleted only at the head Station read before removal.
+If another checkout starts during the deletion, Station restores the branch
+at that head when it is still absent. Unlike a discard, it writes no intent first: a
 crash between that removal and its record leaves no record. A cleanup policy
 that would remove the worktree does not run on a path that is a symlink or
 holds another repository; a preserve policy leaves it untouched. A worktree
-whose Git record holds submodule repositories is also preserved. Its typed
-reason is stored separately from the settlement and shown in Kept worktrees.
+whose Git record holds submodule repositories is also preserved. Cleanup also
+keeps it if the Git configuration is refused or Station cannot check for changes.
+Kept worktrees reads these reasons separately from the settlement.
 
 **A conversation's own worktree.** A conversation that starts in a Project
 whose mode is worktree is provisioned with the preserve policy. This covers

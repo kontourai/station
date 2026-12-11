@@ -308,7 +308,7 @@
   font-size: var(--k-text-sm);
 }
 
-.work-status-pill {
+.work-status {
   /* Truncates beside the row's own words instead of wrapping. */
   flex: 0 1 auto;
   min-width: 0;
@@ -329,14 +329,14 @@
   color: var(--k-caution);
 }
 
-.work-status-mark > .work-status-pill {
+.work-status-mark > .work-status {
   max-width: 100%;
 }
 
 /* A missing result and an unconfirmed stop are observations of an ABSENCE:
    dashed, so neither reads as a solid outcome. */
-.work-status-pill--unresolved,
-.work-status-pill--stopped-unconfirmed {
+.work-status--unresolved,
+.work-status--stopped-unconfirmed {
   border: 1px dashed var(--st-line-strong);
   background: transparent;
 }

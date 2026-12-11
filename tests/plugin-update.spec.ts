@@ -481,12 +481,13 @@ test.describe('Plugin Update Flow', () => {
       .click();
     await page.locator('.plugins__install-input').fill('/tmp/network-kit');
     await page.locator('.plugins__install-btn').click();
+    const preview = page.getByRole('dialog', { name: 'Install preview' });
     await expect(
-      page.getByRole('region', {
+      preview.getByRole('region', {
         name: 'Source verification for registry-dependency',
       }),
     ).toContainText('dependency-signing-key');
-    await page.getByRole('button', { name: 'Install', exact: true }).click();
+    await preview.getByRole('button', { name: 'Install', exact: true }).click();
 
     await expect(
       page.getByRole('heading', { name: 'Permission Request' }),

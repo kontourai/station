@@ -2118,6 +2118,18 @@ export class StationRuntime {
         projectHomeDir,
         this.logger,
       );
+      this.featurePreviews.bind({
+        id: 'usage-status-capsule',
+        label: 'Usage status in the header',
+        description:
+          'See reported subscription limits and reset times from the header. Station refreshes the readings while the app is open.',
+      });
+      this.featurePreviews.bind({
+        id: 'settings-overview',
+        label: 'Settings overview',
+        description:
+          'Open Settings to an overview of your account, this device, and the Stations you can reach.',
+      });
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()

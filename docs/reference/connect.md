@@ -402,9 +402,10 @@ interface ConnectionCandidate {
 
 ### `LocalStorageAdapter`
 
-Wraps `window.localStorage`. Silently swallows quota errors and SSR exceptions.
-This is the default for non-secret connection profiles. It is not the default
-credential store.
+Wraps `window.localStorage` for non-secret data. `set` and `remove` return
+whether the operation succeeded. `get` returns `null` when a key is missing
+or storage is unavailable. `keysWithPrefix(prefix)` lists matching keys and
+returns an empty array when storage is unavailable.
 
 ```ts
 import { LocalStorageAdapter } from '@kontourai/station-connect';

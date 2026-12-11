@@ -444,6 +444,8 @@ describe('Project Routes', () => {
       description: 'Shared workspace',
       workingDirectory,
       defaultProviderId: 'provider-a',
+      defaultApprovalMode: 'auto',
+      defaultApprovalModeSelection: 'last-used',
       position: 0,
       createdAt: '2026-08-01T00:00:00.000Z',
       updatedAt: '2026-08-01T00:00:00.000Z',
@@ -503,6 +505,8 @@ describe('Project Routes', () => {
           layoutCount: 1,
           hasKnowledge: true,
           defaultProviderId: 'provider-a',
+          defaultApprovalMode: 'auto',
+          defaultApprovalModeSelection: 'last-used',
           position: 0,
         },
         {

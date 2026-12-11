@@ -1,0 +1,7 @@
+{
+  "revision": "2471133ec4276ea334ca2b4b8dd4911c38251bbf",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Monitoring coverage claims against the browser journey. It observes the time-bounded history GET after both cold reloads and still requires exactly five rows before testing tool and trace filters. The fixture covers browser history and supplies no telemetry producer or release evidence.","inputs":["tests/monitoring.spec.ts"]}
+  ]
+}

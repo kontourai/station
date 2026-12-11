@@ -1,3 +1,4 @@
+import { WORKSPACE_CHAT_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-chat-pane';
 import type { WorkspacePaneInstance } from '@kontourai/station-contracts/workspace-pane';
 import type { WorkspacePaneAvailability } from '@kontourai/station-contracts/workspace-pane-availability';
 import type {
@@ -509,7 +510,13 @@ export function WorkspacePaneHostTree({
                 paneName={paneLabel(occupant)}
                 readFailureContext={
                   paneFailureContext
-                    ? () => paneFailureContext(occupant)
+                    ? () => {
+                        const context = paneFailureContext(occupant);
+                        return occupant.descriptorId ===
+                          WORKSPACE_CHAT_PANE_DESCRIPTOR_ID
+                          ? { ...context, preferRetry: true }
+                          : context;
+                      }
                     : undefined
                 }
                 runtime={runtime}

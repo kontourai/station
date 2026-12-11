@@ -382,7 +382,7 @@ export interface ConversationBodyProps {
   onRetryOrchestrationSessions?: () => void;
   chatFontSize: number;
   dockHeight: number;
-  showStatsPanel: boolean;
+  showStatsPanel?: boolean;
   /** Whether the composer shows this chat's context meter. */
   showContextMeter?: boolean;
   showReasoning: boolean;

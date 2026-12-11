@@ -438,6 +438,8 @@ one), `--st-line`, `--st-radius-card` and `--st-elev-2`. That includes every
 feature-specific dialog skin, such as New Project, the automation form's host
 and the request and handoff dialogs: a skin sets its own width and layout, never
 its own fill, line, radius or shadow.
+The phone New Chat project picker uses the same fill and line with rounded top
+corners and `--st-elev-sheet`, which casts its shadow upward from the docked edge.
 [menu-overlay-surface.chromium.test.tsx](../../src-ui/src/__tests__/menu-overlay-surface.chromium.test.tsx)
 reads every `panelClassName` a component hands to a dialog surface and checks the
 computed result in a real engine, in both themes, so a new skin that repaints

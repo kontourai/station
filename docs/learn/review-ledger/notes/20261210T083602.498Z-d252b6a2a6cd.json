@@ -1,0 +1,7 @@
+{
+  "revision": "aaf010a653bfde84753d9d93af6d36ad2e2f6135",
+
+  "notes": [
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Checked the retained screenshot against the compaction-control changes. Its caption documents the legacy panel as captured. Usage now opens compaction under the Context meter, with the manual action in a confirmation and the existing auto-compact policy fields under Settings. Bundle screenshots will qualify the refreshed layout.","inputs":["docs/learn/media/agent-efficiency-compaction.png","src-ui/src/components/conversation-stats/ContextCompactionControl.tsx"]}
+  ]
+}

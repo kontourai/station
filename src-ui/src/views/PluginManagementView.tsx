@@ -1,5 +1,5 @@
 import { pluginLifecycleTargetName } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { PlugGlyph } from '../components/icons/Glyph';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
@@ -96,6 +96,7 @@ export function PluginManagementView() {
     updates,
   } = usePluginManagementViewModel();
   const [showNewPlugin, setShowNewPlugin] = useState(false);
+  const removeReturnFocus = useRef<HTMLElement | null>(null);
   const checkStatus = updateCheck.isError
     ? 'unavailable'
     : updateCheck.data?.status;
@@ -206,7 +207,10 @@ export function PluginManagementView() {
                 queryKey: ['plugin-updates'],
               })
             }
-            onRemove={setRemoveConfirm}
+            onRemove={(name, trigger) => {
+              removeReturnFocus.current = trigger ?? null;
+              setRemoveConfirm(name);
+            }}
             onRecoveryOutcome={setMessage}
             onToggleProviders={toggleExpandedProviders}
             onToggleProvider={toggleProvider}
@@ -299,6 +303,7 @@ export function PluginManagementView() {
         installMessage={installMessage}
         message={message}
         removeConfirm={removeConfirm}
+        removeReturnFocus={removeReturnFocus.current}
         removalRetainsData={plugins.some(
           (plugin) =>
             plugin.name === removeConfirm &&
@@ -331,8 +336,14 @@ export function PluginManagementView() {
             placement,
           })
         }
-        onCancelRemove={cancelRemove}
-        onConfirmRemove={remove}
+        onCancelRemove={() => {
+          removeReturnFocus.current = null;
+          cancelRemove();
+        }}
+        onConfirmRemove={(name, appSlugs) => {
+          removeReturnFocus.current = null;
+          remove(name, appSlugs);
+        }}
         onCloseLayoutAssignment={() => setLayoutAssignment(null)}
         onToggleProject={toggleProjectSelection}
         onCreateProject={createProjectForLayout}

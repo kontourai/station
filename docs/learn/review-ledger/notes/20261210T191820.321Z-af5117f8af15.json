@@ -1,0 +1,9 @@
+{
+  "revision": "9bfe09a5823e6fece6c67853259c5f584799db94",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Checked the API reference update against the terminal transport link and the integrating guide. The new workspace capacity paragraph is confined to independent reviews.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API reference update against the terminal transport link and the integrating guide. The new workspace capacity paragraph is confined to independent reviews.","inputs":["docs/reference/api.md"]}
+  ]
+}

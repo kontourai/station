@@ -27,6 +27,10 @@
   overflow: hidden;
 }
 
+.command-palette.responsive-surface-panel {
+  animation: none;
+}
+
 /* On a phone the palette is a bottom sheet at 86% height, one column, with
    44px rows and no footer (`navigation-22`). A class, set from the same
    viewport test the rest of the shell uses, not a page-local media query. */

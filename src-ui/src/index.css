@@ -976,6 +976,15 @@ button:hover:where(:not(:disabled)) {
   background: var(--overlay-modal);
 }
 
+.station-dialog,
+.engine-picker__panel,
+.new-chat-modal__context-sheet {
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
+}
+
 .station-dialog {
   display: flex;
   flex-direction: column;
@@ -983,10 +992,6 @@ button:hover:where(:not(:disabled)) {
   /* The body scrolls, not the panel: header and footer stay put, so the
      commit action can never fall below the fold on a long form. */
   max-height: min(92vh, 880px);
-  background: var(--st-overlay);
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-card);
-  box-shadow: var(--st-elev-2);
 }
 
 /* On a phone the dialog is the shared bottom sheet (`responsive-sheet`, below):
@@ -2061,11 +2066,14 @@ button:hover:where(:not(:disabled)) {
    control chooses above/below and bounds height before paint; side and
    maximized headers cannot use the bottom dock's upward-only assumption.
    Visual treatment remains owned by the shared menu surface. */
-.dock-placement-menu {
+.dock-placement-menu:not(.anchored-menu__panel) {
   position: absolute;
   z-index: var(--layer-popover);
   bottom: calc(100% + var(--space-1));
   left: var(--space-2);
+}
+
+.dock-placement-menu {
   min-width: 9rem;
   /* This one opens UPWARD (see the note above), so it keeps the upward-casting
      `--shadow-md` the family's downward default replaces. */
@@ -2134,17 +2142,6 @@ button:hover:where(:not(:disabled)) {
   position: absolute;
   top: 0;
   right: 0;
-  display: inline-flex;
-  min-width: 15px;
-  height: 15px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 4px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  font-size: var(--k-text-xs);
-  line-height: 1;
 }
 
 /* The menu is `position: fixed` from the trigger's own rect (the header sits at
@@ -7704,21 +7701,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   font-style: normal;
 }
 
-/* Mobile context sheet — a true bottom sheet rendered in place of the
-   anchored dropdown when the viewport is at/below the mobile breakpoint. The
-   fixed overlay escapes the header's `overflow-y: auto` clipping box (that
-   ancestor never establishes a containing block for fixed descendants), so
-   the sheet is never clipped and there is exactly one scroll container
-   (the sheet's own list), never the nested header+dropdown scroll-fight. */
 .new-chat-modal__context-sheet-overlay {
   position: fixed;
   inset: 0;
-  /* Nested inside the New Chat modal's own stacking context (established by
-     `.responsive-surface-overlay`'s `--layer-dialog`), so this only needs to
-     out-rank sibling content within that context, not the dialog layer
-     itself — the same relationship the desktop `.new-chat-modal__dropdown`
-     already has with its plain `z-index: 10`. */
-  z-index: var(--layer-popover);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -7729,15 +7714,16 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-height: min(70dvh, 520px);
-  border: 1px solid var(--border-primary);
-  border-top-left-radius: 14px;
-  border-top-right-radius: 14px;
-  background: var(--bg-primary);
-  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.28);
+  max-height: min(70%, 520px) !important;
   /* The sheet's max-height must actually clip, otherwise the single flex
      child below just grows past it instead of becoming the scroll box. */
   overflow: hidden;
+}
+
+.new-chat-modal__context-sheet-overlay[data-sheet]
+  > .new-chat-modal__context-sheet {
+  border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
+  box-shadow: var(--st-elev-sheet);
 }
 
 .new-chat-modal__context-sheet-list {
@@ -8835,25 +8821,30 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
    approval controls' hit area. */
 @media (max-width: 600px) and (max-height: 600px) {
   .chat-messages--empty
-    .empty-state:not([data-testid="chat-empty-state-unconfigured"]) {
+    .chat-empty-state:has(.chat-empty-state__hint):not(
+      [data-testid="chat-empty-state-unconfigured"]
+    ) {
     flex: 0 0 auto;
     min-height: 0;
     padding: var(--space-1) var(--space-2);
   }
 
   .chat-messages--empty
-    .empty-state:not([data-testid="chat-empty-state-unconfigured"])
-    > h3,
+    .chat-empty-state:has(.chat-empty-state__hint):not(
+      [data-testid="chat-empty-state-unconfigured"]
+    )
+    > .empty__label,
   .chat-messages--empty
-    .empty-state:not([data-testid="chat-empty-state-unconfigured"])
-    > p:last-child {
+    .chat-empty-state:not([data-testid="chat-empty-state-unconfigured"])
+    .chat-empty-state__hint {
     display: none;
   }
 
   .chat-messages--empty
-    .empty-state:not([data-testid="chat-empty-state-unconfigured"])
-    > h3
-    + p {
+    .chat-empty-state:has(.chat-empty-state__hint):not(
+      [data-testid="chat-empty-state-unconfigured"]
+    )
+    > .empty__description {
     max-width: 100%;
     margin: 0;
     overflow: hidden;

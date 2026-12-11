@@ -411,6 +411,7 @@ import {
 import { withEngineMcpAccountOwner } from '../plugins/engine-mcp-oauth.js';
 import { recordPersonApprovedExternalTool } from '../plugins/mediated-untrusted-content-gate.js';
 import {
+  isInteractivePersonStart,
   isPersonChatStart,
   type ProjectChatDefaultsService,
 } from '../projects/project-chat-defaults.js';
@@ -9830,15 +9831,12 @@ export class OrchestrationService {
             )
               ? internal.delegationProvenance.context
               : undefined;
-          const startDispatchOrigin: TurnDispatchOrigin = isPersonChatStart(
-            postureInput,
-            context,
-            internal,
-          )
-            ? 'interactive'
-            : attestedStartDelegation
-              ? 'delegation'
-              : 'unknown';
+          const startDispatchOrigin: TurnDispatchOrigin =
+            isInteractivePersonStart(postureInput, context, internal)
+              ? 'interactive'
+              : attestedStartDelegation
+                ? 'delegation'
+                : 'unknown';
           const autopilotActive =
             !managedCeilingRefuses('never') &&
             this.isAutopilotActiveFor(postureInput.threadId, {
@@ -9847,6 +9845,8 @@ export class OrchestrationService {
                 ? { attestedDelegation: attestedStartDelegation }
                 : {}),
               dispatchOrigin: startDispatchOrigin,
+              startConversationId:
+                internal?.conversationIdentity?.conversationId,
             });
           const confinement = inheritedHost
             ? 'host'
@@ -18518,6 +18518,7 @@ export class OrchestrationService {
       readonly parentConversationId?: string;
       readonly parentSessionId?: string;
     },
+    startConversationId?: string,
   ): {
     conversationId: string;
     ancestorConversationIds: string[];
@@ -18525,7 +18526,9 @@ export class OrchestrationService {
   } {
     const conversationId =
       this.options.eventStore?.conversationForSession(threadId)
-        ?.conversationId ?? threadId;
+        ?.conversationId ??
+      startConversationId ??
+      threadId;
     const ancestorConversationIds = new Set<string>();
     const attestedAncestorSessionIds = new Set<string>();
     const visited = new Set<string>([threadId]);
@@ -18680,6 +18683,7 @@ export class OrchestrationService {
         readonly parentSessionId?: string;
       };
       dispatchOrigin?: TurnDispatchOrigin;
+      startConversationId?: string;
       allowPreFirstTurnDisplay?: boolean;
     },
   ): readonly AutopilotGrant[] {
@@ -18692,7 +18696,11 @@ export class OrchestrationService {
       conversationId,
       ancestorConversationIds,
       attestedAncestorSessionIds,
-    } = this.autopilotLineageOf(threadId, options?.attestedDelegation);
+    } = this.autopilotLineageOf(
+      threadId,
+      options?.attestedDelegation,
+      options?.startConversationId,
+    );
     if (
       !this.isAutopilotDispatchEligible(
         threadId,
@@ -18735,6 +18743,7 @@ export class OrchestrationService {
         readonly parentSessionId?: string;
       };
       dispatchOrigin?: TurnDispatchOrigin;
+      startConversationId?: string;
     },
   ): boolean {
     return this.autopilotGrantsFor(threadId, options).length > 0;

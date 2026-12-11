@@ -202,6 +202,7 @@
   --st-meta: calc(12px * var(--st-font-scale));
   /* The uppercase label above a live list. */
   --st-label: calc(11px * var(--st-font-scale));
+  --st-chip-label-min: 11px;
   /* Chat answers and the composer's text box read at a size above the body. */
   --st-prose: calc(14px * var(--st-font-scale));
   /* The smallest size a phone text field may use without the browser
@@ -312,9 +313,10 @@
   --st-neutral-soft: color-mix(in oklab, var(--k-neutral) 13%, transparent);
   --st-neutral-line: var(--k-line-strong);
 
-  /* Elevation: flat in the page, one lift, one overlay. */
+  /* Elevation: one lift and one overlay, with an upward cast for a docked sheet. */
   --st-elev-1: 0 1px 2px rgba(0, 0, 0, 0.08);
   --st-elev-2: var(--k-elevation-overlay);
+  --st-elev-sheet: 0 -12px 36px rgba(0, 0, 0, 0.28);
 }
 
 [data-theme="dark"] {

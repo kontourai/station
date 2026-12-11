@@ -1657,13 +1657,19 @@ describe('CommandPalette active-option announcement', () => {
  */
 describe('CommandPalette return focus (station#1245)', () => {
   function stubFrame() {
-    const frame: { callback: FrameRequestCallback | null } = { callback: null };
+    const callbacks = new Map<number, FrameRequestCallback>();
+    let nextId = 0;
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      frame.callback = cb;
-      return 1;
+      const id = ++nextId;
+      callbacks.set(id, cb);
+      return id;
     });
-    vi.stubGlobal('cancelAnimationFrame', () => {});
-    return frame;
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => callbacks.delete(id));
+    return () => {
+      const queued = [...callbacks.values()];
+      callbacks.clear();
+      for (const callback of queued) callback(0);
+    };
   }
 
   function mountTrigger() {
@@ -1690,7 +1696,7 @@ describe('CommandPalette return focus (station#1245)', () => {
    * `<body>`.
    */
   test('restores focus to the element that opened it', async () => {
-    const frame = stubFrame();
+    const flushFrame = stubFrame();
     const { list, trigger } = mountTrigger();
 
     await renderCommandPalette();
@@ -1698,9 +1704,7 @@ describe('CommandPalette return focus (station#1245)', () => {
     expect(document.activeElement).not.toBe(trigger);
 
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    act(() => {
-      frame.callback?.(0);
-    });
+    act(flushFrame);
 
     expect(document.activeElement).toBe(trigger);
     expect(trigger.hasAttribute('tabindex')).toBe(false);
@@ -1713,7 +1717,7 @@ describe('CommandPalette return focus (station#1245)', () => {
    * this left `activeElement` on `<body>` — archive#1126, with no guard at all.
    */
   test('falls back to a surviving ancestor when the command unmounted the trigger', async () => {
-    const frame = stubFrame();
+    const flushFrame = stubFrame();
     const { list, row, trigger } = mountTrigger();
 
     await renderCommandPalette();
@@ -1723,9 +1727,7 @@ describe('CommandPalette return focus (station#1245)', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' });
     // The destination view replaced the row the trigger lived on.
     row.remove();
-    act(() => {
-      frame.callback?.(0);
-    });
+    act(flushFrame);
 
     expect(navigateMock).toHaveBeenCalledWith('/automations');
     expect(document.activeElement).toBe(list);
@@ -1736,7 +1738,7 @@ describe('CommandPalette return focus (station#1245)', () => {
 
   /** Gap 1: the destination's own initial focus must not be overridden. */
   test('leaves focus alone when the destination already claimed it', async () => {
-    const frame = stubFrame();
+    const flushFrame = stubFrame();
     const { list, row } = mountTrigger();
     const destination = document.createElement('input');
     document.body.append(destination);
@@ -1746,9 +1748,7 @@ describe('CommandPalette return focus (station#1245)', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     row.remove();
     destination.focus();
-    act(() => {
-      frame.callback?.(0);
-    });
+    act(flushFrame);
 
     expect(document.activeElement).toBe(destination);
     expect(list.hasAttribute('tabindex')).toBe(false);

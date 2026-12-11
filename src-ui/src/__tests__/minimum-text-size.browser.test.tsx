@@ -11,14 +11,22 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {NewChatAction} from './src-ui/src/components/NewChatAction';
 import {CodeBlockFrame} from './src-ui/src/components/chat/CodeBlockFrame';
-import './src-ui/src/components/badges/EngineChip.css';
-import './src-ui/src/components/badges/AttributionChip.css';
+import {EngineChip} from './src-ui/src/components/badges/EngineChip';
+import {OwnerChip} from './src-ui/src/components/badges/OwnerChip';
+import {Count} from './src-ui/src/components/Count';
+import {StatusChip} from './src-ui/src/components/StatusChip';
 createRoot(document.getElementById('root')).render(
   <div className="chat-dock">
     <NewChatAction iconOnly />
     <span className="chat-dock__mobile-eyebrow" data-probe="dock subtitle">Codex</span>
-    <span className="engine-chip"><span className="engine-chip__pill" data-probe="engine chip">CODEX</span></span>
-    <span className="attribution-chip"><span className="attribution-chip__pill" data-probe="attribution chip">AGENT</span></span>
+    <span data-probe="engine chip"><EngineChip engine={{name:"Codex"}} /></span>
+    <span data-probe="attribution chip"><OwnerChip owner={{id:"station:local",label:"Station"}} /></span>
+    <div id="chip-family">
+      <StatusChip tone="active" running>Working</StatusChip>
+      <Count value={4} />
+      <Count value={2} attention />
+      <Count value={1} quiet />
+    </div>
     <div className="message">
       <CodeBlockFrame lang="ts" code="const probe = 1;" html={null} />
       <span className="message-meta__time" data-probe="timestamp">2m</span>
@@ -40,7 +48,7 @@ test('#4403: dock, chip, code and tooltip text read at 12px or more on a phone; 
       const probes = Object.fromEntries(
         [...document.querySelectorAll('[data-probe]')].map((element) => [
           element.getAttribute('data-probe'),
-          size(element),
+          size(element.querySelector('.tag') ?? element),
         ]),
       );
       return {
@@ -66,6 +74,15 @@ test('#4403: dock, chip, code and tooltip text read at 12px or more on a phone; 
       'New chat tooltip',
     ).toBeGreaterThanOrEqual(12);
     expect(errors).toEqual([]);
+    const compactChipSizes = await page.evaluate(() => {
+      document.documentElement.style.setProperty('--st-font-scale', '0.85');
+      return [
+        ...document.querySelectorAll('#chip-family > span, [data-probe] .tag'),
+      ].map((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+    });
+    expect(compactChipSizes).toHaveLength(6);
+    for (const size of compactChipSizes)
+      expect(size).toBeGreaterThanOrEqual(11);
   } finally {
     await browser.close();
   }

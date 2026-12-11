@@ -1,0 +1,33 @@
+{
+  "revision": "05d73d6ee6696280e55d0ae20b86403a33eac134",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced desktop and phone Inbox activation when the saved conversation resolves but the tab cannot attach. The existing failure toast and Inbox remain in place, with no route change. Missing Sessions and failed open reads still reach named recovery, and a superseded request remains quiet. Placement, authority, layout, input settings and Board behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced desktop and phone Inbox activation when the saved conversation resolves but the tab cannot attach. The existing failure toast and Inbox remain in place, with no route change. Missing Sessions and failed open reads still reach named recovery, and a superseded request remains quiet. Placement, authority, layout, input settings and Board behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced desktop and phone Inbox activation when the saved conversation resolves but the tab cannot attach. The existing failure toast and Inbox remain in place, with no route change. Missing Sessions and failed open reads still reach named recovery, and a superseded request remains quiet. Placement, authority, layout, input settings and Board behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced desktop and phone Inbox activation when the saved conversation resolves but the tab cannot attach. The existing failure toast and Inbox remain in place, with no route change. Missing Sessions and failed open reads still reach named recovery, and a superseded request remains quiet. Placement, authority, layout, input settings and Board behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Traced desktop and phone Inbox activation when the saved conversation resolves but the tab cannot attach. The existing failure toast and Inbox remain in place, with no route change. Missing Sessions and failed open reads still reach named recovery, and a superseded request remains quiet. Placement, authority, layout, input settings and Board behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Traced desktop and phone Inbox activation when the saved conversation resolves but the tab cannot attach. The existing failure toast and Inbox remain in place, with no route change. Missing Sessions and failed open reads still reach named recovery, and a superseded request remains quiet. Placement, authority, layout, input settings and Board behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Traced desktop and phone Inbox activation when the saved conversation resolves but the tab cannot attach. The existing failure toast and Inbox remain in place, with no route change. Missing Sessions and failed open reads still reach named recovery, and a superseded request remains quiet. Placement, authority, layout, input settings and Board behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced desktop and phone Inbox activation when the saved conversation resolves but the tab cannot attach. The existing failure toast and Inbox remain in place, with no route change. Missing Sessions and failed open reads still reach named recovery, and a superseded request remains quiet. Placement, authority, layout, input settings and Board behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Traced desktop and phone Inbox activation when the saved conversation resolves but the tab cannot attach. The existing failure toast and Inbox remain in place, with no route change. Missing Sessions and failed open reads still reach named recovery, and a superseded request remains quiet. Placement, authority, layout, input settings and Board behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the resolved-transcript check and Inbox recovery preference at the dock controller. The preference only decides how Inbox presents an attach failure. It preserves resolution and retry, caller access, Station scope, and History and parent recovery. The SDK request and response contracts are unchanged.","inputs":["src-ui/src/components/chat-dock/conversationOpenController.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the resolved-transcript check and Inbox recovery preference at the dock controller. The preference only decides how Inbox presents an attach failure. It preserves resolution and retry, caller access, Station scope, and History and parent recovery. The SDK request and response contracts are unchanged.","inputs":["src-ui/src/components/chat-dock/conversationOpenController.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the resolved-transcript check and Inbox recovery preference at the dock controller. The preference only decides how Inbox presents an attach failure. It preserves resolution and retry, caller access, Station scope, and History and parent recovery. The SDK request and response contracts are unchanged.","inputs":["src-ui/src/components/chat-dock/conversationOpenController.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the mounted phone Inbox failure journey. It waits for the exact failure toast after the attempted attach and requires the Inbox and prior active chat to remain. Existing quiet supersession and missing-Session recovery use distinct mounted cases.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the mounted phone Inbox failure journey. It waits for the exact failure toast after the attempted attach and requires the Inbox and prior active chat to remain. Existing quiet supersession and missing-Session recovery use distinct mounted cases.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

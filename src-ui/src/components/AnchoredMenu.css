@@ -1,0 +1,33 @@
+.anchored-menu__overlay {
+  display: contents;
+}
+
+.anchored-menu__overlay[hidden] {
+  display: none;
+}
+
+.anchored-menu__backdrop {
+  position: fixed;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.anchored-menu__backdrop:is(:hover, :focus, :focus-visible) {
+  background: transparent;
+  border-color: transparent;
+}
+
+.anchored-menu__panel {
+  pointer-events: auto;
+}
+
+:where(.anchored-menu__panel[data-positioned]) {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100dvw - 2 * var(--k-space-2));
+  max-height: calc(100dvh - 2 * var(--k-space-2));
+  overflow-y: auto;
+}

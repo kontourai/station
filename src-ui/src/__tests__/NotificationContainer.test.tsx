@@ -592,9 +592,11 @@ describe('NotificationContainer', () => {
           data-approval-thread="thread-other"
           data-approval-id="req-7"
         >
-          <button type="button" className="tool-call__approve-btn">
-            Wrong
-          </button>
+          <div className="action-row approval-decision-row">
+            <button type="button" className="button button--primary">
+              Wrong
+            </button>
+          </div>
         </div>
         <div
           className="tool-call"
@@ -608,9 +610,11 @@ describe('NotificationContainer', () => {
               ({ width: 300, height: 40 }) as DOMRect;
           }}
         >
-          <button type="button" className="tool-call__approve-btn">
-            Allow once
-          </button>
+          <div className="action-row approval-decision-row">
+            <button type="button" className="button button--primary">
+              Allow once
+            </button>
+          </div>
         </div>
         <NotificationContainer />
       </div>,

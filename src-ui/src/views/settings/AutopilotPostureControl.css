@@ -75,3 +75,12 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
+
+.composer-mode-sheet__duration {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

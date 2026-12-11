@@ -2226,11 +2226,12 @@ test('a Task inventory outage does not block the mobile inbox or New chat', asyn
   await expect.poll(() => taskFailures).toBeGreaterThanOrEqual(2);
   await page.getByRole('button', { name: 'Chats', exact: true }).click();
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
-  await expect(menu.getByRole('alert')).toContainText(
-    'Showing last known results',
-  );
+  const status = menu.getByRole('status').filter({ hasText: /^From / });
+  await expect(
+    status.getByText(/^From \d{1,2}:\d{2}(?:\s[AP]M)?$/),
+  ).toBeVisible();
   const failedReads = taskFailures;
-  await menu.getByRole('button', { name: 'Retry', exact: true }).click();
+  await status.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect.poll(() => taskFailures).toBeGreaterThan(failedReads);
   await expect(
     menu.getByRole('button', { name: /^Station Chat.*Default/i }).first(),
@@ -3329,7 +3330,7 @@ test('keeps delegation actions reachable above the mobile keyboard', async ({
   await expect(dialog).toContainText('Selected Test Model');
   await page.evaluate(() => (window as any).__setChatViewport(344, 180));
 
-  const footer = dialog.locator('.delegation-launcher__footer');
+  const footer = dialog.locator('.station-dialog__footer');
   await expect
     .poll(async () => {
       const box = await footer.boundingBox();
@@ -3337,7 +3338,7 @@ test('keeps delegation actions reachable above the mobile keyboard', async ({
     })
     .toBeLessThanOrEqual(524);
 
-  const task = dialog.getByLabel('Task');
+  const task = dialog.getByRole('textbox', { name: 'Task', exact: true });
   await task.fill('Verify the mobile delegation flow');
   const requestPromise = page.waitForRequest(
     (request) =>
@@ -4477,13 +4478,20 @@ for (const viewport of [
     );
     if (viewport.width === 320) {
       const readyEmptyState = page.locator(
-        '.chat-messages--empty .empty-state:not([data-testid="chat-empty-state-unconfigured"])',
+        '.chat-messages--empty .chat-empty-state:not([data-testid="chat-empty-state-unconfigured"])',
       );
-      const readyHint = readyEmptyState.locator('h3 + p');
-      await expect(readyHint).toHaveText(
-        'Type a message below to chat with Claude',
+      const readyHint = readyEmptyState.locator('.empty__description');
+      await expect(readyHint).toBeVisible();
+      await expect(
+        readyHint.getByText('Type a message below to chat with Claude', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      const commandHint = readyEmptyState.getByText(
+        'Type / to see available commands',
       );
-      await expect(readyEmptyState.locator('p:last-child')).toBeHidden();
+      await expect(commandHint).toHaveCount(1);
+      await expect(commandHint).toBeHidden();
       expect(
         await readyHint.evaluate(
           (hint) => hint.scrollWidth <= hint.clientWidth,

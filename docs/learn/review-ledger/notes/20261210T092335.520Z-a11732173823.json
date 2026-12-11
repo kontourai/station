@@ -1,0 +1,11 @@
+{
+  "revision": "3cacf73c06bebbb10e587b33898462eab047774b",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"Condensed the ratchet instructions to meet the scoped AGENTS byte budgets. Rechecked typography, shared state ownership and the linked theming and frontend guidance. Literal spacing, uppercase, letter spacing, small em, chip roots and literal alert caps still route to the same scanners. The responsive guide and CLAUDE import continue to point to the same sources.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Condensed the ratchet instructions to meet the scoped AGENTS byte budgets. Rechecked typography, shared state ownership and the linked theming and frontend guidance. Literal spacing, uppercase, letter spacing, small em, chip roots and literal alert caps still route to the same scanners. The responsive guide and CLAUDE import continue to point to the same sources.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Condensed the ratchet instructions to meet the scoped AGENTS byte budgets. Rechecked typography, shared state ownership and the linked theming and frontend guidance. Literal spacing, uppercase, letter spacing, small em, chip roots and literal alert caps still route to the same scanners. The responsive guide and CLAUDE import continue to point to the same sources.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}
