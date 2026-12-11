@@ -984,7 +984,7 @@ export const DEVICE_SETTINGS_REGISTRY = [
     key: 'chatInboxWidth',
     scope: 'device',
     descriptor: { kind: 'number', integer: true },
-    label: 'Chat list width',
+    label: 'Chats column width',
     help: 'The Chats column reopens at this width on this device.',
     description: 'Last committed Chats column width in pixels.',
     defaultValue: 300,

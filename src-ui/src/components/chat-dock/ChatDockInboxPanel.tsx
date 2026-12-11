@@ -187,7 +187,7 @@ function ChatDockInboxPanelImpl({
     <aside
       ref={panelRef}
       data-coarse-pointer={coarsePointer || undefined}
-      data-resizable={maxWidth !== undefined || undefined}
+      data-compact={width !== undefined && width < 360 ? '' : undefined}
       className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}`}
       style={
         width === undefined

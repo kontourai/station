@@ -25,10 +25,6 @@
   animation: chat-dock-inbox-enter var(--motion-base) var(--ease-standard);
 }
 
-.chat-dock-inbox[data-resizable] {
-  container: chat-inbox / inline-size;
-}
-
 .chat-dock-inbox__resize::before {
   content: "";
   position: absolute;
@@ -38,14 +34,12 @@
   background: var(--k-line-strong);
 }
 
-@container chat-inbox (max-width: 359px) {
-  .chat-dock-inbox__toolbar {
-    flex-wrap: wrap;
-  }
+.chat-dock-inbox[data-compact] .chat-dock-inbox__toolbar {
+  flex-wrap: wrap;
+}
 
-  .chat-dock-inbox__toolbar > .control {
-    flex-basis: 100%;
-  }
+.chat-dock-inbox[data-compact] .chat-dock-inbox__toolbar > .control {
+  flex-basis: 100%;
 }
 
 @keyframes chat-dock-inbox-enter {
