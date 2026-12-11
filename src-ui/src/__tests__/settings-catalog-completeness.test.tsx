@@ -949,6 +949,14 @@ describe('settings catalog completeness', () => {
     expect(
       within(dialog).getByRole('switch', { name: 'Duration' }),
     ).toBeTruthy();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Close reply signature' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Reply signature' }),
+      ).toBeNull(),
+    );
   });
 
   test.each([true, false])(
