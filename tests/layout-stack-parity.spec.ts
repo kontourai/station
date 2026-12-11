@@ -303,6 +303,8 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
     await expect(
       work.getByRole('button', { name: 'Standing Agents' }),
     ).toHaveCount(0);
+    await railItem(page, 'Work lanes').click();
+    await expect(work).toBeHidden();
 
     expect((await setOpsCockpitPreview(true)).ok).toBe(true);
     await page.goto(route);
@@ -332,6 +334,8 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
         animations: 'disabled',
       });
     }
+    await railItem(page, 'Work lanes').click();
+    await expect(work).toBeHidden();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(route);
