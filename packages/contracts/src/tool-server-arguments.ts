@@ -12,7 +12,7 @@ const QUERY_CREDENTIAL =
 const HEADER_FLAG = /^(?:-h(?:[=\s])?|--headers?(?:[=\s]|$))([\s\S]*)$/i;
 const HEADER_PAIR = /^([a-z][a-z0-9_-]*)\s*:\s*([\s\S]*)$/i;
 const HEADER_NAME = /^[a-z][a-z0-9_-]*$/i;
-const INLINE_JSON = /^--[a-z][a-z0-9_-]*\s+([[{][\s\S]*)$/i;
+const INLINE_JSON = /^--[a-z][a-z0-9_-]*\s+([\[{][\s\S]*)$/i;
 const FLAG = /^--([a-z][a-z0-9_-]*)(?:=([\s\S]*))?$/i;
 const ASSIGNMENT = /^(?:-e)?([a-z_][a-z0-9_]*)=([\s\S]*)$/i;
 const PATH = /^(?:\/|\.\.?\/|~\/|file:\/\/|[a-z]:[\\/])/i;
@@ -82,7 +82,9 @@ export function expandSecureArgumentReferences(
 ): string[] | undefined {
   return args?.map((arg) =>
     arg.replace(REFERENCE, (reference, name: string) =>
-      names?.includes(name) && values && Object.hasOwn(values, name)
+      names?.includes(name) &&
+      values &&
+      Object.prototype.hasOwnProperty.call(values, name)
         ? values[name]
         : reference,
     ),
