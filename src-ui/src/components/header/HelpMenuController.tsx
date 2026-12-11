@@ -1,4 +1,4 @@
-import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
+import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { getPathForView } from '../../app-shell/routing';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useApiBase } from '../../contexts/ApiBaseContext';
@@ -24,7 +24,6 @@ export default function HelpMenuController({
   /** Where focus goes on close, when the control that opened Help is gone. */
   returnFocusTarget?: HTMLElement | null;
   launch: {
-    useEngineConnections: () => ConnectionConfig[] | undefined;
     selectTarget: typeof selectHelpPromptTarget;
     resolveExecution: typeof resolveAgentExecution;
     track: (
@@ -36,7 +35,7 @@ export default function HelpMenuController({
   const { apiBase } = useApiBase();
   const { navigate } = useNavigationActions();
   const agents = useAgents();
-  const agentConnections = launch.useEngineConnections() ?? [];
+  const agentConnections = useEngineConnectionsQuery().data ?? [];
   const launchChat = useLaunchChat(apiBase);
   const projectSlug = getHeaderBreadcrumb(currentView)?.projectSlug;
 
