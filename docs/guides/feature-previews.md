@@ -4,8 +4,9 @@ New user-facing capabilities that are not yet hardened must ship behind a
 Feature Preview, **off by default**. This keeps the core application usable
 while operators choose whether to try unfinished behavior. Before implementation,
 name the preview owner, its entry points, costs, disabled behavior, and the
-evidence needed to promote it. Existing hardened behavior does not need a new
-preview merely because its implementation changes.
+evidence needed to promote it, and record them in its
+[lifecycle record](#lifecycle-review-by-and-outcomes). Existing hardened
+behavior does not need a new preview merely because its implementation changes.
 
 ## Choose the scope
 
@@ -187,7 +188,8 @@ contracts rather than fabricate HTTP responses.
   across non-test `src-server` TypeScript source, including typed/renamed
   receivers, and requires an inline string literal ID. Comments, source strings,
   and unrelated binds do not count. Spreads and indirect definition objects
-  fail rather than hide IDs. The check rejects both missing and stale rows;
+  fail rather than hide IDs. The check rejects both missing and stale rows,
+  and checks each preview's [lifecycle record](#lifecycle-review-by-and-outcomes);
   `ci:fast` and `docs:truth:gate` run it. Its CLI rejection tests live in
   [`scripts/__tests__/feature-preview-docs-check.test.ts`](../../scripts/__tests__/feature-preview-docs-check.test.ts).
   This proves catalog/documentation consistency, not that feature entry points
@@ -195,6 +197,66 @@ contracts rather than fabricate HTTP responses.
 - Follow [documentation review and freshness](documentation-review-ledger.md)
   and record the checks actually executed, the feature's limits, and the
   promotion evidence still needed.
+
+## Lifecycle: review-by and outcomes
+
+A preview is a temporary state. Every bound preview has one lifecycle record,
+`config/feature-previews/<id>.json`, added in the same change as its bind:
+
+```json
+{
+  "owner": "@octocat",
+  "introducedAt": "2027-01-04",
+  "reviewBy": "2027-02-18",
+  "promotionCriteria": "Tested disabled path, recorded on/off comparison, 30 days without a fix.",
+  "extensions": []
+}
+```
+
+- **owner** is the GitHub handle or team that decides the outcome.
+- **introducedAt** is the date the bind landed.
+- **reviewBy** is when the owner must decide. Use `introducedAt` plus 45 days
+  for a new preview. The first window may not end more than 60 days after
+  `introducedAt`; for previews that existed before this lifecycle, the window
+  starts on 2026-12-11.
+- **promotionCriteria** is one line naming the evidence that would let it
+  graduate.
+- **extensions** is empty until the first extension.
+
+`npm run docs:feature-previews:check` fails when a bound preview has no record,
+a record has no bind, a field is missing or malformed, or `reviewBy` is in the
+past. It warns 14 days before a `reviewBy` and when more than 50 previews are
+offered. On or before `reviewBy`, choose one outcome:
+
+1. **Promote**: remove the flag as described below and delete the record.
+2. **Remove**: delete the feature, its bind and the record.
+3. **Extend**: append `{ "grantedAt", "from", "to", "reason" }` to
+   `extensions`, where `from` is the old `reviewBy`, `to` is the new one, and
+   `reason` says what evidence is still missing. Set `reviewBy` to `to`. Each
+   extension may reach at most 60 days past `grantedAt`, and a preview may be
+   extended at most twice. After that it must be promoted or removed.
+
+Promotion evidence is the owner's review of correctness, authorization,
+recovery and cost, plus: the disabled path's tests by name, an observed on/off
+comparison on a real instance (screens or API output), and the fixes that
+landed since introduction. A preview whose disabled path is untested, or that
+is still receiving fixes, is extended, not promoted.
+
+To plan a promotion or removal, list every quoted reference to the ID:
+
+```sh
+npm run docs:feature-previews:check -- --inventory=<preview-id>
+```
+
+It groups the lifecycle record, documentation rows, registry and server
+consumers, Station Control tools, routes, UI, CLI and tests. It is read-only and
+finds only quoted references, so review each consumer before deleting it.
+
+A saved choice for a retired ID stays in `<home>/config/feature-previews.json`
+and is ignored: the registry offers and selects only bound previews. Station
+does not prune these entries, because a preview bound conditionally (for
+example, not on hosted Stations) is unbound on some builds, and pruning there
+would erase the operator's choice.
 
 ## Promote or remove
 
@@ -204,8 +266,9 @@ evidence. Enabling it for one operator or passing fixture tests does not make
 it hardened. Promotion makes the feature ordinary supported behavior: remove
 the bind, selector plumbing, disabled branches, preview-only registrations and
 `previewFlag`; retain ordinary access checks. Move the usage and cost guidance
-into its canonical user guide and remove the offered-preview row. Revisit
-tests for the supported behavior and run the sync check and documentation review.
+into its canonical user guide and remove the offered-preview row. Delete its
+lifecycle record. Revisit tests for the supported behavior and run the sync
+check and documentation review.
 
 A client released before the promotion may keep the feature's controls behind
 the preview's presence in the list. If it would lose them when its host
@@ -217,7 +280,8 @@ the case that needs none: an older client that stops finding it draws its own
 old sidebar, which still reaches every destination, so nothing is lost and no
 entry is kept.
 
-Removal deletes the bind, all consumers/entry points, and the table row, and
+Removal deletes the bind, all consumers/entry points, the table row and the
+lifecycle record, and
 updates incoming docs links. Explain handling of persisted feature data and
 queued work. Removing the binding hides the preview even if an old saved
 choice remains; do not reuse its ID for a different capability.
