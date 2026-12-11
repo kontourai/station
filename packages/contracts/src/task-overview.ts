@@ -1,4 +1,3 @@
-import { SESSION_STATUS_WORDS } from './session-attention.js';
 import type { TaskRecord } from './task-graph.js';
 import type {
   TaskLaneDerivation,
@@ -40,7 +39,7 @@ export type TaskOverviewGroupId = (typeof TASK_OVERVIEW_GROUPS)[number];
 export const TASK_OVERVIEW_GROUP_LABELS: Record<TaskOverviewGroupId, string> = {
   waiting_on_you: 'Waiting on you',
   ready_for_review: 'Ready for review',
-  working: SESSION_STATUS_WORDS.working,
+  working: 'Working',
   landing: 'Landing',
   idle: 'Idle',
   resolved: 'Resolved',

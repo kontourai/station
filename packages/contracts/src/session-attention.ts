@@ -278,7 +278,6 @@ export const SESSION_STATUS_WORDS = {
   stopped: 'Stopped',
   elsewhere: 'Read only',
   running: 'Running',
-  working: 'Working',
   scheduled: 'Waiting',
   draft: 'Draft',
   done: 'Done',

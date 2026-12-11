@@ -33,7 +33,7 @@ import { StationUsagePanel } from '../components/usage-stats/StationUsagePanel';
 import { UsageRollupPanel } from '../components/usage-stats/UsageRollupPanel';
 import { UsageStatsPanel } from '../components/usage-stats/UsageStatsPanel';
 import { describeCostCoverage } from '../components/usage-stats/UsageSummaryCards';
-import { AnalyticsProvider, useAnalytics } from '../contexts/AnalyticsContext';
+import { useAnalytics } from '../contexts/AnalyticsContext';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useAuth } from '../contexts/AuthContext';
 import { pluginRegistry } from '../core/PluginRegistry';
@@ -151,14 +151,6 @@ function ProfileDisclosure({
 }
 
 export function ProfilePage() {
-  return (
-    <AnalyticsProvider>
-      <ProfileContent />
-    </AnalyticsProvider>
-  );
-}
-
-function ProfileContent() {
   const { usageStats, loading, error, retryUsage, rescan } = useAnalytics();
   const { user, status, provider } = useAuth();
   const authority = useHostRequestAuthorityScope();

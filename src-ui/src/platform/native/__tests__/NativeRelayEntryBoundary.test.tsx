@@ -148,6 +148,9 @@ vi.mock('../../../contexts/AccountPreferencesProvider', () => ({
 vi.mock('../../../contexts/ActiveChatsContext', () => ({
   ActiveChatsProvider: Through,
 }));
+vi.mock('../../../contexts/AnalyticsContext', () => ({
+  AnalyticsProvider: Through,
+}));
 vi.mock('../../../contexts/ConversationsContext', () => ({
   ConversationsProvider: Through,
 }));

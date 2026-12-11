@@ -10,7 +10,6 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const buildPopulatedUsageStats = vi.hoisted(() => () => ({
@@ -104,7 +103,6 @@ vi.mock('../components/icons/UserIcon', () => ({
 }));
 
 vi.mock('../contexts/AnalyticsContext', () => ({
-  AnalyticsProvider: ({ children }: { children: ReactNode }) => children,
   useAnalytics: () => analyticsState,
 }));
 
