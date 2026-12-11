@@ -178,7 +178,9 @@
 
     "src-ui/src/components/chat/ReplySignature.tsx",
 
-    "src-ui/src/components/chat/ReplySignatureCustomization.tsx"
+    "src-ui/src/components/chat/ReplySignatureCustomization.tsx",
+
+    "src-ui/src/components/chat/reply-signature-fields.ts"
   ],
 
   "checks": [
