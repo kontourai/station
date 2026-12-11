@@ -189,7 +189,6 @@ async function runModelAgent(
       { timeout: 30_000 },
     )
     .toBe(true);
-  await page.reload();
   await page
     .locator('.agent-inline-editor')
     .getByRole('button', { name: 'Chat', exact: true })
@@ -198,7 +197,18 @@ async function runModelAgent(
   await draft
     .getByRole('textbox', { name: 'What would you like done?' })
     .fill('ping');
+  const sent = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/orchestration/chat' &&
+      response.request().method() === 'POST',
+  );
   await draft.getByRole('button', { name: 'Start', exact: true }).click();
+  const response = await sent;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON()).toMatchObject({
+    target: { kind: 'agent', id: slug },
+    message: 'ping',
+  });
   await expect(page.getByText(FIXTURE_REPLY, { exact: true })).toBeVisible({
     timeout: 90_000,
   });
