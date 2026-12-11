@@ -1,0 +1,17 @@
+{
+  "revision": "7e17bae393878105634c23c755c5b2fe78920700",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced Home Start through the shared new-chat intent into the ambient dock. Start keeps the original message during dock mount and clears it only after the dock reports a start. Setup, model and Station selection, and dismissal keep their documented behavior.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Traced Home Start through the shared new-chat intent into the ambient dock. Start keeps the original message during dock mount and clears it only after the dock reports a start. Setup, model and Station selection, and dismissal keep their documented behavior.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Traced Home Start through the shared new-chat intent into the ambient dock. Start keeps the original message during dock mount and clears it only after the dock reports a start. Setup, model and Station selection, and dismissal keep their documented behavior.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced Home Start through the shared new-chat intent into the ambient dock. Start keeps the original message during dock mount and clears it only after the dock reports a start. Setup, model and Station selection, and dismissal keep their documented behavior.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified Start's cold handoff keeps the original text and delivers it once when the dock listener mounts. The unavailable-dock case still verifies draft retention and the retry notice after the wait expires.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified Start's cold handoff keeps the original text and delivers it once when the dock listener mounts. The unavailable-dock case still verifies draft retention and the retry notice after the wait expires.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]}
+  ]
+}
