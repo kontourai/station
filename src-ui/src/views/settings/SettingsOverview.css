@@ -27,3 +27,17 @@ fieldset.settings__scope-group,
   border: 0;
   min-inline-size: 0;
 }
+
+.settings-overview__token-bars {
+  display: flex;
+  align-items: end;
+  block-size: var(--k-space-6);
+  gap: var(--k-space-1);
+  inline-size: min(100%, 7rem);
+}
+
+.settings-overview__token-bars > span {
+  flex: 1;
+  background: var(--k-action);
+  border-radius: var(--k-radius-sm);
+}

@@ -1,7 +1,6 @@
 import {
   resolveEngineCapabilityMatrix,
-  toolPolicyDeliveryExplanation,
-  toolPolicyDeliveryLabel,
+  type ToolPolicyDelivery,
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { Empty } from '@kontourai/ui/react';
@@ -11,6 +10,22 @@ import type { AgentData } from '../../contexts/AgentsContext';
 type EngineConnections = NonNullable<
   ReturnType<typeof useEngineConnectionsQuery>['data']
 >;
+
+function ruleSupport(rule: string, delivery: ToolPolicyDelivery | undefined) {
+  if (!delivery) return 'Support unknown';
+  if (delivery.state === 'native' && delivery.autoApprove === 'eligible-calls')
+    return 'Applies to eligible calls';
+  if (
+    delivery.state === 'partial' &&
+    delivery.autoApprove[rule.includes('*') ? 'wildcard' : 'named'] ===
+      'permission-hook'
+  )
+    return (
+      delivery.coverageLimit ??
+      'Applies to eligible calls the engine asks about'
+    );
+  return 'This rule does not apply';
+}
 
 export function AgentPermissionRules({
   agents,
@@ -40,16 +55,16 @@ export function AgentPermissionRules({
                 {agent.name}
               </InlineLink>
             </h5>
-            <p>
-              {toolPolicyDeliveryLabel(delivery)}.{' '}
-              {toolPolicyDeliveryExplanation(delivery)}
-            </p>
-            {rules.length > 0 && (
+            {rules.length ? (
               <ul aria-label={`${agent.name} always-allowed tools`}>
                 {rules.map((rule) => (
-                  <li key={rule}>{rule}</li>
+                  <li key={rule}>
+                    <strong>{rule}</strong> · {ruleSupport(rule, delivery)}
+                  </li>
                 ))}
               </ul>
+            ) : (
+              <p>No always-allowed rules</p>
             )}
           </div>
         );

@@ -68,6 +68,8 @@ import {
   useScopedProjectQuery,
   useScopedProjectsQuery,
 } from '../contexts/ProjectsContext';
+import { useRegionModelOptional } from '../contexts/RegionModelContext';
+import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
@@ -75,6 +77,7 @@ import { useLocale } from '../i18n/LocaleContext';
 import { DeviceSettingsImportVersionError } from '../lib/device-settings-store';
 import { prefersReducedMotion } from '../lib/reduced-motion';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
+import { chatRegion, type DockRegionId } from '../regions/region-model';
 import type { AppConfig, NavigationView } from '../types';
 import {
   ANSWER_DELIVERY_OPTIONS,
@@ -287,11 +290,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     chatShowToolDetails,
     showEstimatedCosts,
     chatDockAutoHide,
+    dockSlotPlacement,
     diffStyle,
     diffWrap,
   } = useDeviceSettings();
   const { setDeviceSetting, resetDeviceSetting } = useDeviceSettingsActions();
   const { isMobile, isDesktop } = usePlatformProfile();
+  const stationName = useActiveStationName();
+  const regionModel = useRegionModelOptional();
+  const chatDockRegion = regionModel && chatRegion(regionModel.regions);
   const developerFeatures = useDeveloperFeatures();
   const stationRoutesEnabled = useStationRoutesPreview();
   const chatWorkspace = useChatWorkspacePreview().enabled;
@@ -1560,6 +1567,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
                 {sectionVisible('permissions') && (
                   <PermissionsSettings
+                    stationName={stationName}
                     config={config}
                     savedConfig={savedConfig}
                     provenance={stationProvenance}
@@ -1863,6 +1871,30 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                           }
                           label={settingsRow('show-estimated-costs').title}
                         />
+                      }
+                    />
+                    <PageRow
+                      {...settingsRow('chat-dock-position')}
+                      control={
+                        <Select
+                          aria-label="Dock position"
+                          value={chatDockRegion ?? dockSlotPlacement}
+                          disabled={isMobile || !regionModel}
+                          onChange={(event) => {
+                            const position = event.currentTarget
+                              .value as DockRegionId;
+                            if (chatDockRegion)
+                              regionModel?.moveRegionPanes(
+                                chatDockRegion,
+                                position,
+                              );
+                            else regionModel?.placeSurface('chat', position);
+                          }}
+                        >
+                          <option value="left">Left</option>
+                          <option value="bottom">Bottom</option>
+                          <option value="right">Right</option>
+                        </Select>
                       }
                     />
                     <PageRow

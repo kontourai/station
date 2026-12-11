@@ -36,17 +36,26 @@ import { StationConfigSection } from './StationConfigSection';
 import './PermissionsSettings.css';
 
 const MODE_SOURCES = [
-  ['This chat', 'A mode picked in the composer.'],
-  ['Agent', 'The selected Agent’s default on supported engines.'],
-  ['Project', 'The Project’s default for new chats.'],
-  ['Your defaults', 'Your engine exception, then your all-engine default.'],
-  ['Station default', 'The saved mode for this Station.'],
-  ['Engine settings', 'The engine’s own rules.'],
+  ['This chat', 'composer chip', 'A mode picked in the composer.'],
+  [
+    'Agent',
+    'engines with approvals',
+    'The selected agent’s default on supported engines.',
+  ],
+  ['Project', 'new chats only', 'The project’s default for new chats.'],
+  [
+    'Your defaults',
+    'per engine, then all',
+    'Your engine exception, then your all-engine default.',
+  ],
+  ['Station default', 'this page', 'The saved mode for this Station.'],
+  ["Engine's own", 'last resort', 'The engine’s own rules.'],
 ] as const;
 
 export function PermissionsSettings({
   config,
   savedConfig,
+  stationName = 'this Station',
   provenance,
   onChange,
   projects,
@@ -54,6 +63,7 @@ export function PermissionsSettings({
 }: {
   config: AppConfig;
   savedConfig: AppConfig;
+  stationName?: string;
   provenance?: Record<string, SettingProvenanceEntry>;
   onChange: (config: AppConfig) => void;
   projects: ProjectMetadata[];
@@ -155,12 +165,18 @@ export function PermissionsSettings({
     <PageSection
       id="section-permissions"
       title="Permissions and safety"
-      description="For all projects on this Station"
+      description={
+        <>
+          What agents on {stationName} may do without asking. For: All projects.
+        </>
+      }
     >
+      <p>Each Station keeps its own.</p>
       <PageSection
         className="permissions-settings__summary"
         headingAs="h3"
         title="How it is set up now"
+        description="Read only. Click any item to jump to its setting"
         region
       >
         <dl className="permissions-settings__facts" aria-label="At a glance">
@@ -189,18 +205,33 @@ export function PermissionsSettings({
             </div>
           ))}
         </dl>
-        <h4>Where a chat’s mode comes from</h4>
+        <h4>
+          Where a chat's mode comes from{' '}
+          <InfoTip label="Where a chat's mode comes from">
+            Read left to right: the first level with a setting wins.
+          </InfoTip>
+        </h4>
         <p id="permissions-managed-limit" tabIndex={-1}>
-          <strong>Managed limit</strong>{' '}
+          <strong>Managed limit:</strong>{' '}
+          {ceiling ? approvalModeLabel(ceiling) : 'none set.'}{' '}
           <InfoTip label="Managed limit">
-            An organization’s policy can cap the mode at every level.
-          </InfoTip>{' '}
-          {ceiling ? approvalModeLabel(ceiling) : 'None'}
+            An organisation policy can cap every level below.
+          </InfoTip>
         </p>
         <ol className="permissions-settings__sources">
-          {MODE_SOURCES.map(([level, explanation]) => (
+          {MODE_SOURCES.map(([level, hint, explanation]) => (
             <li key={level}>
-              {level} <InfoTip label={level}>{explanation}</InfoTip>
+              <strong>{level}</strong>{' '}
+              <InfoTip
+                label={
+                  level === 'Station default'
+                    ? 'Station default in a new chat'
+                    : level
+                }
+              >
+                {explanation}
+              </InfoTip>
+              <div>{hint}</div>
             </li>
           ))}
         </ol>
@@ -213,7 +244,18 @@ export function PermissionsSettings({
         )}
       </PageSection>
 
-      <PageSection headingAs="h3" title="Change settings" region>
+      <PageSection
+        headingAs="h3"
+        title="Change settings"
+        description={`What you set here applies to ${stationName}`}
+        region
+      >
+        <h4>
+          Station default{' '}
+          <InfoTip label="Station default">
+            Used when nothing above sets a mode.
+          </InfoTip>
+        </h4>
         <StationConfigSection
           {...settingProps}
           settingKeys={['defaultApprovalMode']}
@@ -278,19 +320,32 @@ export function PermissionsSettings({
           title="Guard rails and safety"
         >
           <p>
-            <strong>Session grants</strong> last until the chat’s session ends.
+            <strong>Session grants</strong> Given from an approval. They end
+            with the chat's session, so nothing is listed here.
           </p>
           <StationConfigSection
             {...settingProps}
             settingKeys={['approvalGuardian']}
             readOnly={readOnly}
           />
-          {!readOnly && (
-            <>
-              <AutopilotGrantSettings />
-              <DelegationGrantSettings />
-            </>
-          )}
+          <div className="content-stack">
+            <h5>
+              Autopilot{' '}
+              <InfoTip label="Autopilot">
+                Full access for a set time, every chat.
+              </InfoTip>
+            </h5>
+            {!readOnly && <AutopilotGrantSettings />}
+          </div>
+          <div className="content-stack">
+            <h5>
+              Delegation{' '}
+              <InfoTip label="Delegation">
+                Set the grants used for confined coding.
+              </InfoTip>
+            </h5>
+            {!readOnly && <DelegationGrantSettings />}
+          </div>
         </PageSection>
       </PageSection>
     </PageSection>

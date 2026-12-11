@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ProjectMetadata } from '@kontourai/station-contracts/project';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -20,7 +21,7 @@ const fixture = vi.hoisted(() => ({
       slug: 'one',
       name: 'One',
       execution: { agentConnectionId: 'adapter-a' },
-      toolsConfig: { autoApprove: ['Read'] },
+      toolsConfig: { autoApprove: ['Read', 'mcp/*'] },
     },
     {
       slug: 'two',
@@ -155,6 +156,17 @@ test('Preview only changes the example and resolves a Project exception ahead of
   const change = within(
     screen.getByRole('region', { name: 'Change settings' }),
   );
+  for (const [label, explanation] of [
+    ["Where a chat's mode comes from", 'Read left to right'],
+    ['Station default', 'Used when nothing above sets a mode'],
+    ['Autopilot', 'Full access for a set time'],
+    ['Delegation', 'grants used for confined coding'],
+  ]) {
+    const button = screen.getByRole('button', { name: `More about ${label}` });
+    fireEvent.click(button);
+    expect(screen.getByRole('tooltip').textContent).toContain(explanation);
+    fireEvent.click(button);
+  }
   expect(
     change
       .getByRole('combobox', { name: 'Default approval mode' })
@@ -173,18 +185,20 @@ test('Preview only changes the example and resolves a Project exception ahead of
   ).toHaveProperty('value', 'never');
   fireEvent.click(summary.getByRole('button', { name: 'More about Preview' }));
   expect(screen.getByRole('tooltip').textContent).toContain(
-    'which mode a new chat',
+    'Preview shows what a new chat would start with',
   );
   fireEvent.change(summary.getByRole('combobox', { name: 'Preview engine' }), {
     target: { value: 'codex' },
   });
   expect(summary.getByRole('status').textContent).toContain(
-    'Ask first · Station default',
+    'would start in Ask first, because the station default sets it.',
   );
   fireEvent.change(summary.getByRole('combobox', { name: 'Preview project' }), {
     target: { value: 'demo' },
   });
-  expect(summary.getByRole('status').textContent).toContain('Auto · Project');
+  expect(summary.getByRole('status').textContent).toContain(
+    'would start in Auto, because the Demo project sets it.',
+  );
   expect(
     change.getByRole('combobox', { name: 'Default approval mode' }),
   ).toHaveProperty('value', 'never');
@@ -233,13 +247,41 @@ test('agent rule coverage follows the bound adapter, including custom connection
   ).toBeNull();
   expect(fixture.projectRead).not.toHaveBeenCalled();
   const rules = screen.getByText('Rules by agent').closest('details')!;
-  fireEvent.click(within(rules).getByText('Rules by agent'));
-  const one = within(rules).getByRole('heading', { name: 'One' })
-    .parentElement!;
-  const two = within(rules).getByRole('heading', { name: 'Two' })
-    .parentElement!;
-  expect(within(one).getByText(/Station approvals partly apply/)).toBeTruthy();
-  expect(within(one).getByText('Read')).toBeTruthy();
-  expect(within(two).getByText(/Station approvals do not apply/)).toBeTruthy();
-  expect(within(two).getByText('Search')).toBeTruthy();
+  rules.open = true;
+  const rows = (agent: string) =>
+    within(screen.getByRole('list', { name: `${agent} always-allowed tools` }))
+      .getAllByRole('listitem')
+      .map((row) => row.textContent);
+  expect(rows('One')).toEqual([
+    'Read · Applies to eligible calls the engine asks about',
+    'mcp/* · Applies to eligible calls the engine asks about',
+  ]);
+  expect(rows('Two')).toEqual(['Search · This rule does not apply']);
+});
+
+test('a change to the bound adapter’s wildcard support affects only wildcard rules', async () => {
+  const adapter = ENGINE_CAPABILITY_MATRICES.claude;
+  const original = adapter.toolPolicy;
+  if (original.state !== 'partial')
+    throw new Error('Expected Claude’s permission hook');
+  adapter.toolPolicy = {
+    ...original,
+    autoApprove: { ...original.autoApprove, wildcard: 'unsupported' },
+  };
+  try {
+    await setup();
+    const rules = screen.getByText('Rules by agent').closest('details')!;
+    rules.open = true;
+    const agentRules = within(
+      screen.getByRole('list', { name: 'One always-allowed tools' }),
+    );
+    expect(
+      agentRules.getAllByRole('listitem').map((row) => row.textContent),
+    ).toEqual([
+      'Read · Applies to eligible calls the engine asks about',
+      'mcp/* · This rule does not apply',
+    ]);
+  } finally {
+    adapter.toolPolicy = original;
+  }
 });

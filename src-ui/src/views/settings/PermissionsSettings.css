@@ -67,3 +67,15 @@
   max-inline-size: 100%;
   min-inline-size: 0;
 }
+
+.permissions-settings__exceptions {
+  inline-size: 100%;
+  border-collapse: collapse;
+  overflow-wrap: anywhere;
+}
+
+.permissions-settings__exceptions :is(th, td) {
+  text-align: start;
+  padding: var(--k-space-2);
+  border-block-end: var(--k-border-thin) solid var(--k-line);
+}

@@ -27,17 +27,6 @@ import {
   resolveEffectiveApprovalMode,
 } from '../../utils/approvalMode';
 
-const SOURCE_LABEL = {
-  'session override': 'This chat',
-  'agent default': 'Agent',
-  'project default': 'Project',
-  'project last used': 'Last used in this Project',
-  'project unavailable': 'Project',
-  'account default': 'Your defaults',
-  'station default': 'Station default',
-  'adapter default': 'Engine settings',
-} as const;
-
 export function PermissionsPreview({
   projects,
   agents,
@@ -91,25 +80,42 @@ export function PermissionsPreview({
       : resolved.source === 'session override'
         ? resolved.mode
         : managed.clamp(resolved.mode);
-  const source =
+  const reasonBySource: Record<typeof resolved.source, string> = {
+    'session override': 'you chose it in this chat.',
+    'agent default': `the ${agent?.name} agent sets it.`,
+    'project default': `the ${project?.name} project sets it.`,
+    'project last used': `it was last used in the ${project?.name} project.`,
+    'project unavailable': '',
+    'account default':
+      accountEngine &&
+      account.data?.values.interactiveApprovalModes?.[accountEngine]
+        ? 'the engine exception sets it.'
+        : 'your defaults set it.',
+    'station default': 'the station default sets it.',
+    'adapter default': 'the engine decides.',
+  };
+  const reason =
     requestedMode !== resolved.mode
-      ? 'Managed limit'
-      : resolved.source === 'account default' &&
-          accountEngine &&
-          account.data?.values.interactiveApprovalModes?.[accountEngine]
-        ? 'Engine exception'
-        : SOURCE_LABEL[resolved.source];
+      ? 'the managed limit caps it.'
+      : reasonBySource[resolved.source];
 
   return (
     <div className="content-stack">
       <h4>
         Preview{' '}
         <InfoTip label="Preview">
-          See which mode a new chat, Agent or Project would request from saved
-          settings.
+          <p>
+            Preview shows what a new chat would start with under today's
+            settings, and which level decided it. It changes nothing.
+          </p>
+          <p>
+            To set a different mode for one engine, project or agent, add an
+            exception below.
+          </p>
         </InfoTip>
       </h4>
       <div className="permissions-settings__choices">
+        <span>A new chat in</span>
         <Select
           aria-label="Preview project"
           value={project?.slug ?? ''}
@@ -201,8 +207,8 @@ export function PermissionsPreview({
         />
       ) : agent || selectedEngine ? (
         <output>
-          New chat mode <strong>{approvalModeLabel(requestedMode)}</strong> ·{' '}
-          {source}
+          would start in <strong>{approvalModeLabel(requestedMode)}</strong>,{' '}
+          because {reason}
         </output>
       ) : (
         <p>Choose an Agent or engine to see the mode.</p>

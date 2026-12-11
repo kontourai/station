@@ -5,7 +5,12 @@ import {
 } from '@kontourai/station-connect';
 import { isApprovalMode } from '@kontourai/station-contracts/provider';
 import type { UsageRollup } from '@kontourai/station-contracts/usage-rollup';
-import { fetchPairedDevices } from '@kontourai/station-sdk';
+import {
+  fetchPairedDevices,
+  useAgentsQuery,
+  useIntegrationsQuery,
+  useModelConnectionsQuery,
+} from '@kontourai/station-sdk';
 import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
 import {
   DEFAULT_CLIENT_REQUEST_TIMEOUT_MS,
@@ -17,7 +22,9 @@ import {
 } from '@kontourai/station-sdk/usage-rollup-query';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { agentRunnability } from '../../components/agent-runnability';
 import { Button } from '../../components/Button';
+import { InlineLink } from '../../components/InlineLink';
 import { useStationConditions } from '../../components/notifications/StationConditions';
 import { openStationDetails } from '../../components/notifications/stationDetailsEvents';
 import { PageCallout } from '../../components/PageCallout';
@@ -31,6 +38,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfigSnapshot } from '../../contexts/ConfigContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { navigationStore } from '../../contexts/navigation-store';
+import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import {
@@ -42,6 +50,7 @@ import {
   resolveThemeMode,
   subscribeSystemThemeMode,
 } from '../../lib/theme-mode';
+import { chatRegion } from '../../regions/region-model';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { useDevicesWithAccess } from '../station/useStationData';
@@ -77,21 +86,42 @@ function AreaCards({
 
 const stationTokenWindow = {
   days: 7,
-  groupBy: 'station',
+  groupBy: 'day',
   localOnly: true,
 } as const;
 
-function stationTokens(usage: UsageRollup): string {
+function stationTokens(usage: UsageRollup): ReactNode {
   const measured = usage.rows.filter(
     (row) => row.inputTokens !== undefined || row.outputTokens !== undefined,
   );
   if (!measured.length) return 'Not reported';
+  const totals = new Map<string, number>();
+  for (const { day, inputTokens, outputTokens } of measured) {
+    if (!day) continue;
+    totals.set(
+      day,
+      (totals.get(day) ?? 0) + (inputTokens ?? 0) + (outputTokens ?? 0),
+    );
+  }
   const sum = measured.reduce(
     (sum, row) => sum + (row.inputTokens ?? 0) + (row.outputTokens ?? 0),
     0,
   );
   const partial = usage.coverage.some(({ state }) => state !== 'complete');
-  return `${partial ? 'At least ' : ''}${sum.toLocaleString()}`;
+  const values = [...totals].sort(([a], [b]) => a.localeCompare(b));
+  const max = Math.max(1, ...totals.values());
+  return (
+    <>
+      {values.length > 0 && (
+        <span className="settings-overview__token-bars" aria-hidden="true">
+          {values.map(([day, value]) => (
+            <span key={day} style={{ height: `${(value / max) * 100}%` }} />
+          ))}
+        </span>
+      )}
+      {`${partial ? 'At least ' : ''}${sum.toLocaleString()}`}
+    </>
+  );
 }
 
 function ActiveStationFacts() {
@@ -138,7 +168,7 @@ function StationOverviewFacts({
 }: {
   mode: string;
   devices: ReactNode;
-  tokens: string;
+  tokens: ReactNode;
 }) {
   return (
     <dl className="settings-overview__station-facts">
@@ -151,7 +181,7 @@ function StationOverviewFacts({
         <dd>{devices}</dd>
       </div>
       <div>
-        <dt>Tokens (7 days)</dt>
+        <dt>Tokens, 7 days</dt>
         <dd>{tokens}</dd>
       </div>
     </dl>
@@ -297,6 +327,10 @@ export function SettingsOverview({
 }) {
   const account = useAccountPreferences();
   const device = useDeviceSettings();
+  const regionModel = useRegionModelOptional();
+  const dockPosition = regionModel
+    ? chatRegion(regionModel.regions)
+    : device.dockSlotPlacement;
   const resolvedTheme = useSyncExternalStore(subscribeSystemThemeMode, () =>
     resolveThemeMode(device.theme),
   );
@@ -306,34 +340,36 @@ export function SettingsOverview({
         ? 'Signed in'
         : account.status === 'device'
           ? 'On this device'
-          : 'Unavailable',
-    Appearance:
+          : account.status === 'loading'
+            ? 'Loading'
+            : 'Unavailable',
+    Theme:
       device.theme === 'system'
         ? `System, ${resolvedTheme} now`
         : resolvedTheme === 'dark'
           ? 'Dark'
           : 'Light',
-    'Chat preferences': `${device.modelPickerPreferences?.favorites?.length ?? 0} favorites`,
+    'Chat and voice': `${device.modelPickerPreferences?.favorites?.length ?? 0} favorites`,
+    'Show estimates': device.showEstimatedCosts ? 'On' : 'Off',
+    Notifications: device.featureSettings?.pushNotificationsEnabled
+      ? 'Push on'
+      : 'Push off',
+    'Keyboard shortcuts': Object.keys(device.shortcutOverrides ?? {}).length
+      ? 'Customized'
+      : 'Defaults',
   };
   const deviceValues = {
     'Chat layout': {
       bottom: 'Dock at the bottom',
       left: 'Dock on the left',
       right: 'Dock on the right',
-    }[device.dockSlotPlacement],
+    }[dockPosition ?? device.dockSlotPlacement],
     Sounds: Object.values(
       device.featureSettings?.notificationSounds ?? {},
     ).some((sound) => sound !== 'none')
       ? 'On'
       : 'Off',
-    'Estimated costs': device.showEstimatedCosts ? 'On' : 'Off',
-    Notifications: device.featureSettings?.pushNotificationsEnabled
-      ? 'Push on'
-      : 'Push off',
-    Voice: device.sttProvider ? 'Push to talk' : 'Off',
-    'Keyboard shortcuts': Object.keys(device.shortcutOverrides ?? {}).length
-      ? 'Customized'
-      : 'Defaults',
+    'Voice input': device.sttProvider ? 'Push to talk' : 'Off',
   };
   const { activeConnection, connections } = useConnections();
   const name = useActiveStationName() ?? 'This Station';
@@ -429,8 +465,8 @@ export function SettingsOverview({
             ))}
         </PageGroupList>
         <p>
-          Owners can change their Station settings. Members have read-only
-          access.
+          What you can change on a Station depends on your access. Members see
+          its settings but can't change them.
         </p>
         <Button
           size="sm"
@@ -445,11 +481,7 @@ export function SettingsOverview({
         )}
       </PageGroup>
       <PageGroupList>
-        <PageRow
-          title="Customize"
-          description="Agents, engines, tools and knowledge"
-          to="/customize"
-        />
+        {activeConnection && <CustomizeSummary />}
         <PageRow
           title="Feature previews"
           to={hrefForSection('feature-previews')}
@@ -458,4 +490,30 @@ export function SettingsOverview({
       </PageGroupList>
     </div>
   );
+}
+
+function CustomizeSummary() {
+  const { data: agents, catalogState } = useAgentsQuery();
+  const { data: providers } = useModelConnectionsQuery();
+  const { data: tools } = useIntegrationsQuery();
+  const counts = [
+    agents &&
+      catalogState !== 'reconciling' &&
+      `${plural(agents.filter((agent) => agentRunnability(agent).runnable).length, 'agent')} ready`,
+    providers && plural(providers.length, 'provider'),
+    tools && plural(tools.length, 'tool server'),
+  ];
+  return (
+    <PageRow
+      title="Agents, engines, tools and knowledge live in Customize"
+      description={["For the Station you're on", ...counts]
+        .filter(Boolean)
+        .join(' · ')}
+      control={<InlineLink to="/customize">Open Customize</InlineLink>}
+    />
+  );
+}
+
+function plural(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
