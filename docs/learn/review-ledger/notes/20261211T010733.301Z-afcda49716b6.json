@@ -1,0 +1,11 @@
+{
+  "revision": "b7112559dae564f80f2488136ebbb706af42bb07",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reviewed the Station chip and browser offline notice together. An offline browser gets the disconnected dot and the accessible Offline state. The visible label comes from the web shell notice.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed Station chip rendering and the full-screen chat toolbar trigger. The offline chip state and name agree with the connection role described here. The full-screen dock still owns the connection control when it hides the app header.","inputs":["docs/design/chat-composer.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed the Station menu trigger and the current condition that draws its state label. The indicator and accessible name use the same presentation decision. The keyboard handoff still uses the same trigger. The historical browser observations retain their original scope.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "b7112559dae564f80f2488136ebbb706af42bb07",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the Connections guide update on the offline chip against the saved Station and device relationships. The offline label describes reachability. Pairing, approval and execution authority follow the same paths described in this guide.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}
