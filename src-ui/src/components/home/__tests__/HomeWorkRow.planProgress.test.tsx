@@ -136,7 +136,7 @@ describe("Home rows show the Session's agent-reported plan (#4695)", () => {
       screen.getByRole('img', {
         name: 'Agent-reported plan: 1 of 2 steps done, waiting',
       }).textContent,
-    ).toBe('Agent plan 1/2 · Waiting');
+    ).toBe('Agent plan 1/2 · Needs you');
     cleanup();
 
     windows['thread-1'] = planWindow('running', ['completed', 'pending'], {
@@ -157,7 +157,7 @@ describe("Home rows show the Session's agent-reported plan (#4695)", () => {
       screen.getByRole('img', {
         name: 'Agent-reported plan: 1 of 2 steps done, stopped',
       }).textContent,
-    ).toBe('Agent plan 1/2 · Stopped');
+    ).toBe('Agent plan 1/2 · Ended');
     expect(useOrchestrationSessionActivityQuery).toHaveBeenCalledWith(
       'thread-1',
       undefined,

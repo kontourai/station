@@ -321,7 +321,7 @@ describe('what a screen reader and a ticking clock each get', () => {
     expect(screen.getByText('1m').getAttribute('aria-hidden')).toBe('true');
     expect(
       screen.getByRole('button', {
-        name: /^Migrate sessions table.*Running · Bash.*station/,
+        name: /^Migrate sessions table.*Working · Bash.*station/,
         description: 'Running for 1 minute',
       }),
     ).toBeTruthy();
@@ -1787,7 +1787,7 @@ it('renders the answer rung for an input request after server projection', () =>
       pendingReview: false,
     }),
   );
-  expect(statusText()).toBe('Needs input');
+  expect(statusText()).toBe('Needs you');
 });
 
 describe('a collapsed inbox section that holds the open chat', () => {
