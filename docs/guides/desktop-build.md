@@ -475,7 +475,10 @@ assets receive the resolved policy through Tauri; the external Vite
 development server imports the base map, sends it as an HTTP response header,
 and adds one process-random script nonce to its transformed nonce marker.
 Tauri asset-CSP mutation remains enabled, allowing its build to add the
-hashes/nonces that bundled assets require.
+hashes/nonces that bundled assets require. A
+[custom frontend](development.md#use-a-custom-frontend-in-the-desktop-app)
+is served through the same policy without the bundled build's hashes. Tauri
+still fills its per-response nonce marker.
 
 | Directive | Rationale |
 | --- | --- |

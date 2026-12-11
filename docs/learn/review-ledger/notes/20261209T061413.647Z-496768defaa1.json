@@ -1,0 +1,9 @@
+{
+  "revision": "e609125b01753eab4ab3c583a98928861250d47f",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"desktop_companion.rs now takes the custom frontend offer flag, appends View > Use Custom Frontend and Restore Bundled Frontend to the macOS menu only when offered, and routes those menu ids to custom_frontend. Quit handling, the window-action allowlist and the absence of a Windows/Linux app menu are unchanged.","inputs":["src-desktop/src/desktop_companion.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"desktop_companion.rs now takes the custom frontend offer flag, appends View > Use Custom Frontend and Restore Bundled Frontend to the macOS menu only when offered, and routes those menu ids to custom_frontend. Quit handling, the window-action allowlist and the absence of a Windows/Linux app menu are unchanged.","inputs":["src-desktop/src/desktop_companion.rs"]}
+  ]
+}

@@ -186,7 +186,9 @@
 
     "scripts/merge-queue-dequeue.mjs",
 
-    "scripts/__tests__/merge-queue-dequeue.test.ts"
+    "scripts/__tests__/merge-queue-dequeue.test.ts",
+
+    "src-desktop/src/custom_frontend.rs"
   ],
 
   "checks": [
