@@ -749,6 +749,7 @@ describe('delegated task result delivery (#3158)', () => {
     const turnId = 'initial-remote-turn';
     const clientTurnId = 'portable-delegation-request';
     let credential = 'first-grant';
+    let supportsAttemptSettlement = true;
     const forwarder = createRemoteStationForwarder({
       ssh: {
         list: () => [],
@@ -813,7 +814,7 @@ describe('delegated task result delivery (#3158)', () => {
         }),
       }),
     );
-    vi.stubGlobal('fetch', async (request: string, init?: RequestInit) => {
+    const fetchPeer = vi.fn(async (request: string, init?: RequestInit) => {
       const url = new URL(request);
       if (url.origin === apiBase) expect(init?.redirect).toBe('error');
       if (url.pathname === '/.well-known/station/v1') {
@@ -824,6 +825,9 @@ describe('delegated task result delivery (#3158)', () => {
                 capabilities: {
                   portableExecutionOffers: true,
                   delegationAttemptClaims: true,
+                  ...(supportsAttemptSettlement
+                    ? { delegationAttemptSettlement: true }
+                    : {}),
                 },
               }
             : { environmentId: 'environment-sender' },
@@ -877,6 +881,7 @@ describe('delegated task result delivery (#3158)', () => {
       settlementReads += 1;
       return receiverRoutes.request(url.pathname + url.search);
     });
+    vi.stubGlobal('fetch', fetchPeer);
     try {
       const unavailable = await routes(first, PARENT, () => 'running', {
         remoteEnvironmentId: environmentId,
@@ -894,6 +899,20 @@ describe('delegated task result delivery (#3158)', () => {
         forwarder,
         peerPreviewEnabled: true,
       });
+      supportsAttemptSettlement = false;
+      fetchPeer.mockClear();
+      const unsupported = await caller.requestDelegation(
+        'do the work',
+        clientTurnId,
+      );
+      expect(unsupported.status).toBe(403);
+      expect(await unsupported.json()).toMatchObject({
+        code: 'delegation_attempt_unsupported',
+      });
+      expect(
+        fetchPeer.mock.calls.some(([, init]) => init?.method === 'POST'),
+      ).toBe(false);
+      supportsAttemptSettlement = true;
       const failed = await caller.requestDelegation(
         'do the work',
         clientTurnId,
@@ -939,8 +958,10 @@ describe('delegated task result delivery (#3158)', () => {
         },
       });
       afterRestart = recover(restarted);
+      fetchPeer.mockClear();
       afterRestart.start();
       await afterRestart.idle();
+      expect(fetchPeer).not.toHaveBeenCalled();
       expect(readAttempts).toHaveLength(0);
       expect(restarted.starts).toHaveLength(0);
       // Simulate the original credential becoming available again.
@@ -971,6 +992,18 @@ describe('delegated task result delivery (#3158)', () => {
         parentConversationId: PARENT,
         remoteAttempt: { attemptId: postAttempts[0], turnId },
       });
+      const ordinarySettlement = receiver.delivery.readChildSettlement(taskId);
+      expect(ordinarySettlement?.output).toBe('the unrelated later result');
+      expect(
+        restarted.delivery.recordRead({
+          taskReference: taskId,
+          readerConversationId: PARENT,
+          status: 'completed',
+          remoteEnvironmentId: environmentId,
+          remoteSessionId: 'a-successor-session',
+          remoteSettlement: ordinarySettlement,
+        }),
+      ).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
       await restarted.delivery.idle();
       expect(settlementReads).toBe(1);

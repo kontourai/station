@@ -2284,7 +2284,12 @@ export class DelegationResultDelivery {
     if (!owner || owner.parentConversationId !== input.readerConversationId)
       return false;
     if (owner.remoteEnvironmentId) {
-      if (!input.remoteSessionId || !input.remoteSettlement) return false;
+      if (
+        owner.remoteAttempt ||
+        !input.remoteSessionId ||
+        !input.remoteSettlement
+      )
+        return false;
       this.recordRemoteSettlement(
         owner,
         input.remoteSessionId,

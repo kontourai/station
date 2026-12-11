@@ -66,12 +66,19 @@ requires a separate operator decision. A storage refusal starts no remote work.
 A confirmed reply can arm result delivery to the recorded parent. After a lost
 reply or restart, the sender looks up the original attempt using the same peer
 credential and address. Only an accepted claim with its initial turn can restore
-that watch. A missing, preparing, unreachable, or
+that watch. Recovery waits for the recorded calling Task to have a current
+Session that can receive the result. A missing, preparing, unreachable, or
 unresolved claim remains subject to read-only recovery for up to seven days.
-The sender retains request keys beyond that window to prevent replay. The preview
-holds up to 1,024 records and refuses new work at capacity. Turning it off stops
-new tracked requests. Existing records still reconcile within their original
-scope. Both Stations need the current build for turn-specific result delivery.
+The sender retains request keys beyond that window to prevent replay. The sender
+and receiver each hold up to 1,024 records and refuse new tracked work at
+capacity. Turning the preview off stops new tracking. Existing records still
+reconcile within their original scope.
+
+The sender requires both `delegationAttemptClaims` and
+`delegationAttemptSettlement` in the runner's handshake before sending a
+preview-managed request. Personal Stations advertise turn-specific results.
+An ordinary Task read can show a later turn. A
+recovered result watch stays open until it has the original accepted turn.
 
 ## Lookup
 

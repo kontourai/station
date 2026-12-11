@@ -379,6 +379,7 @@ interface StationHandshake {
   capabilities?: {
     portableExecutionOffers?: boolean;
     delegationAttemptClaims?: boolean;
+    delegationAttemptSettlement?: boolean;
     executionPreparation?: boolean;
     delegatedInputAnswers?: boolean;
   };
@@ -6178,8 +6179,10 @@ export async function delegateTask(
     // would silently strip the field and the sender would believe a durable
     // claim exists when none does.
     if (
-      (input.delegationAttemptId || input.peerAttemptRecovery) &&
-      handshake.capabilities?.delegationAttemptClaims !== true
+      ((input.delegationAttemptId || input.peerAttemptRecovery) &&
+        handshake.capabilities?.delegationAttemptClaims !== true) ||
+      (input.peerAttemptRecovery &&
+        handshake.capabilities?.delegationAttemptSettlement !== true)
     ) {
       throw new ReceiverExecutionRefusal(
         'delegation_attempt_unsupported',
