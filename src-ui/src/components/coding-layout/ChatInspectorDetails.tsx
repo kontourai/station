@@ -1,6 +1,11 @@
+import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
 import type { EngineAccountUsage } from '@kontourai/station-contracts/engine-accounts';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import type { ApiRequestScope } from '@kontourai/station-sdk';
+import {
+  type ApiRequestScope,
+  getJson,
+  useApiQuery,
+} from '@kontourai/station-sdk';
 import {
   EngineAccountRequestError,
   useEngineAccountsQuery,
@@ -48,7 +53,7 @@ export interface ChatInspectorData {
   onOpenTools?: () => void;
 }
 
-function weeklyRemaining(usage: EngineAccountUsage | undefined) {
+function weeklyUsedPercent(usage: EngineAccountUsage | undefined) {
   if (usage?.status !== 'ok') return undefined;
   const window = usage.windows.find(
     (entry) =>
@@ -57,9 +62,7 @@ function weeklyRemaining(usage: EngineAccountUsage | undefined) {
         ? entry.durationSeconds === 7 * 24 * 3600
         : entry.id === 'seven-day' || entry.id === 'weekly'),
   );
-  return window
-    ? Math.round(Math.max(0, Math.min(100, 100 - window.usedPercent)))
-    : undefined;
+  return window?.usedPercent;
 }
 
 export function ChatInspectorAccount({
@@ -74,12 +77,10 @@ export function ChatInspectorAccount({
   children: (data: { account?: string; weekly?: number }) => React.ReactNode;
 }) {
   const accounts = useEngineAccountsQuery(connectionId, scope, true);
-  const accountError =
-    accounts.isError &&
-    !(
-      accounts.error instanceof EngineAccountRequestError &&
-      accounts.error.status === 404
-    );
+  const noProfileAccounts =
+    accounts.error instanceof EngineAccountRequestError &&
+    accounts.error.status === 404;
+  const accountError = accounts.isError && !noProfileAccounts;
   const active = accounts.data?.accounts.find(
     (account) => account.ref === accounts.data?.activeProfileRef,
   );
@@ -89,12 +90,48 @@ export function ChatInspectorAccount({
     scope,
     showUsage && !!active,
   );
+  const quota = useApiQuery(
+    [
+      'inspector-connection-quota',
+      scope.apiBase,
+      scope.authorityKey,
+      connectionId,
+    ],
+    async (signal): Promise<ConnectionQuotaResult | null> => {
+      const response = await getJson(
+        `${scope.apiBase}/api/connections/${encodeURIComponent(connectionId)}/quota`,
+        { requestScope: scope, signal },
+      );
+      if (response.status === 404) return null;
+      if (!response.ok) throw new EngineAccountRequestError(response.status);
+      return response.json();
+    },
+    {
+      enabled: showUsage && noProfileAccounts,
+      retry: false,
+      staleTime: 30_000,
+    },
+  );
+  const used = !showUsage
+    ? undefined
+    : noProfileAccounts
+      ? quota.data?.kind === 'snapshot'
+        ? quota.data.snapshot.windows.find(
+            (window) => window.windowDurationMins === 7 * 24 * 60,
+          )?.usedPercent
+        : undefined
+      : weeklyUsedPercent(usage.data);
+  const refetch = accountError
+    ? accounts.refetch
+    : noProfileAccounts
+      ? quota.refetch
+      : usage.refetch;
   return (
     <>
-      {(accounts.isLoading || usage.isLoading) && (
+      {(accounts.isLoading || usage.isLoading || quota.isLoading) && (
         <SkeletonBlock count={1} label="Loading engine account" />
       )}
-      {(accountError || usage.isError) && (
+      {(accountError || usage.isError || quota.isError) && (
         <ErrorState
           variant="compact"
           title={
@@ -102,20 +139,15 @@ export function ChatInspectorAccount({
               ? 'Couldn’t read engine account'
               : 'Couldn’t read weekly limit'
           }
-          action={
-            <Button
-              onClick={() =>
-                void (accountError ? accounts.refetch() : usage.refetch())
-              }
-            >
-              Retry
-            </Button>
-          }
+          action={<Button onClick={() => void refetch()}>Retry</Button>}
         />
       )}
       {children({
         account: active?.label,
-        weekly: showUsage ? weeklyRemaining(usage.data) : undefined,
+        weekly:
+          used === undefined
+            ? undefined
+            : Math.round(Math.max(0, Math.min(100, 100 - used))),
       })}
     </>
   );

@@ -19,11 +19,7 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
-import type {
-  EngineAccounts,
-  EngineAccountUsage,
-  EngineAccountUsageWindow,
-} from '@kontourai/station-contracts/engine-accounts';
+import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
 import type { ApiRequestScope } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -62,8 +58,9 @@ import {
 const accountRead = vi.hoisted(
   (): {
     scope?: ApiRequestScope & { isCurrent: () => boolean };
-    windows: EngineAccountUsageWindow[];
-  } => ({ windows: [] }),
+    quota?: ConnectionQuotaResult;
+    quotaReads: number;
+  } => ({ quotaReads: 0 }),
 );
 const renderFault = vi.hoisted(() => ({ enabled: false }));
 /** The conversation the dock showed before a deep link asked for another. */
@@ -290,50 +287,32 @@ vi.mock('../components/chat/ShareIntakeController', () => ({
   ShareIntakeController: () => null,
 }));
 
-vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('@kontourai/station-sdk/engine-accounts')
-  >()),
-  useEngineAccountsQuery: (id: string) => ({
-    data:
+vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('@kontourai/station-sdk/engine-accounts')
+    >();
+  return {
+    ...actual,
+    useEngineAccountsQuery: (id: string) =>
       id === 'future-engine-local'
-        ? ({
-            engine: 'codex',
-            activeProfileRef: null,
-            accounts: [
-              {
-                ref: null,
-                label: 'Default',
-                authState: 'authenticated',
-                login: 'unavailable',
-              },
-            ],
-          } satisfies EngineAccounts)
-        : undefined,
-  }),
-  useEngineAccountUsageQuery: (
-    id: string,
-    _ref: string | null,
-    _scope: ApiRequestScope,
-    enabled: boolean,
-  ) => ({
-    data:
-      enabled && id === 'future-engine-local'
-        ? ({
-            status: 'ok',
-            windows: accountRead.windows,
-            fetchedAt: '2026-12-11T08:00:00Z',
-            exhausted: false,
-          } satisfies EngineAccountUsage)
-        : undefined,
-  }),
-}));
+        ? { isError: true, error: new actual.EngineAccountRequestError(404) }
+        : {},
+    useEngineAccountUsageQuery: () => ({}),
+  };
+});
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@kontourai/station-sdk')>();
   return {
     ...actual,
+    getJson: (...args: Parameters<typeof actual.getJson>) =>
+      args[0] ===
+        'http://test.local/api/connections/future-engine-local/quota' &&
+      accountRead.quota
+        ? Promise.resolve(Response.json(accountRead.quota))
+        : actual.getJson(...args),
     fetchConversationById: (...args: unknown[]) =>
       fetchConversationById(...args),
     telemetry: { track: () => {} },
@@ -364,7 +343,8 @@ function params() {
 
 beforeEach(() => {
   accountRead.scope = undefined;
-  accountRead.windows = [];
+  accountRead.quota = undefined;
+  accountRead.quotaReads = 0;
   renderFault.enabled = false;
   shown.session = null;
   shown.sessions = [];
@@ -845,28 +825,42 @@ test('a built-in Chat render error in the hydrated dock offers kernel recovery a
   }
 });
 
-test.each([604800, 18000])(
-  'Details shows a limit only for a weekly account window (%s seconds)',
-  async (durationSeconds) => {
+test.each([10080, 300])(
+  'Details shows a limit only for a weekly account window (%s minutes)',
+  async (windowDurationMins) => {
     accountRead.scope = {
       apiBase: 'http://test.local',
       authorityKey: 'owner',
       isCurrent: () => true,
     };
-    accountRead.windows = [
-      {
-        id: 'account-allowance',
-        label: 'Account allowance',
-        durationSeconds,
-        usedPercent: 38,
+    accountRead.quota = {
+      kind: 'snapshot',
+      snapshot: {
+        provider: 'openai',
+        connectionId: 'future-engine-local',
+        accountScope: 'global',
+        source: 'provider-reported',
+        observedAt: '2026-12-11T08:00:00Z',
+        windows: [
+          {
+            id: 'account-allowance',
+            windowDurationMins,
+            observedAt: '2026-12-11T08:00:00Z',
+            usedPercent: 38,
+          },
+        ],
       },
-    ];
+    };
     mountExistingRouteChat({ provider: 'openai' });
     await screen.findByTestId('reader');
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
     const usage = within(await screen.findByRole('region', { name: 'Usage' }));
-    if (durationSeconds === 604800) {
+    await waitFor(() =>
+      expect(usage.queryByText('Loading engine account')).toBeNull(),
+    );
+    expect(accountRead.quotaReads).toBe(1);
+    if (windowDurationMins === 10080) {
       expect(usage.getByText('62% week left')).toBeTruthy();
     } else {
       expect(usage.queryByText('Weekly limit')).toBeNull();
