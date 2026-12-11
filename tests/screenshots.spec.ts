@@ -939,9 +939,18 @@ function fulfillScheduleGalleryJobFixture(route: Route): Promise<void> {
 
 function fulfillAgentsEmptyFixture(route: Route): Promise<void> {
   return route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({ success: true, data: [] }),
+    json: {
+      success: true,
+      data: [
+        {
+          slug: 'station',
+          name: 'Station Assistant',
+          available: false,
+          unavailableReason:
+            'No enabled LLM provider connection is configured.',
+        },
+      ],
+    },
   });
 }
 
@@ -1182,6 +1191,17 @@ async function cleanupNotRunnableAgentApi(page: Page): Promise<void> {
     `**/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}/tools`,
     fulfillNotRunnableAgentTools,
   );
+}
+
+async function editGalleryAgentName(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Rename agent', exact: true }).click();
+  const name = page.getByRole('textbox', { name: 'Agent name', exact: true });
+  await name.fill('Customer Support Agent');
+  await name.press('Enter');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toHaveCount(1);
+  await expect(save).toBeEnabled();
+  return save;
 }
 
 /**
@@ -8742,12 +8762,7 @@ const SCREENS: Screen[] = [
     viewport: MOBILE,
   },
   {
-    // archive#4521 item 4: on a touch/narrow surface DetailHeader's own
-    // sticky footer (`.detail-header__mobile-footer`, `position: fixed`) is
-    // the editor's ONE save affordance now — proves it, and only it, is
-    // present: the header row's own copy no longer mounts here (gated on
-    // `useIsMobile()`), which is what put two Save controls on screen at
-    // once before this fix.
+    // S1 only shows Save after an edit. On a phone the footer owns it.
     name: 'mobile-agent-editor-save-footer',
     title: 'Mobile — Agent editor save footer',
     path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,
@@ -8756,9 +8771,15 @@ const SCREENS: Screen[] = [
     waitFor: '.detail-header__mobile-footer',
     afterGoto: async (page) => {
       try {
+        const save = await editGalleryAgentName(page);
+        const footer = page.locator('.agent-page__mobile-actions');
         await expect(
-          page.locator('.agent-editor__save-btn').filter({ visible: true }),
-        ).toHaveCount(1);
+          footer.getByRole('button', { name: 'Save', exact: true }),
+        ).toBeVisible();
+        await expect(
+          footer.getByRole('button', { name: 'Discard', exact: true }),
+        ).toBeVisible();
+        await expect(save).toBeInViewport();
       } finally {
         await cleanupNotRunnableAgentApi(page);
       }
@@ -8767,21 +8788,23 @@ const SCREENS: Screen[] = [
   {
     name: 'mobile-agent-editor-project-control',
     title: 'Mobile — Project control above the save footer',
-    path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,
+    path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}/permissions`,
     viewport: MOBILE,
     beforeGoto: seedNotRunnableAgentApi,
     waitFor: '.detail-header__mobile-footer',
     afterGoto: async (page) => {
       try {
-        await page.mouse.move(200, 600);
-        await page.mouse.wheel(0, 350);
-        const project = page.locator('#ae-project');
+        await editGalleryAgentName(page);
+        const project = page.getByRole('combobox', {
+          name: 'Belongs to project',
+        });
+        await expect(project).toHaveValue('');
         await project.click({ trial: true });
         await expect
           .poll(async () => {
             const control = await project.boundingBox();
             const footer = await page
-              .locator('.detail-header__mobile-footer')
+              .locator('.agent-page__mobile-actions')
               .boundingBox();
             return (
               !!control &&
@@ -8827,14 +8850,18 @@ const SCREENS: Screen[] = [
       },
       afterGoto: async (page) => {
         try {
-          // Stability guard: the mocked, empty `/api/agents` response can still
-          // land a beat after the generic post-navigation settle, leaving a
-          // loading skeleton on screen instead of the converged `Empty` tile.
-          // Assert the actual empty-state copy is visible immediately before the
-          // shot rather than trusting the fixed settle delay.
-          await expect(page.getByText('No agents yet')).toBeVisible({
-            timeout: 10_000,
-          });
+          const authored = page.getByRole('region', { name: 'Your agents' });
+          await expect(
+            authored.getByText('No agents of your own yet'),
+          ).toBeVisible();
+          await expect(
+            authored.getByRole('button', { name: 'New agent' }),
+          ).toBeEnabled();
+          await expect(
+            page
+              .getByRole('region', { name: 'Ready-made' })
+              .getByRole('link', { name: /Station Assistant/ }),
+          ).toBeVisible();
         } finally {
           await cleanup();
         }
@@ -9136,11 +9163,7 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // archive#4521 item 3: the "Agent actions" (Duplicate/Delete) popover,
-    // opened from its real "More actions" trigger in the agent editor's
-    // sticky header — proves it renders anchored beneath the trigger, not
-    // floating mid-screen (the orphaned-popover regression: `anchorRef`
-    // with no overlay/panel classes to spend that measurement).
+    // Capture the desktop action menu anchored to the Agent page header.
     name: 'overlay-agent-actions-menu',
     title: 'Overlay — Agent actions menu',
     path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,
@@ -9149,15 +9172,34 @@ const SCREENS: Screen[] = [
     waitFor: '.agent-inline-editor',
     afterGoto: async (page) => {
       try {
-        const trigger = page.getByRole('button', { name: 'More actions' });
-        await trigger.waitFor({ timeout: 10_000 });
+        const trigger = page.getByRole('button', {
+          name: 'More actions',
+          exact: true,
+        });
         await trigger.click();
+        const menu = page.getByRole('menu', {
+          name: 'More actions',
+          exact: true,
+        });
         await expect(
-          page.getByRole('dialog', { name: 'Agent actions' }),
-        ).toBeVisible({ timeout: 10_000 });
-        await expect(
-          page.getByRole('menuitem', { name: 'Duplicate' }),
+          menu.getByRole('menuitem', { name: 'Duplicate', exact: true }),
         ).toBeVisible();
+        await expect(
+          menu.getByRole('menuitem', { name: 'Delete', exact: true }),
+        ).toBeVisible();
+        await expect
+          .poll(async () => {
+            const anchor = await trigger.boundingBox();
+            const panel = await menu.boundingBox();
+            return (
+              !!anchor &&
+              !!panel &&
+              Math.abs(panel.x + panel.width - anchor.x - anchor.width) <= 2 &&
+              panel.y >= anchor.y + anchor.height &&
+              panel.y - anchor.y - anchor.height <= 16
+            );
+          })
+          .toBe(true);
       } finally {
         await cleanupNotRunnableAgentApi(page);
       }
