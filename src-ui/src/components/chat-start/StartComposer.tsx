@@ -550,11 +550,9 @@ export function StartComposer({
       className="start-composer__chip start-composer__chip--model"
       aria-haspopup="dialog"
       aria-label={
-        agentModel
-          ? agentIdentity.accessibleName
-          : `${agentIdentity.accessibleName}${agentName ? ',' : ':'} Not reported`
+        agentIdentity.accessibleName +
+        (agentModel ? '' : agentName ? ', Not reported' : ': Not reported')
       }
-      aria-description={agent.modelNote}
       title={agent.modelNote}
       disabled={!agent.agent}
       onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
