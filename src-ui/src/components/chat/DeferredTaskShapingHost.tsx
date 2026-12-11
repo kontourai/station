@@ -32,10 +32,9 @@ export function TaskShapingHost() {
   const authority = useHostRequestAuthorityScope();
   const navigation = useNavigationActions();
   const pending = useRef<TaskShapingOperation | null>(null);
-  const pendingDraft = useRef<{
-    controller: AbortController;
-    projectSlug?: string;
-  } | null>(null);
+  const pendingDraft = useRef<Pick<TaskShapingRequest, 'projectSlug'> | null>(
+    null,
+  );
   const [operation, setOperation] = useState<TaskShapingOperation | null>(null);
   const [Controller, setController] = useState<ComponentType<{
     operation: TaskShapingOperation | null;
@@ -54,16 +53,13 @@ export function TaskShapingHost() {
       return;
     }
     if (!request.source) {
-      const draft = {
-        controller: new AbortController(),
-        projectSlug: request.projectSlug,
-      };
+      const draft = { projectSlug: request.projectSlug };
       pendingDraft.current = draft;
       try {
         showChatPageOrDock(() => navigation.setDockState(true, true));
         const location = navigationStore.captureLocation();
         const isCurrent = () =>
-          !draft.controller.signal.aborted &&
+          pendingDraft.current === draft &&
           authority?.isCurrent() !== false &&
           navigationStore.isCurrentLocation(location);
         const opened = await openNewChatDraft(
@@ -145,7 +141,6 @@ export function TaskShapingHost() {
       const current = pending.current;
       pending.current = null;
       current?.dispose();
-      pendingDraft.current?.controller.abort();
       pendingDraft.current = null;
     };
   }, []);
