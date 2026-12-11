@@ -396,20 +396,28 @@ new chat with **Ask first** approvals, or enter an existing conversation ID in
 the proposal to keep that chat's approval settings. Choose a chat with
 restricted access. Station refuses to bind a chat with **Full access**.
 
-The home chat shows its inspector alongside the conversation. **Routines**
-uses cron in UTC. New routines start paused. Turn on **Scheduled** for
-recurring runs or choose **Run now** for one run. Choose **Remove** from the
-routine's actions to delete it. A routine sends the saved instructions and
-memory notes to the home chat. Changing the chat to **Full access** holds its
-routines. Switching the preview off
-holds scheduled runs and refuses routine turns still waiting to start. Turns
-already running continue.
+In the home chat inspector, **Routines** accepts a UTC cron schedule or a
+[signed inbound webhook](https://github.com/kontourai/station/blob/main/docs/guides/inbound-webhooks.md#wake-a-standing-agent-routine).
+New routines start paused. Turn on **Scheduled** or **Enabled** to activate
+the trigger. **Run now** runs the routine once, even when paused. The home
+chat receives the saved routine prompt, instructions, and memory notes.
+Station refuses new routine turns when the chat uses **Full access**.
+Deleting a routine, removing its Standing Agent, or switching off the
+preview also stops its queued turns before they start. Turns already running
+continue. Removing a Standing Agent keeps its home chat.
 
-The operator can choose a saved peer for the home chat and open it from Chats
-on that Station. The inspector manages routines for chats on this Station.
-**Reach from** stores channel references as part of the agent's setup.
-Removing a Standing Agent keeps its home chat and deletes its routines from
-Automations. Routine turns still waiting to start are refused.
+**Runs on** shows the chosen Station and the result of checking a saved
+peer's connection and access. Open a peer home chat from Chats on that
+Station. The inspector on this Station holds routine management for peer
+chats. To set up a routine there, enroll the chat as a Standing Agent on the
+peer itself.
+
+**Reach from** offers Discord channels already configured for the local
+home conversation. As the operator, choose **Bind** to enable messages from
+your linked Discord identity, or **Unbind** to stop them and any pending
+replies. Station checks the channel and linked identity on each delivery.
+Turning off the preview pauses delivery and keeps the binding. Phone push
+and Slack bindings are pending.
 
 For **Crash-durable Station Agent**, an output-limit message means you should start a new turn to continue. Recovery replay for finished turns (completed, failed or cancelled) expires after seven days; this cleanup does not delete conversation history.
 

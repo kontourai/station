@@ -30,6 +30,7 @@ import type {
   ExternalMonitorConfig,
   ExternalMonitorState,
 } from '@kontourai/station-contracts/external-monitor';
+import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-webhook';
 import {
   AUTOMATION_RUN_POLICY,
   SCHEDULER_RECENT_OUTCOMES_LIMIT,
@@ -83,6 +84,7 @@ export interface StoredSchedulerJob {
   displayName?: string;
   cron?: string;
   schedule?: Schedule;
+  eventTrigger?: SchedulerJob['eventTrigger'];
   prompt: string;
   agent?: string;
   enabled: boolean;
@@ -355,6 +357,11 @@ export type SchedulerClaimOutcome =
   | { kind: 'not-found' }
   | { kind: 'busy' }
   | SchedulerUnavailable;
+
+export type SchedulerWebhookAdmission = {
+  tokenId: string;
+  allows(job: StoredSchedulerJob): boolean;
+};
 
 export const SCHEDULER_STARTER_MANUAL_INTENT_CAPACITY = 100;
 export const SCHEDULER_STARTER_CHECK_JOB_NAME = 'station-starter-check';
@@ -703,6 +710,10 @@ export interface SchedulerLedger {
   ): SchedulerUpdateOutcome;
   remove(name: string, expectedJobId?: string): SchedulerRemoveOutcome;
   list(): SchedulerReadOutcome<StoredSchedulerJob[]>;
+  containsClaimedJob(
+    runId: string,
+    jobNamePrefix: string,
+  ): SchedulerReadOutcome<boolean>;
   listViews(now?: number): SchedulerReadOutcome<SchedulerJob[]>;
   rowIssues(): SchedulerReadOutcome<SchedulerRowIssue[]>;
   /**
@@ -719,6 +730,7 @@ export interface SchedulerLedger {
     now: number,
     expectedJobId?: string,
     requestKey?: string,
+    webhook?: SchedulerWebhookAdmission,
   ): SchedulerClaimOutcome;
   claimStarterManualIntent(
     operationId: string,
@@ -1565,6 +1577,21 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     return this.read(() => this.listUnsafe());
   }
 
+  containsClaimedJob(
+    runId: string,
+    jobNamePrefix: string,
+  ): SchedulerReadOutcome<boolean> {
+    return this.read(
+      () =>
+        this.db
+          .prepare(
+            `SELECT 1 FROM scheduler_claims JOIN scheduler_jobs USING (job_id)
+              WHERE run_id = ? AND instr(job_name, ?) = 1`,
+          )
+          .get(runId, jobNamePrefix) !== undefined,
+    );
+  }
+
   private readJobRows() {
     const rows = this.db
       .prepare(
@@ -1760,6 +1787,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     now: number,
     expectedJobId?: string,
     requestKey?: string,
+    webhook?: SchedulerWebhookAdmission,
   ): SchedulerClaimOutcome {
     const refused = this.refuseIfCorrupt();
     if (refused) return refused;
@@ -1769,6 +1797,14 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         if (
           !row ||
           (expectedJobId !== undefined && row.job_id !== expectedJobId)
+        )
+          return { kind: 'not-found' };
+        const job = parseStoredJob(row.data);
+        if (
+          webhook &&
+          (!job.enabled ||
+            job.eventTrigger?.tokenId !== webhook.tokenId ||
+            !webhook.allows(job))
         )
           return { kind: 'not-found' };
         // A key that already started a run is answered with that run, and
@@ -1823,12 +1859,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           return { kind: 'claimed', receipt: recovered };
         }
         if (this.claimRow(row.job_id)) return { kind: 'busy' };
-        const receipt = this.insertClaim(
-          parseStoredJob(row.data),
-          row.revision,
-          now,
-          true,
-        );
+        const receipt = this.insertClaim(job, row.revision, now, true);
         bind(receipt.id);
         return { kind: 'claimed', receipt };
       });
@@ -4890,7 +4921,12 @@ function parseStoredJob(value: string): StoredSchedulerJob {
   if (
     !parsed ||
     typeof parsed.name !== 'string' ||
-    typeof parsed.prompt !== 'string'
+    typeof parsed.prompt !== 'string' ||
+    (parsed.eventTrigger !== undefined &&
+      (parsed.eventTrigger?.kind !== 'inbound-webhook' ||
+        !isInboundWebhookTokenId(parsed.eventTrigger.tokenId) ||
+        parsed.cron !== undefined ||
+        parsed.schedule !== undefined))
   )
     throw new MalformedSchedulerJob('invalid-job');
   return parsed;
