@@ -250,6 +250,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'chatShowReasoning',
         'chatShowToolDetails',
         'showEstimatedCosts',
+        'replySignature',
         'chatFontSize',
         'dockSlotPlacement',
         // station#1954:

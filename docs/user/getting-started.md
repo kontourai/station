@@ -604,9 +604,9 @@ would. Write what you want done
 and choose **Start**. You do not need to choose anything first; the controls
 show what **Start** will use:
 
-- **Agent & model** shows the Agent’s icon, the model it will use, and any
-  effort you chose, such as **Opus · High**. Choose an Agent first. The model
-  picker shows models for that Agent’s engine in **Favorites**, **Recent**,
+- **Run settings** shows the Agent’s icon, the model it will use, and any
+  effort you chose, such as **Opus · High**. Choose an Agent first. **Model**
+  opens the **Agent & model** picker, which shows models for that Agent’s engine in **Favorites**, **Recent**,
   and **All**. Search covers the whole engine. Favorites from other engines
   stay saved and the picker counts them below the list.
   **Effort** shows the levels the selected model reports. **Speed** appears
@@ -645,7 +645,7 @@ show what **Start** will use:
   [**Prompt links**](settings.md#feature-previews) is on.
 
 With [**Start on several models**](settings.md#feature-previews) enabled, open
-**Agent & model** in the chat dock and choose **Add model** next to **Model**.
+**Run settings** in the chat dock and choose **Add model** next to **Model**.
 In a worktree Project on this Station, you can pick up to four models for
 the same request. If the current branch has no commit, make a first commit
 to use **Add model**.
@@ -671,7 +671,7 @@ project** clears it. Home and New Chat use the same composer and pickers;
 **Runs on <Station>** sits below the message box.
 
 When another Station is available, **Runs on <Station>** opens **Where this work
-runs**. Choose the Station, then its **Engine & model**. A Station that
+runs**. Choose the Station, then its Agent and model in **Run settings**. A Station that
 cannot take work right now is greyed out with its reason, such as
 **Recovering · server down or restarting** or **Unreachable**. With **Paired Station
 chats** enabled in Settings → Advanced → Feature previews, choose a Project
@@ -682,8 +682,8 @@ Stop and approval answers use that Station. A refused message offers **Retry**
 and **Edit**. If delivery is uncertain, use **Check** before sending a
 changed copy. Station keeps the original pending message.
 
-To move a chat you already have to a paired Station, open the Agent picker in
-**Agent & model** and choose that Station; the dialog becomes **Continue
+To move a chat you already have to a paired Station, choose **Agent** in
+**Run settings** and select that Station; the dialog becomes **Continue
 elsewhere**. Pick its engine and
 one of its Projects, then **Continue on <Station>**. A new chat opens there,
 and its Agent gets this chat's messages as context. The new chat shows messages
@@ -884,7 +884,7 @@ and offers quick controls for reasoning and tool details. The inspector also
 holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
 with a recorded patch, choose **Open turn patch** to review it under Changes.
 
-To change engines, open **Agent & model**, choose **Agent**, and select an Agent
+To change engines, open **Run settings**, choose **Agent**, and select an Agent
 that uses the engine you want. **Switch agent** explains what carries over and
 what starts fresh. With **Stage chat Agent changes** enabled,
 confirm the change and send your next message when you are ready. With that
@@ -1528,7 +1528,7 @@ Drafts are stored in this browser or app on this device, not synced to other
 devices. Station keeps the 20 newest saved drafts, with up to five images per
 draft, and lists any dropped or unreadable images. The trash icon clears the
 current message. Hold or focus
-either icon to read its label. Choose **Agent & model → Return in chat** to change
+either icon to read its label. Choose **Chat settings → Return in chat** to change
 Return behavior on this device. Touch devices default to a new line; desktop
 Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 
@@ -1572,24 +1572,23 @@ to that destination is permitted.
 
 ## Use a skill
 
-Open **Skills** and search the loaded library by name or description. Select a
-skill to read what it does, where it came from, and which template inputs it
-needs. **View instructions** shows the original instructions. A source label
-identifies where Station loaded the skill; it does not establish publisher trust.
+Open **Customize › Skills** and search **Your skills** by name or description.
+Select a skill for its instructions, source and other details. Choose
+**Readable** for formatted Markdown or **Source** for the original text.
+The source label identifies where Station loaded the skill.
 
-Choose **Use in a new chat**, fill any required inputs, and select an Agent.
-Blank optional inputs use their declared defaults. **Preview instructions**
-shows the message with those values applied. **Start chat** opens a new chat
-and sends that message. This does not attach the skill to the Agent or install
-its dependencies; the Agent's configured tools and permissions still apply.
+Choose **Use**, fill any required inputs, and select an Agent. Blank optional
+inputs use their declared defaults. **Preview instructions** shows the message
+with those values applied. **Start chat** opens a new chat and sends that
+message using the Agent's configured tools and permissions.
 
-To add skills, choose **Browse skills** (it sits in the list while the
-library is empty) and inspect the available catalog before installing. **Import .md** accepts standalone Markdown skill
-files and reports the outcome of each file. Open an imported skill from its
-result to review and use it. Import does not copy a repository's
-scripts or supporting files. Load plugin packages through Apps › Library. A
+To add a published skill, choose **Browse**, select it and review its
+instructions before choosing **Add to my skills**. **New skill › Import a .md
+file** imports standalone Markdown and reports the outcome of each file.
+Open an imported skill from its result to review and use it. Import copies the
+skill's Markdown. Load plugin packages through **Apps › Library**. A
 front-matter block Station cannot read as a skill header is removed from the
-imported body; its description is kept only when it is a single line of plain
+imported body. Its description is kept when it is a single line of plain
 text of at most 1,024 characters.
 
 When the Station's computer has saved Codex prompts, **Import from Codex…**
@@ -1613,7 +1612,7 @@ unavailable.
 
 ## Start Your First Task
 
-1. Open a Project and choose **New Task**. The normal chat composer opens in **New Task** mode, focused for your idea. Use its Project control or **Agent & model** to change the Agent, Model or Approval settings.
+1. Open a Project and choose **New Task**. The normal chat composer opens in **New Task** mode, focused for your idea. Use its Project control or **Run settings** to change the Agent, Model or Approval settings.
 2. Refine the idea in chat, or accept an immediate proposal for a clear one-liner.
 3. Choose **Create Task** on the proposal to keep its brief and linked chat. The Task opens with its brief and references; accepting does not assign an Agent or start an execution Session.
 

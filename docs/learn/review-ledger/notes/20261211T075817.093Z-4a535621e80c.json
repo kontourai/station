@@ -1,0 +1,9 @@
+{
+  "revision": "69840b9619b17b3a66d3d9f5dd111e4653f74f1c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the exact accessible role names against the focused DOM. The settled start Agent is Claude in these four fixtures, and the model and start assertions continue to exercise the same resolved defaults.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the exact accessible role names against the focused DOM. The settled start Agent is Claude in these four fixtures, and the model and start assertions continue to exercise the same resolved defaults.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]}
+  ]
+}

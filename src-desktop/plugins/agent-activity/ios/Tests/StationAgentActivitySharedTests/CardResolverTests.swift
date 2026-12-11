@@ -46,8 +46,9 @@ final class CardResolverTests: XCTestCase {
     }
     XCTAssertEqual(model.phase, .approval)
     XCTAssertEqual(model.summary, "Fix the flaky login test")
-    XCTAssertEqual(model.chip, "Approve")
-    XCTAssertEqual(model.action, "Approve")
+    XCTAssertNil(model.allowedDecisions)
+    XCTAssertEqual(model.chip, "Open")
+    XCTAssertEqual(model.action, "Open")
     XCTAssertTrue(model.active)
     XCTAssertEqual(model.hero?.project, "Login App")
   }

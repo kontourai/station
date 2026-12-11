@@ -435,6 +435,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/managed-engine-install` | Pinned managed engine installs: the pin (manifest digest as the trust root), manifest, install state and failure reasons, the `{script}` argv token a descriptor's `managedRuntime` uses, the `station-managed:<installId>` command a managed entry carries (`managedRuntimeCommand`, `managedRuntimeInstallIdOf`), install progress (`receivedBytes`, `totalBytes`), and `validateManagedInstallPin` |
 | `@kontourai/station-contracts/acp` | ACP connection config, ACP connection status values, and engine catalogue entries with their install/launch/sign-in/managed-runtime descriptor and its validator (`validateACPEngineDescriptor`), and the public agent registry's listing facts and source status, and the known full-access session mode ids (`KNOWN_FULL_ACCESS_ACP_MODE_IDS`, `isKnownFullAccessAcpModeId`) the server and the approval pickers share |
 | `@kontourai/station-contracts/engine-capability-matrix` | Per-engine capability and delivery declarations. The Station row documents VoltAgent-only step limiting. For ACP the matrix says who decides which actions ask (`acpApprovalControl`: `station` for an engine whose approval rules Station sets at launch, today OpenCode, `engine` otherwise). The `opencode` row states what both of that engine's transports deliver; `resolveEngineCapabilityMatrix` picks it for a connection projected with `engineId: 'opencode'`. The model-selection cell's `overridePerTurn` declaration gates model changes in existing conversations without a provider-name branch. `isOpenCodeAcpConnection` says which saved ACP connections run OpenCode |
+| `@kontourai/station-contracts/tool-rule-support` | Per-adapter coverage for named tools, wildcards, qualified MCP paths, and rules for reserved built-in servers. Permissions shows this coverage. The server owns approval decisions and uses the same reserved-server IDs. |
 | `@kontourai/station-contracts/agent` | Agent specs, metadata, tools, slash commands, the versioned Agent audience and the member Agent view |
 | `@kontourai/station-contracts/agent-plugin` | Agent Plugins 1.0 schema identities, name grammar, and Station extension declarations |
 | `@kontourai/station-contracts/skill-experience` | Inert v1 Skill definitions and explicit stage/rich-pane declarations, host-observed inventory identity, canonical start inputs and retained Session invocation views; see [experience contract](skill-experiences.md) |
@@ -990,7 +991,9 @@ configuration; omission preserves the prior engine-specific behavior.
 loading. The session resolver carries these as `toolServerMode` and
 `toolServerLoading`. A resolved server's `allowedTools` contains exact original
 MCP names (empty means none); `disabledTools` excludes names independently, and
-`toolNames` is catalog metadata for known-tool exclusions. See the
+`toolNames` is catalog metadata for known-tool exclusions. `wildcardReviewed` is
+runtime evidence that the saved source review matches the current installation.
+Claude uses it only for an MCP source Station delivered to that session. See the
 [Agent Tools guide](../guides/agent-configuration.md#mcp-tool-configuration) for delivery limits.
 
 `OrchestrationSessionSummary.openRequestIds` is present when the server reads
@@ -1084,7 +1087,10 @@ scheduler's approval uses, and `isStationCheckBackTurn`, which tells a
 transcript that a turn is a check-back Station sent (its internal origin and
 a send key `parseWakeUpClientTurnId` accepts). A wake-up waiting for a
 person's approval is in state `needs_approval`. A proposal's job carries the
-proposing chat as its `target`, and `ConversationAgentSchedule.automations`
+proposing chat as its `target` or specifies a `projectId` for a Project Task.
+The proposed `displayName` participates in exact approval. The authorized
+`ConversationAgentSchedule.jobs` receipts contain the actual stored slug and
+may carry the job's stable `jobId`. `ConversationAgentSchedule.automations`
 (`ConversationAutomation`) lists the automations whose runs land in the
 conversation. `ConversationAgentSchedule.automationProposals` lists the
 agent's open Automation proposals (`AutomationProposal`, from the
@@ -1101,14 +1107,17 @@ checked by `isSchedulerJobDisplayName`) is what people read and rename.
 `schedulerJobSlug` and `schedulerJobSlugCandidates` derive the slugs a
 display name suggests, up to `SCHEDULER_JOB_SLUG_ATTEMPTS`, and
 `SCHEDULER_JOB_NAME_TAKEN` is the refusal code for a taken slug.
-`SchedulerCreateResponse` is the create answer, with the stored slug as
+`AddJobOpts.enabled` defaults to true. Creating with `enabled: false` requires
+the provider's `create-paused` capability. `SchedulerCreateResponse` is the
+create answer, with the stored slug as
 `name`; `replayed: true` says the create repeated an `AddJobOpts.requestKey`
 and was answered with its first job. A provider that answers a repeated create
 or manual run with the first one lists the `request-key-replay`
 `SchedulerCapability`, and may state in `SchedulerProviderInfo.requestKeyReplayMs`
 how long a manual run's key is answered (a create's key lives with its job); a
 client sends a run key again only while the key is younger than that, less an
-hour, and never when no window is stated. The list read's run summaries are `SchedulerJob.recentOutcomes` (the
+hour, and never when no window is stated. Exact proposal approval recovery is
+advertised separately as `proposal-approval-replay`. The list read's run summaries are `SchedulerJob.recentOutcomes` (the
 last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
 `SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
 which turning the job back on clears from the read); both are absent when
@@ -1259,6 +1268,7 @@ non-retryable.
 | `async_event_queue_consumer_conflict` | `conflict` | `false` |
 | `foreground_invocation_unavailable` | `conflict` | `false` |
 | `delegation_attempt_capacity` | `busy` | `true` |
+| `delegation_attempt_indeterminate` | `indeterminate` | `false` |
 | `create_request_capacity` | `busy` | `true` |
 | `create_request_conflict` | `conflict` | `false` |
 | `create_request_indeterminate` | `indeterminate` | `false` |

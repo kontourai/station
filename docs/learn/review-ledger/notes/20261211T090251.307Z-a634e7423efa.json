@@ -1,0 +1,7 @@
+{
+  "revision": "ebac6f16c3d69baa0e82f96c3b2204f54dca498c",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The observed patch gutter styles moved to a stylesheet loaded through the same CodeView shadow root option. The line-number action and Project and provider diff controls keep their behavior.","inputs":["src-ui/src/components/coding-layout/DiffPanel.tsx"]}
+  ]
+}

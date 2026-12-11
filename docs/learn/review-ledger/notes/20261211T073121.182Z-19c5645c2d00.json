@@ -1,0 +1,47 @@
+{
+  "revision": "5fef2835bc8b0842750ffc4693a430dd4d98e203",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Settings view and device store still own the settings shell and local persistence. Checked the new preview-only Chat entry uses those same owners.","inputs":["docs/architecture/module-map.md","src-ui/src/lib/device-settings-store.ts","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The edited transcript cases exercise settled reply metrics and visibility. Tool policy stays on the original runtime event and approval path.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/__tests__/ChatMessageList.mobileTurnFold.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked turn provenance, footer visibility and the shared estimated-cost switch. Composer sends and approval controls use their existing callers.","inputs":["docs/design/chat-composer.md","packages/contracts/src/device-settings.ts","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The new preference controls fields within a reply. The registry and store still load and validate placement records through the existing parser.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Traced both Customize entries to the same device registry key and storage envelope. The Settings catalog derives device scope from the key, and the preview gates both entries.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/lib/device-settings-store.ts","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"The new Chat catalog row is device-scoped and preview-gated. Existing scope overrides and preference sections retain their routing.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the linked Settings guide addition. Reply fields consume recorded metrics and leave execution and usage controls unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"The device store adds import validation for one presentation setting. Connection authority and appearance overlays use their existing paths.","inputs":["docs/guides/connections.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The documented Customize choices use the existing Chat workspace preview selector. Default reply fields use the same registry defaults with the preview off.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the device store change against shortcut import. The added boolean fields use the generic validator while shortcut bindings retain their dedicated validator.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The device store change adds local reply field validation. Responsive layout and gesture settings retain their read and write paths.","inputs":["docs/guides/responsive-ui.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The new device registry entry leaves first-run progress and Starter Task keys and defaults unchanged.","inputs":["docs/guides/starter-work.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reply display fields are presentation preferences. The device store change leaves theme resolution, boot caching and account overlays unchanged.","inputs":["docs/guides/theming.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The store adds a device composite preference using its existing local envelope. This preference has no backend write path.","inputs":["docs/patterns/backend.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The new preference follows the device store subscription and update paths and the same boolean composite import validation as existing row details.","inputs":["docs/patterns/frontend.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The Settings catalog adds a device-scoped Chat control with a preview condition. Existing catalog sections and search entry routes stay in place.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the regenerated registry publishes /settings?view=chat&highlight=reply-signature and the Settings row mounts under the Chat workspace preview.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Settings view adds a Chat presentation control. Telemetry consent, shared publisher choices, and their controls retain their existing path.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Traced reply metrics and estimated cost display to the transcript footer and both Customize entry points to the local settings envelope.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts","src-ui/src/components/chat/ReplySignature.tsx","src-ui/src/components/chat/ReplySignatureCustomization.tsx"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"Customize opens a separate dialog from the More menu. Answer details still owns provenance and the existing share affordance.","inputs":["docs/user/sharing-answers.md","src-ui/src/components/chat/TurnActionsMenu.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The signature reads settled provenance for display. Fork and checkpoint actions retain the same turn and Session identities.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

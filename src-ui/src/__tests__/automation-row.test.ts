@@ -7,6 +7,7 @@
  */
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { describe, expect, test } from 'vitest';
+import { scheduleSentence } from '../lib/scheduleSentence';
 import {
   automationCreatedLabel,
   automationCreatedOn,
@@ -14,7 +15,6 @@ import {
   automationStatus,
   nextRunText,
   outcomesSummary,
-  scheduleSentence,
   statusRank,
 } from '../views/schedule/automationRow';
 

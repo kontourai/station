@@ -963,7 +963,7 @@ caller purpose from a closed vocabulary
 which consumers drive its rate (#4992). Each read records:
 
 - `station.orchestration.session_read_model.reads`, by `purpose` and `scope`
-  (`all`, or `threads` for a `threadIds` read)
+  (`all`, or `threads` when a caller selects threads or asks for a limited list)
 - `station.orchestration.session_read_model.duration` (ms), by `purpose` and
   `phase`. `total` includes the awaited adapter session sync; `build` is the
   synchronous fold that holds the main thread.
@@ -1111,8 +1111,9 @@ persisted cursor. Older aggregation cursors recover identities from a bounded
 look-behind when their active turn boundary is still available. A late
 turn-duration record closes its known parent turn
 without clearing a newer turn's usage. Unknown or evicted ancestry does not
-close the current turn. The next person prompt or background task notice
-starts a separate turn and flushes any remaining usage for the previous turn.
+close the current turn. A person prompt or a background task notice that starts
+a new turn flushes any remaining usage for the previous turn. Consecutive notices
+reuse a provider turn that is still waiting for content.
 The bounded per-turn conversation window retains all Claude and Muse usage
 observations, including split observations already persisted before this fix.
 Codex session-cumulative observations still use the latest snapshot. This

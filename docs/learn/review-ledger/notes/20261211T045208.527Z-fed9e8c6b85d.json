@@ -1,0 +1,91 @@
+{
+  "revision": "becd8ad421b18354a018933d163441c3e872baca",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Rechecked all changed route claims after the governance fix. The indeterminate HTTP 409 uses fixed public copy and keeps the original attempt and environment in structured details. The claim, refusal, and lookup contracts and documented recovery advice still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Rechecked the peer create forwarder and its cited documentation after moving to fixed indeterminate copy. The validation of the peer receipt, selected environment and attempt identity, single outgoing request, and known peer outcomes are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]}
+  ]
+}

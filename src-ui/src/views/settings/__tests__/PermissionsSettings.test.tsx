@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import type { ProjectMetadata } from '@kontourai/station-contracts/project';
+import * as ruleSupport from '@kontourai/station-contracts/tool-rule-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Suspense } from 'react';
@@ -20,19 +21,28 @@ const fixture = vi.hoisted(() => ({
       slug: 'one',
       name: 'One',
       execution: { agentConnectionId: 'adapter-a' },
-      toolsConfig: { autoApprove: ['Read'] },
+      toolsConfig: {
+        autoApprove: ['Read', 'Read*', 'mcp/github/read', 'station-control_*'],
+      },
     },
     {
       slug: 'two',
       name: 'Two',
       execution: { agentConnectionId: 'adapter-b' },
-      toolsConfig: { autoApprove: ['Search'] },
+      toolsConfig: {
+        autoApprove: ['Search', 'mcp/github/read', 'station-control_*'],
+      },
+    },
+    {
+      slug: 'three',
+      name: 'Three',
+      toolsConfig: { autoApprove: ['Read'] },
     },
   ],
   engines: [
     { id: 'codex', type: 'codex', name: 'Codex', config: {} },
     { id: 'adapter-a', type: 'claude', config: {} },
-    { id: 'adapter-b', type: 'codex', config: {} },
+    { id: 'adapter-b', type: 'acp', config: {} },
   ],
 }));
 
@@ -155,6 +165,15 @@ test('Preview only changes the example and resolves a Project exception ahead of
   const change = within(
     screen.getByRole('region', { name: 'Change settings' }),
   );
+  for (const [label, explanation] of [
+    ["Where a chat's mode comes from", 'Read left to right'],
+    ['Station default', 'Used when nothing above sets a mode'],
+  ]) {
+    const button = screen.getByRole('button', { name: `More about ${label}` });
+    fireEvent.click(button);
+    expect(screen.getByRole('tooltip').textContent).toContain(explanation);
+    fireEvent.click(button);
+  }
   expect(
     change
       .getByRole('combobox', { name: 'Default approval mode' })
@@ -173,18 +192,20 @@ test('Preview only changes the example and resolves a Project exception ahead of
   ).toHaveProperty('value', 'never');
   fireEvent.click(summary.getByRole('button', { name: 'More about Preview' }));
   expect(screen.getByRole('tooltip').textContent).toContain(
-    'which mode a new chat',
+    'Preview shows what a new chat would start with',
   );
   fireEvent.change(summary.getByRole('combobox', { name: 'Preview engine' }), {
     target: { value: 'codex' },
   });
   expect(summary.getByRole('status').textContent).toContain(
-    'Ask first · Station default',
+    'would start in Ask first, because the Station default sets it.',
   );
   fireEvent.change(summary.getByRole('combobox', { name: 'Preview project' }), {
     target: { value: 'demo' },
   });
-  expect(summary.getByRole('status').textContent).toContain('Auto · Project');
+  expect(summary.getByRole('status').textContent).toContain(
+    'would start in Auto, because the Demo project sets it.',
+  );
   expect(
     change.getByRole('combobox', { name: 'Default approval mode' }),
   ).toHaveProperty('value', 'never');
@@ -233,13 +254,74 @@ test('agent rule coverage follows the bound adapter, including custom connection
   ).toBeNull();
   expect(fixture.projectRead).not.toHaveBeenCalled();
   const rules = screen.getByText('Rules by agent').closest('details')!;
-  fireEvent.click(within(rules).getByText('Rules by agent'));
-  const one = within(rules).getByRole('heading', { name: 'One' })
-    .parentElement!;
-  const two = within(rules).getByRole('heading', { name: 'Two' })
-    .parentElement!;
-  expect(within(one).getByText(/Station approvals partly apply/)).toBeTruthy();
-  expect(within(one).getByText('Read')).toBeTruthy();
-  expect(within(two).getByText(/Station approvals do not apply/)).toBeTruthy();
-  expect(within(two).getByText('Search')).toBeTruthy();
+  rules.open = true;
+  const rows = (agent: string) =>
+    within(screen.getByRole('list', { name: `${agent} always-allowed tools` }))
+      .getAllByRole('listitem')
+      .map((row) => Array.from(row.children, (item) => item.textContent));
+  expect(rows('One')).toEqual([
+    ['Read', 'Partial'],
+    ['Read*', 'Partial'],
+    ['mcp/github/read', 'Partial'],
+    ['station-control_*', 'Partial'],
+  ]);
+  expect(rows('Two')).toEqual([
+    ['Search', 'Partial'],
+    ['mcp/github/read', 'Not supported'],
+    ['station-control_*', 'Not supported'],
+  ]);
+  expect(rows('Three')).toEqual([['Read', 'Supported']]);
+  const detail = screen.getByRole('button', {
+    name: 'More about Two’s rule support',
+  });
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  fireEvent.click(detail);
+  expect(screen.getByRole('tooltip').textContent).toBe(
+    'Rules apply when the engine asks for approval and names the tool.',
+  );
+});
+
+test('a Member with previews off sees no empty grant headings', async () => {
+  fixture.preview = false;
+  await setup({ readOnly: true });
+  const change = within(
+    screen.getByRole('region', { name: 'Change settings' }),
+  );
+  expect(
+    change.getByRole('heading', { name: 'Guard rails and safety' }),
+  ).toBeTruthy();
+  expect(
+    change.queryByRole('heading', { name: /Autopilot|Delegation/ }),
+  ).toBeNull();
+});
+
+test('a change to the bound adapter’s wildcard support affects only wildcard rules', async () => {
+  const original = ruleSupport.adapterToolRuleSupport;
+  const support = vi
+    .spyOn(ruleSupport, 'adapterToolRuleSupport')
+    .mockImplementation((engine, rule) =>
+      engine === 'claude' && rule === 'Read*'
+        ? 'unsupported'
+        : original(engine, rule),
+    );
+  try {
+    await setup();
+    const rules = screen.getByText('Rules by agent').closest('details')!;
+    rules.open = true;
+    const agentRules = within(
+      screen.getByRole('list', { name: 'One always-allowed tools' }),
+    );
+    expect(
+      agentRules
+        .getAllByRole('listitem')
+        .map((row) => Array.from(row.children, (item) => item.textContent)),
+    ).toEqual([
+      ['Read', 'Partial'],
+      ['Read*', 'Not supported'],
+      ['mcp/github/read', 'Partial'],
+      ['station-control_*', 'Partial'],
+    ]);
+  } finally {
+    support.mockRestore();
+  }
 });

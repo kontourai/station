@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { ReviewPendingAttentionItem } from '@kontourai/station-contracts/attention';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
@@ -90,6 +91,10 @@ function json(data: unknown, status = 200): Response {
 }
 
 /** The paired Station's `GET /api/orchestration/delegations/:taskId` body. */
+function publishedApproval(id: string) {
+  return { id, type: 'approval', allowedDecisions: approvalDecisions() };
+}
+
 function peerSnapshot(pendingRequest?: Record<string, unknown>) {
   return {
     conversationId: TASK_ID,
@@ -145,6 +150,18 @@ beforeEach(() => {
       return json({ environmentId: 'environment-here' });
     if (url === `${PEER_API}/api/orchestration/delegations/${TASK_ID}`)
       return peerResponse();
+    if (url === `${CURRENT_API}/api/orchestration/delegations/${TASK_ID}`) {
+      return json({
+        success: true,
+        data: peerSnapshot(publishedApproval('req-local-1')),
+      });
+    }
+    if (url === `${SSH_API}/api/orchestration/delegations/${TASK_ID}`) {
+      return json({
+        success: true,
+        data: peerSnapshot(publishedApproval('req-ssh-1')),
+      });
+    }
     if (url === `${SSH_API}/api/orchestration/delegations/${TASK_ID}/respond`) {
       sshRespondCalls += 1;
       return json(sshRespondBody, 403);
@@ -313,7 +330,7 @@ describe('a decision on it is forwarded to the paired Station', () => {
     peerResponse = () =>
       json({
         success: true,
-        data: peerSnapshot({ id: 'req-peer-4', type: 'approval' }),
+        data: peerSnapshot(publishedApproval('req-peer-4')),
       });
     await observe();
 
@@ -343,7 +360,7 @@ describe('a decision on it is forwarded to the paired Station', () => {
     peerResponse = () =>
       json({
         success: true,
-        data: peerSnapshot({ id: 'req-peer-5', type: 'approval' }),
+        data: peerSnapshot(publishedApproval('req-peer-5')),
       });
     await observe();
     respondStatus = 403;
@@ -370,7 +387,7 @@ describe('a decision on it is forwarded to the paired Station', () => {
     peerResponse = () =>
       json({
         success: true,
-        data: peerSnapshot({ id: 'req-peer-6', type: 'approval' }),
+        data: peerSnapshot(publishedApproval('req-peer-6')),
       });
     await observe();
     respondStatus = 403;
@@ -521,7 +538,7 @@ describe('a decision goes only to the recorded hosting Station', () => {
     peerResponse = () =>
       json({
         success: true,
-        data: peerSnapshot({ id: 'req-peer-6', type: 'approval' }),
+        data: peerSnapshot(publishedApproval('req-peer-6')),
       });
     await observe();
     // Another paired Station IS recorded, but as host of a different task:

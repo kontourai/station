@@ -278,7 +278,7 @@ describe('UI CSS slop policy', () => {
       expect(kinds(css), css).toEqual([]);
   });
 
-  it('refuses an absolute or viewport size, in a math function too, and lets roles and unitless factors through', () => {
+  it('refuses an absolute or viewport size, in a math function too, and allows unscaled and enlarged type roles', () => {
     for (const css of [
       '.a { font-size: 12px; }',
       '.a { font-size: 0.75rem; }',
@@ -291,8 +291,11 @@ describe('UI CSS slop policy', () => {
       '.a { font: 600 0.8rem var(--font-sans); }',
     ])
       expect(kinds(css), css).toContain('font-size-literal');
+    expect(kinds('.a { font-size: calc(var(--st-label) * 0.8); }')).toEqual([
+      'font-size-scaled-down',
+    ]);
     for (const css of [
-      '.a { font-size: calc(var(--st-label) * 0.8); }',
+      '.a { font-size: calc(var(--st-label) * 1.2); }',
       '.a { font-size: max(var(--st-field-floor), var(--composer-font-size, var(--st-prose))); }',
       '.a { font-size: clamp(var(--st-hero), 4vw, var(--st-display)); }',
       '.a { font: 600 var(--k-text-sm) / var(--k-leading-normal) var(--k-font-ui); }',

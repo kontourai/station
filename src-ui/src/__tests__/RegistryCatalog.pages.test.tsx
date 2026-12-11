@@ -71,7 +71,6 @@ function makeActions(): RegistryCatalogActions {
     runAction: vi.fn(),
     runLayoutAction: vi.fn(),
     onUseLayout: vi.fn(),
-    manageSkills: vi.fn(),
     retryInstalled: vi.fn(),
     retryCatalog: vi.fn(),
     openOwner: vi.fn(),
@@ -80,20 +79,6 @@ function makeActions(): RegistryCatalogActions {
 
 describe('RegistryCatalog pages', () => {
   test.each([
-    [
-      'skills',
-      'Browse skills',
-      'Skills',
-      '/guidance?tab=skills',
-      'Search skills',
-    ],
-    [
-      'integrations',
-      'Browse tool servers',
-      'Tools',
-      '/customize/tools',
-      'Search tool servers',
-    ],
     // Opened from a project's Add Layout; a direct load climbs to Apps.
     ['layouts', 'Browse layouts', 'Apps', '/apps/discover', 'Search layouts'],
     ['kits', 'Browse kits', 'Apps', '/apps/discover', null],

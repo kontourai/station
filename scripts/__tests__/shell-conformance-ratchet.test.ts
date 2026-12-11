@@ -364,10 +364,8 @@ describe('shell-conformance-ratchet', () => {
     it('pins the file the signal was built from, inside the declared roots', () => {
       expect(HEADING_SCAN_ROOTS).toEqual(['src-ui/src']);
       expect(HEADING_SCAN_EXTENSIONS).toEqual(['.tsx']);
-      // Keep a live SplitPaneLayout owner in scope after Task moved its
-      // header to the route's PageFrame.
       expect(HEADING_PINNED_SCOPE_INVENTORY).toEqual([
-        'src-ui/src/views/AgentsView.tsx',
+        'src-ui/src/views/SkillsView.tsx',
       ]);
       for (const file of HEADING_PINNED_SCOPE_INVENTORY) {
         expect(file.startsWith(`${HEADING_SCAN_ROOTS[0]}/`)).toBe(true);

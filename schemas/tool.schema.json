@@ -56,6 +56,10 @@
       "type": "boolean",
       "description": "Whether this integration participates in runtime loading"
     },
+    "executionReviewRequired": {
+      "const": true,
+      "description": "Station requires review of the saved launch definition before checking or enabling it"
+    },
     "disabledTools": {
       "type": "array",
       "items": {

@@ -621,7 +621,7 @@ export function assembleTurnProvenanceEnvelopes(
         break;
       }
       case 'tool.completed':
-        if (isHtmlReplyPublication(event)) break;
+        if (isHtmlReplyPublication(event) || event.stationDelivery) break;
         accumulatorFor(key).toolEvents.push(event);
         break;
       case 'tool.started':

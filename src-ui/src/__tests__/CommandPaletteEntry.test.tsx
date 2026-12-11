@@ -276,7 +276,7 @@ describe('CommandPaletteEntry (#4694)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Command palette' });
     const search = within(dialog).getByRole('combobox');
     const first = within(dialog).getByRole('button', {
-      name: 'Search Tasks and messages',
+      name: 'Search tasks and messages',
     });
     expect(document.activeElement).toBe(search);
 
@@ -372,9 +372,7 @@ describe('CommandPalette empty query (navigation-22)', () => {
       expect(sectionLabels()).toContain('Go to');
       expect(
         screen.getByRole('button', {
-          name: chatWorkspace
-            ? 'Search tasks and messages'
-            : 'Search Tasks and messages',
+          name: 'Search tasks and messages',
         }),
       ).toBeTruthy();
 

@@ -1,0 +1,13 @@
+{
+  "revision": "afbe9456ee578aaa1fdf76cb3cd365c536bc7ebb",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the combined Settings view after main moved its result body into a Suspense boundary to preserve filter focus. The dock row stays in Chat, uses the existing region arrangement writer, and mounts within the existing highlight protocol. Reviewed the updated Settings focus flow while preserving upstream changes.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the combined Settings view after main moved its result body into a Suspense boundary to preserve filter focus. The dock row stays in Chat, uses the existing region arrangement writer, and mounts within the existing highlight protocol. Reviewed the updated Settings focus flow while preserving upstream changes.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Reviewed the combined Settings view after main moved its result body into a Suspense boundary to preserve filter focus. The dock row stays in Chat, uses the existing region arrangement writer, and mounts within the existing highlight protocol. Reviewed the updated Settings focus flow while preserving upstream changes.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the combined Settings view after main moved its result body into a Suspense boundary to preserve filter focus. The dock row stays in Chat, uses the existing region arrangement writer, and mounts within the existing highlight protocol. Reviewed the updated Settings focus flow while preserving upstream changes.","inputs":["src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

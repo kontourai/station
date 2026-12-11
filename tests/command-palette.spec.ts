@@ -255,8 +255,16 @@ test.describe('Command palette', () => {
     page,
   }) => {
     await page.goto('/');
-    await openPalette(page);
-    const input = page.getByRole('combobox', { name: 'Search commands' });
+    const openSearch = page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Search or jump to…' });
+    await openSearch.click();
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    const input = palette.getByRole('combobox', {
+      name: 'Search commands, projects and chats',
+      exact: true,
+    });
+    await expect(input).toBeFocused();
 
     // Record the longer of two literal prefix matches. A small history boost
     // may reorder this tier, but it cannot escape it into a fuzzy result.
@@ -265,12 +273,14 @@ test.describe('Command palette', () => {
     await expect(page).toHaveURL(/\/automations$/);
 
     await page.reload();
-    await openPalette(page);
-    const reloadedInput = page.getByRole('combobox', {
-      name: 'Search commands',
-    });
-    await reloadedInput.fill('a');
-    const preferredOrder = await page
+    await expect(
+      page.getByRole('heading', { name: 'Automations', exact: true }),
+    ).toBeVisible();
+    await openSearch.click();
+    await expect(input).toBeFocused();
+    await input.pressSequentially('a');
+    await expect(input).toHaveValue('a');
+    const preferredOrder = await palette
       .getByRole('option')
       .evaluateAll((options) =>
         options
@@ -290,14 +300,17 @@ test.describe('Command palette', () => {
       at(preferredOrder, 'Agents'),
     );
 
-    await reloadedInput.fill('reset command history');
+    await input.press('ControlOrMeta+a');
+    await input.pressSequentially('reset command history');
     await page.getByRole('option', { name: /Reset command history/ }).click();
     await expect(
       page.getByRole('dialog', { name: 'Command palette' }).getByRole('status'),
     ).toContainText('Command history reset on this device.');
 
-    await reloadedInput.fill('a');
-    const resetOrder = await page
+    await input.press('ControlOrMeta+a');
+    await input.pressSequentially('a');
+    await expect(input).toHaveValue('a');
+    const resetOrder = await palette
       .getByRole('option')
       .evaluateAll((options) =>
         options

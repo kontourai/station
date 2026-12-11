@@ -4,6 +4,7 @@ import type { ToolOrigin } from './tool.js';
 
 export interface ToolLibrarySource {
   id: string;
+  instanceId?: string;
   kind: 'integration' | 'plugin';
   name: string;
   description?: string;
@@ -84,6 +85,13 @@ export interface ProjectAgentDraft {
   engineId: string;
   tools: NonNullable<AgentSpec['tools']>;
 }
+
+export type ToolAttachmentResult = {
+  agent: string;
+} & (
+  | { outcome: 'attached' | 'already-attached' }
+  | { outcome: 'refused'; reason: string }
+);
 
 export interface ProjectAuthoredAgent {
   slug: string;

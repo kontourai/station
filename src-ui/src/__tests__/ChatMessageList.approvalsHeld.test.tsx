@@ -11,6 +11,7 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -128,6 +129,7 @@ function boundRowRequest() {
       method: 'request.opened',
       requestId: 'req-row',
       requestType: 'approval',
+      allowedDecisions: approvalDecisions(),
       title: 'Allow Bash',
       payload: {
         toolName: 'Bash',
@@ -146,6 +148,7 @@ function unboundRequest() {
       method: 'request.opened',
       requestId: 'req-sheet',
       requestType: 'approval',
+      allowedDecisions: approvalDecisions(),
       title: 'Allow Bash',
       payload: { toolName: 'Bash', toolCallId: 'sub-call', agentId: 'a1' },
     }),
@@ -233,6 +236,7 @@ describe('approvals on a cached paint', () => {
             state: 'running',
             needsApproval: true,
             approvalId: 'req-live',
+            allowedDecisions: approvalDecisions(),
             approvalThreadId: 'held-child',
             approvalEventId: 'evt-live',
           },

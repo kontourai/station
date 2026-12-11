@@ -4,8 +4,12 @@
 
 import type { AttentionProjection } from '@kontourai/station-contracts/attention';
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
-import type { Notification } from '@kontourai/station-contracts/notification';
+import type {
+  Notification,
+  NotificationAction,
+} from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import {
   act,
   createEvent,
@@ -35,6 +39,17 @@ let listsLoading = false;
 // panel asserted "All caught up" over a read that never answered. These are
 // independent, matching `NotificationHistory`'s own `notificationsError ??
 // attentionError` OR: either source alone must surface the failure.
+function approvalChoiceFixture(actions: readonly NotificationAction[] = []) {
+  const accept = actions.find(({ id }) => id === 'accept' || id === 'allow');
+  return approvalDecisions({
+    canAllow: !!accept,
+    onceLabel: accept?.label,
+  }).filter(
+    ({ decision }) =>
+      decision === 'accept' || actions.some(({ id }) => id === decision),
+  );
+}
+
 let notificationsError: unknown;
 let attentionError: unknown;
 
@@ -61,13 +76,30 @@ vi.mock('../contexts/ProjectsContext', () => ({
 vi.mock('@kontourai/station-sdk', () => ({
   LIVE_NOTIFICATION_STATUSES: ['pending', 'delivered'],
   useNotificationsQuery: () => ({
-    data: notifications,
+    data: notifications.map((notification) =>
+      notification.source === 'approval-inbox'
+        ? {
+            ...notification,
+            metadata: {
+              ...notification.metadata,
+              allowedDecisions: approvalChoiceFixture(notification.actions),
+            },
+          }
+        : notification,
+    ),
     error: notificationsError,
     isLoading: listsLoading,
     refetch: refetchNotifications,
   }),
   useAttentionQuery: () => ({
-    data: attention,
+    data: {
+      ...attention,
+      items: attention.items?.map((item) =>
+        item.kind === 'approval'
+          ? { ...item, allowedDecisions: approvalChoiceFixture(item.actions) }
+          : item,
+      ),
+    },
     error: attentionError,
     isLoading: listsLoading,
     refetch: refetchAttention,
@@ -121,9 +153,9 @@ vi.mock('@kontourai/station-sdk', () => ({
 
 const phone = vi.hoisted(() => ({ isMobile: false }));
 const swipePreview = vi.hoisted(() => ({ on: false }));
-vi.mock('../components/useResponsiveSheetGesture', async (importOriginal) => ({
+vi.mock('../hooks/useSheetGesturesPreview', async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import('../components/useResponsiveSheetGesture')
+    typeof import('../hooks/useSheetGesturesPreview')
   >()),
   useSheetGesturesPreview: () => swipePreview.on,
 }));

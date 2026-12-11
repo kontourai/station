@@ -9,24 +9,30 @@ const AREAS: readonly {
   title: string;
   openPage?: true;
 }[] = [
-  { setting: 'personal-all-engines-approval', title: 'Account' },
-  { setting: 'theme', title: 'Appearance' },
-  { setting: 'model-picker-preferences', title: 'Chat preferences' },
-  { setting: 'chat-auto-float-browser', title: 'Chat layout' },
-  { setting: 'show-estimated-costs', title: 'Estimated costs' },
+  { setting: 'account-status', title: 'Account' },
+  { setting: 'theme', title: 'Theme' },
   { setting: 'push-notifications', title: 'Notifications' },
+  {
+    setting: 'keyboard-shortcuts',
+    title: 'Keyboard shortcuts',
+  },
+  { setting: 'model-picker-preferences', title: 'Chat and voice' },
+  {
+    setting: 'show-estimated-costs',
+    title: 'Show estimates',
+  },
+  { setting: 'chat-dock-position', title: 'Chat layout' },
   { setting: 'push-notifications', title: 'Sounds', openPage: true },
-  { setting: 'speech-to-text', title: 'Voice' },
-  { setting: 'keyboard-shortcuts', title: 'Keyboard shortcuts' },
+  { setting: 'speech-to-text', title: 'Voice input' },
   {
     setting: 'default-approval-mode',
     title: 'Permissions and safety',
     openPage: true,
   },
-  { setting: 'default-workspace-isolation', title: 'Workspaces' },
+  { setting: 'default-workspace-isolation', title: 'Workspaces and terminals' },
   { setting: 'usage-telemetry', title: 'Privacy and data' },
   { setting: 'knowledge-conversation-history', title: 'Memory' },
-  { setting: 'core-app-updates', title: 'Updates' },
+  { setting: 'core-app-updates', title: 'Updates and backup' },
 ];
 
 export const SETTINGS_OVERVIEW_AREAS = AREAS.map(

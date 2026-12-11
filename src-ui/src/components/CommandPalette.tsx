@@ -1577,9 +1577,7 @@ export function CommandPalette() {
           >
             {connectedSearch
               ? 'Back to Station search'
-              : chatWorkspace
-                ? 'Search tasks and messages'
-                : 'Search Tasks and messages'}
+              : 'Search tasks and messages'}
           </Button>
           {/* One wrapping unit: on a narrow palette the field moves to its
               own line under the button instead of being squeezed (#4694). */}

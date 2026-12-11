@@ -48,7 +48,20 @@ export function TurnChanges({
       (preview) => preview.id === 'parallel-worktree' && preview.enabled,
     ) === true;
   const [expanded, setExpanded] = useState(false);
-  const patch = enabled && scope ? { apiBase, scope, sessionId, turnId } : null;
+  const patch =
+    enabled && scope
+      ? {
+          apiBase,
+          scope,
+          sessionId,
+          turnId,
+          station: target?.station,
+          host:
+            apiBase === host.apiBase &&
+            hostScope?.isCurrent() === true &&
+            scope.authorityKey === hostScope.authorityKey,
+        }
+      : null;
   return (
     <>
       {patch && (

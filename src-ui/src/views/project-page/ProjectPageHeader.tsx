@@ -31,9 +31,7 @@ export function ProjectPageHeader({
         <ProjectIcon project={project} size={48} fallback="initials" />
         <div className="project-page__identity-info">
           <h2 className="project-page__name">{project.name}</h2>
-          {gitStatus?.isRepo && (
-            <GitBadge git={gitStatus} className="project-page__git-badge" />
-          )}
+          {gitStatus?.isRepo && <GitBadge git={gitStatus} />}
           {goal && (
             <p className="project-page__goal">
               <span className="project-page__goal-label">Goal</span> {goal}

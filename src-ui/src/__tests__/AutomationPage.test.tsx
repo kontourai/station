@@ -7,8 +7,6 @@
  * the delete confirmation that offers Pause instead.
  */
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
 import {
   act,
@@ -244,11 +242,15 @@ beforeEach(() => {
 });
 
 describe('what the page says about the automation', () => {
-  test('says when, the next five runs, the prompt verbatim and who runs it', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  test('says when, the next three runs, the prompt verbatim and who runs it', () => {
+    vi.stubEnv('TZ', 'UTC');
     render(<AutomationPage name="digest" />);
-    expect(screen.getByText(/^Weekdays at 8:00 AM, Denver time$/)).toBeTruthy();
-    const next = within(screen.getByRole('list', { name: 'Next runs' }));
-    expect(next.getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getByText('Weekdays at 8:00 AM, Denver time')).toBeTruthy();
+    expect(screen.getByText(/^Next:/).textContent?.split(' · ')).toHaveLength(
+      3,
+    );
     expect(
       screen.getByText('Summarize what changed since the last run.'),
     ).toBeTruthy();
@@ -2085,12 +2087,7 @@ describe('the header actions', () => {
   });
 });
 
-describe('the page’s status pill and next runs', () => {
-  const pageCss = readFileSync(
-    join(import.meta.dirname, '..', 'views', 'schedule', 'automation-page.css'),
-    'utf8',
-  );
-
+describe('the page’s status pill', () => {
   test.each([
     ['Active', 'Active'],
     ['Paused', 'Paused'],
@@ -2100,13 +2097,5 @@ describe('the page’s status pill and next runs', () => {
   ] as const)('the page status %s reads %s', (status, label) => {
     render(<AutomationStatusPill status={status} />);
     expect(screen.getByText(label)).toBeTruthy();
-  });
-
-  test('the next runs lay out as one row of equal columns, with no breakpoint', () => {
-    const rule = /\.automation-page__next\s*\{([^}]*)\}/.exec(pageCss)![1]!;
-    expect(rule).toMatch(/grid-auto-flow:\s*column/);
-    expect(rule).toMatch(/grid-auto-columns:\s*minmax\(0,\s*1fr\)/);
-    expect(rule).not.toMatch(/auto-fit|auto-fill|repeat\(/);
-    expect(pageCss).not.toMatch(/@media|@container/);
   });
 });

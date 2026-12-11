@@ -1,4 +1,5 @@
 import type { ApprovalMode } from '@kontourai/station-contracts/provider';
+import { Select } from '@kontourai/ui/react';
 import { InfoTip } from '../../components/InfoTip';
 import { ManagedApprovalCeilingNote } from '../../components/managed/ManagedApprovalCeilingNote';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
@@ -11,6 +12,18 @@ import {
   nonAcpApprovalEngine,
 } from '../../utils/approvalMode';
 import type { AgentEditorFormProps } from './types';
+
+export function agentApprovalModeLabel(
+  value: ApprovalMode | undefined,
+  settingsMode?: ApprovalMode,
+): string | undefined {
+  const option = APPROVAL_MODE_OPTIONS.find(
+    (item) => item.value === (value ?? settingsMode ?? 'ask'),
+  );
+  return value
+    ? option?.label
+    : `Same as Settings (${option?.label ?? 'Ask first'})`;
+}
 
 /**
  * #2436 (owner request): the approval posture this Agent's sessions start
@@ -28,7 +41,10 @@ export function AgentEditorApprovalDefault({
   form,
   setForm,
   locked,
-}: Pick<AgentEditorFormProps, 'form' | 'setForm' | 'locked'>) {
+  settingsMode,
+}: Pick<AgentEditorFormProps, 'form' | 'setForm' | 'locked'> & {
+  settingsMode?: ApprovalMode;
+}) {
   useDecisionSurface('agent-approval-default');
   const { data: acpConnections = [] } = useACPConnections();
   const { aboveCeiling, ceiling } = useManagedApprovalCeiling();
@@ -51,16 +67,15 @@ export function AgentEditorApprovalDefault({
     <div className="editor-field">
       <div className="editor-label-row">
         <label className="editor-label" htmlFor="ae-approval-default">
-          Default approval mode
+          Approval mode
         </label>
-        <InfoTip label="Default approval mode">
+        <InfoTip label="Approval mode">
           The approval mode a chat with this agent starts in, and what picking
           Default in a chat returns to. A chat can still pick its own.
         </InfoTip>
       </div>
-      <select
+      <Select
         id="ae-approval-default"
-        className="editor-input"
         value={value}
         disabled={locked}
         aria-describedby={
@@ -83,7 +98,9 @@ export function AgentEditorApprovalDefault({
           }))
         }
       >
-        <option value="">Use this Station&apos;s default</option>
+        <option value="">
+          {agentApprovalModeLabel(undefined, settingsMode)}
+        </option>
         {APPROVAL_MODE_OPTIONS.filter(
           (option) => option.value !== 'connection-default',
         ).map((option) => {
@@ -96,7 +113,7 @@ export function AgentEditorApprovalDefault({
             </option>
           );
         })}
-      </select>
+      </Select>
       <ManagedApprovalCeilingNote
         className="editor-hint"
         id="ae-approval-default-managed"

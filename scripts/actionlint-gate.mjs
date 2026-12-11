@@ -390,6 +390,22 @@ const CI_ROUTER_PR_TARGET_TYPES = [
   // STATION_PR_HEAVY_CHECKS=when-armed runs the heavy checks on arming.
   'auto_merge_enabled',
 ];
+const UI_FIRST_PAINT_JOB_SHA256 =
+  '828503f3bcd1bc57411b2c1e23e8b5b27c7421c8342235f3a150614dd313b6c3';
+const FIRST_PAINT_AA_WORKFLOW = '.github/workflows/first-paint-aa.yml';
+const FIRST_PAINT_AA_SHA256 =
+  '7ba82682ed1ee20de814bc7759cb504185e82e008be20f5289a9533ac2ac1336';
+
+function matchesPolicyDigest(document, digest) {
+  return (
+    document &&
+    createHash('sha256')
+      .update(JSON.stringify(canonicalValue(document)))
+      .digest('hex') === digest
+  );
+}
+
+const UI_FIRST_PAINT_JOB = 'ui-first-paint';
 const UI_BUNDLE_DELTA_JOB = 'ui-bundle-delta';
 const UI_BUNDLE_DELTA_CONDITION = `\${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}`;
 const UI_BUNDLE_DELTA_STEP = Object.freeze({
@@ -413,6 +429,7 @@ const PRIMARY_ROUTER_JOBS = new Set([
   'fast-checks-statics',
   'fork-smoke',
   UI_BUNDLE_DELTA_JOB,
+  UI_FIRST_PAINT_JOB,
   'full-regression',
   'manual-completion-diagnostics',
   'repo-scans',
@@ -1838,6 +1855,11 @@ function ciCredentialFindings(file, jobs) {
       if (jobId === 'delivery-plan' && isExactDeliveryPlanner(job))
         return false;
       if (jobId === 'pr-admission' && isExactPrAdmission(job)) return false;
+      if (
+        jobId === UI_FIRST_PAINT_JOB &&
+        matchesPolicyDigest(job, UI_FIRST_PAINT_JOB_SHA256)
+      )
+        return false;
       if (jobId === 'classify')
         return referencesCredential(classifyWithoutVerdictToken(job));
       if (jobId !== 'pr-title') return referencesCredential(job);
@@ -2989,6 +3011,10 @@ function primaryCiRouterFindings(file, document) {
       !(jobId === 'source-policy' && isExactSourcePolicyCall(job)) &&
       !(jobId === 'pr-admission' && isExactPrAdmission(job)) &&
       !(
+        jobId === UI_FIRST_PAINT_JOB &&
+        matchesPolicyDigest(job, UI_FIRST_PAINT_JOB_SHA256)
+      ) &&
+      !(
         jobId === 'delivery-plan' &&
         hasExactKeys(job.permissions, ['contents', 'pull-requests']) &&
         job.permissions.contents === 'read' &&
@@ -3307,6 +3333,14 @@ function primaryCiRouterFindings(file, document) {
       ]),
     );
   }
+  const firstPaint = jobs[UI_FIRST_PAINT_JOB];
+  if (firstPaint && !matchesPolicyDigest(firstPaint, UI_FIRST_PAINT_JOB_SHA256))
+    findings.push({
+      file,
+      jobId: UI_FIRST_PAINT_JOB,
+      message:
+        'Cold Home first paint must retain its reviewed merge-group runner, read-only permissions and step-scoped token',
+    });
   if (jobs[UI_BUNDLE_DELTA_JOB])
     findings.push(...uiBundleDeltaJobFindings(file, jobs[UI_BUNDLE_DELTA_JOB]));
   if (fork) {
@@ -3372,6 +3406,19 @@ function primaryCiRouterFindings(file, document) {
 const LANDING_POLICY_SHA256 =
   '88ba26d14115720f6aba0ca75c57f053591f68e69084971659d89e28a34e80ad';
 function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
+  if (file === FIRST_PAINT_AA_WORKFLOW) {
+    return matchesPolicyDigest(document, FIRST_PAINT_AA_SHA256)
+      ? []
+      : [
+          {
+            file,
+            jobId: 'aa',
+            message:
+              'Cold Home A/A must retain its reviewed dispatch-only hosted topology and read-only permissions',
+          },
+        ];
+  }
+
   if (file === '.github/workflows/pr-ci-supersession.yml') {
     const digest = createHash('sha256')
       .update(JSON.stringify(canonicalValue(document)))

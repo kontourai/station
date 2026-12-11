@@ -25,6 +25,7 @@ export function createSecretBindingRoutes(
   migration?: {
     migrateStoredEnv(input: {
       integrationId: string;
+      executionReview: string;
       bindings: Record<string, { bindingId: string; expectedRevision: number }>;
     }): Promise<{ outcome: 'migrated'; migratedEnvNames: string[] }>;
   },
@@ -197,7 +198,13 @@ export function createSecretBindingRoutes(
     if (refused) return refused;
     return respond(c, async () => {
       const input = await body(c);
+      if (
+        typeof input.executionReview !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(input.executionReview)
+      )
+        throw new Error('Review the saved tool server.');
       return migration.migrateStoredEnv({
+        executionReview: input.executionReview,
         integrationId,
         bindings: input.bindings as Record<
           string,

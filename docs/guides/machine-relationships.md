@@ -81,7 +81,7 @@ public application, physical-device and release qualification limits.
 
 With the personal-host **Paired Station chats** Feature Preview enabled,
 New Chat can use a paired Station’s ordinary foreground chat API. Choose its
-Engine & model and explicitly choose a Project from its own list, or No project.
+Agent & model and explicitly choose a Project from its own list, or No project.
 The source keeps a dock tab; the receiver owns the conversation, providers and
 credits. Replies, Stop and request answers go to that receiver. The bridge uses
 its saved credential server-side and refuses agent-originated onward hops.

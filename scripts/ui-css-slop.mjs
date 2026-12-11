@@ -24,7 +24,7 @@
  *   `min`/`max` that carries one. Sizes are the `--st-*` type roles, which
  *   scale with the person's Text size (src-ui/src/tokens.css), so a literal
  *   size does not follow the setting. A math function built only from `var()`
- *   calls and unitless factors (`calc(var(--st-label) * 0.8)`) is fine. The
+ *   calls and unitless factors is allowed unless it scales text down. The
  *   baseline holds none of these: each exception is an exact declaration in
  *   `FONT_SIZE_ALLOWED` below, with its reason.
  * - `font-size-relative`: a `font-size` in `em` or `%`, relative to the parent
@@ -48,12 +48,12 @@
  * - `shadow-literal`: a `box-shadow` with anything in it but `none` and
  *   elevation tokens. Focus rings and inset lines are baselined, not exempt.
  * - A separate shrink-only baseline covers nonzero literal padding and gaps,
- *   uppercase transforms, letter spacing and em text sizes below 11px at
- *   the default Compact body size.
+ *   uppercase transforms, letter spacing, em text sizes below 11px at
+ *   the default Compact body size and shrinking a text size with CSS math.
  *
- * For those four a literal in the fallback of a `var()` call counts too
+ * For these rules a literal in the fallback of a `var()` call counts too
  * (`var(--st-body, 17px)`): a fallback is still a value the role layer does
- * not own. The four start at today's counts, so they only shrink: a rule that
+ * not own. They start at today's counts, so they only shrink: a rule that
  * moves to a role drops its finding, and a new literal fails.
  *
  * `mask`, `mask-image` and their `-webkit-` forms are skipped for `gradient`
@@ -79,7 +79,7 @@
  *   node scripts/ui-css-slop.mjs            # check
  *   node scripts/ui-css-slop.mjs --update   # rewrite the baseline
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { LEGACY_TOKEN } from './component-style-hygiene.mjs';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
@@ -93,6 +93,7 @@ export { cssDeclarations };
 const ROOTS = ['src-ui/src'];
 // The pane packages are UI scope but have their own baselines for the rest of
 // this ratchet's kinds, so only the type kinds apply to them.
+const CHIP_ONLY_ROOTS = ['packages/sdk', 'packages/connect'];
 const TYPE_ONLY_ROOTS = ['packages/basis-pane', 'packages/board-pane'];
 const TYPE_KINDS = new Set([
   'font-size-literal',
@@ -107,6 +108,7 @@ const DETAIL_KINDS = new Set([
   'uppercase',
   'letter-spacing',
   'font-size-small-em',
+  'font-size-scaled-down',
 ]);
 const EXCLUDED_FILE =
   /(?:^|\/)(?:__tests__|__fixtures__|__mocks__|node_modules|dist)\/|(?:^|\/)(?:tokens|fonts)\.css$|\.generated\.css$|\.(?:test|spec)\.[jt]sx?$/;
@@ -143,6 +145,122 @@ const EM_SIZE = new RegExp(`^(${CSS_NUMBER})em$`, 'i');
 // parent and the person's Text size.
 const COMPACT_BODY_PX = 12.5;
 const MIN_TEXT_PX = 11;
+const MATH_SCALE = new RegExp(
+  `([*/])\\s*[(]?\\s*(${CSS_NUMBER})(?![\\w.%+-])|(?<![\\w.%+-])(${CSS_NUMBER})\\s*[)]?\\s*\\*`,
+  'gi',
+);
+
+function scalesSizeDown(value) {
+  if (!MATH_FUNCTION.test(value)) return false;
+  return Array.from(value.matchAll(MATH_SCALE)).some(
+    ([, operator, right, left]) =>
+      operator === '/'
+        ? Number(right) > 1 || Number(right) < 0
+        : Number(right ?? left) < 1,
+  );
+}
+
+const CSS_VAR = /var\(\s*(--[\w-]+)(?=\s*[,)]|$)/gi;
+const FONT_MATH_RISK =
+  /\bmin\(|\s-\s|[*/]\s*\(*\s*(?:var|calc|min|max|clamp)\(/i;
+const FONT_PREFERENCE_MULTIPLIER = /\s*\*\s*var\(--st-font-scale\)\s*\)$/i;
+const NUMERIC_PX = new RegExp(`^(${CSS_NUMBER})px$`, 'i');
+
+function cssVariables(declarations) {
+  const values = new Map();
+  for (const { property, value } of declarations) {
+    if (!property.startsWith('--')) continue;
+    if (!values.has(property)) values.set(property, new Set());
+    values.get(property).add(value);
+  }
+  return values;
+}
+
+function splitMathArguments(value) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < value.length; i++) {
+    if (value[i] === '(') depth++;
+    if (value[i] === ')' && --depth < 0) return undefined;
+    if (value[i] === ',' && depth === 0) {
+      parts.push(value.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  if (depth !== 0) return undefined;
+  return [...parts, value.slice(start).trim()];
+}
+
+function fontFloorChecker(local, tokens) {
+  const values = (name) => [...(local.get(name) ?? tokens.get(name) ?? [])];
+  function risky(value, seen = new Set(), token = false) {
+    if (token && MATH_FUNCTION.test(value))
+      value = value.replace(FONT_PREFERENCE_MULTIPLIER, ')');
+    if (
+      literalCandidates(value).some(scalesSizeDown) ||
+      FONT_MATH_RISK.test(value)
+    )
+      return true;
+    return [...value.matchAll(CSS_VAR)].some(
+      ([, name]) =>
+        !seen.has(name) &&
+        values(name).some((candidate) =>
+          risky(candidate, new Set([...seen, name]), !local.has(name)),
+        ),
+    );
+  }
+
+  // Prove explicit floors and bound min/max over the file's possible values.
+  // Unsupported CSS math has no known lower bound.
+  function lowerBound(value, seen = new Set()) {
+    const px = NUMERIC_PX.exec(value);
+    if (px) return Number(px[1]);
+    const call = /^(var|max|min|clamp|calc)\(([\s\S]*)\)$/i.exec(value);
+    if (!call) return -Infinity;
+    const parts = splitMathArguments(call[2]);
+    if (!parts) return -Infinity;
+    switch (call[1].toLowerCase()) {
+      case 'calc': {
+        // The display preference multiplier can cancel the exact same divisor.
+        const quotient =
+          /^var\(\s*(--[\w-]+)\s*\)\s*\/\s*var\(--st-font-scale\)$/.exec(
+            call[2],
+          );
+        if (!quotient || local.has(quotient[1])) return -Infinity;
+        const sizes = values(quotient[1]);
+        if (!sizes.length) return -Infinity;
+        return Math.min(
+          ...sizes.map((size) => {
+            const unscaled =
+              /^calc\(([\s\S]+)\*\s*var\(--st-font-scale\)\s*\)$/i.exec(size);
+            return unscaled ? lowerBound(unscaled[1].trim(), seen) : -Infinity;
+          }),
+        );
+      }
+      case 'var': {
+        const [name, fallback] = parts;
+        if (seen.has(name)) return -Infinity;
+        const alternatives = values(name);
+        if (fallback) alternatives.push(fallback);
+        if (!alternatives.length) return -Infinity;
+        return Math.min(
+          ...alternatives.map((part) =>
+            lowerBound(part, new Set([...seen, name])),
+          ),
+        );
+      }
+      case 'max':
+        return Math.max(...parts.map((part) => lowerBound(part, seen)));
+      case 'min':
+        return Math.min(...parts.map((part) => lowerBound(part, seen)));
+      case 'clamp':
+        return lowerBound(parts[0], seen);
+    }
+    return -Infinity;
+  }
+  return (value) => risky(value) && lowerBound(value) < MIN_TEXT_PX;
+}
 
 function smallEmSize(value) {
   const match = EM_SIZE.exec(value);
@@ -303,11 +421,16 @@ const isHeavyWeight = (part) =>
  */
 function fontShorthandParts(candidate) {
   const parts = topLevelParts(candidate);
-  const sizeIndex = parts.findIndex((part) => sizeKindOf(part.split('/')[0]));
-  const size = sizeIndex === -1 ? '' : parts[sizeIndex].split('/')[0];
+  const sizes = parts.map((part) => part.split(/\/(?![^()]*\))/)[0]);
+  const sizeIndex = sizes.findIndex(
+    (size) =>
+      sizeKindOf(size) || MATH_FUNCTION.test(size) || /^var\(/i.test(size),
+  );
+  const size = sizes[sizeIndex] ?? '';
   return {
     size: sizeKindOf(size),
     smallEm: smallEmSize(size),
+    sizeValue: size,
     heavy: parts
       .slice(0, sizeIndex === -1 ? parts.length : sizeIndex)
       .some(isHeavyWeight),
@@ -358,6 +481,8 @@ const REMEDIES = Object.freeze({
   'font-size-relative':
     'use a type role, or keep em/% only where the text must track its parent; the baseline lists the reviewed cases.',
   'font-size-small-em': 'use a readable Station type role such as --st-meta.',
+  'font-size-scaled-down':
+    'use a Station type role or a text calculation with a proven 11px floor.',
   'letter-spacing': 'inherit tracking from the shared typography role.',
   uppercase: 'keep the casing of the source label.',
   'literal-spacing': 'use the owning layout recipe or a --k-space-* token.',
@@ -370,7 +495,11 @@ const REMEDIES = Object.freeze({
 });
 
 /** The slop kinds one declaration carries. */
-export function declarationKinds({ property, value }, file) {
+export function declarationKinds(
+  { property, value },
+  file,
+  belowFloor = fontFloorChecker(new Map(), new Map()),
+) {
   const kinds = [];
   const custom = property.startsWith('--');
   const mask = MASK_PROPERTY.test(property);
@@ -417,6 +546,13 @@ export function declarationKinds({ property, value }, file) {
       ))
   )
     kinds.push('font-size-small-em');
+  if (
+    (property === 'font-size' &&
+      !fontSizeAllowed(file, `${property}: ${value}`) &&
+      belowFloor(literal)) ||
+    (property === 'font' && belowFloor(fontShorthandParts(literal).sizeValue))
+  )
+    kinds.push('font-size-scaled-down');
   // Math with a viewport unit and no `var()` role to scale it (`calc(2vw + 1vh)`)
   // ignores the Text size; fluid between roles (`clamp(var(--st-hero), 4vw, …)`)
   // does not.
@@ -466,10 +602,12 @@ export function declarationKinds({ property, value }, file) {
 }
 
 /** Every slop finding in one stylesheet: `{ kind, declaration }`. */
-export function inspectCssSlop(source, file) {
+export function inspectCssSlop(source, file, tokens = new Map()) {
   const findings = [];
-  for (const declaration of cssDeclarations(source))
-    for (const kind of declarationKinds(declaration, file))
+  const declarations = cssDeclarations(source);
+  const belowFloor = fontFloorChecker(cssVariables(declarations), tokens);
+  for (const declaration of declarations)
+    for (const kind of declarationKinds(declaration, file, belowFloor))
       findings.push({
         kind,
         declaration: `${declaration.property}: ${declaration.value}`,
@@ -477,7 +615,20 @@ export function inspectCssSlop(source, file) {
   return findings;
 }
 
-function inspectChipRoots(source) {
+const CHIP_ROOT_EXEMPTIONS = new Map([
+  // These selectors style interactive log filters and meet the mobile action floor.
+  [
+    'src-ui/src/views/MonitoringWidgets.css',
+    new Set(['pill-button', 'pill-button-conversation', 'pill-button-tool']),
+  ],
+  // AuthStatusBadge opens a dialog with its own layout and action controls.
+  [
+    'packages/sdk/src/components/AuthStatusBadge.css',
+    new Set(['auth-badge-modal', 'auth-badge-modal-overlay']),
+  ],
+]);
+
+function inspectChipRoots(source, file) {
   const roots = new Set();
   const css = source.replace(
     /\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g,
@@ -487,8 +638,16 @@ function inspectChipRoots(source) {
     if (prelude.trimStart().startsWith('@')) continue;
     const selector = prelude.replace(/\[[^\]]*\]/g, '');
     for (const [, name] of selector.matchAll(/\.([\w-]+)/g)) {
-      const root = name.match(/^([\w-]+?-(?:pill|badge|chip))(?=$|--|__)/)?.[1];
-      if (root && root !== 'status-pill' && root !== 'count-pill')
+      const root =
+        name.match(
+          /^((?:[\w-]+?[-_])?(?:pill|badge|chip)(?:-[a-z0-9_]+?)*?)(?=$|--|__)/i,
+        )?.[1] ?? name.match(/^(\w+(?:Pill|Badge|Chip))(?=$|--|__)/)?.[1];
+      if (
+        root &&
+        !CHIP_ROOT_EXEMPTIONS.get(file)?.has(root) &&
+        root !== 'status-pill' &&
+        root !== 'count-pill'
+      )
         roots.add(root);
     }
   }
@@ -531,6 +690,7 @@ const INLINE_TYPE_KINDS = new Set([
   'font-size-relative',
   'font-family-literal',
   'font-size-small-em',
+  'font-size-scaled-down',
 ]);
 
 /** The type kinds of one inline declaration; a computed value has none. */
@@ -601,7 +761,12 @@ export function cssSlopFiles(root) {
   const files = listed(ROOTS, css);
   if (!files.length) throw new Error('UI CSS scan found no stylesheets');
   return {
-    css: [...new Set([...files, ...listed(TYPE_ONLY_ROOTS, css)])].sort(),
+    css: [
+      ...new Set([
+        ...files,
+        ...listed([...TYPE_ONLY_ROOTS, ...CHIP_ONLY_ROOTS], css),
+      ]),
+    ].sort(),
     script: [
       ...new Set(
         listed([...ROOTS, ...TYPE_ONLY_ROOTS.map((r) => `${r}/src`)], script),
@@ -632,10 +797,17 @@ export function cssSlopInventory(root = process.cwd()) {
     }
   };
   const { css, script } = cssSlopFiles(root);
+  const tokenFile = resolve(root, 'src-ui/src/tokens.css');
+  const tokens = cssVariables(
+    existsSync(tokenFile)
+      ? cssDeclarations(readFileSync(tokenFile, 'utf8'))
+      : [],
+  );
   for (const file of css) {
     const source = readFileSync(resolve(root, file), 'utf8');
-    record(file, inspectCssSlop(source, file));
-    const roots = inspectChipRoots(source);
+    if (!CHIP_ONLY_ROOTS.some((prefix) => file.startsWith(`${prefix}/`)))
+      record(file, inspectCssSlop(source, file, tokens));
+    const roots = inspectChipRoots(source, file);
     if (Object.keys(roots).length) chipRoots[file] = roots;
   }
   for (const file of script)
