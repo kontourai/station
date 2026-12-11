@@ -1,0 +1,17 @@
+{
+  "revision": "b6a24dee64341f429f2a1fb91b97813ccb47ea61",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the verified-person binding, PATCH revision and optimistic model-picker projection. A queued picker edit can use the acknowledged revision before React applies the same snapshot to the picker. An unseen revision from a separate read retains the stale edit's original precondition. The preference scope and device storage rules still apply.","inputs":["src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the verified-person binding, PATCH revision and optimistic model-picker projection. A queued picker edit can use the acknowledged revision before React applies the same snapshot to the picker. An unseen revision from a separate read retains the stale edit's original precondition. The preference scope and device storage rules still apply.","inputs":["src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the verified-person binding, PATCH revision and optimistic model-picker projection. A queued picker edit can use the acknowledged revision before React applies the same snapshot to the picker. An unseen revision from a separate read retains the stale edit's original precondition. The preference scope and device storage rules still apply.","inputs":["src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the mounted preference queue test. The second visibility action is issued during receipt publication and the fixture enforces the actual compare-and-set contract. Cross-device conflict recovery remains covered.","inputs":["src-ui/src/contexts/__tests__/AccountPreferencesContext.test.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed canonical-event replay and the Coding layout Basis journey. The initial storage check uses the cold layout readiness budget and still requires the canonical Project and Layout ids. The restored pane, no dialog and exact binding assertions are retained.","inputs":["tests/orchestration-chat-flow.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed canonical-event replay and the Coding layout Basis journey. The initial storage check uses the cold layout readiness budget and still requires the canonical Project and Layout ids. The restored pane, no dialog and exact binding assertions are retained.","inputs":["tests/orchestration-chat-flow.spec.ts"]}
+  ]
+}
