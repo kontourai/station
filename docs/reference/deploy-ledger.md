@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-06T10:29:25Z | nightly-desktop | 0.2.0-nightly.20261206 | `36a74cb` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47633307944) |
+| 2026-12-06T10:29:25Z | nightly-android | 0.2.0-nightly.20261206 | `36a74cb` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47633307944) |
+| 2026-12-06T09:37:04Z | nightly-npm | 0.13.0-nightly.20261206.47633307944 | `36a74cb` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47633307944) |
 | 2026-12-05T20:24:47Z | nightly-desktop | 0.2.0-nightly.20261205.2 | `ec37285` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47559947733) |
 | 2026-12-05T20:24:47Z | nightly-android | 0.2.0-nightly.20261205.2 | `ec37285` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47559947733) |
 | 2026-12-05T19:38:10Z | nightly-npm | 0.12.0-nightly.20261205.47559947733 | `ec37285` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47559947733) |
@@ -615,6 +618,120 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-06T10:29:25Z · nightly-desktop · 0.2.0-nightly.20261206
+
+- Ship SHA: `36a74cb71e1d83db5820e32db79ab58ec47faa0b`
+- Artifact built at: `2026-12-06T09:36:05.303Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 47633307944)
+
+### Changelog
+
+Commits since `ec37285` ([full sha](https://github.com/kontourai/station/commit/ec37285037af95655b9c5c04cca79bc6f60eb781)):
+
+**Features**
+
+- [#5532](https://github.com/kontourai/station/pull/5532) feat: retain owner-bound native text receipts
+- [#5528](https://github.com/kontourai/station/pull/5528) feat: add SDK and CLI clients for the Session-group preview
+- [#5544](https://github.com/kontourai/station/pull/5544) feat: inspect authored Ensemble preset declarations
+- [#5541](https://github.com/kontourai/station/pull/5541) feat: prepare Ensemble presets against local inventory
+- [#4945](https://github.com/kontourai/station/pull/4945) feat(remote-tasks): offer remote task engines as a chat
+
+**Fixes**
+
+- [#5910](https://github.com/kontourai/station/pull/5910) fix(ui): keep saved chats full screen when opened from mobile Inbox
+- [#5894](https://github.com/kontourai/station/pull/5894) fix(inbox): page indexed personal conversations
+
+**Other**
+
+- [#5914](https://github.com/kontourai/station/pull/5914) perf(ui): stop attention pulses behind full-screen chat
+- [#5911](https://github.com/kontourai/station/pull/5911) build(deps): update Changesets release tooling
+- [#5903](https://github.com/kontourai/station/pull/5903) chore: version packages
+- [#5906](https://github.com/kontourai/station/pull/5906) build(deps): update runtime and UI libraries
+- [#5905](https://github.com/kontourai/station/pull/5905) build(deps): update the Anchore SBOM action
+- [#5902](https://github.com/kontourai/station/pull/5902) build(deps): update five Station dependencies
+- [#5041](https://github.com/kontourai/station/pull/5041) chore: version packages
+- [#5896](https://github.com/kontourai/station/pull/5896) test(gallery): refresh the screenshot baseline after #5887's fixture fixes
+- [#5895](https://github.com/kontourai/station/pull/5895) perf(ui): reuse model labels within each catalog
+- [#5887](https://github.com/kontourai/station/pull/5887) test(gallery): refresh baselines after first-release Phase 2 and audit wave 1
+- [#5893](https://github.com/kontourai/station/pull/5893) perf(ui): skip unchanged reply dock reservations
+
+## 2026-12-06T10:29:25Z · nightly-android · 0.2.0-nightly.20261206
+
+- Ship SHA: `36a74cb71e1d83db5820e32db79ab58ec47faa0b`
+- Artifact built at: `2026-12-06T09:34:24.456Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 47633307944)
+
+### Changelog
+
+Commits since `ec37285` ([full sha](https://github.com/kontourai/station/commit/ec37285037af95655b9c5c04cca79bc6f60eb781)):
+
+**Features**
+
+- [#5532](https://github.com/kontourai/station/pull/5532) feat: retain owner-bound native text receipts
+- [#5528](https://github.com/kontourai/station/pull/5528) feat: add SDK and CLI clients for the Session-group preview
+- [#5544](https://github.com/kontourai/station/pull/5544) feat: inspect authored Ensemble preset declarations
+- [#5541](https://github.com/kontourai/station/pull/5541) feat: prepare Ensemble presets against local inventory
+- [#4945](https://github.com/kontourai/station/pull/4945) feat(remote-tasks): offer remote task engines as a chat
+
+**Fixes**
+
+- [#5910](https://github.com/kontourai/station/pull/5910) fix(ui): keep saved chats full screen when opened from mobile Inbox
+- [#5894](https://github.com/kontourai/station/pull/5894) fix(inbox): page indexed personal conversations
+
+**Other**
+
+- [#5914](https://github.com/kontourai/station/pull/5914) perf(ui): stop attention pulses behind full-screen chat
+- [#5911](https://github.com/kontourai/station/pull/5911) build(deps): update Changesets release tooling
+- [#5903](https://github.com/kontourai/station/pull/5903) chore: version packages
+- [#5906](https://github.com/kontourai/station/pull/5906) build(deps): update runtime and UI libraries
+- [#5905](https://github.com/kontourai/station/pull/5905) build(deps): update the Anchore SBOM action
+- [#5902](https://github.com/kontourai/station/pull/5902) build(deps): update five Station dependencies
+- [#5041](https://github.com/kontourai/station/pull/5041) chore: version packages
+- [#5896](https://github.com/kontourai/station/pull/5896) test(gallery): refresh the screenshot baseline after #5887's fixture fixes
+- [#5895](https://github.com/kontourai/station/pull/5895) perf(ui): reuse model labels within each catalog
+- [#5887](https://github.com/kontourai/station/pull/5887) test(gallery): refresh baselines after first-release Phase 2 and audit wave 1
+- [#5893](https://github.com/kontourai/station/pull/5893) perf(ui): skip unchanged reply dock reservations
+
+## 2026-12-06T09:37:04Z · nightly-npm · 0.13.0-nightly.20261206.47633307944
+
+- Ship SHA: `36a74cb71e1d83db5820e32db79ab58ec47faa0b`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261206.47633307944 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `ec37285` ([full sha](https://github.com/kontourai/station/commit/ec37285037af95655b9c5c04cca79bc6f60eb781)):
+
+**Features**
+
+- [#5532](https://github.com/kontourai/station/pull/5532) feat: retain owner-bound native text receipts
+- [#5528](https://github.com/kontourai/station/pull/5528) feat: add SDK and CLI clients for the Session-group preview
+- [#5544](https://github.com/kontourai/station/pull/5544) feat: inspect authored Ensemble preset declarations
+- [#5541](https://github.com/kontourai/station/pull/5541) feat: prepare Ensemble presets against local inventory
+- [#4945](https://github.com/kontourai/station/pull/4945) feat(remote-tasks): offer remote task engines as a chat
+
+**Fixes**
+
+- [#5910](https://github.com/kontourai/station/pull/5910) fix(ui): keep saved chats full screen when opened from mobile Inbox
+- [#5894](https://github.com/kontourai/station/pull/5894) fix(inbox): page indexed personal conversations
+
+**Other**
+
+- [#5914](https://github.com/kontourai/station/pull/5914) perf(ui): stop attention pulses behind full-screen chat
+- [#5911](https://github.com/kontourai/station/pull/5911) build(deps): update Changesets release tooling
+- [#5903](https://github.com/kontourai/station/pull/5903) chore: version packages
+- [#5906](https://github.com/kontourai/station/pull/5906) build(deps): update runtime and UI libraries
+- [#5905](https://github.com/kontourai/station/pull/5905) build(deps): update the Anchore SBOM action
+- [#5902](https://github.com/kontourai/station/pull/5902) build(deps): update five Station dependencies
+- [#5041](https://github.com/kontourai/station/pull/5041) chore: version packages
+- [#5896](https://github.com/kontourai/station/pull/5896) test(gallery): refresh the screenshot baseline after #5887's fixture fixes
+- [#5895](https://github.com/kontourai/station/pull/5895) perf(ui): reuse model labels within each catalog
+- [#5887](https://github.com/kontourai/station/pull/5887) test(gallery): refresh baselines after first-release Phase 2 and audit wave 1
+- [#5893](https://github.com/kontourai/station/pull/5893) perf(ui): skip unchanged reply dock reservations
 
 ## 2026-12-05T20:24:47Z · nightly-desktop · 0.2.0-nightly.20261205.2
 
