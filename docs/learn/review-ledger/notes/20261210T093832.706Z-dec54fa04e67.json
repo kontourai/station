@@ -1,0 +1,13 @@
+{
+  "revision": "fd1a9232e0f20bdb4a94f229e8cd6f78b780e2dc",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the current action and dialog inventories against X1, X3, X4, X5, and X7. Tool groups disclose inline through the transcript; the model chooser uses the shared frame; the new approval review actions and desktop Chats footer have focused Chromium evidence. The shared mobile action floor and sheet behavior in this guide still describe their owners.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the focus inventory and current chooser owner. The deleted popover's duplicate outline exception is gone. The chooser, footer actions, and inline approval controls retain the shared focus, target, and theme tokens described here.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/backend.md","note":"The responsive inventories now name the real Chats and approval action owners and discard retired renderers. Checked that the ApprovalSheetProvider continues to answer via the existing exact request callback and that the design changes add no backend surface or new authority.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Traced the inline tool disclosure, shared model chooser, approval review footer, and desktop Chats footer to their mounted owners and tests. The contained layout now wraps based on available width without new local queries. The inventory names the scopes the geometry fixtures measure.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json"]}
+  ]
+}

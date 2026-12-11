@@ -70,6 +70,7 @@ export const appearanceDescriptors = {
         { value: 'compact', label: 'Compact' },
       ],
     },
+    appearance: { radioName: 'appearance-density', fallbackToDefault: true },
     destination: 'appearance',
   }),
   motion: appearance('motion', {
@@ -85,6 +86,7 @@ export const appearanceDescriptors = {
         { value: 'reduce', label: 'Reduced' },
       ],
     },
+    appearance: { radioName: 'appearance-motion', fallbackToDefault: true },
     destination: 'appearance',
   }),
   'chat-answer-width': appearance('chat-answer-width', {
@@ -101,6 +103,7 @@ export const appearanceDescriptors = {
         { value: 'full', label: 'Full width' },
       ],
     },
+    appearance: { radioName: 'appearance-answer-width', placement: 'body' },
     destination: 'appearance',
   }),
 } as const;

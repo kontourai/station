@@ -50,6 +50,7 @@ export interface SettingsCatalogEntry {
   section: SettingsSectionId;
   destination?: 'appearance';
   keywords?: readonly string[];
+  synonyms?: readonly string[];
   help?: string;
   /** English-only discovery terms; stable across the render locale. */
   searchKeywords?: readonly string[];

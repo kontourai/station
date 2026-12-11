@@ -3,7 +3,6 @@ import { Button } from '../components/Button';
 import { PageRow } from '../components/PageRow';
 import { WriteOutcome } from '../components/WriteOutcome';
 import type { WriteState } from '../hooks/useConfirmedWrite';
-import { resolveDensity, resolveMotion } from '../lib/display-preferences';
 import { SettingsPageRow } from '../views/settings/SettingsPageRow';
 import { SettingsScopeBadge } from '../views/settings/SettingsScopeBadge';
 import { settingsRow } from '../views/settings/settings-catalog';
@@ -66,21 +65,19 @@ function StoredPreferenceRow({
     });
 
   const row = settingsRow(id);
+  const appearance =
+    presentation === 'appearance' ? descriptor.appearance : undefined;
   const value =
-    id === 'density'
-      ? resolveDensity(preference.value)
-      : id === 'motion'
-        ? resolveMotion(preference.value)
-        : preference.value;
+    appearance?.fallbackToDefault &&
+    control.kind === 'choice' &&
+    !control.options.some((option) => option.value === preference.value)
+      ? preference.defaultValue
+      : preference.value;
   const widget = suppliedControl ?? (
     <PreferenceControl
       control={control}
       label={label}
-      name={
-        presentation === 'appearance'
-          ? `appearance-${id === 'chat-answer-width' ? 'answer-width' : id}`
-          : `preference-${id}`
-      }
+      name={appearance?.radioName ?? `preference-${id}`}
       value={value}
       disabled={preference.disabled}
       onChange={preference.write}
@@ -89,7 +86,7 @@ function StoredPreferenceRow({
   if (presentation === 'settings')
     return <SettingsPageRow {...row} description={help} control={widget} />;
   if (presentation === 'appearance')
-    return id === 'chat-answer-width' ? (
+    return appearance?.placement === 'body' ? (
       <PageRow title={label} description={help}>
         {widget}
       </PageRow>

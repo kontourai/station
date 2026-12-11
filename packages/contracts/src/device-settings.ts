@@ -428,6 +428,13 @@ export interface DeviceSettings {
   inboxStatus: InboxStatusFilter;
   inboxOpen: boolean;
   inboxSections: InboxSectionsState;
+  chatRowDetails: {
+    subagents: boolean;
+    pullRequests: boolean;
+    issues: boolean;
+    browserTabs: boolean;
+    engine: boolean;
+  };
   chatDetailsCollapsed: Partial<Record<'setup' | 'usage' | 'work', boolean>>;
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
   sidebarSections: SidebarSectionsState;
@@ -446,6 +453,7 @@ export interface DeviceSettings {
   chatShowReasoning: boolean;
   /** Allow expanding tool calls to view arguments/results. */
   chatShowToolDetails: boolean;
+  showEstimatedCosts: boolean;
   /**
    * Chat message font size in px. `null` means "follow the Station-configured
    * default" (`AppConfig.defaultChatFontSize`) — a number is stored only once
@@ -866,8 +874,8 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'account',
     descriptor: { kind: 'enum', values: DENSITY_PREFERENCES },
     label: 'Density',
-    help: 'Comfortable reads at a 13px base; Compact reads a little smaller, with 12px detail text.',
-    description: 'Interface text size and density: Comfortable or Compact.',
+    help: 'Compact uses smaller type and tighter spacing than Comfortable.',
+    description: 'Comfortable has a 13px base and Compact has a 12.5px base.',
     defaultValue: 'comfortable',
   }),
   defineDeviceSetting({
@@ -1049,6 +1057,21 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: DEFAULT_INBOX_SECTIONS,
   }),
   defineDeviceSetting({
+    key: 'chatRowDetails',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Row details',
+    help: 'Choose which details appear on Chats rows on this device.',
+    description: 'The details shown at the end of each Chats row.',
+    defaultValue: {
+      subagents: true,
+      pullRequests: true,
+      issues: false,
+      browserTabs: false,
+      engine: true,
+    },
+  }),
+  defineDeviceSetting({
     key: 'chatDetailsCollapsed',
     scope: 'device',
     descriptor: { kind: 'composite' },
@@ -1197,6 +1220,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     description: 'Allow expanding tool calls to view arguments and results.',
     // Matches the prior `useChatDockState.ts` default:
     // `useState(true)`.
+    defaultValue: true,
+  }),
+  defineDeviceSetting({
+    key: 'showEstimatedCosts',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Show estimated costs',
+    help: 'Show estimated costs alongside reported costs on this device.',
+    description: 'Display cost estimates marked est.',
     defaultValue: true,
   }),
   defineDeviceSetting({
@@ -1554,12 +1586,14 @@ export const PREFERENCE_DEVICE_KEYS = [
   'diffStyle',
   'diffWrap',
   'inboxStatus',
+  'chatRowDetails',
   'sidebarSections',
   'shortcutOverrides',
   'skillShortcuts',
   'modelPickerPreferences',
   'chatShowReasoning',
   'chatShowToolDetails',
+  'showEstimatedCosts',
   'chatFontSize',
   'chatAnswerWidth',
   'chatReturnBehavior',

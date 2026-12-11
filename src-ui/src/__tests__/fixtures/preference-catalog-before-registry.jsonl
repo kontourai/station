@@ -62,8 +62,8 @@
 {"id":"otelTelemetryKeyRef","title":"Collector key reference","section":"telemetry","configKeys":["otelTelemetryKeyRef"],"keywords":["collector","secret binding","credential","restart"],"scope":"station"}
 {"id":"diagnostics-bundle","title":"Diagnostics bundle","section":"diagnostics","keywords":["health logs download"],"scope":"informational"}
 {"id":"diagnostics-troubleshoot","title":"Troubleshoot with an agent","section":"diagnostics","keywords":["troubleshoot triage bug broken help support debug"],"scope":"informational"}
+{"id":"default-approval-mode","synonyms":["execution policy","sandbox rules"],"title":"Default approval mode","section":"permissions","keywords":["approval","permissions and safety","auto approve","ask first"],"configKeys":["defaultApprovalMode"],"scope":"station"}
 {"id":"approval-guardian","title":"Approval guardian","section":"permissions","configKeys":["approvalGuardian"],"scope":"station"}
-{"id":"default-approval-mode","title":"Default approval mode","section":"permissions","keywords":["approval","permissions","auto approve","ask first"],"configKeys":["defaultApprovalMode"],"scope":"station"}
 {"id":"default-model","title":"Default model","section":"agent-runs","configKeys":["defaultModel","defaultLLMProvider"],"scope":"defaults"}
 {"id":"default-region","title":"Default Region","section":"agent-runs","configKeys":["region"],"scope":"defaults"}
 {"id":"default-agent-instructions","title":"Default Agent Instructions","section":"agent-runs","configKeys":["systemPrompt"],"scope":"defaults"}
@@ -89,6 +89,7 @@
 {"id":"smooth-answer-reveal","title":"Answer delivery","section":"chat","keywords":["chat streaming steady cadence","smooth reveal"],"configKeys":["featureSettings"],"scope":"account"}
 {"id":"chat-show-reasoning","title":"Show reasoning","section":"chat","keywords":["thinking","chain of thought"],"configKeys":["chatShowReasoning"],"scope":"account"}
 {"id":"chat-show-tool-details","title":"Show tool details","section":"chat","keywords":["tool calls","arguments","results"],"configKeys":["chatShowToolDetails"],"scope":"account"}
+{"id":"show-estimated-costs","title":"Show estimated costs","section":"chat","keywords":["usage","cost estimates","pricing","est."],"configKeys":["showEstimatedCosts"],"scope":"device"}
 {"id":"chat-dock-auto-hide","title":"Auto-hide chat dock","section":"chat","keywords":["collapse idle dock"],"configKeys":["chatDockAutoHide"],"scope":"account"}
 {"id":"chat-auto-float-browser","title":"Automatically show agent browser sessions","section":"chat","keywords":["float over chat","mini player","browser","agent browser"],"configKeys":["featureSettings"],"scope":"device"}
 {"id":"diff-style","title":"Diff view style","section":"chat","keywords":["unified","split","side by side","changed files"],"configKeys":["diffStyle"],"scope":"account"}

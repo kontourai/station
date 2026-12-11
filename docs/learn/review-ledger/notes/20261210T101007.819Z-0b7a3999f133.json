@@ -1,0 +1,7 @@
+{
+  "revision": "89bf2db56fa3f6ba40b49b3e39504d811808e5fe",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked that TaskWorktreeView owns the kept reason shape and the server store uses that type. Task dispatch request and claim contracts still use the same identity and replay semantics.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-graph.ts"]}
+  ]
+}

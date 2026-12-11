@@ -481,6 +481,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/knowledge-memory` | Wire shapes for private-memory review, recall, the session brief and the per-run measurement record (`station.memory-measurement/1`). Plain shapes only: the Knowledge Kit and Survey own what the words mean |
 | `@kontourai/station-contracts/learning-review` | Owner-neutral learning lifecycle projections and explicit access gaps |
 | `@kontourai/station-contracts/layout` | `layoutOwner` derives ownership and `layoutSubject` derives the optional Project subject. Project ownership implies its Project; principal ownership without a subject remains a Board or reusable template. Personal records never inherit Coding's implicit primary Chat claim. Layout definitions, tabs, skills, templates, and repository workspace binding (`workspaceBinding: 'repository'`); legacy Coding records retain their repository binding. The layout contract fields `primary`, `presentation` and `drillIns` (#2995): `parseLayoutPresentationDeclaration` refuses unknown values and unresolvable drill-ins with `InvalidLayoutDeclarationError`; `layoutPresentationDeclaration`, `layoutClaimsPrimaryChat`, `layoutPresentsAsStack` and `findPrimaryChatLayout` (built-in Coding first, then the lowest `id`) read a layout read's stated declaration (a withheld read declares nothing; a stored built-in Coding record that states nothing reads as `BUILTIN_CODING_LAYOUT`'s declaration until slice j). `LAYOUT_PRIMARY_CHAT_PERMISSION` names the plugin permission a contributed `primary: 'chat'` needs. A catalog contribution's optional, server-issued `lifecycleGeneration` is identity only, never a permission; a reinstall or an enablement change replaces it and it never repeats. `null` is history the server cannot vouch for, under which a host admits nothing |
+| `@kontourai/station-contracts/board` | Session and Task Board references, tab and widget records, and the versioned `McpAppPreviewReference` pointing to a completion in its original Session. The reference admits bounded Session and event IDs. Station adds the widget provenance at pin time and rechecks source access on read. |
 | `@kontourai/station-contracts/personal-board` | Declarative dashboard sections, saved/proposed Board document and revisioned authoring inputs |
 | `@kontourai/station-contracts/custom-appearance` | A person's custom appearance (palette over `APPEARANCE_ROLE_PROPERTIES`, accent and CSS), its typed visual settings and bounded raster backgrounds, document, proposal and render report, saved library and strict portable theme packs; exact proposal references retained for inline chat; `parseCustomAppearance`, `createCustomAppearanceThemePack`, `parseCustomAppearanceThemePack`, the CSS text check (`customCssTextViolations`, `fetchingValueKind`), contrast rules rated with a caller-supplied ratio (`rateAppearancePalette`), the stable hook selectors (`APPEARANCE_HOOKS`) and the agent guide. See the [decision](../decisions/custom-appearance.md) |
 | `@kontourai/station-contracts/local-accounts` | Operator-only account projections, sign-in/session actions, one-time recovery results and the Project sharing setting |
@@ -1519,7 +1520,10 @@ requests accept `popup` and `bell`. `snoozeShortcuts` replaces the ordered list
 of one to four unique IDs. Both fields preserve well-formed IDs from newer
 clients. The [account store](../../src-server/services/identity/account-preferences.ts)
 persists these fields in a sibling document so older Station versions can
-still read the main preferences file.
+still read the main preferences file. The response includes
+`supportsInterruptionPreferences: true` even before a person saves either
+key. Clients use it before writing or importing these two keys. A write
+covering multiple preference documents can publish each independently.
 
 ## Native relay and account composition
 

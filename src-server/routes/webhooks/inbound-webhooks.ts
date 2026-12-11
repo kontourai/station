@@ -1,5 +1,6 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ExecutionTarget } from '@kontourai/station-contracts/execution-target';
+import { standingAgentIdForRoutine } from '@kontourai/station-contracts/standing-agents';
 import {
   FailureBudget,
   type SourceApi,
@@ -147,6 +148,7 @@ async function readBoundedBody(request: Request): Promise<Uint8Array | null> {
 
 /** What Station decided about an authenticated request, before delivery. */
 type InboundWebhookDecision =
+  | { kind: 'routine'; credentialId: string; routineId: string }
   | {
       kind: 'start';
       credentialId: string;
@@ -159,6 +161,11 @@ type InboundWebhookDecision =
       /** Recorded with the refusal; absent for a malformed payload, as before Telltale. */
       tokenId?: string;
     };
+
+type RoutineWake =
+  | { outcome: 'started'; runId: string }
+  | { outcome: 'busy' }
+  | undefined;
 
 /** Thrown from `emit` so Telltale releases the replay reservation. */
 class InboundWebhookStationRefusal extends Error {
@@ -191,6 +198,10 @@ function targetFor(payload: WebhookPayload): ExecutionTarget {
 export function createInboundWebhookRoutes(options: {
   homeDir: string;
   startTurn: TurnStarter;
+  wakeRoutine?(
+    routineId: string,
+    credentialId: string,
+  ): RoutineWake | Promise<RoutineWake>;
   logger: Pick<Logger, 'warn'>;
   authorization?: InboundWebhookAuthorizationService;
   /**
@@ -238,6 +249,33 @@ export function createInboundWebhookRoutes(options: {
     const credentialId = authorization.currentRequest()?.credentialId;
     if (credentialId === undefined)
       return { kind: 'refuse', reason: 'policy_unavailable' };
+    if (body && typeof body === 'object' && 'standingAgentRoutine' in body) {
+      const routineId = body.standingAgentRoutine;
+      if (
+        Object.keys(body).length !== 1 ||
+        typeof routineId !== 'string' ||
+        !standingAgentIdForRoutine(routineId)
+      )
+        return { kind: 'refuse', reason: 'malformed_request' };
+      try {
+        if (
+          options.wakeRoutine &&
+          authorization.routineSources().some(({ id }) => id === credentialId)
+        )
+          return { kind: 'routine', credentialId, routineId };
+      } catch {
+        return {
+          kind: 'refuse',
+          reason: 'policy_unavailable',
+          tokenId: credentialId,
+        };
+      }
+      return {
+        kind: 'refuse',
+        reason: 'forbidden_start',
+        tokenId: credentialId,
+      };
+    }
     const payload = payloadFrom(body);
     if (!payload) return { kind: 'refuse', reason: 'malformed_request' };
     let target: ExecutionTarget;
@@ -269,7 +307,10 @@ export function createInboundWebhookRoutes(options: {
           name,
           {
             credentialId: decision.credentialId,
-            body: decision.payload,
+            body:
+              decision.kind === 'routine'
+                ? { standingAgentRoutine: decision.routineId }
+                : decision.payload,
             headers: (delivered as { headers?: unknown }).headers,
           },
           meta,
@@ -382,6 +423,32 @@ export function createInboundWebhookRoutes(options: {
       );
     }
     const decision = request ? decisions.get(request) : undefined;
+    if (decision?.kind === 'routine') {
+      try {
+        const receipt = await options.wakeRoutine?.(
+          decision.routineId,
+          decision.credentialId,
+        );
+        if (!receipt)
+          return refuse('forbidden_start', 403, decision.credentialId);
+        if (receipt.outcome === 'busy') {
+          recordOutcome('routine_busy');
+          return c.json(
+            { success: false, code: 'routine_busy', retryable: false },
+            409,
+          );
+        }
+        recordOutcome('accepted');
+        return c.json({ success: true, data: receipt }, 202);
+      } catch {
+        recordOutcome('routine_wake_failed');
+        options.logger.warn('Inbound webhook routine wake failed');
+        return c.json(
+          { success: false, code: 'routine_wake_failed', retryable: false },
+          503,
+        );
+      }
+    }
     if (decision?.kind !== 'start') {
       // Telltale delivered only what `emit` decided to start.
       options.logger.warn('Inbound webhook delivered without a decision');

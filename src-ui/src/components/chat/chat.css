@@ -97,7 +97,7 @@
 
 .message__model-badge {
   font-family: var(--font-mono);
-  font-size: 0.64em;
+  font-size: max(var(--st-meta), calc(var(--st-label) / var(--st-font-scale)));
   color: var(--text-muted);
   margin-bottom: 4px;
   font-style: italic;
@@ -177,6 +177,7 @@
   margin-top: var(--k-space-1);
 }
 .message.user .load-full-content {
+  background: transparent;
   color: inherit;
   border-color: currentColor;
 }
@@ -672,14 +673,14 @@
 
 /* Narration a folded turn moved into its sheet, between the calls it was
    written between: the transcript's own prose, quieter than the answer. */
-.tool-call-batch-sheet__note {
+.tool-call-batch__note {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
-.tool-call-batch-sheet__note > :first-child {
+.tool-call-batch__note > :first-child {
   margin-top: 0;
 }
-.tool-call-batch-sheet__note > :last-child {
+.tool-call-batch__note > :last-child {
   margin-bottom: 0;
 }
 

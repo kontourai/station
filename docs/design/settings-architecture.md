@@ -230,7 +230,10 @@ next-turn requests and restart-required refusal. Its picker changes this chat;
 The account store keeps interruption choices and snooze shortcuts in a
 separate document beside the main preferences file. Older readers can keep
 reading the main file. An interruption patch updates the named kinds under
-the sibling file's lock. A snooze patch replaces the ordered list.
+the sibling file's lock. A snooze patch replaces the ordered list. The
+response advertises support independently of saved values. This version
+exposes the sibling values it understands and preserves other entries during
+member edits. A write spanning several files still publishes each separately.
 
 Implementation owners: [account store](../../src-server/services/identity/account-preferences.ts),
 [personal route](../../src-server/routes/me/account-preferences.ts),

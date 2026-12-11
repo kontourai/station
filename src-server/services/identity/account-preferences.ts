@@ -16,11 +16,10 @@ import {
 } from '@kontourai/station-contracts/device-settings';
 import {
   INTERRUPTION_CHOICES,
+  INTERRUPTION_KINDS,
   INTERRUPTION_PREFERENCE_ID,
-  isInterruptionChoices,
   isSnoozeShortcuts,
   MAX_INTERRUPTION_CHOICES,
-  mergeInterruptionChoices,
   validInterruptionChoice,
 } from '@kontourai/station-contracts/interruptions';
 import {
@@ -30,6 +29,7 @@ import {
 } from '@kontourai/station-shared/json-file-storage';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { z } from 'zod/v3';
+import { isRecord } from '../../utils/is-record.js';
 
 const list = z.array(z.string().min(1).max(1024)).max(512);
 const mode = z.enum(['ask', 'auto', 'never']);
@@ -181,13 +181,48 @@ const interruptionPatch = z
     );
   });
 const snoozeShortcutsSchema = z.array(interruptionId).refine(isSnoozeShortcuts);
-// Older servers parse the main preferences document strictly.
+// Keep future sibling values on disk even when this version cannot expose them.
 const interruptionsDocument = storedDocument({
-  interruptions: z
-    .record(interruptionId, interruptionChoice)
-    .refine(isInterruptionChoices),
-  snoozeShortcuts: snoozeShortcutsSchema,
+  interruptions: z.unknown(),
+  snoozeShortcuts: z.unknown(),
 });
+const knownInterruptionKinds = new Set<string>(INTERRUPTION_KINDS);
+function savedInterruptionChoices(raw: unknown) {
+  if (!isRecord(raw)) return [];
+  return Object.entries(raw).flatMap(([kind, value]) => {
+    const choice = INTERRUPTION_CHOICES.find(
+      (candidate) => candidate === value,
+    );
+    return choice && validInterruptionChoice(kind, choice)
+      ? [[kind, choice] as const]
+      : [];
+  });
+}
+
+function visibleInterruptionPreferences(
+  values: z.infer<typeof interruptionsDocument>['values'],
+) {
+  const choices = savedInterruptionChoices(values.interruptions);
+  if (choices.length > MAX_INTERRUPTION_CHOICES) {
+    choices.sort(
+      ([left], [right]) =>
+        Number(knownInterruptionKinds.has(right)) -
+        Number(knownInterruptionKinds.has(left)),
+    );
+  }
+  return {
+    ...(choices.length
+      ? {
+          interruptions: Object.fromEntries(
+            choices.slice(0, MAX_INTERRUPTION_CHOICES),
+          ),
+        }
+      : {}),
+    ...(isSnoozeShortcuts(values.snoozeShortcuts)
+      ? { snoozeShortcuts: values.snoozeShortcuts }
+      : {}),
+  };
+}
 type StoredValues = Record<string, unknown>;
 function known(
   values: StoredValues,
@@ -318,6 +353,7 @@ export class AccountPreferencesStore {
     return {
       schemaVersion: 1,
       revision: preferenceRevision(main.modelPickerPreferences),
+      supportsInterruptionPreferences: true,
       values: {
         ...known(main, MAIN_KEYS),
         ...known(appearance, APPEARANCE_KEYS),
@@ -335,7 +371,7 @@ export class AccountPreferencesStore {
         // from one with none: an older server leaves the field out.
         customizePins: [] as string[],
         ...known(pins, ['customizePins']),
-        ...known(interruptions, ['interruptions', 'snoozeShortcuts']),
+        ...visibleInterruptionPreferences(interruptions),
       } as AccountPreferencesView['values'],
     } satisfies AccountPreferencesView;
   }
@@ -429,11 +465,17 @@ export class AccountPreferencesStore {
         interruptions &&
         !(onlyMissing && Object.hasOwn(current, 'interruptions'))
       ) {
-        const merged = mergeInterruptionChoices(
-          current.interruptions,
-          interruptions,
-        );
-        if (!isInterruptionChoices(merged))
+        const saved = current.interruptions;
+        const merged = isRecord(saved) ? { ...saved } : {};
+        const previousCount = savedInterruptionChoices(saved).length;
+        for (const [kind, choice] of Object.entries(interruptions)) {
+          if (choice === null) delete merged[kind];
+          else merged[kind] = choice;
+        }
+        if (
+          savedInterruptionChoices(merged).length >
+          Math.max(previousCount, MAX_INTERRUPTION_CHOICES)
+        )
           throw new InvalidAccountPreferencesError();
         changes.interruptions = Object.keys(merged).length ? merged : null;
       }

@@ -1123,7 +1123,7 @@ describe('Home and the dock start the same way', () => {
     fireEvent.click(await screen.findByRole('radio', { name: /^Ask first/ }));
     expect(
       await within(setupOf(home)).findByRole('button', {
-        name: /^Permissions: Ask\. Chosen for this chat/,
+        name: /^Permissions: Ask first\. Chosen for this chat/,
       }),
     ).toBeTruthy();
     await typeAndStart(home);
@@ -2540,6 +2540,58 @@ test("the dock's draft reports its text as it changes, so a dismissal can return
     'From Home, edited in the dock',
     false,
   );
+});
+
+test('the phone project sheet traps Tab and Escape returns to the project button', async () => {
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const { MOBILE_MEDIA_QUERY } = await import('../hooks/useIsMobile');
+  const matchMedia = window.matchMedia;
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (query: string) => ({
+      ...matchMedia(query),
+      matches: query === MOBILE_MEDIA_QUERY,
+    }),
+  });
+  const onClose = vi.fn();
+  try {
+    render(
+      <AuthorityPersistenceContext.Provider
+        value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+      >
+        <NewChatModal
+          projectIconBySlug={new Map()}
+          agents={state.agents as AgentData[]}
+          projects={state.projects as ProjectMetadata[]}
+          onSelect={vi.fn()}
+          onClose={onClose}
+        />
+      </AuthorityPersistenceContext.Provider>,
+    );
+    const user = userEvent.setup();
+    const opener = screen.getByRole('button', { name: /^Project:/ });
+    await user.click(opener);
+    const sheet = screen.getByRole('dialog', { name: 'Select project' });
+    const filter = within(sheet).getByRole('textbox');
+    const options = within(sheet).getAllByRole('button');
+    const last = options.at(-1);
+    expect(document.activeElement).toBe(sheet);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(last);
+    await user.tab();
+    expect(document.activeElement).toBe(filter);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(last);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Select project' })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  } finally {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: matchMedia,
+    });
+  }
 });
 
 // The dock's New chat is a draft in the dock body, not a dialog over the

@@ -1,4 +1,5 @@
 import {
+  type ReactNode,
   type RefObject,
   useEffect,
   useLayoutEffect,
@@ -45,6 +46,7 @@ interface ChatWorkspaceHeaderProps {
   chrome: DockShellChrome;
   title: string;
   meta?: string;
+  showMeta?: boolean;
   parentChat?: SideChatParentLink;
   isMobile: boolean;
   fullscreen: boolean;
@@ -63,6 +65,7 @@ interface ChatWorkspaceHeaderProps {
   };
   changes?: { count: number; open: boolean; onOpen: () => void };
   actions: readonly ChatWorkspaceAction[];
+  notice?: ReactNode;
 }
 
 const glyphs: Record<string, typeof InfoGlyph> = {
@@ -318,7 +321,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             onClick={(event) => props.onSwitchChat(event.currentTarget)}
           >
             <span>{props.title}</span>
-            {isMobile && props.meta && <small>{props.meta}</small>}
+            {(isMobile || props.showMeta) && props.meta && (
+              <small>{props.meta}</small>
+            )}
             {!isMobile && <ArrowDownGlyph />}
           </button>
         )}
@@ -405,9 +410,14 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       </div>
     </div>
   );
-  if (model.docked && model.slots)
-    return model.slots.leading
-      ? createPortal(header, model.slots.leading)
-      : null;
-  return header;
+  const inlineHeader =
+    model.docked && model.slots
+      ? model.slots.leading && createPortal(header, model.slots.leading)
+      : header;
+  return (
+    <>
+      {inlineHeader}
+      {props.notice}
+    </>
+  );
 }

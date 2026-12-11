@@ -1,3 +1,4 @@
+import { basename, dirname } from 'node:path';
 import {
   type IndependentReviewReceipt,
   type IndependentReviewRequest,
@@ -58,6 +59,51 @@ export class ReviewProjectLockUnavailableError extends Error {
       cause,
     });
     this.name = 'ReviewProjectLockUnavailableError';
+  }
+}
+
+export class ReviewWorkspaceCleanupError extends Error {
+  constructor(path: string, reason: string, cause: unknown) {
+    super(`Git kept the review worktree.\n${path}\n${reason}`.slice(0, 3900), {
+      cause,
+    });
+    this.name = 'ReviewWorkspaceCleanupError';
+  }
+}
+
+export class ReviewWorkspaceCapacityError extends Error {
+  constructor(entries: { path: string; reason: string }[], notice = '') {
+    const limit = 3900;
+    const heading =
+      'Review workspace capacity is exhausted by protected workspaces.';
+    const numbered = (paths: string[]) =>
+      paths.map((path, index) => `${index + 1}. ${path}`).join('\n');
+    const paths = entries.map(({ path }) => path);
+    let list = numbered(paths);
+    if (heading.length + list.length + notice.length + 4 > limit) {
+      const names = numbered(paths.map((path) => basename(path)));
+      const parent = dirname(paths[0]);
+      const relativeList = `Review workspace folder\n${parent}\n${names}`;
+      list =
+        heading.length + relativeList.length + notice.length + 4 <= limit
+          ? relativeList
+          : `Worktree names in the review workspace folder\n${names}`;
+    }
+    const prefix = [heading, list, notice].filter(Boolean).join('\n');
+    const reasonsHeading = '\nReasons in the same order\n';
+    const perReason =
+      Math.floor(
+        (limit - prefix.length - reasonsHeading.length) / entries.length,
+      ) - 5;
+    const reasons = entries.map(({ reason }) =>
+      reason.length <= perReason
+        ? reason
+        : `${reason.slice(0, perReason - 1).trimEnd()}…`,
+    );
+    super(
+      perReason > 0 ? `${prefix}${reasonsHeading}${numbered(reasons)}` : prefix,
+    );
+    this.name = 'ReviewWorkspaceCapacityError';
   }
 }
 
@@ -544,7 +590,10 @@ export class ReviewEvidenceModule {
         cleanup = {
           status: 'retained',
           reason:
-            'The isolated workspace was retained because a reviewer process did not confirm shutdown.',
+            `The reviewer did not confirm shutdown. Station kept its workspace.\n${workspace.root}`.slice(
+              0,
+              3900,
+            ),
         };
       } else {
         try {
@@ -555,7 +604,10 @@ export class ReviewEvidenceModule {
           this.#diagnostic('workspace.close', error, request);
           cleanup = {
             status: 'unavailable',
-            reason: 'The isolated review workspace could not be removed.',
+            reason:
+              error instanceof ReviewWorkspaceCleanupError
+                ? error.message
+                : 'The isolated review workspace could not be removed.',
           };
         }
       }
@@ -589,8 +641,12 @@ export class ReviewEvidenceModule {
         request,
         state,
         updatedAt: this.#now().toISOString(),
+        ...(error instanceof ReviewWorkspaceCapacityError
+          ? { failureReason: error.message }
+          : {}),
       });
       this.#record('run', state, operationStarted);
+
       return status;
     }
   }

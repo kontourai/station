@@ -15,7 +15,7 @@ export function useAccountPreferenceWrite() {
       }),
   });
 
-  return { status: account.status, confirmation };
+  return { account, confirmation };
 }
 
 export function interruptionMemberPatch(

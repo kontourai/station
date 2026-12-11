@@ -11,9 +11,8 @@ export function projectPreference<const Id extends string>(
     : availability?.platform;
   const keywords = legacy ? legacyCatalog?.keywords : undefined;
   const searchWords =
-    legacy && descriptor.id === 'push-notifications'
-      ? undefined
-      : descriptor.searchWords;
+    (legacy ? legacyCatalog?.searchKeywords : undefined) ??
+    descriptor.searchWords;
   return {
     id: descriptor.id,
     title: (legacy && legacyCatalog?.title) || descriptor.label,
@@ -21,7 +20,7 @@ export function projectPreference<const Id extends string>(
     scope: descriptor.scope,
     ...(!legacy && descriptor.help ? { help: descriptor.help } : {}),
     ...(keywords ? { keywords } : {}),
-    ...(searchWords ? { searchKeywords: searchWords } : {}),
+    ...(searchWords?.length ? { searchKeywords: searchWords } : {}),
     ...('key' in storage ? { configKeys: [storage.key] } : {}),
     ...(conditional ? { conditional } : {}),
     ...(availability?.developerTools

@@ -144,6 +144,37 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
     }
   });
 
+  test('an Appearance highlight scrolls its row without taking focus from a control already in use', async () => {
+    const page = await open();
+    try {
+      const mode = page
+        .getByRole('radio', { name: 'System', exact: true })
+        .first();
+      await mode.focus();
+      await page.evaluate(() => {
+        window.history.replaceState(
+          {},
+          '',
+          '/appearance?highlight=density&source=palette',
+        );
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      await page.waitForURL(`${ORIGIN}/appearance?source=palette`);
+      expect(
+        await mode.evaluate((input) => input === document.activeElement),
+      ).toBe(true);
+      const density = await page
+        .getByRole('radiogroup', { name: 'Density' })
+        .boundingBox();
+      expect(density?.y).toBeGreaterThanOrEqual(0);
+      expect((density?.y ?? Infinity) + (density?.height ?? 0)).toBeLessThan(
+        page.viewportSize()!.height,
+      );
+    } finally {
+      await page.close();
+    }
+  });
+
   afterAll(async () => {
     await browser?.close();
   });

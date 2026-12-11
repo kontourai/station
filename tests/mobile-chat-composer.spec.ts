@@ -2226,11 +2226,12 @@ test('a Task inventory outage does not block the mobile inbox or New chat', asyn
   await expect.poll(() => taskFailures).toBeGreaterThanOrEqual(2);
   await page.getByRole('button', { name: 'Chats', exact: true }).click();
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
-  await expect(menu.getByRole('alert')).toContainText(
-    'Showing last known results',
-  );
+  const status = menu.getByRole('status').filter({ hasText: /^From / });
+  await expect(
+    status.getByText(/^From \d{1,2}:\d{2}(?:\s[AP]M)?$/),
+  ).toBeVisible();
   const failedReads = taskFailures;
-  await menu.getByRole('button', { name: 'Retry', exact: true }).click();
+  await status.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect.poll(() => taskFailures).toBeGreaterThan(failedReads);
   await expect(
     menu.getByRole('button', { name: /^Station Chat.*Default/i }).first(),
@@ -3329,7 +3330,7 @@ test('keeps delegation actions reachable above the mobile keyboard', async ({
   await expect(dialog).toContainText('Selected Test Model');
   await page.evaluate(() => (window as any).__setChatViewport(344, 180));
 
-  const footer = dialog.locator('.delegation-launcher__footer');
+  const footer = dialog.locator('.station-dialog__footer');
   await expect
     .poll(async () => {
       const box = await footer.boundingBox();
@@ -3337,7 +3338,7 @@ test('keeps delegation actions reachable above the mobile keyboard', async ({
     })
     .toBeLessThanOrEqual(524);
 
-  const task = dialog.getByLabel('Task');
+  const task = dialog.getByRole('textbox', { name: 'Task', exact: true });
   await task.fill('Verify the mobile delegation flow');
   const requestPromise = page.waitForRequest(
     (request) =>
@@ -4053,6 +4054,89 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
   });
 });
 
+test('a narrow reader rests the draft and keeps it editable above the keyboard', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockChatShell(page);
+  await enableChatWorkspacePreview(page);
+  await installMockOrchestrationSse(page);
+  const threadId = 'thread-long-transcript';
+  const turns = buildLongSessionTurns({ threadId, turnCount: 10 });
+  await mockLongTranscriptConversation(page, {
+    threadId,
+    title: 'Long transcript',
+    turns: () => turns,
+  });
+  await page.route(
+    `**/api/orchestration/sessions/${threadId}/worktree-settlement`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({ success: true, data: { settlement: null, worktree: null } }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
+
+  const transcript = page.getByRole('log', { name: 'Conversation transcript' });
+  await expect(transcript).toBeVisible({ timeout: 20_000 });
+  await expect
+    .poll(() =>
+      transcript.evaluate((node) => node.scrollHeight - node.clientHeight),
+    )
+    .toBeGreaterThan(320);
+  const composer = page.locator('.chat-input');
+  const draft = composer.getByRole('textbox', { name: 'Message' });
+  const text = 'One line\nTwo lines\nThree lines';
+  const draftHeight = async () => (await draft.boundingBox())?.height ?? 0;
+  await draft.fill(text);
+  await draft.press('End');
+  await draft.press('Shift+ArrowLeft');
+  const selection = () =>
+    draft.evaluate((element: HTMLTextAreaElement) => [
+      element.selectionStart,
+      element.selectionEnd,
+    ]);
+  const caret = await selection();
+  expect(caret[1] - caret[0]).toBe(1);
+  const editingHeight = await draftHeight();
+  await draft.press('Tab');
+  await expect(draft).not.toBeFocused();
+  await transcript.hover();
+  await page.mouse.wheel(0, -480);
+  await expect(composer.getByRole('button', { name: 'Latest' })).toBeVisible();
+  await expect.poll(draftHeight).toBeLessThan(editingHeight - 16);
+
+  await draft.focus();
+  await expect.poll(draftHeight).toBeGreaterThanOrEqual(editingHeight - 1);
+  expect(await selection()).toEqual(caret);
+  await setVisualViewport(page, 440);
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue(text);
+  const send = composer.getByRole('button', { name: 'Send', exact: true });
+  await expect(send).toBeVisible();
+  for (const control of [draft, send]) {
+    const box = (await control.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    expect(box.y + box.height).toBeLessThanOrEqual(440);
+  }
+  const sendBox = (await send.boundingBox())!;
+  expect(sendBox.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  expect(sendBox.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  for (const region of [transcript, composer]) {
+    expect(
+      await region.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBeLessThanOrEqual(1);
+  }
+  await setVisualViewport(page, 844);
+  await expect(draft).toHaveValue(text);
+  expect(await selection()).toEqual(caret);
+});
+
 /**
  * The transcript fades out over its bottom gutter instead of being sliced
  * against the transparent Agent/Model/Mode rail. A solid probe block fills the
@@ -4477,13 +4561,20 @@ for (const viewport of [
     );
     if (viewport.width === 320) {
       const readyEmptyState = page.locator(
-        '.chat-messages--empty .empty-state:not([data-testid="chat-empty-state-unconfigured"])',
+        '.chat-messages--empty .chat-empty-state:not([data-testid="chat-empty-state-unconfigured"])',
       );
-      const readyHint = readyEmptyState.locator('h3 + p');
-      await expect(readyHint).toHaveText(
-        'Type a message below to chat with Claude',
+      const readyHint = readyEmptyState.locator('.empty__description');
+      await expect(readyHint).toBeVisible();
+      await expect(
+        readyHint.getByText('Type a message below to chat with Claude', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      const commandHint = readyEmptyState.getByText(
+        'Type / to see available commands',
       );
-      await expect(readyEmptyState.locator('p:last-child')).toBeHidden();
+      await expect(commandHint).toHaveCount(1);
+      await expect(commandHint).toBeHidden();
       expect(
         await readyHint.evaluate(
           (hint) => hint.scrollWidth <= hint.clientWidth,

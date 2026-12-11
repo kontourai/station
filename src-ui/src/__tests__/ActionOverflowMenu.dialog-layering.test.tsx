@@ -31,6 +31,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../../');
 const SHEETS = [
   '../index.css',
+  '../components/AnchoredMenu.css',
   '../components/ActionRow.css',
   '../components/ActionOverflowMenu.css',
 ].map((sheet) => resolve(HERE, sheet));

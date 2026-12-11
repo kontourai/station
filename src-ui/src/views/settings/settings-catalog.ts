@@ -22,17 +22,38 @@ export type {
 } from './settings-catalog-types';
 
 export const SETTINGS_SECTIONS = [
-  { id: 'account-preferences', title: 'Your account', group: 'you' },
-  { id: 'system', title: 'System', group: 'this-station' },
+  {
+    id: 'account-preferences',
+    title: 'Your account',
+    group: 'you',
+    synonyms: ['profile', 'personal defaults', 'sign-in'],
+  },
+  {
+    id: 'system',
+    title: 'System',
+    group: 'this-station',
+    synonyms: ['backup', 'restore', 'reset'],
+  },
   // archive#3313 (IA option A): the retired standalone Feature Previews view,
   // as a Station-scope section (previews persist on the Station).
-  { id: 'feature-previews', title: 'Feature previews', group: 'this-station' },
-  { id: 'answer-shares', title: 'Shared answers', group: 'this-station' },
+  {
+    id: 'feature-previews',
+    title: 'Feature previews',
+    group: 'this-station',
+    synonyms: ['beta', 'experiments', 'early access'],
+  },
+  {
+    id: 'answer-shares',
+    title: 'Shared answers',
+    group: 'this-station',
+    synonyms: ['published replies', 'public links'],
+  },
   // #4513: operator-only, like shared answers; the routes gate it.
   {
     id: 'github-automations',
     title: 'GitHub automations',
     group: 'this-station',
+    synonyms: ['triggers', 'github rules'],
   },
   // #2067: which installed plugins each paired person can see. Station scope
   // because the grants live on this Station; operator-only, gated by the
@@ -41,15 +62,36 @@ export const SETTINGS_SECTIONS = [
     id: 'plugin-visibility',
     title: 'Plugin visibility',
     group: 'this-station',
+    synonyms: ['extension access', 'plugin access'],
   },
   // Configuration the Browser and Device panes keep out of their chrome.
-  { id: 'browser-devices', title: 'Browser & devices', group: 'this-station' },
+  {
+    id: 'browser-devices',
+    title: 'Browser & devices',
+    group: 'this-station',
+    synonyms: ['simulator', 'emulator', 'web browser'],
+  },
   // #1973: operator-only, like plugin visibility: the hosts are machines
   // Station reaches with the operator's own ssh keys.
-  { id: 'device-hosts', title: 'Device hosts', group: 'this-station' },
-  { id: 'host-runtime', title: 'Host options', group: 'this-station' },
+  {
+    id: 'device-hosts',
+    title: 'Device hosts',
+    group: 'this-station',
+    synonyms: ['ssh', 'remote simulator'],
+  },
+  {
+    id: 'host-runtime',
+    title: 'Host options',
+    group: 'this-station',
+    synonyms: ['runtime', 'environment', 'shell'],
+  },
   // #2182: where this Station gets agents, skills, plugins and layouts from.
-  { id: 'sources', title: 'Sources', group: 'this-station' },
+  {
+    id: 'sources',
+    title: 'Sources',
+    group: 'this-station',
+    synonyms: ['catalog', 'registry', 'repositories'],
+  },
   // #2182: whether anything is sent, and whether there is anywhere to send
   // it. The disclosure card that lists what a payload contains moved here
   // with the toggle that decides it.
@@ -57,43 +99,111 @@ export const SETTINGS_SECTIONS = [
   // the two were the same words, so the nav offered a destination whose only
   // apparent content was itself, and the card's heading restated its first
   // row. The id stays `telemetry`.
-  { id: 'telemetry', title: 'Privacy & sharing', group: 'this-station' },
-  { id: 'diagnostics', title: 'Diagnostics', group: 'this-station' },
-  // #2182: what agents may do without asking. Two rows, and that is the
-  // whole of it today — the epic's other permissions ideas have no consumer
-  // yet, and a section padded to look substantial would be the same lie as
-  // the card this one came out of.
-  { id: 'permissions', title: 'Permissions', group: 'control' },
-  { id: 'agent-runs', title: 'Agent runs', group: 'control' },
-  { id: 'appearance', title: 'Appearance', group: 'you' },
+  {
+    id: 'telemetry',
+    title: 'Privacy & sharing',
+    group: 'this-station',
+    synonyms: ['analytics', 'data collection', 'privacy'],
+  },
+  {
+    id: 'diagnostics',
+    title: 'Diagnostics',
+    group: 'this-station',
+    synonyms: ['troubleshoot', 'health', 'logs'],
+  },
+  {
+    id: 'permissions',
+    title: 'Permissions and safety',
+    group: 'control',
+    synonyms: [
+      'sandbox',
+      'approval policy',
+      'allowed commands',
+      'network access',
+    ],
+  },
+  {
+    id: 'agent-runs',
+    title: 'Agent runs',
+    group: 'control',
+    synonyms: ['execution defaults', 'model defaults'],
+  },
+  {
+    id: 'appearance',
+    title: 'Appearance',
+    group: 'you',
+    synonyms: ['theme', 'colors', 'dark mode'],
+  },
   // #2144 decision 2: chat behaviour is per-device, so it sits beside the
   // other choices this device makes for the person using it.
-  { id: 'chat', title: 'Chat', group: 'you' },
+  {
+    id: 'chat',
+    title: 'Chat',
+    group: 'you',
+    synonyms: ['conversation', 'composer', 'transcript'],
+  },
   {
     id: 'keyboard-shortcuts',
     title: 'Keyboard shortcuts',
     group: 'you',
+    synonyms: ['hotkeys', 'key bindings'],
   },
-  { id: 'notifications', title: 'Notifications', group: 'you' },
+  {
+    id: 'notifications',
+    title: 'Notifications',
+    group: 'you',
+    synonyms: ['bell', 'alerts', 'inbox'],
+  },
   // #2182: "Voice & Features" was two nouns because the section held one
   // thing that was not voice — mobile pairing. "Features" named no category
   // a reader could predict; it named the leftovers.
-  { id: 'voice', title: 'Voice', group: 'you' },
+  {
+    id: 'voice',
+    title: 'Voice',
+    group: 'you',
+    synonyms: ['dictation', 'speech', 'microphone'],
+  },
   // #2182: reaching this Station from a phone. It was the one non-voice row
   // of "Voice & Features", which is what made "Features" necessary.
-  { id: 'pairing', title: 'Pairing', group: 'you' },
-  { id: 'station-routes', title: 'Routes', group: 'you' },
+  {
+    id: 'pairing',
+    title: 'Pairing',
+    group: 'you',
+    synonyms: ['connect device', 'qr code', 'devices with access'],
+  },
+  {
+    id: 'station-routes',
+    title: 'Routes',
+    group: 'you',
+    synonyms: ['station address', 'https', 'endpoints'],
+  },
   // archive#3313: gates the Developer surface's sidebar/palette entries on
   // this device (a device setting — see contracts' developerToolsEnabled).
-  { id: 'developer-tools', title: 'Developer tools', group: 'you' },
+  {
+    id: 'developer-tools',
+    title: 'Developer tools',
+    group: 'you',
+    synonyms: ['debugging', 'developer mode'],
+  },
   // #2144 decision 5: Knowledge keeps a group of its own this slice.
   // What this installed app is, and the notices a store release must carry.
-  { id: 'about', title: 'About Station', group: 'you' },
-  { id: 'knowledge', title: 'Your knowledge', group: 'knowledge' },
+  {
+    id: 'about',
+    title: 'About Station',
+    group: 'you',
+    synonyms: ['version', 'license', 'legal'],
+  },
+  {
+    id: 'knowledge',
+    title: 'Your knowledge',
+    group: 'knowledge',
+    synonyms: ['memory', 'personal notes'],
+  },
 ] as const satisfies readonly {
   id: SettingsSectionId;
   title: string;
   group: SettingsNavGroup;
+  synonyms: readonly string[];
 }[];
 
 const SETTINGS_CATALOG_SOURCE = [
@@ -562,17 +672,23 @@ const SETTINGS_CATALOG_SOURCE = [
   // screener rather than a fallback, which is why the Control group's caption
   // has to name both kinds of rule.
   {
+    id: 'default-approval-mode',
+    synonyms: ['execution policy', 'sandbox rules'],
+    title: 'Default approval mode',
+    section: 'permissions',
+    keywords: [
+      'approval',
+      'permissions and safety',
+      'auto approve',
+      'ask first',
+    ],
+    configKeys: ['defaultApprovalMode'],
+  },
+  {
     id: 'approval-guardian',
     title: 'Approval guardian',
     section: 'permissions',
     configKeys: ['approvalGuardian'],
-  },
-  {
-    id: 'default-approval-mode',
-    title: 'Default approval mode',
-    section: 'permissions',
-    keywords: ['approval', 'permissions', 'auto approve', 'ask first'],
-    configKeys: ['defaultApprovalMode'],
   },
   {
     id: 'default-model',
@@ -770,6 +886,13 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'chat',
     keywords: ['tool calls', 'arguments', 'results'],
     configKeys: ['chatShowToolDetails'],
+  },
+  {
+    id: 'show-estimated-costs',
+    title: 'Show estimated costs',
+    section: 'chat',
+    keywords: ['usage', 'cost estimates', 'pricing', 'est.'],
+    configKeys: ['showEstimatedCosts'],
   },
   {
     id: 'chat-dock-auto-hide',
@@ -1137,7 +1260,7 @@ export const SETTINGS_CATALOG: readonly CatalogRow[] =
   ]);
 
 export interface SettingsPaletteCommand {
-  id: `settings:${SettingsCatalogId}`;
+  id: `settings:${SettingsCatalogId}` | `settings:section:${SettingsSectionId}`;
   label: string;
   keywords: readonly string[];
   scope: NonNullable<SettingsCatalogEntry['scope']>;
@@ -1146,7 +1269,7 @@ export interface SettingsPaletteCommand {
   /** Which runtime condition withholds the target, for the honest explanation. */
   unavailableReason?: 'mobile' | 'desktop';
   view: SettingsSectionId;
-  highlight: SettingsCatalogId;
+  highlight?: SettingsCatalogId;
 }
 
 const CATALOG_BY_ID = new Map<string, SettingsCatalogEntry>(
@@ -1312,6 +1435,7 @@ export function matchingSettingsRows(
 export function settingsPaletteCommands(options: {
   isMobile: boolean;
   isDesktop: boolean;
+  includeSections?: boolean;
   /**
    * Whether the operator read answered, so this caller is known to be the
    * operator. Absent reads as not known: a section that needs that proof
@@ -1336,7 +1460,7 @@ export function settingsPaletteCommands(options: {
   // A section behind Developer tools is offered only where those are on, and
   // the palette then asks for the operator read, so it is offered on proof:
   // `isOperator` (`OPERATOR_PROOF_SECTION_IDS`).
-  return SETTINGS_CATALOG.filter(
+  const rows = SETTINGS_CATALOG.filter(
     (entry) =>
       (!OPERATOR_PROOF_SECTION_IDS.has(entry.section) ||
         options.isOperator === true) &&
@@ -1365,6 +1489,7 @@ export function settingsPaletteCommands(options: {
         ...(entry.help ? [entry.help] : []),
         ...(entry.keywords ?? []),
         ...(entry.searchKeywords ?? []),
+        ...(entry.synonyms ?? []),
         ...(entry.configKeys ?? []),
         // The same consequence sentences the Settings search matches on, so
         // the two entry points answer the same query. Labels/descriptions are
@@ -1379,6 +1504,22 @@ export function settingsPaletteCommands(options: {
       scope: entry.scope ?? 'informational',
       view: entry.section,
       highlight: entry.id as SettingsCatalogId,
-    };
+    } satisfies SettingsPaletteCommand;
   });
+  if (!options.includeSections) return rows;
+  const availableSections = new Set(
+    rows.filter((row) => !('unavailable' in row)).map((row) => row.view),
+  );
+  const sections = SETTINGS_SECTIONS.filter(({ id }) =>
+    availableSections.has(id),
+  ).map(
+    ({ id, title, synonyms }): SettingsPaletteCommand => ({
+      id: `settings:section:${id}`,
+      label: title,
+      keywords: [`settings ${title}`, ...synonyms],
+      scope: 'informational',
+      view: id,
+    }),
+  );
+  return [...sections, ...rows];
 }

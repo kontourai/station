@@ -1,7 +1,8 @@
-import type {
-  AccountPreferences,
-  AccountPreferencesPatch,
-  AccountPreferencesUpdate,
+import {
+  type AccountPreferences,
+  type AccountPreferencesPatch,
+  type AccountPreferencesUpdate,
+  isInterruptionPreferenceKey,
 } from '@kontourai/station-contracts/account-preferences';
 import {
   getAccountPreferences,
@@ -199,13 +200,20 @@ export function AccountPreferencesProvider({
     [pending],
   );
   const available = eligible && query.isSuccess && query.isFetchedAfterMount;
+  const supportsInterruptions =
+    available && query.data.supportsInterruptionPreferences === true;
   const save = useCallback(
     (
       patch: AccountPreferencesPatch,
       onlyMissing = false,
       onResult?: (saved: boolean) => void,
     ) => {
-      if (!eligible || !scope?.isCurrent()) {
+      if (
+        !eligible ||
+        !scope?.isCurrent() ||
+        (!supportsInterruptions &&
+          Object.keys(patch).some(isInterruptionPreferenceKey))
+      ) {
         onResult?.(false);
         return;
       }
@@ -237,6 +245,7 @@ export function AccountPreferencesProvider({
       queryClient,
       pending,
       query.data?.revision,
+      supportsInterruptions,
       mutate,
     ],
   );
@@ -283,6 +292,7 @@ export function AccountPreferencesProvider({
       available,
       // Keys any appearance held after this binding ends to this account.
       authority.namespace ?? undefined,
+      supportsInterruptions,
     );
   }, [
     eligible,
@@ -292,6 +302,7 @@ export function AccountPreferencesProvider({
     save,
     scope,
     authority.namespace,
+    supportsInterruptions,
   ]);
   useLayoutEffect(() => {
     if (authority.status !== 'verified' || !authority.namespace) return;

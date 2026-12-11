@@ -201,7 +201,7 @@ describe.skipIf(!chromiumAvailable)(
           expect(
             await page
               .getByRole('button', {
-                name: /^Open Slice 1\.7 Found on Home \(implement\) Running$/,
+                name: /^Open Slice 1\.7 Found on Home \(implement\) Working$/,
               })
               .count(),
           ).toBe(1);

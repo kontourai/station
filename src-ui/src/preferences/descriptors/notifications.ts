@@ -23,7 +23,11 @@ export const pushNotifications = {
   section: 'notifications',
   group: 'This device',
   searchWords: ['push', 'web push', 'lock screen', 'phone alerts'],
-  legacyCatalog: { title: 'Push notifications', keywords: ['inbox alerts'] },
+  legacyCatalog: {
+    title: 'Push notifications',
+    keywords: ['inbox alerts'],
+    searchKeywords: [],
+  },
   applies: 'now',
   reset: 'none',
 } as const satisfies PreferenceDescriptor;
@@ -89,7 +93,6 @@ export const notificationDescriptors: readonly PreferenceDescriptor[] = [
       'push level',
       'mute agents',
       'quiet hours',
-      'do not disturb',
     ],
     applies: 'now',
   },

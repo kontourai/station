@@ -262,22 +262,51 @@ function appliedKey(resolved: ResolvedColorTheme): string {
 }
 
 export function AppearancePage() {
+  const page = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const highlight = new URLSearchParams(window.location.search).get(
-      'highlight',
-    );
-    if (
-      highlight !== 'chat-answer-width' &&
-      highlight !== 'density' &&
-      highlight !== 'motion'
-    )
-      return;
-    const label = appearanceDescriptors[highlight].label;
-    const target = document.querySelector<HTMLInputElement>(
-      `[role="radiogroup"][aria-label="${label}"] input:checked`,
-    );
-    target?.focus({ preventScroll: true });
-    target?.closest('.page-row')?.scrollIntoView?.({ block: 'center' });
+    let frame: number | undefined;
+    const reveal = () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      const url = new URL(window.location.href);
+      const id = url.searchParams.get('highlight');
+      const target = Object.values(appearanceDescriptors).find(
+        (descriptor) => descriptor.id === id && descriptor.appearance,
+      );
+      if (!target?.appearance) return;
+      const focusOwner = document.activeElement;
+      const { radioName } = target.appearance;
+      frame = requestAnimationFrame(() => {
+        const root = page.current;
+        if (!root || url.href !== window.location.href) return;
+        const row = root
+          .querySelector(`input[name="${radioName}"]`)
+          ?.closest('.page-row');
+        if (!row) return;
+        const section = row.closest('[data-page-section]');
+        const heading = section?.querySelector<HTMLElement>(
+          '.page-section__title',
+        );
+        const active = document.activeElement;
+        if (
+          heading &&
+          (active === document.body ||
+            active === section ||
+            (active === focusOwner && !root.contains(active)))
+        ) {
+          heading.tabIndex = -1;
+          heading.focus({ preventScroll: true });
+        }
+        row.scrollIntoView?.({ block: 'center' });
+        url.searchParams.delete('highlight');
+        window.history.replaceState(window.history.state, '', url);
+      });
+    };
+    reveal();
+    window.addEventListener('popstate', reveal);
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      window.removeEventListener('popstate', reveal);
+    };
   }, []);
 
   const settings = useDeviceSettings();
@@ -367,7 +396,7 @@ export function AppearancePage() {
     : undefined;
 
   return (
-    <div className="appearance">
+    <div className="appearance" ref={page}>
       <p className="appearance__scope">
         {formatSettingsMessage('scopeAccount', locale)}
       </p>

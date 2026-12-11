@@ -58,11 +58,7 @@ export function useDevicePreference(
         deviceSettingsStore.update(
           key,
           (current) =>
-            updatePath(
-              current,
-              path,
-              defaultValue,
-            ) as DeviceSettings[typeof key],
+            updatePath(current, path, REMOVE) as DeviceSettings[typeof key],
         );
     },
   };

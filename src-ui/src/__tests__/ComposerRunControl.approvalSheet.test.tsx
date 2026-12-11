@@ -5,8 +5,8 @@ import { ApprovalModeChip } from '../components/badges/ApprovalModeChip';
 import { ComposerRunControl } from '../components/ComposerRunControl';
 
 /**
- * The approval picker opened from Run setup replaces the Run setup panel on
- * desktop instead of stacking a second surface over it, opens where Run setup
+ * The approval picker opened from Agent & model replaces the Agent & model panel on
+ * desktop instead of stacking a second surface over it, opens where Agent & model
  * did, and stays inside the composer column that hosts the trigger.
  */
 beforeAll(() => {
@@ -62,7 +62,7 @@ function renderComposer() {
     name: 'Agent & model',
   });
   const approvalChip = screen.getByRole('button', { name: /^Approval mode:/ });
-  // Where the chip sits inside the (soon hidden) Run setup panel.
+  // Where the chip sits inside the (soon hidden) Agent & model panel.
   approvalChip.getBoundingClientRect = () => rect(1050, 300, 300, 44);
   return { runSetup, approvalChip };
 }
@@ -70,16 +70,16 @@ function renderComposer() {
 const overlayOf = (element: Element) =>
   element.closest('.responsive-surface-overlay') as HTMLElement;
 
-test('the approval picker stands in for Run setup and opens at its anchor, inside the composer', async () => {
+test('the approval picker stands in for Agent & model and opens at its anchor, inside the composer', async () => {
   const { runSetup, approvalChip } = renderComposer();
   expect(overlayOf(runSetup).hasAttribute('data-yielded')).toBe(false);
 
   fireEvent.click(approvalChip);
   const sheet = await screen.findByRole('dialog', { name: 'Approval mode' });
 
-  // One surface at a time: Run setup gives way while the picker is open.
+  // One surface at a time: Agent & model gives way while the picker is open.
   expect(overlayOf(runSetup).hasAttribute('data-yielded')).toBe(true);
-  // The picker is placed from the Run setup trigger, not from the hidden chip.
+  // The picker is placed from the Agent & model trigger, not from the hidden chip.
   const style = overlayOf(sheet).style;
   expect(style.getPropertyValue('--responsive-anchor-left')).toBe('1200px');
   expect(style.getPropertyValue('--responsive-anchor-top')).toBe('700px');
@@ -87,14 +87,14 @@ test('the approval picker stands in for Run setup and opens at its anchor, insid
   expect(style.getPropertyValue('--responsive-boundary-left')).toBe('500px');
   expect(style.getPropertyValue('--responsive-boundary-right')).toBe('1500px');
 
-  // Escape goes back to Run setup.
+  // Escape goes back to Agent & model.
   fireEvent.keyDown(sheet, { key: 'Escape' });
   expect(screen.queryByRole('dialog', { name: 'Approval mode' })).toBeNull();
   expect(overlayOf(runSetup).hasAttribute('data-yielded')).toBe(false);
   expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
 });
 
-test('a click outside the picker closes the picker and the hidden Run setup', async () => {
+test('a click outside the picker closes the picker and the hidden Agent & model', async () => {
   const { approvalChip } = renderComposer();
   fireEvent.click(approvalChip);
   const sheet = await screen.findByRole('dialog', { name: 'Approval mode' });

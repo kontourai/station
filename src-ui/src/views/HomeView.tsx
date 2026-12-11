@@ -4,6 +4,10 @@ import {
 } from '@kontourai/station-contracts/workspace-home-pane';
 import type { WorkspaceHomeRoleStatus } from '@kontourai/station-contracts/workspace-home-role';
 import { lazy, Suspense } from 'react';
+import {
+  RequiredSlotRenderBoundary,
+  registerBuiltinRecovery,
+} from '../app-shell/RequiredSlotRenderRecovery';
 import { Button } from '../components/Button';
 import { SkeletonList } from '../components/state';
 import { useConfig } from '../contexts/ConfigContext';
@@ -21,6 +25,8 @@ import {
   useWorkspaceHomeRoleStatus,
 } from './home/useWorkspaceHomeRole';
 import './HomeView.css';
+
+const homeRecovery = registerBuiltinRecovery('Home');
 
 // Lazy for the same reason `getBuiltinWorkspacePaneRenderer` is not imported
 // here: the granted path exists only after an explicit grant, so the root
@@ -46,7 +52,7 @@ export function isBuiltinHomeSelected(mcpAppsEnabled: boolean): boolean {
 /**
  * Home's host.
  *
- * Owns the shared model and mounts whichever renderer the Workspace Pane
+ * Mounts whichever renderer the Workspace Pane
  * selector admits for this build's fixed Home descriptor (archive#3122 stage
  * 2). That descriptor's primary renderer is the built-in component. The
  * built-in renders because `selectClientWorkspacePaneRenderer` selected it,
@@ -75,17 +81,29 @@ export function isBuiltinHomeSelected(mcpAppsEnabled: boolean): boolean {
  * the winner contributed. That registry was a rival seam with no provenance,
  * capability gating or security kind; this is the Pane system instead.
  */
-export function HomeView({
-  continuation,
-  onNavigate,
-}: {
+interface HomeViewProps {
   continuation: Extract<
     NavigationView,
     { type: 'layout' } | { type: 'project' }
   > | null;
   onNavigate: (view: NavigationView) => void;
-}) {
+}
+
+function BuiltinHome({ continuation, onNavigate }: HomeViewProps) {
   const model = useHomeViewModel(onNavigate);
+  return (
+    <HomeWorkspacePaneBindingProvider
+      binding={{ model, continuation, onNavigate }}
+    >
+      <HomeWorkspacePane
+        descriptor={WORKSPACE_HOME_PANE_DESCRIPTOR}
+        instance={WORKSPACE_HOME_PANE_INSTANCE}
+      />
+    </HomeWorkspacePaneBindingProvider>
+  );
+}
+
+export function HomeView({ continuation, onNavigate }: HomeViewProps) {
   const config = useConfig();
   // The built-in is mounted directly rather than looked up through
   // `getBuiltinWorkspacePaneRenderer`, and only that lookup is skipped —
@@ -102,14 +120,9 @@ export function HomeView({
   // there is no code path where a grant makes the built-in unreachable.
   const closeHome = () => onNavigate(continuation ?? { type: 'settings' });
   const builtinHome = builtinSelected ? (
-    <HomeWorkspacePaneBindingProvider
-      binding={{ model, continuation, onNavigate }}
-    >
-      <HomeWorkspacePane
-        descriptor={WORKSPACE_HOME_PANE_DESCRIPTOR}
-        instance={WORKSPACE_HOME_PANE_INSTANCE}
-      />
-    </HomeWorkspacePaneBindingProvider>
+    <RequiredSlotRenderBoundary registration={homeRecovery}>
+      <BuiltinHome continuation={continuation} onNavigate={onNavigate} />
+    </RequiredSlotRenderBoundary>
   ) : null;
 
   // The Home role. Absent, unresolved, or unreadable — the floor
@@ -132,6 +145,7 @@ export function HomeView({
         instanceId={WORKSPACE_HOME_PANE_INSTANCE.instanceId}
         paneName="Home"
         readFailureContext={() => ({
+          preferRetry: true,
           back: {
             label: 'Close Home',
             onBack: closeHome,

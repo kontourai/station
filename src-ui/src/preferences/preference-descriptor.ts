@@ -47,7 +47,16 @@ export interface PreferenceDescriptor {
   reset?: 'row' | 'group' | 'none';
   movedTo?: { label: string; href: string; was: string };
   /** Catalog copy that predates the descriptor and remains part of the search index. */
-  legacyCatalog?: { title?: string; keywords?: readonly string[] };
+  legacyCatalog?: {
+    title?: string;
+    keywords?: readonly string[];
+    searchKeywords?: readonly string[];
+  };
   /** The control lives on Appearance. Settings links keep their original URL shape. */
   destination?: 'appearance';
+  appearance?: {
+    radioName: string;
+    placement?: 'body';
+    fallbackToDefault?: true;
+  };
 }

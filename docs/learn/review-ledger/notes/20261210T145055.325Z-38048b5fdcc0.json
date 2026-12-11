@@ -1,0 +1,7 @@
+{
+  "revision": "a57ff762bf7d2548d45f24076aedd2c21950a791",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the preview-off test through both legacy controls, from the outer run setup trigger to its Agent and model action. The preview-on case still opens its chip directly.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx"]}
+  ]
+}

@@ -42,11 +42,22 @@ export function createFeaturePreviewRoutes(
   logger: Logger,
 ) {
   const app = new Hono();
+  previews.bind({
+    id: 'hidden-warnings',
+    label: 'Hide warnings until they change',
+    description:
+      'Hide allowance warnings on this device until their condition changes. Show them again from Notifications settings.',
+  });
   const desktopNearby = previews.bind({
     id: 'desktop-nearby',
     label: 'Desktop Nearby discovery',
     description:
       'Allow a connected Windows or macOS desktop app to browse local-network Station advertisements for a bounded foreground request. Results still require explicit pairing.',
+  });
+  previews.bind({
+    id: 'permissions-preview',
+    label: 'Preview approval modes',
+    description: 'See which saved approval mode a new chat would start with.',
   });
 
   app.get('/desktop-nearby/admission', (c) => {

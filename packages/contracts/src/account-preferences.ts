@@ -26,6 +26,12 @@ export const ACCOUNT_PREFERENCE_KEYS = [
 ] as const satisfies readonly (keyof DeviceSettings)[];
 
 export type PortableSettingKey = (typeof ACCOUNT_PREFERENCE_KEYS)[number];
+export function isInterruptionPreferenceKey(
+  key: string,
+): key is 'interruptions' | 'snoozeShortcuts' {
+  return key === 'interruptions' || key === 'snoozeShortcuts';
+}
+
 export type ChatSendMode = 'queue' | 'steer';
 export const LEGACY_INTERACTIVE_APPROVAL_ENGINES = [
   'codex',
@@ -103,6 +109,8 @@ export type AccountPreferencesPatch = {
 export interface AccountPreferencesView {
   schemaVersion: 1;
   values: AccountPreferences;
+  /** This Station accepts interruption and snooze patches, including when no values are saved. */
+  supportsInterruptionPreferences?: true;
   /** Opaque compare-and-set revision for composite replacements. */
   revision?: string;
 }

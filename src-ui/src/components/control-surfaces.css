@@ -2518,8 +2518,8 @@
   flex: 0 0 auto;
   width: var(--k-space-6);
   height: var(--k-space-6);
-  min-width: 32px;
-  min-height: 32px;
+  min-width: var(--touch-target-min, 32px);
+  min-height: var(--touch-target-min, 32px);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
@@ -2536,7 +2536,7 @@
         .chat-input__submit-controls:not([data-concealed])
     )
     > .composer-choices.chat-input__settings {
-    flex: 1 1 min(50%, 210px);
+    flex: 1 1 var(--chat-setup-basis, min(50%, 210px));
   }
 
   :root:has(.windows-caption)
@@ -2623,6 +2623,22 @@
   box-shadow: none;
   background: var(--k-panel-raised);
 }
+.chat-input__activity .chat-scroll-to-bottom[data-quiet] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--k-text-muted);
+}
+
+.chat-input__activity .chat-scroll-to-bottom[data-quiet]:hover {
+  background: var(--k-panel-raised);
+  color: var(--k-text);
+}
+
+.chat-input__activity .chat-scroll-to-bottom[data-quiet]:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+
 .composer-popover-panel.chat-input__queued-retry-confirm {
   padding: var(--k-space-3);
 }
@@ -2664,10 +2680,37 @@ div.chat-input
 }
 
 @container (max-width: 420px) {
+  .chat-input .chat-controls-row:has(.chat-input__model-btn--workspace) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .chat-controls-row:has(.chat-input__model-btn--workspace)
+    > .chat-controls-row__spacer {
+    flex-basis: 100%;
+  }
+
+  div.chat-input
+    .chat-controls-row
+    > .composer-choices.chat-input__settings:has(
+      > .choice-trigger.chat-input__model-btn--workspace
+    ) {
+    --chat-setup-basis: 0px;
+    flex: 1 1 var(--chat-setup-basis);
+    justify-content: flex-end;
+    min-width: calc(2 * var(--touch-target-min, 44px) + var(--k-space-2));
+  }
+
   .composer-choices.chat-input__settings
     > .choice-trigger.composer-choice.chat-input__model-btn--workspace {
-    flex: 0 1 auto;
+    flex: 1 1 0;
     min-width: var(--touch-target-min, 44px);
+    max-width: none;
+  }
+
+  .chat-input__model-btn--workspace
+    > :is(.composer-choice__icon, .choice-caret) {
+    display: none;
   }
 
   .composer-choices:has(> .chat-input__model-btn--workspace)
@@ -2764,12 +2807,4 @@ div.chat-input
 .chat-input__send-glyph {
   width: 18px;
   height: 18px;
-}
-.chat-scroll-to-bottom[data-labelled] {
-  display: inline-flex;
-  width: auto;
-  min-height: 28px;
-  gap: var(--k-space-1);
-  padding-inline: var(--k-space-2);
-  border-radius: var(--st-radius-pill);
 }

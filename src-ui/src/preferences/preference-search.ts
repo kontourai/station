@@ -10,15 +10,25 @@ function words(value: string) {
   );
 }
 
+const synonymGroups = PREFERENCE_SYNONYMS.map((group) => group.map(words));
+
 function queryWords(query: string) {
-  return words(query.toLowerCase().replaceAll('pop-up', 'popup')).map(
-    (word) => {
-      const group = PREFERENCE_SYNONYMS.find((group) =>
-        group.some((term) => term === word),
-      );
-      return group ? group.map(words) : [[word]];
-    },
-  );
+  const tokens = words(query.toLowerCase().replaceAll('pop-up', 'popup'));
+  const terms: string[][][] = [];
+  for (let start = 0; start < tokens.length; ) {
+    let length = 1;
+    const group = synonymGroups.find((group) =>
+      group.some((phrase) => {
+        if (!phrase.every((word, offset) => tokens[start + offset] === word))
+          return false;
+        length = phrase.length;
+        return true;
+      }),
+    );
+    terms.push(group ?? [[tokens[start]]]);
+    start += length;
+  }
+  return terms;
 }
 
 function preferenceScore(
@@ -57,6 +67,7 @@ export function searchPreferences(
         entry.help,
         ...(entry.keywords ?? []),
         ...(entry.searchKeywords ?? []),
+        ...(entry.synonyms ?? []),
         ...(entry.configKeys ?? []),
         ...context(entry),
       ]
@@ -72,9 +83,11 @@ export function searchPreferences(
       entry,
       score: preferenceScore(tokens, [
         words(entry.title),
-        [...(entry.keywords ?? []), ...(entry.searchKeywords ?? [])].flatMap(
-          words,
-        ),
+        [
+          ...(entry.keywords ?? []),
+          ...(entry.searchKeywords ?? []),
+          ...(entry.synonyms ?? []),
+        ].flatMap(words),
         [
           entry.help ?? '',
           sectionTitle(entry),

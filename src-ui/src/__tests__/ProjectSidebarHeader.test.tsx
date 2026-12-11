@@ -61,9 +61,9 @@ describe('ProjectSidebarHeader', () => {
     expect(
       container.querySelector('.sidebar__channel-badge')?.textContent,
     ).toBe('Nightly');
-    expect(
-      container.querySelector('.sidebar__brand-name')?.children[1]?.className,
-    ).toBe('sidebar__channel-badge');
+    expect(container.querySelector('.sidebar__brand-name')?.children[1]).toBe(
+      screen.getByText('Nightly'),
+    );
   });
 
   test('keeps the mobile close control as the drawer focus target', () => {

@@ -3,6 +3,7 @@ import {
   type AccountPreferencesPatch,
   INTERACTIVE_APPROVAL_ENGINES,
   type InteractiveApprovalEngine,
+  isInterruptionPreferenceKey,
 } from '@kontourai/station-contracts/account-preferences';
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
@@ -103,6 +104,8 @@ export function AccountPreferencesSection() {
     const patch: AccountPreferencesPatch = {};
     for (const key of ACCOUNT_PREFERENCE_KEYS)
       if (
+        (!isInterruptionPreferenceKey(key) ||
+          account.data?.supportsInterruptionPreferences === true) &&
         Object.hasOwn(local, key) &&
         !Object.hasOwn(account.data?.values ?? {}, key)
       )
@@ -113,7 +116,7 @@ export function AccountPreferencesSection() {
         account.data?.values[key] === undefined
       )
         patch[key] = local.featureSettings[key];
-    account.save(patch, true);
+    if (Object.keys(patch).length > 0) account.save(patch, true);
   };
   return (
     <SettingsSection

@@ -47,6 +47,9 @@
  *   are the system; `0` and a circle (`50%`) are not counted.
  * - `shadow-literal`: a `box-shadow` with anything in it but `none` and
  *   elevation tokens. Focus rings and inset lines are baselined, not exempt.
+ * - A separate shrink-only baseline covers nonzero literal padding and gaps,
+ *   uppercase transforms, letter spacing and em text sizes below 11px at
+ *   the default Compact body size.
  *
  * For those four a literal in the fallback of a `var()` call counts too
  * (`var(--st-body, 17px)`): a fallback is still a value the role layer does
@@ -70,6 +73,8 @@
  * Ratchet semantics match ui-copy-length: the gate fails only when a file's
  * count for a kind grows or a new file appears with findings. A shrinking
  * count passes and prints a hint to tighten the baseline with `--update`.
+ * Chip class roots have their own file/name baseline, which `--update` can
+ * only shrink.
  *
  *   node scripts/ui-css-slop.mjs            # check
  *   node scripts/ui-css-slop.mjs --update   # rewrite the baseline
@@ -79,6 +84,7 @@ import { resolve } from 'node:path';
 import { LEGACY_TOKEN } from './component-style-hygiene.mjs';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { cssDeclarations } from './lib/css-declarations.mjs';
+import { literalSpacingFindings } from './lib/literal-style-advisory.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { compareUiCopy } from './ui-copy-length.mjs';
 
@@ -94,6 +100,14 @@ const TYPE_KINDS = new Set([
   'font-family-literal',
 ]);
 const BASELINE_PATH = 'scripts/ui-css-slop-baseline.json';
+const DETAIL_BASELINE_PATH = 'scripts/ui-css-detail-baseline.json';
+const CHIP_ROOTS_BASELINE_PATH = 'scripts/ui-chip-roots-baseline.json';
+const DETAIL_KINDS = new Set([
+  'literal-spacing',
+  'uppercase',
+  'letter-spacing',
+  'font-size-small-em',
+]);
 const EXCLUDED_FILE =
   /(?:^|\/)(?:__tests__|__fixtures__|__mocks__|node_modules|dist)\/|(?:^|\/)(?:tokens|fonts)\.css$|\.generated\.css$|\.(?:test|spec)\.[jt]sx?$/;
 
@@ -124,6 +138,16 @@ const RELATIVE_SIZE = new RegExp(
   'i',
 );
 const MATH_FUNCTION = /^(?:calc|clamp|min|max)\(/i;
+const EM_SIZE = new RegExp(`^(${CSS_NUMBER})em$`, 'i');
+// Default Compact --st-body is 12.5px. The actual em size depends on its
+// parent and the person's Text size.
+const COMPACT_BODY_PX = 12.5;
+const MIN_TEXT_PX = 11;
+
+function smallEmSize(value) {
+  const match = EM_SIZE.exec(value);
+  return match !== null && Number(match[1]) < MIN_TEXT_PX / COMPACT_BODY_PX;
+}
 // `font-size: x-large` and `larger` are browser-chosen sizes that ignore the
 // Text size as much as `13px` does.
 const SIZE_KEYWORD =
@@ -279,11 +303,13 @@ const isHeavyWeight = (part) =>
  */
 function fontShorthandParts(candidate) {
   const parts = topLevelParts(candidate);
-  const size = parts.findIndex((part) => sizeKindOf(part.split('/')[0]));
+  const sizeIndex = parts.findIndex((part) => sizeKindOf(part.split('/')[0]));
+  const size = sizeIndex === -1 ? '' : parts[sizeIndex].split('/')[0];
   return {
-    size: size === -1 ? null : sizeKindOf(parts[size].split('/')[0]),
+    size: sizeKindOf(size),
+    smallEm: smallEmSize(size),
     heavy: parts
-      .slice(0, size === -1 ? parts.length : size)
+      .slice(0, sizeIndex === -1 ? parts.length : sizeIndex)
       .some(isHeavyWeight),
     family: /""/.test(candidate) || GENERIC_FAMILY.test(candidate),
   };
@@ -331,6 +357,10 @@ const REMEDIES = Object.freeze({
     'use a type role (--st-label, --st-meta, --st-body, --st-prose, --st-heading, --st-lead, --st-title, --st-hero or --st-display); a literal size ignores the Text size setting.',
   'font-size-relative':
     'use a type role, or keep em/% only where the text must track its parent; the baseline lists the reviewed cases.',
+  'font-size-small-em': 'use a readable Station type role such as --st-meta.',
+  'letter-spacing': 'inherit tracking from the shared typography role.',
+  uppercase: 'keep the casing of the source label.',
+  'literal-spacing': 'use the owning layout recipe or a --k-space-* token.',
   'font-family-literal':
     'use var(--k-font-ui) or var(--k-font-mono), with no fallback of its own; a literal family ignores the Interface and Code font settings.',
   'heavy-weight': 'use --st-w-regular, --st-w-medium or --st-w-strong.',
@@ -368,6 +398,25 @@ export function declarationKinds({ property, value }, file) {
   // A legacy-token call carries its fallback with it: component-style-hygiene
   // already counts that reference, so one edit fails one gate.
   const candidates = literalCandidates(withoutLegacyVarCalls(literal));
+  if (
+    property === 'text-transform' &&
+    literalCandidates(literal).some((part) =>
+      part
+        .split(/\s+/)
+        .some((keyword) => keyword.toLowerCase() === 'uppercase'),
+    )
+  )
+    kinds.push('uppercase');
+  if (property === 'letter-spacing') kinds.push('letter-spacing');
+  if (
+    (property === 'font-size' &&
+      literalCandidates(literal).some(smallEmSize)) ||
+    (property === 'font' &&
+      literalCandidates(literal).some(
+        (part) => fontShorthandParts(part).smallEm,
+      ))
+  )
+    kinds.push('font-size-small-em');
   // Math with a viewport unit and no `var()` role to scale it (`calc(2vw + 1vh)`)
   // ignores the Text size; fluid between roles (`clamp(var(--st-hero), 4vw, …)`)
   // does not.
@@ -428,6 +477,24 @@ export function inspectCssSlop(source, file) {
   return findings;
 }
 
+function inspectChipRoots(source) {
+  const roots = new Set();
+  const css = source.replace(
+    /\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g,
+    ' ',
+  );
+  for (const [, prelude] of css.matchAll(/(?:^|[{};])([^{};]+)(?=\{)/g)) {
+    if (prelude.trimStart().startsWith('@')) continue;
+    const selector = prelude.replace(/\[[^\]]*\]/g, '');
+    for (const [, name] of selector.matchAll(/\.([\w-]+)/g)) {
+      const root = name.match(/^([\w-]+?-(?:pill|badge|chip))(?=$|--|__)/)?.[1];
+      if (root && root !== 'status-pill' && root !== 'count-pill')
+        roots.add(root);
+    }
+  }
+  return Object.fromEntries([...roots].sort().map((root) => [root, 1]));
+}
+
 /**
  * Inline text sizes in script: a React `fontSize: 13` or `fontSize: '0.8rem'`,
  * and a `font-size: 13px` inside a CSS string. Only literal values count: a
@@ -463,6 +530,7 @@ const INLINE_TYPE_KINDS = new Set([
   'font-size-literal',
   'font-size-relative',
   'font-family-literal',
+  'font-size-small-em',
 ]);
 
 /** The type kinds of one inline declaration; a computed value has none. */
@@ -545,33 +613,40 @@ export function cssSlopFiles(root) {
 /** Per-file kind counts, plus the declarations behind each count. */
 export function cssSlopInventory(root = process.cwd()) {
   const counts = {};
+  const detailCounts = {};
   const declarations = {};
+  const chipRoots = {};
   const record = (file, findings) => {
     const typeOnly = TYPE_ONLY_ROOTS.some((prefix) =>
       file.startsWith(`${prefix}/`),
     );
     for (const { kind, declaration } of findings) {
-      if (typeOnly && !TYPE_KINDS.has(kind)) continue;
-      counts[file] ??= {};
+      const detail = DETAIL_KINDS.has(kind);
+      if (typeOnly && !detail && !TYPE_KINDS.has(kind)) continue;
+      const inventory = detail ? detailCounts : counts;
+      inventory[file] ??= {};
       declarations[file] ??= {};
-      counts[file][kind] = (counts[file][kind] ?? 0) + 1;
+      inventory[file][kind] = (inventory[file][kind] ?? 0) + 1;
       declarations[file][kind] ??= [];
       declarations[file][kind].push(declaration);
     }
   };
   const { css, script } = cssSlopFiles(root);
-  for (const file of css)
-    record(
-      file,
-      inspectCssSlop(readFileSync(resolve(root, file), 'utf8'), file),
-    );
+  for (const file of css) {
+    const source = readFileSync(resolve(root, file), 'utf8');
+    record(file, inspectCssSlop(source, file));
+    const roots = inspectChipRoots(source);
+    if (Object.keys(roots).length) chipRoots[file] = roots;
+  }
   for (const file of script)
     if (!INLINE_FONT_SIZE_ALLOWED.has(file))
       record(
         file,
         inspectInlineFontSizes(readFileSync(resolve(root, file), 'utf8')),
       );
-  return { counts, declarations };
+  for (const [file, findings] of literalSpacingFindings(root))
+    record(file, findings);
+  return { counts, detailCounts, declarations, chipRoots };
 }
 
 /**
@@ -592,8 +667,48 @@ export function strictFindings(counts) {
   );
 }
 
+function readBaseline(path) {
+  const baseline = JSON.parse(readFileSync(path, 'utf8'));
+  if (baseline.version !== 1)
+    throw new Error(`Unsupported UI CSS slop baseline version in ${path}`);
+  return baseline.files;
+}
+
+function reportGrowth(added, declarations) {
+  for (const finding of added) {
+    console.error(
+      `${finding.file}: ${finding.key} (+${finding.added}); ${REMEDIES[finding.key]} One of:`,
+    );
+    for (const declaration of declarations[finding.file][finding.key])
+      console.error(`  ${declaration}`);
+  }
+}
+
 function main() {
-  const { counts, declarations } = cssSlopInventory();
+  const { counts, detailCounts, declarations, chipRoots } = cssSlopInventory();
+  const update = process.argv.includes('--update');
+  const detail = compareUiCopy(
+    detailCounts,
+    readBaseline(DETAIL_BASELINE_PATH),
+    'UI CSS detail',
+  );
+  const chips = compareUiCopy(
+    chipRoots,
+    readBaseline(CHIP_ROOTS_BASELINE_PATH),
+    'UI chip roots',
+  );
+  for (const { file, key } of chips.added)
+    console.error(
+      `${file}: new chip CSS root .${key}. Use StatusChip, Tag or Count.`,
+    );
+  const chipTotal = Object.values(chipRoots).reduce(
+    (sum, roots) => sum + Object.keys(roots).length,
+    0,
+  );
+  console.log(
+    `UI chip roots: ${chipTotal} stylesheet/root pairs, ${chips.reduced.length} removed since baseline.`,
+  );
+  if (chips.added.length) process.exitCode = 1;
   const strict = strictFindings(counts);
   if (strict.length) {
     for (const finding of strict) {
@@ -608,13 +723,36 @@ function main() {
     );
     process.exitCode = 1;
     // Never recorded: the baseline holds none of these kinds.
-    if (process.argv.includes('--update')) return;
+    if (update) return;
     for (const { file, key } of strict) {
       delete counts[file][key];
       if (!Object.keys(counts[file]).length) delete counts[file];
     }
   }
-  if (process.argv.includes('--update')) {
+  const { added, reduced } = compareUiCopy(
+    counts,
+    readBaseline(BASELINE_PATH),
+    'UI CSS slop',
+  );
+  const growth = [...added, ...detail.added];
+  reportGrowth(growth, declarations);
+  if (update) {
+    if (growth.length) {
+      console.error('The UI CSS baseline may only shrink.');
+      process.exitCode = 1;
+      return;
+    }
+    if (chips.added.length) return;
+    if (chips.reduced.length)
+      writeFileSync(
+        CHIP_ROOTS_BASELINE_PATH,
+        `${JSON.stringify({ version: 1, files: chipRoots }, null, 2)}\n`,
+      );
+    if (detail.reduced.length)
+      writeFileSync(
+        DETAIL_BASELINE_PATH,
+        `${JSON.stringify({ version: 1, files: detailCounts }, null, 2)}\n`,
+      );
     const total = Object.values(counts)
       .flatMap((byKind) => Object.values(byKind))
       .reduce((sum, count) => sum + count, 0);
@@ -627,27 +765,13 @@ function main() {
     );
     return;
   }
-  const baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8'));
-  if (baseline.version !== 1)
-    throw new Error('Unsupported UI CSS slop baseline version');
-  const { added, reduced } = compareUiCopy(
-    counts,
-    baseline.files,
-    'UI CSS slop',
-  );
-  for (const finding of added) {
-    console.error(
-      `${finding.file}: ${finding.key} (+${finding.added}); ${REMEDIES[finding.key]} One of:`,
-    );
-    for (const declaration of declarations[finding.file][finding.key])
-      console.error(`  ${declaration}`);
-  }
-  if (reduced.length)
+  const reductions = reduced.length + detail.reduced.length;
+  if (reductions)
     console.log(
-      `${reduced.length} file/kind count(s) are below the baseline; tighten it with \`node scripts/ui-css-slop.mjs --update\`.`,
+      `${reductions} file/kind count(s) are below the baseline; tighten it with \`node scripts/ui-css-slop.mjs --update\`.`,
     );
-  console.log(`UI CSS slop: ${added.length} new CSS slop finding(s).`);
-  if (added.length) process.exitCode = 1;
+  console.log(`UI CSS slop: ${growth.length} new CSS slop finding(s).`);
+  if (growth.length) process.exitCode = 1;
 }
 
 if (invokedDirectly(import.meta.url)) main();

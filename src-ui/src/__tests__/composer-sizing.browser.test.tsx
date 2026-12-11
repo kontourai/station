@@ -560,7 +560,7 @@ test.each(['steer', 'queue'])(
   },
 );
 
-test('Run setup keeps touch focus, restores focus during model selection, and traps keyboard focus', async () => {
+test('Agent & model keeps touch focus, restores focus during model selection, and traps keyboard focus', async () => {
   const { browser, page } = await scrollBrowserFixture(
     composerFixture,
     [deviceSettingsStub, controls],
@@ -593,7 +593,10 @@ test('Run setup keeps touch focus, restores focus during model selection, and tr
     ).toBe(true);
 
     await setup.getByRole('button', { name: /^Engine & model:/ }).tap();
-    const picker = page.getByRole('dialog', { name: 'Model', exact: true });
+    const picker = page.getByRole('dialog', {
+      name: 'Model',
+      exact: true,
+    });
     await picker.getByRole('button', { name: 'GPT-5.6', exact: true }).tap();
     await picker.waitFor({ state: 'hidden' });
     expect(await page.getByLabel('Model selection focus').textContent()).toBe(

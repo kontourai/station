@@ -206,7 +206,13 @@
 
     "src-server/services/plugins/plugin-browser-recovery.ts",
 
-    "tests/shell-safe-mode.spec.ts"
+    "tests/shell-safe-mode.spec.ts",
+
+    "src-ui/src/app-shell/RequiredSlotRenderRecovery.tsx",
+
+    "src-ui/src/components/chat-dock/ChatDock.tsx",
+
+    "src-ui/src/views/HomeView.tsx"
   ],
 
   "checks": [

@@ -197,6 +197,7 @@ export type ChatContentPart = {
   activityAt?: string;
   /** See `MessagePart.startedAt`. */
   startedAt?: string;
+  completedAt?: string;
   progressMessage?: string;
   /** Station narrowed engine-supplied tool material before this projection. */
   outputTruncated?: true;
@@ -469,6 +470,7 @@ export type ChatUIState = {
   peerChatTranscript?: unknown;
   peerChatInvalid?: boolean;
   taskShaping?: boolean;
+  startComparison?: true;
   /** #5463: the app this chat was sent from, named in its header. */
   sentFromApp?: string;
   skillExperienceDraft?: SkillExperienceDraft;
@@ -710,6 +712,7 @@ export type ChatUIState = {
    * pick survives a reload and rides the next send.
    */
   queuedApprovalMode?: ApprovalMode;
+  startAutopilot?: import('../lib/newChatIntent').StartAutopilot;
   queuedApprovalDefaultNamespace?: string;
   /**
    * #2436: the latest server-recorded posture decision this client has

@@ -98,6 +98,7 @@ test.beforeAll(async () => {
     configFile: false,
     root: ROOT,
     logLevel: 'error',
+    resolve: { alias: { '@': resolve(ROOT, 'src-ui/src') } },
     plugins: [
       tailwindcss(),
       react(),

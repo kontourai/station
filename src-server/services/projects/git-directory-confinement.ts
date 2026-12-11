@@ -235,6 +235,60 @@ export async function locateGitDirectories(
   }
 }
 
+/** Verify a linked checkout using only the named repository's Git records. */
+export async function linkedWorktreeLocation(
+  folder: string,
+  commonDir: string,
+): Promise<
+  | { shape: 'directory'; gitDir: string }
+  | {
+      shape: 'replaced' | 'foreign' | 'private-git-storage';
+      ownedPointer?: true;
+    }
+> {
+  const dotGit = join(folder, '.git');
+  let ownedPointer: true | undefined;
+  try {
+    const entry = await lstat(dotGit).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return undefined;
+      throw error;
+    });
+    if (!entry) return { shape: 'replaced' };
+    if (!entry.isFile()) return { shape: 'foreign' };
+    const pointer = await readSmallRegularFile(dotGit, MAX_POINTER_BYTES);
+    const name = /^gitdir: ([^\r\n]+)/.exec(pointer?.toString('utf8') ?? '');
+    if (!name) return { shape: 'replaced' };
+    const gitDir = await realpath(resolve(folder, name[1].trim()));
+    if (dirname(gitDir) !== join(commonDir, 'worktrees'))
+      return { shape: 'foreign' };
+    ownedPointer = true;
+    const common = await readSmallRegularFile(
+      join(gitDir, 'commondir'),
+      MAX_POINTER_BYTES,
+    );
+    if (!common) return { shape: 'replaced', ownedPointer };
+    const resolvedCommon = await realpath(
+      resolve(gitDir, common.toString('utf8').trim()),
+    );
+    if (dirname(resolvedCommon) === gitDir)
+      return { shape: 'private-git-storage', ownedPointer };
+    if (resolvedCommon !== commonDir) return { shape: 'foreign', ownedPointer };
+    const back = await readSmallRegularFile(
+      join(gitDir, 'gitdir'),
+      MAX_POINTER_BYTES,
+    );
+    if (
+      !back ||
+      (await realpath(resolve(gitDir, back.toString('utf8').trim()))) !==
+        (await realpath(dotGit))
+    )
+      return { shape: 'replaced', ownedPointer };
+    return { shape: 'directory', gitDir };
+  } catch {
+    return { shape: 'replaced', ownedPointer };
+  }
+}
+
 export async function gitDirectoryInsideProject(
   target: string,
   projectRoot: string,

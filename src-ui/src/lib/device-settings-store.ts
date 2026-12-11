@@ -31,6 +31,7 @@ import {
   ACCOUNT_PREFERENCE_KEYS,
   type AccountPreferences,
   type AccountPreferencesPatch,
+  isInterruptionPreferenceKey,
 } from '@kontourai/station-contracts/account-preferences';
 import {
   DEVICE_SETTINGS_REGISTRY,
@@ -273,6 +274,13 @@ const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'autoFloatAgentBrowserSessions',
   ],
   chatDetailsCollapsed: ['setup', 'usage', 'work'],
+  chatRowDetails: [
+    'subagents',
+    'pullRequests',
+    'issues',
+    'browserTabs',
+    'engine',
+  ],
   inboxSections: [
     'pinned',
     'snoozed',
@@ -760,6 +768,7 @@ class DeviceSettingsStore {
         values: AccountPreferences | undefined;
         write: (patch: AccountPreferencesPatch) => void;
         writable: boolean;
+        supportsInterruptions: boolean;
         /** A definite no-person answer arrived while bound: hold nothing. */
         released: boolean;
       }
@@ -1070,11 +1079,13 @@ class DeviceSettingsStore {
     write: (patch: AccountPreferencesPatch) => void,
     writable = true,
     owner?: string,
+    supportsInterruptions = false,
   ): (() => void) => {
     const binding = {
       values,
       write,
       writable,
+      supportsInterruptions,
       released:
         this.releasedRebind !== undefined &&
         this.releasedRebind.owner === owner,
@@ -1138,6 +1149,14 @@ class DeviceSettingsStore {
   private writeAccountPatch(input: AccountPreferencesPatch): void {
     const account = this.account;
     if (!account) return;
+    if (!account.supportsInterruptions) {
+      input = Object.fromEntries(
+        Object.entries(input).filter(
+          ([key]) => !isInterruptionPreferenceKey(key),
+        ),
+      );
+      if (Object.keys(input).length === 0) return;
+    }
     // System is the absence of a saved mode, never a stored value (#4407).
     const patch: AccountPreferencesPatch =
       (input.theme as string | null | undefined) === 'system'

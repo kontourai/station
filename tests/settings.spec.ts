@@ -1,7 +1,11 @@
+import type { AccountPreferencesView } from '@kontourai/station-contracts/account-preferences';
 import { expect } from '@playwright/test';
 import { ensureChatDockOpen } from './helpers/agents-journey';
+import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
+import { resolveE2EApiBase } from './helpers/e2e-target';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openHeaderSettings } from './helpers/orchestration';
+import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
 
 async function goToSettings(page: import('@playwright/test').Page) {
   await page.goto('/');
@@ -220,7 +224,10 @@ test.describe('Settings', () => {
         (element) => element.scrollWidth <= element.clientWidth,
       ),
     ).toBe(true);
-    await expect(nav.getByRole('link')).toHaveCount(10);
+    await expect(nav.getByRole('link')).toHaveCount(11);
+    await expect(
+      nav.getByRole('link', { name: 'Permissions and safety', exact: true }),
+    ).toHaveAttribute('href', '/settings?view=permissions');
     for (const link of await nav.getByRole('link').all()) {
       await expect(link).toHaveAttribute('href', /\/settings\?view=/);
       const box = (await link.boundingBox())!;
@@ -276,7 +283,7 @@ test.describe('Settings', () => {
     await expect(page).toHaveURL(/\/apps$/);
     await expect(
       page.getByRole('heading', { name: 'Apps', exact: true }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
     // Apps is not a Customize item, so no Customize list stands beside it.
     await expect(
       page.getByRole('navigation', { name: 'Customize' }),
@@ -297,10 +304,20 @@ test.describe('Settings', () => {
       page.getByRole('heading', { name: 'Agent runs', exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Permissions', exact: true }),
+      page.getByRole('heading', { name: 'Your account', exact: true }),
     ).toBeVisible();
+    const permissions = page.getByRole('heading', {
+      name: 'Permissions and safety',
+      exact: true,
+    });
+    await expect(permissions).toHaveCount(0);
     await expect(page.locator('#section-system')).toHaveCount(0);
     await expect(page.locator('#section-appearance')).toHaveCount(0);
+    await page
+      .getByRole('link', { name: 'Permissions and safety', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/settings\?view=permissions$/);
+    await expect(permissions).toBeVisible();
   });
 
   test('topic navigation keeps persistence scopes visible beside the controls', async ({
@@ -411,6 +428,9 @@ test.describe('Settings', () => {
   });
 
   test('Approval guardian has a click-safe explanation', async ({ page }) => {
+    await page
+      .getByRole('link', { name: 'Permissions and safety', exact: true })
+      .click();
     await page
       .getByRole('button', { name: 'More about Approval guardian' })
       .click();
@@ -552,43 +572,70 @@ test.describe('Settings', () => {
   test('reset shows a confirm modal that states what it does and does not touch', async ({
     page,
   }) => {
+    const withStoredInstruction = (envelope: {
+      data: Record<string, unknown>;
+      provenance: Record<string, unknown>;
+    }) => ({
+      ...envelope,
+      data: { ...envelope.data, systemPrompt: 'A saved Station instruction' },
+      provenance: {
+        ...envelope.provenance,
+        systemPrompt: { source: 'file', scope: 'defaults' },
+      },
+    });
     await page.route(/\/config\/app$/, async (route) => {
       if (route.request().method() !== 'GET') return route.fallback();
       const response = await route.fetch();
       expect(response.ok()).toBe(true);
-      const envelope = await response.json();
       await route.fulfill({
         response,
-        json: {
-          ...envelope,
-          data: {
-            ...envelope.data,
-            systemPrompt: 'A saved Station instruction',
-          },
-          provenance: {
-            ...envelope.provenance,
-            systemPrompt: { source: 'file', scope: 'defaults' },
-          },
-        },
+        json: withStoredInstruction(await response.json()),
       });
     });
-    await page.goto('/settings?view=advanced');
-    await page.getByRole('button', { name: 'Reset Station settings' }).click();
-    const dialog = page.getByRole('alertdialog', {
-      name: 'Reset Station settings',
-    });
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText('Default agent instructions');
-    await expect(
-      dialog.getByRole('button', { name: 'Reset', exact: true }),
-    ).toBeEnabled();
-    await expect(
-      dialog.getByText('Settings on this device are not affected.', {
-        exact: false,
-      }),
-    ).toBeVisible();
-    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(dialog).not.toBeVisible();
+    await page.route(
+      (url) => url.pathname === '/api/boot',
+      async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const response = await route.fetch();
+        expect(response.ok()).toBe(true);
+        const envelope = await response.json();
+        const config = envelope.sections.config;
+        if (!config?.data?.success) return route.fulfill({ response });
+        await route.fulfill({
+          response,
+          json: {
+            ...envelope,
+            sections: {
+              ...envelope.sections,
+              config: { ...config, data: withStoredInstruction(config.data) },
+            },
+          },
+        });
+      },
+    );
+    try {
+      await page.goto('/settings?view=advanced');
+      await page
+        .getByRole('button', { name: 'Reset Station settings' })
+        .click();
+      const dialog = page.getByRole('alertdialog', {
+        name: 'Reset Station settings',
+      });
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText('Default agent instructions');
+      await expect(
+        dialog.getByRole('button', { name: 'Reset', exact: true }),
+      ).toBeEnabled();
+      await expect(
+        dialog.getByText('Settings on this device are not affected.', {
+          exact: false,
+        }),
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(dialog).not.toBeVisible();
+    } finally {
+      await page.unrouteAll({ behavior: 'wait' });
+    }
   });
 
   test('Agent runs shows the generic region field', async ({ page }) => {
@@ -631,18 +678,44 @@ test.describe('Settings', () => {
   });
 
   test('theme toggle switches mode', async ({ page }) => {
-    await page.getByRole('link', { name: 'Appearance', exact: true }).click();
-    const themeBtn = page.locator('.theme-toggle').first();
-    const initialTheme = await page.evaluate(() =>
-      document.documentElement.getAttribute('data-theme'),
-    );
-    await themeBtn.click();
-    const newTheme = await page.evaluate(() =>
-      document.documentElement.getAttribute('data-theme'),
-    );
-    expect(newTheme).not.toBe(initialTheme);
-    // Toggle back
-    await themeBtn.click();
+    const path = '/api/me/preferences';
+    const request = createAuthenticatedE2ERequest(page.request);
+    const url = `${resolveE2EApiBase()}${path}`;
+    const before = await request.get(url);
+    expect(before.status()).toBe(200);
+    const { data: original } = (await before.json()) as {
+      data: AccountPreferencesView;
+    };
+    try {
+      await page.getByRole('link', { name: 'Appearance', exact: true }).click();
+      const themeBtn = page.locator('.theme-toggle').first();
+      await expect(themeBtn).toBeVisible();
+      const root = page.locator('html');
+      const nextTheme =
+        (await root.getAttribute('data-theme')) === 'dark' ? 'light' : 'dark';
+      const [saved] = await Promise.all([
+        page.waitForResponse((response) => {
+          const write = response.request();
+          return (
+            write.method() === 'PATCH' &&
+            new URL(response.url()).pathname === path &&
+            write.postDataJSON()?.theme === nextTheme
+          );
+        }),
+        themeBtn.click(),
+      ]);
+      expect(saved.status()).toBe(200);
+      await expect(root).toHaveAttribute('data-theme', nextTheme);
+    } finally {
+      const restored = await request.patch(url, {
+        data: { theme: original.values.theme ?? null },
+      });
+      expect(restored.status()).toBe(200);
+      const { data } = (await restored.json()) as {
+        data: AccountPreferencesView;
+      };
+      expect(data.values.theme).toBe(original.values.theme);
+    }
   });
 
   test('captures and resolves a shortcut conflict before persisting', async ({
@@ -885,6 +958,26 @@ test('Save remains clickable above an open resized dock', async ({ page }) => {
   expect((await saved).ok()).toBe(true);
   await expect(page.locator('.settings__save-pill')).toBeHidden();
 });
+
+for (const [id, label, section] of [
+  ['density', 'Density', 'Display'],
+  ['motion', 'Motion', 'Display'],
+  ['chat-answer-width', 'Answer width', 'Conversation'],
+] as const) {
+  test(`Appearance deep link reveals ${label} and focuses its section`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 560 });
+    await page.goto(`/settings?view=appearance&highlight=${id}`);
+    await expect(page).toHaveURL(/\/appearance$/);
+    await expect(
+      page.getByRole('heading', { name: section, exact: true }),
+    ).toBeFocused();
+    await expect(
+      page.getByRole('radiogroup', { name: label, exact: true }),
+    ).toBeInViewport();
+  });
+}
 
 test.describe('Settings scope and provenance', () => {
   for (const [width, theme] of [

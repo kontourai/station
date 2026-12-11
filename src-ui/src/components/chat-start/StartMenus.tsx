@@ -52,6 +52,12 @@ import '../chat/chat.css';
 import '../control-surfaces.css';
 import './StartComposer.css';
 
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
+import {
+  AGENT_MODEL_LABEL,
+  ENGINE_MODEL_LABEL,
+} from '../../hooks/useAgentModelLabel';
+
 const SessionModelPicker = React.lazy(() =>
   import('../session/SessionModelPicker').then((module) => ({
     default: module.SessionModelPicker,
@@ -478,6 +484,8 @@ export function StartModelPicker({
   profile,
   onEnvironmentChange,
   projectSelected,
+  footer,
+  keepOpenOnSelect,
 }: {
   profile?: AgentData;
   onEnvironmentChange?: (environmentId: string) => void;
@@ -498,9 +506,12 @@ export function StartModelPicker({
   onReset?: () => void;
   onRuntimeOptionChange?: (key: string, value: unknown) => void;
   onClose: () => void;
+  footer?: React.ReactNode;
+  keepOpenOnSelect?: (model: SelectableModel) => boolean;
 }) {
   const anchorRef: RefObject<HTMLElement | null> = useRef(anchor);
   const titleId = React.useId();
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   if (profile && onEnvironmentChange)
     return (
       <StationScopedModelPicker
@@ -528,7 +539,7 @@ export function StartModelPicker({
   return (
     <ResponsiveDialogSurface
       layer={layer}
-      ariaLabel="Model"
+      ariaLabel={chatWorkspace ? AGENT_MODEL_LABEL : 'Model'}
       ariaLabelledBy={titleId}
       onClose={onClose}
       historyMode="entry"
@@ -542,6 +553,7 @@ export function StartModelPicker({
       ) : (
         <React.Suspense fallback={loadingFrame}>
           <SessionModelPicker
+            title={chatWorkspace ? AGENT_MODEL_LABEL : undefined}
             hostTitleId={titleId}
             returnFocusTarget={anchor}
             models={models}
@@ -559,8 +571,9 @@ export function StartModelPicker({
             // in a chat's composer; effort changes keep it open.
             onSelect={(model) => {
               onSelect(model);
-              onClose();
+              if (!keepOpenOnSelect?.(model)) onClose();
             }}
+            footer={footer}
             onReset={
               onReset &&
               (() => {
@@ -583,6 +596,7 @@ function StationScopedModelPicker(
     onEnvironmentChange: (id: string) => void;
   },
 ) {
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const environmentId = props.choice?.environmentId ?? 'current';
   const catalog = useExecutionStationCatalog(
     props.profile,
@@ -602,7 +616,7 @@ function StationScopedModelPicker(
   return (
     <ResponsiveDialogSurface
       layer={props.layer}
-      ariaLabel="Engine & model"
+      ariaLabel={chatWorkspace ? AGENT_MODEL_LABEL : ENGINE_MODEL_LABEL}
       ariaLabelledBy={titleId}
       onClose={props.onClose}
       historyMode="entry"
@@ -617,6 +631,7 @@ function StationScopedModelPicker(
         }
       >
         <SessionModelPicker
+          title={chatWorkspace ? AGENT_MODEL_LABEL : undefined}
           hostTitleId={titleId}
           stationControl={
             <>
@@ -665,6 +680,7 @@ function StationScopedModelPicker(
             </>
           }
           models={models}
+          agentEngineScoped={chatWorkspace}
           loading={remote ? catalog.loading : props.loading}
           providers={modelPickerProviders(models, props.modelConnections)}
           currentProviderId={
@@ -672,7 +688,9 @@ function StationScopedModelPicker(
             (remote ? undefined : props.defaultModel?.providerId)
           }
           currentModel={props.choice?.modelId}
-          currentExecutionAgentId={props.choice?.executionAgentId}
+          currentExecutionAgentId={
+            remote ? catalog.profileExecutionAgentId : undefined
+          }
           defaultModel={props.defaultModel?.id ?? undefined}
           defaultSourceLabel={modelResetSourceLabel(
             props.defaultModel?.source,

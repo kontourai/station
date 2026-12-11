@@ -1145,6 +1145,11 @@ child covers the chat, the dock header hides the parent's activity chip and
 the child's own "Subagent of …" row, since the header's breadcrumb (or the
 phone header's second line) is the way back.
 
+The chat inspector's running child work uses the same
+[delegated work card](../../src-ui/src/components/chat/DelegatedWorkCard.tsx)
+as the transcript. **Open chat** is available from the collapsed card when
+the child has a chat the reader can open. The title opens the child's details.
+
 **Implemented by #1969 (the Device pane), 2026-09-14.** A captured
 simulator or emulator screen as a dock tab (`device`, `exposure: 'catalog'`,
 no chord, dock regions only, `right` by default because a device screen is
@@ -2242,19 +2247,24 @@ crowded and that nothing said what belonged in it. The rule:
 | A Chat settings gear, then one overflow (⋯), in groups divided by a rule (`groupDockMoreActions`, 2026-11-15): the working chats and Open chat…; this chat's commands and panels (New Task from this, Changed files and Task context as checked toggles, History, coordinator, Background tasks, Chat inventory, Browse turns); the Copy rows; where the chat came from (a disabled note); and, where the region host offers its commands (`RegionMenu` in `RegionChromeSlots`), the region's Move to …, Add pane… and Maximize/Restore size. Open in Coding is a composer "+" action, beside Open terminal ([chat composer §3](chat-composer.md#3-target-composer)). What the This chat card carries leaves the menu while the card shows it (2026-11-16): beside the transcript, Background tasks, the Copy rows and the origin note are the card's (its Activity row, footer and From row; Chat inventory stays a row, since it opens the full reader and the card's footer link the compact view); folded behind the chip, the Copy rows and the origin note are the chip's sheet's while Background tasks keeps its row and its count on the trigger; a card that has not loaded leaves them all in the menu. A lone working chat stays behind the trigger, which carries its count. | Region Move, "+" and maximize buttons: rows of that menu. The bar drops its own buttons only while a pane absorbs the rows; other panes keep them. |
 | The region's ⋮⋮ grab (shown on hover or focus) and the show/hide chevron. | In a side region narrower than its 400px default, the grab and the agent avatar step aside and the spacing tightens, so the title keeps room beside the × (#4401); Move to … stays in the overflow. |
 | The "This chat" chip, only while the card is folded away. | — |
-| — | Context meter: an unboxed ring with its percentage inside, beside Send; on a phone, also the Actions sheet's Conversation stats row. |
+| — | Context meter: an unboxed ring with its percentage inside, beside Send; on a phone, also the Actions sheet's Usage row. |
 
 ### Chat workspace preview
 
 The preview uses one header across the dock, the full-screen chat and phones.
 On desktop, the title, Chats button and **More → Chats** open the chat
-switcher. The switcher supports search and grouped chats. Section arrangement
-is available in the Chats column when the preview is off. On phones, Back
-opens the grouped Chats list. The status opens **This chat**, where you can
-see the workspace, branch, model, approvals, work and usage. The summary
-shows the chat's age with the absolute start time in a tooltip. The Changes
-button shows the visible conversation's changed-file count and opens its
-file list.
+switcher. The switcher supports search and grouped chats. On the desktop Chats
+page, full inbox rows appear beside the chat, with section arrangement and
+inline approval controls available. On phones, Back opens the grouped Chats
+list.
+
+The status opens **This chat**. On the Chats page, **Details** shows the current
+execution, lineage, usage and linked pull request checks. Customize controls
+which sections appear and their order on this device. **Setup** keeps the
+chat's configuration, **Files** shows the folder, **Changes** shows the
+working tree or an observed turn patch, **Delegated** shows child work, and
+**Terminal** is bound to the chat's execution. The Changes button shows the
+visible conversation's changed-file count.
 
 While a subagent is open on desktop, a breadcrumb replaces the title:
 Back, the parent chat, then the subagent. The parent's status and Changes
@@ -2272,9 +2282,10 @@ keyboard shortcut hints.
 
 The run strip appears below the header during a turn. Stop takes the Send
 position, and Queue submits the next message when the running chat can accept
-one. Latest returns to the bottom of the transcript. Message actions appear
-on hover or focus on desktop and remain visible on touch. Event replay is
-in More under Developer when Developer tools are enabled.
+one. The down arrow beside the status returns to the bottom of the
+transcript. On touch it has a 44-pixel target.
+Message actions appear on hover or focus on desktop and remain visible on
+touch. Event replay is in More under Developer when Developer tools are enabled.
 
 The preview is off by default. Turn it on in **Settings → Advanced → Feature
 previews → Chat workspace**.

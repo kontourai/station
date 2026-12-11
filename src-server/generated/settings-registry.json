@@ -520,15 +520,6 @@
       "route": "/settings?view=diagnostics&highlight=diagnostics-troubleshoot"
     },
     {
-      "id": "approval-guardian",
-      "label": "Approval guardian",
-      "help": "A second model screens tool calls that would pause for your approval and clears the safe ones so they run uninterrupted.",
-      "scope": "station",
-      "section": "permissions",
-      "route": "/settings?view=permissions&highlight=approval-guardian",
-      "configKey": "approvalGuardian"
-    },
-    {
       "id": "default-approval-mode",
       "label": "Default approval mode",
       "help": "New chats start in this approval posture unless the chat or its Agent names its own.",
@@ -536,6 +527,15 @@
       "section": "permissions",
       "route": "/settings?view=permissions&highlight=default-approval-mode",
       "configKey": "defaultApprovalMode"
+    },
+    {
+      "id": "approval-guardian",
+      "label": "Approval guardian",
+      "help": "A second model screens tool calls that would pause for your approval and clears the safe ones so they run uninterrupted.",
+      "scope": "station",
+      "section": "permissions",
+      "route": "/settings?view=permissions&highlight=approval-guardian",
+      "configKey": "approvalGuardian"
     },
     {
       "id": "default-model",
@@ -763,6 +763,15 @@
       "configKey": "chatShowToolDetails"
     },
     {
+      "id": "show-estimated-costs",
+      "label": "Show estimated costs",
+      "help": "Show estimated costs alongside reported costs on this device.",
+      "scope": "device",
+      "section": "chat",
+      "route": "/settings?view=chat&highlight=show-estimated-costs",
+      "configKey": "showEstimatedCosts"
+    },
+    {
       "id": "chat-dock-auto-hide",
       "label": "Auto-hide chat dock",
       "help": "An idle, open chat dock collapses to its bar after five seconds in your interface.",
@@ -846,7 +855,7 @@
     {
       "id": "density",
       "label": "Density",
-      "help": "Comfortable reads at a 13px base; Compact reads a little smaller, with 12px detail text.",
+      "help": "Compact uses smaller type and tighter spacing than Comfortable.",
       "scope": "account",
       "section": "appearance",
       "route": "/settings?view=appearance&highlight=density",

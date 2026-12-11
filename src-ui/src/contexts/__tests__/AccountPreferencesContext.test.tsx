@@ -22,6 +22,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Toggle } from '../../components/Toggle';
 import { useQueryCacheReconnectSync } from '../../hooks/useQueryCacheReconnectSync';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { PreferenceRow } from '../../preferences/PreferenceRow';
 import {
   readModelPickerPreferences,
   updateModelPickerPreferences,
@@ -490,32 +491,94 @@ test('switching accounts quarantines a late read and cannot import the previous 
   view.unmount();
 });
 
-test('previous preferences import is explicit and cannot overwrite a saved account choice or copy hardware state', async () => {
-  deviceSettingsStore.merge({
-    theme: 'light',
-    diffWrap: true,
-    chatDockWidth: 600,
-    ttsProvider: 'device-voice',
-  });
-  fixture.patch.mockImplementation(
-    async (_base, input) =>
-      ({
-        schemaVersion: 1,
-        values: { theme: 'dark', ...(input as AccountPreferencesPatch) },
-      }) as AccountPreferencesView,
-  );
-  const view = render(tree(client()));
-  await screen.findByRole('button', { name: 'Import previous preferences' });
-  expect(fixture.patch).not.toHaveBeenCalled();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Import previous preferences' }),
-  );
-  await waitFor(() => expect(fixture.patch).toHaveBeenCalledTimes(1));
-  expect(fixture.patch.mock.calls[0]?.[1]).toEqual({ diffWrap: true });
-  view.unmount();
-  expect(deviceSettingsStore.get('chatDockWidth')).toBe(600);
-  expect(deviceSettingsStore.get('ttsProvider')).toBe('device-voice');
-});
+test.each([false, true])(
+  'previous preferences import respects interruption support (%s) and keeps account and hardware choices',
+  async (supported) => {
+    fixture.get.mockResolvedValueOnce({
+      schemaVersion: 1,
+      values: { theme: 'dark' },
+      ...(supported ? { supportsInterruptionPreferences: true } : {}),
+    });
+    deviceSettingsStore.merge({
+      theme: 'light',
+      diffWrap: true,
+      chatDockWidth: 600,
+      interruptions: { mention: 'bell' },
+      snoozeShortcuts: ['next-week'],
+      ttsProvider: 'device-voice',
+    });
+    fixture.patch.mockImplementation(
+      async (_base, input) =>
+        ({
+          schemaVersion: 1,
+          values: { theme: 'dark', ...(input as AccountPreferencesPatch) },
+        }) as AccountPreferencesView,
+    );
+    const view = render(tree(client()));
+    await screen.findByRole('button', { name: 'Import previous preferences' });
+    expect(fixture.patch).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Import previous preferences' }),
+    );
+    await waitFor(() => expect(fixture.patch).toHaveBeenCalledTimes(1));
+    expect(fixture.patch.mock.calls[0]?.[1]).toEqual(
+      supported
+        ? {
+            diffWrap: true,
+            interruptions: { mention: 'bell' },
+            snoozeShortcuts: ['next-week'],
+          }
+        : { diffWrap: true },
+    );
+    view.unmount();
+    expect(deviceSettingsStore.get('chatDockWidth')).toBe(600);
+    expect(deviceSettingsStore.get('ttsProvider')).toBe('device-voice');
+  },
+);
+
+test.each([false, true])(
+  'a Settings interruption row stays unavailable on an older Station and projects the change on a supporting Station (%s)',
+  async (supported) => {
+    const values = { interruptions: { mention: 'off' as const } };
+    fixture.get.mockResolvedValueOnce({
+      schemaVersion: 1,
+      values: supported ? values : {},
+      ...(supported ? { supportsInterruptionPreferences: true } : {}),
+    });
+    fixture.patch.mockImplementationOnce(async () => new Promise(() => {}));
+    const queryClient = client();
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <AccountPreferencesProvider>
+          <PreferenceRow
+            id="interruption-chat-finished"
+            presentation="settings"
+          />
+        </AccountPreferencesProvider>
+      </QueryClientProvider>,
+    );
+    const popup = await screen.findByRole<HTMLInputElement>('radio', {
+      name: 'Pop up',
+    });
+    expect(popup.disabled).toBe(!supported);
+    fireEvent.click(popup);
+    if (supported) {
+      await waitFor(() =>
+        expect(fixture.patch.mock.calls[0]?.[1]).toEqual({
+          interruptions: { 'chat-finished': 'popup' },
+        }),
+      );
+      expect(popup.checked).toBe(true);
+      expect(deviceSettingsStore.get('interruptions')).toEqual({
+        mention: 'off',
+        'chat-finished': 'popup',
+      });
+    } else {
+      expect(fixture.patch).not.toHaveBeenCalled();
+    }
+    view.unmount();
+  },
+);
 
 test('rapid favorite actions compose while the first save is pending', async () => {
   const empty = { favorites: [], recents: [], hidden: [], order: [] };

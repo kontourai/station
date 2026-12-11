@@ -197,7 +197,7 @@ button.pull-request-row__open:hover {
   font-size: var(--k-text-sm);
 }
 
-.pull-request-row__facts .pull-request-chip {
+.pull-request-row__facts > .status-pill {
   flex: none;
 }
 

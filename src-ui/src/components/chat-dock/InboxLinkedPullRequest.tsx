@@ -5,7 +5,7 @@ import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
 import { useLinkedPullRequestsPreview } from '../../hooks/useLinkedPullRequestsPreview';
-import { RowMenu } from '../notifications/RowMenu';
+import { AnchoredMenuActions } from '../AnchoredMenuActions';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
 import { linkedPullRequestDescription } from '../pull-requests/linked-pull-request-search';
 
@@ -19,9 +19,11 @@ const checks = {
 export function InboxLinkedPullRequest({
   links,
   projectSlug,
+  forceVisual = false,
 }: {
   links: ConversationPullRequestLinkObservation[];
   projectSlug?: string;
+  forceVisual?: boolean;
 }) {
   const { projects } = useProjects();
   const projectId = projects.find(
@@ -29,7 +31,8 @@ export function InboxLinkedPullRequest({
   )?.id;
   const openPullRequest = useOpenPullRequestInRegion();
   const model = useRegionModelOptional();
-  const visual = useLinkedPullRequestsPreview();
+  const preview = useLinkedPullRequestsPreview();
+  const visual = forceVisual || preview;
   const [opened, setOpened] = useState<{
     surfaceId: string;
     returnFocus: HTMLButtonElement;
@@ -114,7 +117,7 @@ export function InboxLinkedPullRequest({
           {triggerContent}
         </button>
       ) : (
-        <RowMenu
+        <AnchoredMenuActions
           label={
             visual
               ? `Open one of ${links.length} linked pull requests, first ${description}`

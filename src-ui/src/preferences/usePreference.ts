@@ -1,3 +1,4 @@
+import { isInterruptionPreferenceKey } from '@kontourai/station-contracts/account-preferences';
 import { DEVICE_SETTINGS_REGISTRY } from '@kontourai/station-contracts/device-settings';
 import { INTERRUPTION_CHOICES } from '@kontourai/station-contracts/interruptions';
 import type { WriteState } from '../hooks/useConfirmedWrite';
@@ -25,18 +26,27 @@ export function usePreference(
   );
   const defaultValue = descriptor.default ?? definition?.defaultValue;
   const device = useDevicePreference(key, path, defaultValue);
-  const { status, confirmation } = useAccountPreferenceWrite();
-  const useAccount =
-    storage.adapter === 'account' && confirm && status === 'account';
+  const { account, confirmation } = useAccountPreferenceWrite();
+  const { status } = account;
+  const interruptionPreference = isInterruptionPreferenceKey(key);
+  const accountRow =
+    storage.adapter === 'account' && (confirm || interruptionPreference);
+  const useAccount = accountRow && status === 'account';
   const locked =
-    storage.adapter === 'account' &&
-    confirm &&
-    status !== 'account' &&
-    status !== 'device';
+    accountRow &&
+    ((status !== 'account' && status !== 'device') ||
+      (useAccount &&
+        interruptionPreference &&
+        account.data?.supportsInterruptionPreferences !== true));
   const kind = key === 'interruptions' ? path[0] : undefined;
+  const submit = (patch: Parameters<typeof account.save>[0]) => {
+    if (confirm) void confirmation.run(patch);
+    else account.save(patch);
+  };
 
   return {
     value: device.value,
+    defaultValue,
     status,
     isDefault: isShallowEqual(device.value, defaultValue),
     disabled: locked || (useAccount && confirmation.pending),
@@ -50,10 +60,9 @@ export function usePreference(
       }
       if (kind) {
         const choice = INTERRUPTION_CHOICES.find((choice) => choice === value);
-        if (choice)
-          void confirmation.run(interruptionMemberPatch(kind, choice));
+        if (choice) submit(interruptionMemberPatch(kind, choice));
       } else {
-        void confirmation.run({
+        submit({
           [key]: key === 'theme' && value === 'system' ? null : value,
         });
       }
@@ -61,10 +70,7 @@ export function usePreference(
     reset() {
       if (locked) return;
       if (!useAccount) device.reset();
-      else
-        void confirmation.run(
-          kind ? interruptionMemberPatch(kind, null) : { [key]: null },
-        );
+      else submit(kind ? interruptionMemberPatch(kind, null) : { [key]: null });
     },
   };
 }

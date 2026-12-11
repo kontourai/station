@@ -1,11 +1,4 @@
-import {
-  type KeyboardEvent,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
-import { createPortal } from 'react-dom';
+import { type KeyboardEvent, useId, useLayoutEffect, useState } from 'react';
 import { useOptionalKeyboardShortcuts } from '../../contexts/KeyboardShortcutsContext';
 import { useAnchoredPopover } from '../../hooks/useAnchoredPopover';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
@@ -73,7 +66,6 @@ export function ChatPalette({
   const coarsePointer = useCoarsePointer();
   const isMac = useOptionalKeyboardShortcuts()?.isMac;
   const listId = useId();
-  const panel = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState<string>();
   const actions: PaletteAction[] = [
     {
@@ -109,27 +101,7 @@ export function ChatPalette({
       ?.scrollIntoView?.({ block: 'nearest' });
   }, [activeOptionId]);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (isComposingKeyEvent(event)) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key === 'Tab' && panel.current) {
-      const controls = [
-        ...panel.current.querySelectorAll<HTMLElement>(
-          'input, button:not([disabled]):not([tabindex="-1"])',
-        ),
-      ];
-      const next = event.shiftKey ? controls[controls.length - 1] : controls[0];
-      const edge = event.shiftKey ? controls[0] : controls[controls.length - 1];
-      if (event.target === edge) {
-        event.preventDefault();
-        next?.focus();
-      }
-      return;
-    }
+    if (isComposingKeyEvent(event)) return true;
     if (!(event.target instanceof HTMLInputElement)) return;
     const count = options.length;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -149,7 +121,7 @@ export function ChatPalette({
   };
 
   let offset = 0;
-  return createPortal(
+  return (
     <CommandPaletteOverlay onClose={onClose}>
       <CommandPalettePanel
         id={id}
@@ -157,7 +129,6 @@ export function ChatPalette({
         onKeyDown={onKeyDown}
         bounds={bounds}
         coarsePointer={coarsePointer}
-        panelRef={panel}
       >
         <div className="command-palette__input-row">
           <div className="command-palette__search-field">
@@ -289,7 +260,6 @@ export function ChatPalette({
           </ul>
         )}
       </CommandPalettePanel>
-    </CommandPaletteOverlay>,
-    document.body,
+    </CommandPaletteOverlay>
   );
 }

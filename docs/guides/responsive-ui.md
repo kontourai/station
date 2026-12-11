@@ -252,6 +252,21 @@ Package-owned surfaces such as Station Connect retain their package boundary.
 They need their own behavior evidence; similar class names are not proof that
 they use Station's local component or inherit all of its behavior.
 
+## Anchored menus
+
+Use [AnchoredMenu](../../src-ui/src/components/AnchoredMenu.tsx) for a floating
+action list, contextual popover, or help tip. Pass the trigger ref for
+placement and focus return, and give the panel an accessible name. Action
+lists use `menu` and menu items so the arrow keys stay inside the list. Mixed
+popovers keep normal Tab order, and help tips leave focus on the trigger.
+Escape dismisses the topmost surface. Use a backdrop when the outside press
+should close the menu before the next press acts on the control underneath.
+
+The [anchored menu ratchet](../../scripts/anchored-menu-ratchet.mjs) counts
+portal calls and Escape key checks per UI source file outside the shared
+primitives. After removing an old implementation, run
+`node scripts/anchored-menu-ratchet.mjs --update` to lower its ceilings.
+
 ## Viewport and full-height workspaces
 
 Use [useIsMobile](../../src-ui/src/hooks/useIsMobile.ts) for JavaScript layout
@@ -384,7 +399,7 @@ Station type roles to the published Kontour UI tokens: inside the sheet
 (18px). Those kit tokens follow the person's Text size like the roles do. Desktop density remains owned by each surface; the
 person's Comfortable or Compact choice sets only the base text tokens and
 never shrinks a touch target ([density and motion](theming.md#density-and-motion)).
-Desktop and mobile Chats list cards allow two lines for the title. The
+With the Chat workspace preview off, Chats list cards allow two lines for the title. The
 metadata reads project first, then agent, as it does on Home. The status
 column shows elapsed time, a scheduled time, or recency. On Chats, Inbox and
 Home rows, an active turn uses compact elapsed time such as `1m` or `1h 34m`.
@@ -394,6 +409,14 @@ detects silence, the status reads **No progress** and the time slot shows
 elapsed and quiet time, as in `34m · quiet 5m`. If only the start of silence
 is known, the slot shows `quiet 5m`. The hover card shows the same durations
 as the row. Screen readers get the durations in words.
+
+With the Chat workspace preview on, Chats rows put the project and run time
+above the title. Another machine, a branch that differs from its recorded
+comparison base, and a failure reason appear below the title when available.
+**Row details** in the list chooses which indicators appear at the lower right.
+The choice is saved on this device. Issues and browser tabs are optional reads
+and start off. The phone layout uses one line for the title and keeps approvals
+and swipe actions in the list.
 
 A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
 appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list. This list replaces the title-triggered Chats and tasks sheet

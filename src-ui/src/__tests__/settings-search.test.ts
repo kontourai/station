@@ -290,11 +290,20 @@ describe('preference row matching', () => {
 
   test.each([
     ['dnd', 'notification-delivery'],
+    ['do not disturb', 'notification-delivery'],
+    ['text size', 'chat-font-size'],
+    ['execution policy', 'default-approval-mode'],
     ['density', 'density'],
     ['motion', 'motion'],
     ['Return in chat', 'chat-return-behavior'],
   ])('finds %s on the %s row', (query, id) => {
     expect(ids(query)).toContain(id);
+  });
+
+  test('the legacy search finds the execution policy synonym', () => {
+    expect(
+      matchingSettingsRows('execution policy').map(({ id }) => id),
+    ).toContain('default-approval-mode');
   });
 
   test('all eleven interruption kinds match popup only when available', () => {

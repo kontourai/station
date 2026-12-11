@@ -604,38 +604,24 @@ would. Write what you want done
 and choose **Start**. You do not need to choose anything first; the controls
 show what **Start** will use:
 
-- The combined Agent & model button shows the Agent's icon and the Model's name,
-  followed by the thinking effort when you chose one (for example
-  **Opus · High**). It opens **Agent & model**. Its Agent choice
-  lists **Station**, **Coding apps**, and **My agents**, with readiness and setup
-  actions. Its Model choice opens the
-  **Engine & model** picker, which also offers alternative engines when they
-  are available. An engine choice overrides this conversation's execution
-  while retaining the selected Agent's profile and saved defaults. Search or
-  filter by provider, **Recent**, or **Favorites**. Supported thinking effort
-  and Speed controls sit beside the list; on phones, open **Settings**.
-  Choosing a Model for an Agent also chooses
-  that Agent and closes the picker; changing the effort leaves it open. Once
-  you have chosen a Model, the picker's reset button names the default it
-  returns to, such as **Use project default** for a model-only choice or
-  **Use Agent defaults** for an engine override. In an existing conversation,
-  changing or resetting the engine opens a short handoff picker that switches
-  now: your draft, or a catch-up request when there is none, is the first
-  message.
-  Full access, a pending or refused approval change, and a conversation override
-  add a warning glyph to the combined button; open Agent & model to see the same
-  glyph on the choice that raised it. When the conversation's Agent now points
-  at another engine, the button adds **Default differs**. With **Chat workspace**
-  on, a narrow composer shows this difference as a dot on **Run setup**. The
-  panel names the session engine and the Agent default. If the conversation's engine session has already
-  ended, a **Next turn starts on …** line above the message box says where the
-  next turn goes instead.
-  In the model picker, while a reply you sent is still running, the other
-  engines and **Use Agent defaults** are shown but unavailable until it
-  finishes. When Station reports that the conversation can't be changed right
-  now (it is read-only, still loading, the check failed, or it is waiting on a
-  turn the server reports as still running), the other engines are not listed
-  and **Use Agent defaults** is unavailable.
+- **Agent & model** shows the Agent’s icon, the model it will use, and any
+  effort you chose, such as **Opus · High**. Choose an Agent first. The model
+  picker shows models for that Agent’s engine in **Favorites**, **Recent**,
+  and **All**. Search covers the whole engine. Favorites from other engines
+  stay saved and the picker counts them below the list.
+  **Effort** shows the levels the selected model reports. **Speed** appears
+  when the model offers more than one speed. Changing a setting keeps the
+  picker open. The reset names what it restores, such as **Use project default**.
+  To use a different engine in a chat, switch to an Agent that uses it. The
+  handoff uses your draft or a catch-up request as the first message.
+  If the Agent’s default engine has changed, **Default differs** identifies
+  the change. With **Chat workspace** on, **Chat settings** shows this as a dot
+  in a narrow composer. The panel names the session engine and the Agent
+  default. When the session has ended, **Next turn starts on …** names the next
+  engine above the message box.
+  Chats with an existing engine override can return to their Agent’s defaults
+  when the chat is ready for a handoff. A busy or read-only chat can limit when
+  you can apply a change.
 - The **project** control in the start heading shows its name, or **Without a project**.
   Open it to choose a project. Each project shows its Git repository, or without one
   the folder its chats run in. For a linked checkout, that is its resolved
@@ -658,8 +644,7 @@ show what **Start** will use:
   ran keeps its folder.
 - **⋯** holds **Use a visual skill** while the **Visual skills** Feature
   Preview is on, and **Copy link to this draft** while
-  [**Prompt links**](settings.md#feature-previews) is on; with both off there
-  is no **⋯**.
+  [**Prompt links**](settings.md#feature-previews) is on.
 
 With [**Start on several models**](settings.md#feature-previews) enabled, open
 **Agent & model** in the chat dock and choose **Add model** next to **Model**.
@@ -670,6 +655,18 @@ Station starts them in order. Each accepted chat must confirm its own
 worktree before Station starts another. Each chat bills separately. If you
 pick permissions, Add model only offers engines that can use them. Reloading
 the page drops any starts Station has yet to send and shows no notice.
+For models that offer thinking effort, choose the effort before adding the
+model. You can choose the same model again with a different effort. The
+chat list and header show the model for each compared chat while its tab is open.
+
+Enable [**Send and start another**](settings.md#feature-previews) to keep
+the start composer open after a send. On a phone, find the action under
+**⋯**. Press **Command+Shift+Enter** on macOS or **Ctrl+Shift+Enter** elsewhere.
+The next draft keeps the Project, Agent, models, and effort choices. Files,
+context, and a Full access pick start fresh. Auto resets if any selected engine
+has a more restrictive default. Starting stops dictation. The draft and
+receiving chat stay read-only while Station answers. If you leave during a
+start, Station tells you where to find the message.
 
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;
@@ -879,10 +876,15 @@ once the chat has an answer. Project chats can offer **Turn into Task**.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back.
 
-Open **Details** to expand or collapse **Setup**, **Usage**, or **Work**.
-**Setup** holds the chat's goal where supported, plus quick controls for reasoning
-and tool details. Use **More in Settings** there to reach **Settings → Chat**
-for display and device preferences.
+On desktop, Chats shows the inbox and open chat side by side. On phones, pick
+a chat from the list and use Back to return.
+
+Open **Details** to see what's running, the chat's lineage, usage with children,
+and linked pull request checks. **Customize** lets you hide or reorder these
+sections on this device. **Setup** shows the chat's agent, model and account,
+and offers quick controls for reasoning and tool details. The inspector also
+holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
+with a recorded patch, choose **Open turn patch** to review it under Changes.
 
 To change engines, open the composer's model picker and choose a model under
 **Switches agent**. **Switch agent** shows what carries over and what starts
@@ -926,8 +928,8 @@ choose **Back to parent chat** in the chat's **⋯** sheet. The return action is
 also available when you reopen an older side chat from a link.
 
 Home, the Inbox and the legacy **Open chat** picker show a side chat in the
-status group for its own work. With **Chat workspace** on, the desktop Project
-sidebar and chat palette list it beneath its parent when both chats are visible.
+status group for its own work. With **Chat workspace** on, the chat palette
+lists it beneath its parent when both chats are visible.
 History lists it under **Side chats** on its parent's row. A side chat in another
 Project than the one History is
 scoped to has no entry, as its row would not be listed. Closing a side chat
@@ -1824,16 +1826,28 @@ settings. Discarding removes the folder and the branch, and the chat cannot
 continue afterwards. If you already deleted the folder, **Discard** can clear
 Git's record of it and remove the branch. Station cannot tell whether the
 missing folder held uncommitted changes. If you already removed the folder,
-Git's record, and the branch, Discard says there is nothing left to remove.
+Git's record, and the branch, choose **Clear record** in **Discard**. Station
+checks again that all three are gone and closes the record without changing Git.
+
 Once Station records a discard, the Workspace row shows **Worktree discarded**
 and the composer says the chat cannot continue. The removed folder's path is
 no longer available to copy. Station does not discard while a turn is running in the
 worktree or while another folder has its branch checked out. If a discard
 cannot finish, for example because a file in the folder is open in another
 program, Station says what to check and the row reads **Discard did not
-finish**. If part of the folder is left behind, Station shows you its path:
-delete that folder yourself, then discard again. Station does not delete a
-folder it can no longer check with Git.
+finish**. If part of a folder is left after an unfinished discard, Station
+shows you its path. You can remove the leftover yourself, then discard again.
+
+If something else is at that path, choose **Leave folder, discard branch**.
+Use it for a folder you want to keep, a link or file, or another checkout.
+Station keeps the path and Git's worktree record. It removes the chat's branch
+only at the commit shown and only while no other folder has it checked out.
+If the branch is already gone, choose **Leave folder and finish**. Finish or
+abort a rebase that uses the branch. If a bisect uses the branch, finish or
+reset it, then discard again. If a checkout
+of the chat's branch starts during the discard, Station restores the branch
+when it is still absent. The Workspace row says when the folder or branch
+was kept.
 
 Git can keep submodule repositories for a worktree even after you
 deinitialize the submodules or delete the worktree folder. Station keeps
@@ -1851,14 +1865,24 @@ Open **Discard** again to remove the chat's branch and record the discard.
 
 While the folder is present, **Kept worktrees** labels a worktree
 **Kept for submodules** if cleanup preserved its submodule repositories.
+The list also explains when Git settings blocked cleanup or Station could
+not check for changes.
 
 Task dispatch can refuse when the previous folder is gone but Git still has
-its submodule repositories or the worktree is locked. **Project Tasks → List
-→ Details** shows the previous worktree path after a refused dispatch. If Git
+its submodule repositories, the worktree is locked, or its parent folder
+is unavailable. **Project Tasks → List → Details** shows the previous
+worktree path after a refused dispatch. If the parent is unavailable, Details
+also shows its path. If this folder is on a drive or network share, reconnect it.
+Create it again only if you deleted it, since Station will then forget the
+previous Task worktree. Then dispatch again. If Git
 holds submodule data, save it before using the removal command above. If the
 worktree is locked, reconnect its drive. Otherwise, if you are ready to remove
 its Git record, unlock it with `git worktree unlock` using the shown path.
 Then dispatch the Task again.
+
+If the Project folder has uncommitted changes, **Details** lists up to three
+changed files and how many more there are. Commit or discard the changes in
+Git, then dispatch again.
 
 A complete checkout can still be used while it is locked in Git. Discard
 shows the lock and any reason Git recorded. Unlock with

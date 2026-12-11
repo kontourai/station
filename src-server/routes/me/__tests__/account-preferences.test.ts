@@ -758,7 +758,10 @@ describe('account preference HTTP persistence', () => {
 
 describe('interruption and snooze preferences', () => {
   const responseShape = z.object({
-    data: z.object({ values: z.record(z.unknown()) }),
+    data: z.object({
+      supportsInterruptionPreferences: z.literal(true),
+      values: z.record(z.unknown()),
+    }),
   });
   async function readValues(response: Response) {
     expect(response.status).toBe(200);
@@ -767,6 +770,9 @@ describe('interruption and snooze preferences', () => {
 
   test('two devices can change different kinds and reset only the kind they name', async () => {
     const f = await fixture();
+    const empty = await readValues(await f.call());
+    expect(empty).not.toHaveProperty('interruptions');
+    expect(empty).not.toHaveProperty('snoozeShortcuts');
     const responses = await Promise.all([
       f.call(
         { interruptions: { 'chat-finished': 'popup' } },
@@ -868,6 +874,64 @@ describe('interruption and snooze preferences', () => {
     expect(await readValues(await f.call())).not.toHaveProperty(
       'interruptions',
     );
+  });
+
+  test('a newer sibling keeps unknown values through a downgrade and current writes', async () => {
+    const f = await fixture();
+    expect((await f.call({ interruptions: { mention: 'bell' } })).status).toBe(
+      200,
+    );
+    const directory = join(f.home, 'config', 'account-preferences');
+    const [sibling] = await readdir(directory);
+    const path = join(directory, sibling);
+    const futureKinds = Object.fromEntries(
+      Array.from({ length: 32 }, (_, index) => [`future-${index}`, 'bell']),
+    );
+    const unknownChoices = {
+      approval: 'off',
+      'future-choice': 'quiet-v2',
+      ...futureKinds,
+    };
+    const snoozeShortcuts = [
+      'next-week',
+      'this-weekend',
+      'in-3-hours',
+      'tomorrow-morning',
+      'in-1-hour',
+    ];
+    const futureMetadata = { version: 2 };
+    await writeFile(
+      path,
+      JSON.stringify({
+        schemaVersion: 1,
+        values: {
+          interruptions: { ...unknownChoices, mention: 'bell' },
+          snoozeShortcuts,
+          futureMetadata,
+        },
+      }),
+    );
+    const before = await readFile(path, 'utf8');
+    const current = await readValues(await f.call({ theme: 'dark' }));
+    expect(current.theme).toBe('dark');
+    expect(current.interruptions).toMatchObject({ mention: 'bell' });
+    expect(Object.keys(current.interruptions as object)).toHaveLength(32);
+    expect(current.interruptions).not.toHaveProperty('future-choice');
+    expect(current.interruptions).not.toHaveProperty('approval');
+    expect(current).not.toHaveProperty('snoozeShortcuts');
+    expect(await readFile(path, 'utf8')).toBe(before);
+    const updated = await readValues(
+      await f.call({ interruptions: { mention: 'popup' } }),
+    );
+    expect(updated.interruptions).toMatchObject({ mention: 'popup' });
+    expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({
+      schemaVersion: 1,
+      values: {
+        interruptions: { ...unknownChoices, mention: 'popup' },
+        snoozeShortcuts,
+        futureMetadata,
+      },
+    });
   });
 
   test('the new keys survive restart in a sibling while the strict legacy reader still accepts the main file', async () => {

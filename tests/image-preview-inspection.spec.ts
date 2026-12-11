@@ -247,8 +247,8 @@ test('invalid image stays dismissible and inline file inspector uses the same co
   await page
     .getByRole('button', { name: 'Inspect broken image', exact: true })
     .click();
-  await expect(dialog(page).getByRole('alert')).toContainText(
-    'could not be loaded',
+  await expect(dialog(page).getByRole('alert')).toHaveText(
+    "Couldn't load this image. Close the preview and try again.",
   );
   await openZoom(page);
   await expect(

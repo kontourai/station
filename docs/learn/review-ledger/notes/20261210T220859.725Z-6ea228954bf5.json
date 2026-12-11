@@ -1,0 +1,7 @@
+{
+  "revision": "f431bb18d3a51be3630836bf7f5fba30972ae2ed",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Reviewed the signed intake description against the route, Standing Agent admission, and scheduler ledger. A routine wake returns its run ID once claimed. An active run returns routine_busy, and final results remain in run history.","inputs":["docs/design/automations.md","src-server/routes/webhooks/inbound-webhooks.ts"]}
+  ]
+}

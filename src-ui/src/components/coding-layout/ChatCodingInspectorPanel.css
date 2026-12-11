@@ -45,3 +45,66 @@
 .chat-inspector__details .session-context-card__footer {
   display: grid;
 }
+
+.chat-inspector__panel--usage {
+  padding: var(--k-space-3);
+}
+
+.session-context-sheet-overlay[data-sheet] .chat-inspector--usage-page {
+  max-block-size: 100dvh;
+  block-size: 100dvh;
+  border-radius: 0;
+  padding-block-start: env(safe-area-inset-top, 0px);
+}
+
+.chat-inspector__tabs {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+}
+
+.chat-inspector__details {
+  display: grid;
+  gap: var(--k-space-3);
+  padding: var(--k-space-3);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.chat-inspector__details section,
+.chat-inspector__facts,
+.chat-inspector__list,
+.chat-inspector__section-picker {
+  display: grid;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.chat-inspector__details > section + section {
+  border-block-start: 1px solid var(--k-line);
+  padding-block-start: var(--k-space-3);
+}
+
+.chat-inspector__details :is(h3, p, dd) {
+  margin: 0;
+}
+
+.chat-inspector__facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--k-space-2);
+}
+
+.chat-inspector__facts dt {
+  color: var(--k-text-muted);
+}
+
+.chat-inspector__section-option {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+
+.chat-inspector__section-option label {
+  flex: 1;
+}
