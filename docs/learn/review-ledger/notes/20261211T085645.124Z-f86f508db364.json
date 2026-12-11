@@ -1,0 +1,7 @@
+{
+  "revision": "bc0a5c1790688d9a7fa9e9030f543466093062b1",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the recovery preview link against the existing guide heading and public Docs publishing boundary. Settings points to the canonical GitHub guide.","inputs":["docs/user/settings.md"]}
+  ]
+}

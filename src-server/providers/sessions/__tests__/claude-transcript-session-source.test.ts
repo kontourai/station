@@ -1570,6 +1570,78 @@ describe('ClaudeTranscriptSessionSource', () => {
     },
   );
 
+  test('reuses an empty provider turn for consecutive notices across a resumed read', async () => {
+    const root = fixtureDir();
+    const directory = join(root, 'projects', 'encoded-project');
+    mkdirSync(directory, { recursive: true });
+    const transcript = join(directory, 'session-a.jsonl');
+    const base = {
+      sessionId: 'session-a',
+      cwd: '/workspace/project',
+      timestamp: '2026-07-22T00:00:00.000Z',
+    };
+    const notice = {
+      ...base,
+      type: 'user',
+      origin: { kind: 'task-notification' },
+      message: { role: 'user', content: 'Background task update' },
+    };
+    writeFileSync(transcript, record({ ...notice, uuid: 'notice-1' }));
+    const source = new ClaudeTranscriptSessionSource({ configDir: root });
+    const [session] = (await source.discover()).sessions;
+    const first = await source.read(session);
+    writeFileSync(
+      transcript,
+      [
+        { ...notice, uuid: 'notice-2', parentUuid: 'notice-1' },
+        {
+          ...base,
+          type: 'assistant',
+          uuid: 'reply-1',
+          parentUuid: 'notice-2',
+          message: { content: [{ type: 'text', text: 'Both jobs finished.' }] },
+        },
+        {
+          ...base,
+          type: 'system',
+          subtype: 'turn_duration',
+          uuid: 'done-1',
+          parentUuid: 'reply-1',
+        },
+      ]
+        .map(record)
+        .join(''),
+      { flag: 'a' },
+    );
+
+    const resumed = new ClaudeTranscriptSessionSource({ configDir: root });
+    const [resumedSession] = (await resumed.discover()).sessions;
+    const second = await resumed.read(
+      resumedSession,
+      JSON.parse(JSON.stringify(first.cursor)),
+    );
+    const events = [...first.events, ...second.events];
+    expect(events).toMatchObject([
+      { method: 'extension.notification', type: 'background-task-update' },
+      {
+        method: 'turn.started',
+        turnId: 'notice-1',
+        metadata: { trigger: PROVIDER_TURN_TRIGGER },
+      },
+      { method: 'extension.notification', type: 'background-task-update' },
+      {
+        method: 'content.text-delta',
+        turnId: 'notice-1',
+        delta: 'Both jobs finished.',
+      },
+      { method: 'turn.completed', turnId: 'notice-1' },
+    ]);
+    expect(projectRuntimeEventsToMessages(events.slice(0, 3))).toMatchObject([
+      { role: 'system', parts: [{ text: 'Background task update' }] },
+      { role: 'system', parts: [{ text: 'Background task update' }] },
+    ]);
+  });
+
   test.each(['turn_duration', 'stop_hook_summary'])(
     'keeps the reply to a task notice in its own provider turn after %s',
     async (subtype) => {
