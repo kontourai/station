@@ -1,0 +1,17 @@
+{
+  "revision": "4bfef0049d42568a5ee0c22223626b9861664261",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Restored the existing line break expected by the executable verification policy. The cold Home instructions, budget and local lane guidance remain accurate.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the wrap-only follow-up against the citing pages. The verification policy's submission-handoff marker matches the guide, and the cited guidance has the same meaning.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the wrap-only follow-up against the citing pages. The verification policy's submission-handoff marker matches the guide, and the cited guidance has the same meaning.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the wrap-only follow-up against the citing pages. The verification policy's submission-handoff marker matches the guide, and the cited guidance has the same meaning.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Checked the wrap-only follow-up against the citing pages. The verification policy's submission-handoff marker matches the guide, and the cited guidance has the same meaning.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the wrap-only follow-up against the citing pages. The verification policy's submission-handoff marker matches the guide, and the cited guidance has the same meaning.","inputs":["docs/guides/development.md"]}
+  ]
+}

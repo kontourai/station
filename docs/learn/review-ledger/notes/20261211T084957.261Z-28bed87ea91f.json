@@ -1,0 +1,21 @@
+{
+  "revision": "475eaa68e3a8b0d9302f2f35073664b2099c2a8c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Added the manual hosted A/A workflow to the inventory. Checked its trigger, pinned source, and ten independent executions against the workflow.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/reference/issue-lifecycle.md","note":"Checked the label manifest validation and the new first-paint approval label. The canonical inventory now includes the separate budget approval. Issue handoff and stage transitions still use their existing labels.","inputs":["docs/reference/issue-lifecycle.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The workflow table records the first-paint A/A diagnostic. Checked the citations to verification and fixture policy. Their existing commands and evidence boundaries stay accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The workflow table records the first-paint A/A diagnostic. Checked the citations to verification and fixture policy. Their existing commands and evidence boundaries stay accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The workflow table records the first-paint A/A diagnostic. Checked the citations to verification and fixture policy. Their existing commands and evidence boundaries stay accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The workflow table records the first-paint A/A diagnostic. Checked the citations to verification and fixture policy. Their existing commands and evidence boundaries stay accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The workflow table records the first-paint A/A diagnostic. Checked the citations to verification and fixture policy. Their existing commands and evidence boundaries stay accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The workflow table records the first-paint A/A diagnostic. Checked the citations to verification and fixture policy. Their existing commands and evidence boundaries stay accurate.","inputs":["docs/guides/testing.md"]}
+  ]
+}

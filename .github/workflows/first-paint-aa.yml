@@ -1,0 +1,90 @@
+name: Cold Home first-paint A/A
+
+on:
+  workflow_dispatch:
+    inputs:
+      main_sha:
+        description: Full main SHA to build and compare with itself
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  aa:
+    name: Cold Home A/A (${{ matrix.sample }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        sample: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pinned pnpm
+        uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
+
+      - name: Materialize both A/A trees
+        env:
+          MAIN_SHA: ${{ inputs.main_sha }}
+        run: |
+          [[ "$MAIN_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$MAIN_SHA" origin/main
+          git worktree add --detach "$RUNNER_TEMP/first-paint-base" "$MAIN_SHA"
+          git worktree add --detach "$RUNNER_TEMP/first-paint-candidate" "$MAIN_SHA"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ runner.temp }}/first-paint-base/.nvmrc
+          package-manager-cache: false
+
+      - name: Build exact main twice
+        env:
+          STATION_BUILD_UI_DIR: dist-ui-first-paint
+          STATION_UI_BUNDLE_BUDGET: observe
+        run: |
+          for side in base candidate; do
+            (
+              cd "$RUNNER_TEMP/first-paint-$side"
+              npm run dependencies:ci
+              npm run build:ui
+            )
+          done
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install probe and Chromium
+        run: |
+          npm run dependencies:ci
+          npm run install:playwright:ci
+
+      - name: Compare main against itself
+        id: first-paint-probe
+        run: >-
+          npm run ui:first-paint --
+          "$RUNNER_TEMP/first-paint-base/dist-ui-first-paint"
+          "$RUNNER_TEMP/first-paint-candidate/dist-ui-first-paint"
+          "$RUNNER_TEMP/first-paint-aa.json"
+
+      - name: Upload A/A samples
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: first-paint-aa-${{ matrix.sample }}
+          path: ${{ runner.temp }}/first-paint-aa.json
+          if-no-files-found: ignore
+
+      - name: Report first-paint infrastructure failure
+        if: ${{ failure() && steps.first-paint-probe.outputs.regression != 'true' }}
+        run: |
+          message='Cold Home first paint: infrastructure failure, not a regression'
+          echo "::error::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
