@@ -68,7 +68,7 @@ Applies to `src-ui`, `packages/basis-pane` and `packages/board-pane`.
 | Disclosure | `DisclosureToggle` for a folded list section | No published primitive; a native `button` with `aria-expanded` |
 | Key/value, table | No primitive; semantic `dl`/`table` with `--k-*` tokens | Same |
 
-`ui-css-slop:ratchet` caps literal spacing, uppercase, letter spacing, small `em` sizes and CSS chip roots. `lint:component-style` caps literal alerts outside state owners. Use `ReadFailure` or `ErrorState`.
+`ui-css-slop:ratchet` caps literal spacing, uppercase, letter spacing, small `em` sizes, CSS math that shrinks type roles, and CSS chip roots including BEM elements. `lint:component-style` caps literal alert roles, including conditional roles, inline JSX spreads and DOM setters, across the shell and Connect React surfaces. Use `ReadFailure` or `ErrorState`.
 
 Layout, touch targets and dialogs: [responsive UI](../docs/guides/responsive-ui.md). Data ownership, tones and styling: [frontend patterns](../docs/patterns/frontend.md).
 

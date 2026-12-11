@@ -65,6 +65,7 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
     uppercase: 'text-transform: uppercase',
     'letter-spacing': 'letter-spacing: var(--st-label-tracking)',
     'font-size-small-em': 'font-size: 0.64em',
+    'font-size-scaled-down': 'font-size: calc(var(--st-label) * 0.8)',
   };
   const detailFile = 'src-ui/src/views/Details.css';
   const detailSheet = join(cwd, detailFile);
@@ -195,14 +196,22 @@ test('chip roots can retire but cannot trade places or be recorded with --update
   writeFileSync(
     sheet,
     `@media (width > 30rem) {
-      .layout { & > :is(.foo-pill, .foo-badge--pending, .foo-chip__label) { display: flex; } }
+      .layout { & > :is(.foo-pill, .foo-badge--pending, .foo-chip__label, .foo__pill, .foo__badge--pending, .foo__chip__label, .badge) { display: flex; } }
     }`,
   );
   for (const args of [[], ['--update']]) {
     const seeded = run(...args);
     expect(seeded.error).toBeUndefined();
     expect(seeded.status, seeded.stdout).toBe(1);
-    for (const root of ['foo-pill', 'foo-badge', 'foo-chip'])
+    for (const root of [
+      'foo-pill',
+      'foo-badge',
+      'foo-chip',
+      'foo__pill',
+      'foo__badge',
+      'foo__chip',
+      'badge',
+    ])
       expect(seeded.stderr).toContain(`${file}: new chip CSS root .${root}`);
     expect(JSON.parse(readFileSync(chipBaseline, 'utf8'))).toEqual(inherited);
   }

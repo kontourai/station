@@ -36,6 +36,7 @@ import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
 import { resolveAgentExecution } from '../../utils/execution';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
+import { Count } from '../Count';
 import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
@@ -651,9 +652,13 @@ export function HeaderActions({
                Capped HERE rather than in `destination-registry.ts` because it
                is this ROW that has no room — `DestinationBadge.count` stays
                the true count for any surface that can afford to print it. */
-            <span className="app-toolbar__notification-badge">
-              {notificationBadge.count > 9 ? '9+' : notificationBadge.count}
-            </span>
+            <Count
+              attention
+              aria-hidden
+              value={
+                notificationBadge.count > 9 ? '9+' : notificationBadge.count
+              }
+            />
           )}
         </button>
         {(showNotifications || hasOpenedNotifications) && (

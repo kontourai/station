@@ -593,7 +593,7 @@ function renderDock(
 
 const card = () =>
   document.querySelector<HTMLElement>('aside.session-context-card');
-const branchBadge = () => document.querySelector('.git-badge');
+const branchBadge = () => document.querySelector('.git-tooltip-anchor');
 /**
  * The background-task count on the More trigger: a number badge, or — while
  * the inbox toggle beside it wears the working count — a dot, so the bar

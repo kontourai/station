@@ -24,7 +24,7 @@
  *   `min`/`max` that carries one. Sizes are the `--st-*` type roles, which
  *   scale with the person's Text size (src-ui/src/tokens.css), so a literal
  *   size does not follow the setting. A math function built only from `var()`
- *   calls and unitless factors (`calc(var(--st-label) * 0.8)`) is fine. The
+ *   calls and unitless factors is allowed unless it scales text down. The
  *   baseline holds none of these: each exception is an exact declaration in
  *   `FONT_SIZE_ALLOWED` below, with its reason.
  * - `font-size-relative`: a `font-size` in `em` or `%`, relative to the parent
@@ -48,12 +48,12 @@
  * - `shadow-literal`: a `box-shadow` with anything in it but `none` and
  *   elevation tokens. Focus rings and inset lines are baselined, not exempt.
  * - A separate shrink-only baseline covers nonzero literal padding and gaps,
- *   uppercase transforms, letter spacing and em text sizes below 11px at
- *   the default Compact body size.
+ *   uppercase transforms, letter spacing, em text sizes below 11px at
+ *   the default Compact body size and shrinking a text size with CSS math.
  *
- * For those four a literal in the fallback of a `var()` call counts too
+ * For these rules a literal in the fallback of a `var()` call counts too
  * (`var(--st-body, 17px)`): a fallback is still a value the role layer does
- * not own. The four start at today's counts, so they only shrink: a rule that
+ * not own. They start at today's counts, so they only shrink: a rule that
  * moves to a role drops its finding, and a new literal fails.
  *
  * `mask`, `mask-image` and their `-webkit-` forms are skipped for `gradient`
@@ -107,6 +107,7 @@ const DETAIL_KINDS = new Set([
   'uppercase',
   'letter-spacing',
   'font-size-small-em',
+  'font-size-scaled-down',
 ]);
 const EXCLUDED_FILE =
   /(?:^|\/)(?:__tests__|__fixtures__|__mocks__|node_modules|dist)\/|(?:^|\/)(?:tokens|fonts)\.css$|\.generated\.css$|\.(?:test|spec)\.[jt]sx?$/;
@@ -143,6 +144,20 @@ const EM_SIZE = new RegExp(`^(${CSS_NUMBER})em$`, 'i');
 // parent and the person's Text size.
 const COMPACT_BODY_PX = 12.5;
 const MIN_TEXT_PX = 11;
+const MATH_SCALE = new RegExp(
+  `([*/])\\s*[(]?\\s*(${CSS_NUMBER})(?![\\w.%+-])|(?<![\\w.%+-])(${CSS_NUMBER})\\s*[)]?\\s*\\*`,
+  'gi',
+);
+
+function scalesSizeDown(value) {
+  if (!MATH_FUNCTION.test(value)) return false;
+  return Array.from(value.matchAll(MATH_SCALE)).some(
+    ([, operator, right, left]) =>
+      operator === '/'
+        ? Number(right) > 1 || Number(right) < 0
+        : Number(right ?? left) < 1,
+  );
+}
 
 function smallEmSize(value) {
   const match = EM_SIZE.exec(value);
@@ -303,11 +318,16 @@ const isHeavyWeight = (part) =>
  */
 function fontShorthandParts(candidate) {
   const parts = topLevelParts(candidate);
-  const sizeIndex = parts.findIndex((part) => sizeKindOf(part.split('/')[0]));
-  const size = sizeIndex === -1 ? '' : parts[sizeIndex].split('/')[0];
+  const sizes = parts.map((part) => part.split(/\/(?![^()]*\))/)[0]);
+  const sizeIndex = sizes.findIndex(
+    (size) =>
+      sizeKindOf(size) || MATH_FUNCTION.test(size) || /^var\(/i.test(size),
+  );
+  const size = sizes[sizeIndex] ?? '';
   return {
     size: sizeKindOf(size),
     smallEm: smallEmSize(size),
+    scaledDown: scalesSizeDown(size),
     heavy: parts
       .slice(0, sizeIndex === -1 ? parts.length : sizeIndex)
       .some(isHeavyWeight),
@@ -358,6 +378,8 @@ const REMEDIES = Object.freeze({
   'font-size-relative':
     'use a type role, or keep em/% only where the text must track its parent; the baseline lists the reviewed cases.',
   'font-size-small-em': 'use a readable Station type role such as --st-meta.',
+  'font-size-scaled-down':
+    'use an unscaled Station type role such as --st-label.',
   'letter-spacing': 'inherit tracking from the shared typography role.',
   uppercase: 'keep the casing of the source label.',
   'literal-spacing': 'use the owning layout recipe or a --k-space-* token.',
@@ -417,6 +439,16 @@ export function declarationKinds({ property, value }, file) {
       ))
   )
     kinds.push('font-size-small-em');
+  if (
+    (property === 'font-size' &&
+      !fontSizeAllowed(file, `${property}: ${value}`) &&
+      literalCandidates(literal).some(scalesSizeDown)) ||
+    (property === 'font' &&
+      literalCandidates(literal).some(
+        (part) => fontShorthandParts(part).scaledDown,
+      ))
+  )
+    kinds.push('font-size-scaled-down');
   // Math with a viewport unit and no `var()` role to scale it (`calc(2vw + 1vh)`)
   // ignores the Text size; fluid between roles (`clamp(var(--st-hero), 4vw, …)`)
   // does not.
@@ -487,7 +519,9 @@ function inspectChipRoots(source) {
     if (prelude.trimStart().startsWith('@')) continue;
     const selector = prelude.replace(/\[[^\]]*\]/g, '');
     for (const [, name] of selector.matchAll(/\.([\w-]+)/g)) {
-      const root = name.match(/^([\w-]+?-(?:pill|badge|chip))(?=$|--|__)/)?.[1];
+      const root = name.match(
+        /^((?:[\w-]+?[-_])?(?:pill|badge|chip))(?=$|--|__)/,
+      )?.[1];
       if (root && root !== 'status-pill' && root !== 'count-pill')
         roots.add(root);
     }
@@ -531,6 +565,7 @@ const INLINE_TYPE_KINDS = new Set([
   'font-size-relative',
   'font-family-literal',
   'font-size-small-em',
+  'font-size-scaled-down',
 ]);
 
 /** The type kinds of one inline declaration; a computed value has none. */

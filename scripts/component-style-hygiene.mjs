@@ -37,6 +37,7 @@ const CALLOUT_CONTROL =
 const STANDARD_ACTION =
   /(?:__action\b|__confirm\b|--(?:primary|secondary|danger)\b)/;
 const ACTION_TAG = /^(?:button|Button|ActionControl|NoticeAction)$/;
+const CONNECT_REACT_ROOT = 'packages/connect/src/react';
 const ALERT_OWNERS = new Set(['packages/sdk/src/components/ErrorState.tsx']);
 // The kit's Badge and StatusBadge are uppercase mono tags with a 128px floor.
 // A state is a StatusChip, a kind or scope a Tag, a number a Count. Panes
@@ -542,19 +543,10 @@ function createResolver() {
  * literal that the right side replaces) never become the prop's value, so
  * `mode === "link" && "primary"` is `primary`.
  */
-function literalAttributeValues(initializer) {
-  const values = [];
-  const walk = (node) => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
-      values.push(node.text);
-    else if (ts.isJsxExpression(node) && node.expression) walk(node.expression);
-    else if (
-      ts.isParenthesizedExpression(node) ||
-      ts.isAsExpression(node) ||
-      ts.isSatisfiesExpression(node) ||
-      ts.isNonNullExpression(node)
-    )
-      walk(node.expression);
+function visitValueLeaves(initializer, visit) {
+  const walk = (expression) => {
+    const node = unwrapExpression(expression);
+    if (ts.isJsxExpression(node) && node.expression) walk(node.expression);
     else if (ts.isConditionalExpression(node)) {
       walk(node.whenTrue);
       walk(node.whenFalse);
@@ -571,9 +563,17 @@ function literalAttributeValues(initializer) {
         operator === ts.SyntaxKind.CommaToken
       )
         walk(node.right);
-    }
+    } else visit(node);
   };
   walk(initializer);
+}
+
+function literalAttributeValues(initializer) {
+  const values = [];
+  visitValueLeaves(initializer, (node) => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+      values.push(node.text);
+  });
   return values;
 }
 
@@ -600,6 +600,51 @@ function hasLiteralRole(opening, ast, pattern) {
   );
 }
 
+function setsAlertRole(initializer) {
+  return literalAttributeValues(initializer).includes('alert');
+}
+
+function spreadSetsAlertRole(expression) {
+  let found = false;
+  visitValueLeaves(expression, (node) => {
+    if (!ts.isObjectLiteralExpression(node)) return;
+    found ||= node.properties.some((property) => {
+      if (ts.isSpreadAssignment(property))
+        return spreadSetsAlertRole(property.expression);
+      if (!ts.isPropertyAssignment(property)) return false;
+      const name = property.name;
+      const role = ts.isComputedPropertyName(name)
+        ? literalAttributeValues(name.expression).includes('role')
+        : (ts.isIdentifier(name) || ts.isStringLiteral(name)) &&
+          name.text === 'role';
+      return role && setsAlertRole(property.initializer);
+    });
+  });
+  return found;
+}
+
+function hasAlertRole(opening) {
+  return opening.attributes.properties.some((attribute) =>
+    ts.isJsxSpreadAttribute(attribute)
+      ? spreadSetsAlertRole(attribute.expression)
+      : ts.isIdentifier(attribute.name) &&
+        attribute.name.text === 'role' &&
+        attribute.initializer &&
+        setsAlertRole(attribute.initializer),
+  );
+}
+
+function isAlertRoleCall(node) {
+  if (!ts.isCallExpression(node) || node.arguments.length !== 2) return false;
+  const [name, value] = node.arguments;
+  return (
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === 'setAttribute' &&
+    literalAttributeValues(name).includes('role') &&
+    setsAlertRole(value)
+  );
+}
+
 /** New standard actions use shared controls; composite widget buttons remain valid. */
 export function inspectComponentStyle(file, source) {
   const findings = [];
@@ -619,11 +664,27 @@ export function inspectComponentStyle(file, source) {
     source,
     ts.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TSX,
+    file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.TSX,
   );
+  const alertOnly =
+    file.endsWith('.ts') || file.startsWith(`${CONNECT_REACT_ROOT}/`);
+  const countAlerts = !ALERT_OWNERS.has(file);
   const resolveTag = createResolver();
   // `alert` is the nearest enclosing role="alert" element, if any.
   function visit(node, alert = undefined) {
+    if (countAlerts && isAlertRoleCall(node))
+      findings.push({ kind: 'literal-alert', key: 'setAttribute' });
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      if (countAlerts && hasAlertRole(node))
+        findings.push({
+          kind: 'literal-alert',
+          key: node.tagName.getText(ast),
+        });
+    }
+    if (alertOnly) {
+      ts.forEachChild(node, (child) => visit(child));
+      return;
+    }
     // A hand-rolled error surface with its own retry/recovery action is the
     // job ErrorState owns (`variant="compact"` for inline use). Each action
     // belongs to its NEAREST alert, and each alert that receives one counts
@@ -652,9 +713,6 @@ export function inspectComponentStyle(file, source) {
       alert.hit = true;
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(ast);
-      if (!ALERT_OWNERS.has(file) && hasLiteralRole(node, ast, /^alert$/)) {
-        findings.push({ kind: 'literal-alert', key: tag });
-      }
       if (tag === 'dialog') {
         findings.push({ kind: 'bespoke-dialog', key: tag });
       }
@@ -803,7 +861,15 @@ export function compareComponentStyle(current, baseline) {
 export function componentStyleInventory(root = process.cwd()) {
   const files = execFileSyncBounded(
     'git',
-    ['ls-files', '-co', '--exclude-standard', '-z', '--', ...ROOTS],
+    [
+      'ls-files',
+      '-co',
+      '--exclude-standard',
+      '-z',
+      '--',
+      ...ROOTS,
+      CONNECT_REACT_ROOT,
+    ],
     {
       cwd: root,
       encoding: 'utf8',
@@ -811,7 +877,11 @@ export function componentStyleInventory(root = process.cwd()) {
     },
   )
     .split('\0')
-    .filter((file) => /\.(?:tsx|css)$/.test(file));
+    .filter((file) =>
+      file.startsWith(`${CONNECT_REACT_ROOT}/`)
+        ? /\.tsx?$/.test(file)
+        : /\.(?:tsx?|css)$/.test(file),
+    );
   if (!files.length)
     throw new Error('Component/style scan found no source files');
   return inventory([...new Set(files)], (file) =>
