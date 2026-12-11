@@ -1,3 +1,26 @@
+.agents-list__row > .page-row__content {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  align-self: stretch;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+.agents-list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-3);
+}
+
+.agents-list__actions > .inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
 .agents-list__runs-on {
   display: block;
   min-width: 0;

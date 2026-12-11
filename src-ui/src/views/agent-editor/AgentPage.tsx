@@ -134,6 +134,7 @@ export function AgentPage({
                   <Button
                     variant="ghost"
                     size="sm"
+                    className="agent-page__rename"
                     aria-label="Rename agent"
                     onClick={() => setRenaming(true)}
                   >

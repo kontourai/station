@@ -22,6 +22,14 @@
   overflow-wrap: anywhere;
 }
 
+.agent-page__rename {
+  min-inline-size: var(--touch-target-min, 0px);
+}
+
+.agent-inline-editor .editor__lock-btn {
+  min-block-size: var(--touch-target-min, 0px);
+}
+
 .agent-page__name > input {
   width: min(100%, 22rem);
   font: inherit;

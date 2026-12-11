@@ -103,6 +103,7 @@ function AgentListRow({
 }) {
   return (
     <PageRow
+      className="agents-list__row"
       title={name}
       to={to}
       icon={agent ? <AgentIcon agent={agent} size="small" /> : engineIcon}
@@ -266,7 +267,7 @@ export function AgentsListPage({
                   />
                 }
                 controls={
-                  <>
+                  <div className="agents-list__actions">
                     {station.status?.tone === 'caution' &&
                       providers.length === 0 && (
                         <InlineLink to="/customize/providers/new">
@@ -274,7 +275,7 @@ export function AgentsListPage({
                         </InlineLink>
                       )}
                     {copyAction(station.agent)}
-                  </>
+                  </div>
                 }
               />
             )}

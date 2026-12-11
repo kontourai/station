@@ -6580,7 +6580,13 @@ function agentsSheetScreens(): Screen[] {
           const pill = dock.getByRole('button', {
             name: '3 agents running — open Agents',
           });
-          await expect(pill).toBeVisible({ timeout: 20000 });
+          const reply = dock
+            .getByRole('log', { name: 'Conversation transcript' })
+            .getByText(
+              'Slices 1.3 and 1.7 are running. I will review them as they finish.',
+            );
+          await expect(reply).toBeVisible({ timeout: 20_000 });
+          await expect(pill).toBeVisible({ timeout: 20_000 });
           await pill.click();
           // One list wherever the chat is read: the phone sheet hosts the
           // same pane the desktop dock shows beside the chat.
@@ -6618,6 +6624,9 @@ function agentsSheetScreens(): Screen[] {
             ),
             'the Agents list fits its width',
           ).toBe(false);
+          if (viewport.width >= 600) {
+            await expect(reply).toBeVisible({ timeout: 20_000 });
+          }
           await page.mouse.move(0, 0);
         },
         cleanup: async () => {
