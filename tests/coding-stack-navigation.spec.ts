@@ -141,7 +141,7 @@ async function openChatFromPalette(page: Page, primary: string) {
   await search.fill('Open chat dock');
   await expect(search).toHaveValue('Open chat dock');
   const command = palette.getByRole('option', {
-    name: 'Open chat dock',
+    name: 'Open chat dock Actions',
     exact: true,
   });
   await expect(command).toHaveAttribute('aria-selected', 'true');
