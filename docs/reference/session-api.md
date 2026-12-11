@@ -1631,7 +1631,14 @@ followed by a promptless turn with `metadata.trigger: "provider"`. Claude's
 tool calls, reply and usage after the notice belong to that turn. Consecutive
 notices reuse the same provider turn while it is waiting for content. Older
 Station imports that stored a notice as prompt text show the corresponding
-marker when replayed.
+marker when replayed. Stored notice origin takes precedence. For rows without
+origin or prompt provenance, replay requires Claude's standalone notice with
+task ID, status, and summary fields. The stored host observation must also
+predate the first #6120 implementation because older rows carry no writer
+version and the Claude transcript date can be older than its import. An exact
+notice pasted as a prompt before that cutoff is indistinguishable from an
+actual notice. Old imports made after the cutoff and truncated notices whose
+closing tag was lost can still show as prompt text.
 Leading records that name different sessions, an identity past either bound,
 or a sidechain record in a session's place refuse the file. A file's result
 is reused until it is replaced, shrinks, or, for a refusal, changes size.

@@ -31,7 +31,6 @@ import {
 } from './conversation-message.js';
 import {
   CLAUDE_TRANSCRIPT_NAMESPACE,
-  claudeTaskNotification,
   EXTENSION_TRANSCRIPT_MARKER_PART_TYPE,
   EXTENSION_TRANSCRIPT_MARKER_TEXT,
   extensionTranscriptMarker,
@@ -1189,15 +1188,11 @@ function createRuntimeMessageProjection(
           break;
         }
         if (turnOpen) emitAssistantTurn();
-        // Pre-#6120 Claude imports stored background notices as prompt text.
+        const noticeType = ev.metadata?.claudeTaskNotice;
         const notice =
-          !ev.metadata?.claudeTranscriptPrompt &&
+          typeof noticeType === 'string' &&
           ev.eventId?.startsWith('attached:claude:')
-            ? claudeTaskNotification(
-                ev.prompt,
-                ev.metadata?.promptSource,
-                ev.metadata?.origin,
-              )
+            ? extensionTranscriptMarker(CLAUDE_TRANSCRIPT_NAMESPACE, noticeType)
             : undefined;
         if (notice && !standingUnresolved)
           pushTranscriptMarker(
