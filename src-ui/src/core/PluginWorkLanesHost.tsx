@@ -12,7 +12,7 @@ export function PluginWorkLanesHost({ children }: { children: ReactNode }) {
   const [reader, showReader] = useState<ReactNode>(null);
   const [bind] = useState<BindWorkLanes>(() => {
     let store: WorkLanesStore | undefined;
-    return (createStore) => (store ??= createStore(showReader));
+    return (createStore: CreateStore) => (store ??= createStore(showReader));
   });
   return (
     <PluginWorkLanesHostContext.Provider value={bind}>
