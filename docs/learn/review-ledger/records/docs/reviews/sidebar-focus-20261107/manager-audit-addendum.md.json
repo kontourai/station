@@ -28,7 +28,9 @@
 
     "docs/reviews/sidebar-focus-20261107/manager-light-390x844.png",
 
-    "docs/reviews/sidebar-focus-20261107/row-editor-dark-390x844.png"
+    "docs/reviews/sidebar-focus-20261107/row-editor-dark-390x844.png",
+
+    "src-ui/src/components/header/ConnectionNameHint.tsx"
   ],
 
   "checks": [

@@ -392,7 +392,9 @@
 
     "src-ui/src/app-shell/after-home-paint.ts",
 
-    "src-ui/src/lib/retryableUiChunk.ts"
+    "src-ui/src/lib/retryableUiChunk.ts",
+
+    "src-ui/src/components/header/ConnectionNameHint.tsx"
   ],
 
   "checks": [

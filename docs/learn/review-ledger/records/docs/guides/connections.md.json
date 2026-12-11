@@ -470,7 +470,9 @@
 
     "src-server/services/connections/lan-listener.ts",
 
-    "src-server/services/connections/lan-network.ts"
+    "src-server/services/connections/lan-network.ts",
+
+    "src-ui/src/components/header/ConnectionNameHint.tsx"
   ],
 
   "checks": [

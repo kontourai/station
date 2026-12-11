@@ -1,0 +1,11 @@
+{
+  "revision": "6d6b08064a33b79c35cb7fa76dc3a467aa4c1078",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the long-press Station hint and its toolbar entry. The hint uses the shared anchored tooltip for positioning and dismissal. The Station button retains its name and opens the menu on a short tap.","inputs":["docs/design/chat-composer.md","src-ui/src/components/header/ConnectionNameHint.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Station chip and chooser controls. Hold still reveals the name in the shared tooltip. Escape dismisses it, and tapping opens the Station chooser.","inputs":["docs/guides/connections.md","src-ui/src/components/header/ConnectionNameHint.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed the current Station name hint and related pointer and keyboard paths. The shared anchored tooltip owns Escape and viewport positioning while the Station chooser retains its established entry point.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/ConnectionNameHint.tsx"]}
+  ]
+}
