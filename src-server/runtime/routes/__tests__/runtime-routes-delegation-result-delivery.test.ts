@@ -524,7 +524,7 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     );
     expect(incoming).toHaveLength(1);
     const requestKey = incoming[0]?.metadata?.sender?.requestKey;
-    expect(requestKey).toEqual(expect.any(String));
+    expect(requestKey).toMatch(/^delegation-result:dr-[0-9a-f]+$/u);
     expect(incoming[0]?.metadata?.sender?.sessionId).toBe(CHILD);
     expect(outgoing()[0]).toMatchObject({
       args: { sessionId: PARENT, requestKey, mode: 'auto' },

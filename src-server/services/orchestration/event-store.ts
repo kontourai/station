@@ -18574,7 +18574,7 @@ export class EventStore {
             method: 'tool.started',
             arguments: {
               sessionId: delivery.sessionId,
-              requestKey: row.deliveryId,
+              requestKey: itemId,
               mode: 'auto',
               text: row.text.slice(0, 200),
             },

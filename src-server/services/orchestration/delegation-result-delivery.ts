@@ -3140,6 +3140,9 @@ export class DelegationResultDelivery {
         : this.ports.senderIdentity?.(row.childSessionId);
     const recorded: ClientOriginSender = {
       ...sender,
+      ...(identity
+        ? { requestKey: `delegation-result:${row.deliveryId}` }
+        : {}),
       ...(identity?.title ? { title: identity.title } : {}),
       ...(!sender.agent && identity?.agent ? { agent: identity.agent } : {}),
       ...(identity ? { engine: identity.engine } : {}),
