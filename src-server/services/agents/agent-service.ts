@@ -685,6 +685,7 @@ export class AgentService {
   async updateAgent(
     slug: string,
     updates: Record<string, any>,
+    options?: Parameters<ConfigLoader['updateAgent']>[2],
   ): Promise<AgentSpec> {
     await this.assertMutableAgent(slug);
     assertStationBindingNotSubmitted(slug, updates);
@@ -744,7 +745,9 @@ export class AgentService {
       await this.recordPluginAgentApprovalChoice(homeDir, slug, filtered);
     if (homeDir)
       await this.recordPluginToolApprovalChoice(homeDir, slug, filtered);
-    const result = await this.configLoader.updateAgent(slug, filtered);
+    const result = options
+      ? await this.configLoader.updateAgent(slug, filtered, options)
+      : await this.configLoader.updateAgent(slug, filtered);
     agentOps.add(1, { operation: 'update', agent: slug });
     // The save response is a READ too: the editor loads it straight back into
     // its form and `agents.ts` validates capabilities against it, so it goes

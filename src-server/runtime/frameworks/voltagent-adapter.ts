@@ -171,6 +171,7 @@ export interface CreateAgentOptions {
   /** Actually-bound Station listener port used in OAuth redirect registration. */
   serverPort: number;
   guardTools?: (tools: ITool[]) => ITool[];
+  runtimeOwnedStation?: boolean;
   /** Runtime-composed only; never exposed through ToolDef/configuration. */
   integrationSecretResolver?: IntegrationSecretResolver;
 }
@@ -1565,6 +1566,7 @@ export class VoltAgentFramework {
       | 'integrationSecretResolver'
       | 'logger'
       | 'serverPort'
+      | 'runtimeOwnedStation'
     >,
   ): Promise<ITool[]> {
     const loaded = (await MCPManager.loadAgentTools(
@@ -1581,6 +1583,7 @@ export class VoltAgentFramework {
       opts.mcpToolProvenanceGeneration!,
       opts.integrationSecretResolver,
       opts.mcpCustody,
+      opts.runtimeOwnedStation,
     )) as ITool[];
     return [...loaded, createNativeOutputDeclarationTool() as ITool];
   }

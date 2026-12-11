@@ -1,7 +1,4 @@
-import type {
-  AgentJobProposal,
-  ConversationAgentSchedule,
-} from '@kontourai/station-contracts/agent-schedule';
+import type { ConversationAgentSchedule } from '@kontourai/station-contracts/agent-schedule';
 import type { AutomationProposal } from '@kontourai/station-contracts/automation';
 import {
   getJson,
@@ -10,6 +7,7 @@ import {
   readEnvelopeOrThrow,
   StationHttpError,
 } from '@kontourai/station-sdk';
+import { createJob } from '@kontourai/station-sdk/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
@@ -172,22 +170,26 @@ export function useAgentSchedule(
       ),
     onSettled: settle,
   });
-  /** Approve: the person's own scheduler create, naming the proposal. */
-  const approveProposal = useMutation({
-    mutationFn: async (proposal: AgentJobProposal) =>
-      readData(
-        await mutateJson(
-          `${scope?.apiBase ?? ''}/scheduler/jobs`,
-          'POST',
-          options(),
-          { ...proposal.job, proposalId: proposal.id },
-        ),
-      ),
-    onSettled: () => {
-      void settle();
-      void client.invalidateQueries({ queryKey: ['scheduler'] });
-    },
-  });
+  const createProposalJob = (body: Parameters<typeof createJob>[1]) => {
+    if (!scope?.isCurrent())
+      return Promise.reject(
+        new StationUiError('The Station connection changed.'),
+      );
+    return createJob(scope.apiBase, body, options());
+  };
+  const readProposalReceipt = async (proposalId: string) => {
+    if (!scope?.isCurrent()) return undefined;
+    const latest = await readData<ConversationAgentSchedule>(
+      await getJson(base, options()),
+    );
+    return scope.isCurrent()
+      ? latest.jobs.find((job) => job.proposalId === proposalId && job.jobId)
+      : undefined;
+  };
+  const refreshProposals = () => {
+    void settle();
+    void client.invalidateQueries({ queryKey: ['scheduler'] });
+  };
   /**
    * #4830: a person answers an agent's Automation proposal. Confirm creates
    * it disabled (a source) or observing (a rule) unless `enable` is set.
@@ -283,7 +285,11 @@ export function useAgentSchedule(
         : undefined,
     declineWakeUp,
     declineProposal,
-    approveProposal,
+    scope,
+    scheduleScope,
+    createProposalJob,
+    readProposalReceipt,
+    refreshProposals,
     confirmAutomationProposal,
     automationConfirmation:
       currentConfirmation?.data && currentConfirmation.variables

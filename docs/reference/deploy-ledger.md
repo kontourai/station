@@ -28,6 +28,7 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-11T21:37:20Z | nightly-npm | 0.13.0-nightly.20261211.48879187406 | `1d1b543` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/48879187406) |
 | 2026-12-11T04:57:00Z | nightly-desktop | 0.2.0-nightly.20261211 | `0351318` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/48709059332) |
 | 2026-12-11T04:57:00Z | nightly-android | 0.2.0-nightly.20261211 | `0351318` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/48709059332) |
 | 2026-12-11T04:02:29Z | nightly-npm | 0.13.0-nightly.20261211.48709059332 | `0351318` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/48709059332) |
@@ -643,6 +644,58 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-11T21:37:20Z · nightly-npm · 0.13.0-nightly.20261211.48879187406
+
+- Ship SHA: `1d1b5430931a7a5def9b511cd79fa1800aa9c143`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261211.48879187406 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `0351318` ([full sha](https://github.com/kontourai/station/commit/03513187f337843525ff0f58323842a08172ee04)):
+
+**Features**
+
+- [#6254](https://github.com/kontourai/station/pull/6254) feat(orchestration): recover peer delegation after restart
+- [#6262](https://github.com/kontourai/station/pull/6262) feat(chat): attach turn patch line comments (UI refresh closeout)
+- [#6261](https://github.com/kontourai/station/pull/6261) feat(chat): customizable reply signature (UI refresh closeout)
+- [#6156](https://github.com/kontourai/station/pull/6156) feat(plugins): add Ops Cockpit reference plugin and SDK work-lane projections
+- [#6155](https://github.com/kontourai/station/pull/6155) feat(plugins): wire consented channel adapters, trigger/template discovery, and knowledge boundary
+
+**Fixes**
+
+- [#6277](https://github.com/kontourai/station/pull/6277) fix(chat): fill out Details and Setup (UI refresh closeout)
+- [#6278](https://github.com/kontourai/station/pull/6278) fix(ci): don't charge first-paint assets that start early only some of the time
+- [#6268](https://github.com/kontourai/station/pull/6268) fix(e2e): preserve cold Home starts and palette queries
+- [#6274](https://github.com/kontourai/station/pull/6274) fix(devices): refresh Android helper dependencies and discovery
+- [#6266](https://github.com/kontourai/station/pull/6266) fix(e2e): skip occupied Station ports on macOS
+- [#6221](https://github.com/kontourai/station/pull/6221) fix(chat): repair Claude task notices (UI refresh closeout)
+- [#6267](https://github.com/kontourai/station/pull/6267) fix(e2e): recover missing Activity replies and honor Room rate limits
+- [#6222](https://github.com/kontourai/station/pull/6222) fix(ui): one Agent & model name, ungated, with a copy ratchet (UI refresh 3.1) (UI refresh closeout)
+- [#6230](https://github.com/kontourai/station/pull/6230) fix(ui): close Settings overview and Permissions gaps (UI refresh closeout)
+- [#6219](https://github.com/kontourai/station/pull/6219) fix(ui): close chip, alert and text size gaps (UI refresh closeout)
+- [#6220](https://github.com/kontourai/station/pull/6220) fix(orchestration): preserve unconfirmed peer delegation attempts
+- [#6256](https://github.com/kontourai/station/pull/6256) fix(chat): link delegation results and report capped subagent replies (UI refresh closeout)
+- [#6259](https://github.com/kontourai/station/pull/6259) fix(chat): restore compact mobile drafts while reading
+- [#6253](https://github.com/kontourai/station/pull/6253) fix(chat): keep live update retries running after reader errors
+- [#6250](https://github.com/kontourai/station/pull/6250) fix(e2e): land Task, custody, and browser follow-ups
+- [#6224](https://github.com/kontourai/station/pull/6224) fix(agents): report missing Ollama capabilities (UI refresh closeout)
+- [#6223](https://github.com/kontourai/station/pull/6223) fix(pairing): close pairing and deduplicate device status (UI refresh closeout)
+- [#6218](https://github.com/kontourai/station/pull/6218) fix(chat): open tool groups inline (UI refresh closeout)
+- [#6159](https://github.com/kontourai/station/pull/6159) fix(chat): refine the Chat workspace preview
+- [#6217](https://github.com/kontourai/station/pull/6217) fix(boards): keep Board names when moving into Projects
+- [#6158](https://github.com/kontourai/station/pull/6158) fix(e2e): preserve focus in cold Settings and chat journeys
+
+**Other**
+
+- [#6273](https://github.com/kontourai/station/pull/6273) perf(orchestration): bound session reads to keep Station responsive
+- [#6244](https://github.com/kontourai/station/pull/6244) perf(ui): gate cold Home first paint against main instead of the entry bundle size
+- [#6265](https://github.com/kontourai/station/pull/6265) test(e2e): stabilize Task history, Fieldwork, and queue fixtures
+- [#6252](https://github.com/kontourai/station/pull/6252) perf(ui): recover first-load bundle headroom (UI refresh closeout)
+- [#6260](https://github.com/kontourai/station/pull/6260) test(e2e): isolate Safe mode and wait for reload readiness
+- [#6255](https://github.com/kontourai/station/pull/6255) test(checkpoints): verify turn patches against real Git
 
 ## 2026-12-11T04:57:00Z · nightly-desktop · 0.2.0-nightly.20261211
 

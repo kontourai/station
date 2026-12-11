@@ -289,6 +289,10 @@ import {
   createSqliteAgentScheduleStore,
 } from './agent-schedule.js';
 import {
+  publishApprovalDecisions,
+  restoreApprovalDecisions,
+} from './approval-choices.js';
+import {
   AttachmentBlobStore,
   attachmentBlobRefFor,
   isAttachmentBlobRef,
@@ -5340,7 +5344,12 @@ export class EventStore {
       event.threadId,
       refs.map((ref) => ref.ref),
     );
-    return resolveRuntimeEventContent(event, (ref) => found.get(ref));
+    const resolved = resolveRuntimeEventContent(event, (ref) => found.get(ref));
+    return resolved.method === 'request.opened' &&
+      resolved.allowedDecisions === undefined &&
+      collectRuntimeEventContentRefs(resolved).length === 0
+      ? (publishApprovalDecisions(resolved) as T)
+      : resolved;
   }
 
   /**
@@ -8439,17 +8448,11 @@ export class EventStore {
         ...(methods && includeLatest ? [threadId] : []),
       ),
     ) as Array<{ payload: string; observed_at: string | null }>;
-    const events = rows.map(({ payload, observed_at }) => {
-      const event = JSON.parse(payload);
-      if (omitTranscriptBodies && event !== null && typeof event === 'object') {
-        // SQLite returns the raw legacy row when it cannot parse its nesting.
-        delete event.prompt;
-        delete event.attachments;
-        delete event.outputText;
-        delete event.delta;
-      }
-      return { payload: event, threadId, observedAt: observed_at ?? undefined };
-    });
+    const events = rows.map(({ payload, observed_at }) => ({
+      payload: readCanonicalEventPayload(payload, omitTranscriptBodies),
+      threadId,
+      observedAt: observed_at ?? undefined,
+    }));
     return (
       omitTranscriptBodies
         ? events
@@ -20891,6 +20894,23 @@ function usageTerminalFact(event: PersistedRuntimeEvent): UsageTerminalFact {
   };
 }
 
+function readCanonicalEventPayload(
+  payload: string,
+  omitTranscriptBodies = false,
+): CanonicalRuntimeEvent {
+  const event = JSON.parse(payload);
+  if (omitTranscriptBodies && event !== null && typeof event === 'object') {
+    // SQLite returns the raw legacy row when it cannot parse its nesting.
+    delete event.prompt;
+    delete event.attachments;
+    delete event.outputText;
+    delete event.delta;
+  }
+  return event?.method === 'request.opened'
+    ? restoreApprovalDecisions(event)
+    : event;
+}
+
 const CLAUDE_NOTICE_END_TAG = '</task-notification>';
 const CLAUDE_MONITOR_NOTIFICATION_FOOTER =
   "If this event is something the user would act on now, send a PushNotification. Routine or benign output doesn't need one.";
@@ -20923,7 +20943,7 @@ function mapPersistedEventRow(row: any): PersistedRuntimeEvent {
     threadId: row.thread_id,
     turnId: row.turn_id ?? undefined,
     method: row.method,
-    payload: JSON.parse(row.payload),
+    payload: readCanonicalEventPayload(row.payload),
     createdAt: row.created_at,
     ...(row.observed_at ? { observedAt: row.observed_at } : {}),
     sequence: row.sequence,

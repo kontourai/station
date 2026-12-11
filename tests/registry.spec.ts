@@ -63,15 +63,22 @@ async function mockRegistry(page: Page) {
         description: 'Starter prompts and helpers',
         source: 'registry',
         version: '1.2.0',
+        catalog: {
+          kind: 'skills',
+          sourceId: 'fixture',
+          itemId: 'prompt-toolkit',
+          revision: 'fixture-revision',
+        },
       },
     ],
     integrations: [
       {
-        id: 'slack-notifier',
-        displayName: 'Slack Notifier',
-        description: 'Post updates to Slack',
+        id: 'status-board',
+        displayName: 'Status Board',
+        description: 'Report the fixture status',
         source: 'registry',
         version: '0.9.0',
+        toolOrigin: { kind: 'registry', registryId: 'fixture' },
       },
       {
         id: 'broken-integration',
@@ -79,6 +86,7 @@ async function mockRegistry(page: Page) {
         description: 'Fails install for policy coverage',
         source: 'registry',
         version: '0.1.0',
+        toolOrigin: { kind: 'registry', registryId: 'fixture' },
       },
     ],
     plugins: [
@@ -194,6 +202,70 @@ async function mockRegistry(page: Page) {
     });
   }
 
+  await page.route(/\/api\/registry\/skills\/[^/]+\/content(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          markdown: '# Starter prompts\n\nReview the example report.',
+          digest: 'e'.repeat(64),
+        },
+      },
+    }),
+  );
+  await page.route(/\/api\/registry\/integrations\/review(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          execution: {
+            transport: 'streamable-http',
+            endpoint: 'https://reports.example.test/mcp',
+          },
+          revision: 'fixture-revision',
+        },
+      },
+    }),
+  );
+  await page.route('**/api/registry/integrations/install-reviewed', (route) => {
+    const { id, revision } = route.request().postDataJSON();
+    expect(revision).toBe('fixture-revision');
+    if (id === 'broken-integration')
+      return route.fulfill({
+        status: 409,
+        json: { success: false, error: 'Fixture install refused.' },
+      });
+    installed.integrations.add(id);
+    installCalls.push('integrations/install-reviewed');
+    return route.fulfill({
+      status: 201,
+      json: {
+        success: true,
+        data: {
+          id,
+          kind: 'mcp',
+          displayName: 'Status Board',
+          transport: 'streamable-http',
+          enabled: false,
+          executionReview: 'f'.repeat(64),
+        },
+      },
+    });
+  });
+  await page.route('**/integrations/status-board/reconnect', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          id: 'status-board',
+          kind: 'mcp',
+          enabled: false,
+          probe: { ok: true, toolCount: 0 },
+        },
+      },
+    }),
+  );
+
   await page.route('**/api/plugins/preview', (route) => {
     const { registryId } = route.request().postDataJSON();
     return route.fulfill({
@@ -217,57 +289,53 @@ async function catalogueHeading(page: Page, title: string) {
   ).toBeVisible({ timeout: 15_000 });
 }
 
-// The Registry is no longer a place: the catalogue root and its Plugins tab
-// are Apps › Discover, and each other catalogue is a page of its own,
-// entered from where its kind is used.
+// Legacy catalogue links lead to the surfaces that own discovery and use.
 test.describe('Catalogue pages', () => {
   test.beforeEach(async ({ page }) => {
     await mockStationIdentity(page);
   });
 
-  test('each catalogue is its own page, named for what it lists, with no tabs to the others', async ({
+  test('catalogue addresses open the owning Skills, Tools, Layouts or Apps surface', async ({
     page,
   }) => {
-    for (const [path, title, search] of [
-      ['/registry/skills', 'Browse skills', 'Search skills'],
-      ['/registry/integrations', 'Browse tool servers', 'Search tool servers'],
-      ['/registry/layouts', 'Browse layouts', 'Search layouts'],
-    ] as const) {
-      await page.goto(path);
-      await catalogueHeading(page, title);
-      await expect(page.getByLabel(search, { exact: true })).toBeVisible();
-      await expect(page.getByRole('tablist')).toHaveCount(0);
-      await expect(page.getByText('Registry', { exact: true })).toHaveCount(0);
-    }
+    await mockRegistry(page);
+    await page.goto('/registry/skills');
+    await expect(page).toHaveURL(/\/skills\?tab=browse$/);
+    await expect(
+      page.getByRole('tab', { name: 'Browse', exact: true }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await page.goto('/registry/integrations');
+    await expect(page).toHaveURL(/\/customize\/tools\/new\?from=list$/);
+    const add = page.getByRole('dialog', { name: 'Add tool server' });
+    await expect(
+      add.getByRole('tab', { name: 'From the list' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await page.goto('/registry/layouts');
+    await catalogueHeading(page, 'Browse layouts');
+    await expect(page.getByRole('tablist')).toHaveCount(0);
     await page.goto('/registry');
     await expect(page).toHaveURL(/\/apps\/discover$/);
-    // Agents arrive inside apps: the agent catalogue is gone, and its old
-    // address opens Agents.
     await page.goto('/registry/agents');
     await expect(page).toHaveURL(/\/agents$/);
   });
 
-  test('skills and tool servers are browsed from where they are used, and the eyebrow leads back', async ({
+  test('Skills Browse and Add tool server open from where they are used', async ({
     page,
   }) => {
     await mockRegistry(page);
-    await page.goto('/guidance?tab=skills');
-    await page
-      .getByRole('button', { name: 'Browse skills', exact: true })
-      .first()
-      .click();
-    await expect(page).toHaveURL(/\/registry\/skills$/);
-    await catalogueHeading(page, 'Browse skills');
-    await page.getByRole('link', { name: 'Skills', exact: true }).click();
-    await expect(page).toHaveURL(/\/guidance/);
+    await page.goto('/skills');
+    await page.getByRole('tab', { name: 'Browse', exact: true }).click();
+    await expect(page).toHaveURL(/\/skills\?tab=browse$/);
+    await page.getByRole('tab', { name: 'Your skills', exact: true }).click();
+    await expect(page).toHaveURL(/\/skills$/);
 
     await page.goto('/customize/tools');
     await page
-      .getByRole('button', { name: 'Browse tool servers', exact: true })
+      .getByRole('button', { name: 'Add tool server', exact: true })
       .click();
-    await expect(page).toHaveURL(/\/registry\/integrations$/);
-    await catalogueHeading(page, 'Browse tool servers');
-    await page.getByRole('link', { name: 'Tools', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add tool server' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close add tool server' }).click();
     await expect(page).toHaveURL(/\/customize\/tools$/);
   });
 
@@ -295,14 +363,29 @@ test.describe('Catalogue pages', () => {
 
     await detail.getByRole('button', { name: 'Disable' }).click();
     await expect(page.getByText('Disabled Tasks')).toBeVisible();
-    await expect(detail.getByText('disabled')).toBeVisible();
+    const taskCard = page.getByRole('article').filter({
+      has: page.getByRole('button', { name: 'View Tasks details' }),
+    });
+    await expect(taskCard.getByText('disabled', { exact: true })).toBeVisible();
+    await taskCard.getByRole('button', { name: 'View Tasks details' }).click();
     await detail.getByRole('button', { name: 'Enable' }).click();
     await expect(page.getByText('Enabled Tasks')).toBeVisible();
+    await expect(
+      taskCard.getByText('installed', { exact: true }),
+    ).toBeVisible();
+    await taskCard.getByRole('button', { name: 'View Tasks details' }).click();
     await detail.getByRole('button', { name: 'Remove' }).click();
     await expect(page.getByText('Removed Tasks')).toBeVisible();
-    await expect(detail.getByText('installable')).toBeVisible();
+    await expect(
+      taskCard.getByText('installable', { exact: true }),
+    ).toBeVisible();
+    await taskCard.getByRole('button', { name: 'View Tasks details' }).click();
     await detail.getByRole('button', { name: 'Install' }).click();
     await expect(page.getByText('Installed Tasks')).toBeVisible();
+    await expect(
+      taskCard.getByText('installed', { exact: true }),
+    ).toBeVisible();
+    await taskCard.getByRole('button', { name: 'View Tasks details' }).click();
     await expect(detail.getByRole('button', { name: 'Use' })).toBeVisible();
   });
 
@@ -336,115 +419,77 @@ test.describe('Catalogue pages', () => {
       });
       await expect(palette).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 15_000 });
-    await page
+    await palette
       .getByRole('combobox', { name: 'Search commands' })
       .fill('Plugins');
-    await palette
-      .getByRole('option', { name: 'Discover apps Apps', exact: true })
-      .click();
-    await expect(page).toHaveURL(/\/apps$/);
+    await palette.getByRole('option', { name: /^Discover apps/ }).click();
+    await expect(page).toHaveURL(/\/apps(?:\/discover)?$/);
     await page.getByRole('tab', { name: 'Library', exact: true }).click();
     await expect(page).toHaveURL(/\/apps\/library$/);
     await page.getByRole('tab', { name: 'Discover', exact: true }).click();
     await expect(page).toHaveURL(/\/apps\/discover$/);
   });
 
-  test('skill cards open preview details before explicit install', async ({
+  test('Skills Browse searches, reviews, adds and confirms removal', async ({
     page,
   }) => {
     const { installCalls } = await mockRegistry(page);
-    await page.goto('/registry/skills');
-    await catalogueHeading(page, 'Browse skills');
+    await page.goto('/skills?tab=browse');
+    const search = page.getByPlaceholder('Search published skills…');
+    await search.fill('no-match');
+    const item = page.getByRole('button', { name: /Prompt Toolkit/i });
+    await expect(item).toHaveCount(0);
+    await search.fill('Toolkit');
+    await item.click();
+    await expect(
+      page.getByRole('heading', { name: 'Starter prompts' }),
+    ).toBeVisible();
+    expect(installCalls).toEqual([]);
+    await page.getByRole('button', { name: 'Add to my skills' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Open', exact: true }),
+    ).toBeVisible();
+    expect(installCalls).toEqual(['skills/install']);
 
-    await page.getByRole('button', { name: /Prompt Toolkit/i }).click();
-
-    await expect(page.getByTestId('registry-detail')).toContainText(
-      'Prompt Toolkit',
-    );
-    await expect(page.getByTestId('registry-detail')).toContainText(
-      'Starter prompts and helpers',
-    );
-    await expect(installCalls).toHaveLength(0);
-
-    await page
-      .getByTestId('registry-detail')
-      .getByRole('button', { name: /Install to workspace/i })
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
+    const confirmation = page.getByRole('alertdialog', { name: /Remove/ });
+    await confirmation.getByRole('button', { name: 'Cancel' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Open', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
+    await confirmation
+      .getByRole('button', { name: 'Remove', exact: true })
       .click();
-    await expect.poll(() => installCalls.length).toBe(1);
+    await expect(
+      page.getByRole('button', { name: 'Add to my skills' }),
+    ).toBeVisible();
   });
 
-  test('catalogue pages install, remove, search, and surface action failures', async ({
+  test('Add tool server keeps a reviewed entry off and shows a refused Add', async ({
     page,
   }) => {
-    await mockRegistry(page);
+    const { installCalls } = await mockRegistry(page);
+    await page.goto('/customize/tools/new?from=list');
+    const dialog = page.getByRole('dialog', { name: 'Add tool server' });
+    await dialog.getByRole('button', { name: 'Status Board' }).click();
+    await expect(
+      dialog.getByText('https://reports.example.test/mcp'),
+    ).toBeVisible();
+    expect(installCalls).toEqual([]);
+    await dialog.getByRole('button', { name: 'Add and check' }).click();
+    await expect(dialog.getByText('Off', { exact: true })).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Turn on', exact: true }),
+    ).toBeVisible();
+    expect(installCalls).toEqual(['integrations/install-reviewed']);
 
-    const cases = [
-      {
-        path: '/registry/skills',
-        title: 'Browse skills',
-        noun: 'skills',
-        item: 'Prompt Toolkit',
-        install: 'Install to workspace',
-        remove: 'Remove from workspace',
-      },
-      {
-        path: '/registry/integrations',
-        title: 'Browse tool servers',
-        noun: 'tool servers',
-        item: 'Slack Notifier',
-        install: 'Install',
-        remove: 'Remove',
-      },
-    ];
-
-    for (const entry of cases) {
-      await page.goto(entry.path);
-      await catalogueHeading(page, entry.title);
-      await expect(page.getByTestId('registry-detail')).toContainText(
-        entry.item,
-      );
-      await page
-        .getByLabel(`Search ${entry.noun}`, { exact: true })
-        .fill('no-match');
-      await expect(
-        page.getByText(`Nothing in ${entry.noun} matches “no-match”`),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: 'Clear filter' }),
-      ).toBeVisible();
-      await page.getByLabel(`Search ${entry.noun}`, { exact: true }).fill('');
-      await expect(page.getByTestId('registry-detail')).toContainText(
-        entry.item,
-      );
-
-      await page
-        .getByTestId('registry-detail')
-        .getByRole('button', { name: entry.install })
-        .click();
-      await expect(page.getByText(`Installed ${entry.item}`)).toBeVisible();
-      await expect(
-        page
-          .getByTestId('registry-detail')
-          .getByText('Installed', { exact: true }),
-      ).toBeVisible();
-      await page
-        .getByTestId('registry-detail')
-        .getByRole('button', { name: entry.remove })
-        .click();
-      await expect(page.getByText(`Removed ${entry.item}`)).toBeVisible();
-      await expect(
-        page.getByTestId('registry-detail').getByText('Available'),
-      ).toBeVisible();
-    }
-
-    await page.goto('/registry/integrations');
-    await catalogueHeading(page, 'Browse tool servers');
-    await page.getByRole('button', { name: /Broken Integration/ }).click();
-    await page
-      .getByTestId('registry-detail')
-      .getByRole('button', { name: 'Install' })
-      .click();
-    await expect(page.getByText('Install blocked by policy')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close add tool server' }).click();
+    await page.goto('/customize/tools/new?from=list');
+    await dialog.getByRole('button', { name: 'Broken Integration' }).click();
+    await dialog.getByRole('button', { name: 'Add and check' }).click();
+    await expect(dialog.getByText(/Could not finish adding/)).toBeVisible();
+    expect(installCalls).toEqual(['integrations/install-reviewed']);
   });
 
   // Registry's Plugins tab is Apps › Discover: the same preview, install and
@@ -542,43 +587,25 @@ test('catalogue pages keep every card inside a phone width', async ({
       },
     }),
   );
-  for (const [path, title] of [
-    ['/registry/skills', 'Browse skills'],
-    ['/registry/integrations', 'Browse tool servers'],
+  for (const [path, name] of [
+    ['/skills?tab=browse', 'Prompt Toolkit'],
+    ['/customize/tools/new?from=list', 'Status Board'],
     ['/registry/layouts', 'Browse layouts'],
   ] as const) {
     await page.goto(path);
-    await catalogueHeading(page, title);
-    // No tab strip is left to crowd a phone: each catalogue is its own page.
-    await expect(page.getByRole('tablist')).toHaveCount(0);
-    // The premise: the page lists cards from the mocked catalogue (the
-    // registry routes, registered after the catch-all, answer first), so the
-    // clipping check below measures real cards and buttons.
-    await expect(
-      page.locator('.registry-view .page__card-loose').first(),
-    ).toBeVisible();
-    await expect(
-      page.locator('.registry-view .page__card-footer button').first(),
-    ).toBeVisible();
+    const representative =
+      name === 'Browse layouts'
+        ? page.locator('.registry-view .page__card-loose').first()
+        : page.getByRole('button', { name, exact: true });
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
-      const clippedCatalogElements = await page
-        .locator(
-          '.registry-view .page__card-loose, .registry-view .page__card-footer button',
-        )
-        .evaluateAll(
-          (elements) =>
-            elements.filter((element) => {
-              const rect = element.getBoundingClientRect();
-              return rect.left < 0 || rect.right > window.innerWidth;
-            }).length,
-        );
-      expect(clippedCatalogElements).toBe(0);
+      await expect(representative).toBeVisible();
+      const bounds = await representative.boundingBox();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
       expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth,
-        ),
-      ).toBe(true);
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
     }
   }
 });

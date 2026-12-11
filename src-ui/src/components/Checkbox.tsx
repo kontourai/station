@@ -8,6 +8,7 @@ interface CheckboxProps {
   onChange: (checked: boolean) => void;
   id?: string;
   disabled?: boolean;
+  'aria-describedby'?: string;
   children?: React.ReactNode;
 }
 
@@ -68,6 +69,7 @@ export function Checkbox({
   onChange,
   id,
   disabled,
+  'aria-describedby': describedBy,
   children,
 }: CheckboxProps) {
   return (
@@ -77,6 +79,7 @@ export function Checkbox({
         id={id}
         checked={checked}
         disabled={disabled}
+        aria-describedby={describedBy}
         onChange={(e) => onChange(e.target.checked)}
         className="cb__input"
       />

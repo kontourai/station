@@ -633,6 +633,9 @@ This source addition requires a published version that exports `/agent`.
 | Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
+When `observeDelegatedTask` reports `pendingRequest.singleCallApproval: true`,
+offer approval for the current call only.
+
 These are explicit re-exports of the existing clients, with unchanged arguments,
 return values, and errors. Every operation receives an explicit `apiBase` and
 per-call authority options. The [entry source](../../packages/sdk/src/agent/index.ts)
@@ -2866,6 +2869,12 @@ plain job, so offer Project schedules only on `true`.
 `displayName`, renames it on update, and derives the slug when a create names
 none. An older host drops the field and still answers success, so offer
 renaming only on `true`; `null` means the handshake could not be read.
+
+### Paused scheduler creation
+
+`createJob` with `enabled: false` checks the selected provider's
+`create-paused` capability before sending a create. On an older host or a
+provider without support, it refuses before making a write.
 
 ### `useCreateLayoutMutation(projectSlug: string)`
 
@@ -5974,7 +5983,12 @@ operator. An agent can read only its own conversation's runs.
 `runJob(apiBase, target, opts?, requestKey?, jobId?)`: the request key is the
 **fourth** argument, after the `ClientRequestOptions`, and the job's id is the
 fifth; both go in the run's body. `useRunJob()` takes either the job name or
-`{ target, requestKey, jobId? }`. `useSchedulerProviders()` rows list
+`{ target, requestKey, jobId?, requestScope? }`. A conversation's automation row
+can carry a job ID from the scheduler. Pass it after the request options on
+`enableJob`, `disableJob` or `updateJob` to keep a stale action from reaching
+a replacement with the same name. The edit and toggle hooks take the job ID
+and the captured Station request scope as `jobId` and `requestScope`.
+`useSchedulerProviders()` rows list
 `capabilities`; send a create or run again only when the provider lists
 `request-key-replay`, and a run only while the first press is younger than the
 row's `requestKeyReplayMs` less one hour (never when the row has no
@@ -6312,6 +6326,15 @@ const noopSubscribe: (fn: () => void) => () => void
 ## Types
 
 Core types re-exported from `@kontourai/station-contracts/*` plus SDK-specific types.
+
+### Tool-server launch settings
+
+Integration views carry saved arguments and, for older definitions with literal
+credentials, `hiddenArgumentIndexes`. `useSaveToolServerEnvironmentMutation`
+accepts `moveArguments` entries containing a zero-based index and the name of a
+new secure field. Supply the current execution receipt. The mutation accepts
+secure values in `values` when updating the server's environment and clears
+settled variables from the mutation cache.
 
 ### Core contract types
 

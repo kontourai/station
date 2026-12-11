@@ -7,7 +7,7 @@
  * Variable extraction lives in the sibling `skill-variables.ts`; see its
  * docblock for why the two are separate modules.
  */
-import type { SkillCommand, SkillOrigin } from './catalog.js';
+import type { Skill, SkillCommand, SkillOrigin } from './catalog.js';
 
 /**
  * The shape a command word must have: what a user can actually type after a
@@ -227,4 +227,23 @@ function compareCommandClaim(
 ): number {
   const byOrigin = claimPrecedence(a.origin) - claimPrecedence(b.origin);
   return byOrigin !== 0 ? byOrigin : a.name.localeCompare(b.name);
+}
+
+/**
+ * Whether an agent is offered this command skill.
+ *
+ * Two ways in, and they are different facts: `command.global` means "offered in
+ * every agent's chat without being attached", while `agent.skills` naming the
+ * skill is the attachment itself. This replaces a derivation that read the
+ * authored record's own `agent` field and ignored the agent's own binding list
+ * entirely — so attaching a record to an agent saved a setting that changed
+ * nothing (CAT-R08).
+ */
+export function isSkillCommandOfferedTo(
+  skill: Pick<Skill, 'name' | 'command'>,
+  agent: { slug?: string; skills?: readonly string[] } | null | undefined,
+): boolean {
+  if (!skill.command?.enabled) return false;
+  if (skill.command.global) return true;
+  return !!agent?.skills?.includes(skill.name);
 }

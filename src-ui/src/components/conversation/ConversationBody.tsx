@@ -9,7 +9,6 @@ import {
 } from '@kontourai/station-contracts/provider';
 import { MCP_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider-failure';
 import { isFirstSendFailure } from '@kontourai/station-contracts/session-attention';
-import { stationControlToolName } from '@kontourai/station-contracts/station-control-refusal';
 import {
   continueAfterMemoryExhaustion,
   inspectOrchestrationSteerInput,
@@ -138,7 +137,6 @@ import { StationSessionTitlesProvider } from '../chat/station-session-titles';
 import { preloadToolCallBatch } from '../chat/ToolCallBatchBoundary';
 import { hasActiveToolCall } from '../chat/tool-call-labels';
 import { markTranscriptPhase } from '../chat/transcriptLayoutTrace';
-import { AgentScheduleNotes } from '../chat-dock/AgentScheduleNotes';
 import type { ComposerActionsMenuProps } from '../chat-dock/ComposerActionsMenu';
 import { CoordinatorToolsNotice } from '../chat-dock/CoordinatorToolsNotice';
 import {
@@ -189,63 +187,7 @@ import {
 } from './SettledConversationNotes';
 import { useConversationController } from './useConversationController';
 
-/** The station-control tools that change what a chat has scheduled. */
-const SCHEDULE_TOOLS = new Set([
-  'schedule_wake_up',
-  'cancel_wake_up',
-  'propose_job',
-]);
-
-interface SchedulePart {
-  type?: string;
-  toolName?: string;
-  state?: string;
-  args?: unknown;
-  input?: unknown;
-}
-
-/** Whether a tool call's text names a scheduling tool, by the call object. */
-const callNamesScheduleTool = new WeakMap<object, boolean>();
-
-/**
- * Whether a call is a scheduling tool, or a script that ran one. A script
- * tool runs Station Control tools inside a single call, so the stream never
- * shows the scheduling tool as a call of its own; the script's arguments
- * name it. The arguments are read once per call: a part that was not
- * updated keeps its object across stream updates.
- */
-function mayHaveScheduled(part: SchedulePart): boolean {
-  if (SCHEDULE_TOOLS.has(stationControlToolName(part.toolName) ?? ''))
-    return true;
-  let named = callNamesScheduleTool.get(part);
-  if (named === undefined) {
-    const call = JSON.stringify(part.args ?? part.input ?? '');
-    named = [...SCHEDULE_TOOLS].some((tool) => call.includes(tool));
-    callNamesScheduleTool.set(part, named);
-  }
-  return named;
-}
-
-/**
- * When the chat's schedule may have changed: a turn started or ended (a
- * check-back sent, a stop), or the running turn finished a call that
- * scheduled something. Not every streamed event: the summary's event count
- * moves on every delta, and each move re-read the schedule.
- */
-export function agentScheduleRefreshKey(
-  openTurnId: string | undefined,
-  parts: readonly SchedulePart[] | undefined,
-): string {
-  const scheduled = (parts ?? []).filter(
-    (part) =>
-      part.type === 'tool-invocation' &&
-      part.state !== 'call' &&
-      part.state !== 'running' &&
-      part.state !== 'partial-call' &&
-      mayHaveScheduled(part),
-  ).length;
-  return `${openTurnId ?? 'idle'}:${scheduled}`;
-}
+const loadAgentScheduleNotes = () => import('../chat-dock/AgentScheduleNotes');
 
 const loadChatMessageList = () =>
   import('../chat/ChatMessageList').then(({ ChatMessageList }) => ({
@@ -3360,16 +3302,26 @@ function LiveConversationBody({
               !activeSession.replay &&
               (!station || station.routeKind === 'host') ? (
                 <>
-                  <AgentScheduleNotes
+                  <LazyBoundary
                     key={activeSession.conversationId}
-                    conversationId={activeSession.conversationId}
-                    refreshKey={agentScheduleRefreshKey(
-                      activeSession.conversationActivity?.openTurn?.turnId,
-                      activeSession.streamingMessage?.contentParts,
-                    )}
-                  >
-                    {statusInPill ? statusPill : null}
-                  </AgentScheduleNotes>
+                    load={loadAgentScheduleNotes}
+                    surface={{
+                      id: 'chat-schedule',
+                      label: 'this chat’s schedule',
+                    }}
+                    componentProps={{
+                      conversationId: activeSession.conversationId,
+                      chatAgent: agent
+                        ? { name: agent.name, engine: executionEngineLabel }
+                        : undefined,
+                      openTurnId:
+                        activeSession.conversationActivity?.openTurn?.turnId,
+                      scheduleParts:
+                        activeSession.streamingMessage?.contentParts,
+                      children: statusInPill ? statusPill : null,
+                    }}
+                    pending={statusInPill ? statusPill : null}
+                  />
                   {!statusInPill && statusPill}
                 </>
               ) : (

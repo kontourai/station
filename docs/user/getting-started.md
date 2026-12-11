@@ -1572,24 +1572,23 @@ to that destination is permitted.
 
 ## Use a skill
 
-Open **Skills** and search the loaded library by name or description. Select a
-skill to read what it does, where it came from, and which template inputs it
-needs. **View instructions** shows the original instructions. A source label
-identifies where Station loaded the skill; it does not establish publisher trust.
+Open **Customize › Skills** and search **Your skills** by name or description.
+Select a skill for its instructions, source and other details. Choose
+**Readable** for formatted Markdown or **Source** for the original text.
+The source label identifies where Station loaded the skill.
 
-Choose **Use in a new chat**, fill any required inputs, and select an Agent.
-Blank optional inputs use their declared defaults. **Preview instructions**
-shows the message with those values applied. **Start chat** opens a new chat
-and sends that message. This does not attach the skill to the Agent or install
-its dependencies; the Agent's configured tools and permissions still apply.
+Choose **Use**, fill any required inputs, and select an Agent. Blank optional
+inputs use their declared defaults. **Preview instructions** shows the message
+with those values applied. **Start chat** opens a new chat and sends that
+message using the Agent's configured tools and permissions.
 
-To add skills, choose **Browse skills** (it sits in the list while the
-library is empty) and inspect the available catalog before installing. **Import .md** accepts standalone Markdown skill
-files and reports the outcome of each file. Open an imported skill from its
-result to review and use it. Import does not copy a repository's
-scripts or supporting files. Load plugin packages through Apps › Library. A
+To add a published skill, choose **Browse**, select it and review its
+instructions before choosing **Add to my skills**. **New skill › Import a .md
+file** imports standalone Markdown and reports the outcome of each file.
+Open an imported skill from its result to review and use it. Import copies the
+skill's Markdown. Load plugin packages through **Apps › Library**. A
 front-matter block Station cannot read as a skill header is removed from the
-imported body; its description is kept only when it is a single line of plain
+imported body. Its description is kept when it is a single line of plain
 text of at most 1,024 characters.
 
 When the Station's computer has saved Codex prompts, **Import from Codex…**

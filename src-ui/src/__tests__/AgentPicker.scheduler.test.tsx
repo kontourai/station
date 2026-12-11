@@ -156,6 +156,27 @@ describe('scheduler Agent options', () => {
     expect(trigger.textContent).not.toContain('No runnable agents');
   });
 
+  test('shows the selected agent’s engine and model, read only', () => {
+    const onChange = vi.fn();
+    useAgents.mockReturnValue([
+      agent('reviewer', {
+        name: 'Reviewer',
+        engineDisplayName: 'Example Engine',
+        model: 'Example Model',
+      }),
+    ]);
+    render(<AgentPicker value="reviewer" onChange={onChange} />);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Reviewer Example Engine · Example Model',
+      }),
+    );
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Example Engine · Example Model',
+    );
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   test('lists an eligible-but-unready agent as a disabled row carrying its reason', () => {
     const onChange = vi.fn();
     useAgents.mockReturnValue([
@@ -170,7 +191,9 @@ describe('scheduler Agent options', () => {
     render(<AgentPicker value="reviewer" onChange={onChange} />);
     fireEvent.click(screen.getByRole('button', { name: /Reviewer/ }));
 
-    const stationRow = screen.getByRole('button', { name: /Station/ });
+    const stationRow = screen.getByRole('button', {
+      name: /^Station.*Not runnable here/,
+    });
     expect((stationRow as HTMLButtonElement).disabled).toBe(true);
     expect(stationRow.textContent).toContain('No model resolves yet.');
     fireEvent.click(stationRow);

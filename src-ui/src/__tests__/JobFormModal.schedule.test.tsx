@@ -6,6 +6,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
 import { StationHttpError } from '@kontourai/station-sdk';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -13,7 +14,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const agentCatalog = vi.hoisted(() => ({
   agents: [] as EnrichedAgentProjection[],
@@ -22,6 +23,12 @@ const agentCatalog = vi.hoisted(() => ({
   retry: () => {},
   /** Render the REAL picker, for the cases that are about the picker. */
   useRealPicker: false,
+}));
+
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('../contexts/NavigationContext', async (original) => ({
+  ...(await original<typeof import('../contexts/NavigationContext')>()),
+  useNavigation: () => ({ navigate }),
 }));
 
 vi.mock('../contexts/AgentsContext', () => ({
@@ -193,7 +200,7 @@ describe('JobFormModal schedule compatibility', () => {
 
     expect(
       screen
-        .getByRole('button', { name: 'Every' })
+        .getByRole('button', { name: 'Exact interval' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
     expect(screen.getByLabelText('Interval value')).toHaveProperty(
@@ -205,7 +212,7 @@ describe('JobFormModal schedule compatibility', () => {
       'minutes',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(editMutate).toHaveBeenCalledWith(
       { target: 'monitor-health' },
       expect.any(Object),
@@ -227,7 +234,7 @@ describe('JobFormModal schedule compatibility', () => {
     fireEvent.change(screen.getByLabelText('Run once at'), {
       target: { value: '2030-01-02T03:04' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     const submitted = editMutate.mock.calls[0]?.[0];
     expect(submitted.target).toBe('wake-later');
@@ -254,10 +261,10 @@ describe('JobFormModal schedule compatibility', () => {
     };
 
     render(<JobFormModal job={job} onClose={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText('Instructions'), {
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Wake up precisely with a status check' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(editMutate).toHaveBeenCalledWith(
       {
@@ -289,7 +296,7 @@ describe('JobFormModal schedule compatibility', () => {
         name: 'Remove it after it runs',
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(editMutate).toHaveBeenCalledWith(
       {
@@ -304,64 +311,328 @@ describe('JobFormModal schedule compatibility', () => {
     );
   });
 
-  test('removes a monitor explicitly and clears its hidden authority fields', () => {
+  test('offers no retries, output file, pull request watch or Run with, and editing an automation that has them keeps them unsent', () => {
     const job = {
-      name: 'pr-monitor',
-      provider: 'built-in',
+      name: 'old-check',
+      provider: 'fixture-provider',
       cron: '0 9 * * *',
       prompt: 'Observe',
       agent: 'station',
       enabled: true,
+      retryCount: 3,
+      retryDelaySecs: 60,
       monitor: {
         kind: 'github-pull-request' as const,
         objective: 'review-ready' as const,
-        target: 'https://github.com/kontourai/station/pull/4210',
-        projectId: 'station',
+        target: 'https://github.com/example/example/pull/1',
+        projectId: 'fixture-project',
         agentId: 'station',
-        credentialSecretBinding: 'github-token',
         budget: { maxTurns: 2, maxTokens: 200, maxRuntimeMs: 300 },
       },
     };
-    render(<JobFormModal job={job} onClose={vi.fn()} />);
-
-    fireEvent.change(screen.getByLabelText('Monitor type'), {
-      target: { value: 'none' },
+    const { rerender } = render(<JobFormModal onClose={vi.fn()} />);
+    for (const field of [
+      'Retries',
+      'Monitor type',
+      'Run with',
+      'Station engine, output file',
+    ])
+      expect(screen.queryByLabelText(field)).toBeNull();
+    rerender(<JobFormModal key="edit" job={job} onClose={vi.fn()} />);
+    expect(
+      screen.getByRole('region', { name: 'Also set' }).textContent,
+    ).toContain(
+      'Retries 3 times, 60 s apart · Watches a pull request · Runs on fixture-provider',
+    );
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
+      target: { value: 'Check again' },
     });
-    expect(screen.queryByLabelText('Monitor target')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(editMutate).toHaveBeenCalledWith(
-      { target: 'pr-monitor', monitor: null },
+      { target: 'old-check', prompt: 'Check again' },
       expect.any(Object),
     );
   });
 
-  // The Project is required for a pull-request monitor (the form and the
-  // server refuse without it), so its hint must not say "If set".
-  test('the monitor Project hint states what the required field does', () => {
+  test('updates the cadence immediately and submits the same schedule', () => {
+    render(<JobFormModal onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
+      target: { value: 'Review the service' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Every day' }));
+    expect(screen.getByText(/^Every day at 8:00 AM/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
+    expect(addMutate.mock.calls[0]?.[0].schedule.expr).toBe('0 8 * * *');
+  });
+
+  test('legacy zero-delay retries and the file destination each have one accurate read-back', () => {
     const job = {
-      name: 'pr-monitor',
+      name: 'legacy-check',
       provider: 'built-in',
-      cron: '0 9 * * *',
       prompt: 'Observe',
-      agent: 'station',
       enabled: true,
-      monitor: {
-        kind: 'github-pull-request' as const,
-        objective: 'review-ready' as const,
-        target: 'https://github.com/kontourai/station/pull/4210',
-        projectId: 'station',
-        agentId: 'station',
-        budget: { maxTurns: 2, maxTokens: 200, maxRuntimeMs: 300 },
-      },
+      retryCount: 1,
     };
     render(<JobFormModal job={job} onClose={vi.fn()} />);
     expect(
-      screen.getByText(
-        'A pull request that needs changes opens or continues one Task in this Project.',
+      screen.getByRole('region', { name: 'Also set' }).textContent,
+    ).toContain('Retries once');
+    expect(screen.queryByText(/60 s apart|Saves output to a file/)).toBeNull();
+    expect(screen.getByText('Retries once').className).toBe(
+      'schedule__readonly-value',
+    );
+    expect(screen.getByText('An output file').className).toBe(
+      'schedule__readonly-value',
+    );
+  });
+
+  test('the Customize Agents link records the setup return only on in-place navigation', () => {
+    const onSetupAgent = vi.fn();
+    navigate.mockClear();
+    render(<JobFormModal onClose={vi.fn()} onSetupAgent={onSetupAgent} />);
+    const link = screen.getByRole('link', {
+      name: 'Change in Customize › Agents',
+    });
+    expect(link.getAttribute('href')).toBe('/agents');
+    expect(link.classList.contains('inline-link')).toBe(true);
+    fireEvent.click(link, { metaKey: true });
+    expect(onSetupAgent).not.toHaveBeenCalled();
+    fireEvent.click(link);
+    expect(onSetupAgent).toHaveBeenCalledOnce();
+    expect(onSetupAgent).toHaveBeenCalledWith('/agents');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  test('keeps fixed chat and Project destinations in the same read-only value style', () => {
+    hostCapability.conversationTarget = true;
+    const { rerender } = render(<JobFormModal onClose={vi.fn()} />);
+    expect(screen.getByText('Its own chat').className).toBe(
+      'schedule__readonly-value',
+    );
+    rerender(
+      <JobFormModal
+        key="project"
+        onClose={vi.fn()}
+        project={{ id: 'p', name: 'Fixture Project' }}
+      />,
+    );
+    expect(screen.getByText('A new task in Fixture Project').className).toBe(
+      'schedule__readonly-value',
+    );
+  });
+
+  test('shows the selected chat agent once when it shares the engine name', () => {
+    hostCapability.conversationTarget = true;
+    render(
+      <JobFormModal
+        onClose={vi.fn()}
+        prefill={{
+          conversationId: 'fixture-chat',
+          chatAgent: { name: 'Station', engine: 'Station' },
+        }}
+      />,
+    );
+    expect(screen.getByText('Uses this chat’s agent: Station')).toBeTruthy();
+    expect(screen.queryByText(/Station · Station/)).toBeNull();
+  });
+
+  test('sends the chat edit’s captured Station and job identity with the update', () => {
+    const job = {
+      name: 'daily-check',
+      provider: 'built-in',
+      prompt: 'Check status',
+      agent: 'station',
+      enabled: true,
+    };
+    const scope = {
+      apiBase: 'http://station.test',
+      authorityKey: 'fixture',
+      isCurrent: vi.fn(() => false),
+    };
+    render(
+      <JobFormModal
+        job={job}
+        onClose={vi.fn()}
+        editIdentity={{ jobId: 'captured-id', scope }}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
+      target: { value: 'New instructions' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(editMutate).not.toHaveBeenCalled();
+    scope.isCurrent.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(editMutate).toHaveBeenCalledWith(
+      {
+        target: 'daily-check',
+        prompt: 'New instructions',
+        jobId: 'captured-id',
+        requestScope: scope,
+      },
+      expect.any(Object),
+    );
+  });
+
+  test('focuses instructions and presents the agent, destination, schedule and name in order', () => {
+    render(<JobFormModal onClose={vi.fn()} />);
+    const instructions = screen.getByLabelText('What should it do?');
+    expect(document.activeElement).toBe(instructions);
+    const fields = [
+      instructions,
+      ...['Who runs it', 'Where results go', 'When'].map((name) =>
+        screen.getByRole('region', { name }),
       ),
-    ).toBeTruthy();
-    expect(screen.queryByText(/If set/)).toBeNull();
+      screen.getByLabelText('Name'),
+    ];
+    for (let index = 1; index < fields.length; index++)
+      expect(
+        fields[index - 1].compareDocumentPosition(fields[index]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+  });
+
+  test('Name follows the instructions until the person types, and can follow again', () => {
+    render(<JobFormModal onClose={vi.fn()} />);
+    const prompt = screen.getByLabelText('What should it do?');
+    const name = screen.getByLabelText('Name');
+    fireEvent.change(prompt, {
+      target: {
+        value: 'Please summarise yesterday’s merged pulls. List blocked work.',
+      },
+    });
+    expect(name).toHaveProperty('value', 'Summarise yesterday’s merged pulls');
+    fireEvent.change(name, { target: { value: 'Morning recap' } });
+    fireEvent.change(prompt, { target: { value: 'Look for stale reviews' } });
+    expect(name).toHaveProperty('value', 'Morning recap');
+    fireEvent.change(name, { target: { value: '' } });
+    expect(name).toHaveProperty('value', 'Look for stale reviews');
+  });
+
+  test.each([false, true])(
+    'proposal submission preserves the exact payload or makes a plain copy (edited=%s)',
+    async (edited) => {
+      const record = {
+        id: 'proposal-1',
+        conversationId: 'fixture-chat',
+        state: 'open' as const,
+        createdAt: '2030-01-01T00:00:00.000Z',
+        updatedAt: '2030-01-01T00:00:00.000Z',
+        job: {
+          displayName: 'Morning report',
+          prompt: 'Report status',
+          agent: 'mentioned-agent',
+          target: {
+            kind: 'conversation' as const,
+            conversationId: 'fixture-chat',
+          },
+          schedule: { kind: 'every' as const, everyMs: 60000 },
+        },
+      };
+      hostCapability.conversationTarget = true;
+      const create = vi.fn().mockResolvedValue({
+        output: 'created',
+        name: 'morning-report',
+        jobId: 'receipt-id',
+      });
+      const onCreated = vi.fn();
+      const client = new QueryClient();
+      render(
+        <QueryClientProvider client={client}>
+          <JobFormModal
+            prefill={{
+              name: record.job.displayName,
+              conversationId: record.conversationId,
+              schedule: record.job.schedule,
+              agent: record.job.agent,
+              prompt: record.job.prompt,
+              chatAgent: {
+                name: 'Fixture assistant',
+                engine: 'Example engine',
+              },
+              proposal: {
+                record,
+                scope: {
+                  apiBase: 'http://station.test',
+                  authorityKey: 'fixture',
+                  isCurrent: () => true,
+                },
+                isCurrent: () => true,
+                create,
+                readReceipt: vi.fn(),
+                onCreated,
+              },
+            }}
+            onClose={vi.fn()}
+          />
+        </QueryClientProvider>,
+      );
+      expect(
+        screen.getByText(
+          'Uses this chat’s agent: Fixture assistant · Example engine',
+        ),
+      ).toBeTruthy();
+      if (edited) {
+        fireEvent.change(screen.getByLabelText('What should it do?'), {
+          target: { value: 'Report failures' },
+        });
+        expect(
+          screen.getByText('The original proposal stays open.').className,
+        ).toBe('station-dialog__subtitle');
+      }
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: edited ? 'Create edited copy' : 'Create automation',
+        }),
+      );
+      const submitted = create.mock.calls[0]?.[0];
+      if (edited) {
+        expect(submitted).toMatchObject({
+          prompt: 'Report failures',
+          target: record.job.target,
+          requestKey: expect.any(String),
+        });
+        expect(submitted).not.toHaveProperty('proposalId');
+        expect(submitted).not.toHaveProperty('agent');
+      } else {
+        expect(submitted).toEqual({
+          ...record.job,
+          proposalId: record.id,
+          requestKey: expect.any(String),
+        });
+      }
+      await waitFor(() =>
+        expect(onCreated).toHaveBeenCalledWith(
+          expect.objectContaining({ jobId: 'receipt-id' }),
+          edited,
+        ),
+      );
+    },
+  );
+
+  test('a project automation shows its project read only', () => {
+    render(
+      <JobFormModal
+        project={{ id: 'sample', name: 'Sample' }}
+        job={{
+          name: 'check',
+          provider: 'built-in',
+          projectId: 'sample',
+          cron: '0 8 * * *',
+          prompt: 'Check',
+          enabled: true,
+          agent: 'station',
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('A new task in Sample')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Its own chat' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(editMutate).toHaveBeenCalledWith(
+      { target: 'check' },
+      expect.any(Object),
+    );
   });
 
   test('formats every and one-time jobs instead of leaking object coercion', () => {
@@ -390,7 +661,7 @@ describe('JobFormModal schedule compatibility', () => {
   });
 
   function submitNew(prompt = 'Duplicate') {
-    fireEvent.change(screen.getByLabelText('Instructions'), {
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: prompt },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
@@ -614,10 +885,10 @@ describe('JobFormModal schedule compatibility', () => {
     expect(addMutate.mock.calls[1]![0].requestKey).toBe(firstKey);
   });
 
-  test('a confirmed create names its provider and its name, so only that row can say Created', async () => {
+  test('a confirmed create marks the built-in job using the name confirmed by the Station', async () => {
     created.noted.mockClear();
     addMutate.mockImplementationOnce((_: unknown, options: any) =>
-      options.onSuccess({ output: 'created', name: 'daily-briefing' }),
+      options.onSuccess({ output: 'created', name: 'daily-briefing-2' }),
     );
     const onClose = vi.fn();
     render(
@@ -631,13 +902,19 @@ describe('JobFormModal schedule compatibility', () => {
         }
       />,
     );
-    typeAndSubmit();
+    await act(async () => typeAndSubmit());
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(addMutate.mock.calls[0]![0].provider).toBe('cloud-scheduler');
+    expect(addMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        displayName: 'Daily briefing',
+        provider: 'built-in',
+      }),
+      expect.anything(),
+    );
     expect(created.noted).toHaveBeenCalledTimes(1);
     expect(created.noted).toHaveBeenCalledWith({
-      provider: 'cloud-scheduler',
-      name: 'daily-briefing',
+      provider: 'built-in',
+      name: 'daily-briefing-2',
     });
   });
 
@@ -773,7 +1050,7 @@ describe('JobFormModal schedule compatibility', () => {
     typeAndSubmit();
     await screen.findByText('Not saved');
     const firstKey = addMutate.mock.calls[0]![0].requestKey;
-    fireEvent.change(screen.getByLabelText('Instructions'), {
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Summarize my week' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
@@ -787,7 +1064,7 @@ describe('JobFormModal schedule compatibility', () => {
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'daily-briefing' },
     });
-    fireEvent.change(screen.getByLabelText('Instructions'), {
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Summarize my day' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
@@ -823,7 +1100,7 @@ describe('JobFormModal schedule compatibility', () => {
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'doomed-job' },
     });
-    fireEvent.change(screen.getByLabelText('Instructions'), {
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Never runs' },
     });
 
@@ -848,53 +1125,24 @@ describe('JobFormModal schedule compatibility', () => {
     ).toBe(true);
   });
 
-  test('says beside a disabled Create what is missing, and clears once it is not', () => {
+  test('explains why Create is disabled and removes the hint when ready', () => {
     render(<JobFormModal onClose={vi.fn()} />);
     const submit = screen.getByRole('button', { name: 'Create automation' });
     const reason = () =>
       document.getElementById(submit.getAttribute('aria-describedby') ?? '')
         ?.textContent;
 
-    // In the form's own order: instructions first, the name last.
     expect(submit).toHaveProperty('disabled', true);
     expect(reason()).toBe('Add instructions');
 
-    fireEvent.change(screen.getByLabelText('Instructions'), {
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Summarize my day' },
     });
-    expect(reason()).toBe('Add a name');
-
-    fireEvent.change(screen.getByLabelText('Name'), {
-      target: { value: 'Daily briefing' },
-    });
     expect(submit).toHaveProperty('disabled', false);
-    expect(submit.hasAttribute('aria-describedby')).toBe(false);
-    expect(screen.queryByText('Add a name')).toBeNull();
+    expect(reason()).toBeUndefined();
   });
 
-  test('asks what, then where, then when, and the name last', () => {
-    const previous = hostCapability.conversationTarget;
-    hostCapability.conversationTarget = true;
-    onTestFinished(() => {
-      hostCapability.conversationTarget = previous;
-    });
-    render(<JobFormModal onClose={vi.fn()} />);
-    const order = [
-      screen.getByLabelText('Instructions'),
-      screen.getByText('Agent', { selector: '.schedule__field-label' }),
-      screen.getByRole('combobox', { name: 'Run in' }),
-      screen.getByRole('group', { name: 'Repeats' }),
-      screen.getByLabelText('Name'),
-    ];
-    for (let i = 1; i < order.length; i += 1) {
-      expect(
-        order[i - 1].compareDocumentPosition(order[i]) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-    }
-  });
-
-  test('one Repeats choice: a custom cron moved to "On days" starts from the weekday default', () => {
+  test('switching an existing custom cron to Weekdays uses the weekday default in its zone', () => {
     editMutate.mockClear();
     render(
       <JobFormModal
@@ -902,7 +1150,7 @@ describe('JobFormModal schedule compatibility', () => {
           name: 'monthly',
           provider: 'built-in',
           schedule: {
-            kind: 'cron' as const,
+            kind: 'cron',
             expr: '5 3 1 * *',
             timezone: 'America/Denver',
           },
@@ -913,21 +1161,18 @@ describe('JobFormModal schedule compatibility', () => {
         onClose={vi.fn()}
       />,
     );
-    // Opening a cron the day editor cannot express shows it as Custom,
-    // unchanged.
     expect(
       screen
         .getByRole('button', { name: 'Custom' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
-    expect(screen.queryByRole('group', { name: 'Schedule type' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'On days' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weekdays' }));
     expect(screen.getByLabelText('Time in America/Denver')).toHaveProperty(
       'value',
       '08:00',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(editMutate.mock.calls[0]?.[0].schedule).toEqual({
       kind: 'cron',
       expr: '0 8 * * 1-5',
@@ -940,7 +1185,7 @@ describe('JobFormModal schedule compatibility', () => {
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: '   ' },
     });
-    fireEvent.change(screen.getByLabelText('Instructions'), {
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Summarize my day' },
     });
     const submit = screen.getByRole('button', { name: 'Create automation' });
@@ -955,7 +1200,7 @@ describe('JobFormModal schedule compatibility', () => {
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: ' Daily briefing ' },
     });
-    fireEvent.change(screen.getByLabelText('Instructions'), {
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Summarize my day' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
@@ -982,7 +1227,7 @@ describe('JobFormModal schedule compatibility', () => {
       fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: typed },
       });
-      fireEvent.change(screen.getByLabelText('Instructions'), {
+      fireEvent.change(screen.getByLabelText('What should it do?'), {
         target: { value: 'Summarize my day' },
       });
       fireEvent.click(
@@ -1014,7 +1259,7 @@ describe('JobFormModal schedule compatibility', () => {
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Renew the certificate' },
     });
-    fireEvent.change(screen.getByLabelText('Instructions'), {
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Renew it' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
@@ -1048,7 +1293,7 @@ describe('JobFormModal schedule compatibility', () => {
     expect(name.readOnly).toBe(false);
     expect(name.getAttribute('aria-describedby')).toBeNull();
     fireEvent.change(name, { target: { value: 'Morning repo digest' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(editMutate).toHaveBeenCalledWith(
       { target: 'repo-digest', displayName: 'Morning repo digest' },
@@ -1077,10 +1322,10 @@ describe('JobFormModal schedule compatibility', () => {
     expect(
       screen.getByText('Renaming needs a newer version of this Station.'),
     ).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Instructions'), {
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Summarize more' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(editMutate).toHaveBeenCalledWith(
       { target: 'older-host-job', prompt: 'Summarize more' },
       expect.any(Object),
@@ -1157,7 +1402,7 @@ describe('JobFormModal schedule compatibility', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: 'Save Changes',
+          name: 'Save changes',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -1180,10 +1425,10 @@ describe('JobFormModal schedule compatibility', () => {
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
       'older-job',
     );
-    fireEvent.change(screen.getByLabelText('Instructions'), {
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Summarize more' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(editMutate).toHaveBeenCalledWith(
       { target: 'older-job', prompt: 'Summarize more' },
       expect.any(Object),
@@ -1197,6 +1442,7 @@ describe('JobFormModal schedule compatibility', () => {
         onClose={vi.fn()}
       />,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
     for (const day of [
       'Monday',
       'Tuesday',
@@ -1303,7 +1549,7 @@ describe('JobFormModal schedule compatibility', () => {
       fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: 'cold-open' },
       });
-      fireEvent.change(screen.getByLabelText('Instructions'), {
+      fireEvent.change(screen.getByLabelText('What should it do?'), {
         target: { value: 'Do the thing' },
       });
 
@@ -1377,7 +1623,7 @@ describe('JobFormModal schedule compatibility', () => {
       fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: 'doomed' },
       });
-      fireEvent.change(screen.getByLabelText('Instructions'), {
+      fireEvent.change(screen.getByLabelText('What should it do?'), {
         target: { value: 'Never runs' },
       });
 
@@ -1418,14 +1664,11 @@ describe('the Calendar field states the zone it will be evaluated in', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'On days' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weekdays' }));
 
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    // Stated once, in the summary under the editor…
-    expect(screen.getByText(summaryInZone(zone))).toBeTruthy();
-    // …and named by the time field itself, not left to visual adjacency
-    // (#1536 R7).
     expect(screen.getByLabelText(`Time in ${zone}`)).toBeTruthy();
+    expect(screen.getAllByText(summaryInZone(zone))).toHaveLength(1);
   });
 
   test("keeps an edited job's own zone rather than substituting the reader's", () => {
@@ -1447,10 +1690,10 @@ describe('the Calendar field states the zone it will be evaluated in', () => {
       />,
     );
 
-    expect(screen.getByText(summaryInZone('Australia/Brisbane'))).toBeTruthy();
+    expect(screen.getByLabelText('Time in Australia/Brisbane')).toBeTruthy();
   });
 
-  test('the cron editor names the schedule zone once, in the header, never a fixed UTC', () => {
+  test('the cron editor names the schedule zone once in the summary', () => {
     render(
       <JobFormModal
         job={{
@@ -1470,13 +1713,14 @@ describe('the Calendar field states the zone it will be evaluated in', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cron' }));
 
     // The zone is named once, in the summary; no second line repeats it, and
     // none of the editor reads in UTC.
     expect(screen.queryByText(/Times are in/)).toBeNull();
-    expect(screen.getAllByText(/Australia\/Brisbane/).length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      screen.getAllByText(summaryInZone('Australia/Brisbane')),
+    ).toHaveLength(1);
     expect(screen.queryByText(/UTC/)).toBeNull();
   });
 
@@ -1508,10 +1752,10 @@ describe('the Calendar field states the zone it will be evaluated in', () => {
         const time = screen.getByLabelText(`Time in ${timezone ?? 'UTC'}`);
         expect(time).toHaveProperty('value', '08:00');
         fireEvent.change(time, { target: { value: '09:30' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
         expect(editMutate.mock.calls[0]?.[0].schedule).toEqual({
           kind: 'cron',
-          expr: '30 9 * * 1,2,3,4,5',
+          expr: '30 9 * * 1-5',
           ...(timezone ? { timezone } : {}),
         });
         expect(screen.queryByText(/stores UTC schedules/)).toBeNull();
@@ -1582,27 +1826,6 @@ describe('a failed Agent catalog is reported once, for whichever field is shown'
     agentCatalog.useRealPicker = true;
   }
 
-  test('the MONITOR field gets the message, and its trigger points at it', () => {
-    failedCatalog();
-    render(<JobFormModal job={monitorJob} onClose={vi.fn()} />);
-
-    const error = screen.getByText(/Couldn't load the Agent catalog/);
-    expect(error.getAttribute('id')).toBe('schedule-agent-catalog-error');
-    // Both sides of the reference, in the branch that had neither.
-    const trigger = screen.getByRole('button', {
-      name: 'Agent catalog unavailable',
-    });
-    expect(trigger.getAttribute('aria-describedby')).toBe(
-      'schedule-agent-catalog-error',
-    );
-    expect(
-      document.getElementById(
-        trigger.getAttribute('aria-describedby') as string,
-      ),
-      'aria-describedby names an element that is not on the page',
-    ).toBe(error);
-  });
-
   test('states the failure ONCE, not once per Agent field', () => {
     failedCatalog();
     render(<JobFormModal job={monitorJob} onClose={vi.fn()} />);
@@ -1665,7 +1888,7 @@ describe('Run in: external engines only where the host runs chat automations', (
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'repo-digest' },
     });
-    fireEvent.change(screen.getByLabelText('Instructions'), {
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Summarize the repo' },
     });
   };
@@ -1685,10 +1908,7 @@ describe('Run in: external engines only where the host runs chat automations', (
   test('a capable host defaults to its own chat and runs the external Agent there', () => {
     hostCapability.conversationTarget = true;
     render(<JobFormModal onClose={vi.fn()} />);
-    expect(screen.getByLabelText('Run in')).toHaveProperty(
-      'value',
-      'dedicated',
-    );
+    expect(screen.getByText('Its own chat')).toBeTruthy();
     fill();
     const submit = screen.getByRole('button', { name: 'Create automation' });
     expect((submit as HTMLButtonElement).disabled).toBe(false);
@@ -1713,7 +1933,11 @@ describe('Run in: external engines only where the host runs chat automations', (
         prefill={{ conversationId: 'conversation-1' }}
       />,
     );
-    expect(screen.getByLabelText('Run in')).toHaveProperty('value', 'chat');
+    expect(
+      screen
+        .getByRole('button', { name: 'This chat' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
     expect(screen.queryByLabelText('Agent')).toBeNull();
     fill();
     fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));

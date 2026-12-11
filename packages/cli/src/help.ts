@@ -20,6 +20,7 @@ import {
 import { REVIEW_EVIDENCE_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/review-evidence';
 import { SCHEDULER_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/scheduler';
 import { resolveStationRuntimeContext } from '@kontourai/station-shared/runtime-path-resolver';
+import { terminalApprovalDecisions } from './commands/operate/keys.js';
 import {
   bundledAvailabilityNote,
   isBundledDistribution,
@@ -1045,7 +1046,9 @@ const VERBS: Record<string, VerbSpec> = {
       'observation-lost (not a task failure), unknown, and interrupted,',
       'alongside the observed conversationId/currentSessionId.',
       '',
-      'decision (respond) is one of: accept, acceptForSession, decline, cancel.',
+      `decision (respond) is one of: ${terminalApprovalDecisions()
+        .map(({ decision }) => decision)
+        .join(', ')}.`,
       '',
       "An option key the target engine doesn't support (including a Station agent",
       'target) is rejected with an explicit error naming the option and target,',

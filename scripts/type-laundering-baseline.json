@@ -2607,24 +2607,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-ui/src/views/agent-editor/AgentEditorStateViews.tsx",
-      "rule": "as-any",
-      "fingerprint": "46109da6537786e534b06a008b104327a219bdf3ba3c5ab47f7829ec8217243a",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/views/agent-editor/AgentsViewEditorPane.tsx",
-      "rule": "as-any",
-      "fingerprint": "d0920d888fa3cc7530589e439baa35ff5ff3fe7f5ad3523ab7ec136eea282dbd",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/views/agent-editor/agentsViewHelpers.tsx",
-      "rule": "as-any",
-      "fingerprint": "76077e404e4b3294a026f8ba10961a84ba9d0a33835fc411f75f1f816ba87829",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-ui/src/views/agent-editor/useAgentsViewModel.ts",
       "rule": "as-any",
       "fingerprint": "91a22185fb6e3edaacc204b819e7c3eccc5bfc811f6b06a3a3fb23f50a8877ec",
