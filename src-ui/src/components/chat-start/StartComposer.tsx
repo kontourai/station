@@ -1,11 +1,11 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import type { ProjectChatApprovalDefault } from '@kontourai/station-contracts/project-chat-defaults';
-import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { STTState } from '@kontourai/station-sdk';
-import { Select } from '@kontourai/ui/react';
 import {
+  lazy,
   type ReactNode,
   type RefObject,
+  Suspense,
   useEffect,
   useId,
   useLayoutEffect,
@@ -40,8 +40,11 @@ import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { Skeleton } from '../state';
 import { VoiceOrb } from '../voice/VoiceOrb';
 import { StartApprovalSummary } from './StartApprovalSummary';
+import type { StartWorkspaceChoice } from './StartWorkspaceSelect';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
 import './StartComposer.css';
+
+const StartWorkspaceSelect = lazy(() => import('./StartWorkspaceSelect'));
 
 export function RemovableStartChip({
   label,
@@ -383,12 +386,7 @@ export function StartComposer({
   ) => ReactNode;
   closeRunSetupForModel?: boolean;
   modelChips?: ReactNode;
-  workspace?: {
-    mode: WorkspaceIsolationMode;
-    lockedReason?: string;
-    unavailableReason?: string;
-    onChange: (mode: WorkspaceIsolationMode) => void;
-  };
+  workspace?: StartWorkspaceChoice;
   project: StartProjectChip;
   onOpenProject: (trigger: HTMLElement) => void;
   onClearProject?: () => void;
@@ -523,7 +521,7 @@ export function StartComposer({
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
   const pendingReasonId = useId();
-  const workspaceReasonId = useId();
+  const workspaceReasonId = `${pendingReasonId}-workspace`;
   const workspaceReason =
     workspace?.lockedReason ?? workspace?.unavailableReason;
   const projectControl = (
@@ -783,34 +781,21 @@ export function StartComposer({
                 )}
               {firstRun && projectControl}
               {workspace && (
-                <Select
-                  className="start-composer__workspace"
-                  aria-label="Workspace"
-                  aria-describedby={
-                    pending || promptReadOnly
-                      ? pendingReasonId
-                      : workspaceReason
-                        ? workspaceReasonId
-                        : undefined
-                  }
-                  disabled={
-                    pending || promptReadOnly || Boolean(workspace.lockedReason)
-                  }
-                  value={workspace.mode}
-                  onChange={(event) =>
-                    workspace.onChange(
-                      event.target.value === 'worktree' ? 'worktree' : 'shared',
-                    )
-                  }
-                >
-                  <option value="shared">Current checkout</option>
-                  <option
-                    value="worktree"
-                    disabled={Boolean(workspace.unavailableReason)}
-                  >
-                    New worktree
-                  </option>
-                </Select>
+                <span className="start-composer__workspace-slot">
+                  <Suspense>
+                    <StartWorkspaceSelect
+                      {...workspace}
+                      disabled={pending || promptReadOnly}
+                      reasonId={
+                        pending || promptReadOnly
+                          ? pendingReasonId
+                          : workspaceReason
+                            ? workspaceReasonId
+                            : undefined
+                      }
+                    />
+                  </Suspense>
+                </span>
               )}
             </span>
             {!startBlockedReason && (

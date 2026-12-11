@@ -8,7 +8,6 @@
  * soft fill, and a project whose own view is current is not highlighted.
  */
 import { resolve } from 'node:path';
-import { Select } from '@kontourai/ui/react';
 import { chromium } from '@playwright/test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
@@ -19,6 +18,7 @@ import {
   chromiumRequired,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import StartWorkspaceSelect from '../components/chat-start/StartWorkspaceSelect';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
@@ -36,6 +36,7 @@ const CSS = [
   '../components/ComposerChoice.css',
   '../components/ComposerRunControl.css',
   '../components/chat-start/StartComposer.css',
+  '../components/chat-start/StartWorkspaceSelect.css',
   '../components/voice/VoiceOrb.css',
   '../components/control-surfaces.css',
   '../views/page-layout.css',
@@ -407,13 +408,7 @@ describe.skipIf(!chromiumAvailable)(
             viewport: { width: viewportWidth, height: 900 },
           });
           const select = renderToStaticMarkup(
-            <Select
-              className="start-composer__workspace"
-              aria-label="Workspace"
-            >
-              <option>Current checkout</option>
-              <option>New worktree</option>
-            </Select>,
+            <StartWorkspaceSelect mode="shared" onChange={() => {}} />,
           );
           await page.setContent(`<!doctype html><html data-theme="light"><head><style>${CSS}</style></head>
         <body><form class="start-composer start-composer--draft" style="width:${composerWidth}px;padding-inline:16px;box-sizing:border-box">
@@ -422,7 +417,7 @@ describe.skipIf(!chromiumAvailable)(
               <span class="start-composer__tools">
                 <button type="button" class="start-composer__tool" aria-label="Attach files">+</button>
                 <button type="button" class="voice-orb" aria-label="Speak message">◉</button>
-                ${select}
+                <span class="start-composer__workspace-slot">${select}</span>
               </span>
               <fieldset class="composer-choices start-composer__chips">
                 <button type="button" class="choice-trigger composer-choice composer-run-control"><span class="composer-choice__icon">◉</span><span class="composer-choice__value">Default (recommended)</span></button>
@@ -494,6 +489,14 @@ describe.skipIf(!chromiumAvailable)(
                 .boundingBox(),
             ).toMatchObject({ width: 44, height: 44 });
           }
+          const slot = page.locator('.start-composer__workspace-slot');
+          const toolbar = page.locator('.start-composer__actions');
+          const loadedSlot = await slot.boundingBox();
+          const loadedToolbar = await toolbar.boundingBox();
+          expect(loadedSlot).toMatchObject({ width: 148, height: 28 });
+          await slot.evaluate((element) => element.replaceChildren());
+          expect(await slot.boundingBox()).toEqual(loadedSlot);
+          expect(await toolbar.boundingBox()).toEqual(loadedToolbar);
         } finally {
           await browser.close();
         }
