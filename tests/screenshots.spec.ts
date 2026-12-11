@@ -5644,7 +5644,7 @@ function channelNavigationScreens(): Screen[] {
                   name: /^Onboarding revamp views/,
                 });
                 await expect(project).toHaveAccessibleName(
-                  /Needs attention: 1/,
+                  /Needs you: 1/,
                 );
                 await project.click();
                 const views = page.getByRole('dialog', {
@@ -5663,14 +5663,14 @@ function channelNavigationScreens(): Screen[] {
                   name: /^Onboarding revamp/,
                 });
                 await expect(project).toHaveAccessibleName(
-                  /Needs attention: 1/,
+                  /Needs you: 1/,
                 );
                 await expect(
-                  project.locator('[title="Needs attention: 1"]'),
+                  project.locator('[title="Needs you: 1"]'),
                 ).toBeVisible();
                 await expect(
                   sidebar.getByRole('button', { name: /^Kontour site/ }),
-                ).not.toHaveAccessibleName(/Needs attention/);
+                ).not.toHaveAccessibleName(/Needs you/);
               }
               await page.mouse.move(0, 0);
               return;
