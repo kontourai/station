@@ -257,11 +257,15 @@ test.describe('Command palette', () => {
     await expect(page).toHaveURL(/\/automations$/);
 
     await page.reload();
+    await expect(
+      page.getByRole('heading', { name: 'Automations', exact: true }),
+    ).toBeVisible();
     await openPalette(page);
     const reloadedInput = page.getByRole('combobox', {
       name: 'Search commands',
     });
-    await reloadedInput.fill('a');
+    await reloadedInput.pressSequentially('a');
+    await expect(reloadedInput).toHaveValue('a');
     const preferredOrder = await page
       .getByRole('option')
       .evaluateAll((options) =>
@@ -282,13 +286,16 @@ test.describe('Command palette', () => {
       at(preferredOrder, 'Agents'),
     );
 
-    await reloadedInput.fill('reset command history');
+    await reloadedInput.press('ControlOrMeta+a');
+    await reloadedInput.pressSequentially('reset command history');
     await page.getByRole('option', { name: /Reset command history/ }).click();
     await expect(
       page.getByRole('dialog', { name: 'Command palette' }).getByRole('status'),
     ).toContainText('Command history reset on this device.');
 
-    await reloadedInput.fill('a');
+    await reloadedInput.press('ControlOrMeta+a');
+    await reloadedInput.pressSequentially('a');
+    await expect(reloadedInput).toHaveValue('a');
     const resetOrder = await page
       .getByRole('option')
       .evaluateAll((options) =>
