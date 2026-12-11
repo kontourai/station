@@ -1,0 +1,7 @@
+{
+  "revision": "648cebb65ff684843c136b469ffa497a4b66db5b",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Its claims cite the settings Feature previews table and individual preview behavior, which this change does not alter; only an intro sentence about review dates was added to settings.md.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]}
+  ]
+}
