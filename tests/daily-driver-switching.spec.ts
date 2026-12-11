@@ -1132,16 +1132,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(confirm).toContainText('approvals given in this chat');
     await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
 
-    const composerSetup = page.getByTestId('run-setup-trigger');
-    const setupPanel = page.getByRole('dialog', { name: 'Agent & model' });
-    const modelTrigger = setupPanel.getByRole('button', {
-      name: /^(Model|Engine & model):.*Claude/,
-    });
-    const openModelPicker = async () => {
-      if (!(await modelTrigger.isVisible())) await composerSetup.click();
-      await modelTrigger.click();
-    };
-    await openModelPicker();
+    const dock = page.locator('#chat-dock');
+    const modelTrigger = await runSetupControl(dock, (panel) =>
+      panel.getByRole('button', { name: /^Agent & model:.*Claude/ }),
+    );
+    await modelTrigger.click();
     const picker = page.getByRole('dialog', { name: 'Agent & model' });
     await expect(
       picker.getByRole('button', { name: /Claude Sonnet 4/ }),
@@ -1150,7 +1145,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       picker.getByRole('button', { name: /GPT-5 Codex/ }),
     ).toHaveCount(0);
     await picker.getByRole('button', { name: 'Close model picker' }).click();
-    const agentTrigger = await runSetupControl(page, (panel) =>
+    const agentTrigger = await runSetupControl(dock, (panel) =>
       panel.getByRole('button', { name: /^Agent: .*Change Agent/ }),
     );
     await agentTrigger.click();

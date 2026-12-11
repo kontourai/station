@@ -282,16 +282,9 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
             ' / ',
           );
           expect(overflow, scenario).toBeLessThanOrEqual(1);
-          if (width === 390) {
-            const value = row.locator('.composer-run-control__model');
-            expect(await value.textContent()).toBe('Opus 5.5');
-            expect(
-              await value.evaluate(
-                (node) => node.scrollWidth - node.clientWidth,
-              ),
-              scenario,
-            ).toBeLessThanOrEqual(1);
-          }
+          expect(await setup.getAttribute('aria-label'), scenario).toMatch(
+            /Opus 5\.5.*High/,
+          );
           for (const [index, button] of buttons.entries()) {
             expect(button.left, scenario).toBeGreaterThanOrEqual(left - 1);
             expect(button.right, scenario).toBeLessThanOrEqual(right + 1);
