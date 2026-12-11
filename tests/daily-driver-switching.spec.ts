@@ -1133,29 +1133,63 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
 
     const dock = page.locator('#chat-dock');
-    const modelTrigger = await runSetupControl(dock, (panel) =>
-      panel.getByRole('button', { name: /^Agent & model:.*Claude/ }),
-    );
+    const modelControl = () =>
+      runSetupControl(dock, (panel) =>
+        panel.getByRole('button', { name: /^Agent & model:.*Claude/ }),
+      );
+    const chooseCodex = async () => {
+      const agentTrigger = await runSetupControl(dock, (panel) =>
+        panel.getByRole('button', { name: /^Agent: .*Change Agent/ }),
+      );
+      await agentTrigger.click();
+      await confirm.getByRole('radio', { name: /Codex Runtime/ }).check();
+      await expect(
+        confirm.getByRole('button', { name: 'Model GPT-5 Codex', exact: true }),
+      ).toBeEnabled();
+    };
+    const modelTrigger = await modelControl();
     await modelTrigger.click();
     const picker = page.getByRole('dialog', { name: 'Agent & model' });
     await expect(
-      picker.getByRole('button', { name: /^Claude Sonnet 4/ }),
+      picker.getByRole('button', {
+        name: 'Claude Sonnet 4 Claude Runtime',
+        exact: true,
+      }),
     ).toHaveAttribute('aria-current', 'true');
     await expect(
       picker.getByRole('button', { name: /GPT-5 Codex/ }),
     ).toHaveCount(0);
     await picker.getByRole('button', { name: 'Close model picker' }).click();
-    const agentTrigger = await runSetupControl(dock, (panel) =>
-      panel.getByRole('button', { name: /^Agent: .*Change Agent/ }),
+    await chooseCodex();
+    await expect(confirm).toContainText('Recent messages, the workspace');
+    await expect(confirm).toContainText('approvals given in this chat');
+    await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
+    await expect(confirm).toBeHidden();
+    expect(handoffs).toHaveLength(0);
+    await expect(await modelControl()).toHaveAccessibleName(
+      /Claude Code.*Claude Sonnet 4/,
     );
-    await agentTrigger.click();
-    await confirm.getByRole('radio', { name: /Codex Runtime/ }).check();
+
+    await chooseCodex();
     await confirm
-      .getByRole('button', { name: /Continue with Codex Runtime/ })
+      .getByRole('button', { name: 'Continue with Codex Runtime', exact: true })
       .click();
     await expect.poll(() => handoffs.length).toBe(1);
-    expect(handoffs[0]).toMatchObject({ target: { agent: 'codex' } });
+    expect(handoffs[0]).toMatchObject({
+      target: {
+        agent: 'codex',
+        model: { override: 'gpt-5-codex' },
+      },
+    });
     await expect(confirm).toBeHidden();
+    await expect(
+      await runSetupControl(dock, (panel) =>
+        panel.getByRole('button', {
+          name: /^Agent & model:.*Codex.*GPT-5 Codex/,
+        }),
+      ),
+    ).toBeVisible();
+    await closeRunSetup(dock);
     await expect(transcriptLocator(page)).toContainText(reply);
     expect(new URL(page.url()).searchParams.get('chat')).toBe(
       HANDOFF_CONVERSATION,

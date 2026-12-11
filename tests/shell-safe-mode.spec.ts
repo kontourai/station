@@ -297,6 +297,15 @@ test('only two failed trusted retries without a healthy render open a clean Safe
       update('engaged');
     });
   try {
+    // Without a Project to continue, Close Home goes to Settings. The
+    // runner's shared Station can contain Projects created by other specs.
+    await page.route(
+      (url) => url.pathname === '/api/projects',
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({ json: { success: true, data: [] } })
+          : route.fallback(),
+    );
     await page.addInitScript(() => {
       if (sessionStorage.getItem('break-required-home') === null)
         sessionStorage.setItem('break-required-home', '1');

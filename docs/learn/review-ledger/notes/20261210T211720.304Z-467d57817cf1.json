@@ -1,0 +1,63 @@
+{
+  "revision": "112d9dbb5669ebdcb1ee8a5f00056287c3a6681d",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Traced the Ops Cockpit read from SDK adapter to the canonical lane and status owners, and inspected the layout parser and declared occurrence resolver. The persistent rail, built-in tool binding, native draft loading and distribution limits follow the current contract.","inputs":["docs/design/extensibility-audit.md","examples/ops-cockpit/README.md","packages/sdk/src/standing-agent-inventory.ts","packages/sdk/src/work-lanes.ts","src-server/services/layouts/layout-presentation-declaration.ts","src-ui/src/views/home/usePluginWorkLanes.ts"]},
+
+    {"path":"examples/ops-cockpit/README.md","note":"Built the reference plugin and checked the author entry, legacy layout declaration, Chat grant, preview gate, authority-scoped work and Standing Agent observations. The limitations name the shell dependencies.","inputs":["examples/ops-cockpit/README.md","examples/ops-cockpit/layout.json","examples/ops-cockpit/package.json","examples/ops-cockpit/plugin.json","examples/ops-cockpit/src/index.tsx","packages/sdk/src/standing-agent-inventory.ts","packages/sdk/src/work-lanes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the documented work-lane and Standing Agent types against the public barrel, host work adapter, scoped request keys and typed Standing Agents refusal. Optional metadata keeps its original observation timestamp.","inputs":["docs/reference/sdk.md","packages/sdk/src/index.ts","packages/sdk/src/providers.tsx","src-ui/src/core/SDKAdapter.tsx","packages/sdk/src/work-lanes.ts","packages/sdk/src/standing-agent-inventory.ts","src-ui/src/views/home/usePluginWorkLanes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Matched the Ops Cockpit row to its default-off registry entry and the reference pane's authority-scoped visibility query. The entry describes a read-only installed layout.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked that the new named work-lane and Standing Agent exports are additive. Existing host, theming, pane, voice, Knowledge and client imports used by the cited guides retain their public paths.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked that the new named work-lane and Standing Agent exports are additive. Existing host, theming, pane, voice, Knowledge and client imports used by the cited guides retain their public paths.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Checked that the new named work-lane and Standing Agent exports are additive. Existing host, theming, pane, voice, Knowledge and client imports used by the cited guides retain their public paths.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked that the new named work-lane and Standing Agent exports are additive. Existing host, theming, pane, voice, Knowledge and client imports used by the cited guides retain their public paths.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked that the new named work-lane and Standing Agent exports are additive. Existing host, theming, pane, voice, Knowledge and client imports used by the cited guides retain their public paths.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked that the new named work-lane and Standing Agent exports are additive. Existing host, theming, pane, voice, Knowledge and client imports used by the cited guides retain their public paths.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked that the new named work-lane and Standing Agent exports are additive. Existing host, theming, pane, voice, Knowledge and client imports used by the cited guides retain their public paths.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the new named work-lane and Standing Agent exports are additive. Existing host, theming, pane, voice, Knowledge and client imports used by the cited guides retain their public paths.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Checked that the new named work-lane and Standing Agent exports are additive. Existing host, theming, pane, voice, Knowledge and client imports used by the cited guides retain their public paths.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked that the new named work-lane and Standing Agent exports are additive. Existing host, theming, pane, voice, Knowledge and client imports used by the cited guides retain their public paths.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The SDK provider adds an optional read-only work-lane hook. Plugin identity, existing provider bindings and caller access remain governed by their existing host slots.","inputs":["packages/sdk/src/providers.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The SDK provider adds an optional read-only work-lane hook. Plugin identity, existing provider bindings and caller access remain governed by their existing host slots.","inputs":["packages/sdk/src/providers.tsx"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"The SDK provider adds an optional read-only work-lane hook. Plugin identity, existing provider bindings and caller access remain governed by their existing host slots.","inputs":["packages/sdk/src/providers.tsx"]},
+
+    {"path":"packages/sdk/README.md","note":"The SDK provider adds an optional read-only work-lane hook. Plugin identity, existing provider bindings and caller access remain governed by their existing host slots.","inputs":["packages/sdk/src/providers.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The adapter supplies a lazy-consumed work projection alongside the existing SDK hooks. Its registered plugin identity, navigation, providers and command bindings continue through the same host contracts.","inputs":["src-ui/src/core/SDKAdapter.tsx"]},
+
+    {"path":"examples/coding-starter/README.md","note":"The adapter supplies a lazy-consumed work projection alongside the existing SDK hooks. Its registered plugin identity, navigation, providers and command bindings continue through the same host contracts.","inputs":["src-ui/src/core/SDKAdapter.tsx"]},
+
+    {"path":"examples/minimal-layout/README.md","note":"The adapter supplies a lazy-consumed work projection alongside the existing SDK hooks. Its registered plugin identity, navigation, providers and command bindings continue through the same host contracts.","inputs":["src-ui/src/core/SDKAdapter.tsx"]},
+
+    {"path":"packages/sdk/README.md","note":"The adapter supplies a lazy-consumed work projection alongside the existing SDK hooks. Its registered plugin identity, navigation, providers and command bindings continue through the same host contracts.","inputs":["src-ui/src/core/SDKAdapter.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the default-off Ops Cockpit entry against its UI consumer. The registry's persistence, selectors and other offered previews retain their existing behavior.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the default-off Ops Cockpit entry against its UI consumer. The registry's persistence, selectors and other offered previews retain their existing behavior.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the default-off Ops Cockpit entry against its UI consumer. The registry's persistence, selectors and other offered previews retain their existing behavior.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK guide now describes the two read-only projections. The integration guide and SDK scope still point to the current public package boundary.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK guide now describes the two read-only projections. The integration guide and SDK scope still point to the current public package boundary.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The Settings preview table includes Ops Cockpit. Its read-only visibility and install prerequisites do not alter other preview controls or their documented admission.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Settings preview table includes Ops Cockpit. Its read-only visibility and install prerequisites do not alter other preview controls or their documented admission.","inputs":["docs/user/settings.md"]}
+  ]
+}

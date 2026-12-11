@@ -1,0 +1,69 @@
+.ops-cockpit {
+  display: grid;
+  align-content: start;
+  gap: var(--k-space-3);
+  min-inline-size: 0;
+  padding: var(--k-space-3);
+  color: var(--k-text);
+  background: var(--k-panel);
+  overflow-wrap: anywhere;
+}
+
+.ops-cockpit-disclosure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-inline: var(--k-space-2);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  color: inherit;
+  background: var(--k-panel-raised);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ops-cockpit-disclosure:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+
+.ops-cockpit h3 {
+  margin-block: var(--k-space-3) var(--k-space-1);
+  font-size: var(--k-text-sm);
+}
+
+.ops-cockpit-agents,
+.ops-cockpit-threads {
+  display: grid;
+  gap: var(--k-space-1);
+  margin-block: var(--k-space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.ops-cockpit-agents li,
+.ops-cockpit-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+
+.ops-cockpit-threads li {
+  display: grid;
+  gap: var(--k-space-1);
+  padding: var(--k-space-2);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+
+.ops-cockpit-pill,
+.ops-cockpit-avatar {
+  padding: var(--k-space-1) var(--k-space-2);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel-raised);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
