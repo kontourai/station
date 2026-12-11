@@ -15,6 +15,9 @@ const anchoredRoleBindings = new Set([
 ]);
 
 const packageExemptions = new Set([
+  // Connect supplies the pre-shell pairing modal. Its package is consumed by
+  // the Station shell and cannot import the shell's dialog frame.
+  'packages/connect/src/react/ConnectionManagerModalContent.tsx',
   // SDK auth renewal renders in plugin hosts that cannot import the Station shell.
   'packages/sdk/src/components/AuthStatusBadge.tsx',
   // The published SDK picker owns focus for hosts without Station shell imports.
@@ -52,6 +55,40 @@ function ownerBindings(file, ast) {
   return bindings;
 }
 
+function* expressionBranches(expression) {
+  if (!expression) return;
+  if (
+    ts.isParenthesizedExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isSatisfiesExpression(expression) ||
+    ts.isTypeAssertionExpression(expression)
+  ) {
+    yield* expressionBranches(expression.expression);
+  } else if (ts.isConditionalExpression(expression)) {
+    yield* expressionBranches(expression.whenTrue);
+    yield* expressionBranches(expression.whenFalse);
+  } else {
+    yield expression;
+  }
+}
+
+function* spreadRoleValues(expression) {
+  for (const branch of expressionBranches(expression)) {
+    if (!ts.isObjectLiteralExpression(branch)) continue;
+    for (const property of branch.properties) {
+      if (ts.isSpreadAssignment(property)) {
+        yield* spreadRoleValues(property.expression);
+      } else if (
+        ts.isPropertyAssignment(property) &&
+        (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) &&
+        property.name.text === 'role'
+      ) {
+        yield* expressionBranches(property.initializer);
+      }
+    }
+  }
+}
+
 function literalDialogRoles(file, source) {
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const owners = ownerBindings(file, ast);
@@ -62,28 +99,29 @@ function literalDialogRoles(file, source) {
       !owners.has(node.tagName.getText(ast))
     ) {
       for (const attribute of node.attributes.properties) {
-        if (
-          !ts.isJsxAttribute(attribute) ||
-          attribute.name.getText(ast) !== 'role'
-        )
+        let values;
+        if (ts.isJsxSpreadAttribute(attribute)) {
+          values = spreadRoleValues(attribute.expression);
+        } else if (attribute.name.getText(ast) === 'role') {
+          const initializer = attribute.initializer;
+          values = expressionBranches(
+            initializer && ts.isJsxExpression(initializer)
+              ? initializer.expression
+              : initializer,
+          );
+        } else {
           continue;
-        const initializer = attribute.initializer;
-        const value =
-          initializer && ts.isJsxExpression(initializer)
-            ? initializer.expression
-            : initializer;
-        if (
-          !value ||
-          !(
-            ts.isStringLiteral(value) ||
-            ts.isNoSubstitutionTemplateLiteral(value)
-          )
-        )
-          continue;
-        if (value.text === 'dialog' || value.text === 'alertdialog') {
-          const line =
-            ast.getLineAndCharacterOfPosition(attribute.getStart(ast)).line + 1;
-          findings.push({ role: value.text, line });
+        }
+        for (const value of values) {
+          if (
+            ts.isStringLiteralLike(value) &&
+            (value.text === 'dialog' || value.text === 'alertdialog')
+          ) {
+            const line =
+              ast.getLineAndCharacterOfPosition(value.getStart(ast)).line + 1;
+            findings.push({ role: value.text, line });
+            break;
+          }
         }
       }
     }

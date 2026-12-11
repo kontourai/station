@@ -157,6 +157,7 @@ function ComposerModeSheetContent({
   return (
     <ResponsiveDialogSurface
       layer={layer}
+      role={pendingEscalation ? 'alertdialog' : 'dialog'}
       preserveComposerFocus
       ariaLabel="Approval mode"
       onClose={onClose}
@@ -216,7 +217,7 @@ function ComposerModeSheetContent({
       </div>
 
       {pendingEscalation ? (
-        <div className="composer-mode-sheet__confirm" role="alertdialog">
+        <div className="composer-mode-sheet__confirm">
           <p className="composer-mode-sheet__confirm-title">
             Turn on full access?
           </p>

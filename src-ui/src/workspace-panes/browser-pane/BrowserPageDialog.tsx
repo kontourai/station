@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { MonitorGlyph } from '../../components/icons/Glyph';
+import { ResponsiveDialogForm } from '../../components/ResponsiveDialogSurface';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import './BrowserPageDialog.css';
 
@@ -98,23 +99,18 @@ export function BrowserPageDialog({
   };
 
   return (
-    <form
+    <ResponsiveDialogForm
       ref={cardRef}
       className={`browser-pane__page-dialog${compact ? ' browser-pane__page-dialog--compact' : ''}`}
       data-pointer={coarsePointer ? 'coarse' : 'fine'}
-      role="alertdialog"
       aria-labelledby={titleId}
       aria-describedby={messageId}
       onSubmit={onSubmit}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && dialog.type !== 'alert' && !pending) {
-          event.preventDefault();
-          // Escape answers THIS dialog; it must not also close a menu, a
-          // float or a panel around it.
-          event.stopPropagation();
-          onAnswer({ accept: false });
-        }
-      }}
+      onCancel={
+        dialog.type !== 'alert' && !pending
+          ? () => onAnswer({ accept: false })
+          : undefined
+      }
     >
       <p className="browser-pane__page-dialog-title" id={titleId}>
         {`${pageHost} says`}
@@ -176,6 +172,6 @@ export function BrowserPageDialog({
           OK
         </Button>
       </div>
-    </form>
+    </ResponsiveDialogForm>
   );
 }
