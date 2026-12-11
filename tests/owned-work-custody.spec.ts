@@ -13,6 +13,7 @@ import {
   installMockOrchestrationSse,
   seedActiveChats,
 } from './helpers/orchestration';
+import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 
 const session: OrchestrationSessionSummary = {
   threadId: 'owned-parent',
@@ -45,14 +46,20 @@ for (const width of [390, 1440])
     test(`owned custody inbox and detail ${width} ${theme}`, async ({
       page,
     }, testInfo) => {
-      test.fixme(
-        true,
-        '#6114: Session details lose their scroll area in the default Chat dock',
-      );
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
       await seedMobileTaskSwitcher(page);
       await seedActiveChats(page, []);
+      await mockRuntimeConversation(page, {
+        id: session.threadId,
+        agentSlug: 'station',
+        title: 'Owned parent',
+        provider: session.provider,
+        model: 'gpt-5',
+        projectSlug: session.projectSlug,
+        canContinue: true,
+        turns: () => [],
+      });
       await installMockOrchestrationSse(page);
       await installMockOrchestrationEventWindow(page, 'codex', {
         'owned-parent': [
@@ -117,9 +124,14 @@ for (const width of [390, 1440])
         }),
       );
       await page.route('**/api/orchestration/sessions/owned-parent', (route) =>
-        route.fulfill({
-          json: { success: true, data: { session, events: [] } },
-        }),
+        removed
+          ? route.fulfill({
+              status: 404,
+              json: { success: false, error: 'Session not found' },
+            })
+          : route.fulfill({
+              json: { success: true, data: { session, events: [] } },
+            }),
       );
       await page.route('**/api/orchestration/commands/receipts**', (route) =>
         route.fulfill({ json: { success: true, data: [] } }),

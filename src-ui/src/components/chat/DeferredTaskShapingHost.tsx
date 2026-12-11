@@ -32,32 +32,46 @@ export function TaskShapingHost() {
   const authority = useHostRequestAuthorityScope();
   const navigation = useNavigationActions();
   const pending = useRef<TaskShapingOperation | null>(null);
-  const pendingDraft = useRef<AbortController | null>(null);
+  const pendingDraft = useRef<{
+    controller: AbortController;
+    projectSlug?: string;
+  } | null>(null);
   const [operation, setOperation] = useState<TaskShapingOperation | null>(null);
   const [Controller, setController] = useState<ComponentType<{
     operation: TaskShapingOperation | null;
   }> | null>(null);
 
   const start = useEffectEvent(async (request: TaskShapingRequest) => {
-    if (pending.current || pendingDraft.current) return;
+    if (pending.current) return;
+    if (pendingDraft.current) {
+      if (
+        request.source ||
+        request.projectSlug !== pendingDraft.current.projectSlug
+      )
+        toastStore.show(
+          'Chat is opening for New Task. Try again when it opens.',
+        );
+      return;
+    }
     if (!request.source) {
-      const draft = new AbortController();
+      const draft = {
+        controller: new AbortController(),
+        projectSlug: request.projectSlug,
+      };
       pendingDraft.current = draft;
-      let location = navigationStore.captureLocation();
-      const isCurrent = () =>
-        !draft.signal.aborted &&
-        authority?.isCurrent() !== false &&
-        navigationStore.isCurrentLocation(location);
       try {
+        showChatPageOrDock(() => navigation.setDockState(true, true));
+        const location = navigationStore.captureLocation();
+        const isCurrent = () =>
+          !draft.controller.signal.aborted &&
+          authority?.isCurrent() !== false &&
+          navigationStore.isCurrentLocation(location);
         const opened = await openNewChatDraft(
           {
             taskShaping: true,
             selection: { context: request.projectSlug ?? '__global__' },
           },
-          () => {
-            showChatPageOrDock(() => navigation.setDockState(true, true));
-            location = navigationStore.captureLocation();
-          },
+          undefined,
           COLD_TASK_DOCK_FRAMES,
           isCurrent,
         );
@@ -131,7 +145,7 @@ export function TaskShapingHost() {
       const current = pending.current;
       pending.current = null;
       current?.dispose();
-      pendingDraft.current?.abort();
+      pendingDraft.current?.controller.abort();
       pendingDraft.current = null;
     };
   }, []);
