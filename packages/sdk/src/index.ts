@@ -1344,6 +1344,7 @@ export {
   useTaskPullRequestFactsQuery,
   useTaskPullRequestWatchQuery,
   useTaskQuery,
+  useTaskRemoteDelegationsQuery,
   useTaskSummaryHistoryQuery,
   useTasksQuery,
   useTaskTurnReferencesQuery,
@@ -1631,7 +1632,6 @@ export {
   useRequestTaskCodeReviewMutation,
   useTaskCodeReviewQuery,
 } from './query-domains/taskCodeReview.js';
-export { useTaskRemoteDelegationsQuery } from './query-domains/taskRemoteDelegations';
 export {
   fetchTaskCaptureContent,
   fetchTaskCaptureSessions,
