@@ -1382,7 +1382,7 @@ test.describe('Back and Forward on desktop', () => {
       });
       await sidebar.getByRole('button', { name: 'Home', exact: true }).click();
       await sidebar
-        .getByRole('button', { name: 'Customize', exact: true })
+        .getByRole('button', { name: /^Customize(?:, needs attention)?$/ })
         .click();
       await expect(
         page.getByRole('heading', { name: 'Customize', level: 1 }),
