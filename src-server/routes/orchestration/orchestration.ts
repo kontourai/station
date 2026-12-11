@@ -250,6 +250,12 @@ import {
   OrchestrationStreamPresence,
   orchestrationStreamPresenceSubjectFromAuthority,
 } from '../../services/orchestration/orchestration-stream-presence.js';
+import type {
+  PeerDelegationRecovery,
+  PeerDispatchAttempt,
+  PeerDispatchRequest,
+  PeerDispatchReservation,
+} from '../../services/orchestration/peer-delegation-recovery.js';
 import type { SessionInventoryAppReadModule } from '../../services/orchestration/session-inventory-app-read-module.js';
 import type { SessionInventoryModule } from '../../services/orchestration/session-inventory-module.js';
 import {
@@ -1503,6 +1509,10 @@ const delegatedTaskListQuerySchema = z.object({
 
 const delegatedTaskQuerySchema = z.object({
   includeSettlement: z.literal('1').optional(),
+  settlementAttemptId: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/)
+    .optional(),
   environmentId: z.string().min(1).max(512).optional(),
 });
 
@@ -1652,6 +1662,7 @@ interface DelegateTaskRequest {
   clientTurnId?: string;
   createRequestIntent?: unknown;
   delegationAttemptId?: string;
+  peerAttemptRecovery?: PeerDispatchReservation;
   /**
    * #485: the verified delegation-kind device grant behind the CURRENT
    * request, resolved by the runtime from the middleware-owned principal
@@ -1774,10 +1785,12 @@ type DelegatedTaskListRequest = z.infer<typeof delegatedTaskListQuerySchema> & {
   userId: string;
 };
 
-type DelegatedTaskReferenceRequest = z.infer<
-  typeof delegatedTaskQuerySchema
+type DelegatedTaskReferenceRequest = Omit<
+  z.infer<typeof delegatedTaskQuerySchema>,
+  'settlementAttemptId'
 > & {
   taskId: string;
+  settlementTurnId?: string;
   userId: string;
   principal?: PrincipalRef;
   clientOrigin?: ClientOrigin;
@@ -2605,6 +2618,8 @@ export function createOrchestrationRoutes(
       MemoryExhaustionContinuation,
       'continueOnRequest' | 'continuationEligibility'
     >;
+    peerDelegationRecovery?: PeerDelegationRecovery;
+    peerDelegationRecoveryEnabled?: () => boolean;
     delegationResults?: Pick<
       DelegationResultDelivery,
       | 'arm'
@@ -3063,10 +3078,10 @@ export function createOrchestrationRoutes(
     // that peer evidence reach Activity, not that a poll block on a peer's
     // network round trip to do it.
     startDelegatedTaskActivityRefresh(resolveActorPrincipal(deps, c).userId);
-    const all = await orchestrationService.listSessionReadModel(authority, {
+    const data = await orchestrationService.listSessionReadModel(authority, {
       purpose: 'session-list',
+      ...(limitText === undefined ? {} : { newestLimit: Number(limitText) }),
     });
-    const data = limitText === undefined ? all : all.slice(-Number(limitText));
     return c.json({ success: true, data });
   });
 
@@ -5368,6 +5383,71 @@ export function createOrchestrationRoutes(
           },
           409,
         );
+      const peerRecovery = deps.peerDelegationRecovery;
+      const senderRequest: PeerDispatchRequest | undefined =
+        caller &&
+        delegation &&
+        ownerAttribution === 'verified-bound' &&
+        resolvedDelegation?.provenance === 'caller-derived' &&
+        delegation.parentConversationId ===
+          (caller.conversationId ?? caller.sessionId)
+          ? {
+              parentConversationId: delegation.parentConversationId,
+              actor: {
+                userId,
+                attribution: ownerAttribution,
+                ...(principal ? { principal } : {}),
+              },
+              clientTurnId: body.clientTurnId,
+            }
+          : undefined;
+      const existingAttempt =
+        senderRequest && peerRecovery?.store.read(senderRequest);
+      const peerEnvironmentId =
+        body.target.environment?.kind === 'saved'
+          ? body.target.environment.id
+          : undefined;
+      const canRecoverPeer =
+        !!senderRequest &&
+        !roomRequest &&
+        !body.attemptId &&
+        body.target.workspace?.kind === 'project-portable' &&
+        peerEnvironmentId !== undefined;
+      if (
+        existingAttempt &&
+        (!canRecoverPeer || peerEnvironmentId !== existingAttempt.environmentId)
+      )
+        throw new CreateRequestConflictError();
+      const shouldRecoverPeer =
+        canRecoverPeer &&
+        (existingAttempt || deps.peerDelegationRecoveryEnabled?.());
+      let reservedPeer: PeerDispatchAttempt | undefined;
+      const peerAttemptRecovery: DelegateTaskRequest['peerAttemptRecovery'] =
+        shouldRecoverPeer && senderRequest
+          ? {
+              reserve(binding) {
+                if (!peerRecovery)
+                  throw new Error(
+                    'Peer delegation recovery storage is unavailable. Nothing was sent.',
+                  );
+                const { attempt, created } = peerRecovery.store.reserve(
+                  senderRequest,
+                  binding,
+                );
+                if (!created)
+                  throw new PeerDelegationAttemptIndeterminateError(
+                    attempt.attemptId,
+                    attempt.environmentId,
+                  );
+                reservedPeer = attempt;
+                return attempt.attemptId;
+              },
+              confirm(taskId, turnId) {
+                if (reservedPeer)
+                  peerRecovery?.confirm(reservedPeer, taskId, turnId);
+              },
+            }
+          : undefined;
       let roomAttachments: ChatAttachmentInput[] | undefined;
       let releaseRoomRequestPublication: (() => void) | undefined;
       const armChild = (handle: unknown) =>
@@ -5463,6 +5543,7 @@ export function createOrchestrationRoutes(
                 },
               }
             : {}),
+          ...(peerAttemptRecovery ? { peerAttemptRecovery } : {}),
           ...(body.attemptId ? { delegationAttemptId: body.attemptId } : {}),
           // The tool keys claims by `deviceId`: project the verified grant's
           // id explicitly — passing the `{ id }` grant object through would
@@ -5634,7 +5715,7 @@ export function createOrchestrationRoutes(
         }
       }
       const data = await dispatch();
-      armChild(data);
+      if (!reservedPeer) armChild(data);
       return c.json({ success: true, data });
     } catch (error) {
       const ceilingFailure = managedApprovalCeilingFailure(c, error);
@@ -6355,8 +6436,14 @@ export function createOrchestrationRoutes(
     const parsed = delegatedTaskQuerySchema.safeParse({
       environmentId: c.req.query('environmentId'),
       includeSettlement: c.req.query('includeSettlement'),
+      settlementAttemptId: c.req.query('settlementAttemptId'),
     });
-    if (!parsed.success) {
+    if (
+      !parsed.success ||
+      (parsed.data.settlementAttemptId !== undefined &&
+        (!parsed.data.includeSettlement ||
+          parsed.data.environmentId !== undefined))
+    ) {
       return c.json(
         { success: false, error: 'Invalid delegated task query' },
         400,
@@ -6370,16 +6457,58 @@ export function createOrchestrationRoutes(
       parsed.data.environmentId !== undefined,
     );
     if (remoteRefused) return remoteRefused;
+    const { settlementAttemptId, ...query } = parsed.data;
+    const taskId = param(c, 'taskId');
+    const attemptCaller = settlementAttemptId
+      ? deps.resolveInboundDelegationDevice?.(c)
+      : undefined;
+    const refusesSettlement = () =>
+      c.json(
+        {
+          success: false,
+          error:
+            'A current delegation peer grant for this accepted attempt is required.',
+        },
+        403,
+      );
+    const attemptCallerCurrent = () =>
+      attemptCaller !== undefined &&
+      deps.resolveInboundDelegationDevice?.(c)?.id === attemptCaller.id;
     try {
+      let settlementTurnId: string | undefined;
+      if (settlementAttemptId) {
+        if (
+          deps.hostedTenantRegistry ||
+          !attemptCaller ||
+          !deps.lookupDelegationAttempt
+        )
+          return refusesSettlement();
+        const attempt = await deps.lookupDelegationAttempt({
+          attemptId: settlementAttemptId,
+          callerDeviceId: attemptCaller.id,
+        });
+        if (
+          !attemptCallerCurrent() ||
+          attempt.attemptId !== settlementAttemptId ||
+          attempt.state !== 'accepted' ||
+          attempt.taskId !== taskId ||
+          !attempt.turnId
+        )
+          return refusesSettlement();
+        settlementTurnId = attempt.turnId;
+      }
       const data = await deps.observeDelegatedTask({
-        ...parsed.data,
+        ...query,
+        ...(settlementTurnId ? { settlementTurnId } : {}),
         ...(parsed.data.environmentId &&
         stationControlRequestAuthority(c.req.raw)?.kind === 'caller'
           ? { includeSettlement: '1' as const }
           : {}),
-        taskId: param(c, 'taskId'),
+        taskId,
         userId: resolveActorPrincipal(deps, c).userId,
       });
+      if (settlementAttemptId && !attemptCallerCurrent())
+        return refusesSettlement();
       // #3158: the parent read its own child at rest; that result is not
       // delivered to it again. Background observations do not consume it.
       if (!parsed.data.includeSettlement)
@@ -6414,6 +6543,14 @@ export function createOrchestrationRoutes(
             : visible,
       });
     } catch (error) {
+      if (settlementAttemptId)
+        return c.json(
+          {
+            success: false,
+            error: 'Accepted delegation result is temporarily unavailable',
+          },
+          503,
+        );
       return c.json({ success: false, error: errorMessage(error) }, 400);
     }
   });

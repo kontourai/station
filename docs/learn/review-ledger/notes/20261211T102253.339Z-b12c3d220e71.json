@@ -1,0 +1,7 @@
+{
+  "revision": "7bfa38a102f47cf05f045d9369d0a5c69e5ad150",
+
+  "notes": [
+    {"path":"docs/guides/releasing.md","note":"Verified the release guide’s workflow verification guidance against the unchanged Cold Home A/A policy and its typed test fixture.","inputs":["scripts/__tests__/actionlint-gate.test.ts"]}
+  ]
+}

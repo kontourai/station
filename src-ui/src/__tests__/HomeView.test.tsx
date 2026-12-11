@@ -723,7 +723,7 @@ describe('HomeView', () => {
 
   test('shows guided start/open actions with a concrete selected identity', () => {
     const onNavigate = vi.fn();
-    const newChat = vi.fn();
+    const newChat = vi.fn((event: Event) => event.preventDefault());
     window.addEventListener('station:open-new-chat', newChat, { once: true });
     renderHomeView({ continuation: null, onNavigate });
 
@@ -743,10 +743,12 @@ describe('HomeView', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(newChat).toHaveBeenCalledTimes(1);
-    expect(newChat.mock.calls[0][0].detail).toMatchObject({
-      startWithDefault: true,
-      initialPrompt: 'Help me plan my day',
-      selection: { context: '__global__', agentSlug: 'codex-agent' },
+    expect(newChat.mock.calls[0][0]).toMatchObject({
+      detail: {
+        startWithDefault: true,
+        initialPrompt: 'Help me plan my day',
+        selection: { context: '__global__', agentSlug: 'codex-agent' },
+      },
     });
     fireEvent.click(screen.getByRole('button', { name: /New Project/i }));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'project-new' });
@@ -1164,7 +1166,7 @@ describe('HomeView', () => {
   test('with no Agent to offer the chip asks for one and Start still goes (first run)', () => {
     fixtures.defaultAgent = undefined;
     fixtures.sessions = [workSession()];
-    const newChat = vi.fn();
+    const newChat = vi.fn((event: Event) => event.preventDefault());
     window.addEventListener('station:open-new-chat', newChat, { once: true });
     renderHomeView({ continuation: null, onNavigate: vi.fn() });
     const form = screen.getByRole('form', { name: 'Start work' });
@@ -1179,7 +1181,7 @@ describe('HomeView', () => {
     );
     fireEvent.click(within(form).getByRole('button', { name: 'Start' }));
     // No Agent is pinned: the dock's automatic start prepares one.
-    expect(newChat.mock.calls[0][0].detail.selection).toEqual({
+    expect(newChat.mock.calls[0][0]).toHaveProperty('detail.selection', {
       context: '__global__',
     });
   });
