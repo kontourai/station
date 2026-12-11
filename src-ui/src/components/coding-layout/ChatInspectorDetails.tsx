@@ -37,6 +37,7 @@ export interface ChatInspectorData {
   station?: StationConnection;
   agent?: string;
   engine?: string;
+  provider?: string;
   model?: string;
   effort?: string;
   where?: string;
@@ -176,9 +177,30 @@ function Checks({ conversationId }: { conversationId?: string }) {
     return <Empty variant="compact" label="Nothing linked yet" />;
   return (
     <ul className="chat-inspector__list">
-      {links.data.links.map((link) => (
-        <li key={linkKey(link)}>{linkedPullRequestDescription(link)}</li>
-      ))}
+      {links.data.links.map((link) => {
+        const status =
+          link.status.state === 'current' ? link.status : undefined;
+        const url = status?.url;
+        return (
+          <li key={linkKey(link)}>
+            {linkedPullRequestDescription(link)}
+            {status?.changedFiles !== undefined &&
+              status.additions !== undefined &&
+              status.deletions !== undefined && (
+                <span>
+                  {' · '}
+                  {status.changedFiles} files +{status.additions} −
+                  {status.deletions}
+                </span>
+              )}
+            {url && /^https?:\/\//i.test(url) && (
+              <a href={url} target="_blank" rel="noreferrer">
+                Open pull request
+              </a>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
