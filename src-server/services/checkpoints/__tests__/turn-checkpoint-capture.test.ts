@@ -42,6 +42,7 @@ function newIndexStore(): CheckpointIndexStore {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 afterAll(() => {
@@ -679,6 +680,9 @@ describe('turn patches from real Git checkpoints', () => {
   it('isolates edits to the same file, a rename, and a delete across two recorded turns', async () => {
     const repo = makeTempDir('station-turn-patch-repo-');
     const home = makeTempDir('station-turn-patch-home-');
+    const globalConfig = join(home, 'empty.gitconfig');
+    writeFileSync(globalConfig, '');
+    vi.stubEnv('GIT_CONFIG_GLOBAL', globalConfig);
     const git = (...args: string[]) =>
       execFileSync('git', args, { cwd: repo, windowsHide: true });
     const shared = join(repo, 'shared.txt');
@@ -693,6 +697,8 @@ describe('turn patches from real Git checkpoints', () => {
       'user.name=Checkpoint test',
       '-c',
       'user.email=checkpoint@test.invalid',
+      '-c',
+      'commit.gpgsign=false',
       'commit',
       '-qm',
       'initial',
@@ -808,7 +814,7 @@ describe('turn checkpoints in a repository that defines a filter (#2410)', () =>
     git('config', 'user.name', 'checkpoint test');
     writeFileSync(join(repo, 'committed.md'), 'base\n');
     git('add', '-A');
-    git('commit', '-q', '-m', 'base');
+    git('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'base');
     const marker = `${repo}.clean-filter-ran`;
     tempDirs.push(marker);
     git('config', 'filter.marker.clean', `sh -c 'touch "${marker}"; cat'`);
