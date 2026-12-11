@@ -2828,37 +2828,20 @@ button:hover:where(:not(:disabled)) {
   padding-left: 20px;
 }
 
-/* ── Shared Git Badge ─────────────────────────────────────────── */
-.git-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-  /* The branch glyph and the branch name are one token; without this the
-     header squeezed "main" onto a second line under the branch glyph, and a
-     long branch name broke across three. A squeezed badge ellipsises
-     instead. */
-  min-width: 0;
-  white-space: nowrap;
+.tag.git-ref {
+  gap: var(--k-space-1);
+  max-width: 100%;
 }
-/* The glyph is inline rather than a flex item on purpose: `.git-badge__branch`
-   below owns the text-overflow ellipsis that keeps a long branch name on one
-   line, and that needs the name to be text directly inside a non-flex box.
-   An inline SVG sits on the text baseline, so nudge it onto the optical
-   centre of the name beside it. */
-.git-badge__branch-icon {
-  vertical-align: -0.15em;
-}
-.git-badge__branch {
+
+.git-ref__branch {
+  font-family: var(--k-font-mono);
   min-width: 0;
   overflow: hidden;
-  color: var(--text-secondary);
   text-overflow: ellipsis;
 }
-.git-badge__dirty {
-  color: var(--warning-text);
-  font-weight: 600;
+
+.git-ref__icon {
+  vertical-align: -0.15em;
 }
 
 /* ── Git Tooltip ──────────────────────────────────────────────── */

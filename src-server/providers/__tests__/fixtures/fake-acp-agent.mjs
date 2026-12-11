@@ -63,8 +63,13 @@
 //   --authenticate-stderr <text> write text to stderr while authenticating
 //   --authenticate-delay-ms <ms> take that long to authenticate
 //   --authenticate-fail          refuse authenticate with an internal error
-import { appendFileSync, existsSync, readFileSync, watch } from 'node:fs';
-import { dirname } from 'node:path';
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  unwatchFile,
+  watchFile,
+} from 'node:fs';
 import { Readable, Writable } from 'node:stream';
 import * as acp from '@agentclientprotocol/sdk/unstable';
 
@@ -189,22 +194,18 @@ async function clientRequest(client, phase, request, sessionId) {
 
 function waitForReleaseFile(path) {
   return new Promise((resolve, reject) => {
-    const watcher = watch(dirname(path), check);
     const deadline = setTimeout(() => {
-      watcher.close();
+      unwatchFile(path, check);
       reject(new Error(`Queue fixture did not release ${path}`));
     }, 90_000);
-    watcher.once('error', (error) => {
-      clearTimeout(deadline);
-      watcher.close();
-      reject(error);
-    });
     function check() {
       if (!existsSync(path)) return;
       clearTimeout(deadline);
-      watcher.close();
+      unwatchFile(path, check);
       resolve();
     }
+    // Directory notifications can miss marker creation on macOS.
+    watchFile(path, { interval: 50 }, check);
     check();
   });
 }

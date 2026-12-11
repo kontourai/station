@@ -83,6 +83,7 @@ import {
   installKeyboardEmulation,
 } from './helpers/keyboard-emulation';
 import { memberProjectChannelScreens } from './helpers/member-project-channel-gallery';
+import { modelPicker } from './helpers/model-picker';
 import { openChooserFromToggle } from './helpers/region-placement';
 import {
   GALLERY_DESIGN_ROOM_ID,
@@ -9767,7 +9768,7 @@ const SCREENS: Screen[] = [
   ...[390, 412].map(
     (width): Screen => ({
       name: `run-setup-full-access-${width}`,
-      title: 'Run setup — full access',
+      title: 'Composer settings — full access',
       path: '/?dock=open',
       viewport: { width, height: 915 },
       ...withGalleryProjectsList(
@@ -9853,7 +9854,7 @@ const SCREENS: Screen[] = [
             await expect(trigger).toBeInViewport();
             await expect(
               page.getByRole('dialog', {
-                name: 'Agent & model',
+                name: 'Run settings',
                 exact: true,
               }),
             ).toBeHidden();
@@ -9870,7 +9871,7 @@ const SCREENS: Screen[] = [
       (viewport): Screen => ({
         captureTheme: theme,
         name: `run-setup-${theme}-${viewport.width}`,
-        title: `Run setup — ${theme}, ${viewport.width}px`,
+        title: `Composer settings — ${theme}, ${viewport.width}px`,
         path: '/?dock=open',
         viewport,
         ...withGalleryProjectsList(
@@ -9887,15 +9888,19 @@ const SCREENS: Screen[] = [
             expect(bounds!.width).toBeLessThan(viewport.width);
             await trigger.click();
             await expect(
-              page.getByRole('dialog', { name: 'Agent & model' }),
+              page.getByRole('dialog', { name: 'Run settings', exact: true }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.getByRole('button', { name: /^Model:/ }),
+              page.getByRole('button', {
+                name: 'Agent & model: Station, Gallery model',
+                exact: true,
+              }),
             ).toBeVisible();
           },
+          true,
         ),
       }),
     ),
@@ -9922,25 +9927,28 @@ const SCREENS: Screen[] = [
             expect(bounds!.width).toBeLessThan(viewport.width);
             await trigger.click();
             await expect(
-              page.getByRole('dialog', { name: 'Agent & model' }),
+              page.getByRole('dialog', { name: 'Run settings', exact: true }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.getByRole('button', { name: /^Model:/ }),
+              page.getByRole('button', {
+                name: 'Agent & model: Station, Gallery model',
+                exact: true,
+              }),
             ).toBeVisible();
             await page
               .getByRole('dialog', {
-                name: 'Agent & model',
+                name: 'Run settings',
                 exact: true,
               })
-              .getByRole('button', { name: /^Model:/ })
+              .getByRole('button', {
+                name: 'Agent & model: Station, Gallery model',
+                exact: true,
+              })
               .click();
-            const picker = page.getByRole('dialog', {
-              name: /^(Model|Engine & model)$/,
-              exact: true,
-            });
+            const picker = modelPicker(page);
             await expect(picker).toBeVisible();
             await picker.evaluate(async (panel) => {
               await Promise.allSettled(

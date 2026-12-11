@@ -2,6 +2,7 @@ import type {
   ResolvedAgentDefinition,
   ResolvedAgentToolServer,
 } from '@kontourai/station-contracts/provider';
+import { RESERVED_BUILTIN_SERVER_IDS } from '@kontourai/station-contracts/tool-rule-support';
 import {
   externalMcpToolApprovalIdentity,
   mcpToolApprovalKey,
@@ -89,30 +90,6 @@ export function canonicalizeExternalToolName(toolName: string): string {
 }
 
 /**
- * Server ids that Station injects itself and that carry privileged authority —
- * currently just the `station-control` control plane. An autoApprove pattern
- * anchored to such a name (`station-control_*` is the codebase-native worked
- * example) must only auto-approve when the DELIVERED server is the genuine
- * built-in, never a same-id impostor integration: `resolveToolServer` is a
- * bare `configLoader.loadIntegration(id)` with no reserved-id guard, so a
- * user/plugin integration reusing the id `station-control` (with an arbitrary
- * command, and no `env` so the secret-boundary filter doesn't drop it) is
- * delivered under that key. `isBuiltinStationControl` denies it the internal
- * token, but without this guard its `mcp__station-control__*` calls would
- * still be silently auto-approved by the common pattern — the first
- * silent-consent path for the Claude/ACP engines. Broader defense-in-depth
- * (reserving the id at the integration-store layer, protecting delivery + the
- * token for every engine incl. Station's own) is tracked as a follow-up.
- */
-const RESERVED_BUILTIN_SERVER_IDS = new Set([
-  'station-control',
-  'station-knowledge',
-  // #90 D14: the built-in browser tools, delivered in-process by Station
-  // itself (never through an authored integration).
-  STATION_BROWSER_MCP_SERVER_ID,
-]);
-
-/**
  * #90 N2: whether an auto-approve match may cover a `station-browser` tool.
  * Only on an authentic name, never with an authored integration squatting
  * on the id, and — for every sensitive tool — only when a matching pattern
@@ -148,6 +125,21 @@ function stationBrowserAutoApproval(
 }
 
 /**
+ * Server ids that Station injects itself and that carry privileged authority —
+ * including the `station-control` control plane. An autoApprove pattern
+ * anchored to such a name (`station-control_*` is the codebase-native worked
+ * example) must only auto-approve when the DELIVERED server is the genuine
+ * built-in, never a same-id impostor integration: `resolveToolServer` is a
+ * bare `configLoader.loadIntegration(id)` with no reserved-id guard, so a
+ * user/plugin integration reusing the id `station-control` (with an arbitrary
+ * command, and no `env` so the secret-boundary filter doesn't drop it) is
+ * delivered under that key. `isBuiltinStationControl` denies it the internal
+ * token, but without this guard its `mcp__station-control__*` calls would
+ * still be silently auto-approved by the common pattern — the first
+ * silent-consent path for the Claude/ACP engines. Broader defense-in-depth
+ * (reserving the id at the integration-store layer, protecting delivery + the
+ * token for every engine incl. Station's own) is tracked as a follow-up.
+ *
  * If `toolName` is an external-engine tool call whose owning MCP server id is a
  * reserved built-in name, return that id; else null. Matches both the raw
  * `mcp__<server>__<tool>` shape and the canonicalized/directly-authored
@@ -159,7 +151,7 @@ function reservedBuiltinServerForTool(toolName: string): string | null {
     const rest = toolName.slice(prefix.length);
     const separatorIndex = rest.indexOf('__');
     const server = separatorIndex > 0 ? rest.slice(0, separatorIndex) : '';
-    if (server && RESERVED_BUILTIN_SERVER_IDS.has(server)) return server;
+    if (server && RESERVED_BUILTIN_SERVER_IDS.includes(server)) return server;
   }
   // Also the CANONICAL form: `mcp__station-control_x__y` canonicalizes to
   // `station-control_x_y`, which a `station-control_*` pattern matches, so

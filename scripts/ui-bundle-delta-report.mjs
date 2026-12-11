@@ -1,29 +1,19 @@
 /**
  * Per-change UI entry-bundle delta, reported and never enforced (#1703).
  *
- * The ceiling in `scripts/ui-bundle-budget.json` is a round number with
- * headroom, so it says nothing about who added which bytes: the lane that
- * crosses it pays for growth since the last raise. This report restores the
- * attribution by measuring the entry bundle of the change's merge base and
- * of the candidate, and printing the difference as a step-summary line and a
- * `::notice` annotation on the pull request.
+ * Attributes normalized gzip growth by comparing the candidate's entry bundle
+ * with its merge base. Runs on same-repository PRs in the report-only
+ * ui-bundle-delta job. The browser gate on merge groups measures cold Home
+ * requests and encoded bytes separately (station#6061).
  *
- * It runs as its own non-required CI job (`ui-bundle-delta` in ci.yml), off
- * the critical path of the required `fast-checks`, and exits zero once
- * started (the job's own timeout is the one thing it cannot outrun). The
- * ceiling is enforced by fast-checks' `npm run build:ui` and the merge-queue
- * candidate, not here. Scoping runs first and needs no installed
- * dependencies, so a pull request that touches no UI build input finishes in
- * seconds. A measurement that
- * cannot be taken is reported as a notice that names why — not a silent
- * skip, which would read the same as "no growth", and not a red, which would
- * turn a diagnostic into a gate.
+ * Scoping runs before dependency installation. If a measurement fails,
+ * the job reports why in a notice.
  *
  * The candidate is installed and built in the current checkout; the merge
  * base in its own worktree with its OWN node_modules: `@kontourai/*`
  * workspace packages resolve through node_modules into the tree's
  * `packages/`, so a borrowed node_modules measures a plausible, wrong number
- * (station#2776). Both builds run in observe mode, so an over-ceiling tree
+ * (station#2776). Both builds run in observe mode, so an over-budget CSS build
  * still yields a measurement, and both are measured by the same
  * `measureEntryBundle`, so the two numbers share one definition.
  */

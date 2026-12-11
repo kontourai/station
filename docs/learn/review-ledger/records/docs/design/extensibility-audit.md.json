@@ -5,9 +5,9 @@
 
   "state": "classified",
 
-  "summary": "Capability and SDK export audit with the #6046 operational contribution and Knowledge scope follow-up.",
+  "summary": "Plugin capability and SDK export audit covering operational contributions, Knowledge scope, and the Ops Cockpit work-lane slice.",
 
-  "limits": "The follow-up reviews the changed operational and Knowledge boundaries. It does not qualify a third-party transport, deployment, or release.",
+  "limits": "Source review covers the operational and Knowledge boundaries and the Ops Cockpit read and layout contracts. Third-party transports, deployment, release, and native qualification remain outside this review. Persistent rail and built-in pane placement remain open.",
 
   "sources": [
     "docs/guides/plugins.md",
@@ -38,12 +38,28 @@
 
     "src-server/domain/config-loader-agents.ts",
 
-    "src-server/domain/plugin-agent-ownership.ts"
+    "src-server/domain/plugin-agent-ownership.ts",
+
+    "packages/sdk/src/work-lanes.ts",
+
+    "packages/sdk/src/standing-agent-inventory.ts",
+
+    "src-ui/src/views/home/usePluginWorkLanes.ts",
+
+    "src-server/services/layouts/layout-presentation-declaration.ts",
+
+    "examples/ops-cockpit/README.md",
+
+    "src-ui/src/core/PluginWorkLanesHost.tsx",
+
+    "src-ui/src/core/pluginWorkLanesBinding.tsx"
   ],
 
   "checks": [
     "Source trace from manifest and consent through runtime composition, catalog authorization, and transport dispatch.",
 
-    "Local smoke checks passed for managed retirement, grant revocation, and unreadable grants. Removing the transport permission check caused the revocation assertion to fail, and restoring it passed."
+    "Local smoke checks passed for managed retirement, grant revocation, and unreadable grants. Removing the transport permission check caused the revocation assertion to fail, and restoring it passed.",
+
+    "Read the Station work-status and partition callers, the Standing Agents read route, the legacy layout parser and the host's declared drill-in resolver."
   ]
 }

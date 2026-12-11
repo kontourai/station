@@ -153,6 +153,7 @@ import {
   resolveExecutionTarget,
 } from '../services/execution-target/execution-target-resolver.js';
 import {
+  CreateRequestConflictError,
   isCreateRequestHandle,
   markCreateRequestStarting,
   recordCreateRequestStartResult,
@@ -191,6 +192,11 @@ import type {
   OrchestrationService,
   PeerReportedPendingRequest,
 } from '../services/orchestration/orchestration-service.js';
+import type {
+  PeerAttemptObservation,
+  PeerDispatchAttempt,
+  PeerDispatchReservation,
+} from '../services/orchestration/peer-delegation-recovery.js';
 import {
   type PresentableOpenRequest,
   presentOpenRequest,
@@ -379,6 +385,7 @@ interface StationHandshake {
   capabilities?: {
     portableExecutionOffers?: boolean;
     delegationAttemptClaims?: boolean;
+    delegationAttemptSettlement?: boolean;
     executionPreparation?: boolean;
     delegatedInputAnswers?: boolean;
   };
@@ -573,6 +580,7 @@ export interface DelegateTaskInput {
    * than silently executing unclaimed.
    */
   delegationAttemptClaimStore?: DelegationAttemptClaimStore;
+  peerAttemptRecovery?: PeerDispatchReservation;
 }
 
 type AuthorityBearingForegroundMessageInput = ForegroundMessageInput & {
@@ -788,6 +796,7 @@ export interface DelegatedTaskReferenceInput {
   /** Internal-only bound for best-effort Activity reconciliation reads. */
   readTimeoutMs?: number;
   includeSettlement?: '1';
+  settlementTurnId?: string;
   /** Trusted request authority supplied only by runtime composition. */
   readAuthority?: SessionReadAuthority;
   /** Resolved at the authenticated request seam; never accepted as tool input. */
@@ -2245,31 +2254,56 @@ export class PeerDelegationAttemptDuplicateError extends Error {
   }
 }
 
+export const PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE =
+  'The selected Station did not confirm the delegation attempt. It may have started. Check the original attempt before starting another.';
+
+export class PeerDelegationAttemptIndeterminateError extends Error {
+  readonly code = 'delegation_attempt_indeterminate';
+
+  constructor(
+    readonly attemptId: string,
+    readonly environmentId: string,
+  ) {
+    super(PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE);
+    this.name = 'PeerDelegationAttemptIndeterminateError';
+  }
+}
+
 /**
- * The portable peer dispatch's own poster: identical wire behavior to
- * {@link postCanonical} for success, but on a non-2xx it consults
- * {@link peerPortableRefusalFor} BEFORE falling back to the plain-error
- * path, so a receiver's closed portable refusal keeps its code and 403 at
- * this Station. A receiver's 409 attempt-duplicate outcome keeps ITS code
- * and attempt reference (#485). Non-portable delegation keeps
- * `postCanonical` byte-for-byte.
+ * A claimed peer dispatch needs a receipt with the initial turn. Without
+ * one, preserve the attempt identity unless the peer reported a typed
+ * refusal or duplicate outcome.
  */
-async function postPeerPortableDelegation<T>(
-  target: Pick<DelegationTarget, 'apiBase' | 'requestOptions' | 'kind'>,
+async function postPeerPortableDelegation(
+  target: Pick<
+    DelegationTarget,
+    'apiBase' | 'requestOptions' | 'kind' | 'environmentId'
+  >,
   path: string,
   body: unknown,
   unavailableMessage: string,
-): Promise<T> {
+  attemptId?: string,
+  redirect?: 'error',
+): Promise<DelegatedTaskHandle> {
+  const trackedAttemptId = target.kind === 'peer' ? attemptId : undefined;
+  const missingReceipt = () =>
+    trackedAttemptId
+      ? new PeerDelegationAttemptIndeterminateError(
+          trackedAttemptId,
+          target.environmentId,
+        )
+      : new Error(unavailableMessage);
   let response: Response;
   try {
-    response = await postDelegationJson(target, path, body);
+    response = await postDelegationJson(target, path, body, redirect);
   } catch {
-    throw new Error(unavailableMessage);
+    throw missingReceipt();
   }
-  let payload: (ApiEnvelope<T> & PeerPortableErrorEnvelope) | null;
+  type CreateReply = ApiEnvelope<DelegatedTaskHandle> &
+    PeerPortableErrorEnvelope;
+  let payload: CreateReply | null;
   try {
-    payload = (await response.json()) as ApiEnvelope<T> &
-      PeerPortableErrorEnvelope;
+    payload = (await response.json()) as CreateReply;
   } catch {
     payload = null;
   }
@@ -2288,12 +2322,22 @@ async function postPeerPortableDelegation<T>(
     }
     const refusal = peerPortableRefusalFor(response.status, payload);
     if (refusal) throw refusal;
-    throw new Error(unavailableMessage);
+    throw missingReceipt();
   }
-  if (!payload?.success || payload.data === undefined) {
-    throw new Error(unavailableMessage);
+  const handle = payload?.data;
+  if (
+    payload?.success !== true ||
+    handle === undefined ||
+    (trackedAttemptId &&
+      (handle?.status !== 'dispatched' ||
+        !optionalString(handle.taskId) ||
+        !optionalString(handle.turnId) ||
+        handle.target?.kind !== 'agent' ||
+        !optionalString(handle.target.id)))
+  ) {
+    throw missingReceipt();
   }
-  return payload.data;
+  return handle;
 }
 
 /**
@@ -2364,9 +2408,11 @@ async function postDelegationJson(
   target: Pick<DelegationTarget, 'apiBase' | 'requestOptions' | 'kind'>,
   path: string,
   body: unknown,
+  redirect?: 'error',
 ): Promise<Response> {
   return stationFetch(target, `${target.apiBase}${path}`, {
     method: 'POST',
+    ...(redirect ? { redirect } : {}),
     headers: {
       'content-type': 'application/json',
       ...(target.requestOptions?.headers ?? {}),
@@ -2453,6 +2499,7 @@ async function getCanonical<T>(
   path: string,
   unavailableMessage: string,
   signal?: AbortSignal,
+  redirect?: 'error',
 ): Promise<T> {
   let response: Response;
   try {
@@ -2460,6 +2507,7 @@ async function getCanonical<T>(
       method: 'GET',
       headers: target.requestOptions?.headers,
       signal,
+      ...(redirect ? { redirect } : {}),
     });
   } catch (cause) {
     throw new CanonicalDelegationReadError(
@@ -5060,24 +5108,101 @@ export async function observeDelegatedTaskEvents(
   };
 }
 
+function peerGrantBinding(
+  target: Pick<
+    DelegationTarget,
+    'kind' | 'apiBase' | 'environmentId' | 'requestOptions'
+  >,
+): string | undefined {
+  if (target.kind !== 'peer') return;
+  const authorization = new Headers(target.requestOptions?.headers).get(
+    'authorization',
+  );
+  if (!authorization?.startsWith('Bearer ')) return;
+  return createHash('sha256')
+    .update(
+      JSON.stringify([target.environmentId, target.apiBase, authorization]),
+    )
+    .digest('hex');
+}
+
+export async function inspectRemoteDelegationAttempt(
+  attempt: PeerDispatchAttempt,
+  remote: RemoteStationForwarder,
+): Promise<PeerAttemptObservation | undefined> {
+  try {
+    const target = await remote.resolve(attempt.environmentId);
+    if (
+      !isRemoteStationTarget(target) ||
+      peerGrantBinding(target) !== attempt.grantBinding
+    )
+      return;
+    const reply = record(
+      await getCanonical<unknown>(
+        target,
+        `/api/orchestration/delegations/attempts/${encodeURIComponent(attempt.attemptId)}`,
+        'The selected Station could not read the delegation attempt',
+        undefined,
+        'error',
+      ),
+    );
+    if (reply.attemptId !== attempt.attemptId) return;
+    const current = await remote.resolve(attempt.environmentId);
+    if (
+      !isRemoteStationTarget(current) ||
+      peerGrantBinding(current) !== attempt.grantBinding
+    )
+      return;
+    if (reply.state === 'refused') return { kind: 'refused' };
+    if (
+      reply.state === 'accepted' &&
+      typeof reply.taskId === 'string' &&
+      TASK_SESSION_ID_PATTERN.test(reply.taskId) &&
+      typeof reply.turnId === 'string' &&
+      reply.turnId.trim().length > 0 &&
+      reply.turnId.length <= 512
+    ) {
+      return { kind: 'accepted', taskId: reply.taskId, turnId: reply.turnId };
+    }
+  } catch {
+    // An unavailable read supplies no evidence of whether the POST took effect.
+  }
+}
+
 /** Poll an already selected saved Station using the same task read and transport bound. */
 export async function observeRemoteDelegatedChild(
   environmentId: string,
   taskId: string,
   remote: RemoteStationForwarder,
+  attempt?: { readonly grantBinding: string; readonly attemptId: string },
 ): Promise<DelegatedTaskSnapshot> {
   const target = await remote.resolve(environmentId);
-  if (!isRemoteStationTarget(target) || target.environmentId !== environmentId)
-    throw new Error(
-      'The selected Station no longer matches the delegated task',
-    );
-  return normalizeDelegatedIdentity(
-    await getCanonical<DelegatedTaskSnapshot>(
-      target,
-      `/api/orchestration/delegations/${encodeURIComponent(taskId)}?includeSettlement=1`,
-      'The selected Station could not read the delegated task',
-    ),
+  const authorityChanged = () =>
+    new Error('The selected Station no longer matches the delegated task');
+  if (
+    !isRemoteStationTarget(target) ||
+    target.environmentId !== environmentId ||
+    (attempt && peerGrantBinding(target) !== attempt.grantBinding)
+  )
+    throw authorityChanged();
+  const query = new URLSearchParams({ includeSettlement: '1' });
+  if (attempt) query.set('settlementAttemptId', attempt.attemptId);
+  const child = await getCanonical<DelegatedTaskSnapshot>(
+    target,
+    `/api/orchestration/delegations/${encodeURIComponent(taskId)}?${query}`,
+    'The selected Station could not read the delegated task',
+    undefined,
+    attempt ? 'error' : undefined,
   );
+  if (attempt) {
+    const current = await remote.resolve(environmentId);
+    if (
+      !isRemoteStationTarget(current) ||
+      peerGrantBinding(current) !== attempt.grantBinding
+    )
+      throw authorityChanged();
+  }
+  return normalizeDelegatedIdentity(child);
 }
 
 /** Read a secret-free, provider-neutral delegated task snapshot. */
@@ -6066,6 +6191,8 @@ export async function delegateTask(
       );
     }
   }
+  if (input.peerAttemptRecovery && selectedTarget.kind !== 'peer')
+    throw new CreateRequestConflictError();
   // #484 phase A: a portable intent aimed at a PEER is gated on the peer's
   // own advertised capability (its public handshake). An older receiver
   // would refuse the unknown workspace variant at its schema anyway; the
@@ -6082,6 +6209,7 @@ export async function delegateTask(
       `${selectedTarget.apiBase}/.well-known/station/v1`,
       {
         headers: selectedTarget.requestOptions?.headers ?? {},
+        ...(input.peerAttemptRecovery ? { redirect: 'error' as const } : {}),
       },
       'The selected Station could not be reached to confirm portable execution support',
     );
@@ -6116,8 +6244,10 @@ export async function delegateTask(
     // would silently strip the field and the sender would believe a durable
     // claim exists when none does.
     if (
-      input.delegationAttemptId &&
-      handshake.capabilities?.delegationAttemptClaims !== true
+      ((input.delegationAttemptId || input.peerAttemptRecovery) &&
+        handshake.capabilities?.delegationAttemptClaims !== true) ||
+      (input.peerAttemptRecovery &&
+        handshake.capabilities?.delegationAttemptSettlement !== true)
     ) {
       throw new ReceiverExecutionRefusal(
         'delegation_attempt_unsupported',
@@ -6142,6 +6272,22 @@ export async function delegateTask(
       selectedTarget,
       input.target,
     );
+    const grantBinding = input.peerAttemptRecovery
+      ? peerGrantBinding(selectedTarget)
+      : undefined;
+    if (input.peerAttemptRecovery) {
+      const current = await remote?.resolve(selectedTarget.environmentId);
+      if (
+        !grantBinding ||
+        !current ||
+        !isRemoteStationTarget(current) ||
+        peerGrantBinding(current) !== grantBinding
+      )
+        throw new ReceiverExecutionRefusal(
+          'receiver_execution_authority_changed',
+          RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
+        );
+    }
     // #2601: settled before the authority recheck below, so no await sits
     // between that recheck and the forward.
     const forwarded = input.stationControlToolCall
@@ -6164,8 +6310,23 @@ export async function delegateTask(
     // a 409 attempt-duplicate outcome keeps its code and attempt reference
     // (#485). Non-portable peer dispatch below keeps the plain postCanonical
     // path.
+    let attemptId = input.delegationAttemptId;
+    if (input.peerAttemptRecovery && grantBinding) {
+      attemptId = input.peerAttemptRecovery.reserve({
+        environmentId: selectedTarget.environmentId,
+        grantBinding,
+        intentDigest: delegationAttemptIntentDigest(
+          {
+            prompt: input.prompt,
+            target: pinnedTarget,
+            parentTaskId: input.parentTaskId,
+          },
+          input.delegation,
+        ),
+      });
+    }
     const remoteHandle = portableIntent
-      ? await postPeerPortableDelegation<DelegatedTaskHandle>(
+      ? await postPeerPortableDelegation(
           selectedTarget,
           '/api/orchestration/delegations',
           {
@@ -6180,11 +6341,11 @@ export async function delegateTask(
             // #485: the opt-in correlation rides the portable forward body
             // ONLY (validated at both seams; the receiver re-derives its
             // claim key from its OWN verified view of the caller grant).
-            ...(input.delegationAttemptId
-              ? { attemptId: input.delegationAttemptId }
-              : {}),
+            ...(attemptId ? { attemptId } : {}),
           },
           'The selected Station could not start the delegated task',
+          attemptId,
+          input.peerAttemptRecovery ? 'error' : undefined,
         )
       : await postCanonical<DelegatedTaskHandle>(
           selectedTarget,
@@ -6206,6 +6367,12 @@ export async function delegateTask(
       selectedTarget.kind === 'peer'
         ? normalizeDelegatedIdentity(remoteHandle)
         : remoteHandle;
+    if (
+      input.peerAttemptRecovery &&
+      TASK_SESSION_ID_PATTERN.test(handle.taskId) &&
+      handle.turnId
+    )
+      input.peerAttemptRecovery.confirm(handle.taskId, handle.turnId);
     if (selectedTarget.kind === 'peer' && orchestrationService) {
       orchestrationService.recordPeerDelegationActivityDispatch({
         taskId: handle.taskId,

@@ -57,6 +57,7 @@ import {
 } from '../../hooks/orchestration/queueDrain';
 import { isReplayThread } from '../../hooks/orchestration/replay/replay-registry';
 import { useACPConnections } from '../../hooks/useACPConnections';
+import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import type { useChatInput } from '../../hooks/useChatInput';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
@@ -1336,6 +1337,15 @@ function LiveConversationBody({
   });
 
   const stagedSelection = stagedAgentChange?.selection;
+  const stagedIdentity = useAgentModelLabel({
+    agent: stagedSelection?.agent.name,
+    engine:
+      stagedSelection?.executionAgent?.engineDisplayName ??
+      stagedSelection?.agent.engineDisplayName ??
+      stagedSelection?.connectionId ??
+      'Station',
+    model: stagedSelection?.modelId ?? 'Agent default',
+  });
   const handleSendWithContext = useCallback(
     (intent?: 'steer'): Promise<void> => {
       // Ambient context travels OUT-OF-BAND (#685): the server composes it into
@@ -3366,7 +3376,7 @@ function LiveConversationBody({
                           : checkingRestored
                             ? 'Checking Agent change…'
                             : 'Agent change unconfirmed'
-                        : `Next message: ${stagedSelection?.agent.name} · ${stagedSelection?.executionAgent?.engineDisplayName ?? stagedSelection?.agent.engineDisplayName ?? stagedSelection?.connectionId ?? 'Station'} · ${stagedSelection?.modelId ?? 'Agent default'}`,
+                        : `Next message: ${stagedIdentity.label}`,
                       onCheck:
                         stagedAgentChange.pending &&
                         !stagedAgentChange.pending.sending &&

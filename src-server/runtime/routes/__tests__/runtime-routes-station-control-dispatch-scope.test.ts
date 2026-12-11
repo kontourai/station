@@ -34,6 +34,7 @@ import {
   foregroundMessageObjectSchema,
 } from '../../../routes/orchestration/orchestration.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { NotificationService } from '../../../services/notifications/notification-service.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
@@ -46,6 +47,8 @@ import {
   INTERNAL_API_TOKEN_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
+import { createLogger } from '../../../utils/logger.js';
+import { shutdownRuntimeServices } from '../../bootstrap/runtime-shutdown.js';
 import {
   __resetStationControlMcpTokensForTests,
   mintStationControlMcpHeaderAuth,
@@ -189,6 +192,10 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
     support.notificationService = service;
     __resetStationServerSelfAttestationForTests();
     const app = new Hono();
+    const logger = createLogger({
+      name: 'dispatch-scope-test',
+      level: 'error',
+    });
     const context = deepStub({
       delegationAttemptClaims: new FileDelegationAttemptClaimStore(homeDir),
       projectSharedTasks: undefined,
@@ -198,6 +205,7 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
       app,
       port: 4321,
       appConfig: {},
+      featurePreviews: new FeaturePreviewRegistry(homeDir, logger),
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
@@ -227,6 +235,8 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
       monitoringEvents: [],
       orchestrationEventStore: deepStub({
         threadInboxStore: () => inboxEventStore.threadInboxStore(),
+        peerDelegationAttemptStore: () =>
+          inboxEventStore.peerDelegationAttemptStore(),
         sessionTurnBoundaryAuthority: () => ({
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
@@ -245,6 +255,7 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
         },
       }),
       orchestrationService: deepStub({
+        shutdown: async () => {},
         readPendingConversationSubmission: () => undefined,
         inspectTurnDelivery: () => ({ outcome: 'not-received' as const }),
         // The production caller derivation reads the session's owner here.
@@ -338,7 +349,20 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
-    closers.unshift(() => result.projectRoomRuntime.close());
+    closers.unshift(async () => {
+      await result.projectRoomRuntime.close();
+      await shutdownRuntimeServices({
+        logger,
+        timers: [],
+        orchestrationService: context.orchestrationService,
+        mcpConfigs: new Map(),
+        activeAgents: new Map(),
+        acpBridge: { shutdown: async () => {} },
+        feedbackService: { stop: () => {} },
+        voiceService: { stop: async () => {} },
+        configLoader: { dispose: async () => {} },
+      });
+    });
     await result.kitLifecycleReady;
     // A real loopback listener, so the runtime boundary sees a real peer.
     let resolvePort!: (port: number) => void;

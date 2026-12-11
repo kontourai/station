@@ -35,7 +35,7 @@ export default function HelpMenuController({
   const { apiBase } = useApiBase();
   const { navigate } = useNavigationActions();
   const agents = useAgents();
-  const agentConnections = useEngineConnectionsQuery().data ?? [];
+  const { data: agentConnections = [] } = useEngineConnectionsQuery();
   const launchChat = useLaunchChat(apiBase);
   const projectSlug = getHeaderBreadcrumb(currentView)?.projectSlug;
 

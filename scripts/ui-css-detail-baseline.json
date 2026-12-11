@@ -116,7 +116,7 @@
     "src-ui/src/components/coding-layout/CodingLayout.css": {
       "uppercase": 3,
       "letter-spacing": 3,
-      "literal-spacing": 33
+      "literal-spacing": 32
     },
     "src-ui/src/components/coding-layout/FileTreePanel.css": {
       "letter-spacing": 1,
@@ -134,7 +134,7 @@
     },
     "src-ui/src/components/control-surfaces.css": {
       "letter-spacing": 1,
-      "literal-spacing": 35
+      "literal-spacing": 34
     },
     "src-ui/src/components/first-run/Coachmark.css": {
       "letter-spacing": 1,
@@ -217,8 +217,9 @@
     "src-ui/src/index.css": {
       "letter-spacing": 11,
       "uppercase": 6,
+      "font-size-scaled-down": 1,
       "font-size-small-em": 17,
-      "literal-spacing": 238
+      "literal-spacing": 237
     },
     "src-ui/src/pages/ProfilePage.css": {
       "letter-spacing": 4,
@@ -294,7 +295,7 @@
     "src-ui/src/views/page-layout.css": {
       "letter-spacing": 5,
       "uppercase": 5,
-      "literal-spacing": 28
+      "literal-spacing": 27
     },
     "src-ui/src/views/personal-board/PersonalBoard.css": {
       "letter-spacing": 1,

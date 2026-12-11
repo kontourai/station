@@ -266,7 +266,7 @@ describe('NewChatModal engine chips', () => {
     'preserves the exact provider choice for launch with Chat workspace %s',
     async (chatWorkspace) => {
       previews.chatWorkspace = chatWorkspace;
-      const pickerTitle = chatWorkspace ? 'Agent & model' : 'Model';
+      const pickerTitle = 'Agent & model';
       const effortTitle = chatWorkspace ? 'Effort' : 'Thinking effort';
       const onSelect = vi.fn();
       render(

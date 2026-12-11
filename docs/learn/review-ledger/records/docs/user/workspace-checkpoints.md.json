@@ -32,7 +32,11 @@
 
     "src-ui/src/components/chat/CheckpointRestoreButton.tsx",
 
-    "src-ui/src/components/chat/MessageBubble.tsx"
+    "src-ui/src/components/chat/MessageBubble.tsx",
+
+    "src-server/services/checkpoints/turn-patch-comments.ts",
+
+    "src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx"
   ],
 
   "checks": [

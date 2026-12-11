@@ -37,6 +37,7 @@ const CALLOUT_CONTROL =
 const STANDARD_ACTION =
   /(?:__action\b|__confirm\b|--(?:primary|secondary|danger)\b)/;
 const ACTION_TAG = /^(?:button|Button|ActionControl|NoticeAction)$/;
+const CONNECT_REACT_ROOT = 'packages/connect/src/react';
 const ALERT_OWNERS = new Set(['packages/sdk/src/components/ErrorState.tsx']);
 // The kit's Badge and StatusBadge are uppercase mono tags with a 128px floor.
 // A state is a StatusChip, a kind or scope a Tag, a number a Count. Panes
@@ -542,18 +543,17 @@ function createResolver() {
  * literal that the right side replaces) never become the prop's value, so
  * `mode === "link" && "primary"` is `primary`.
  */
-function literalAttributeValues(initializer) {
-  const values = [];
-  const walk = (node) => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
-      values.push(node.text);
-    else if (ts.isJsxExpression(node) && node.expression) walk(node.expression);
-    else if (
-      ts.isParenthesizedExpression(node) ||
-      ts.isAsExpression(node) ||
-      ts.isSatisfiesExpression(node) ||
-      ts.isNonNullExpression(node)
-    )
+function visitValueLeaves(initializer, visit, resolveIdentifier) {
+  const seen = new Set();
+  const walk = (expression) => {
+    const node = unwrapExpression(expression);
+    if (ts.isIdentifier(node) && resolveIdentifier) {
+      const value = resolveIdentifier(node);
+      if (!value || seen.has(value)) return;
+      seen.add(value);
+      walk(value);
+      seen.delete(value);
+    } else if (ts.isJsxExpression(node) && node.expression)
       walk(node.expression);
     else if (ts.isConditionalExpression(node)) {
       walk(node.whenTrue);
@@ -571,9 +571,21 @@ function literalAttributeValues(initializer) {
         operator === ts.SyntaxKind.CommaToken
       )
         walk(node.right);
-    }
+    } else visit(node);
   };
   walk(initializer);
+}
+
+function literalAttributeValues(initializer, resolveIdentifier) {
+  const values = [];
+  visitValueLeaves(
+    initializer,
+    (node) => {
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+        values.push(node.text);
+    },
+    resolveIdentifier,
+  );
   return values;
 }
 
@@ -600,6 +612,90 @@ function hasLiteralRole(opening, ast, pattern) {
   );
 }
 
+function constantInitializer(identifier) {
+  for (let scope = identifier.parent; scope; scope = scope.parent) {
+    const declaration = declarationIn(scope, identifier.text);
+    if (!declaration) continue;
+    return ts.isVariableDeclaration(declaration) &&
+      declaration.parent.flags & ts.NodeFlags.Const
+      ? declaration.initializer
+      : undefined;
+  }
+}
+
+function alertValues(initializer) {
+  return literalAttributeValues(initializer, constantInitializer);
+}
+
+function setsAlertRole(initializer) {
+  return alertValues(initializer).includes('alert');
+}
+
+function spreadSetsAlertRole(expression, seen = new Set()) {
+  if (seen.has(expression)) return false;
+  seen.add(expression);
+  let found = false;
+  visitValueLeaves(
+    expression,
+    (node) => {
+      if (!ts.isObjectLiteralExpression(node)) return;
+      found ||= node.properties.some((property) => {
+        if (ts.isSpreadAssignment(property))
+          return spreadSetsAlertRole(property.expression, seen);
+        if (ts.isShorthandPropertyAssignment(property))
+          return property.name.text === 'role' && setsAlertRole(property.name);
+        if (!ts.isPropertyAssignment(property)) return false;
+        const name = property.name;
+        const role = ts.isComputedPropertyName(name)
+          ? alertValues(name.expression).includes('role')
+          : (ts.isIdentifier(name) || ts.isStringLiteral(name)) &&
+            name.text === 'role';
+        return role && setsAlertRole(property.initializer);
+      });
+    },
+    constantInitializer,
+  );
+  seen.delete(expression);
+  return found;
+}
+
+function hasAlertRole(opening) {
+  return opening.attributes.properties.some((attribute) =>
+    ts.isJsxSpreadAttribute(attribute)
+      ? spreadSetsAlertRole(attribute.expression)
+      : ts.isIdentifier(attribute.name) &&
+        attribute.name.text === 'role' &&
+        attribute.initializer &&
+        setsAlertRole(attribute.initializer),
+  );
+}
+
+function alertRoleWrite(node) {
+  if (ts.isCallExpression(node) && node.arguments.length >= 2) {
+    const callee = unwrapExpression(node.expression);
+    const method = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
+    if (!ts.isIdentifier(method)) return;
+    const [name, value] = node.arguments;
+    if (method.text === 'createElement' && spreadSetsAlertRole(value))
+      return 'createElement';
+    if (
+      method.text === 'setAttribute' &&
+      ts.isPropertyAccessExpression(callee) &&
+      alertValues(name).includes('role') &&
+      setsAlertRole(value)
+    )
+      return 'setAttribute';
+  }
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    ts.isPropertyAccessExpression(node.left) &&
+    node.left.name.text === 'role' &&
+    setsAlertRole(node.right)
+  )
+    return 'role-assignment';
+}
+
 /** New standard actions use shared controls; composite widget buttons remain valid. */
 export function inspectComponentStyle(file, source) {
   const findings = [];
@@ -619,11 +715,27 @@ export function inspectComponentStyle(file, source) {
     source,
     ts.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TSX,
+    file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.TSX,
   );
+  const alertOnly =
+    file.endsWith('.ts') || file.startsWith(`${CONNECT_REACT_ROOT}/`);
+  const countAlerts = !ALERT_OWNERS.has(file);
   const resolveTag = createResolver();
   // `alert` is the nearest enclosing role="alert" element, if any.
   function visit(node, alert = undefined) {
+    const write = countAlerts && alertRoleWrite(node);
+    if (write) findings.push({ kind: 'literal-alert', key: write });
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      if (countAlerts && hasAlertRole(node))
+        findings.push({
+          kind: 'literal-alert',
+          key: node.tagName.getText(ast),
+        });
+    }
+    if (alertOnly) {
+      ts.forEachChild(node, (child) => visit(child));
+      return;
+    }
     // A hand-rolled error surface with its own retry/recovery action is the
     // job ErrorState owns (`variant="compact"` for inline use). Each action
     // belongs to its NEAREST alert, and each alert that receives one counts
@@ -652,9 +764,6 @@ export function inspectComponentStyle(file, source) {
       alert.hit = true;
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(ast);
-      if (!ALERT_OWNERS.has(file) && hasLiteralRole(node, ast, /^alert$/)) {
-        findings.push({ kind: 'literal-alert', key: tag });
-      }
       if (tag === 'dialog') {
         findings.push({ kind: 'bespoke-dialog', key: tag });
       }
@@ -803,7 +912,15 @@ export function compareComponentStyle(current, baseline) {
 export function componentStyleInventory(root = process.cwd()) {
   const files = execFileSyncBounded(
     'git',
-    ['ls-files', '-co', '--exclude-standard', '-z', '--', ...ROOTS],
+    [
+      'ls-files',
+      '-co',
+      '--exclude-standard',
+      '-z',
+      '--',
+      ...ROOTS,
+      CONNECT_REACT_ROOT,
+    ],
     {
       cwd: root,
       encoding: 'utf8',
@@ -811,7 +928,11 @@ export function componentStyleInventory(root = process.cwd()) {
     },
   )
     .split('\0')
-    .filter((file) => /\.(?:tsx|css)$/.test(file));
+    .filter((file) =>
+      file.startsWith(`${CONNECT_REACT_ROOT}/`)
+        ? /\.tsx?$/.test(file)
+        : /\.(?:tsx?|css)$/.test(file),
+    );
   if (!files.length)
     throw new Error('Component/style scan found no source files');
   return inventory([...new Set(files)], (file) =>

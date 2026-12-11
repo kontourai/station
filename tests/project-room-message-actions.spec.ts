@@ -57,7 +57,11 @@ async function operatorJson(
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
   const text = await response.text();
-  return { status: response.status, body: text ? JSON.parse(text) : {} };
+  return {
+    status: response.status,
+    body: text ? JSON.parse(text) : {},
+    retryAfter: response.headers.get('Retry-After'),
+  };
 }
 
 /** SDK client options that act as the operator of the isolated Station. */
@@ -598,9 +602,6 @@ test.describe
     });
     test('history notices at the 500-message limit: Load earlier by keyboard stops with a note, and incoming messages that unload older rows are announced (900px and 1440px)', async () => {
       test.setTimeout(840_000);
-      // Pace the real writes below the runtime's 300 mutations per minute.
-      // The writes span seven rate windows while both readers stay active.
-      const writesPerWindow = 240;
       const room = await operatorJson(`/api/projects/${SLUG}/room`);
       const projectId = room.body.data.scope.localProjectId as string;
       const actorId = room.body.data.actor.id as string;
@@ -614,48 +615,37 @@ test.describe
       });
       expect(created.status, JSON.stringify(created.body)).toBe(200);
       const channelId = created.body.data.channelId as string;
-      let windowStart = Date.now();
-      let inWindow = 0;
+      const messagePath = `/api/projects/${SLUG}/channels/${channelId}/messages`;
       const post = async (text: string) => {
-        const sent = await operatorJson(
-          `/api/projects/${SLUG}/channels/${channelId}/messages`,
-          {
-            method: 'POST',
-            body: {
-              expectedRoomId: channelId,
-              expectedProjectId: projectId,
-              expectedActorId: actorId,
-              intentId: randomUUID(),
-              text,
-            },
+        const request = {
+          method: 'POST',
+          body: {
+            expectedRoomId: channelId,
+            expectedProjectId: projectId,
+            expectedActorId: actorId,
+            intentId: randomUUID(),
+            text,
           },
-        );
+        };
+        let sent = await operatorJson(messagePath, request);
+        // Other operator requests can consume the same mutation budget.
+        if (sent.status === 429 && sent.body.error?.code === 'rate_limited') {
+          const seconds = Number(sent.retryAfter);
+          expect(Number.isSafeInteger(seconds) && seconds > 0).toBe(true);
+          await new Promise((resolve) => setTimeout(resolve, seconds * 1_000));
+          sent = await operatorJson(messagePath, request);
+        }
         expect(sent.status, JSON.stringify(sent.body)).toBe(200);
       };
       const postThrough = async (first: number, last: number) => {
         for (let next = first; next <= last; ) {
-          if (inWindow === writesPerWindow) {
-            await new Promise((resolve) =>
-              setTimeout(
-                resolve,
-                Math.max(0, windowStart + 61_000 - Date.now()),
-              ),
-            );
-            windowStart = Date.now();
-            inWindow = 0;
-          }
-          // Preserve the last row's position while overlapping the HTTP
-          // setup writes. Every row still comes from the real mutation API.
-          const burstSize =
-            next === last
-              ? 1
-              : Math.min(6, last - next, writesPerWindow - inWindow);
+          // Keep the last message ordered while overlapping setup writes.
+          const burstSize = next === last ? 1 : Math.min(6, last - next);
           await Promise.all(
             Array.from({ length: burstSize }, (_, i) =>
               post(`History ${next + i}`),
             ),
           );
-          inWindow += burstSize;
           next += burstSize;
         }
       };

@@ -78,6 +78,10 @@ import type { ProviderSession } from '../adapter-shape.js';
  *   `unresolved`/`stopped-unconfirmed` the session end recorded (the reducer
  *   lets a real settle replace those two).
  *
+ * Claude's SDK task notifications and Agent tool results carry task status
+ * and summaries without the child's model stop reason. The parent result's
+ * stop reason is for the parent turn only.
+ *
  * Status mapping never reads a stop, a kill or an unknown value as success:
  * an unrecognised `task_notification` status is `unresolved`, and an
  * unrecognised or non-terminal `task_updated` status changes nothing.

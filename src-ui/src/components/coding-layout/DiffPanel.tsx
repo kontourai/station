@@ -1,3 +1,7 @@
+import type {
+  TurnPatchComment,
+  TurnPatchCommentAnchor,
+} from '@kontourai/station-contracts/diff-comment';
 import type { PullRequestReviewComment } from '@kontourai/station-contracts/pull-request-provider';
 import {
   type DiffComment,
@@ -6,6 +10,7 @@ import {
   useDeleteDiffCommentMutation,
   useDiffCommentsQuery,
 } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import {
   type DiffLineAnnotation,
   type FileDiffMetadata,
@@ -18,6 +23,7 @@ import {
   CodeView,
   type CodeViewAnnotationArgs,
   type CodeViewDiffItem,
+  type CodeViewHandle,
   type CodeViewItem,
 } from '@pierre/diffs/react';
 import {
@@ -52,6 +58,7 @@ import {
   ExpandAllGlyph,
   WrapGlyph,
 } from './diffGlyphs';
+import turnCommentGutter from './turn-comment-gutter.css?inline';
 
 type DiffCommentSide = DiffComment['side'];
 
@@ -72,6 +79,7 @@ interface DiffCommentAnnotation {
   composing: boolean;
   /** Read-only comments the forge anchored to this line. */
   provider?: PullRequestReviewComment[];
+  turnComments?: TurnPatchComment[];
 }
 
 /** A forge's inline comments on one diff line, read-only. */
@@ -332,6 +340,7 @@ export function ObservedDiffPanel({
   observationKey,
   projectSlug,
   providerComments,
+  turnReview,
 }: {
   diff: string;
   loading?: boolean;
@@ -345,6 +354,15 @@ export function ObservedDiffPanel({
    * comments with a line are placed; the caller lists the rest.
    */
   providerComments?: readonly PullRequestReviewComment[];
+  turnReview?: {
+    comments: readonly TurnPatchComment[];
+    renderLine: (
+      anchor: TurnPatchCommentAnchor,
+      comments: readonly TurnPatchComment[],
+      open: boolean,
+      onToggle: () => void,
+    ) => ReactNode;
+  };
 }) {
   const performanceSurfaceRef = useRef<HTMLDivElement | null>(null);
 
@@ -356,6 +374,19 @@ export function ObservedDiffPanel({
   const createComment = useCreateDiffCommentMutation(projectSlug ?? '');
   const deleteComment = useDeleteDiffCommentMutation(projectSlug ?? '');
   const [composer, setComposer] = useState<ActiveComposer | null>(null);
+  const codeViewRef =
+    useRef<CodeViewHandle<DiffCommentAnnotation, undefined>>(null);
+  const pendingLineScroll = useRef<{
+    id: string;
+    side: DiffCommentSide;
+    lineNumber: number;
+  } | null>(null);
+  useEffect(() => {
+    const line = pendingLineScroll.current;
+    if (!line || !composer) return;
+    pendingLineScroll.current = null;
+    codeViewRef.current?.scrollTo({ ...line, type: 'line', align: 'center' });
+  }, [composer]);
 
   // Light/dark still matters to @pierre/diffs: it sets the diff's
   // color-scheme, which picks the strength of its added/removed tints.
@@ -510,6 +541,17 @@ export function ObservedDiffPanel({
     return byFile;
   }, [providerComments]);
 
+  const turnCommentsByFile = useMemo(() => {
+    const byFile = new Map<string, Map<string, TurnPatchComment[]>>();
+    for (const comment of turnReview?.comments ?? []) {
+      const lines = byFile.get(comment.filePath) ?? new Map();
+      const key = sideLineKey(comment.side, comment.lineNumber);
+      lines.set(key, [...(lines.get(key) ?? []), comment]);
+      byFile.set(comment.filePath, lines);
+    }
+    return byFile;
+  }, [turnReview?.comments]);
+
   // @pierre/diffs' controlled CodeView only refreshes an item's internal
   // record — including re-invoking renderHeaderPrefix/renderHeaderMetadata —
   // when `item.version` changes (components/CodeView.js's `syncItemRecord`:
@@ -529,10 +571,12 @@ export function ObservedDiffPanel({
       const filePath = fileDiff.name;
       const lineComments = commentsByFile.get(filePath);
       const forgeComments = providerByFile.get(filePath);
+      const turnComments = turnCommentsByFile.get(filePath);
       // Annotate every line that has comments, plus the active composer line.
       const keys = new Set<string>([
         ...(lineComments ? lineComments.keys() : []),
         ...(forgeComments ? forgeComments.keys() : []),
+        ...(turnComments ? turnComments.keys() : []),
       ]);
       if (composer && composer.filePath === filePath) {
         keys.add(sideLineKey(composer.side, composer.lineNumber));
@@ -548,6 +592,7 @@ export function ObservedDiffPanel({
           lineNumber,
           metadata: {
             comments: lineComments?.get(key) ?? [],
+            turnComments: turnComments?.get(key),
             ...(forgeComments?.has(key)
               ? { provider: forgeComments.get(key) }
               : {}),
@@ -576,6 +621,7 @@ export function ObservedDiffPanel({
     files,
     commentsByFile,
     providerByFile,
+    turnCommentsByFile,
     composer,
     collapseOverrides,
     fileCounts,
@@ -591,6 +637,22 @@ export function ObservedDiffPanel({
     const filePath = fileOf(item);
     const meta = annotation.metadata;
     if (!meta) return null;
+    if (turnReview)
+      return turnReview.renderLine(
+        { filePath, side: annotation.side, lineNumber: annotation.lineNumber },
+        meta.turnComments ?? [],
+        meta.composing,
+        () =>
+          setComposer(
+            meta.composing
+              ? null
+              : {
+                  filePath,
+                  side: annotation.side,
+                  lineNumber: annotation.lineNumber,
+                },
+          ),
+      );
     if (!commentsEnabled)
       return meta.provider ? (
         <ProviderCommentThread comments={meta.provider} />
@@ -723,17 +785,20 @@ export function ObservedDiffPanel({
 
   const codeView = (
     <CodeView<DiffCommentAnnotation>
+      ref={codeViewRef}
       // Remount on a light/dark flip so the new color-scheme is applied; the
       // token colours themselves are variables and need no re-tokenizing.
       key={theme}
       disableWorkerPool
       items={items}
       renderAnnotation={
-        commentsEnabled || providerByFile.size > 0
+        commentsEnabled || turnReview || providerByFile.size > 0
           ? renderAnnotation
           : undefined
       }
-      renderGutterUtility={commentsEnabled ? renderGutterUtility : undefined}
+      renderGutterUtility={
+        commentsEnabled || turnReview ? renderGutterUtility : undefined
+      }
       renderHeaderPrefix={renderHeaderPrefix}
       renderHeaderMetadata={renderHeaderMetadata}
       options={{
@@ -741,8 +806,31 @@ export function ObservedDiffPanel({
         themeType: theme,
         diffStyle,
         lineDiffType: 'none',
+        enableGutterUtility: Boolean(turnReview),
         overflow: wrap ? 'wrap' : 'scroll',
-        unsafeCSS: LIBRARY_FILE_COUNTS_HIDDEN,
+        unsafeCSS: turnReview
+          ? LIBRARY_FILE_COUNTS_HIDDEN + turnCommentGutter
+          : LIBRARY_FILE_COUNTS_HIDDEN,
+        onLineNumberClick: turnReview
+          ? (line, context) => {
+              if (line.type !== 'diff-line') return;
+              const { annotationSide: side, lineNumber } = line;
+              const filePath = fileOf(context.item);
+              if (
+                !turnCommentsByFile
+                  .get(filePath)
+                  ?.has(sideLineKey(side, lineNumber))
+              )
+                return;
+              setComposer((current) =>
+                current?.filePath === filePath &&
+                current.side === side &&
+                current.lineNumber === lineNumber
+                  ? null
+                  : { filePath, side, lineNumber },
+              );
+            }
+          : undefined,
       }}
     />
   );
@@ -834,6 +922,59 @@ export function ObservedDiffPanel({
             {renderTools('bar')}
           </div>
         )
+      )}
+      {turnReview && hasDiff && (
+        <details className="diff-panel__comment-picker">
+          <summary>Comment on a line</summary>
+          <Select
+            aria-label="Patch line"
+            value=""
+            onChange={(event) => {
+              const [fileIndex, side, line] =
+                event.currentTarget.value.split(':');
+              const file = files[Number(fileIndex)];
+              if (!file || (side !== 'additions' && side !== 'deletions'))
+                return;
+              const id = diffItemId(file, Number(fileIndex));
+              const lineNumber = Number(line);
+              pendingLineScroll.current = { id, side, lineNumber };
+              setComposer({ filePath: file.name, side, lineNumber });
+              setCollapseOverrides((current) =>
+                new Map(current).set(id, false),
+              );
+            }}
+          >
+            <option value="" disabled>
+              Choose a line
+            </option>
+            {files.map((file, index) => (
+              <optgroup key={diffItemId(file, index)} label={file.name}>
+                {file.hunks.flatMap((hunk) =>
+                  (['additions', 'deletions'] as const).flatMap((side) => {
+                    const start =
+                      side === 'additions'
+                        ? hunk.additionStart
+                        : hunk.deletionStart;
+                    const count =
+                      side === 'additions'
+                        ? hunk.additionCount
+                        : hunk.deletionCount;
+                    return Array.from({ length: count }, (_, offset) => {
+                      const line = start + offset;
+                      const key = `${index}:${side}:${line}`;
+                      return (
+                        <option key={key} value={key}>
+                          {side === 'additions' ? 'After' : 'Before'} line{' '}
+                          {line}
+                        </option>
+                      );
+                    });
+                  }),
+                )}
+              </optgroup>
+            ))}
+          </Select>
+        </details>
       )}
       <div className="diff-panel__body">
         {loading && <SkeletonBlock count={2} label="Loading diff" />}
