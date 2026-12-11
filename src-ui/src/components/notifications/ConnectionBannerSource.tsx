@@ -32,7 +32,6 @@ import {
   setStreamConnectionState,
   subscribeStreamConnectionState,
 } from '../../hooks/orchestration/streamConnectionState';
-import { useChatStreamStatus } from '../../hooks/orchestration/useChatStreamStatus';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import {
@@ -40,7 +39,6 @@ import {
   probeServerConnection,
 } from '../../lib/serverHealth';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
-import { useWarningVisibility } from './hidden-warnings';
 
 /**
  * archive#4470: removing the active connection is
@@ -307,48 +305,6 @@ export function ConnectionBannerSource() {
     retry: false,
     staleTime: 60_000,
   });
-
-  const streamStatus = useChatStreamStatus(apiBase);
-  const disruptedSince = stream.disruptedSince;
-  const streamWarning =
-    status === 'connected' &&
-    !blocked &&
-    !credentialOwned &&
-    !pendingApproval &&
-    disruptedSince !== undefined &&
-    (streamStatus?.kind === 'reconnecting' ||
-      streamStatus?.kind === 'catching-up')
-      ? streamStatus.label
-      : undefined;
-  const { hidden, onHide } = useWarningVisibility(
-    `connection-condition:${activeConnection?.id ?? 'local'}`,
-    streamWarning
-      ? {
-          label: `${activeStationName || 'Station'} live updates interrupted`,
-          fingerprint: JSON.stringify([
-            'live-updates-disrupted',
-            disruptedSince,
-          ]),
-        }
-      : disruptedSince === undefined || status === 'error'
-        ? null
-        : undefined,
-  );
-
-  useEffect(() => {
-    if (!streamWarning || !onHide || hidden) return;
-    bannerStore.present({
-      id: BANNER_IDS.liveUpdates,
-      priority: BANNER_PRIORITY.connectionTransient,
-      tone: 'warning',
-      message: streamWarning,
-      ariaLive: 'off',
-      actions: [{ label: 'Hide until it changes', onClick: onHide }],
-    });
-    return () => {
-      bannerStore.dismiss(BANNER_IDS.liveUpdates);
-    };
-  }, [streamWarning, onHide, hidden]);
 
   useEffect(() => {
     if (!showDecision || reason === null) {

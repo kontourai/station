@@ -338,7 +338,7 @@ describe('UsageLimitBanner (#3157)', () => {
         autoResume: undefined,
       }),
     });
-    renderBanner();
+    renderBanner({ hiddenWarnings: true });
     const element = await banner();
     expect(element.textContent).toContain('Usage limit reached');
     expect(element.textContent).not.toMatch(/Resets?\s\d/);
@@ -348,6 +348,11 @@ describe('UsageLimitBanner (#3157)', () => {
     expect(screen.queryByRole('button', { name: /^Resume at/ })).toBeNull();
     expect(button('Resume now')).not.toBeNull();
     expect(button("Don't resume")).toBeNull();
+    const more = button('More usage limit actions');
+    if (more) fireEvent.click(more);
+    expect(
+      screen.queryByRole('menuitem', { name: 'Hide until it changes' }),
+    ).toBeNull();
   });
 
   test('Resume now dispatches the resume and then shows only that it is resuming', async () => {

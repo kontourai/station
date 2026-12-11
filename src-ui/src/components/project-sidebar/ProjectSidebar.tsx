@@ -56,6 +56,7 @@ import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { HomeGlyph, WarningGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryPlacementProvider } from '../LazyBoundary';
+import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import { ResizeEdge } from '../ResizeEdge';
 import {
   Empty,
@@ -643,7 +644,7 @@ function ProjectSidebarImpl() {
                 );
               })}
               {projectsRead.data !== undefined && !effectiveCollapsed && (
-                <HeldReadNote
+                <HideableHeldReadNote
                   since={projectsRead.dataUpdatedAt}
                   failed={Boolean(projectsFailure?.held && projects.length)}
                   warning={{

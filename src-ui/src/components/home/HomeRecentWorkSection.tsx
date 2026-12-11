@@ -25,13 +25,14 @@ import { DisclosureToggle } from '../DisclosureToggle';
 import { ReturnGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
+import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
   type ListRefresh,
   ListRefreshActions,
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
-import { Empty, ErrorState, HeldReadNote, SkeletonList } from '../state';
+import { Empty, ErrorState, SkeletonList } from '../state';
 import { type HomeRowContext, renderHomeWorkRow } from './HomeWorkRow';
 
 const SETTLED_PAGE_SIZE = 5;
@@ -209,7 +210,7 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
           />
           <ReadStatusNote items={props.workItems} />
           {props.workHeld && (
-            <HeldReadNote
+            <HideableHeldReadNote
               since={props.workHeld.since}
               failed={props.workHeld.failed}
               warning={{

@@ -729,6 +729,13 @@ function App({
         onReturnToOutlet={returnToOutlet}
         onSettingsSaved={handleSettingsSaved}
         projectsLoading={projectsLoading}
+        routeProjectName={
+          'projectSlug' in displayCurrentView
+            ? projects.find(
+                (project) => project.slug === displayCurrentView.projectSlug,
+              )?.name
+            : undefined
+        }
         homeContinuation={
           homeSurface.status === 'resolved' ? homeSurface.target : null
         }

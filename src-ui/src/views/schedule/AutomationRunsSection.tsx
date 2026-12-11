@@ -7,12 +7,12 @@ import {
   TimeGlyph,
   WarningGlyph,
 } from '../../components/icons/Glyph';
+import { HideableHeldReadNote } from '../../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../../components/PageSection';
 import { JobDetail } from '../../components/scheduler/JobDetail';
 import { useDeepLinkRunFocus } from '../../components/scheduler/useDeepLinkRunFocus';
 import {
   Empty,
-  HeldReadNote,
   ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
@@ -199,7 +199,7 @@ export function AutomationRunsSection({
     />
   ) : null;
   const heldNote = (
-    <HeldReadNote
+    <HideableHeldReadNote
       className="automation-page__notice"
       since={query.dataUpdatedAt}
       failed={Boolean(failure)}

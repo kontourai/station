@@ -384,6 +384,7 @@ type LayoutStackRecord = Parameters<
  */
 export function LayoutStackHost({
   projectSlug,
+  projectName,
   layoutSlug,
   layout,
   drillIns: declaredDrillIns,
@@ -391,6 +392,7 @@ export function LayoutStackHost({
   builtinCoding,
 }: {
   projectSlug: string;
+  projectName?: string;
   layoutSlug: string;
   layout: LayoutStackRecord;
   /** The declared drill-ins, in rail order (`layout.drillIns`). */
@@ -1335,6 +1337,7 @@ export function LayoutStackHost({
         loading={catalog.isLoading}
         error={catalog.isError}
         projectSlug={projectSlug}
+        projectName={projectName}
         retainedAt={catalog.dataUpdatedAt}
         failure={
           catalog.error
@@ -1372,9 +1375,11 @@ export function LayoutStackHost({
 
 export function ProjectLayoutRenderer({
   projectSlug,
+  projectName,
   layoutSlug,
 }: {
   projectSlug: string;
+  projectName?: string;
   layoutSlug: string;
 }) {
   const layoutQuery = useProjectLayoutQuery(projectSlug, layoutSlug);
@@ -1460,6 +1465,7 @@ export function ProjectLayoutRenderer({
     return (
       <LayoutStackHost
         projectSlug={projectSlug}
+        projectName={projectName}
         layoutSlug={layoutSlug}
         layout={layoutConfig}
         drillIns={resolveLayoutDeclaration(layoutConfig).drillIns ?? []}

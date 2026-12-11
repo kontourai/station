@@ -1003,7 +1003,7 @@ it('removes an existing lost toast when a decision takes ownership', () => {
   expect(toastStore.getSnapshot()).toHaveLength(0);
 });
 
-function renderWarningChrome() {
+function renderWarningChrome(preview = true) {
   const client = new QueryClient();
   const view = render(
     <QueryClientProvider client={client}>
@@ -1014,7 +1014,7 @@ function renderWarningChrome() {
           observation: null,
         }}
       >
-        <HiddenWarningsPreviewContext.Provider value>
+        <HiddenWarningsPreviewContext.Provider value={preview}>
           <ConnectionBannerSource />
           <StationDetailsHost />
           <HiddenWarnings />
@@ -1026,32 +1026,18 @@ function renderWarningChrome() {
   return view;
 }
 
-it('hides one live-update disruption across catch-up and shows the next disruption', async () => {
-  const endpoint = 'https://station.example.test';
-  connectionStatus.status = 'connected';
-  const outageStarted = Date.now() - 5_000;
-  setStreamConnectionState(endpoint, 'interrupted', outageStarted);
-  renderWarningChrome();
-
-  const hide = { name: 'Hide until it changes' };
-  const showAgain = { name: /Show again:.*live updates interrupted/ };
-  fireEvent.click(await screen.findByRole('button', hide));
-  expect(screen.queryByRole('button', hide)).toBeNull();
-  expect(screen.getByRole('button', showAgain)).toBeTruthy();
-
-  act(() => {
-    setStreamConnectionState(endpoint, 'receiving', outageStarted + 1_000);
-  });
-  expect(screen.queryByRole('button', hide)).toBeNull();
-  expect(screen.getByRole('button', showAgain)).toBeTruthy();
-
-  act(() => {
-    setStreamConnectionState(endpoint, 'caught-up', outageStarted + 2_000);
-  });
-  expect(screen.queryByRole('button', showAgain)).toBeNull();
-
-  act(() => {
-    setStreamConnectionState(endpoint, 'interrupted', outageStarted + 2_400);
-  });
-  expect(await screen.findByRole('button', hide)).toBeTruthy();
-});
+it.each([false, true])(
+  'keeps reconnect progress out of Station details with the warning preview %s',
+  async (preview) => {
+    connectionStatus.status = 'connected';
+    setStreamConnectionState(
+      'https://station.example.test',
+      'interrupted',
+      Date.now() - 5_000,
+    );
+    renderWarningChrome(preview);
+    expect(
+      await screen.findByText('No additional Station notices.'),
+    ).toBeTruthy();
+  },
+);

@@ -2,6 +2,7 @@ import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
+import { HideableHeldReadNote } from '../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import { JobDetail, relTime } from '../components/scheduler';
@@ -11,7 +12,6 @@ import { runMatchesLink } from '../components/scheduler/runLink';
 import {
   ErrorState,
   FilteredEmpty,
-  HeldReadNote,
   ReadFailure,
   readFailureRetryable,
   SkeletonBlock,
@@ -306,7 +306,7 @@ export function ScheduleView() {
       : []),
   ].filter((time) => time > 0);
   const heldNote = (
-    <HeldReadNote
+    <HideableHeldReadNote
       since={heldTimes.length ? Math.min(...heldTimes) : 0}
       failed={Boolean(refreshFailed) || runsHeldFailed}
       warning={{

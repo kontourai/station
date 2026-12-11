@@ -2,7 +2,6 @@ import { useOnline } from '../../hooks/useOnline';
 import { messageTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { OfflineGlyph, TimeGlyph } from '../icons/Glyph';
-import { useWarningVisibility } from '../notifications/hidden-warnings';
 import { ErrorState } from './ErrorState';
 import type { RetainedReadFailure } from './useRetainedReadFailure';
 
@@ -67,45 +66,7 @@ interface HeldReadNoteProps {
   className?: string;
 }
 
-interface HeldWarning {
-  id: string;
-  label: string;
-  facts: readonly unknown[];
-}
-
 export function HeldReadNote({
-  warning,
-  ...props
-}: HeldReadNoteProps & { warning?: HeldWarning }) {
-  return warning ? (
-    <HideableHeldReadNote {...props} warning={warning} />
-  ) : (
-    <HeldReadStatus {...props} />
-  );
-}
-
-function HideableHeldReadNote({
-  warning,
-  ...props
-}: HeldReadNoteProps & { warning: HeldWarning }) {
-  const online = useOnline();
-  const { hidden, onHide } = useWarningVisibility(
-    warning.id,
-    !online
-      ? undefined
-      : props.failed
-        ? {
-            label: warning.label,
-            fingerprint: JSON.stringify([props.since, ...warning.facts]),
-          }
-        : null,
-  );
-  return online && hidden ? null : (
-    <HeldReadStatus {...props} onHide={onHide} />
-  );
-}
-
-function HeldReadStatus({
   since,
   failed = false,
   retrying = false,

@@ -90,11 +90,13 @@ function declaredStandardDataAlternative(
 
 export function WorkspacePaneRouteView({
   projectSlug,
+  projectName,
   layoutSlug,
   descriptorId,
   instanceId,
 }: {
   projectSlug: string;
+  projectName?: string;
   layoutSlug?: string;
   descriptorId: string;
   instanceId: string;
@@ -218,6 +220,7 @@ export function WorkspacePaneRouteView({
     catalog.data === undefined ? null : (
       <WorkspacePaneCatalogRefreshNotice
         projectSlug={projectSlug}
+        projectName={projectName}
         retainedAt={catalog.dataUpdatedAt}
         failed={catalog.isRefetchError}
         failure={

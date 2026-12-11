@@ -634,6 +634,7 @@ function ProjectOperatorPage({
                 slug={slug}
                 active={destination === 'tasks'}
                 projectId={project.id}
+                projectName={project.name}
                 projectWorkingDirectory={project.workingDirectory}
                 gitStatus={gitStatus}
                 agents={project.agents}
@@ -715,6 +716,7 @@ function ProjectOperatorPage({
           loading={paneCatalog.isLoading}
           error={paneCatalog.isError}
           projectSlug={slug}
+          projectName={project.name}
           retainedAt={paneCatalog.dataUpdatedAt}
           failure={
             paneCatalog.error

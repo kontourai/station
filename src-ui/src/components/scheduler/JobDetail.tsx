@@ -12,12 +12,12 @@ import { relativeTimeAgo } from '../../utils/relativeTime';
 import { durationText, runInstant } from '../../utils/runTime';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
+import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import { PageSection } from '../PageSection';
 import { StatusChip } from '../StatusChip';
 import {
   Empty,
   ErrorState,
-  HeldReadNote,
   ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
@@ -283,12 +283,12 @@ export function JobDetail({
   // only for a read with nothing to show.
   const historyNotice =
     reversedRuns.length > 0 ? (
-      <HeldReadNote
+      <HideableHeldReadNote
         since={runsQuery.dataUpdatedAt}
         failed={Boolean(historyFailure)}
         warning={{
           id: `automation-run-history:${providerId ?? ''}:${name}`,
-          label: 'Run history could not be refreshed',
+          label: `Run history for ${thisJob ? jobLabel(thisJob) : name} could not be refreshed`,
           facts: [historyFailure?.detail],
         }}
         retrying={historyFailure?.retrying ?? false}

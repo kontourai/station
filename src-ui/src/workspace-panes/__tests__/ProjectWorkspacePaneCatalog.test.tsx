@@ -224,6 +224,7 @@ test('lists a hidden pane refresh warning until the observed failure changes', (
         <ProjectWorkspacePaneModal
           show
           projectSlug="demo"
+          projectName="Demo Project"
           retainedAt={1000}
           failure={failure}
           entries={entries}
@@ -242,7 +243,7 @@ test('lists a hidden pane refresh warning until the observed failure changes', (
   const { rerender } = render(ui('Could not reach Station'));
   const hide = { name: 'Hide until it changes' };
   const again = {
-    name: 'Show again: Panes for demo could not be refreshed',
+    name: 'Show again: Panes for Demo Project could not be refreshed',
   };
   fireEvent.click(screen.getByRole('button', hide));
   expect(screen.queryByRole('button', hide)).toBeNull();

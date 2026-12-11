@@ -11,6 +11,7 @@ import { isProjectPlaceableWorkspacePane } from './workspacePaneHostAdmission';
 
 interface CatalogProps {
   projectSlug?: string;
+  projectName?: string;
   retainedAt?: number;
   failure?: string;
   entries: readonly ResolvedWorkspacePaneCatalogEntry[];
@@ -40,6 +41,7 @@ interface CatalogProps {
 
 function CatalogContents({
   projectSlug,
+  projectName,
   retainedAt,
   failure,
   entries,
@@ -74,6 +76,7 @@ function CatalogContents({
   const refreshNotice = (
     <WorkspacePaneCatalogRefreshNotice
       projectSlug={projectSlug}
+      projectName={projectName}
       retainedAt={retainedAt}
       failure={failure}
       failed={error}

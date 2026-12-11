@@ -9,6 +9,7 @@ import { PageCallout } from '../components/PageCallout';
  */
 interface RefreshNoticeProps {
   projectSlug?: string;
+  projectName?: string;
   retainedAt?: number;
   failure?: string;
   failed?: boolean;
@@ -18,6 +19,7 @@ interface RefreshNoticeProps {
 
 export function WorkspacePaneCatalogRefreshNotice({
   projectSlug,
+  projectName,
   retainedAt,
   failure,
   failed = true,
@@ -28,6 +30,7 @@ export function WorkspacePaneCatalogRefreshNotice({
   return (
     <HideableRefreshNotice
       projectSlug={projectSlug}
+      projectName={projectName}
       retainedAt={retainedAt}
       failure={failure}
       failed={failed}
@@ -38,6 +41,7 @@ export function WorkspacePaneCatalogRefreshNotice({
 
 function HideableRefreshNotice({
   projectSlug,
+  projectName,
   retainedAt,
   failure,
   failed,
@@ -45,10 +49,10 @@ function HideableRefreshNotice({
 }: RefreshNoticeProps) {
   const { hidden, onHide } = useWarningVisibility(
     `workspace-panes:${projectSlug}`,
-    projectSlug && retainedAt
+    projectSlug && projectName && retainedAt
       ? failed
         ? {
-            label: `Panes for ${projectSlug} could not be refreshed`,
+            label: `Panes for ${projectName} could not be refreshed`,
             fingerprint: JSON.stringify([retainedAt, failure]),
           }
         : null

@@ -23,6 +23,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { DashboardGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
+import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
   HeldReadNote,
   ReadFailure,
@@ -1020,7 +1021,7 @@ export function ProjectSidebarBoards({
         );
       })}
       {boards !== undefined && !collapsed && (
-        <HeldReadNote
+        <HideableHeldReadNote
           since={dataUpdatedAt}
           failed={Boolean(failure?.held && visibleRows.length)}
           warning={{

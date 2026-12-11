@@ -176,7 +176,7 @@ function UsageLimitBannerFor({
   const titleId = useId();
   const { hidden, onHide } = useWarningVisibility(
     `usage-limit:${threadId}`,
-    active && recovery && isWaiting(recovery)
+    active && recovery?.usageLimit && recovery.outcome === 'armed'
       ? {
           label: `Usage limit reached · ${chatTitle}`,
           fingerprint: JSON.stringify([
