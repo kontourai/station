@@ -5840,10 +5840,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             chat.conversationId === item.conversationId &&
             chatBelongsToStation(chat, conversationConnection),
         )?.[0]);
-    if (id) requestComposerFocus(id);
+    if (!id) return false;
+    requestComposerFocus(id);
+    return true;
   };
   const openPaletteChatInDock = (item: (typeof taskItems)[number]) => {
-    if (item.environmentId) return;
+    if (item.environmentId) return false;
     if (isFullscreenPlacement) {
       if (
         item.controlMode === 'read-only-attached' &&
@@ -5855,13 +5857,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             sessionId: item.orchestrationThreadId,
           }),
         );
-        return;
+        return false;
       }
       const selected = item.conversationId ?? item.chatSessionId;
       if (inChatsRoute) {
         revealChatInDock(selected ?? null);
-        focusPaletteChatComposer(item);
-        return;
+        return focusPaletteChatComposer(item);
       }
       if (item.projectSlug && !workFacts.get(item.id)?.station) {
         setProject(item.projectSlug);
@@ -5873,7 +5874,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (isMobile) setDockState(true, true);
     else if (isFullscreenPlacement) setDockState(true, false);
     else applyDockSnap('half');
-    focusPaletteChatComposer(item);
+    return focusPaletteChatComposer(item);
   };
   const paletteProjectSlug =
     routeActiveProjectSlug ?? newChatDefaultProjectSlug;
@@ -5975,7 +5976,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             onActivated: revealCenterChat,
             onSelectChat: (item: (typeof taskItems)[number]) => {
               revealCenterChat();
-              focusPaletteChatComposer(item);
+              return focusPaletteChatComposer(item);
             },
             onOpenInDock: openPaletteChatInDock,
             onOpenDockConversation: (

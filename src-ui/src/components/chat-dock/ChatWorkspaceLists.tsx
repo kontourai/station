@@ -159,8 +159,8 @@ export function ChatWorkspaceLists({
   sideChatInventory?: WorkspaceSideChatInventory;
   onShowPalette: (opener: HTMLElement) => void;
   onClosePalette: (restoreFocus: boolean) => void;
-  onSelectChat: (item: HomeWorkItem) => void;
-  onOpenInDock?: (item: HomeWorkItem) => void;
+  onSelectChat: (item: HomeWorkItem) => boolean | void;
+  onOpenInDock?: (item: HomeWorkItem) => boolean | void;
   onOpenDockConversation?: InboxPanelControllerOptions['onOpenConversation'];
   onNewChat: (
     project: { slug: string | null; name: string },
@@ -233,9 +233,9 @@ export function ChatWorkspaceLists({
       onOpenConversation: dock ? onOpenDockConversation : undefined,
       onOpenFailed: setOpenError,
       onActivated: () => {
-        if (dock && onOpenInDock) onOpenInDock(item);
-        else onSelectChat(item);
-        close(false);
+        const focusesChat =
+          dock && onOpenInDock ? onOpenInDock(item) : onSelectChat(item);
+        close(!focusesChat);
       },
     });
   };
