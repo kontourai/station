@@ -6,7 +6,8 @@
     .task-detail__reason,
     .notification-container__overflow
   )
-  .button--link {
+  .button--link,
+:where(.toast-card:not(.toast-card--error)) .toast-card__action--link {
   position: relative;
 }
 
@@ -20,6 +21,7 @@
     .notification-container__overflow
   )
   .button--link::after,
+:where(.toast-card:not(.toast-card--error)) .toast-card__action--link::after,
 .action-overflow__trigger::after,
 .task-notice__details > summary::after,
 .unconfirmed-discard__button::after,

@@ -126,7 +126,7 @@ vi.mock('../../../contexts/NavigationContext', () => {
  * touch-target net reaches them; the exact control list below keeps that
  * caller shape covered as the component changes.
  */
-function presentFixtureNotifications(): void {
+function presentFixtureNotifications(showMenu: boolean): void {
   const now = Date.now();
   notifications = [
     {
@@ -135,7 +135,10 @@ function presentFixtureNotifications(): void {
       type: 'info',
       timestamp: now,
       dismissed: false,
-      actions: [{ label: 'Retry', variant: 'secondary', onClick: () => {} }],
+      actions: [
+        { label: 'Retry', variant: 'secondary', onClick: () => {} },
+        ...(showMenu ? [{ label: 'Mute', onClick: () => {} }] : []),
+      ],
     },
     {
       id: 'station-3513:mid',
@@ -156,17 +159,17 @@ function presentFixtureNotifications(): void {
   ];
 }
 
-function renderFixtureMarkup(): string {
-  presentFixtureNotifications();
+function renderFixtureMarkup(showMenu: boolean): string {
+  presentFixtureNotifications(showMenu);
   const { container, unmount } = render(<NotificationContainer />);
   const markup = container.innerHTML;
   unmount();
   return markup;
 }
 
-function buildFixtureHtml(): string {
+function buildFixtureHtml(showMenu = false): string {
   const css = buildFixtureCss();
-  const markup = renderFixtureMarkup();
+  const markup = renderFixtureMarkup(showMenu);
   return `<!doctype html>
 <html>
   <head>
@@ -231,7 +234,12 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
           reducedMotion: 'reduce',
         });
         try {
-          await page.setContent(buildFixtureHtml());
+          await page.setContent(buildFixtureHtml(true));
+          expect(
+            await page
+              .getByRole('button', { name: 'More actions' })
+              .isVisible(),
+          ).toBe(true);
           const taps = await measureTapAreas(
             page,
             '.toast-card__action--link, .notification-container__overflow .button--link',

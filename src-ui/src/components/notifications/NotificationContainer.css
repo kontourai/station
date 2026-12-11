@@ -110,6 +110,13 @@
   box-shadow: none;
 }
 
+.toast-card:not(.toast-card--error, .toast-card--turn) {
+  padding-inline-end: calc(
+    var(--toast-dismiss-size) +
+    max(var(--k-space-1), (44px - var(--st-control-h-sm)) / 2)
+  );
+}
+
 /* Touch swipe-to-dismiss (useSwipeToDismiss). The card keeps vertical
    scrolling; a horizontal drag moves it and fades it toward the edge. */
 .toast-card--swipe {
@@ -267,6 +274,11 @@
   margin-top: var(--k-space-2);
 }
 
+:where(.toast-card:not(.toast-card--error))
+  > .toast-card__actions:has(> .toast-card__more) {
+  column-gap: max(var(--k-space-2), calc((44px - var(--st-control-h-sm)) / 2));
+}
+
 /* The plain toast's message and actions share a flex row when they fit.
    If the message takes the row, the actions wrap below it.
 
@@ -344,8 +356,11 @@
 .toast-card .toast-card__action--link {
   padding-inline: 0;
   min-inline-size: 44px;
-  min-block-size: 44px;
   justify-content: flex-start;
+}
+
+.toast-card--error .toast-card__action--link {
+  min-block-size: 44px;
 }
 
 .toast-card__action--secondary {

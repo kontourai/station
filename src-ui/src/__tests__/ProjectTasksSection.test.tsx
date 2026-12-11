@@ -1900,7 +1900,7 @@ describe('ProjectTasksSection error state (Review H1)', () => {
           hasTouch: width === 390,
         });
         await page.setContent(
-          `<!doctype html><style>${css}</style>${container.innerHTML}`,
+          `<!doctype html><style>${css}</style><main style="padding-block-end:24px">${container.innerHTML}</main>`,
         );
         const alert = page
           .getByRole('alert')
