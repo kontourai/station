@@ -300,6 +300,7 @@ import {
 import {
   type DelegatedTaskInterruptResult,
   matchFollowUpTargetBinding,
+  PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE,
   PeerDelegationAttemptDuplicateError,
   PeerDelegationAttemptIndeterminateError,
 } from '../../tools/station-control-delegation.js';
@@ -5697,7 +5698,7 @@ export function createOrchestrationRoutes(
         return c.json(
           {
             success: false,
-            error: error.message,
+            error: PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE,
             code: error.code,
             outcome: 'indeterminate',
             retryable: false,

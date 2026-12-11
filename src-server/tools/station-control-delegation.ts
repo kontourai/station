@@ -2236,6 +2236,9 @@ export class PeerDelegationAttemptDuplicateError extends Error {
   }
 }
 
+export const PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE =
+  'The selected Station did not confirm the delegation attempt. It may have started. Check the original attempt before starting another.';
+
 export class PeerDelegationAttemptIndeterminateError extends Error {
   readonly code = 'delegation_attempt_indeterminate';
 
@@ -2243,9 +2246,7 @@ export class PeerDelegationAttemptIndeterminateError extends Error {
     readonly attemptId: string,
     readonly environmentId: string,
   ) {
-    super(
-      `The selected Station did not confirm delegation attempt ${attemptId}. It may have started. Check the original attempt before starting another.`,
-    );
+    super(PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE);
     this.name = 'PeerDelegationAttemptIndeterminateError';
   }
 }

@@ -1258,7 +1258,7 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
           retryable: false,
           details: { attemptId: 'portable-attempt-1', environmentId: PEER_ENV },
         });
-        expect(body.error).toContain('portable-attempt-1');
+        expect(body.error).toContain('Check the original attempt');
         expect(body.error).not.toContain('private peer transport error');
       },
     );
