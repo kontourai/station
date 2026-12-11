@@ -1571,12 +1571,17 @@ describe('ChatInputArea', () => {
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
 
-    const unavailable = await screen.findByText(
-      'Models unavailable while this Station is unreachable',
+    const picker = within(
+      await screen.findByRole('dialog', {
+        name: 'Agent & model',
+        exact: true,
+      }),
     );
     expect(
-      screen.getAllByRole('dialog', { name: 'Agent & model', exact: true }),
-    ).toContain(unavailable.closest('[role=dialog]'));
+      await picker.findByText(
+        'Models unavailable while this Station is unreachable',
+      ),
+    ).toBeTruthy();
   });
 
   test('marks hydrated last-known models stale while keeping them selectable', async () => {
@@ -1674,7 +1679,7 @@ describe('ChatInputArea', () => {
     expect(
       modelButton.querySelector('.chat-input__chip-caption')?.textContent,
     ).toBe('Model');
-    // The source moved from a second visible line into the accessible name:
+    // The source moved from a second visible line into the accessible description:
     // that subline is what made this pill two rows tall on a phone, and the
     // override state stays visible via the pill's own variant class.
     expect(modelButton.getAttribute('aria-description')).toContain(
@@ -1686,7 +1691,7 @@ describe('ChatInputArea', () => {
   // its default alias as "Default (recommended)" — right on an option, and on
   // this pill it told the owner nothing while the dock header, Home and the
   // sidebar named the same session something else.
-  test('names the engine default "Default", keeping the catalog option copy for the accessible name', () => {
+  test('names the engine default "Default", keeping the catalog option copy in the accessible description', () => {
     renderChatInputArea({
       modelProviderLabel: 'Claude Code',
       currentModel: 'default',
@@ -1700,7 +1705,7 @@ describe('ChatInputArea', () => {
     expect(modelButton.textContent).toContain('Default');
     expect(modelButton.textContent).not.toContain('recommended');
     // Nothing is lost: the catalog's own option name still reaches assistive
-    // tech through the accessible name.
+    // tech through the accessible description.
     expect(modelButton.getAttribute('aria-description')).toContain(
       'Default (recommended)',
     );
@@ -1762,7 +1767,10 @@ describe('ChatInputArea', () => {
       currentModel: undefined,
     });
 
-    const modelButton = screen.getByRole('button', {
+    const setup = within(
+      screen.getByRole('dialog', { name: 'Chat settings', exact: true }),
+    );
+    const modelButton = setup.getByRole('button', {
       name: 'Agent & model',
       exact: true,
     });
@@ -1783,7 +1791,7 @@ describe('ChatInputArea', () => {
       availableModels: [{ id: 'opencode/big-pickle', name: 'Big Pickle' }],
     });
 
-    // The source is exposed through the accessible name now rather than a
+    // The source is exposed through the accessible description rather than a
     // second visible line, but it still goes through modelSourceLabel — so
     // this remains a real guard against the internal "runtime" vocabulary
     // leaking to users (docs/design/chat-composer.md §2).
@@ -2887,17 +2895,24 @@ describe('ChatInputArea queued-retry Discard', () => {
   );
 });
 
-test('an unnamed selection uses the Agent & model label', () => {
+test('an unnamed selection uses the Agent & model label and identifies the missing Agent', () => {
   renderChatInputArea({
     agentSlug: '',
     agentLabel: undefined,
+    executionEngineLabel: 'Claude Code',
     currentModel: undefined,
     agentDefaultModel: undefined,
     availableModels: [],
   });
-  expect(screen.getByRole('button', { name: 'Agent & model' })).toBe(
-    screen.getByTestId('run-setup-trigger'),
+  expect(
+    screen.getByTestId('run-setup-trigger').getAttribute('aria-label'),
+  ).toBe('Agent & model');
+  const setup = within(
+    screen.getByRole('dialog', { name: 'Chat settings', exact: true }),
   );
+  expect(
+    setup.getByRole('button', { name: 'Agent: Not reported', exact: true }),
+  ).toBeTruthy();
 });
 
 test.each([undefined, 'claude'])(
@@ -2971,7 +2986,7 @@ test('ACP reply setup uses the connection engine mark', async () => {
   );
 });
 
-test('on a phone, choosing another engine closes Agent & model; another model of the same engine does not', async () => {
+test('on a phone, choosing another engine closes Chat settings; another model of the same engine does not', async () => {
   const mobile = (query: string) => ({
     matches: true,
     addEventListener: vi.fn(),
