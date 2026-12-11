@@ -629,7 +629,10 @@ describe('inbox observation freshness', () => {
           ).toBe(true),
         );
         expect(
-          screen.getByText(newerStream ? 'Needs you' : 'Last known: Needs you'),
+          screen.getByText(
+            newerStream ? 'Needs you' : 'Last known: Needs you',
+            STATUS_COPY,
+          ),
         ).toBeTruthy();
       } finally {
         release();
