@@ -37,8 +37,7 @@
       "status-summary__badge": 1
     },
     "src-ui/src/components/acp-connections/EngineCapabilitySummary.css": {
-      "engine-capability-summary__chip": 1,
-      "engine-capability-summary__chips": 1
+      "engine-capability-summary__chip": 1
     },
     "src-ui/src/components/badges/AchievementsBadge.css": {
       "achievement-unlocked-badge": 1
@@ -50,8 +49,7 @@
       "engine-chip": 1
     },
     "src-ui/src/components/browser-activity/InlineBrowserActivity.css": {
-      "inline-browser-activity__chip": 1,
-      "inline-browser-activity__chips": 1
+      "inline-browser-activity__chip": 1
     },
     "src-ui/src/components/chat-dock/ChatDockInboxPanel.css": {
       "chat-dock-inbox__scope-badge": 1,
@@ -74,7 +72,6 @@
       "start-composer__chip": 1,
       "start-composer__chip-remove": 1,
       "start-composer__chip-text": 1,
-      "start-composer__chips": 1,
       "start-composer__context-chip": 1
     },
     "src-ui/src/components/chat/ChatLinkChip.css": {
@@ -104,7 +101,6 @@
       "chat-input__approval-chip": 1,
       "chat-input__chip-caption": 1,
       "chat-input__chip-caption-engine": 1,
-      "chat-input__chip-stack": 1,
       "chat-status-pill": 1,
       "chat-status-pill-host": 1,
       "composer-attachments__chip": 1,
@@ -117,8 +113,7 @@
       "inbox-row__chip": 1
     },
     "src-ui/src/components/inbox-row/InboxRow.css": {
-      "inbox-row__chip": 1,
-      "inbox-row__chips": 1
+      "inbox-row__chip": 1
     },
     "src-ui/src/components/monitoring/InsightsDashboard.css": {
       "insights-pill": 1,
@@ -129,13 +124,10 @@
     },
     "src-ui/src/components/project-sidebar/ProjectSidebar.css": {
       "sidebar__layout-chip": 1,
-      "sidebar__layout-chip-menu": 1,
-      "sidebar__layout-chips": 1,
-      "sidebar__rail-project-badges": 1
+      "sidebar__layout-chip-menu": 1
     },
     "src-ui/src/components/readiness/ReadinessPanel.css": {
-      "readiness-panel__chip": 1,
-      "readiness-panel__chips": 1
+      "readiness-panel__chip": 1
     },
     "src-ui/src/components/refresh/ListRefresh.css": {
       "list-refresh__pill": 1,
@@ -154,8 +146,7 @@
       "voice-pill": 1
     },
     "src-ui/src/components/trust/TrustPanel.css": {
-      "trust-panel__chip": 1,
-      "trust-panel__chips": 1
+      "trust-panel__chip": 1
     },
     "src-ui/src/components/voice/VoicePill.css": {
       "voice-pill": 1
@@ -186,20 +177,15 @@
     },
     "src-ui/src/pages/NotificationsPage.css": {
       "notifications-page__category-chip": 1,
-      "notifications-page__category-chips": 1,
       "notifications-page__chip-row": 1
     },
     "src-ui/src/pages/ProfilePage.css": {
       "profile-badge": 1,
       "profile-badge-primary": 1,
-      "profile-badge-secondary": 1,
-      "profile-hero-badges": 1
+      "profile-badge-secondary": 1
     },
     "src-ui/src/styles/control-recipes.css": {
       "branch-toolbar__chip": 1
-    },
-    "src-ui/src/views/HomeView.css": {
-      "start-composer__chips": 1
     },
     "src-ui/src/views/MonitoringWidgets.css": {
       "filter-badge-inline": 1,
@@ -228,17 +214,13 @@
       "connections-computers__chip": 1
     },
     "src-ui/src/views/editor-layout.css": {
-      "engine-chip": 1,
-      "managed-engine-notice__badges": 1
+      "engine-chip": 1
     },
     "src-ui/src/views/settings/AutopilotPostureControl.css": {
       "autopilot-chip": 1
     },
     "src-ui/src/views/settings/PeopleSection.css": {
       "people__badge": 1
-    },
-    "src-ui/src/views/task-workspace/TaskCapabilityPath.css": {
-      "task-capability-path__badges": 1
     },
     "src-ui/src/views/task-workspace/review/TaskReviewLayout.css": {
       "review-chip": 1

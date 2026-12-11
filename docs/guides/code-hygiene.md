@@ -247,7 +247,7 @@ reads CSS number syntax, exponents included (`1e2%`, `7e2`).
 ending in `-pill`, `-badge` or `-chip`, BEM elements such as `__chip`, and
 bare roots such as `.badge`. It also sees suffixed roots such as `.foo-pill-sm`
 and camelCase roots such as `.fooChip` in the shell, SDK, Connect and pane
-stylesheets. Use `StatusChip`, `Tag` or `Count` for the shared
+stylesheets. Use plural names such as `__chips` for containers of shared chips. Use `StatusChip`, `Tag` or `Count` for the shared
 appearance. When a root goes away, `npm run ui-css-slop:ratchet -- --update`
 removes it from the baseline. The update command rejects new roots.
 

@@ -260,14 +260,15 @@ test('the CSS gate rejects sub-floor or unproven font math through aliases and t
 test('the chip gate scans package stylesheets and catches suffixed and camelCase roots', () => {
   const { cwd, baseline, sheet, run } = cssFixture();
   writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
-  writeFileSync(sheet, '.card { display: flex; }');
+  const wrapper = '.card__chips, .card__badges, .cardChips { display: flex; }';
+  writeFileSync(sheet, wrapper);
+  expect(run().status).toBe(0);
   for (const [file, root] of [
     ['packages/sdk/src/components/Probe.css', 'foo-pill-sm'],
     ['packages/connect/src/react/Probe.css', 'fooChip'],
     ['src-ui/src/views/Card.css', 'profile-badge-primary'],
     ['src-ui/src/views/Card.css', 'pill-button'],
     ['src-ui/src/views/Card.css', 'Badge'],
-    ['src-ui/src/views/Card.css', 'foo-chips'],
   ]) {
     const target = join(cwd, file);
     mkdirSync(resolve(target, '..'), { recursive: true });
@@ -276,7 +277,7 @@ test('the chip gate scans package stylesheets and catches suffixed and camelCase
     expect(seeded.error).toBeUndefined();
     expect(seeded.status, seeded.stderr).toBe(1);
     expect(seeded.stderr).toContain(`${file}: new chip CSS root .${root}`);
-    writeFileSync(target, '.card { display: flex; }');
+    writeFileSync(target, wrapper);
   }
   expect(run().status).toBe(0);
 }, 60_000);

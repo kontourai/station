@@ -35,7 +35,7 @@
 
 .count-pill--danger {
   background: var(--st-danger-fill);
-  color: white;
+  color: var(--st-on-danger-fill);
 }
 
 .count-pill--warning {

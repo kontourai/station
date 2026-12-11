@@ -355,22 +355,17 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: calc(var(--k-space-4) + var(--k-space-1));
-  height: calc(var(--k-space-4) + var(--k-space-1));
+  --room-avatar-size: calc(var(--k-space-4) + var(--k-space-1));
   margin-right: var(--k-space-1);
 }
 .review-avatar:has(> .review-avatar__starter) {
   margin-right: var(--k-space-4);
 }
 .review-avatar > img {
-  width: 100%;
-  height: 100%;
+  width: var(--room-avatar-size);
+  height: var(--room-avatar-size);
   border-radius: var(--k-radius-sm);
   object-fit: cover;
-}
-.review-avatar .task-room-avatar {
-  width: 100%;
-  height: 100%;
 }
 .review-avatar__starter {
   position: absolute;
@@ -386,7 +381,9 @@
   border-radius: 50%;
   border: 0;
   width: 100%;
+  min-inline-size: 0;
   height: 100%;
+  padding-inline: 0;
   object-fit: cover;
 }
 .review-thread__body {

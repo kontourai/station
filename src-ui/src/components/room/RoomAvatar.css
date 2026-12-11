@@ -1,6 +1,9 @@
 .task-room-avatar {
-  width: var(--room-avatar-size, var(--k-space-6));
-  height: var(--room-avatar-size, var(--k-space-6));
+  inline-size: max-content;
+  min-inline-size: var(--room-avatar-size, var(--k-space-6));
+  aspect-ratio: 1;
+  align-self: start;
+  padding-inline: var(--k-border-thin);
   display: grid;
   place-items: center;
   flex-shrink: 0;

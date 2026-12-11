@@ -640,8 +640,8 @@ function inspectChipRoots(source, file) {
     for (const [, name] of selector.matchAll(/\.([\w-]+)/g)) {
       const root =
         name.match(
-          /^((?:[\w-]+?[-_])?(?:pill|badge|chip)s?(?:-[a-z0-9_]+?)*?)(?=$|--|__)/i,
-        )?.[1] ?? name.match(/^(\w+(?:Pill|Badge|Chip)s?)(?=$|--|__)/)?.[1];
+          /^((?:[\w-]+?[-_])?(?:pill|badge|chip)(?:-[a-z0-9_]+?)*?)(?=$|--|__)/i,
+        )?.[1] ?? name.match(/^(\w+(?:Pill|Badge|Chip))(?=$|--|__)/)?.[1];
       if (
         root &&
         !CHIP_ROOT_EXEMPTIONS.get(file)?.has(root) &&
