@@ -94,6 +94,7 @@
     },
     "chatChannels": { "$ref": "#/$defs/operationalSources" },
     "automationTriggers": { "$ref": "#/$defs/operationalSources" },
+    "standingAgentTemplates": { "$ref": "#/$defs/operationalSources" },
     "providers": {
       "type": "array",
       "maxItems": 64,
