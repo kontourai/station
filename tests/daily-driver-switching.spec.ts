@@ -214,7 +214,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     // before/after comparison a fact about the switch.
     await selectComposerModel(
       page,
-      'Agent & model: Claude, Claude Sonnet 4',
+      'Agent & model: Claude Runtime, Claude Sonnet 4',
       /^Claude Sonnet 4/,
     );
     await closeRunSetup(page);
@@ -260,7 +260,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     // Switch the model IN PLACE through the composer's model picker.
     await selectComposerModel(
       page,
-      'Agent & model: Claude, Claude Sonnet 4',
+      'Agent & model: Claude Runtime, Claude Sonnet 4',
       /^Claude Haiku Mid Switch/,
     );
     // The composer names the switched model, so the switch is visible session
@@ -268,12 +268,15 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(
       await composerModelTrigger(
         page.locator('.chat-dock'),
-        'Agent & model: Claude, Claude Haiku Mid Switch',
+        'Agent & model: Claude Runtime, Claude Haiku Mid Switch',
       ),
       'the composer must name the model the next turn will ask for',
-    ).toHaveAccessibleName('Agent & model: Claude, Claude Haiku Mid Switch', {
-      timeout: 5_000,
-    });
+    ).toHaveAccessibleName(
+      'Agent & model: Claude Runtime, Claude Haiku Mid Switch',
+      {
+        timeout: 5_000,
+      },
+    );
 
     // Turn 2 in the SAME conversation must dispatch the new model, and the
     // switched turn's provenance card must report it.
@@ -1147,7 +1150,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
 
     const modelTrigger = await composerModelTrigger(
       page.locator('.chat-dock'),
-      'Agent & model: Claude, Claude Sonnet 4',
+      'Agent & model: Claude Runtime, Claude Sonnet 4',
     );
     await modelTrigger.click();
     const picker = modelPicker(page);

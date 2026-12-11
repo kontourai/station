@@ -6717,10 +6717,7 @@ for (const width of [320, 390, 1280]) {
       await expect(model.locator('.chat-input__model-name')).toHaveText(
         'Selected Test Model',
       );
-      await expect(model).toHaveAttribute(
-        'title',
-        'Agent & model: Claude, Selected Test Model',
-      );
+      await expect(model).toHaveAccessibleDescription('(agent default)');
       const bounds = (await page
         .getByRole('dialog', {
           name: 'Chat settings',
