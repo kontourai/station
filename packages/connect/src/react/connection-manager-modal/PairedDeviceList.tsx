@@ -62,6 +62,13 @@ function DeviceRow({
   const provenance = describeDeviceProvenance(device);
   const accountBinding = describeDeviceAccountBinding(device);
   const revocation = describeDeviceRevocation(device);
+  const activityDetail =
+    activity.revokedLabel ??
+    (device.connectedClients
+      ? null
+      : activity.recentlyActive
+        ? 'Recent request activity'
+        : activity.lastUsedLabel);
   // station#3845: what this device can delegate NOW, not what it was minted
   // for — its scope is editable, so the claim has to be re-derived.
   const delegation = describeDelegationStanding(device);
@@ -80,7 +87,7 @@ function DeviceRow({
             <span className="station-connect-chip">
               Connected now
               {device.connectedClients.sessionCount > 1
-                ? ` · ${device.connectedClients.sessionCount}`
+                ? ` · ${device.connectedClients.sessionCount} sessions`
                 : ''}
             </span>
           )}
@@ -105,15 +112,11 @@ function DeviceRow({
           {provenance ? ` · ${provenance}` : ''}
           {accountBinding ? ` · ${accountBinding}` : ''}
         </div>
-        <div className="station-connect-row__meta">
-          {activity.revokedLabel ??
-            (device.connectedClients
-              ? `Connected now${device.connectedClients.sessionCount > 1 ? ` · ${device.connectedClients.sessionCount} sessions` : ''}`
-              : activity.recentlyActive
-                ? 'Recent request activity'
-                : activity.lastUsedLabel)}
-          {revocation ? ` · ${revocation}` : ''}
-        </div>
+        {(activityDetail || revocation) && (
+          <div className="station-connect-row__meta">
+            {[activityDetail, revocation].filter(Boolean).join(' · ')}
+          </div>
+        )}
       </div>
       {device.revokedAt === null ? (
         <div className="station-connect-row__actions station-connect-row__actions--static">
