@@ -37,6 +37,7 @@ interface TranscriptVirtualizerProps<Row extends VirtualTranscriptRow> {
   readonly preserveAnchor?: boolean;
   /** Stable transcript-row key requested by a route or palette result. */
   readonly revealRowId?: string;
+  readonly approvalRevealRowId?: string;
   /** Owner-confirmed reader row and viewport offset to restore. */
   readonly restoreAnchor?: { key: string; offset: number };
   readonly restoreAnchorVersion?: number;
@@ -83,6 +84,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
   anchorVersion = 0,
   preserveAnchor = true,
   revealRowId,
+  approvalRevealRowId,
   restoreAnchor,
   restoreAnchorVersion,
   initialAnchor,
@@ -134,11 +136,12 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
       ? { key: mountAnchor.id, offset: mountAnchor.offset }
       : undefined,
   );
+  const requestedRowId = approvalRevealRowId ?? revealRowId;
   const revealSupersedesHandoff =
     handoff !== undefined &&
-    revealRowId !== undefined &&
-    revealRowId !== handoff.key &&
-    rows.some((row) => row.id === revealRowId);
+    requestedRowId !== undefined &&
+    requestedRowId !== handoff.key &&
+    rows.some((row) => row.id === requestedRowId);
   const mountAnchorVersionRef = useRef(anchorVersion);
   const activeHandoff =
     preserveAnchor &&
@@ -310,6 +313,12 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
   }, [scrollElement, virtualizer]);
 
   const revealedRowRef = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!approvalRevealRowId) return;
+    const instance = virtualizerRef.current;
+    // Once the decision control is mounted, the transcript owns its offset.
+    return () => instance.cancelScroll();
+  }, [approvalRevealRowId]);
   // A route anchor can point outside the rendered virtual window. Resolve its
   // row index from the bounded event window, then let the virtualizer own the
   // materialization and scroll correction instead of looking for a recycled
@@ -317,20 +326,20 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
   useLayoutEffect(() => {
     // A cleared request forgets the last reveal, so asking for the same row
     // again (a second tap on the approval pill) scrolls to it again.
-    if (!revealRowId) {
+    if (!requestedRowId) {
       revealedRowRef.current = undefined;
       return;
     }
-    if (revealedRowRef.current === revealRowId) return;
-    const index = rows.findIndex((row) => row.id === revealRowId);
+    if (revealedRowRef.current === requestedRowId) return;
+    const index = rows.findIndex((row) => row.id === requestedRowId);
     if (index < 0) return;
     virtualizerRef.current.scrollToIndex(index, { align: 'center' });
     markTranscriptPhase('virtualizer-scroll-to-index', {
       reason: 'reveal',
       index,
     });
-    revealedRowRef.current = revealRowId;
-  }, [revealRowId, rows]);
+    revealedRowRef.current = requestedRowId;
+  }, [requestedRowId, rows]);
 
   const restoringHandoff = !restoreAnchor && activeHandoff !== undefined;
   const restoreAnchorKey = (restoreAnchor ?? activeHandoff)?.key;

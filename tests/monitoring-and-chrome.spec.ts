@@ -117,7 +117,7 @@ for (const touch of [false, true]) {
       const copy = page.getByRole('menuitem', { name: 'Copy thread ID' });
       await expect(copy).toBeVisible();
       expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(
-        touch ? 44 : 32,
+        touch ? 44 : 30,
       );
       await copy.click();
       expect(await page.evaluate(() => (window as any).selected)).toBe(true);

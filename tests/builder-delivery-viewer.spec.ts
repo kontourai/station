@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import {
   seedE2EFirstRunDecision,
   seedE2EUsageTelemetryDisclosure,
@@ -45,6 +45,21 @@ let workspace = '';
 let secondWorkspace = '';
 let before = '';
 let secondBefore = '';
+
+async function openBuilderLayout(page: Page, uiOrigin: string, slug: string) {
+  await page.goto(`${uiOrigin}/projects/${slug}/layouts/builder-delivery`);
+  await expect(
+    page.getByRole('button', { name: 'Builder sessions', exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(
+    page.getByRole('status', { name: 'Loading extension layout', exact: true }),
+  ).toBeHidden({ timeout: 45_000 });
+  const viewer = page.getByTestId('builder-delivery-viewer');
+  await expect(
+    page.getByText('Loading Builder sessions…', { exact: true }).or(viewer),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(viewer).toBeVisible({ timeout: 20_000 });
+}
 
 function digestTree(root: string) {
   const hash = createHash('sha256');
@@ -382,9 +397,8 @@ test.describe('Builder Delivery Viewer plugin', () => {
   test('renders published trust, invalid artifacts, exact/unmatched joins, and changes no Builder or delivery bytes', async ({
     page,
   }) => {
-    test.setTimeout(90_000);
-    // Independent artifact reads and project transitions each keep their
-    // action deadline; this budget covers the complete multi-step journey.
+    // Each full document load admits the extension before its data is read.
+    test.setTimeout(180_000);
     let releaseRuns: () => void = () => undefined;
     const runsReady = new Promise<void>((resolve) => {
       releaseRuns = resolve;
@@ -409,19 +423,7 @@ test.describe('Builder Delivery Viewer plugin', () => {
       });
     });
     try {
-      await page.goto(
-        `${live.ui}/projects/${project}/layouts/builder-delivery`,
-      );
-      // Cold extension admission and its first data read are separate visible
-      // stages. Both must finish; neither borrows the other's action budget.
-      await expect(
-        page
-          .getByText('Loading Builder sessions…', { exact: true })
-          .or(page.getByTestId('builder-delivery-viewer')),
-      ).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByTestId('builder-delivery-viewer')).toBeVisible({
-        timeout: 20_000,
-      });
+      await openBuilderLayout(page, live.ui, project);
       await page.getByRole('button', { name: /demo in_progress/ }).click();
       await expect(page.getByRole('heading', { name: 'demo' })).toBeVisible({
         timeout: 20_000,
@@ -463,17 +465,7 @@ test.describe('Builder Delivery Viewer plugin', () => {
         body: JSON.stringify({ success: false, error: 'proof failure' }),
       }),
     );
-    await page.goto(
-      `${live.ui}/projects/${secondProject}/layouts/builder-delivery`,
-    );
-    await expect(
-      page
-        .getByText('Loading Builder sessions…', { exact: true })
-        .or(page.getByTestId('builder-delivery-viewer')),
-    ).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId('builder-delivery-viewer')).toBeVisible({
-      timeout: 20_000,
-    });
+    await openBuilderLayout(page, live.ui, secondProject);
     await expect(page.getByRole('heading', { name: 'second' })).toBeVisible({
       timeout: 20_000,
     });

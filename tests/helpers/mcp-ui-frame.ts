@@ -23,20 +23,23 @@ export async function setMcpUiBootConfig(
   page: Page,
   values: { mcpUiHost: boolean; mcpUiFrameOrigin?: string | undefined },
 ) {
-  await page.route('**/api/boot', async (route) => {
-    const response = await route.fetch();
-    const payload = (await response.json()) as {
-      sections?: {
-        config?: {
-          data?: { success?: boolean; data?: Record<string, unknown> };
-        };
+  const response = await page.request.get('/api/boot');
+  if (!response.ok()) {
+    throw new Error(
+      `Reading the Station boot response returned HTTP ${response.status()}`,
+    );
+  }
+  const payload = (await response.json()) as {
+    sections?: {
+      config?: {
+        data?: { success?: boolean; data?: Record<string, unknown> };
       };
     };
-    const config = payload.sections?.config?.data;
-    if (!response.ok() || !config?.success || !config.data) {
-      throw new Error('Station did not supply app config in the boot response');
-    }
-    Object.assign(config.data, values);
-    await route.fulfill({ response, json: payload });
-  });
+  };
+  const config = payload.sections?.config?.data;
+  if (!config?.success || !config.data) {
+    throw new Error('Station did not supply app config in the boot response');
+  }
+  Object.assign(config.data, values);
+  await page.route('**/api/boot', (route) => route.fulfill({ json: payload }));
 }

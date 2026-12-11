@@ -1,0 +1,7 @@
+{
+  "revision": "86f16215015891da3411ae997610143278885969",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed shared popup focus transfer. A menu action can focus the trigger synchronously for a follow-up dialog without dismissing the action first. The ordinary trigger, outside focus, Escape and return focus use the existing popup owners. The guide remains accurate.","inputs":["src-ui/src/components/AnchoredMenu.tsx"]}
+  ]
+}

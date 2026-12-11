@@ -48,9 +48,17 @@ const CHAT = {
  * product instance answering, and a command POST arriving mid-sample would be
  * a mutation this spec did not cause.
  */
-async function stubOrchestrationCommands(
+async function seedRenderStormRoutes(
   page: import('@playwright/test').Page,
 ): Promise<void> {
+  await page.route('**/api/coding/files?**', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: [{ name: 'app.ts', path: 'app.ts', type: 'file' }],
+      },
+    }),
+  );
   await page.route('**/api/orchestration/commands', (route) =>
     route.fulfill({
       status: 200,
@@ -88,7 +96,7 @@ test.describe('Project layout render storm', () => {
   test.beforeEach(async ({ page }) => {
     await seedActiveChats(page, [CHAT]);
     await seedOrchestrationRoutes(page);
-    await stubOrchestrationCommands(page);
+    await seedRenderStormRoutes(page);
   });
 
   test('the settled project-layout route stops rendering', async ({ page }) => {
@@ -99,7 +107,9 @@ test.describe('Project layout render storm', () => {
     // (hidden) on the Chat page beside it (#928 coding stack).
     await selectCodingPane(page, 'Files');
     await expect(page.locator('#chat-workspace-pane')).toHaveCount(1);
-    await expect(page.locator('.file-tree-panel__search-input')).toHaveCount(1);
+    await expect(
+      page.getByRole('searchbox', { name: 'Filter files', exact: true }),
+    ).toHaveCount(1);
 
     const records = await sampleSteadyStateMutations(page);
     console.log(
@@ -118,7 +128,7 @@ test.describe('Project layout render storm', () => {
     try {
       await seedActiveChats(page, [CHAT]);
       await seedOrchestrationRoutes(page);
-      await stubOrchestrationCommands(page);
+      await seedRenderStormRoutes(page);
       await page.goto('/projects/dev/layouts/code?chat=conv-1');
 
       // The phone Coding workspace opens on Chat, then drills into Files.
@@ -129,7 +139,7 @@ test.describe('Project layout render storm', () => {
       await selectCodingPane(page, 'Files');
       await expect(chat).toBeHidden();
       await expect(
-        page.locator('.file-tree-panel__search-input'),
+        page.getByRole('searchbox', { name: 'Filter files', exact: true }),
       ).toBeVisible();
 
       const records = await sampleSteadyStateMutations(page);

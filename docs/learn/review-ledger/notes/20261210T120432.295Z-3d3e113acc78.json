@@ -1,0 +1,7 @@
+{
+  "revision": "903e76b34372a379909279345276a87601864beb",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the coverage matrix Automations row and campaign history and output scope against the exact run identifier, focused row, opaque output request, and the named dialog with exact report text. The fixture now supplies the empty Integrations and ACP catalogs read by the surrounding shell. Verified all five Playwright cases and the focused case failed when the product discarded the run output.","inputs":["tests/schedule-runs.spec.ts"]}
+  ]
+}

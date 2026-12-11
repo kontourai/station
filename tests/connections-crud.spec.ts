@@ -1418,10 +1418,10 @@ test.describe('Connections CRUD', () => {
     // The counts come from one derivation
     // (`views/connections-hub/connection-section-signals.ts`), so this also
     // pins that nothing was invented in the Customize list: the loaded,
-    // empty engine list reads 0, while the one provider still reads 1.
+    // empty engine list has no count chip, while the one provider reads 1.
     const customizeList = page.getByRole('navigation', { name: 'Customize' });
     await expect(
-      customizeList.getByRole('link', { name: /^Engines 0\b/ }),
+      customizeList.getByRole('link', { name: 'Engines', exact: true }),
     ).toBeVisible();
     await expect(
       customizeList.getByRole('link', { name: 'Providers 1', exact: true }),
@@ -1644,13 +1644,19 @@ test.describe('Connections CRUD', () => {
     await fillStable(page, '#int-name', 'Browser Tools');
     await fillStable(page, '#int-cmd', 'npx');
     await fillStable(page, '#int-args', '-y @example/browser-tools');
-    await page.locator('.editor-btn--primary').click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
 
     await expect(page.getByText('Saved')).toBeVisible();
     await expect(page.locator('#int-name')).toHaveValue('Browser Tools');
 
-    await page.getByRole('button', { name: 'Delete' }).click();
-    await page.getByRole('button', { name: 'Delete' }).last().click();
+    await page
+      .getByRole('button', { name: 'More tool server actions' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Delete tool server' })
+      .getByRole('button', { name: 'Delete', exact: true })
+      .click();
 
     await expect(page.locator('#int-name')).not.toBeVisible();
   });
@@ -1722,7 +1728,7 @@ test.describe('Connections CRUD', () => {
   // #1180: `connections-tools` is one of the routes where `SplitPaneLayout`'s
   // mobile detail sheet marks `PageFrame`'s route frame `inert`
   // (PageFrame.tsx:155) while it is open. `DeleteIntegrationModal` opens from
-  // "Delete" INSIDE `IntegrationEditorPanel` — the exact detail content
+  // the tool server's action menu inside `IntegrationEditorPanel` — the detail content
   // `SplitPaneLayout` portals into `PageFrame`'s mobile-detail slot once an
   // integration is selected on a phone — so it used to render as a plain
   // sibling of `SplitPaneLayout`, inside the `inert` its own trigger was
@@ -1738,7 +1744,10 @@ test.describe('Connections CRUD', () => {
 
     await page.getByRole('button', { name: /Filesystem Tools/ }).click();
     await page.waitForSelector('#int-name', { timeout: 15_000 });
-    await page.getByRole('button', { name: 'Delete' }).click();
+    await page
+      .getByRole('button', { name: 'More tool server actions' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
 
     const confirm = page.getByRole('alertdialog', {
       name: 'Delete tool server',
@@ -1746,6 +1755,9 @@ test.describe('Connections CRUD', () => {
     await expect(confirm).toBeVisible();
     const cancel = confirm.getByRole('button', { name: 'Cancel', exact: true });
     await expect(cancel).toBeFocused();
+    await confirm.evaluate((panel) =>
+      Promise.all(panel.getAnimations().map((animation) => animation.finished)),
+    );
     const deleteAction = confirm.getByRole('button', {
       name: 'Delete',
       exact: true,

@@ -1,0 +1,9 @@
+{
+  "revision": "cb7ccbfbfc9356fcf382f1bf903701ee531c7a06",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the mobile Chat outage and delegation journeys against the coverage matrix. The outage still verifies a real retry and retained chats via the current dated status. The delegation journey still verifies the footer above the simulated keyboard, request data and focus return. These are fixture-backed Chromium cases, not device results.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the Project list error, Retry Projects button, actual refetch and retained Board draft. The style fix keeps the documented button reachable after shared compact sizing. The Chromium authoring cases confirm its 44 px minimum in both desktop themes and both phone themes.","inputs":["docs/user/personal-boards.md","src-ui/src/views/personal-board/PersonalBoard.css"]}
+  ]
+}

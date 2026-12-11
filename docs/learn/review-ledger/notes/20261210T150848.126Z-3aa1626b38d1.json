@@ -1,0 +1,29 @@
+{
+  "revision": "c328230ed109370ab2d75c33cfc4380d697e337a",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The native compact textarea and fallback still grow through five content lines and scroll longer drafts. The native cap now uses the textarea's own block padding, matching the fallback calculation. Saved chat openers retain authoritative titles and current request scope.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Traced an externally closed Browser session through its preserved tab, address, named Reopen control and blank-session alternative. The Browser control's 44 px target again wins inside the shared empty state. The session lifecycle and operator steps are unchanged.","inputs":["docs/guides/browser-workspace.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked Customize Providers and Engines on a model-only fixture, including the empty engine list and one provider. Verified that user-managed Tools are created from Add tool server and deleted through More tool server actions. Tool server lifecycle and persistence checks remain in Chromium.","inputs":["docs/guides/connections.md","src-ui/src/contexts/AccountPreferencesProvider.tsx","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the affected phone remote Station, project recovery, Automation list and run history, Home held-result and focus, and plugin permission and removal journeys. Their fixtures and locators follow the same documented surface ownership. Timing assertions measure the settled browser surface and still use the existing geometry and event thresholds.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts","tests/connections-crud.spec.ts","tests/plugin-update.spec.ts","tests/project-architecture.spec.ts","tests/schedule-runs.spec.ts","tests/schedule.spec.ts","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the install preview, later permission decision and the removal confirmation. Cancel returns focus to the persistent plugin action trigger. Plugin removal and retain-data behavior and the scope of the permission decision still match the guide.","inputs":["docs/guides/plugins.md","src-ui/src/views/plugin-management/PluginModalStack.tsx","src-ui/src/views/plugin-management/__tests__/PluginModalStack.test.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the Home browser performance profile and its failed-refresh and recovery sequence. The held-result timestamp and refresh action are the current operator signal. The same authority reads, draft retention, request-timing and performance budgets still gate the profile.","inputs":["docs/guides/testing.md","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the historical Connections captures and the surrounding current Customize directions against the actual Providers and Engines rows. The changes follow current controls in test selectors and do not affect what the walkthrough claims for the historical media.","inputs":["docs/learn/walkthroughs.md","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Traced the browser test changes through separate Providers, Engines and Tool Server sections. The model-only fixture still makes the absence of an engine observable. The browser Tools create/delete path does not alter live smoke admission, credential use, persistence, or cleanup criteria.","inputs":["docs/reference/agent-smoke-confidence.md","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the historical Models screenshot against its evidence and surrounding text. The current test change concerns the zero-count Engines chip and Tool Server controls. The screenshot remains identified as a historical Models example.","inputs":["docs/learn/media/connections-models.png","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the recording's Models and Engines navigation against the historical evidence and the current Customize directions. Moving browser selectors to the current Tool Server actions does not affect the recorded Models and Engines journey.","inputs":["docs/learn/media/connections-tour.webm","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed the historical New Chat start screenshot against the before/after short-prompt journey. The native compact field's five-line height cap and scrolling after that threshold do not change the short draft shown.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed the historical New Chat start screenshot against the before/after short-prompt journey. The native compact field's five-line height cap changes only long drafts. The depicted composer and action remain accurate for the captured text.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

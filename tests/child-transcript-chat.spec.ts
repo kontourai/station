@@ -454,7 +454,12 @@ for (const viewport of [
         );
         if (name === 'Back to parent chat') {
           await page.goto(childUrl);
-          await expect(trail).toBeVisible();
+          await expect(
+            page.getByRole('status', { name: 'Loading Station', exact: true }),
+          ).toBeHidden({ timeout: 20_000 });
+          await expect(trail).toContainText('Review files', {
+            timeout: 15_000,
+          });
         }
       }
     });

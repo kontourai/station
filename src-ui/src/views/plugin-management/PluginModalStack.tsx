@@ -26,6 +26,7 @@ export function PluginModalStack({
   installMessage,
   message,
   removeConfirm,
+  removeReturnFocus,
   removalRetainsData = false,
   layoutAssignment,
   projects,
@@ -71,6 +72,7 @@ export function PluginModalStack({
   installMessage: PluginMessage | null;
   message: PluginMessage | null;
   removeConfirm: string | null;
+  removeReturnFocus?: HTMLElement | null;
   removalRetainsData?: boolean;
   layoutAssignment: {
     pluginName: string;
@@ -200,6 +202,7 @@ export function PluginModalStack({
         <RemovePluginModal
           name={removeConfirm}
           pluginName={removeConfirm}
+          returnFocusTarget={removeReturnFocus}
           retainsData={removalRetainsData}
           proposal={proposal}
           onCancel={onCancelRemove}

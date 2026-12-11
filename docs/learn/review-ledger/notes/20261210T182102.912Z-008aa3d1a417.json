@@ -1,0 +1,9 @@
+{
+  "revision": "a4074e11b571ba8c8c94bfb020940f1febd3da02",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed Settings and Appearance evidence. The theme toggle must commit the new account preference and apply the requested light or dark value. Teardown restores the exact prior stored value, so subsequent Chromium cases can still exercise System. The coverage matrix's settings and platform boundaries remain accurate.","inputs":["tests/settings.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced the required Home module abort to the Safe mode subtitle in SafeModeView and the installed plugin disable and recovery controls. The updated assertion checks the exact Home and paused-code text while preserving the absence of browser bundle requests on both Safe mode entries.","inputs":["tests/shell-safe-mode.spec.ts"]}
+  ]
+}

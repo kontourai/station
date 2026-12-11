@@ -1,0 +1,7 @@
+{
+  "revision": "27d6b3e6582e6aa5fcb1e8f4f1215a8f3c995968",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Inbox browser test against the responsive guide and the shared menu primitive. The desktop Inbox actions menu is rendered in a portal and is identified by its accessible name. The Escape, focus return, snooze, and approval checks still exercise the documented behavior.","inputs":["tests/chat-dock-inbox-open.spec.ts"]}
+  ]
+}

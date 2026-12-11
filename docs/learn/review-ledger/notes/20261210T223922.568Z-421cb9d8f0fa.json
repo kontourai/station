@@ -1,0 +1,7 @@
+{
+  "revision": "3076d0c38427a6ee8e593550a269a85cbaaac301",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed Settings route coverage after the separate Permissions and safety topic landed. The browser spec checks the current rail and exact topic route, follows the Approval guardian explanation, and supplies the same reset provenance on the boot and config reads. The coverage matrix still describes the browser fixtures and their original limits.","inputs":["tests/settings.spec.ts"]}
+  ]
+}

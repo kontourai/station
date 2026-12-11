@@ -389,6 +389,7 @@ async function waitForReady(
 /** Compile the exact disposable instance before its process-start deadline begins. */
 export async function prepareLiveStationBuild(
   live: LiveStation,
+  environment: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
   await runCommand(
     ...stationCommand([
@@ -401,8 +402,8 @@ export async function prepareLiveStationBuild(
     {
       timeoutMs: 180_000,
       env: {
-        ...process.env,
-        PATH: `${NODE_BIN}${delimiter}${process.env.PATH ?? ''}`,
+        ...environment,
+        PATH: `${NODE_BIN}${delimiter}${environment.PATH ?? ''}`,
         STATION_ROOT: stationRootForLiveHome(live.home),
         STATION_HOME: live.home,
       },

@@ -1,5 +1,7 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { expect, type Locator, type Page } from '@playwright/test';
 import {
   buildLongSessionTurns,
@@ -70,6 +72,39 @@ async function mockTimelineReads(
       return rejectUnexpectedFixtureRequest(route);
     return route.fulfill(json({ runs: [] }));
   });
+}
+
+async function mockTimelineSessionInventory(
+  page: Page,
+  entries: {
+    threadId: string;
+    turns: LongSessionEvent[][];
+    isLoaded: boolean;
+  }[],
+) {
+  const sessions = entries.map(
+    ({ threadId, turns, isLoaded }): OrchestrationSessionSummary => ({
+      threadId,
+      provider: 'codex',
+      model: 'gpt-5',
+      projectSlug: 'default',
+      assignedAgentSlug: agentId('station'),
+      status: isLoaded ? 'ready' : 'closed',
+      lifecycleState: isLoaded ? 'idle' : 'completed',
+      controlMode: 'station-owned',
+      answerability: { answerable: true },
+      isLoaded,
+      isPersisted: true,
+      eventCount: turns.flat().length,
+      createdAt: String(turns[0][0].createdAt),
+      updatedAt: String(turns[turns.length - 1][0].createdAt),
+    }),
+  );
+  await page.route('**/api/orchestration/sessions/read-model', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json(sessions))
+      : rejectUnexpectedFixtureRequest(route),
+  );
 }
 
 async function touchTargetSize(locator: Locator) {
@@ -157,6 +192,10 @@ test('conversation timeline restores a checkpoint with bounded refusal copy', as
     turnCount: 30,
     replyText: () => 'Checkpoint restore fixture.',
   });
+  await mockTimelineSessionInventory(page, [
+    { threadId: 'restore-chat', turns: restoreTurns, isLoaded: true },
+    { threadId: 'conversation-timeline', turns: currentTurns, isLoaded: false },
+  ]);
   await mockRuntimeConversation(page, {
     id: 'restore-chat',
     agentSlug: 'station',
@@ -373,6 +412,7 @@ test('conversation timeline crosses execution history, preserves the live draft,
       sessionId: 'conversation-timeline',
       conversationId: 'conversation-timeline',
       agentSlug: 'station',
+      provider: 'codex',
       model: 'gpt-5',
     },
   ]);
@@ -388,6 +428,9 @@ test('conversation timeline crosses execution history, preserves the live draft,
     turnCount: 3,
     promptText: (index) => `Earlier question ${index}`,
   });
+  await mockTimelineSessionInventory(page, [
+    { threadId: 'conversation-timeline', turns: currentTurns, isLoaded: true },
+  ]);
   await mockRuntimeConversation(page, {
     id: 'conversation-timeline',
     agentSlug: 'station',
@@ -594,15 +637,15 @@ test('conversation timeline crosses execution history, preserves the live draft,
       height: expect.any(Number),
       fontSize: '16px',
       borderRadius: '6px',
-      // #4620 restored the native select arrow.
-      appearance: 'auto',
+      appearance: 'none',
     }),
   );
-  expectTouchTarget(
-    await touchTargetSize(
-      page.getByRole('combobox', { name: 'Conversation section' }),
-    ),
-  );
+  const section = page.getByRole('combobox', { name: 'Conversation section' });
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(section).toHaveCSS('appearance', 'auto');
+  await expect(section).toHaveCSS('background-image', 'none');
+  await page.emulateMedia({ forcedColors: 'none' });
+  expectTouchTarget(await touchTargetSize(section));
   for (const name of [
     'Previous turn',
     'Next turn',

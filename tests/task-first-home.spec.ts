@@ -438,12 +438,12 @@ test.describe('Task-first Home (#332, mocked)', () => {
           releaseHistory();
           await expect(loading).toHaveCount(0);
           if (firstRun) {
+            const home = page.getByRole('region', {
+              name: 'Home',
+              exact: true,
+            });
             await expect(
-              page.getByText('Nothing here yet', { exact: true }).or(
-                page.getByRole('heading', {
-                  name: 'Start your first conversation',
-                }),
-              ),
+              home.getByText('Nothing here yet', { exact: true }),
             ).toBeVisible();
           } else {
             await expect(history).toBeVisible();
@@ -1332,6 +1332,11 @@ test.describe('Task-first Home (#332, mocked)', () => {
     page,
   }) => {
     await mockTaskFirstHome(page);
+    await page.route('**/api/projects/creation-requests', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { success: true, data: { available: false } } })
+        : rejectUnexpectedFixtureRequest(route),
+    );
     await page.goto('/');
 
     await expect(page).toHaveURL(/\/$/);
@@ -1348,12 +1353,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
       exact: true,
     });
     const continuation = continueCard.getByRole('button', {
-      name: /^Worker task · task first home .+ Idle · station Codex$/,
+      name: /^Worker task · task first home .+ Idle · Station Codex$/,
     });
     await expect(continuation).toBeVisible();
-    await expect(continuation).toHaveAccessibleName(
-      /^Worker task · task first home .+ Idle · station Codex$/,
-    );
     // With work on the page the start composer is the compact one: no
     // "Using …" caption (design round 2026-10, V1); the Agent chip names
     // what Start will use. It is the one the dock's draft opens with,
@@ -1900,13 +1902,17 @@ test.describe('Task-first Home (#332, mocked)', () => {
       .click();
     const launcher = page.getByRole('dialog', { name: 'Delegate a task' });
     await expect(launcher).toBeVisible();
-    await expect(launcher.getByLabel('Task')).toBeFocused();
+    await expect(
+      launcher.getByRole('textbox', { name: 'Task', exact: true }),
+    ).toBeFocused();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(launcher).toBeVisible();
 
-    await launcher.getByLabel('Task').focus();
-    await expect(launcher.getByLabel('Task')).toBeFocused();
+    await launcher.getByRole('textbox', { name: 'Task', exact: true }).focus();
+    await expect(
+      launcher.getByRole('textbox', { name: 'Task', exact: true }),
+    ).toBeFocused();
     await launcher.getByRole('button', { name: 'Cancel' }).click();
     await expect(launcher).toHaveCount(0);
   });
@@ -2625,7 +2631,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await expect(launcher).toBeVisible();
       await expect(launcher).toContainText('Child worker of');
       await expect(launcher).toContainText('task first home');
-      await expect(launcher.getByLabel('Task')).toBeFocused();
+      await expect(
+        launcher.getByRole('textbox', { name: 'Task', exact: true }),
+      ).toBeFocused();
       await expect(launcher).toContainText('Codex');
       await expect(launcher).toContainText('gpt-5.3-codex · This Station');
       await expect(launcher.getByLabel('Worker')).toHaveCount(0);
@@ -2821,8 +2829,10 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await taskContextTrigger.click();
       const dialog = page.getByRole('dialog', { name: 'Task context' });
       await expect(dialog).toBeVisible();
+      await expect(dialog).toBeFocused();
+      await page.keyboard.press('Tab');
       await expect(
-        page.getByRole('button', { name: 'Close task context' }),
+        dialog.getByRole('button', { name: 'Close task context', exact: true }),
       ).toBeFocused();
       await page.keyboard.press('Shift+Tab');
       await expect(
@@ -3458,9 +3468,16 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
       releaseTaskResponse();
     }
     await failedRead;
+    const heldRead = recentWork.getByRole('status').filter({
+      has: page.getByRole('button', { name: 'Refresh', exact: true }),
+    });
+    await expect(heldRead).toBeVisible();
     await expect(
-      recentWork.getByText('Couldn’t refresh', { exact: true }),
+      heldRead.getByText(/^From \d{1,2}:\d{2}\s*[AP]M$/),
     ).toBeVisible();
+    await expect(
+      heldRead.getByRole('button', { name: 'Refresh', exact: true }),
+    ).toBeEnabled();
     await expect(
       recentWork.getByText(freshTitle, { exact: true }),
     ).toBeVisible();

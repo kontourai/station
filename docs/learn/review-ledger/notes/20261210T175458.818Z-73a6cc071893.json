@@ -1,0 +1,23 @@
+{
+  "revision": "14a57b86de53ad3d86ebe4192da07a8b9c6f0c7d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the formatting of the saved-open options. The Inbox still handles a failed attach with its existing failure message and keeps the prior selection. Missing execution Sessions, failed reads and request cancellation retain their own outcomes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Verified the formatting of the saved-open options. The Inbox still handles a failed attach with its existing failure message and keeps the prior selection. Missing execution Sessions, failed reads and request cancellation retain their own outcomes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Verified the formatting of the saved-open options. The Inbox still handles a failed attach with its existing failure message and keeps the prior selection. Missing execution Sessions, failed reads and request cancellation retain their own outcomes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the formatting of the saved-open options. The Inbox still handles a failed attach with its existing failure message and keeps the prior selection. Missing execution Sessions, failed reads and request cancellation retain their own outcomes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the formatting of the saved-open options. The Inbox still handles a failed attach with its existing failure message and keeps the prior selection. Missing execution Sessions, failed reads and request cancellation retain their own outcomes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Verified the formatting of the saved-open options. The Inbox still handles a failed attach with its existing failure message and keeps the prior selection. Missing execution Sessions, failed reads and request cancellation retain their own outcomes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Verified the formatting of the saved-open options. The Inbox still handles a failed attach with its existing failure message and keeps the prior selection. Missing execution Sessions, failed reads and request cancellation retain their own outcomes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the formatting of the saved-open options. The Inbox still handles a failed attach with its existing failure message and keeps the prior selection. Missing execution Sessions, failed reads and request cancellation retain their own outcomes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Verified the formatting of the saved-open options. The Inbox still handles a failed attach with its existing failure message and keeps the prior selection. Missing execution Sessions, failed reads and request cancellation retain their own outcomes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

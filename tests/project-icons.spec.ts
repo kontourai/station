@@ -288,8 +288,9 @@ test.describe('project icons', () => {
     // --- Home row for the session in that project ------------------------
     const homeRow = page
       .getByRole('region', { name: 'Continue', exact: true })
-      .getByTestId('inbox-row')
-      .filter({ hasText: projectSlug });
+      .getByRole('button', {
+        name: /^Say hello for the project icon journey\./,
+      });
     await expect(homeRow).toBeVisible({ timeout: 30_000 });
     await expect(
       homeRow.locator('.inbox-row__project-accent img'),

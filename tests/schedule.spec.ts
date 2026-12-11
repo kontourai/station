@@ -364,7 +364,9 @@ test.describe('Schedule Page', () => {
     await expect(list).not.toContainText('z-active');
     const mike = page.getByTestId('job-row-z-active');
     await expect(mike.locator('.automations-row__status')).toHaveText('Active');
-    await expect(mike).toContainText(/Every day at 9:00 AM/);
+    await expect(
+      mike.getByText('Every day at 9:00 AM, UTC', { exact: true }),
+    ).toBeVisible();
     await expect(mike).toContainText(/Next: /);
     const alpha = page.getByTestId('job-row-aa-paused');
     await expect(alpha.locator('.automations-row__status')).toHaveText(
@@ -606,12 +608,12 @@ test.describe('Schedule Page', () => {
 
     await menu('Weekly brief', 'Edit');
     const editDialog = page.getByRole('dialog', {
-      name: 'Edit: Weekly brief',
+      name: 'Edit Weekly brief',
       exact: true,
     });
     const instructions = 'Summarize weekly work and risks';
     await editDialog
-      .getByPlaceholder('What should the agent do?')
+      .getByRole('textbox', { name: 'Instructions', exact: true })
       .fill(instructions);
     await expect(editDialog.locator('.schedule__cron-time')).toHaveText(
       /\d{1,2}:\d{2}/,

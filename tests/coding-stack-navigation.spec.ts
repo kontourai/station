@@ -9,7 +9,7 @@ import {
   openCodingView,
   selectCodingPane,
 } from './helpers/coding-stack';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
@@ -466,11 +466,25 @@ test.describe('Coding stack — the dock is left as the reader had it', () => {
     const mac = await page.evaluate(() =>
       navigator.platform.toUpperCase().includes('MAC'),
     );
+    await page.route('**/api/coding/files?**', (route) => {
+      const request = route.request();
+      const project = new URL(request.url()).searchParams.get('projectSlug');
+      return request.method() === 'GET' && project === 'dev'
+        ? route.fulfill({
+            json: {
+              success: true,
+              data: [{ name: 'app.ts', path: 'app.ts', type: 'file' }],
+            },
+          })
+        : rejectUnexpectedFixtureRequest(route);
+    });
     await landOnChat(page);
     await openCodingView(page, 'Files');
-    await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
-    const search = page.locator('.file-tree-panel__search-input');
+    const files = drillInPage(page);
+    await expect(files).toHaveAttribute('data-active', 'true');
+    const search = files.getByRole('searchbox', { name: 'Filter files' });
     await search.fill('two words');
+    await expect(search).toBeFocused();
     // Off macOS Alt+← in a field would be the browser's Back and could leave
     // the layout; the stack takes it and stays on the route. (Synthetic keys
     // do not reach the browser's own accelerators, so this proves the stack's

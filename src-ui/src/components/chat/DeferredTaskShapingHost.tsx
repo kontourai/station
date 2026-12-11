@@ -10,7 +10,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { toastStore } from '../../contexts/ToastContext';
-import { dispatchNewChatIntent } from '../../lib/newChatIntent';
+import { openNewChatDraft } from '../../lib/newChatIntent';
 import {
   TASK_SHAPING_EVENT,
   type TaskShapingRequest,
@@ -26,26 +26,46 @@ export interface TaskShapingOperation {
   dispose: () => void;
 }
 
+const COLD_TASK_DOCK_FRAMES = 600;
+
 export function TaskShapingHost() {
   const authority = useHostRequestAuthorityScope();
   const navigation = useNavigationActions();
   const pending = useRef<TaskShapingOperation | null>(null);
+  const pendingDraft = useRef<AbortController | null>(null);
   const [operation, setOperation] = useState<TaskShapingOperation | null>(null);
   const [Controller, setController] = useState<ComponentType<{
     operation: TaskShapingOperation | null;
   }> | null>(null);
 
   const start = useEffectEvent(async (request: TaskShapingRequest) => {
-    if (pending.current) return;
+    if (pending.current || pendingDraft.current) return;
     if (!request.source) {
-      showChatPageOrDock(() => navigation.setDockState(true, true));
-      if (
-        !dispatchNewChatIntent({
-          taskShaping: true,
-          selection: { context: request.projectSlug ?? '__global__' },
-        })
-      )
-        toastStore.show('Open Chat, then choose New Task again.');
+      const draft = new AbortController();
+      pendingDraft.current = draft;
+      let location = navigationStore.captureLocation();
+      const isCurrent = () =>
+        !draft.signal.aborted &&
+        authority?.isCurrent() !== false &&
+        navigationStore.isCurrentLocation(location);
+      try {
+        const opened = await openNewChatDraft(
+          {
+            taskShaping: true,
+            selection: { context: request.projectSlug ?? '__global__' },
+          },
+          () => {
+            showChatPageOrDock(() => navigation.setDockState(true, true));
+            location = navigationStore.captureLocation();
+          },
+          COLD_TASK_DOCK_FRAMES,
+          isCurrent,
+        );
+        if (!opened && isCurrent())
+          toastStore.show('Open Chat, then choose New Task again.');
+      } finally {
+        if (pendingDraft.current === draft) pendingDraft.current = null;
+      }
       return;
     }
     if (!authority?.isCurrent()) {
@@ -111,6 +131,8 @@ export function TaskShapingHost() {
       const current = pending.current;
       pending.current = null;
       current?.dispose();
+      pendingDraft.current?.abort();
+      pendingDraft.current = null;
     };
   }, []);
   return Controller ? <Controller operation={operation} /> : null;

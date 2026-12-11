@@ -1,0 +1,15 @@
+{
+  "revision": "05ca9035f099ae1a580b3f7a6b32ec348d5cee76",
+
+  "notes": [
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Reviewed the existing child transcript tool colors and capture inputs. The test change applies to the second document navigation in the separate breadcrumb case and leaves the tool rendering fixture and captured image bytes untouched.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Reviewed the existing child transcript tool colors and capture inputs. The test change applies to the second document navigation in the separate breadcrumb case and leaves the tool rendering fixture and captured image bytes untouched.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Reviewed the existing child transcript tool colors and capture inputs. The test change applies to the second document navigation in the separate breadcrumb case and leaves the tool rendering fixture and captured image bytes untouched.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Reviewed the existing child transcript tool colors and capture inputs. The test change applies to the second document navigation in the separate breadcrumb case and leaves the tool rendering fixture and captured image bytes untouched.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the existing child transcript tool colors and capture inputs. The test change applies to the second document navigation in the separate breadcrumb case and leaves the tool rendering fixture and captured image bytes untouched.","inputs":["tests/child-transcript-chat.spec.ts"]}
+  ]
+}

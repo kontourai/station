@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
-import { contrastRatio } from './helpers/color-contrast';
+import { expect, type Page, test } from '@playwright/test';
+import { agentRow } from './helpers/agents-journey';
+import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
 import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 /**
@@ -49,6 +50,12 @@ import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 const THEMES = ['light', 'dark'] as const;
 
+const AGENT_NAME = 'Contrast fixture agent';
+
+function engineLabel(page: Page) {
+  return agentRow(page, AGENT_NAME).getByText('Station', { exact: true });
+}
+
 /**
  * The opaque surfaces a text rule can land on. `--bg-elevated`, `--bg-hover`,
  * `--bg-active`, `--bg-selected` and `--bg-highlight` are the tinted and
@@ -96,6 +103,21 @@ async function mockReady(page: import('@playwright/test').Page) {
       body: JSON.stringify({ success: true, data: body }),
     });
   });
+  await page.route('**/api/agents', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: [
+          {
+            slug: 'contrast-agent',
+            name: AGENT_NAME,
+            engineId: 'station',
+            source: 'custom',
+          },
+        ],
+      },
+    }),
+  );
   await mockShellRecoveryStatus(page);
 }
 
@@ -153,20 +175,12 @@ test.describe('neutral text ramp contrast', () => {
     );
   });
 
-  /**
-   * archive#3140's actual defect. The chip paints its own opaque
-   * `--bg-tertiary`, so its ratio is fixed by the token pair alone and does not
-   * vary with the host — which is why every backdrop below must report the
-   * same number, and why a regression here is a regression everywhere the chip
-   * renders at once.
-   *
-   * The 10px size is the point. `--text-xs` is nowhere near 1.4.3's large-text
-   * threshold (18.66px, or 14px bold), so 4.5:1 is the requirement and
-   * `--text-muted` missed it in both themes.
-   */
-  test('.engine-chip__pill meets normal-text contrast on its own fill, both themes', async ({
+  test('engine label meets normal-text contrast on each backdrop in both themes', async ({
     page,
   }) => {
+    const label = engineLabel(page);
+    await expect(label).toBeVisible();
+    const labelClasses = await label.evaluate((element) => element.className);
     for (const theme of THEMES) {
       await page.evaluate((value) => {
         document.documentElement.setAttribute('data-theme', value);
@@ -174,9 +188,9 @@ test.describe('neutral text ramp contrast', () => {
       for (const backdrop of [...PANEL_BACKDROPS, '--bg-highlight']) {
         const { probe, control } = await mountProbe(
           page,
-          'engine-chip__pill',
+          labelClasses,
           backdrop,
-          'Claude Code',
+          'Station',
         );
         const [probeColor, controlColor, fontSize] = await Promise.all([
           probe.evaluate((el) => getComputedStyle(el).color),
@@ -185,49 +199,34 @@ test.describe('neutral text ramp contrast', () => {
         ]);
         expect(
           probeColor,
-          '.engine-chip__pill must set its own colour — got the inherited one, so the rule no longer matches and this measurement is of body copy',
+          'The engine label supplies its own text colour',
         ).not.toBe(controlColor);
-        // Pinned so the assertion below cannot be satisfied by growing the
-        // text into the large-text exemption instead of fixing the colour.
         expect(
           Number.parseFloat(fontSize),
-          '.engine-chip__pill is normal text under WCAG 1.4.3',
+          'The engine label is normal text under WCAG 1.4.3',
         ).toBeLessThan(18.66);
 
         expect(
           await contrastRatio(probe),
-          `.engine-chip__pill on ${backdrop} in ${theme} theme (WCAG 1.4.3, normal text at ${fontSize})`,
+          `Engine label on ${backdrop} in ${theme} theme (WCAG 1.4.3, normal text at ${fontSize})`,
         ).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
 
-  /**
-   * The chip's fill is opaque, so the host must not move the number. If this
-   * ever disagrees, the chip has started inheriting a translucent surface and
-   * the single measurement above stops covering every place it renders.
-   */
-  test('.engine-chip__pill is host-independent, so one measurement covers every surface it renders on', async ({
+  test('engine label uses the host surface in both themes', async ({
     page,
   }) => {
+    const label = engineLabel(page);
+    await expect(label).toBeVisible();
     for (const theme of THEMES) {
       await page.evaluate((value) => {
         document.documentElement.setAttribute('data-theme', value);
       }, theme);
-      const ratios: number[] = [];
-      for (const backdrop of [...PANEL_BACKDROPS, '--bg-highlight']) {
-        const { probe } = await mountProbe(
-          page,
-          'engine-chip__pill',
-          backdrop,
-          'Claude Code',
-        );
-        ratios.push(Number((await contrastRatio(probe)).toFixed(2)));
-      }
       expect(
-        new Set(ratios).size,
-        `.engine-chip__pill measured ${ratios.join('/')} across backdrops in ${theme} theme — its fill is no longer opaque, so the surfaces it renders on now need measuring individually`,
-      ).toBe(1);
+        (await backgroundPaint(label)).alpha,
+        `Engine label has no fill in the ${theme} theme`,
+      ).toBe(0);
     }
   });
 

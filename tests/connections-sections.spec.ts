@@ -637,21 +637,35 @@ test.describe('Customize page', () => {
     await page.getByRole('button', { name: /Station Docs/ }).click();
     await expect(page).toHaveURL(/\/customize\/tools\/station-docs$/);
     const detailPanel = page.locator('.integration-editor-panel');
+    const moreActions = detailPanel.getByRole('button', {
+      name: 'More tool server actions',
+      exact: true,
+    });
+    const actions = page.getByRole('menu', {
+      name: 'More tool server actions',
+      exact: true,
+    });
+    const deleteAction = actions.getByRole('menuitem', {
+      name: 'Delete',
+      exact: true,
+    });
     await expect(
       detailPanel.getByText('Built in', { exact: true }),
     ).toBeVisible();
+    await moreActions.click();
     await expect(
-      detailPanel.getByRole('button', { name: 'Delete', exact: true }),
-    ).toHaveCount(0);
+      actions.getByRole('menuitem', { name: 'Disable' }),
+    ).toBeVisible();
+    await expect(deleteAction).toHaveCount(0);
+    await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: /Browser Tools/ }).click();
     await expect(page).toHaveURL(/\/customize\/tools\/browser-tools$/);
     await expect(
       detailPanel.getByText('Built in', { exact: true }),
     ).toHaveCount(0);
-    await expect(
-      detailPanel.getByRole('button', { name: 'Delete', exact: true }),
-    ).toBeVisible();
+    await moreActions.click();
+    await expect(deleteAction).toBeVisible();
   });
 });
 

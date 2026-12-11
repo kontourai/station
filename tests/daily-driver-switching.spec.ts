@@ -7,6 +7,7 @@ import {
   CONVERSATION_HANDOFF_DISCLOSURE_LABELS,
   CONVERSATION_HANDOFF_RESET_FIELDS,
 } from '@kontourai/station-contracts/orchestration';
+import { buildThreadUsageTree } from '@kontourai/station-shared/thread-usage-tree';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { createDailyDriverScenarioObservation } from '../scripts/lib/daily-driver-scenario-observation.mjs';
 import {
@@ -899,6 +900,26 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       })),
       extraRoutes: async (path, route) => {
         const method = route.request().method();
+        if (
+          path ===
+            `/api/orchestration/conversations/${HANDOFF_CONVERSATION}/usage-tree` &&
+          method === 'GET'
+        ) {
+          await route.fulfill({
+            json: {
+              success: true,
+              data: buildThreadUsageTree({
+                conversationId: HANDOFF_CONVERSATION,
+                threadId: HANDOFF_SESSION,
+                provider: 'claude',
+                receipts: [],
+                subagents: [],
+                delegates: [],
+              }),
+            },
+          });
+          return true;
+        }
         if (path === '/api/feature-previews' && method === 'GET') {
           await route.fulfill({
             json: {

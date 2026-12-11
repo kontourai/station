@@ -1,0 +1,63 @@
+{
+  "revision": "cb96150b5aba2d10250ceb89190843733aa8e2f1",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Traced the first-send gate to the existing execution target assembly. The explicit selected model still travels on the same orchestration request while picker history saves.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked AccountPreferencesProvider, useSendMessage and the mounted dock test. The provider describes pending writes, the send hook consumes that state, and the dock resolves the saved conversation through the existing controller.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx","src-ui/src/contexts/AccountPreferencesProvider.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked that the model override remains on the bound foreground execution target and that saved Inbox opens continue through the canonical Chat surface.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Documented that the selected model goes out on Start while its picker history saves. Verified that pending approval defaults retain the bounded first-send wait. Checked the Inbox and side-chat return actions against the saved conversation controller.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Traced the account preference mutation and useSendMessage. Pending picker history no longer delays a first turn. The account mutation retry policy and foreground outbox admission are unchanged.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the dock opener now resolves saved conversations from Inbox and the side-chat parent link. It still delegates Project focus and dock placement to the existing reader callback.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the Inbox and side-chat parent handlers against the same scoped reader, Project routing and focus guard used by the saved-chat picker.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the preference provider and first-send consumer. Both use the same account write lifecycle. The consumer distinguishes picker-history writes from writes that can contain approval defaults.","inputs":["docs/design/settings-architecture.md","src-ui/src/contexts/AccountPreferencesContext.tsx","src-ui/src/contexts/AccountPreferencesProvider.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the Inbox stale-response journey, mounted saved-title test and Station authority-scoped conversation resolution. The browser selectors follow the current Inbox search and Details controls.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx","tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked the send hook and its focused model and approval-default cases. The change is at first-send preference settlement. Command expansion, message construction and delivery continue through the documented path.","inputs":["docs/guides/commands.md","src-ui/src/__tests__/useActiveChatSessionMessaging.test.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked that the picker continues saving its account-scoped history through AccountPreferencesProvider and Start sends the selected model from the draft. No connection identity, credential flow or account scope is changed.","inputs":["docs/guides/connections.md","src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Project working-directory case. It keeps the rendered and selected full string, visibly complete leaf and adjacent separator, and requires a single rendered line.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-forms.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked that the Project path preserves single-line overflow at the existing widths. Saved Inbox opens reuse the dock placement and focus behavior on desktop and mobile.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the shared live fixture call sites. The build helper defaults to the caller environment. The paired-chat fixture passes its existing isolated environment before launching either Station.","inputs":["docs/guides/starter-work.md","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the mounted and browser Inbox journeys. The named search and Details controls lead to the same keyboard selection, focus, stale-response, snooze and mark-done assertions.","inputs":["docs/guides/testing.md","tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the live fixture helper used by the Project and Task journeys. The existing one-argument callers still build with process.env and the fixture-owned home.","inputs":["docs/learn/walkthroughs.md","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the dock callbacks against the existing conversation-open endpoint and scoped reader. The endpoint and payload remain the published ones.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked that saved Inbox and parent opens use the conversation response for title and model metadata. The app and Agent setting shapes remain as documented.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the first-send preference guard against ExecutionTarget and model override construction. The account preference mutation and execution target wire shapes are unchanged.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the shared build helper defaults and Project Task fixture callers. The new optional environment is used by the paired-chat fixture and leaves the Project Task setup and receipt assertions intact.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the first-send preference guard and the dock saved-reader caller against the existing SDK requests. The SDK entry points and data contracts are unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked that the selected model override still travels on the first send through the existing session command and receipt. The preference wait is in the browser before dispatch.","inputs":["docs/reference/session-api.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the first-send branch and Skill launch call sites. The picker-history exception is limited to the account-preference wait and leaves Skill launch payloads and seed delivery intact.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked that selecting an Inbox chat or following a side-chat parent link opens the existing conversation with its saved title. The documented conversation, Session and Project relationships are unchanged.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Start gate, saved Inbox reader and shared fixture helper. The guide’s draft model choice still governs the first turn, and the account and Station access checks still apply.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the dock reader changes against the Personal Board chat entry points. The Inbox and side-chat parent handlers do not change Board identity, placement or promotion.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Project Settings working-directory preview. The existing path, truncation and clipboard value remain and are checked across narrow layouts.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the first-send guard against the existing public SDK command and account preference routes. No SDK export or return type changes.","inputs":["packages/sdk/README.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the cited fixture change against this historical capture. Existing Project plus Task captures still call the build helper with its original environment defaults. This record covers source review of the existing capture.","inputs":["docs/learn/media/project-with-task.png","tests/helpers/live-station-task.ts"]}
+  ]
+}

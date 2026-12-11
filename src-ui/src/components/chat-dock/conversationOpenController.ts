@@ -15,7 +15,7 @@ import type { workObservation } from '../../contexts/work-observation';
 import { newerConversationActivity } from '../../utils/conversation-activity';
 
 export type ConversationOpenRecovery = {
-  conversation: ConversationListItem;
+  conversation: Pick<ConversationListItem, 'id' | 'title'>;
   status: 'missing-session' | 'unavailable' | 'error';
   /** The server's answer for this caller; absent when the read failed. */
   callerAccess?: ConversationOpenResolution['callerAccess'];
@@ -36,6 +36,7 @@ interface ConversationOpenDockEffects {
   agentName?: (agentId: string) => string | undefined;
   updateChat: (tabId: string, patch: Partial<ChatUIState>) => void;
   setRecovery: (recovery: ConversationOpenRecovery | null) => void;
+  recoverOnAttachFailure?: boolean;
   /**
    * The caller access last reported for this conversation, if any. A failed
    * read keeps it rather than forgetting it (see the error path below).
@@ -354,7 +355,7 @@ export function conversationOpenPatch(
 
 /** Resolve, open, and bind one picker/recovery row as a single UI command. */
 export async function openConversationForDock(
-  conversation: ConversationListItem | string,
+  conversation: ConversationOpenRecovery['conversation'] | string,
   effects: ConversationOpenDockEffects,
 ): Promise<boolean> {
   const generation = effects.observation?.streamEpochGeneration();
@@ -362,6 +363,10 @@ export async function openConversationForDock(
     effects.observation?.streamEpochGeneration() === generation &&
     effects.isCurrent?.() !== false &&
     (!effects.connection || effects.connection.isCurrent());
+  let transcriptAvailable = false;
+  const shouldShowRecovery = () =>
+    typeof conversation !== 'string' &&
+    (!transcriptAvailable || effects.recoverOnAttachFailure !== false);
   try {
     const resolution = await resolveConversationOpenAuthoritatively(
       typeof conversation === 'string' ? conversation : conversation.id,
@@ -371,6 +376,7 @@ export async function openConversationForDock(
       effects.connection,
     );
     if (!isCurrent()) return false;
+    transcriptAvailable = resolution.transcript.available;
     const outcome = await commitConversationOpen({
       resolution,
       connection: effects.connection,
@@ -383,7 +389,7 @@ export async function openConversationForDock(
     });
     if (!isCurrent()) return false;
     if (outcome.kind === 'recovery') {
-      if (typeof conversation === 'string') return false;
+      if (!shouldShowRecovery()) return false;
       effects.setRecovery(outcome.recovery);
       return true;
     }
@@ -392,7 +398,7 @@ export async function openConversationForDock(
     return true;
   } catch {
     if (!isCurrent()) return false;
-    if (typeof conversation === 'string') return false;
+    if (typeof conversation === 'string' || !shouldShowRecovery()) return false;
     // A failed read says nothing new about this caller's access, so the last
     // answer for the same conversation stands: a retry that fails must not
     // bring back a Start new chat the server already refused.

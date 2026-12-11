@@ -16,6 +16,7 @@ import {
   allocateLiveStation,
   type LiveStation,
   pairBrowserDevice,
+  prepareLiveStationBuild,
   startStation,
   stationRootForLiveHome,
   stopStation,
@@ -300,7 +301,8 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
           XDG_CACHE_HOME: join(fixtureUserHome, 'cache'),
         };
         started.push({ live, environment: stationEnvironment }); // Partial boots also own cleanup.
-        await startStation(live, true, {
+        await prepareLiveStationBuild(live, stationEnvironment);
+        await startStation(live, false, {
           environment: stationEnvironment,
           logFile: testInfo.outputPath(`${station}.log`),
         });

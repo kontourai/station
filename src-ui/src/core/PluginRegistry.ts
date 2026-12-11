@@ -38,6 +38,7 @@ export const PLUGIN_REGISTRY_INVENTORY_TIMEOUT_MS = 8_000;
  */
 export const PLUGIN_REGISTRY_INVENTORY_ATTEMPTS = 3;
 const PLUGIN_REGISTRY_INVENTORY_RETRY_DELAY_MS = 1_000;
+const PLUGIN_REGISTRY_PREFETCHED_CSS_TIMEOUT_MS = 20_000;
 /** Most healthy probes skipped between re-reads of an unavailable inventory. */
 const HEALTHY_PROBE_BACKOFF_CEILING = 7;
 
@@ -94,7 +95,7 @@ function prefetchStylesheet(
   return {
     read() {
       const deadline = AbortSignal.timeout(
-        PLUGIN_REGISTRY_INVENTORY_TIMEOUT_MS,
+        PLUGIN_REGISTRY_PREFETCHED_CSS_TIMEOUT_MS,
       );
       const expire = () => controller.abort(deadline.reason);
       deadline.addEventListener('abort', expire, { once: true });
