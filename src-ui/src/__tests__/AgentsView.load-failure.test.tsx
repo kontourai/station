@@ -6,6 +6,7 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { AgentsView } from '../views/AgentsView';
 import { buildAgentsViewEmptyContent } from '../views/agent-editor/agentsViewHelpers';
@@ -18,7 +19,6 @@ const state = vi.hoisted(() => ({
     data: unknown[] | undefined;
     error?: Error;
   },
-  hiddenWarnings: false,
   query: {
     dataUpdatedAt: 1,
     isLoading: false,
@@ -40,9 +40,6 @@ vi.mock('../contexts/NavigationContext', () => {
 
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => state.query,
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'hidden-warnings', enabled: state.hiddenWarnings }],
-  }),
   useRegistryItemsQuery: (tab: string) =>
     tab === 'agents' ? state.agentCatalog : { data: undefined },
 }));
@@ -75,7 +72,6 @@ vi.mock('../views/agent-editor/AgentsViewEditorPane', () => ({
 afterEach(cleanup);
 beforeEach(() => {
   state.query.refetch.mockClear();
-  state.hiddenWarnings = false;
   state.query.dataUpdatedAt = 1;
   state.listItems = [];
   state.agentCatalog = { data: [] };
@@ -141,19 +137,20 @@ test('Agents offers no agent catalogue, even when a source lists agents', () => 
 });
 
 test('lists the hidden agents warning and restores it when the retained observation changes', () => {
-  state.hiddenWarnings = true;
   state.listItems = [{ id: 'writer', name: 'Writer' }];
   const ui = () => (
-    <AuthorityPersistenceContext.Provider
-      value={{
-        status: 'verified',
-        namespace: 'agents-warning-test',
-        observation: null,
-      }}
-    >
-      <AgentsView agents={[]} availableModels={[]} onNavigate={vi.fn()} />
-      <HiddenWarnings />
-    </AuthorityPersistenceContext.Provider>
+    <HiddenWarningsPreviewContext.Provider value={true}>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'agents-warning-test',
+          observation: null,
+        }}
+      >
+        <AgentsView agents={[]} availableModels={[]} onNavigate={vi.fn()} />
+        <HiddenWarnings />
+      </AuthorityPersistenceContext.Provider>
+    </HiddenWarningsPreviewContext.Provider>
   );
   const { rerender } = render(ui());
   fireEvent.click(

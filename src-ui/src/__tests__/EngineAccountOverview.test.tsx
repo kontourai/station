@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { EngineAccountUsage } from '@kontourai/station-contracts/engine-accounts';
 import { defaultNotificationPreferences } from '@kontourai/station-contracts/notification-preferences';
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -13,6 +14,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import NotificationDeliverySettings from '../views/settings/NotificationDeliverySettings';
 
@@ -623,6 +625,20 @@ test.each([
 );
 
 /** An account page that has opted into the provider's allowance reading. */
+function WarningPreviewFromQuery({ children }: { children: React.ReactNode }) {
+  const { data } = useFeaturePreviewsQuery();
+  return (
+    <HiddenWarningsPreviewContext.Provider
+      value={
+        data?.some(({ id, enabled }) => id === 'hidden-warnings' && enabled) ??
+        false
+      }
+    >
+      {children}
+    </HiddenWarningsPreviewContext.Provider>
+  );
+}
+
 async function renderOptedInAccount(
   engineOn: boolean,
   warningScenario?: {
@@ -708,22 +724,29 @@ async function renderOptedInAccount(
       return new Response('{}', { status: 404 });
     },
   }));
+  const account = (
+    <AuthorityPersistenceContext.Provider
+      value={{
+        namespace: warningScenario ? 'warning-scenario-operator' : null,
+        status: warningScenario ? 'verified' : 'unavailable',
+        observation: null,
+      }}
+    >
+      <EngineAccountOverview
+        connectionId="codex"
+        engine="codex"
+        engineOn={engineOn}
+      />
+      {warningScenario && <NotificationDeliverySettings />}
+    </AuthorityPersistenceContext.Provider>
+  );
   const tree = (
     <QueryClientProvider client={client}>
-      <AuthorityPersistenceContext.Provider
-        value={{
-          namespace: warningScenario ? 'warning-scenario-operator' : null,
-          status: warningScenario ? 'verified' : 'unavailable',
-          observation: null,
-        }}
-      >
-        <EngineAccountOverview
-          connectionId="codex"
-          engine="codex"
-          engineOn={engineOn}
-        />
-        {warningScenario && <NotificationDeliverySettings />}
-      </AuthorityPersistenceContext.Provider>
+      {warningScenario ? (
+        <WarningPreviewFromQuery>{account}</WarningPreviewFromQuery>
+      ) : (
+        account
+      )}
     </QueryClientProvider>
   );
   const mounted = render(tree);

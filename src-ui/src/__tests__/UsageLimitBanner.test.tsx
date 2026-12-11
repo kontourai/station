@@ -19,6 +19,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { UsageLimitBanner } from '../components/chat-dock/UsageLimitBanner';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
@@ -152,40 +153,37 @@ function renderBanner(
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  queryClient.setQueryDefaults(['feature-previews', 'default'], {
-    staleTime: Infinity,
-  });
-  queryClient.setQueryData(
-    ['feature-previews', 'default'],
-    [{ id: 'hidden-warnings', enabled: props.hiddenWarnings ?? false }],
-  );
   const ui = (extra: typeof props = {}) => {
     const { active = true, eventCount = 1 } = { ...props, ...extra };
     return (
       <QueryClientProvider client={queryClient}>
-        <AuthorityPersistenceContext.Provider
-          value={{
-            status: 'verified',
-            namespace: 'usage-limit-warning-test',
-            observation: null,
-          }}
+        <HiddenWarningsPreviewContext.Provider
+          value={props.hiddenWarnings ?? false}
         >
-          <UsageLimitBanner
-            apiBase={API}
-            scope={undefined}
-            session={{
-              id: THREAD,
-              title: 'Weekly planning',
-              usageLimitStopped: active ? true : undefined,
+          <AuthorityPersistenceContext.Provider
+            value={{
+              status: 'verified',
+              namespace: 'usage-limit-warning-test',
+              observation: null,
             }}
-            summary={{
-              threadId: THREAD,
-              eventCount,
-              updatedAt: NOW.toISOString(),
-            }}
-          />
-          <HiddenWarnings />
-        </AuthorityPersistenceContext.Provider>
+          >
+            <UsageLimitBanner
+              apiBase={API}
+              scope={undefined}
+              session={{
+                id: THREAD,
+                title: 'Weekly planning',
+                usageLimitStopped: active ? true : undefined,
+              }}
+              summary={{
+                threadId: THREAD,
+                eventCount,
+                updatedAt: NOW.toISOString(),
+              }}
+            />
+            <HiddenWarnings />
+          </AuthorityPersistenceContext.Provider>
+        </HiddenWarningsPreviewContext.Provider>
       </QueryClientProvider>
     );
   };

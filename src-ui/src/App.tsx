@@ -40,6 +40,7 @@ import { Header } from './components/header/Header';
 import { LazyBoundary } from './components/LazyBoundary';
 import { NativeContextMenuGuard } from './components/NativeContextMenuGuard';
 import { ConnectionBannerSource } from './components/notifications/ConnectionBannerSource';
+import { HiddenWarningsPreviewContext } from './components/notifications/hidden-warnings';
 import {
   SetupReturnNotice,
   StationDetailsHost,
@@ -753,7 +754,7 @@ function App({
       routedView
     );
 
-  return (
+  const shell = (
     <PushNotificationsProvider value={pushNotifications}>
       <ProjectsProvider>
         <TaskShapingHost />
@@ -954,6 +955,13 @@ function App({
         </LayoutChatPlacementContext.Provider>
       </ProjectsProvider>
     </PushNotificationsProvider>
+  );
+  return (
+    <HiddenWarningsPreviewContext.Provider
+      value={visibility.flags.has('hidden-warnings')}
+    >
+      {shell}
+    </HiddenWarningsPreviewContext.Provider>
   );
 }
 

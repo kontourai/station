@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { HomeRecoveryBannerSource } from '../components/notifications/HomeRecoveryBannerSource';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import {
   StationDetailsHost,
   WorkspaceStationState,
@@ -29,9 +30,6 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   useConnections: () => ({ apiBase: state.apiBase }),
 }));
 vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'hidden-warnings', enabled: state.preview }],
-  }),
   useSystemStatusForApiBaseQuery: () => ({
     isFetchedAfterMount: state.fetched,
     isError: false,
@@ -48,18 +46,20 @@ afterEach(() => {
   window.localStorage.clear();
 });
 const view = () => (
-  <AuthorityPersistenceContext.Provider
-    value={{
-      status: 'verified',
-      namespace: 'home-recovery-warning-test',
-      observation: null,
-    }}
-  >
-    <HomeRecoveryBannerSource />
-    <WorkspaceStationState />
-    <StationDetailsHost />
-    <HiddenWarnings />
-  </AuthorityPersistenceContext.Provider>
+  <HiddenWarningsPreviewContext.Provider value={state.preview}>
+    <AuthorityPersistenceContext.Provider
+      value={{
+        status: 'verified',
+        namespace: 'home-recovery-warning-test',
+        observation: null,
+      }}
+    >
+      <HomeRecoveryBannerSource />
+      <WorkspaceStationState />
+      <StationDetailsHost />
+      <HiddenWarnings />
+    </AuthorityPersistenceContext.Provider>
+  </HiddenWarningsPreviewContext.Provider>
 );
 const recovered: HomeRecoveryDisclosure = {
   kind: 'recovered-from-copy',

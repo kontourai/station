@@ -37,6 +37,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { stationQueryDefaults } from '../lib/queryDefaults';
 import { projectWorktreesQueryKey } from '../utils/projectWorktreesQueryKey';
@@ -1701,16 +1702,18 @@ describe('ProjectSettingsView (#250 shell port)', () => {
         const client = new QueryClient();
         const ui = () => (
           <QueryClientProvider client={client}>
-            <AuthorityPersistenceContext.Provider
-              value={{
-                status: 'verified',
-                namespace: 'checkout-warning-test',
-                observation: null,
-              }}
-            >
-              <ProjectSettingsView slug="demo" />
-              <HiddenWarnings />
-            </AuthorityPersistenceContext.Provider>
+            <HiddenWarningsPreviewContext.Provider value={true}>
+              <AuthorityPersistenceContext.Provider
+                value={{
+                  status: 'verified',
+                  namespace: 'checkout-warning-test',
+                  observation: null,
+                }}
+              >
+                <ProjectSettingsView slug="demo" />
+                <HiddenWarnings />
+              </AuthorityPersistenceContext.Provider>
+            </HiddenWarningsPreviewContext.Provider>
           </QueryClientProvider>
         );
         const { rerender } = render(ui());
@@ -2849,16 +2852,18 @@ describe('Kept worktrees in Chat workspace', () => {
     });
     render(
       <QueryClientProvider client={client}>
-        <AuthorityPersistenceContext.Provider
-          value={{
-            status: 'verified',
-            namespace: 'worktree-warning-test',
-            observation: null,
-          }}
-        >
-          <ProjectSettingsView slug="demo" />
-          <HiddenWarnings />
-        </AuthorityPersistenceContext.Provider>
+        <HiddenWarningsPreviewContext.Provider value={true}>
+          <AuthorityPersistenceContext.Provider
+            value={{
+              status: 'verified',
+              namespace: 'worktree-warning-test',
+              observation: null,
+            }}
+          >
+            <ProjectSettingsView slug="demo" />
+            <HiddenWarnings />
+          </AuthorityPersistenceContext.Provider>
+        </HiddenWarningsPreviewContext.Provider>
       </QueryClientProvider>,
     );
     const refetch = () =>

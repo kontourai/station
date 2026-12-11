@@ -8,12 +8,12 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import {
   type UpdateNotice,
   useOpenUpdatesRequest,
   useUpdateNotices,
 } from '../components/updates/updatesEvents';
-
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
@@ -38,12 +38,8 @@ const context = {
   claimedOwnerUnresolved: false,
   isCurrent: () => true,
 };
-let previewEnabled = false;
 vi.mock('@kontourai/station-sdk', () => ({
   useCoreUpdateStatusQuery,
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'hidden-warnings', enabled: previewEnabled }],
-  }),
 }));
 vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
   ...(await importOriginal<
@@ -89,7 +85,6 @@ function HideUpdateNotice({
 }
 
 test('hides a server update until a different target is offered', async () => {
-  previewEnabled = true;
   desktopStatus = {
     currentVersion: '1.0.0',
     latestVersion: '2.0.0',
@@ -97,17 +92,19 @@ test('hides a server update until a different target is offered', async () => {
     updateAvailable: true,
   };
   const ui = () => (
-    <AuthorityPersistenceContext.Provider
-      value={{
-        status: 'verified',
-        namespace: 'update-warning-test',
-        observation: null,
-      }}
-    >
-      <CoreUpdateLaunchCheck apiBase="http://station.test" />
-      <HideUpdateNotice />
-      <HiddenWarnings />
-    </AuthorityPersistenceContext.Provider>
+    <HiddenWarningsPreviewContext.Provider value={true}>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'update-warning-test',
+          observation: null,
+        }}
+      >
+        <CoreUpdateLaunchCheck apiBase="http://station.test" />
+        <HideUpdateNotice />
+        <HiddenWarnings />
+      </AuthorityPersistenceContext.Provider>
+    </HiddenWarningsPreviewContext.Provider>
   );
   const view = render(ui());
   const hide = { name: 'Hide until it changes' };
@@ -137,28 +134,29 @@ function feedResponse(
   } as Response;
 }
 test('hides a mobile update until the release version changes', async () => {
-  previewEnabled = true;
   isMobile = true;
   let version = '2.0.0';
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
     feedResponse(version),
   );
   const ui = (feedId: number) => (
-    <AuthorityPersistenceContext.Provider
-      value={{
-        status: 'verified',
-        namespace: 'mobile-update-warning-test',
-        observation: null,
-      }}
-    >
-      <CoreUpdateLaunchCheck
-        key={feedId}
-        apiBase="http://station.test"
-        {...feedProps}
-      />
-      <HideUpdateNotice target="desktop" />
-      <HiddenWarnings />
-    </AuthorityPersistenceContext.Provider>
+    <HiddenWarningsPreviewContext.Provider value={true}>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'mobile-update-warning-test',
+          observation: null,
+        }}
+      >
+        <CoreUpdateLaunchCheck
+          key={feedId}
+          apiBase="http://station.test"
+          {...feedProps}
+        />
+        <HideUpdateNotice target="desktop" />
+        <HiddenWarnings />
+      </AuthorityPersistenceContext.Provider>
+    </HiddenWarningsPreviewContext.Provider>
   );
   const view = render(ui(1));
   const hide = { name: 'Hide until it changes' };
@@ -185,7 +183,6 @@ function expectQueryEnabled(enabled: boolean) {
 }
 
 beforeEach(() => {
-  previewEnabled = false;
   isMobile = false;
   isDesktop = false;
   desktopStatus = undefined;

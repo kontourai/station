@@ -44,11 +44,6 @@ const inert = vi.hoisted(() => ({
   variables: undefined,
 }));
 
-vi.mock('@kontourai/station-sdk', async (original) => ({
-  ...(await original<typeof import('@kontourai/station-sdk')>()),
-  useFeaturePreviewsQuery: () => ({ data: [] }),
-}));
-
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/ApiBaseContext')>()),
   useHostRequestAuthorityScope: () => null,

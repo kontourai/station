@@ -1,6 +1,12 @@
 import { defaultStorage } from '@kontourai/station-connect';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+} from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { isRecord } from '../../utils/isRecord';
@@ -67,14 +73,11 @@ function reportSave(saved: boolean) {
   }
 }
 
+export const HiddenWarningsPreviewContext = createContext(false);
+
 function useWarningNamespace() {
   const { namespace } = useAuthorityPersistence();
-  const { data } = useFeaturePreviewsQuery(undefined, {
-    enabled: namespace !== null,
-  });
-  return data?.some(({ id, enabled }) => id === 'hidden-warnings' && enabled)
-    ? namespace
-    : null;
+  return useContext(HiddenWarningsPreviewContext) ? namespace : null;
 }
 
 /** An unobserved fact is undefined. Null is a confirmed recovery. */
