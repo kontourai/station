@@ -2251,7 +2251,8 @@ On desktop, the Chats toggle shows the working count and unread indicator
 while the list is closed. A Chat pane at least 640 pixels wide can show the
 Chats column beside the conversation. Drag the divider or use its arrow
 keys to resize the column. Double-click the divider to reset it. Station
-remembers the width on this device. In a narrower pane, Chats fills the
+remembers the width on this device. If a vertical display crease crosses the
+pane, it fixes the divider in place. In a narrower pane, Chats fills the
 conversation area and Back returns to the conversation. Phones use the
 grouped Chats list. Ctrl+O (Command+O on Mac) opens the chat palette.
 

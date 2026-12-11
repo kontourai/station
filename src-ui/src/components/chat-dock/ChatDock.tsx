@@ -1824,7 +1824,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setMobileInboxOpen,
     setActiveChat,
   ]);
-  useFoldSplit(workspaceRowRef);
+  const workspaceFold = useFoldSplit(workspaceRowRef);
   useFoldSplit(readerRef);
   // The dock as it was before a phone draft forced it to full height, so a
   // dismissed draft puts it back and a started one opens its chat at that
@@ -6646,9 +6646,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ...desktopInboxPanelProps,
                               onNewChat: openNewChatFromDesktopInbox,
                               exiting: inboxPresence.exiting,
-                              maxWidth: previewInboxColumn
-                                ? inboxMaxWidth
-                                : undefined,
+                              maxWidth:
+                                previewInboxColumn &&
+                                workspaceFold?.axis !== 'vertical'
+                                  ? inboxMaxWidth
+                                  : undefined,
                             }}
                             pending={null}
                           />

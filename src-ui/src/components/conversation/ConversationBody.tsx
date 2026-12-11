@@ -2439,7 +2439,7 @@ function LiveConversationBody({
               // The status pill owns turn activity for a live chat.
               suppressActivity: statusInPill || Boolean(streamStatus),
               statusShownElsewhere: statusInPill,
-              // The pill or stall notice presents the silence.
+              // The stall notice presents the silence.
               progressSilenceShownElsewhere: Boolean(
                 turnProgressSilence && turnInFlight,
               ),
@@ -3253,8 +3253,7 @@ function LiveConversationBody({
           </StatusChip>
         </div>
       )}
-      {(!statusInPill || !activeSession.conversationActivity) &&
-        turnProgressSilence &&
+      {turnProgressSilence &&
         turnInFlight &&
         activeSession.activityHint?.kind !== 'retrying' && (
           <div
@@ -3283,6 +3282,17 @@ function LiveConversationBody({
                 'the agent'
               }
             />
+            {(!chatWorkspace || !stopInPill) && (
+              <>
+                {'. '}
+                <ConversationStopControl
+                  onCancel={chatInput.handleCancel}
+                  stopPending={!!activeSession.stopPending}
+                >
+                  Stop this turn
+                </ConversationStopControl>
+              </>
+            )}
           </div>
         )}
       {activeSession.replay?.mode === 'timeline' ? (

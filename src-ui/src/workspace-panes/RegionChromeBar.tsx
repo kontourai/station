@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import type { OverflowAction } from '../components/ActionOverflowMenu';
 import { AnchoredMenu } from '../components/AnchoredMenu';

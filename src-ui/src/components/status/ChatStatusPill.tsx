@@ -374,7 +374,12 @@ export function ChatStatusPill({
       )}
       {current.clockFrom !== undefined && (
         <>
-          <span aria-hidden="true">·</span>
+          <span
+            className="chat-status-pill__clock-separator"
+            aria-hidden="true"
+          >
+            ·
+          </span>
           <PillClock from={current.clockFrom} />
         </>
       )}

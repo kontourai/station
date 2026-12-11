@@ -88,9 +88,9 @@ describe('deriveChatStatus — one status, by priority', () => {
         sendAwaitingTurnStart: true,
         activity: openTurn,
       })?.label,
-    ).toBe('Running');
+    ).toBe('Working');
   });
-  test('does not report a cached active turn as Running when its observation failed', () => {
+  test('does not report a cached active turn as Working when its observation failed', () => {
     const status = deriveChatStatus({
       ...base,
       turnLive: true,
@@ -206,7 +206,7 @@ describe('deriveChatStatus — one status, by priority', () => {
       deriveChatStatus({ ...base, turnLive: true, activity: openTurn }),
     ).toMatchObject({
       kind: 'working',
-      label: 'Running',
+      label: 'Working',
       clockFrom: Date.parse('2026-09-29T00:00:00Z'),
     });
     expect(deriveChatStatus(base)).toBeUndefined();
@@ -285,7 +285,7 @@ describe('ChatStatusPill', () => {
     act(() => {
       vi.advanceTimersByTime(CHAT_STATUS_CELEBRATE_MS + 10);
     });
-    expect(label()).toBe('Running');
+    expect(label()).toBe('Working');
   });
 
   test('the settle ends on time even when the state changes again during it', () => {
@@ -310,7 +310,7 @@ describe('ChatStatusPill', () => {
     act(() => {
       vi.advanceTimersByTime(CHAT_STATUS_CELEBRATE_MS);
     });
-    expect(label()).toBe('Running');
+    expect(label()).toBe('Working');
   });
 
   test('the ticking clock re-renders only itself, never its host', () => {
@@ -342,7 +342,7 @@ describe('ChatStatusPill', () => {
     render(<ChatStatusPill status={working} />);
     const live = screen.getByRole('status');
     expect(live.getAttribute('aria-live')).toBe('polite');
-    expect(live.textContent).toBe('Running');
+    expect(live.textContent).toBe('Working');
   });
 
   test('compact approvals announce the pending count and count changes', () => {
@@ -371,36 +371,47 @@ describe('ChatStatusPill', () => {
     ).toBeTruthy();
   });
 
-  test('shows the current tool without announcing tool or clock changes', () => {
-    const running = (name: string) =>
-      deriveChatStatus({
-        ...base,
-        turnLive: true,
-        activity: {
-          ...openTurn,
-          runningTools: [
-            { name, callId: name, startedAt: '2026-09-29T00:01:00Z' },
-          ],
-        },
-      });
-    const view = render(<ChatStatusPill status={running('bash')} />);
-    const live = () => screen.getByRole('status').textContent;
-    expect(live()).toBe('Running');
-    expect(
-      document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Running · Bash');
-    view.rerender(
-      <ChatStatusPill
-        status={running(
-          'npm run gate:for -- a/very/long/project/path/Dockerfile',
-        )}
-      />,
-    );
-    expect(live()).toBe('Running');
-    expect(
-      document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Running · Npm run gate:for -- a/very/long/project/path/Dockerfile');
-  });
+  test.each([
+    { showRunningTool: false, label: 'Working' },
+    { showRunningTool: true, label: 'Running' },
+  ])(
+    '$label announces status without announcing tool or clock changes',
+    ({ showRunningTool, label }) => {
+      const running = (name: string) =>
+        deriveChatStatus({
+          ...base,
+          turnLive: true,
+          showRunningTool,
+          activity: {
+            ...openTurn,
+            runningTools: [
+              { name, callId: name, startedAt: '2026-09-29T00:01:00Z' },
+            ],
+          },
+        });
+      const view = render(<ChatStatusPill status={running('bash')} />);
+      const live = () => screen.getByRole('status').textContent;
+      expect(live()).toBe(label);
+      expect(
+        document.querySelector('.chat-status-pill__label')?.textContent,
+      ).toBe(showRunningTool ? `${label} · Bash` : label);
+      view.rerender(
+        <ChatStatusPill
+          status={running(
+            'npm run gate:for -- a/very/long/project/path/Dockerfile',
+          )}
+        />,
+      );
+      expect(live()).toBe(label);
+      expect(
+        document.querySelector('.chat-status-pill__label')?.textContent,
+      ).toBe(
+        showRunningTool
+          ? `${label} · Npm run gate:for -- a/very/long/project/path/Dockerfile`
+          : label,
+      );
+    },
+  );
 });
 
 test.each([

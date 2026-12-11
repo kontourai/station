@@ -56,6 +56,7 @@ export interface ChatStatusInput {
   inputCount?: number;
   stream?: ChatStreamStatus;
   turnLive: boolean;
+  showRunningTool?: boolean;
   /** Paused for the user with no approval behind it (needs input). */
   waitingOnUser: boolean;
   activity?: ConversationTurnActivity;
@@ -221,18 +222,24 @@ export function deriveChatStatus(
   }
   const details: ChatStatus['details'] = [];
   const running = turnToolsRunning(activity);
-  const runningTool = running ? activity?.runningTools?.at(-1) : undefined;
+  const runningLabel = input.showRunningTool
+    ? SESSION_STATUS_WORDS.running
+    : 'Working';
+  const runningTool =
+    input.showRunningTool && running
+      ? activity?.runningTools?.at(-1)
+      : undefined;
   const toolName = runningTool && formatToolName(runningTool.name);
   const tool = toolName && toolName[0].toUpperCase() + toolName.slice(1);
   let label = running
-    ? SESSION_STATUS_WORDS.running
+    ? runningLabel
     : input.activityHint?.kind === 'thinking'
       ? 'Thinking'
       : input.activityHint?.kind === 'compacting'
         ? 'Compacting'
         : input.activityHint?.kind === 'requesting'
           ? 'Preparing'
-          : SESSION_STATUS_WORDS.running;
+          : runningLabel;
   if (input.activityHint?.kind === 'retrying') {
     label = 'Retrying';
     details.push({ text: retryActivityLabel(input.activityHint) });
@@ -252,7 +259,7 @@ export function deriveChatStatus(
     tone: 'active',
     glyph: 'working',
     label,
-    tool: label === SESSION_STATUS_WORDS.running ? tool : undefined,
+    tool: label === runningLabel ? tool : undefined,
     clockFrom,
     details,
     action: 'details',
