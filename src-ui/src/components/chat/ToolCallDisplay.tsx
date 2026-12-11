@@ -1,3 +1,4 @@
+import type { McpAppPreviewReference } from '@kontourai/station-contracts/board';
 import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import { parseMcpToolRef } from '@kontourai/station-contracts/layout';
 import { runtimeEventContentForDisplay } from '@kontourai/station-contracts/runtime-event-content';
@@ -136,6 +137,7 @@ export interface ToolCallData {
   /** A Claude Code Artifact publish's page; see `claude-artifact-link.ts`. */
   claudeArtifact?: unknown;
   appearanceProposal?: unknown;
+  mcpAppPreview?: McpAppPreviewReference;
   state?: string;
   progressMessage?: string;
   /** When the call started (ISO), for a running row's elapsed time. */
@@ -501,6 +503,7 @@ function ToolCallRow({
             toolCallId: id,
             args,
             result: toolCall.output ?? toolCall.result,
+            source: toolCall.mcpAppPreview,
           }}
         />
       )}

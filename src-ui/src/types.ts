@@ -264,6 +264,7 @@ export interface ChatMessage {
     result?: any;
     output?: any;
     htmlReply?: import('@kontourai/station-contracts/html-reply').HtmlReplyReference;
+    mcpAppPreview?: import('@kontourai/station-contracts/board').McpAppPreviewReference;
     claudeArtifact?: import('@kontourai/station-contracts/claude-artifact').ClaudeArtifactLink;
     stationControlRefusal?: import('@kontourai/station-contracts/station-control-refusal').StationControlRefusalView;
     /** chat-24: see `MessagePart.modelReroute`. */

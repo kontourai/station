@@ -35,6 +35,7 @@ export function conversationPartToContentParts(
     result: part.result,
     output: part.output,
     ...(part.htmlReply ? { htmlReply: part.htmlReply } : {}),
+    ...(part.mcpAppPreview ? { mcpAppPreview: part.mcpAppPreview } : {}),
     ...(part.claudeArtifact ? { claudeArtifact: part.claudeArtifact } : {}),
     ...(part.appearanceProposal
       ? { appearanceProposal: part.appearanceProposal }

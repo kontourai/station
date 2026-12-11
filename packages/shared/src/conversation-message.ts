@@ -1,3 +1,4 @@
+import type { McpAppPreviewReference } from '@kontourai/station-contracts/board';
 import type { ChatHostImageMap } from '@kontourai/station-contracts/chat-host-images';
 import type { ClientOriginSender } from '@kontourai/station-contracts/client-origin';
 import type {
@@ -39,6 +40,7 @@ export interface MessagePart {
   toolCallId?: string;
   /** Durable terminal tool-result event identity, never a tool-call id. */
   sourceEventId?: string;
+  mcpAppPreview?: McpAppPreviewReference;
   toolName?: string;
   /**
    * The engine's own category for the call (ACP `ToolKind`), when it reported

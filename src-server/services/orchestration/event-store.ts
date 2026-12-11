@@ -12583,6 +12583,57 @@ export class EventStore {
     return row ? this.mapEventRow(row, false).payload : undefined;
   }
 
+  recordedMcpAppCompletion(threadId: string, eventId: string) {
+    const event = this.storedLiveEvent(threadId, eventId);
+    if (
+      event?.method !== 'tool.completed' ||
+      event.status !== 'success' ||
+      event.error ||
+      event.outputReceipt?.truncated ||
+      !event.mcpAppResourceUri ||
+      !isSuccessfulMcpResult(event.output) ||
+      Buffer.byteLength(JSON.stringify(event)) >
+        SNAPSHOT_EVENT_MAX_SERIALIZED_BYTES
+    )
+      return undefined;
+    return { ...event, mcpAppResourceUri: event.mcpAppResourceUri };
+  }
+
+  recordedMcpAppArguments(
+    event: NonNullable<ReturnType<EventStore['recordedMcpAppCompletion']>>,
+  ) {
+    const row = this.db
+      .prepare(
+        `SELECT payload, method FROM (
+         SELECT payload, method, turn_id, sequence
+           FROM orchestration_events
+          WHERE thread_id = ? AND sequence < (
+            SELECT sequence FROM orchestration_events WHERE id = ?
+          )
+          ORDER BY sequence DESC LIMIT ?
+       )
+       WHERE turn_id IS ? AND method IN ('tool.started', 'tool.completed')
+         AND json_extract(payload, '$.toolCallId') = ?
+       ORDER BY sequence DESC LIMIT 1`,
+      )
+      .get(
+        event.threadId,
+        event.eventId,
+        SESSION_EVENT_WINDOW_MAX_EVENTS,
+        event.turnId ?? null,
+        event.toolCallId,
+      ) as { payload: string; method: string } | undefined;
+    if (
+      row?.method !== 'tool.started' ||
+      Buffer.byteLength(row.payload) > SNAPSHOT_EVENT_MAX_SERIALIZED_BYTES
+    )
+      return undefined;
+    const start = JSON.parse(row.payload);
+    return start.toolName === event.toolName && !start.spilledContent
+      ? start.arguments
+      : undefined;
+  }
+
   eventById(
     threadId: string,
     eventId: string,
