@@ -293,7 +293,7 @@ describe('Open and Settled conversation responsibility', () => {
     expect(groups.map((group) => group.label)).toEqual([
       'Needs attention',
       'Working',
-      'Open',
+      'Idle',
       'Snoozed',
       'Third-party',
       'Settled',

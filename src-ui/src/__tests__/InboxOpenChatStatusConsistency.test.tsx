@@ -210,6 +210,8 @@ function renderWithProviders(
 }
 
 /** The status line as drawn, without screen-reader-only text. */
+const STATUS_COPY = { selector: '[data-testid="inbox-row-status"] *' };
+
 function statusTextIn(root: HTMLElement): string {
   const clone = within(root)
     .getByTestId('inbox-row-status')
@@ -273,7 +275,7 @@ describe('open chat approval status in the dock and mobile inbox', () => {
     renderWithProviders(<MobileSwitcher />);
     const row = await screen.findByRole('button', { name: ROW_NAME });
     const sheet = row.closest('[data-testid="inbox-row"]') as HTMLElement;
-    expect(within(sheet).getByText('Needs you')).toBeTruthy();
+    expect(within(sheet).getByText('Needs you', STATUS_COPY)).toBeTruthy();
     expect(sheet.dataset.lane).toBe('needsYou');
   });
 
@@ -357,7 +359,7 @@ describe('inbox observation freshness', () => {
     await waitFor(() =>
       expect(screen.queryByText('Last known: Needs you')).toBeNull(),
     );
-    expect(screen.getAllByText('Needs you')).toHaveLength(2);
+    expect(screen.getAllByText('Needs you', STATUS_COPY)).toHaveLength(2);
   });
 
   it('a newer stream activity clears the failed read and stays current when an older pending read fails', async () => {
@@ -405,7 +407,7 @@ describe('inbox observation freshness', () => {
         expect(screen.queryByText('Last known: Needs you')).toBeNull(),
       );
       await act(async () => rejectRead(new Error('late failure')));
-      expect(screen.getByText('Needs you')).toBeTruthy();
+      expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
     } finally {
       release();
     }
@@ -447,7 +449,7 @@ describe('inbox observation freshness', () => {
       await waitFor(() =>
         expect(screen.queryByText('Last known: Needs you')).toBeNull(),
       );
-      expect(screen.getByText('Needs you')).toBeTruthy();
+      expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
     } finally {
       release();
     }
@@ -469,7 +471,9 @@ describe('inbox observation freshness', () => {
       expect(workObservation(client).unavailable('other')).toBe(true),
     );
     // The failed reader belongs to another conversation, so T stays live.
-    expect(within(first.container).getByText('Needs you')).toBeTruthy();
+    expect(
+      within(first.container).getByText('Needs you', STATUS_COPY),
+    ).toBeTruthy();
     first.unmount();
     // AuthorityQueryProvider creates a distinct client for each verified
     // Station/principal/grant namespace; endpoint aliases are not authority.
@@ -486,13 +490,15 @@ describe('inbox observation freshness', () => {
     await within(second.container).findByText('Last known: Needs you');
     const originalStation = renderWithProviders(<DockInbox />, client);
     expect(
-      within(originalStation.container).getByText('Needs you'),
+      within(originalStation.container).getByText('Needs you', STATUS_COPY),
     ).toBeTruthy();
     const otherAuthority = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     const third = renderWithProviders(<DockInbox />, otherAuthority);
-    expect(within(third.container).getByText('Needs you')).toBeTruthy();
+    expect(
+      within(third.container).getByText('Needs you', STATUS_COPY),
+    ).toBeTruthy();
   });
 
   it('a failed inbox read marks retained rows; appending a page keeps them last known until refresh', async () => {
@@ -556,7 +562,7 @@ describe('inbox observation freshness', () => {
     await act(async () => {
       await observer.refetch();
     });
-    expect(screen.getByText('Needs you')).toBeTruthy();
+    expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
   });
 
   it.each([false, true])(
@@ -1030,7 +1036,7 @@ it('stream evidence supersedes each failed reader at its own watermark', async (
     expect(screen.getByText('Last known: Needs you')).toBeTruthy();
     act(() => stream(25));
     expect(screen.queryByText('Last known: Needs you')).toBeNull();
-    expect(screen.getByText('Needs you')).toBeTruthy();
+    expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toBe('history offline');
   } finally {
     release();
@@ -1198,7 +1204,7 @@ it('pending history and partial stream produce the same current status in both c
         expect(screen.queryByText('Last known: Needs you')).toBeNull();
         finalStates.push({
           unavailable: o.unavailable('T'),
-          status: screen.getByText('Needs you').textContent,
+          status: screen.getByText('Needs you', STATUS_COPY).textContent,
           historyError: screen.getByRole('alert').textContent,
         });
       } finally {
@@ -1342,7 +1348,7 @@ describe('stream epoch changes', () => {
           ?.asOfSequence,
       ).toBe(2);
       expect(screen.queryByText('Last known: Needs you')).toBeNull();
-      expect(screen.getByText('Needs you')).toBeTruthy();
+      expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
       expect(screen.getByRole('alert').textContent).toBe(
         'new epoch history offline',
       );
@@ -1389,7 +1395,7 @@ describe('stream epoch changes', () => {
           expect(screen.queryByText('Last known: Needs you')).toBeNull();
           await act(async () => rejectOld(new Error('old epoch failure')));
           expect(screen.queryByText('Last known: Needs you')).toBeNull();
-          expect(screen.getByText('Needs you')).toBeTruthy();
+          expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
         }
       } finally {
         oldHistory?.unmount();
@@ -1416,7 +1422,7 @@ describe('stream epoch changes', () => {
       expect(screen.getByText('Last known: Needs you')).toBeTruthy();
       act(() => sendActivity(2));
       expect(screen.queryByText('Last known: Needs you')).toBeNull();
-      expect(screen.getByText('Needs you')).toBeTruthy();
+      expect(screen.getByText('Needs you', STATUS_COPY)).toBeTruthy();
       expect(screen.getByRole('alert').textContent).toBe('unrecovered history');
     } finally {
       history?.unmount();

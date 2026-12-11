@@ -172,7 +172,7 @@ describe('ChatDockInboxPanel', () => {
     });
 
     const rowName = /^ready title.*ready project/;
-    const idle = screen.getByRole('region', { name: 'Open' });
+    const idle = screen.getByRole('region', { name: 'Idle' });
     const row = within(idle).getByRole('button', { name: rowName });
     expect(within(row).getAllByText('30m ago', { exact: true })).toHaveLength(
       1,
@@ -201,7 +201,7 @@ describe('ChatDockInboxPanel', () => {
     expect(labels).toEqual([
       'Needs you',
       'Working',
-      'Open',
+      'Idle',
       'Just finished',
       'Earlier · 1',
     ]);
@@ -253,7 +253,7 @@ describe('ChatDockInboxPanel', () => {
       ).toBe(document.activeElement);
       settleHold();
       expect(screen.queryByRole('region', { name: 'Working' })).toBeNull();
-      const idle = screen.getByRole('region', { name: 'Open' });
+      const idle = screen.getByRole('region', { name: 'Idle' });
       expect(document.activeElement).toBe(
         within(idle).getByRole('button', { name: rowName }),
       );
@@ -284,7 +284,7 @@ describe('ChatDockInboxPanel', () => {
         />,
       );
       settleHold();
-      expect(screen.getByRole('region', { name: 'Open' })).toBeTruthy();
+      expect(screen.getByRole('region', { name: 'Idle' })).toBeTruthy();
       expect(document.activeElement).toBe(document.body);
     });
 
@@ -316,7 +316,7 @@ describe('ChatDockInboxPanel', () => {
       );
       settleHold();
       expect(document.activeElement).toBe(
-        within(screen.getByRole('region', { name: 'Open' })).getByRole(
+        within(screen.getByRole('region', { name: 'Idle' })).getByRole(
           'button',
           { name: rowName },
         ),
@@ -420,7 +420,7 @@ describe('ChatDockInboxPanel', () => {
     expect(labels).toEqual([
       'Needs you',
       'Working',
-      'Open',
+      'Idle',
       'Just finished',
       'Earlier · 1',
     ]);
@@ -434,7 +434,7 @@ describe('ChatDockInboxPanel', () => {
         ),
       ).toBeNull();
     }
-    const drafts = screen.getByRole('region', { name: 'Open' });
+    const drafts = screen.getByRole('region', { name: 'Idle' });
     expect(within(drafts).getByText('Draft')).not.toBeNull();
 
     fireEvent.click(within(drafts).getByRole('button', { name: rowName }));
