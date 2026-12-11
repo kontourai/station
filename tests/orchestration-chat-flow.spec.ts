@@ -435,7 +435,8 @@ test.describe('Orchestration Chat Flow', () => {
     // approval" trigger over the pane. This request is bound to no transcript
     // row, so the pill has no card to reveal and opens the queue instead.
     const approvalQueue = page.getByRole('button', {
-      name: /^Needs you/,
+      name: 'Needs you — show the request',
+      exact: true,
     });
     await expect(approvalQueue).toBeVisible();
     await expect(
