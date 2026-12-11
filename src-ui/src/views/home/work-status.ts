@@ -183,7 +183,10 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         rung: kind,
         lane: 'needsYou',
         tone: 'attention',
-        word: WORK_STATUS_WORDS.needsYou,
+        word:
+          kind === 'approval' || kind === 'answer' || kind === 'waiting'
+            ? WORK_STATUS_WORDS.needsYou
+            : SESSION_STATUS_WORDS[kind],
         ...(facts?.attentionStartedAt !== undefined
           ? { since: facts.attentionStartedAt }
           : {}),

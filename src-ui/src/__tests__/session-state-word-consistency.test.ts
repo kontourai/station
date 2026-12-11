@@ -35,7 +35,7 @@ import {
 const LANE_VOCABULARY: Record<SessionLaneId, ReadonlySet<string>> = {
   // Started in another app; this Station cannot answer in it.
   external: new Set(['Read only']),
-  needsYou: new Set(['Needs you']),
+  needsYou: new Set(['Needs you', 'Interrupted', 'Blocked']),
   // Busy execution or retained cleanup; custody words do not claim progress.
   running: new Set([
     'Working',
@@ -287,8 +287,6 @@ describe('a row word can never contradict its lane heading', () => {
       ['Needs approval', 'Needs you'],
       ['Needs input', 'Needs you'],
       ['Waiting on you', 'Needs you'],
-      ['Interrupted', 'Needs you'],
-      ['Blocked', 'Needs you'],
     ]);
     const refinements = /^(\d+ sub-agents?|No progress)$/;
     for (const entry of MIXED_FIXTURE) {
