@@ -6425,7 +6425,11 @@ export function createOrchestrationRoutes(
     try {
       let settlementTurnId: string | undefined;
       if (settlementAttemptId) {
-        if (!attemptCaller || !deps.lookupDelegationAttempt)
+        if (
+          deps.hostedTenantRegistry ||
+          !attemptCaller ||
+          !deps.lookupDelegationAttempt
+        )
           return refusesSettlement();
         const attempt = await deps.lookupDelegationAttempt({
           attemptId: settlementAttemptId,
