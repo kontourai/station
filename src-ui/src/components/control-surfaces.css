@@ -2503,9 +2503,13 @@
 }
 
 .chat-input__activity > .agent-schedule-notes {
-  flex: 1 1 100%;
+  flex: 1 1 0;
   min-width: 0;
   margin: 0;
+}
+
+.chat-input__activity > .agent-schedule-notes:has(.agent-schedule-card) {
+  flex-basis: 100%;
 }
 
 .chat-input__activity .agent-schedule-notes__note,
