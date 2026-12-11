@@ -912,6 +912,9 @@ export function projectCodexQuotaUpdate(
     return [
       {
         id,
+        ...(limits.limitId === undefined || limits.limitId === 'codex'
+          ? { scope: 'account' as const }
+          : {}),
         usedPercent: validUsedPercent,
         observedAt,
         ...(label ? { label } : {}),

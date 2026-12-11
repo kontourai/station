@@ -8,7 +8,7 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { isDeclaredUsageProvider } from '@kontourai/station-shared/usage-fold';
 import { Field, Input, Select } from '@kontourai/ui/react';
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useProjects } from '../../contexts/ProjectsContext';
@@ -325,7 +325,7 @@ function StationUsageViews({
       <footer>
         What goes to Kontour is set in{' '}
         <InlineLink to="/settings?view=telemetry&highlight=usage-telemetry">
-          Privacy and data › Usage sharing
+          Privacy &amp; sharing › Usage sharing
         </InlineLink>
         .
       </footer>
@@ -465,8 +465,21 @@ function UsageViewResults({
       {partialSplit && <p>Some usage could not be split by engine.</p>}
       <UsageSummary
         rows={data.rows}
-        projectRows={
-          projectsRollup.error ? undefined : projectsRollup.data?.rows
+        projectRows={projectsRollup.data?.rows}
+        projectStatus={
+          projectsRollup.error ? (
+            <ErrorState
+              variant="compact"
+              title="Couldn’t load project usage"
+              action={
+                <Button size="sm" onClick={() => void projectsRollup.refetch()}>
+                  Retry
+                </Button>
+              }
+            />
+          ) : projectsRollup.isLoading ? (
+            <SkeletonBlock count={1} label="Loading project usage" />
+          ) : undefined
         }
         days={config.days}
         showEstimates={showEstimates}
@@ -515,6 +528,13 @@ function UsageViewResults({
         </div>
       ) : (
         <>
+          <h3>
+            {isSplit
+              ? config.groupBy === 'day'
+                ? `${usageMeasures[config.measure]} per day, by engine`
+                : `${title}, by engine`
+              : title}
+          </h3>
           {split.length > 0 && (
             <ul className="usage-views__legend" aria-label="Engines">
               {split.map(({ provider }, color) => (
@@ -591,11 +611,13 @@ function usageCostSource(
 function UsageSummary({
   rows,
   projectRows,
+  projectStatus,
   days,
   showEstimates,
 }: {
   rows: UsageRollupRow[];
   projectRows?: UsageRollupRow[];
+  projectStatus?: ReactNode;
   days: UsageViewDefinition['days'];
   showEstimates: boolean;
 }) {
@@ -649,10 +671,11 @@ function UsageSummary({
       <div>
         <dt>Busiest project</dt>
         <dd>
-          {busiest
-            ? (projects.find((project) => project.slug === busiest.slug)
-                ?.name ?? busiest.slug)
-            : 'Not reported'}
+          {projectStatus ??
+            (busiest
+              ? (projects.find((project) => project.slug === busiest.slug)
+                  ?.name ?? busiest.slug)
+              : 'Not reported')}
         </dd>
       </div>
     </dl>

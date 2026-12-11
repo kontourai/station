@@ -942,8 +942,8 @@ selected period and project filter. Choose **Engine** under **Split by** to
 stack the bars by engine. The table identifies the source of each cost.
 
 Use **Show estimates** in Monitoring → Usage or **Show estimated costs** in
-Settings → This device → Chat to hide estimated amounts on this device. Engine account activity, Profile insights,
-and Project Usage share this setting. Estimated amounts are marked **est.**
+Settings → This device → Chat to hide estimated amounts on this device. Engine
+account activity, Profile insights, and Project Usage share this setting. Estimated amounts are marked **est.**
 Reported amounts keep their original currency or unit. When the header
 allowance preview is on, open the Station capsule to see the same provider
 allowance readings as Usage account meters.

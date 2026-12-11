@@ -182,6 +182,7 @@ const usageHistorySchema = z
                     id: z.string(),
                     label: z.string(),
                     usedPercent: z.number().min(0).max(100),
+                    scope: z.literal('account').optional(),
                     resetsAt: z.string().optional(),
                     durationSeconds: z.number().positive().optional(),
                   })
@@ -385,7 +386,11 @@ export function engineAccountUsageQueryOptions(
     queryKey: key(scope, id, 'limits', ref),
     queryFn: async ({ signal }: { signal?: AbortSignal }) =>
       engineAccountUsageSchema.parse(
-        await readData(scope, path(id, 'account-usage', ref), signal),
+        await readData(
+          scope,
+          `${path(id, 'account-usage', ref)}${ref === null ? '?' : '&'}fields=window-scope`,
+          signal,
+        ),
       ),
     enabled,
     ...queryPolicy,

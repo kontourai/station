@@ -214,6 +214,11 @@ describe('credential usage — Codex', () => {
     expect(usage.status).toBe('ok');
     if (usage.status !== 'ok') return;
     expect(usage.planLabel).toBe('Pro');
+    expect(usage.windows.map((window) => window.scope)).toEqual([
+      'account',
+      undefined,
+      undefined,
+    ]);
     expect(usage.windows.map((w) => [w.label, w.usedPercent])).toEqual([
       ['Primary limit', 100],
       ['GPT-5.3-Codex-Spark · primary', 0],
@@ -544,6 +549,7 @@ test('preserves weekly-only Codex buckets, account credits and model metadata wi
   expect(usage.windows).toEqual([
     {
       id: 'primary',
+      scope: 'account',
       label: 'Weekly limit',
       usedPercent: 42,
       durationSeconds: 604800,

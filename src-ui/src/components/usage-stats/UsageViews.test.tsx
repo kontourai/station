@@ -21,6 +21,8 @@ import { defaultUsageView } from './usage-view-model';
 const fixture = vi.hoisted(() => ({
   observation: null as AuthorityObservation | null,
   agentEnabled: true,
+  projectsStatus: 'ready' as 'ready' | 'loading' | 'error',
+  retryProjects: vi.fn(),
   queries: [] as UsageRollupQuery[],
   splitQueries: [] as UsageRollupQuery[],
 }));
@@ -74,6 +76,14 @@ function results(query: UsageRollupQuery) {
 vi.mock('@kontourai/station-sdk/usage-rollup-query', () => ({
   useUsageRollupQuery(query: UsageRollupQuery) {
     fixture.queries.push(query);
+    if (query.groupBy === 'project' && fixture.projectsStatus !== 'ready') {
+      return fixture.projectsStatus === 'loading'
+        ? { isLoading: true }
+        : {
+            error: new Error('Project usage unavailable'),
+            refetch: fixture.retryProjects,
+          };
+    }
     return { data: results(query) };
   },
   async fetchUsageRollup(query: UsageRollupQuery) {
@@ -149,6 +159,8 @@ beforeEach(() => {
   };
   setShowEstimatedCosts(true);
   fixture.agentEnabled = true;
+  fixture.projectsStatus = 'ready';
+  fixture.retryProjects.mockClear();
   fixture.queries.length = 0;
   fixture.splitQueries.length = 0;
 });
@@ -337,12 +349,15 @@ test('Usage shows the local summary and cost provenance for each engine', async 
   expect(screen.getByText('Show estimates')).toBeTruthy();
   expect(
     screen
-      .getByRole('link', { name: 'Privacy and data › Usage sharing' })
+      .getByRole('link', { name: 'Privacy & sharing › Usage sharing' })
       .getAttribute('href'),
   ).toBe('/settings?view=telemetry&highlight=usage-telemetry');
   expect(screen.getByRole('option', { name: 'Engine' })).toBeTruthy();
   change('Split by', 'provider');
   expect(screen.getByRole('option', { name: 'Stacked bars' })).toBeTruthy();
+  expect(
+    await screen.findByRole('heading', { name: 'Tokens per day, by engine' }),
+  ).toBeTruthy();
   change('Chart', 'table');
   const table = within(
     await screen.findByRole('table', { name: 'Tokens by day' }),
@@ -354,4 +369,25 @@ test('Usage shows the local summary and cost provenance for each engine', async 
   fireEvent.click(screen.getByRole('switch', { name: 'Show estimated costs' }));
   expect(table.getByText('Reported by Claude Code')).toBeTruthy();
   expect(table.queryByText(/Station estimate/)).toBeNull();
+});
+
+test('the busiest project tile shows progress and retries a project-rollup failure', () => {
+  fixture.projectsStatus = 'loading';
+  const view = renderViews();
+  expect(
+    screen.getByRole('status', { name: 'Loading project usage' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByText('Busiest project').nextElementSibling?.textContent,
+  ).not.toContain('Not reported');
+  fixture.projectsStatus = 'error';
+  view.rerender(<UsageViews />);
+  expect(screen.getByText('Couldn’t load project usage')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(fixture.retryProjects).toHaveBeenCalledOnce();
+  fixture.projectsStatus = 'ready';
+  view.rerender(<UsageViews />);
+  expect(
+    screen.getByText('Busiest project').nextElementSibling?.textContent,
+  ).toBe('Station');
 });

@@ -735,7 +735,12 @@ describe('CodexAdapter', () => {
         observedAt: expect.any(String),
         baselineAt: expect.any(String),
         windows: [
-          { id: 'primary', usedPercent: 42, observedAt: expect.any(String) },
+          {
+            id: 'primary',
+            scope: 'account',
+            usedPercent: 42,
+            observedAt: expect.any(String),
+          },
         ],
       },
     });
@@ -754,7 +759,12 @@ describe('CodexAdapter', () => {
         observedAt: expect.any(String),
         baselineAt: expect.any(String),
         windows: [
-          { id: 'primary', usedPercent: 42, observedAt: expect.any(String) },
+          {
+            id: 'primary',
+            scope: 'account',
+            usedPercent: 42,
+            observedAt: expect.any(String),
+          },
         ],
       },
     });
@@ -879,6 +889,7 @@ describe('CodexAdapter', () => {
         windows: [
           {
             id: 'primary',
+            scope: 'account',
             usedPercent: 90,
             observedAt: expect.any(String),
           },
@@ -1159,6 +1170,7 @@ describe('CodexAdapter', () => {
         windows: [
           {
             id: 'primary',
+            scope: 'account',
             usedPercent: 42,
             observedAt: '2026-08-10T12:00:00.000Z',
           },

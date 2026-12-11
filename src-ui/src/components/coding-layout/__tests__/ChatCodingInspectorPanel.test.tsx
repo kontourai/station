@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { EngineAccountUsageWindow } from '@kontourai/station-contracts/engine-accounts';
 import type { ApiRequestScope } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
@@ -21,6 +22,9 @@ const scope = {
   authorityKey: 'owner',
   isCurrent: () => true,
 } satisfies ApiRequestScope & { isCurrent: () => boolean };
+const account = vi.hoisted((): { windows: EngineAccountUsageWindow[] } => ({
+  windows: [],
+}));
 const onOpen = vi.fn();
 const onOpenModel = vi.fn();
 
@@ -60,10 +64,7 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountUsageQuery: () => ({
     data: {
       status: 'ok',
-      windows: [
-        { id: 'five-hour', usedPercent: 92 },
-        { id: 'seven-day', usedPercent: 38 },
-      ],
+      windows: account.windows,
     },
   }),
 }));
@@ -239,6 +240,16 @@ function mount(conversationId = 'conv') {
 }
 
 beforeEach(() => {
+  account.windows = [
+    {
+      id: 'five-hour',
+      label: 'Five hours',
+      scope: 'account',
+      usedPercent: 92,
+      durationSeconds: 18000,
+    },
+    { id: 'seven-day', label: 'Weekly', scope: 'account', usedPercent: 38 },
+  ];
   localStorage.clear();
   setShowEstimatedCosts(true);
   vi.clearAllMocks();
@@ -349,4 +360,20 @@ test('a transcript link opens the selected turn patch in the Changes tab', async
     const changes = within(screen.getByRole('tabpanel', { name: 'Changes' }));
     expect(await changes.findByText(patch)).toBeTruthy();
   }
+});
+
+test('Details omits the weekly row for five-hour and Opus-only limits', () => {
+  account.windows = [
+    account.windows[0],
+    {
+      id: 'seven_day_opus',
+      label: 'Weekly · Opus',
+      durationSeconds: 604800,
+      usedPercent: 20,
+    },
+  ];
+  mount();
+  const usage = within(screen.getByRole('region', { name: 'Usage' }));
+  expect(usage.getByText('Tokens with children')).toBeTruthy();
+  expect(usage.queryByText('Weekly limit')).toBeNull();
 });

@@ -850,9 +850,16 @@ test.each([10080, 300])(
         windows: [
           {
             id: 'account-allowance',
+            scope: 'account',
             windowDurationMins,
             observedAt: '2026-12-11T08:00:00Z',
             usedPercent: 38,
+          },
+          {
+            id: 'seven_day_opus',
+            windowDurationMins: 10080,
+            observedAt: '2026-12-11T08:00:00Z',
+            usedPercent: 80,
           },
         ],
       },

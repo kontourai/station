@@ -53,16 +53,23 @@ export interface ChatInspectorData {
   onOpenTools?: () => void;
 }
 
+function isAccountWeek(
+  window: { id: string; scope?: 'account' },
+  seconds: number | undefined,
+) {
+  return (
+    window.scope === 'account' &&
+    (seconds === undefined
+      ? window.id === 'seven-day' || window.id === 'weekly'
+      : seconds === 7 * 24 * 3600)
+  );
+}
+
 function weeklyUsedPercent(usage: EngineAccountUsage | undefined) {
   if (usage?.status !== 'ok') return undefined;
-  const window = usage.windows.find(
-    (entry) =>
-      !entry.model &&
-      (entry.durationSeconds !== undefined
-        ? entry.durationSeconds === 7 * 24 * 3600
-        : entry.id === 'seven-day' || entry.id === 'weekly'),
-  );
-  return window?.usedPercent;
+  return usage.windows.find((window) =>
+    isAccountWeek(window, window.durationSeconds),
+  )?.usedPercent;
 }
 
 export function ChatInspectorAccount({
@@ -117,8 +124,13 @@ export function ChatInspectorAccount({
     ? undefined
     : noProfileAccounts
       ? quota.data?.kind === 'snapshot'
-        ? quota.data.snapshot.windows.find(
-            (window) => window.windowDurationMins === 7 * 24 * 60,
+        ? quota.data.snapshot.windows.find((window) =>
+            isAccountWeek(
+              window,
+              window.windowDurationMins === undefined
+                ? undefined
+                : window.windowDurationMins * 60,
+            ),
           )?.usedPercent
         : undefined
       : weeklyUsedPercent(usage.data);
