@@ -105,14 +105,20 @@ policy. If another writer requires a separate worktree, Station refuses a new
 delegation with valid staged files because it can only materialize them in a
 shared folder.
 
-This policy applies only to delegated Project Session starts. When you start
-a Session yourself, Station uses the folder you chose. Later turns use the
-Session’s recorded folder. Engine-native
+This policy applies to delegated Project Session starts and to a new
+conversation an agent Session starts with `send_message`
+([#5960](https://github.com/kontourai/station/issues/5960)). An agent start is
+one that carries a delegation context. When that context was derived or
+attested by Station, the calling Session's own writing does not count as the
+other writer, just as a delegated child may use its delegating Session's
+folder. When you start a Session yourself, Station uses the folder you chose.
+Later turns use the Session’s recorded folder. Engine-native
 subagents, including Claude Code's Task tool and Codex sub-agents, run
 inside the parent engine's process and are outside Station's Session
 placement policy.
 
 [Delegated start](../../src-server/tools/station-control-delegation.ts) ·
+[Foreground start](../../src-server/services/execution-target/execution-target-execution.ts) ·
 [App config route](../../src-server/routes/system/config.ts)
 
 ## Worktree output settlement
