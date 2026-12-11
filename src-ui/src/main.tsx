@@ -5,7 +5,6 @@ import React, { lazy } from 'react';
 import ReactDOM from 'react-dom/client';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
-import { CustomAppearanceBridge } from './components/CustomAppearanceBridge';
 import { LazyBoundary } from './components/LazyBoundary';
 import { SkeletonBlock } from './components/state';
 import { AccountPreferencesProvider } from './contexts/AccountPreferencesProvider';
@@ -97,7 +96,7 @@ import {
   bindColorThemeToSettings,
   renderWhenColorThemeSettled,
 } from './lib/color-theme-apply';
-import { applyCachedCustomAppearance } from './lib/custom-appearance/controller';
+import { shouldLoadCustomAppearanceBeforeRender } from './lib/custom-appearance/cache';
 import {
   deviceSettingsStore,
   resolveBootAccentColor,
@@ -117,6 +116,11 @@ import {
 } from './platform/PlatformProfileContext';
 import { PlatformSessionGate } from './platform/PlatformSessionGate';
 import './providers/context/index';
+
+const loadCustomAppearanceBridge = () =>
+  import('./components/CustomAppearanceBridge').then((module) => ({
+    default: module.CustomAppearanceBridge,
+  }));
 
 // Connection onboarding is mounted after the provider shell has booted. Keep
 // its recovery/pairing machinery out of the first-paint graph; the gate itself
@@ -338,7 +342,12 @@ bindColorThemeToSettings(document.documentElement, deviceSettingsStore);
 // this browser last applied, so a reload does not flash Station's look first.
 // CustomAppearanceBridge replaces it with the server's answer. Skipped in a
 // tab opened with ?appearance=safe. See lib/custom-appearance/controller.ts.
-applyCachedCustomAppearance();
+// A query can request safe mode even when this device has no cached appearance.
+const cachedCustomAppearanceReady = shouldLoadCustomAppearanceBeforeRender()
+  ? import('./lib/custom-appearance/controller').then((module) =>
+      module.applyCachedCustomAppearance(),
+    )
+  : null;
 
 function renderApp(): void {
   if (
@@ -456,7 +465,13 @@ function renderApp(): void {
                                                             <RegionModelProvider>
                                                               <PaneRelationsProvider>
                                                                 <BrandingThemeBridge />
-                                                                <CustomAppearanceBridge />
+                                                                <LazyBoundary
+                                                                  load={
+                                                                    loadCustomAppearanceBridge
+                                                                  }
+                                                                  componentProps={{}}
+                                                                  pending={null}
+                                                                />
                                                                 <WorkClaimsProvider>
                                                                   <ConversationWorkStateProvider>
                                                                     <InboxDismissUndo>
@@ -508,7 +523,8 @@ function renderApp(): void {
 // synchronously, as before. boot.ts awaits `rendered`, so a deferred render
 // that throws reaches the same "could not finish loading" recovery as a
 // failed module load (see renderWhenColorThemeSettled for what counts).
-export const rendered: Promise<void> = renderWhenColorThemeSettled(
-  document,
-  renderApp,
-);
+export const rendered: Promise<void> = cachedCustomAppearanceReady
+  ? cachedCustomAppearanceReady.then(() =>
+      renderWhenColorThemeSettled(document, renderApp),
+    )
+  : renderWhenColorThemeSettled(document, renderApp);
