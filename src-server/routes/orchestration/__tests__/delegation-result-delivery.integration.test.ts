@@ -815,6 +815,7 @@ describe('delegated task result delivery (#3158)', () => {
     );
     vi.stubGlobal('fetch', async (request: string, init?: RequestInit) => {
       const url = new URL(request);
+      if (url.origin === apiBase) expect(init?.redirect).toBe('error');
       if (url.pathname === '/.well-known/station/v1') {
         return Response.json(
           url.origin === apiBase

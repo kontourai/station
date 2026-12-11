@@ -2273,6 +2273,7 @@ async function postPeerPortableDelegation(
   body: unknown,
   unavailableMessage: string,
   attemptId?: string,
+  redirect?: 'error',
 ): Promise<DelegatedTaskHandle> {
   const trackedAttemptId = target.kind === 'peer' ? attemptId : undefined;
   const missingReceipt = () =>
@@ -2284,7 +2285,7 @@ async function postPeerPortableDelegation(
       : new Error(unavailableMessage);
   let response: Response;
   try {
-    response = await postDelegationJson(target, path, body);
+    response = await postDelegationJson(target, path, body, redirect);
   } catch {
     throw missingReceipt();
   }
@@ -2397,9 +2398,11 @@ async function postDelegationJson(
   target: Pick<DelegationTarget, 'apiBase' | 'requestOptions' | 'kind'>,
   path: string,
   body: unknown,
+  redirect?: 'error',
 ): Promise<Response> {
   return stationFetch(target, `${target.apiBase}${path}`, {
     method: 'POST',
+    ...(redirect ? { redirect } : {}),
     headers: {
       'content-type': 'application/json',
       ...(target.requestOptions?.headers ?? {}),
@@ -2486,6 +2489,7 @@ async function getCanonical<T>(
   path: string,
   unavailableMessage: string,
   signal?: AbortSignal,
+  redirect?: 'error',
 ): Promise<T> {
   let response: Response;
   try {
@@ -2493,6 +2497,7 @@ async function getCanonical<T>(
       method: 'GET',
       headers: target.requestOptions?.headers,
       signal,
+      ...(redirect ? { redirect } : {}),
     });
   } catch (cause) {
     throw new CanonicalDelegationReadError(
@@ -5104,6 +5109,8 @@ export async function inspectRemoteDelegationAttempt(
         target,
         `/api/orchestration/delegations/attempts/${encodeURIComponent(attempt.attemptId)}`,
         'The selected Station could not read the delegation attempt',
+        undefined,
+        'error',
       ),
     );
     if (reply.attemptId !== attempt.attemptId) return;
@@ -5151,6 +5158,8 @@ export async function observeRemoteDelegatedChild(
     target,
     `/api/orchestration/delegations/${encodeURIComponent(taskId)}?${query}`,
     'The selected Station could not read the delegated task',
+    undefined,
+    attempt ? 'error' : undefined,
   );
   if (attempt) {
     const current = await remote.resolve(environmentId);
@@ -6134,6 +6143,7 @@ export async function delegateTask(
       `${selectedTarget.apiBase}/.well-known/station/v1`,
       {
         headers: selectedTarget.requestOptions?.headers ?? {},
+        ...(input.peerAttemptRecovery ? { redirect: 'error' as const } : {}),
       },
       'The selected Station could not be reached to confirm portable execution support',
     );
@@ -6267,6 +6277,7 @@ export async function delegateTask(
           },
           'The selected Station could not start the delegated task',
           attemptId,
+          input.peerAttemptRecovery ? 'error' : undefined,
         )
       : await postCanonical<DelegatedTaskHandle>(
           selectedTarget,

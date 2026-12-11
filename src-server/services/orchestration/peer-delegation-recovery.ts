@@ -19,7 +19,7 @@ export interface PeerDispatchRequest {
   readonly clientTurnId: string;
 }
 
-export interface PeerDispatchBinding {
+interface PeerDispatchBinding {
   readonly environmentId: string;
   readonly grantBinding: string;
   readonly intentDigest: string;
