@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
@@ -11,6 +11,7 @@ import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enric
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   type AgentRegistry,
   loadOrCreateAgentRegistry,
@@ -18,7 +19,9 @@ import {
   unregisterEngineConnection,
 } from '../../../domain/agent-registry.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
+import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { createChildDelegationContext } from '../../../runtime/agents/delegation.js';
+import { createStationEngineAvailabilityReader } from '../../../runtime/plugins/runtime-provider-resolution.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
 import { deriveConnectionReadinessEvidence } from '../../../services/connections/connection-readiness-evidence.js';
@@ -32,6 +35,7 @@ import {
 } from '../enriched-agents.js';
 
 const homes: string[] = [];
+const makeTempDir = trackTempDirs();
 
 afterEach(() => {
   for (const home of homes.splice(0)) {
@@ -112,6 +116,51 @@ function acpAgentConnection(
 }
 
 describe('registry-backed enriched Agent routes', () => {
+  test('lists an Agent when its saved Ollama connection has no reported capabilities', async () => {
+    const home = makeTempDir('station-ollama-agents-');
+    mkdirSync(join(home, 'config'));
+    writeFileSync(
+      join(home, 'config', 'providers.json'),
+      JSON.stringify([
+        {
+          id: 'local-ollama',
+          type: 'ollama',
+          name: 'Local Ollama',
+          enabled: true,
+          config: { defaultModel: 'llama3.2' },
+        },
+      ]),
+    );
+    const providerService = new FileStorageAdapter(home);
+    const connectionService = createConnectionServiceForTest(providerService);
+    const { app } = setup({
+      loadAgent: async () => ({
+        name: 'Writer',
+        prompt: 'Write.',
+        execution: { modelConnectionId: 'local-ollama' },
+      }),
+      resolveAvailability: createStationEngineAvailabilityReader({
+        providerService,
+        connectionService,
+        getLiveAppConfig: () => ({}),
+      }),
+    });
+
+    const response = await app.request('/');
+    expect(response.status).toBe(200);
+    expect(await json(response)).toMatchObject({
+      success: true,
+      data: expect.arrayContaining([
+        expect.objectContaining({
+          slug: 'writer',
+          available: false,
+          unavailableReason:
+            "Provider 'Local Ollama' has not reported its capabilities.",
+        }),
+      ]),
+    });
+  });
+
   test('keeps Station fallback prompt distinct from description and supports legacy metadata', async () => {
     const metadata = [
       {
