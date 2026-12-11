@@ -101,12 +101,17 @@ const tap = (station: string, chat: string) =>
 
 const flush = () => act(async () => {});
 
+async function startTap(station: 'a' | 'b' | 'c', thread: string) {
+  await act(async () => {
+    tap(station, thread);
+    await vi.dynamicImportSettled();
+  });
+}
+
 describe('competing Station selections', () => {
   test('tap B then C, C finishing first: only C opens, on C', async () => {
-    await act(async () => {
-      tap('b', 'B-thread');
-      tap('c', 'C-thread');
-    });
+    await startTap('b', 'B-thread');
+    await startTap('c', 'C-thread');
     await act(async () => prepared.get(ids.C)?.());
     await flush();
     await act(async () => prepared.get(ids.B)?.());
@@ -123,10 +128,8 @@ describe('competing Station selections', () => {
   });
 
   test('tap B then C, B finishing first: B never opens, C opens on C', async () => {
-    await act(async () => {
-      tap('b', 'B-thread');
-      tap('c', 'C-thread');
-    });
+    await startTap('b', 'B-thread');
+    await startTap('c', 'C-thread');
     await act(async () => prepared.get(ids.B)?.());
     await flush();
     expect(opened).toEqual([]);
@@ -142,7 +145,7 @@ describe('competing Station selections', () => {
   });
 
   test('a manual switch to D overtakes the tap: nothing opens, and it says so', async () => {
-    await act(async () => tap('b', 'B-thread'));
+    await startTap('b', 'B-thread');
     await act(async () => {
       void context.setActiveConnection(ids.D);
     });
@@ -160,10 +163,8 @@ describe('competing Station selections', () => {
   });
 
   test('a tap for the active Station overtakes an earlier switch away from it', async () => {
-    await act(async () => {
-      tap('b', 'B-thread');
-      tap('a', 'A-thread');
-    });
+    await startTap('b', 'B-thread');
+    await startTap('a', 'A-thread');
     await act(async () => prepared.get(ids.A)?.());
     await flush();
     await act(async () => prepared.get(ids.B)?.());

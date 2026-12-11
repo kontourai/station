@@ -98,7 +98,10 @@ afterEach(() => {
   act(() => setNotificationOpenNotice(null));
 });
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await vi.dynamicImportSettled();
+};
 
 describe('NotificationStationOpener', () => {
   test('a missing conversation uses a transient toast', () => {
