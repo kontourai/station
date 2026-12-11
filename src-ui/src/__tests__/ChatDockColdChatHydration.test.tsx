@@ -662,7 +662,9 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   expect(screen.getByRole('button', { name: 'Changes: 1 file' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Changes: 1 file' }));
   expect(
-    screen.getByRole('tab', { name: 'Changes' }).getAttribute('aria-selected'),
+    screen
+      .getByRole('tab', { name: /^Changes\s*1$/ })
+      .getAttribute('aria-selected'),
   ).toBe('true');
 
   fetchConversationById.mockResolvedValue(null);

@@ -5087,6 +5087,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         connectionId: chatEngineConnection?.id,
         agent: activeChatAgent?.name ?? activeSession?.agentName,
         engine: chatEngineConnection?.name ?? inspectorEngine,
+        provider: inspectorEngine,
         model: inspectorIdentity.model,
         effort: inspectorIdentity.effort,
         where:

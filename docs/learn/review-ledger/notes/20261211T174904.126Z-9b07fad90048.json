@@ -1,0 +1,11 @@
+{
+  "revision": "6a0f4c143384a3a88a00a74f10ee968b4be864d3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Confirmed the test preserves the mounted inspector and failed-route assertions. The Changes tab name includes the exact fixture count, accepting the whitespace normalization used by the accessible name implementation.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Confirmed the test preserves the mounted inspector and failed-route assertions. The Changes tab name includes the exact fixture count, accepting the whitespace normalization used by the accessible name implementation.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Confirmed the test preserves the mounted inspector and failed-route assertions. The Changes tab name includes the exact fixture count, accepting the whitespace normalization used by the accessible name implementation.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}
