@@ -55,20 +55,11 @@ export function ProjectCheckoutStaleCallout({
       data-testid="project-checkout-stale"
       title={title}
       action={
-        <>
-          <Button
-            onClick={() => {
-              void copyToClipboard(freshness.updateCommand).then(setCopied);
-            }}
-          >
-            {copied ? 'Copied' : 'Copy command'}
+        onHide && (
+          <Button variant="ghost" tone="link" onClick={onHide}>
+            Hide until it changes
           </Button>
-          {onHide && (
-            <Button variant="ghost" onClick={onHide}>
-              Hide until it changes
-            </Button>
-          )}
-        </>
+        )
       }
     >
       <p>
@@ -81,6 +72,15 @@ export function ProjectCheckoutStaleCallout({
       <pre className="project-checkout-stale__command">
         <code>{freshness.updateCommand}</code>
       </pre>
+      <Button
+        variant="ghost"
+        tone="link"
+        onClick={() => {
+          void copyToClipboard(freshness.updateCommand).then(setCopied);
+        }}
+      >
+        {copied ? 'Copied' : 'Copy command'}
+      </Button>
       {freshness.ahead > 0 && freshness.behind > 0 && (
         <p>
           {`It also has ${plural(freshness.ahead, 'local commit')}, so this pull will refuse until they are merged.`}

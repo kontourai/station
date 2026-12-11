@@ -65,25 +65,30 @@ function RefreshNotice({
   onHide,
 }: Pick<RefreshNoticeProps, 'onRetry' | 'retrying'> & { onHide?: () => void }) {
   return (
-    <PageCallout
-      calloutId="workspace-pane-catalog-refresh-failed"
-      tone="info"
-      role="status"
-      ariaLabel="Pane list not refreshed"
-      action={
-        <>
-          <Button onClick={onRetry} pending={retrying}>
+    <>
+      <PageCallout
+        calloutId="workspace-pane-catalog-refresh-failed"
+        tone="info"
+        role="status"
+        ariaLabel="Pane list not refreshed"
+        action={
+          <Button
+            variant="ghost"
+            tone="link"
+            onClick={onRetry}
+            pending={retrying}
+          >
             Retry
           </Button>
-          {onHide && (
-            <Button variant="ghost" onClick={onHide}>
-              Hide until it changes
-            </Button>
-          )}
-        </>
-      }
-    >
-      Couldn’t refresh the pane list. It may be out of date.
-    </PageCallout>
+        }
+      >
+        Couldn’t refresh the pane list. It may be out of date.
+      </PageCallout>
+      {onHide && (
+        <Button variant="ghost" onClick={onHide}>
+          Hide until it changes
+        </Button>
+      )}
+    </>
   );
 }
