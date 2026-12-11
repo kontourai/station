@@ -1,0 +1,7 @@
+{
+  "revision": "897285e8a7cc3cb6142c38f316445273637dea3b",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked the failure and approval notification paths described by Automations. Kept-run history and the compact failure toast retain their existing routing. The approval inspector can now outlive the toast it opened from.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]}
+  ]
+}
