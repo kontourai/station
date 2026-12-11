@@ -35,6 +35,7 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import {
   dispatchNewChatIntent,
   type NewChatHandoff,
+  type NewChatIntent,
   type NewChatStartBinding,
   type NewChatStartSelection,
   openNewChatDraft,
@@ -706,69 +707,70 @@ export function HomeStartComposer({
     const sentFiles = startFiles;
     const sentPick = approvalPick;
     const sentAutopilot = autopilot;
+    const intent: NewChatIntent = {
+      startWithDefault: true,
+      initialPrompt: prompt,
+      ...(sentFiles.length ? { initialFiles: sentFiles } : {}),
+      // No Agent to offer: the dock prepares one (first run).
+      selection: target
+        ? start.startSelection(target)
+        : { context: start.startSelection().context },
+      ...(bound
+        ? {
+            binding: bound,
+            // The dock reports whether it checked the start and took it: the
+            // default for new chats is recorded on its word, and only then.
+            onBoundStart: (result: 'verified' | 'refused') => {
+              if (result === 'verified') {
+                committed = true;
+                firstRun?.commitDefault(bound);
+              } else firstRun?.declineDefault();
+            },
+          }
+        : {}),
+      onClosed: (outcome, dockDraft) => {
+        inFlight.current = false;
+        // A bound start that was dismissed records nothing. One that started
+        // waits for the dock's word on its first send (it reports `verified`
+        // or `refused` itself), so the default is never recorded for a send
+        // that Station then refused.
+        if (bound && !committed && outcome !== 'started')
+          firstRun?.declineDefault();
+        if (outcome === 'dismissed') {
+          const returned = dockDraft ?? sentText;
+          // The field moved on (or Home is gone): the dock's draft
+          // waits behind Restore rather than being dropped.
+          if (!mounted.current || promptRef.current !== sentText)
+            draftStore.hold(returned);
+          // Untouched here: the dock's edits replace what was sent.
+          else if (returned.trim() && returned !== sentText)
+            setPrompt(returned);
+        }
+        if (!mounted.current) return;
+        setPending(false);
+        // Started: the message is in its chat now, so the text that was
+        // sent leaves the field (anything else there stays).
+        if (outcome === 'started') {
+          clearSent(sentText);
+          clearSentFiles(sentFiles);
+          // The pick was that chat's own; the next start begins from
+          // the defaults again, unless a newer pick was made meanwhile.
+          setApprovalPick((current) =>
+            current === sentPick ? undefined : current,
+          );
+          setAutopilot((current) =>
+            current === sentAutopilot ? undefined : current,
+          );
+        }
+      },
+    };
     const isCurrentStart = () =>
       mounted.current && currentStartScope.current === startScope;
     inFlight.current = true;
     setPending(true);
     setNotice(null);
     void openNewChatDraft(
-      {
-        startWithDefault: true,
-        initialPrompt: prompt,
-        ...(sentFiles.length ? { initialFiles: sentFiles } : {}),
-        // No Agent to offer: the dock prepares one (first run).
-        selection: target
-          ? start.startSelection(target)
-          : { context: start.startSelection().context },
-        ...(bound
-          ? {
-              binding: bound,
-              // The dock reports whether it checked the start and took it: the
-              // default for new chats is recorded on its word, and only then.
-              onBoundStart: (result: 'verified' | 'refused') => {
-                if (result === 'verified') {
-                  committed = true;
-                  firstRun?.commitDefault(bound);
-                } else firstRun?.declineDefault();
-              },
-            }
-          : {}),
-        onClosed: (outcome, dockDraft) => {
-          inFlight.current = false;
-          // A bound start that was dismissed records nothing. One that started
-          // waits for the dock's word on its first send (it reports `verified`
-          // or `refused` itself), so the default is never recorded for a send
-          // that Station then refused.
-          if (bound && !committed && outcome !== 'started')
-            firstRun?.declineDefault();
-          if (outcome === 'dismissed') {
-            const returned = dockDraft ?? sentText;
-            // The field moved on (or Home is gone): the dock's draft
-            // waits behind Restore rather than being dropped.
-            if (!mounted.current || promptRef.current !== sentText)
-              draftStore.hold(returned);
-            // Untouched here: the dock's edits replace what was sent.
-            else if (returned.trim() && returned !== sentText)
-              setPrompt(returned);
-          }
-          if (!mounted.current) return;
-          setPending(false);
-          // Started: the message is in its chat now, so the text that was
-          // sent leaves the field (anything else there stays).
-          if (outcome === 'started') {
-            clearSent(sentText);
-            clearSentFiles(sentFiles);
-            // The pick was that chat's own; the next start begins from
-            // the defaults again, unless a newer pick was made meanwhile.
-            setApprovalPick((current) =>
-              current === sentPick ? undefined : current,
-            );
-            setAutopilot((current) =>
-              current === sentAutopilot ? undefined : current,
-            );
-          }
-        },
-      },
+      intent,
       () => setDockState(true),
       undefined,
       isCurrentStart,
