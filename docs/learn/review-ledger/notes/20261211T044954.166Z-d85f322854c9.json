@@ -1,0 +1,11 @@
+{
+  "revision": "dd53bffedb71430329121def4cb9627d5e1dab64",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked Settings backup routing and startup ownership. Settings loads the backup validator with its own page, while the device store still migrates and adopts settings through the same storage owner.","inputs":["docs/architecture/module-map.md","src-ui/src/lib/device-settings-store.ts","src-ui/src/views/settings/utils.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the merged cold Settings frame and Appearance link handoff. The route reveals the named row and keeps whichever control already holds focus.","inputs":["docs/design/settings-architecture.md","src-ui/src/lib/device-settings-store.ts","src-ui/src/pages/AppearancePage.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked composite shortcut validation and prior-root migration through the same Settings import flow after moving the backup validator. The export and restore formats retain their existing behavior.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/lib/device-settings-store.ts","src-ui/src/views/settings/utils.ts"]}
+  ]
+}
