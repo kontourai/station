@@ -3,10 +3,17 @@ import type {
   BoardWidget,
 } from '@kontourai/station-contracts/board';
 import { useBoardQuery } from '@kontourai/station-sdk';
+import { lazy, Suspense } from 'react';
 import { PublishedHtmlReply } from '../components/chat/PublishedHtmlReply';
 import { UIBlockRenderer } from '../components/chat/UIBlockRenderer';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import './BoardView.css';
+
+const RecordedMcpAppPreview = lazy(() =>
+  import('../components/chat/TranscriptMCPApp').then(
+    ({ RecordedMcpAppPreview }) => ({ default: RecordedMcpAppPreview }),
+  ),
+);
 
 export interface BoardViewProps {
   reference: BoardReference;
@@ -86,6 +93,17 @@ export function BoardView({ reference }: BoardViewProps) {
                           reference={widget.htmlReply}
                           mode="board"
                         />
+                      ) : widget.mcpAppPreview ? (
+                        <Suspense
+                          fallback={
+                            <SkeletonBlock label="Loading MCP App preview" />
+                          }
+                        >
+                          <RecordedMcpAppPreview
+                            source={widget.mcpAppPreview}
+                            mode="board"
+                          />
+                        </Suspense>
                       ) : (
                         <UIBlockRenderer block={widget.block} />
                       )}

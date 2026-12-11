@@ -86,6 +86,12 @@ export function useUpdateFeaturePreviewMutation(apiBase?: string) {
   return useApiMutation(
     (input: { id: string; enabled: boolean }) =>
       updateFeaturePreview(input, apiBase),
-    { invalidateKeys: [['feature-previews'], ['html-reply']] },
+    {
+      invalidateKeys: [
+        ['feature-previews'],
+        ['html-reply'],
+        ['mcp-app-preview'],
+      ],
+    },
   );
 }

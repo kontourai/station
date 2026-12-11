@@ -200,3 +200,8 @@ the original conversation. When the conversation belongs to a Task, use
 **Keep in Task** to save a downloadable copy in its Outputs. The action may
 appear under **More visual reply actions**. A downloaded copy can run scripts
 outside Station's sandbox when you open it in a browser.
+
+The same switch offers **Open beside** and **Pin to Board** for eligible MCP App
+previews. These actions are available to the Station operator. App pins require
+access to the original Session and use the current App resource to display its
+recorded result.
