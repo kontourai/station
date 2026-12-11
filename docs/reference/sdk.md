@@ -4372,7 +4372,8 @@ interface ErrorStateProps {
 `onRetry` renders the Retry: a ghost link-tone button labelled **Retry**. Pass it
 only when trying again can help (not for a refusal such as a denied or missing
 authority). While `retrying` is true the button is disabled and shows a spinner;
-it keeps the word **Retry** unless `retryingLabel` gives other words. A caller
+it keeps the word **Retry** by default. Existing callers can override the
+pending label with `retryingLabel`; the idle label is always **Retry**. A caller
 whose recovery is not a retry passes `action` instead, and `action` wins if both
 are given; pass at most one. `variant` defaults to `prominent` (a centred pane
 state); use `compact` for a row inside a list. `mark="glyph"` draws the mark

@@ -84,6 +84,21 @@ describe('ErrorState retry', () => {
     expect(onRetry).not.toHaveBeenCalled();
   });
 
+  test('uses a caller label only while a retry is pending', () => {
+    const onRetry = vi.fn();
+    const props = {
+      title: "Couldn't load projects",
+      onRetry,
+      retryingLabel: 'Checking projects',
+    };
+    const { rerender } = render(<ErrorState {...props} retrying />);
+    const pending = screen.getByRole('button', { name: 'Checking projects' });
+    expect(pending.hasAttribute('disabled')).toBe(true);
+    rerender(<ErrorState {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
   test('an explicit action takes precedence over Retry', () => {
     render(
       <ErrorState
