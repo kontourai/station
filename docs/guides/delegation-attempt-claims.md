@@ -1,8 +1,9 @@
 # Delegation attempt claims
 
 Opt-in durable duplicate suppression for portable delegation creates. Only the
-receiver side exists: the request claim and its lookup. There is no sender
-ledger, fence, cancel, UI or retention protocol yet.
+receiver records the request claim and serves its lookup. The sender can report
+an unconfirmed outcome with the original attempt ID. A durable sender record,
+fencing, cancellation, and retention are tracked in [#485](https://github.com/kontourai/station/issues/485).
 
 All delegation creates require `clientTurnId`. The separate
 [CreateRequestClaims owner](../../src-server/services/orchestration/create-request-claims.ts)
@@ -40,6 +41,15 @@ delegation rules still apply. With it:
   BEFORE resolution, admission, or any provider effect, keyed by the
   unambiguous tuple of the middleware-verified delegation device id and the
   attempt id — never a body-supplied sender label.
+
+## Unconfirmed reply on the sender
+
+When a peer advertises attempt claims and the sender cannot confirm the result
+of a forwarded portable create, the sender returns HTTP 409 with code
+`delegation_attempt_indeterminate` and `outcome: indeterminate`. The error's
+`details` carries the original `attemptId` and selected `environmentId`.
+The peer may have started the Task. Check the original attempt through its
+executing receiver. The sender does not resend the request.
 
 ## Lookup
 

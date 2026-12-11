@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { keyedTurnRequest } from '../../../__test-utils__/turn-admission-fixture.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
@@ -630,7 +631,7 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
     const startInput = (
       startSessionInternal.mock.calls as unknown as Array<[Record<string, any>]>
     )[0]![0];
-    expect(startInput.input.cwd).toBe('/fixture/checkout');
+    expect(startInput.input.cwd).toBe(resolve('/fixture/checkout'));
     const startMetadata = startInput.input.metadata as Record<string, unknown>;
     expect(startMetadata.projectSlug).toBe('local');
     // #484: the server-minted portable consent marker rides the start
@@ -655,7 +656,7 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
     expect(startInternal?.receiverExecutionAdmission?.recheck).toBe(rechecks);
     expect(startInternal?.receiverExecutionAdmission?.admitted).toMatchObject({
       projectSlug: 'local',
-      cwd: '/fixture/checkout',
+      cwd: resolve('/fixture/checkout'),
       portableProjectId: 'prj_shared',
       resourceId: 'git.example/acme/repo',
       localProjectId: 'local-project-1',
@@ -720,7 +721,7 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
     const startInput = (
       startSessionInternal.mock.calls as unknown as Array<[Record<string, any>]>
     )[0]![0];
-    expect(startInput.input.cwd).toBe('/fixture/bound-repo');
+    expect(startInput.input.cwd).toBe(resolve('/fixture/bound-repo'));
     expect(startInput.input.workspaceIsolation).toEqual({ mode: 'shared' });
   });
 
@@ -878,7 +879,7 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
     const startInput = (
       startSessionInternal.mock.calls as unknown as Array<[Record<string, any>]>
     )[0]![0];
-    expect(startInput.input.cwd).toBe('/bindings/repo-checkout');
+    expect(startInput.input.cwd).toBe(resolve('/bindings/repo-checkout'));
     expect(startInput.input.metadata.projectSlug).toBe('local');
   });
 
@@ -1061,10 +1062,9 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
         resourceId: 'git.example/acme/repo',
       },
     };
-    let peerHandshake: () => unknown = () => ({
-      environmentId: PEER_ENV,
-      capabilities: { portableExecutionOffers: true },
-    });
+    const peerCapabilities = { portableExecutionOffers: true };
+    let peerHandshake: () => unknown;
+    let peerReply: () => unknown;
 
     // One setup per test: the outer afterEach clears the shared route
     // table, so routes are re-pushed here; the shared fetch stub records
@@ -1075,7 +1075,16 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
       peerPosts.length = 0;
       peerHandshake = () => ({
         environmentId: PEER_ENV,
-        capabilities: { portableExecutionOffers: true },
+        capabilities: peerCapabilities,
+      });
+      peerReply = () => ({
+        success: true,
+        data: {
+          taskId: 'task:remote',
+          sessionId: 'task:remote',
+          status: 'dispatched',
+          resumable: true,
+        },
       });
       const inner = globalThis.fetch;
       const wrapped: typeof fetch = async (input, init) => {
@@ -1116,15 +1125,7 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
           match: (url) =>
             url.startsWith(PEER_API) &&
             url.includes('/api/orchestration/delegations'),
-          reply: () => ({
-            success: true,
-            data: {
-              taskId: 'task:remote',
-              sessionId: 'task:remote',
-              status: 'dispatched',
-              resumable: true,
-            },
-          }),
+          reply: () => peerReply(),
         },
         {
           match: (url) => url.includes('/api/agents/'),
@@ -1185,13 +1186,95 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
       );
     }
 
-    function postDelegations(app: any, target: unknown) {
+    function postDelegations(
+      app: ReturnType<typeof compositionApp>,
+      target: unknown,
+      attemptId?: string,
+    ) {
       return app.request('/delegations', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(keyedTurnRequest({ prompt: 'Ship it', target })),
-      }) as Promise<Response>;
+        body: JSON.stringify(
+          keyedTurnRequest({ prompt: 'Ship it', target, attemptId }),
+        ),
+      });
     }
+
+    test.each([
+      {
+        name: 'loses its reply',
+        reply: () => {
+          throw new Error('private peer transport error');
+        },
+      },
+      {
+        name: 'returns an invalid receipt',
+        reply: () => ({
+          success: true,
+          data: { taskId: 'task:remote', status: 'dispatched' },
+        }),
+      },
+    ])(
+      'a portable attempt stays unconfirmed when the peer $name',
+      async ({ reply }) => {
+        peerHandshake = () => ({
+          environmentId: PEER_ENV,
+          capabilities: { ...peerCapabilities, delegationAttemptClaims: true },
+        });
+        peerReply = reply;
+
+        const response = await postDelegations(
+          compositionApp({}),
+          PEER_PORTABLE_TARGET,
+          'portable-attempt-1',
+        );
+
+        expect(peerPosts).toEqual([
+          expect.objectContaining({
+            body: expect.objectContaining({ attemptId: 'portable-attempt-1' }),
+          }),
+        ]);
+        expect(response.status).toBe(409);
+        const body = await response.json();
+        expect(body).toMatchObject({
+          success: false,
+          code: 'delegation_attempt_indeterminate',
+          outcome: 'indeterminate',
+          retryable: false,
+          details: { attemptId: 'portable-attempt-1', environmentId: PEER_ENV },
+        });
+        expect(body.error).toContain('portable-attempt-1');
+        expect(body.error).not.toContain('private peer transport error');
+      },
+    );
+
+    test('a valid portable attempt receipt confirms the exact Task and initial turn', async () => {
+      peerHandshake = () => ({
+        environmentId: PEER_ENV,
+        capabilities: { ...peerCapabilities, delegationAttemptClaims: true },
+      });
+      peerReply = () => ({
+        success: true,
+        data: {
+          taskId: 'task:remote',
+          sessionId: 'task:remote',
+          turnId: 'turn:remote',
+          status: 'dispatched',
+        },
+      });
+
+      const response = await postDelegations(
+        compositionApp({}),
+        PEER_PORTABLE_TARGET,
+        'portable-attempt-1',
+      );
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toMatchObject({
+        success: true,
+        data: { taskId: 'task:remote', turnId: 'turn:remote' },
+      });
+    });
 
     test('a controller credential revoked during the peer handshake cannot dispatch work', async () => {
       let current = true;
@@ -1406,7 +1489,7 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
           [Record<string, any>]
         >
       )[0]![0];
-      expect(startInput.input.cwd).toBe('/fixture/checkout');
+      expect(startInput.input.cwd).toBe(resolve('/fixture/checkout'));
       expect(dispatchWithReceipt).toHaveBeenCalledTimes(1);
     });
 
