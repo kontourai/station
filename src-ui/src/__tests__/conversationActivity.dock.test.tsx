@@ -374,11 +374,11 @@ describe('#2309 what the turn is doing', () => {
       ),
     );
     // `sleep 290`: no event for minutes, yet the row keeps counting.
-    expect(progressText()).toBe('Running bash · 4m 5s');
+    expect(progressText()).toBe('Working · bash · 4m 5s');
     act(() => {
       vi.advanceTimersByTime(30_000);
     });
-    expect(progressText()).toBe('Running bash · 4m 35s');
+    expect(progressText()).toBe('Working · bash · 4m 35s');
 
     // The call completes (the binding on tool.completed): between tools.
     const completedAt = iso(Date.now());
@@ -533,7 +533,7 @@ describe('#2309 progress row reads the newest running tool', () => {
       ),
     );
     // now = start + 4:10, bash started at start + 4:00.
-    expect(progressText()).toBe('Running bash · 10s (+1 more)');
+    expect(progressText()).toBe('Working · bash · 10s (+1 more)');
   });
 
   test('a lastTool that settled BEFORE this turn started says nothing about this turn', () => {
@@ -766,6 +766,6 @@ describe('#2309 review F7: one clock, one silence', () => {
         ),
       ),
     );
-    expect(progressText()).toBe('Running bash · 4m 10s');
+    expect(progressText()).toBe('Working · bash · 4m 10s');
   });
 });

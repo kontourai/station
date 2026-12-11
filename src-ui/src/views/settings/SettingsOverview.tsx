@@ -53,6 +53,7 @@ import {
 import { chatRegion } from '../../regions/region-model';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { useDevicesWithAccess } from '../station/useStationData';
 import { SettingsScopeBadge } from './SettingsScopeBadge';
 import { settingsStationAccess } from './SettingsStationAccess';
@@ -390,8 +391,8 @@ export function SettingsOverview({
         <PageCallout
           calloutId="settings-overview-attention"
           tone={condition.tone}
-          title="Needs attention"
-          ariaLabel="Needs attention"
+          title={WORK_STATUS_WORDS.needsYou}
+          ariaLabel={WORK_STATUS_WORDS.needsYou}
           action={
             <Button
               size="sm"

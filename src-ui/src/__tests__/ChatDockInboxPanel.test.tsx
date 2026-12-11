@@ -140,7 +140,7 @@ describe('ChatDockInboxPanel', () => {
     // Empty live groups (Idle here) are omitted; the historic groups keep
     // their always-present headers.
     expect(labels).toEqual([
-      'Needs attention',
+      'Needs you',
       'Working',
       'Just finished',
       'Earlier · 1',
@@ -148,13 +148,17 @@ describe('ChatDockInboxPanel', () => {
     // The Running row's chip says the lane's word, never "Active".
     expect(
       within(screen.getByRole('region', { name: 'Working' })).getByText(
-        'Running',
+        'Working',
         { selector: '.inbox-row__word' },
       ),
     ).not.toBeNull();
     expect(screen.queryByText('Active')).toBeNull();
-    expect(screen.getByText('Waiting on you')).not.toBeNull();
-    expect(screen.getByText('Done')).not.toBeNull();
+    expect(
+      screen.getByText('Needs you', { selector: '.inbox-row__word' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByText('Idle', { selector: '.inbox-row__word' }),
+    ).not.toBeNull();
   });
 
   it('files an idle Ready session under Idle — not Running, and never an "Active now" group', () => {
@@ -182,7 +186,7 @@ describe('ChatDockInboxPanel', () => {
       }),
     ).not.toBeNull();
     expect(
-      within(screen.getByRole('region', { name: 'Needs attention' })).getByRole(
+      within(screen.getByRole('region', { name: 'Needs you' })).getByRole(
         'button',
         { name: /^attention title.*attention project/ },
       ),
@@ -195,7 +199,7 @@ describe('ChatDockInboxPanel', () => {
       ),
     ).map((node) => node.textContent?.replace(/^[+−]/, ''));
     expect(labels).toEqual([
-      'Needs attention',
+      'Needs you',
       'Working',
       'Open',
       'Just finished',
@@ -414,7 +418,7 @@ describe('ChatDockInboxPanel', () => {
       ),
     ).map((node) => node.textContent?.replace(/^[+−]/, ''));
     expect(labels).toEqual([
-      'Needs attention',
+      'Needs you',
       'Working',
       'Open',
       'Just finished',
@@ -422,7 +426,7 @@ describe('ChatDockInboxPanel', () => {
     ]);
 
     const rowName = /^never-prompted title.*never-prompted project/;
-    for (const live of ['Needs attention', 'Working']) {
+    for (const live of ['Needs you', 'Working']) {
       expect(
         within(screen.getByRole('region', { name: live })).queryByRole(
           'button',
@@ -956,7 +960,7 @@ describe('ChatDockInboxPanel', () => {
     fireEvent.click(up);
     const expectWorkingFirst = () => {
       const working = screen.getByRole('region', { name: 'Working' });
-      const attention = screen.getByRole('region', { name: 'Needs attention' });
+      const attention = screen.getByRole('region', { name: 'Needs you' });
       expect(
         working.compareDocumentPosition(attention) &
           Node.DOCUMENT_POSITION_FOLLOWING,
@@ -974,7 +978,7 @@ describe('ChatDockInboxPanel', () => {
     expectWorkingFirst();
     fireEvent.click(screen.getByRole('button', { name: 'Working' }));
     const collapsed = screen.getByRole('region', { name: /^Working/ });
-    const attention = screen.getByRole('region', { name: 'Needs attention' });
+    const attention = screen.getByRole('region', { name: 'Needs you' });
     expect(
       attention.compareDocumentPosition(collapsed) &
         Node.DOCUMENT_POSITION_FOLLOWING,

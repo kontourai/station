@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 
 /** How long a dismissed row stays undoable before it commits. */
@@ -621,7 +622,7 @@ export function NotificationHistory({
 type InboxTab = 'attention' | 'activity';
 
 const INBOX_TABS: { id: InboxTab; label: string }[] = [
-  { id: 'attention', label: 'Needs attention' },
+  { id: 'attention', label: WORK_STATUS_WORDS.needsYou },
   { id: 'activity', label: 'Activity' },
 ];
 

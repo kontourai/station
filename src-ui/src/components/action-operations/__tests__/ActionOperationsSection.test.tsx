@@ -156,9 +156,7 @@ describe('ActionOperationsSection', () => {
     expect(
       screen.getByText('2 need attention · 1 in progress · 3 recent'),
     ).toBeTruthy();
-    expect(
-      screen.getByRole('region', { name: 'Needs attention' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Needs you' })).toBeTruthy();
     expect(
       screen.getByText('Recent history (3)').closest('details')?.open,
     ).toBe(false);
@@ -167,7 +165,7 @@ describe('ActionOperationsSection', () => {
     const inProgress = screen.getByRole('region', { name: 'In progress' });
     expect(within(inProgress).getAllByRole('listitem')).toHaveLength(1);
     expect(inProgress.textContent).toContain('Running · Working');
-    const attention = screen.getByRole('region', { name: 'Needs attention' });
+    const attention = screen.getByRole('region', { name: 'Needs you' });
     expect(within(attention).getAllByRole('listitem')).toHaveLength(2);
     const recent = screen.getByRole('region', { name: 'Recent' });
     expect(within(recent).getAllByRole('listitem')).toHaveLength(3);

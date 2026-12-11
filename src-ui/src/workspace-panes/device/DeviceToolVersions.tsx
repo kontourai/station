@@ -49,7 +49,7 @@ export function DeviceToolVersions({
               <thead>
                 <tr>
                   <th scope="col">Tool</th>
-                  <th scope="col">Running</th>
+                  <th scope="col">In use</th>
                   <th scope="col">Required</th>
                   <th scope="col">Installed</th>
                 </tr>

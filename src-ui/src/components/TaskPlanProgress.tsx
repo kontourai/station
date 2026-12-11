@@ -6,6 +6,7 @@ import {
   type TaskPlanProgress,
   taskPlanProgressLabel,
 } from '../utils/taskPlanProgress';
+import { WORK_STATUS_WORDS } from '../utils/work-status-words';
 import type { WorkStatus } from '../views/home/work-status';
 import './TaskPlanProgress.css';
 
@@ -58,7 +59,10 @@ export function useTaskPlanProgress(
   });
 }
 
-const HALT_TEXT = { stopped: 'Stopped', waiting: 'Waiting' } as const;
+const HALT_TEXT = {
+  stopped: WORK_STATUS_WORDS.cutOff,
+  waiting: WORK_STATUS_WORDS.needsYou,
+} as const;
 
 /**
  * One fixed-height line: "Agent plan 3/5" and a thin bar. The fraction and

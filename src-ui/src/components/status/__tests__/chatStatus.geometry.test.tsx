@@ -126,8 +126,8 @@ test('request and background pills fit desktop and phone in both themes', async 
           now={now}
           status={{
             rung: 'answer',
-            word: 'Needs input',
-            line: 'Needs input',
+            word: 'Needs you',
+            line: 'Needs you',
             lane: 'needsYou',
             tone: 'attention',
           }}
@@ -161,7 +161,7 @@ test('request and background pills fit desktop and phone in both themes', async 
           );
           await page.evaluate(() => document.fonts.ready);
           expect(
-            await page.getByText('Needs input', { exact: true }).count(),
+            await page.getByText('Needs you', { exact: true }).count(),
           ).toBe(4);
           expect(
             await page

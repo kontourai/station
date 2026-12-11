@@ -33,6 +33,7 @@ import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
 
 import {
+  INBOX_STATUS_LABELS,
   type InboxPanelControllerOptions,
   useInboxPanelController,
 } from './useInboxPanelController';
@@ -333,7 +334,9 @@ function MobileInboxPanelImpl({
               scope.effectiveValue === 'all'
                 ? null
                 : scope.options.get(scope.effectiveValue),
-              statusFilter === 'All statuses' ? null : statusFilter,
+              statusFilter === 'All statuses'
+                ? null
+                : INBOX_STATUS_LABELS[statusFilter],
             ]
               .filter(Boolean)
               .join(' · ')}

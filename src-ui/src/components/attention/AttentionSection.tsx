@@ -3,6 +3,7 @@ import type {
   AttentionSourceUnavailable,
 } from '@kontourai/station-sdk';
 import { attentionCountLabel } from '../../utils/attention';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { useInboxContext } from '../notifications/inboxContext';
 import { snoozeMenuItems, useInboxSnooze } from '../notifications/snooze';
 import { PageSection } from '../PageSection';
@@ -76,7 +77,7 @@ export function AttentionSection({
   return (
     <PageSection
       region
-      title={`Needs attention${countLabel ? ` (${countLabel})` : ''}`}
+      title={`${WORK_STATUS_WORDS.needsYou}${countLabel ? ` (${countLabel})` : ''}`}
     >
       {unavailableSources.length > 0 ? (
         <p role="alert">{unavailableSourcesNotice(unavailableSources)}</p>

@@ -6,6 +6,7 @@ import { LockGlyph } from '../../components/icons/Glyph';
 import { IntegrationGlyph } from '../../components/icons/IntegrationGlyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { IntegrationAccountSection } from './IntegrationAccountSection';
 import { IntegrationEventsSection } from './IntegrationEventsSection';
 import { IntegrationTrustReview } from './IntegrationTrustReview';
@@ -218,7 +219,7 @@ export function IntegrationEditorPanel({
               : editForm.probe?.ok
                 ? 'Connected'
                 : editForm.probe
-                  ? 'Needs attention'
+                  ? WORK_STATUS_WORDS.needsYou
                   : 'Not checked yet'}
         </strong>
         {editForm.probe && (

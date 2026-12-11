@@ -316,7 +316,7 @@ test('a delegate from the session read model shows in All with its provenance an
     ],
   };
   render(<AgentsWorkspacePane />);
-  expect(screen.getByText('Running: 1 agent')).toBeTruthy();
+  expect(screen.getByText('Working: 1 agent')).toBeTruthy();
   expect(
     screen.getByRole('img', { name: 'Release reviewer · Codex' }),
   ).toBeTruthy();
@@ -392,7 +392,7 @@ test('per chat, delegates are the background-tasks store’s cards — live, as 
     'Audit the dependencies',
   ]);
   expect(
-    screen.getByRole('heading', { name: 'Running · 1 agent' }),
+    screen.getByRole('heading', { name: 'Working · 1 agent' }),
   ).toBeTruthy();
   expect(screen.getByText('Audit the dependencies')).toBeTruthy();
   // A tap opens the delegate over the chat that started it.
@@ -502,7 +502,7 @@ test('#2457: a live Claude child with its cell wired shows exactly ONE Stop — 
   const { container } = render(<AgentsWorkspacePane />);
   // Per chat: ONE row, the contract's, with ONE Stop.
   expect(
-    screen.getByRole('heading', { name: 'Running · 1 agent' }),
+    screen.getByRole('heading', { name: 'Working · 1 agent' }),
   ).toBeTruthy();
   expect(screen.getAllByText('Investigate flaky test')).toHaveLength(1);
   expect(stopButtons()).toHaveLength(1);
@@ -601,7 +601,7 @@ test('a Codex child with no stop seam gets no Stop per chat', () => {
   });
   render(<AgentsWorkspacePane />);
   expect(
-    screen.getByRole('heading', { name: 'Running · 1 agent' }),
+    screen.getByRole('heading', { name: 'Working · 1 agent' }),
   ).toBeTruthy();
   expect(screen.getAllByText('Survey the repo')).toHaveLength(1);
   expect(stopButtons()).toHaveLength(0);
@@ -1103,7 +1103,7 @@ test('section counts name what they count, and a tool card and a subagent row sa
   try {
     const { container } = render(<AgentsWorkspacePane />);
     expect(
-      screen.getByRole('heading', { name: 'Running · 1 agent · 1 tool' }),
+      screen.getByRole('heading', { name: 'Working · 1 agent · 1 tool' }),
     ).toBeTruthy();
     expect(
       screen.getByRole('heading', { name: 'Finished · 1 tool' }),
@@ -1429,7 +1429,7 @@ test('a subagent only the session read model reports is listed under This chat',
   expect(selected('This chat')).toBe('true');
   expect(screen.queryByText('No subagents running')).toBeNull();
   expect(
-    screen.getByRole('heading', { name: 'Running · 2 agents' }),
+    screen.getByRole('heading', { name: 'Working · 2 agents' }),
   ).toBeTruthy();
   expect(rowTitles(container)).toEqual(
     expect.arrayContaining([

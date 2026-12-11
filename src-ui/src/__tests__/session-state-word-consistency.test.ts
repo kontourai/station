@@ -35,22 +35,10 @@ import {
 const LANE_VOCABULARY: Record<SessionLaneId, ReadonlySet<string>> = {
   // Started in another app; this Station cannot answer in it.
   external: new Set(['Read only']),
-  // You owe this session something. Which thing you owe is the refinement;
-  // "Waiting on you" is the generic rung when no kind was recorded. The
-  // ladder's "Queued to send" is also a Needs-you word, but it comes from a
-  // device-local chat fact (a send queued offline) that a session list never
-  // carries, so this walk cannot produce it and the test below would refuse
-  // it; `work-status.test.ts` pins its lane.
-  needsYou: new Set([
-    'Needs approval',
-    'Needs input',
-    'Interrupted',
-    'Blocked',
-    'Waiting on you',
-  ]),
+  needsYou: new Set(['Needs you']),
   // Busy execution or retained cleanup; custody words do not claim progress.
   running: new Set([
-    'Running',
+    'Working',
     'No progress',
     '1 sub-agent',
     'Stopping',
@@ -65,12 +53,12 @@ const LANE_VOCABULARY: Record<SessionLaneId, ReadonlySet<string>> = {
   // activity" complaint in the other direction.
   idle: new Set(['Idle', 'Read only', 'Unknown']),
   // Over. The refinement is which ending.
-  recentlyFinished: new Set(['Done', 'Cut off', 'Stopped', 'Failed']),
+  recentlyFinished: new Set(['Idle', 'Cut off', 'Failed']),
   // #2310: nothing has been sent. Not "Queued" or "Running" — the raw state
   // of a never-prompted session is a transport fact, and either word would
   // claim work exists.
   drafts: new Set(['Draft']),
-  earlier: new Set(['Done', 'Cut off', 'Stopped', 'Failed']),
+  earlier: new Set(['Idle', 'Cut off', 'Failed']),
 };
 
 const NOW = Date.parse('2026-08-18T12:00:00.000Z');
@@ -291,17 +279,24 @@ describe('a row word can never contradict its lane heading', () => {
     );
   });
 
-  test('the word the server tools use (contracts) is the ladder’s own, for every session in the walk', () => {
-    // `list_project_activity` words a session with `sessionLadderWord`, not a
-    // copy: the two must agree on every shape here. The UI's Running rung
-    // alone refines its word with UI facts (a sub-agent count, the no-progress
-    // marker), which the server's summary-only read leaves as "Running".
+  test('the UI translates server status copy without changing the server contract', () => {
+    const displayWordByContractWord = new Map<string, string>([
+      ['Running', 'Working'],
+      ['Done', 'Idle'],
+      ['Stopped', 'Cut off'],
+      ['Needs approval', 'Needs you'],
+      ['Needs input', 'Needs you'],
+      ['Waiting on you', 'Needs you'],
+      ['Interrupted', 'Needs you'],
+      ['Blocked', 'Needs you'],
+    ]);
     const refinements = /^(\d+ sub-agents?|No progress)$/;
     for (const entry of MIXED_FIXTURE) {
       const ui = wordOf(entry.threadId);
-      expect([entry.threadId, sessionLadderWord(entry)]).toEqual([
+      const serverWord = sessionLadderWord(entry);
+      expect([entry.threadId, refinements.test(ui) ? 'Working' : ui]).toEqual([
         entry.threadId,
-        refinements.test(ui) ? 'Running' : ui,
+        displayWordByContractWord.get(serverWord) ?? serverWord,
       ]);
     }
   });
@@ -342,10 +337,10 @@ describe('a row word can never contradict its lane heading', () => {
     expect(wordOf('a1-idle-running')).toBe('Idle');
 
     expect(laneOf('a1-review-while-running')).toBe('needsYou');
-    expect(wordOf('a1-review-while-running')).toBe('Needs approval');
+    expect(wordOf('a1-review-while-running')).toBe('Needs you');
 
     expect(laneOf('a1-closed-while-running')).toBe('recentlyFinished');
-    expect(wordOf('a1-closed-while-running')).toBe('Done');
+    expect(wordOf('a1-closed-while-running')).toBe('Idle');
 
     expect(laneOf('a1-unanswerable')).toBe('idle');
     expect(wordOf('a1-unanswerable')).toBe('Read only');
@@ -354,7 +349,7 @@ describe('a row word can never contradict its lane heading', () => {
   test('the lane headings are the shared names', () => {
     expect(lanes.map((lane) => lane.label)).toEqual([
       'Needs you',
-      'Running',
+      'Working',
       'Idle',
       'Drafts',
       'Just finished',
@@ -387,11 +382,11 @@ describe('a row status word never contradicts its lane', () => {
     Stopped: 'finished',
   };
   const WORD_VOCABULARY: Record<string, ReadonlySet<string>> = {
-    needsYou: new Set(['Waiting on you']),
-    running: new Set(['Running']),
+    needsYou: new Set(['Needs you']),
+    running: new Set(['Working']),
     idle: new Set(['Idle', 'Read only']),
     drafts: new Set(['Draft']),
-    finished: new Set(['Done', 'Cut off', 'Failed', 'Stopped']),
+    finished: new Set(['Idle', 'Cut off', 'Failed']),
   };
   const statusOf = (
     lifecycleLabel: HomeLifecycleLabel,
@@ -432,7 +427,7 @@ describe('a row status word never contradicts its lane', () => {
   );
 
   test('a Running-lane row reads "Running", never "Active"', () => {
-    expect(statusOf('Running').word).toBe('Running');
+    expect(statusOf('Running').word).toBe('Working');
     for (const lifecycle of HOME_LIFECYCLE_LABELS) {
       expect(statusOf(lifecycle).word).not.toBe('Active');
     }

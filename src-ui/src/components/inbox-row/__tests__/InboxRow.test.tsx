@@ -235,7 +235,7 @@ describe('the row says exactly what the ladder says', () => {
 
   it('without its facts a row says only what its label says', () => {
     renderRow({ item: rowFor().item, facts: undefined });
-    expect(statusText()).toBe('Running');
+    expect(statusText()).toBe('Working');
   });
 
   it('a needs-approval row shows the status and opens the chat; it offers no inline decision', () => {
@@ -246,7 +246,7 @@ describe('the row says exactly what the ladder says', () => {
       pendingReview: true,
     });
     renderRow(row, { onActivate, onSnoozeWake: vi.fn() });
-    expect(statusText()).toBe('Needs approval');
+    expect(statusText()).toBe('Needs you');
     expect(screen.queryByRole('button', { name: /approve|deny/i })).toBeNull();
     screen
       .getByRole('button', { name: /^Migrate sessions table.*station/ })
@@ -317,7 +317,7 @@ describe('the row says exactly what the ladder says', () => {
 describe('what a screen reader and a ticking clock each get', () => {
   it('names the visible status and describes the compact running duration', () => {
     renderRow(rowFor());
-    expect(statusText()).toBe('Running · Bash');
+    expect(statusText()).toBe('Working · Bash');
     expect(screen.getByText('1m').getAttribute('aria-hidden')).toBe('true');
     expect(
       screen.getByRole('button', {

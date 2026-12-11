@@ -836,7 +836,7 @@ function DeviceGroup({
                 <span className="device-pane__row-name">{device.name}</span>
                 <span className="device-pane__row-meta">
                   {PLATFORM_LABEL[device.platform]} · {device.runtime} ·{' '}
-                  {device.booted ? 'Running' : 'Stopped'}
+                  {device.booted ? 'On' : 'Off'}
                   {inSession ? ' · Open in a session' : ''}
                 </span>
                 {/* D12: every listed device is one this caller may start

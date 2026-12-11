@@ -29,7 +29,7 @@ export const CHILD_WORK_STATUS_LABEL: Record<ChildWorkDisplayStatus, string> = {
   running: WORK_STATUS_WORDS.working,
   completed: 'Run finished',
   failed: WORK_STATUS_WORDS.failed,
-  cancelled: 'Stopped',
+  cancelled: WORK_STATUS_WORDS.cutOff,
   // Decision F: a stop nobody confirmed is not a stop that happened.
   'stopped-unconfirmed': 'Stop requested — not confirmed',
   // The reporter stopped listing it without an outcome.

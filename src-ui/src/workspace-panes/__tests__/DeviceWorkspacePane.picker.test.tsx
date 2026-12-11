@@ -69,7 +69,7 @@ describe('the device picker (#1970)', () => {
       expect.stringContaining('Pixel 10 Pro XL'),
       expect.stringContaining('station-test'),
     ]);
-    expect(rows[0]!.textContent).toContain('Running');
+    expect(rows[0]!.textContent).toContain('On');
     expect(rows[1]!.textContent).toContain('Stopped');
     expect(
       within(group(/iOS Simulators/)).getByText(/iOS · iOS 26\.5 · Running/),

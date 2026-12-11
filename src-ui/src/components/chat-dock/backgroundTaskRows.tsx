@@ -52,8 +52,8 @@ export { backgroundTaskElapsedMs } from '../chat/BackgroundTaskActivity';
 
 const OUTCOME_LABEL: Partial<Record<BackgroundTaskState, string>> = {
   running: WORK_STATUS_WORDS.working,
-  completed: 'Completed',
-  stopped: 'Stopped',
+  completed: WORK_STATUS_WORDS.idle,
+  stopped: WORK_STATUS_WORDS.cutOff,
   // station#1558: not "Stopped" and not "Failed" — the session ended before
   // any result arrived, and whether the tool ran is unknown.
   unresolved: 'No result',

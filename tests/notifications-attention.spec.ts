@@ -113,7 +113,7 @@ async function seedOneOfEach(request: AuthenticatedE2ERequest): Promise<void> {
 }
 
 function attentionRegion(page: Page) {
-  return page.getByRole('region', { name: /^Needs attention \([0-9]+\)$/ });
+  return page.getByRole('region', { name: /^Needs you \([0-9]+\)$/ });
 }
 
 function activityRegion(page: Page) {
@@ -160,7 +160,7 @@ test.describe('Notifications: attention queue and activity log', () => {
     // Two regions, one item each, each in the region the SERVER put it in.
     await expect(
       page.getByRole('heading', {
-        name: `Needs attention (${initial.pendingCount})`,
+        name: `Needs you (${initial.pendingCount})`,
       }),
     ).toBeVisible();
     await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
@@ -321,7 +321,7 @@ test.describe('Notifications: attention queue and activity log', () => {
     } else {
       await expect(
         page.getByRole('heading', {
-          name: `Needs attention (${snapshot.pendingCount})`,
+          name: `Needs you (${snapshot.pendingCount})`,
         }),
       ).toBeVisible();
     }
@@ -354,7 +354,7 @@ test.describe('Notifications at 390x844', () => {
 
     await expect(
       page.getByRole('heading', {
-        name: `Needs attention (${initial.pendingCount})`,
+        name: `Needs you (${initial.pendingCount})`,
       }),
     ).toBeVisible();
     await expect(activityRegion(page).getByText(ACTIVITY_TITLE)).toBeVisible();
@@ -590,8 +590,8 @@ for (const width of [390, 1440]) {
         : page.getByRole('navigation', { name: 'Primary navigation' });
       const project = rail.getByRole('button', { name: /^Approval project/ });
       const other = rail.getByRole('button', { name: /^Unaffected project/ });
-      await expect(project).toHaveAccessibleName(/Needs attention: 1/);
-      await expect(other).not.toHaveAccessibleName(/Needs attention/);
+      await expect(project).toHaveAccessibleName(/Needs you: 1/);
+      await expect(other).not.toHaveAccessibleName(/Needs you/);
       if (mobile)
         await drawer.getByRole('button', { name: 'Close navigation' }).click();
       await attentionRegion(page)
@@ -599,7 +599,7 @@ for (const width of [390, 1440]) {
         .click();
       await expect.poll(() => backend.effects.length).toBe(1);
       if (mobile) await toggle.click();
-      await expect(project).not.toHaveAccessibleName(/Needs attention/);
+      await expect(project).not.toHaveAccessibleName(/Needs you/);
     } finally {
       await backend.close();
       for (const projectSlug of [slug, otherSlug]) {

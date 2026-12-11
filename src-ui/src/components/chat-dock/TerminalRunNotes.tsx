@@ -178,7 +178,7 @@ export function TerminalRunNotes({
                   </>
                 ) : (
                   <>
-                    {endedRun(run) ? 'Ran' : 'Running'}{' '}
+                    {endedRun(run) ? 'Ran' : 'Executing'}{' '}
                     <code>{run.command}</code>
                   </>
                 )}

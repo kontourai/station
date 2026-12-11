@@ -166,7 +166,7 @@ describe('MobileInboxPanel answerability basis', () => {
     // word, "Running" (never "Active"), and it appears once.
     const row = screen.getByTestId('inbox-row');
     expect(
-      within(row).getByText('Running', { selector: '.inbox-row__word' }),
+      within(row).getByText('Working', { selector: '.inbox-row__word' }),
     ).toBeTruthy();
     expect(within(row).getAllByText('Running')).toHaveLength(1);
     expect(within(row).queryByText('Active')).toBeNull();

@@ -10,6 +10,7 @@ import {
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { relativeTimeAgo } from '../../utils/relativeTime';
 import { durationText, runInstant } from '../../utils/runTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { PageSection } from '../PageSection';
@@ -55,19 +56,19 @@ function runStatusVisual(status: RunStatus): {
 } {
   switch (status) {
     case 'completed':
-      return { tone: 'ok', label: 'Completed' };
+      return { tone: 'ok', label: WORK_STATUS_WORDS.idle };
     case 'failed':
-      return { tone: 'fail', label: 'Failed' };
+      return { tone: 'fail', label: WORK_STATUS_WORDS.failed };
     case 'cancelled':
-      return { tone: 'fail', label: 'Cancelled' };
+      return { tone: 'fail', label: WORK_STATUS_WORDS.cutOff };
     case 'waiting_for_approval':
-      return { tone: 'attention', label: 'Waiting for approval' };
+      return { tone: 'attention', label: WORK_STATUS_WORDS.needsYou };
     case 'queued':
       return { tone: 'pending', label: 'Queued' };
     case 'starting':
       return { tone: 'pending', label: 'Starting' };
     case 'running':
-      return { tone: 'pending', label: 'Running' };
+      return { tone: 'pending', label: WORK_STATUS_WORDS.working };
     default: {
       // Exhaustive by construction: adding a RunStatus without deciding its
       // tone is a COMPILE error here, not a silent default. That matters

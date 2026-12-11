@@ -34,7 +34,7 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
     });
   writeFileSync(
     view,
-    'export const V = () => <p>Station reconciled the run. Loading...</p>;',
+    'export const V = () => <p>Station reconciled the run. Loading...</p>; export const Control = () => <><span>running</span><button>Done</button></>;',
   );
   // The test file is excluded even though it holds the same copy.
   writeFileSync(
@@ -70,7 +70,7 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   );
   writeFileSync(
     join(cwd, 'src-ui/src/views/New.tsx'),
-    'export const N = () => <Row description="Fixed in station#1234." />;',
+    'export const N = () => <><Row description="Fixed in station#1234." /><span aria-label="Stopped" /></>;',
   );
   const grown = run();
   expect(grown.error).toBeUndefined();
@@ -79,6 +79,7 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
     'src-ui/src/views/Sync.tsx: jargon:authority (+1)',
     'src-ui/src/views/Sync.tsx: em-dash (+1)',
     'src-ui/src/views/New.tsx: issue-ref (+1)',
+    'src-ui/src/views/New.tsx: retired-work-status (+1)',
     '"Station reconciled the authority — again. Loading..."',
     'do not widen the baseline. See docs/guides/ui-copy.md.',
   ]) {
@@ -103,7 +104,7 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   expect(JSON.parse(readFileSync(baseline, 'utf8'))).toEqual({
     version: 1,
     files: {
-      'src-ui/src/views/New.tsx': { 'issue-ref': 1 },
+      'src-ui/src/views/New.tsx': { 'issue-ref': 1, 'retired-work-status': 1 },
       'src-ui/src/views/Sync.tsx': {
         'ascii-ellipsis': 1,
         'em-dash': 1,

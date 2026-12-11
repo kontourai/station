@@ -916,7 +916,7 @@ describe('ChatMessageList', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByText('Completed')).toBeTruthy();
+    expect(screen.getByText('Idle')).toBeTruthy();
     const summary = await screen.findByRole('button', {
       name: /Read 1 file, ran 1 search/i,
     });

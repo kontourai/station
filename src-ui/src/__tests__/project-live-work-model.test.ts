@@ -132,7 +132,7 @@ describe('projectLiveLanes', () => {
     const idle = session({ threadId: 'idle', lifecycleState: 'queued' });
     const lanes = lanesFor([idle, running]);
     expect(lanes.map((lane) => lane.id)).toEqual(['running', 'idle']);
-    expect(projectLiveLabel(lanes)).toBe('Running: 1 · Idle: 1');
+    expect(projectLiveLabel(lanes)).toBe('Working: 1 · Idle: 1');
   });
 
   test('an empty lane is never emitted', () => {

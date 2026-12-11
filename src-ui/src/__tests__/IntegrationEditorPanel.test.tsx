@@ -225,7 +225,7 @@ describe('IntegrationEditorPanel', () => {
         onUnlock={vi.fn()}
       />,
     );
-    expect(screen.getByText('Needs attention')).toBeTruthy();
+    expect(screen.getByText('Needs you')).toBeTruthy();
     expect(screen.getByText('verbatim connection failure')).toBeTruthy();
     expect(screen.getByText('Disabled · pending')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /demo_write/i }));

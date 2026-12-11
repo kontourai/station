@@ -44,6 +44,7 @@ import {
   describeEngineSetupFailure,
   describeStationFailure,
 } from '../../utils/stationFailure';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { NewChatDefaultLine } from '../customize/NewChatDefaultLine';
 import type { ProviderConnection } from '../provider-settings/types';
 import {
@@ -80,7 +81,7 @@ const GROUP_WORDS: Record<
     label: 'What can run now',
     description: 'Checked and ready for chats',
   },
-  attention: { label: 'Needs attention', description: '' },
+  attention: { label: WORK_STATUS_WORDS.needsYou, description: '' },
   unchecked: {
     label: 'Installed, sign-in not checked',
     description:

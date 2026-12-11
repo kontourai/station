@@ -4,7 +4,6 @@ import {
   type ProjectRoomCoordinatorProposal,
   type ProjectRoomCoordinatorTask,
 } from '@kontourai/station-contracts/project-room-coordinator';
-import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import {
   useProjectRoomCoordinator,
   useProjectRoomCoordinatorCapability,
@@ -18,6 +17,7 @@ import { ErrorState } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import './ProjectRoomCoordinator.css';
 import { StatusChip } from '../../components/StatusChip';
 
@@ -55,9 +55,9 @@ const STATES: Record<
   proposed: { word: 'Proposed', tone: 'neutral' },
   waiting: { word: 'Waiting for a slot', tone: 'caution' },
   starting: { word: 'Starting', tone: 'active' },
-  working: { word: 'Working', tone: 'active' },
-  done: { word: SESSION_STATUS_WORDS.done, tone: 'positive' },
-  failed: { word: 'Stopped', tone: 'negative' },
+  working: { word: WORK_STATUS_WORDS.working, tone: 'active' },
+  done: { word: WORK_STATUS_WORDS.idle, tone: 'positive' },
+  failed: { word: WORK_STATUS_WORDS.failed, tone: 'negative' },
   refused: { word: 'Not started', tone: 'negative' },
 };
 

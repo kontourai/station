@@ -140,7 +140,14 @@ export type AutomationStatus =
   | 'Missed';
 
 export function automationStatusLabel(status: AutomationStatus): string {
-  return status === 'Running' ? WORK_STATUS_WORDS.working : status;
+  switch (status) {
+    case 'Running':
+      return WORK_STATUS_WORDS.working;
+    case 'Done':
+      return WORK_STATUS_WORDS.idle;
+    default:
+      return status;
+  }
 }
 
 export function automationStatus(

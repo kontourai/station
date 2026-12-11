@@ -186,7 +186,7 @@ describe('settled assistant rows with no answer text', () => {
       },
       true,
     );
-    expect(screen.getByText('Stopped')).toBeTruthy();
+    expect(screen.getByText('Cut off')).toBeTruthy();
     // No reply and Stopped share one line shape: actions at the line's end,
     // no footer row beneath.
     expect(
@@ -236,7 +236,7 @@ describe('settled assistant rows with no answer text', () => {
       },
       true,
     );
-    expect(screen.getByText('Stopped')).toBeTruthy();
+    expect(screen.getByText('Cut off')).toBeTruthy();
     expect(
       personForced.container.querySelector('.message__turn-outcome-detail'),
     ).toBeNull();

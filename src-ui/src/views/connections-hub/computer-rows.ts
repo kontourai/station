@@ -1,3 +1,4 @@
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 /**
  * The Computers section's row model — one derivation, shared by every kind of
  * computer the section lists (audit CI-R9, lane design §4).
@@ -122,7 +123,7 @@ export function sshComputerState(state: SshEnvironmentState): ComputerState {
       };
     case 'prompt':
       return {
-        label: 'Needs attention',
+        label: WORK_STATUS_WORDS.needsYou,
         tone: 'warn',
         detail: `Complete the SSH ${state.prompt} prompt from an interactive terminal.`,
       };
@@ -148,7 +149,7 @@ export function sshComputerState(state: SshEnvironmentState): ComputerState {
       return { label: 'Action needed', tone: 'error', detail: state.action };
     case 'disconnected':
       return {
-        label: state.reason === 'stopped' ? 'Stopped' : 'Disconnected',
+        label: state.reason === 'stopped' ? 'Offline' : 'Disconnected',
         tone: 'disabled',
         detail:
           state.reason === 'transport-error'

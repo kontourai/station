@@ -1371,7 +1371,7 @@ describe('HomeView', () => {
     const idle = screen.getByRole('region', { name: /^Idle/ });
     expect(within(idle).queryByText('Never prompted title')).toBeNull();
     expect(within(idle).getByText('Worked session title')).toBeTruthy();
-    expect(screen.queryByRole('region', { name: /^Running/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: /^Working/ })).toBeNull();
   });
 
   // #2312: a Draft is discarded by the SERVER (so every device agrees), from
@@ -1725,13 +1725,13 @@ describe('HomeView', () => {
 
     renderHomeView({ continuation: null, onNavigate: vi.fn() });
 
-    const active = screen.getByRole('region', { name: 'Running · 1' });
+    const active = screen.getByRole('region', { name: 'Working · 1' });
     const recentlyFinished = screen.getByRole('region', {
       name: 'Just finished · 1',
     });
     expect(within(active).getByText('Keep working')).toBeTruthy();
     expect(
-      within(active).getByText('Running', { selector: '.inbox-row__word' }),
+      within(active).getByText('Working', { selector: '.inbox-row__word' }),
     ).toBeTruthy();
     expect(
       within(recentlyFinished).getByText('Repair the failed run'),

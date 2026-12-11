@@ -1,5 +1,6 @@
 import type { IntegrationViewModel } from '@kontourai/station-sdk';
 import { IntegrationGlyph } from '../../components/icons/IntegrationGlyph';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 
 export function filterIntegrationItems(
   integrations: IntegrationViewModel[],
@@ -50,7 +51,7 @@ export function filterIntegrationItems(
                 : integration.probe?.ok
                   ? 'Connected'
                   : integration.probe
-                    ? 'Needs attention'
+                    ? WORK_STATUS_WORDS.needsYou
                     : 'Not checked yet'
             }
           />
