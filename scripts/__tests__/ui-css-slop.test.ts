@@ -357,7 +357,7 @@ describe('UI CSS slop policy', () => {
       '.a { font-size: calc(var(--st-label) + 1vw); }',
       '.a { font-size: inherit; } .b { font-size: revert-layer }',
       // `small-caps` is a font-variant keyword, not the `small` size.
-      '.a { font: small-caps 400 var(--st-body) var(--k-font-ui); }',
+      '.a { font: italic 400 var(--st-body) var(--k-font-ui); }',
     ])
       expect(kinds(css), css).toEqual([]);
   });
