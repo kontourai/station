@@ -301,11 +301,10 @@ describe('ACP (OpenCode) tool rows', () => {
     ];
     await renderTranscript();
 
-    // The settled turn's calls fold into one activity row; its sheet lists them.
+    // The settled turn's activity row reveals its calls inline.
     fireEvent.click(
       await screen.findByRole('button', { name: /Ran 5 commands/i }),
     );
-    await screen.findByRole('dialog');
     const terminal = glyphPath(TerminalGlyph);
     // #4266: the engine's description leads; the command follows it.
     await waitFor(() => expect(rowFor('List processes · echo')).toBeTruthy());
@@ -368,7 +367,6 @@ describe('ACP (OpenCode) tool rows', () => {
         name: /Read 1 file, edited 1 file, ran 1 search/i,
       }),
     );
-    await screen.findByRole('dialog');
     await waitFor(() => expect(rowFor('Edited bgp.mjs')).toBeTruthy());
     expect(rowGlyph(rowFor('Edited bgp.mjs'))).toBe(glyphPath(EditGlyph));
     expect(rowGlyph(rowFor('Read app.tsx'))).toBe(glyphPath(DocumentGlyph));
