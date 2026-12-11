@@ -830,6 +830,11 @@ function MessageBubbleComponent({
   // The row's identity facts. The phone sheet states them first, above its
   // actions; the desktop bubble keeps its original order (controls, then
   // identity) so nothing there moves.
+  const showReplySignature =
+    isAssistant &&
+    !sender &&
+    !rowIsLiveTurn &&
+    !(isStreamingMessage && activeSession.isThinking);
   const metadataIdentity = (
     <>
       {isAssistant && (
@@ -928,12 +933,7 @@ function MessageBubbleComponent({
     ) : null;
   // The answer's per-turn rows: the desktop footer's ⋯ menu, or on a phone
   // rows of the answer sheet itself, below its summary (#4404 A40).
-  const showReplySignature =
-    chatWorkspace &&
-    isAssistant &&
-    !sender &&
-    !rowIsLiveTurn &&
-    !(isStreamingMessage && activeSession.isThinking);
+  const showSignatureActions = chatWorkspace && showReplySignature;
   const turnActions = (
     <>
       {((msg.turnId &&
@@ -942,7 +942,7 @@ function MessageBubbleComponent({
         (!isLastMessage || !activeSession.isThinking)) ||
         (!chatWorkspace &&
           ((turnForkSource && onForkFromTurn) || regenerate)) ||
-        showReplySignature ||
+        showSignatureActions ||
         msg.provenance !== undefined ||
         reasoningContent !== undefined) && (
         <LazyBoundary
@@ -962,12 +962,13 @@ function MessageBubbleComponent({
                   }
                 : undefined,
             forkSource:
-              !isMobile || showReplySignature ? turnForkSource : undefined,
+              !isMobile || showSignatureActions ? turnForkSource : undefined,
             onForkFromTurn:
-              !isMobile || showReplySignature ? onForkFromTurn : undefined,
+              !isMobile || showSignatureActions ? onForkFromTurn : undefined,
             onRegenerate: regenerate,
+            customizeSignature: showSignatureActions,
             provenance:
-              showReplySignature || msg.provenance !== undefined
+              showSignatureActions || msg.provenance !== undefined
                 ? {
                     envelope: msg.provenance,
                     statedInRow: {
@@ -1182,6 +1183,23 @@ function MessageBubbleComponent({
       ? (modelIdentity.claims.find((claim) => claim.slot !== 'requested') ??
         modelIdentity.claims[0])
       : undefined;
+  const replySignature = showReplySignature && (
+    <ReplySignature
+      model={
+        !chatWorkspace && !isMobile
+          ? undefined
+          : answerModel
+            ? answerModel.slot === 'requested'
+              ? `Requested ${answerModel.value}`
+              : answerModel.value
+            : modelIdentity.source === 'metadata-absent' && msg.model
+              ? modelIdentityLabel(msg.model)
+              : undefined
+      }
+      envelope={envelope}
+      customizable={chatWorkspace}
+    />
+  );
   const time =
     isMobile && Number.isFinite(settledAt)
       ? messageTime(settledAt, Date.now())
@@ -1205,6 +1223,7 @@ function MessageBubbleComponent({
       {inlineCopy}
       {inlineBranch}
       {details}
+      {replySignature}
       {time && envelope && (
         <time
           className="message-meta__time"
@@ -1485,9 +1504,11 @@ function MessageBubbleComponent({
               )}
           </>
         )}
+        {!chatWorkspace && !isMobile && replySignature}
       </div>
-      {showReplySignature ||
-      (chatWorkspace && msg.role === 'user' && !sender && !rowIsLiveTurn) ? (
+      {chatWorkspace &&
+      (showReplySignature ||
+        (msg.role === 'user' && !sender && !rowIsLiveTurn)) ? (
         <MessageActionBar
           copy={
             textContent
@@ -1515,21 +1536,7 @@ function MessageBubbleComponent({
                 projectSlug={activeSession.projectSlug}
               />
             )}
-          {showReplySignature && (
-            <ReplySignature
-              model={
-                answerModel
-                  ? answerModel.slot === 'requested'
-                    ? `Requested ${answerModel.value}`
-                    : answerModel.value
-                  : modelIdentity.source === 'metadata-absent' && msg.model
-                    ? modelIdentityLabel(msg.model)
-                    : undefined
-              }
-              envelope={envelope}
-              showTime={!isMobile}
-            />
-          )}
+          {replySignature}
         </MessageActionBar>
       ) : (
         isMobile && !chatWorkspace && mobileDetails

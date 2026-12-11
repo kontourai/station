@@ -41,6 +41,7 @@ import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { ThemeToggle } from '../components/header/ThemeToggle';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { PageCallout } from '../components/PageCallout';
 import type { SectionNavItem } from '../components/SectionNav';
@@ -217,6 +218,9 @@ export interface SettingsViewProps {
 
 class SharingDetailsChangedError extends Error {}
 
+const loadReplySignatureCustomization = () =>
+  import('../components/chat/ReplySignatureCustomization');
+
 export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { apiBase: currentApiBase } = useApiBase();
   const { observation } = useAuthorityPersistence();
@@ -344,6 +348,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     onSuccess: downloadDiagnosticsBundle,
   });
   const [showResetModal, setShowResetModal] = useState(false);
+  const [customizeReplySignature, setCustomizeReplySignature] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightAnnouncement, setHighlightAnnouncement] = useState('');
   const { activeSection, hrefForSection, navigateToSection } =
@@ -1738,6 +1743,29 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       ))}
                     </Select>
                   }
+                />
+              )}
+              {chatWorkspace && (
+                <PageRow
+                  {...settingsRow('reply-signature')}
+                  description="Choose which fields appear below replies."
+                  control={
+                    <Button
+                      size="sm"
+                      onClick={() => setCustomizeReplySignature(true)}
+                    >
+                      Customize
+                    </Button>
+                  }
+                />
+              )}
+              {chatWorkspace && customizeReplySignature && (
+                <LazyBoundary
+                  load={loadReplySignatureCustomization}
+                  pending={null}
+                  componentProps={{
+                    onClose: () => setCustomizeReplySignature(false),
+                  }}
                 />
               )}
               <ModelPickerPreferencesRow />

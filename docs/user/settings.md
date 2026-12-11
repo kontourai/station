@@ -36,6 +36,11 @@ activity, Profile insights, and Project Usage share that setting. Estimated
 amounts are marked **est.** Reported amounts keep their original currency or unit.
 **Restore device defaults** turns estimated costs back on if you switched them off.
 
+Settled replies show the model, cost and duration when the engine supplies them.
+With the Chat workspace preview enabled, choose **Customize** from a reply’s
+**More answer actions** menu or from **Settings → Chat → Reply signature**.
+Turn model, cost, duration, tokens and settle time on or off for this device.
+
 **Skill shortcuts** shows the saved bindings for command skills. Open a context
 that makes a skill available to edit its binding. Bindings for unavailable
 skills stay saved on this device.
