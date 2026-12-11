@@ -452,7 +452,7 @@ vi.mock('@kontourai/station-sdk', () => ({
         slug && project.worktreeBase
           ? {
               worktreeBase: project.worktreeBase,
-              workspaceChoice: project.workspacePreview
+              workspaceChoice: project.workspaceAvailable
                 ? {
                     defaultMode: 'worktree',
                     locked: false,
@@ -520,6 +520,7 @@ const nothingInstalled = { on: false };
 const project: {
   worktreeBase?: 'commit' | 'no-commits';
   workspacePreview: boolean;
+  workspaceAvailable?: boolean;
 } = { workspacePreview: false };
 
 function FirstRunHome() {
@@ -654,6 +655,7 @@ beforeEach(() => {
   nothingInstalled.on = false;
   project.worktreeBase = undefined;
   project.workspacePreview = false;
+  project.workspaceAvailable = false;
   intents.length = 0;
   dockDecides.result = 'verified';
   dockDecides.recordedAtDecision = [];
@@ -1550,6 +1552,7 @@ describe('Every step is bound to the attempt and what was asked for', () => {
     'carries the workspace choice from Home through sign-in with the preview %s',
     async (enabled) => {
       project.worktreeBase = 'commit';
+      project.workspaceAvailable = true;
       project.workspacePreview = enabled;
       renderHome();
       fireEvent.change(message(), { target: { value: DRAFT } });

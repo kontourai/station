@@ -2297,30 +2297,6 @@ test('the compact draft shows a full model name and opens Add model from Run set
   expect(await screen.findByRole('button', { name: /^Model B/ })).toBeTruthy();
 });
 
-test('loads the workspace choices when the preview is enabled in an open draft', async () => {
-  fixture.workspaceChoice = {
-    defaultMode: 'shared',
-    locked: false,
-    worktreeBase: 'commit',
-  };
-  const refresh = await openDraft({ runSetup: false });
-  expect(screen.queryByRole('combobox', { name: 'Workspace' })).toBeNull();
-  fixture.workspacePreview = true;
-  refresh();
-
-  const workspace = await screen.findByRole('combobox', { name: 'Workspace' });
-  expect(
-    within(workspace).getByRole('option', {
-      name: 'Current checkout',
-      selected: true,
-    }),
-  ).toBeTruthy();
-  expect(
-    within(workspace).getByRole('option', { name: 'New worktree' }),
-  ).toHaveProperty('disabled', false);
-  expect(draftField().value).toBe(message);
-});
-
 test.each([false, true])(
   'sends the chosen workspace from New chat only with the workspace preview %s',
   async (enabled) => {
@@ -2336,7 +2312,7 @@ test.each([false, true])(
     const chip = within(form).queryByRole('combobox', { name: 'Workspace' });
     if (enabled) {
       fireEvent.change(
-        await within(form).findByRole('combobox', { name: 'Workspace' }),
+        within(form).getByRole('combobox', { name: 'Workspace' }),
         {
           target: { value: 'shared' },
         },
@@ -2371,7 +2347,7 @@ test('starts a new worktree from a shared-default Project and offers Add model a
     worktreeBase: 'commit',
   };
   await openDraft({ runSetup: false });
-  fireEvent.change(await screen.findByRole('combobox', { name: 'Workspace' }), {
+  fireEvent.change(screen.getByRole('combobox', { name: 'Workspace' }), {
     target: { value: 'worktree' },
   });
   expect(
@@ -2398,7 +2374,7 @@ test.each([
     fixture.worktreeBase = undefined;
     fixture.workspaceChoice = { defaultMode: 'shared', locked, worktreeBase };
     await openDraft({ runSetup: false });
-    const chip = await screen.findByRole('combobox', { name: 'Workspace' });
+    const chip = screen.getByRole('combobox', { name: 'Workspace' });
     expect(chip).toHaveProperty('disabled', locked);
     expect(
       within(chip).getByRole('option', {
@@ -2470,7 +2446,7 @@ test('describes why the workspace choice is disabled during a pending start', as
     screen.getByRole('button', { name: 'Send and start another' }),
   );
   await waitFor(() => expect(starts).toHaveLength(1));
-  const chip = await screen.findByRole('combobox', { name: 'Workspace' });
+  const chip = screen.getByRole('combobox', { name: 'Workspace' });
   expect(chip).toHaveProperty('disabled', true);
   expect(
     within(chip).getByRole('option', { name: 'New worktree', selected: true }),

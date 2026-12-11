@@ -8,7 +8,9 @@
  * soft fill, and a project whose own view is current is not highlighted.
  */
 import { resolve } from 'node:path';
+import { Select } from '@kontourai/ui/react';
 import { chromium } from '@playwright/test';
+import { render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 import { paintLuminance } from '../../../tests/helpers/color-contrast';
@@ -18,7 +20,9 @@ import {
   chromiumRequired,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
-import StartWorkspaceSelect from '../components/chat-start/StartWorkspaceSelect';
+
+import { ComposerRunControl } from '../components/ComposerRunControl';
+import { AgentGlyph } from '../components/icons/Glyph';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
@@ -36,10 +40,10 @@ const CSS = [
   '../components/ComposerChoice.css',
   '../components/ComposerRunControl.css',
   '../components/chat-start/StartComposer.css',
-  '../components/chat-start/StartWorkspaceSelect.css',
   '../components/voice/VoiceOrb.css',
   '../components/control-surfaces.css',
   '../views/page-layout.css',
+  '../views/HomeView.css',
   '../views/ScheduleView.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
@@ -398,9 +402,10 @@ describe.skipIf(!chromiumAvailable)(
     test.each([
       ['right dock', 1440, 392],
       ['bottom dock', 1024, 508],
+      ['Home', 390, 358],
     ] as const)(
-      '%s keeps both workspace labels and the Attach target visible',
-      async (_dock, viewportWidth, composerWidth) => {
+      '%s keeps Workspace, Agent & model, and Attach visible',
+      async (surface, viewportWidth, composerWidth) => {
         assertNoImportsSurvive(CSS);
         const browser = await chromium.launch();
         try {
@@ -408,24 +413,42 @@ describe.skipIf(!chromiumAvailable)(
             viewport: { width: viewportWidth, height: 900 },
           });
           const select = renderToStaticMarkup(
-            <StartWorkspaceSelect mode="shared" onChange={() => {}} />,
+            <Select
+              className="start-composer__workspace"
+              aria-label="Workspace"
+            >
+              <option>Current checkout</option>
+              <option>New worktree</option>
+            </Select>,
           );
+          const runControl = render(
+            <ComposerRunControl
+              label="Claude Code · Default (recommended)"
+              modelLabel="Default (recommended)"
+              icon={<AgentGlyph />}
+            >
+              {null}
+            </ComposerRunControl>,
+          );
+          const chipMarkup =
+            runControl.getByTestId('run-setup-trigger').outerHTML;
+          runControl.unmount();
           await page.setContent(`<!doctype html><html data-theme="light"><head><style>${CSS}</style></head>
-        <body><form class="start-composer start-composer--draft" style="width:${composerWidth}px;padding-inline:16px;box-sizing:border-box">
+        <body><main class="${surface === 'Home' ? 'home-view__start' : 'new-chat-modal'}"><form class="start-composer ${surface === 'Home' ? 'start-composer--first-run' : 'start-composer--draft'}" style="width:${composerWidth}px;padding-inline:16px;box-sizing:border-box">
           <div class="start-composer__box">
             <div class="start-composer__bar"><div class="start-composer__actions">
               <span class="start-composer__tools">
                 <button type="button" class="start-composer__tool" aria-label="Attach files">+</button>
                 <button type="button" class="voice-orb" aria-label="Speak message">◉</button>
-                <span class="start-composer__workspace-slot">${select}</span>
+                ${select}
               </span>
               <fieldset class="composer-choices start-composer__chips">
-                <button type="button" class="choice-trigger composer-choice composer-run-control"><span class="composer-choice__icon">◉</span><span class="composer-choice__value">Default (recommended)</span></button>
+                ${chipMarkup}
               </fieldset>
               <button type="submit" class="button button--primary start-composer__start">Start</button>
             </div></div>
           </div>
-        </form></body></html>`);
+        </form></main></body></html>`);
           const workspace = page.getByRole('combobox', { name: 'Workspace' });
           for (const label of ['Current checkout', 'New worktree']) {
             await workspace.selectOption({ label });
@@ -470,7 +493,21 @@ describe.skipIf(!chromiumAvailable)(
                     control.left < toolbar.left ||
                     control.right > toolbar.right,
                 );
+                const model = actions
+                  .querySelector('.composer-run-control__model')!
+                  .getBoundingClientRect();
+                const chip = actions
+                  .querySelector('.composer-run-control')!
+                  .getBoundingClientRect();
+                const caret = actions
+                  .querySelector('.composer-run-control .choice-caret')!
+                  .getBoundingClientRect();
                 return {
+                  modelWidth: model.width,
+                  caretInside:
+                    caret.width > 0 &&
+                    caret.left >= model.right &&
+                    caret.right <= chip.right,
                   textSpace: rect.width - paddingAndBorder,
                   textWidth,
                   overlaps,
@@ -481,6 +518,8 @@ describe.skipIf(!chromiumAvailable)(
             expect(measurement.textSpace).toBeGreaterThanOrEqual(
               measurement.textWidth,
             );
+            expect(measurement.modelWidth).toBeGreaterThanOrEqual(44);
+            expect(measurement.caretInside).toBe(true);
             expect(measurement.overlaps).toBe(false);
             expect(measurement.outside).toBe(false);
             expect(
@@ -489,14 +528,6 @@ describe.skipIf(!chromiumAvailable)(
                 .boundingBox(),
             ).toMatchObject({ width: 44, height: 44 });
           }
-          const slot = page.locator('.start-composer__workspace-slot');
-          const toolbar = page.locator('.start-composer__actions');
-          const loadedSlot = await slot.boundingBox();
-          const loadedToolbar = await toolbar.boundingBox();
-          expect(loadedSlot).toMatchObject({ width: 148, height: 28 });
-          await slot.evaluate((element) => element.replaceChildren());
-          expect(await slot.boundingBox()).toEqual(loadedSlot);
-          expect(await toolbar.boundingBox()).toEqual(loadedToolbar);
         } finally {
           await browser.close();
         }
