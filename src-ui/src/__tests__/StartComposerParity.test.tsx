@@ -934,7 +934,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
-      name: 'Agent & model: Station, Sonnet',
+      name: 'Agent & model: Claude, Sonnet',
     });
     expect(model.getAttribute('title')).toBe(
       'The model your last chat in this project started with.',
@@ -955,7 +955,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
-      name: 'Agent & model: Station, Opus',
+      name: 'Agent & model: Claude, Opus',
     });
     expect(model.getAttribute('title')).toBeNull();
     expect(within(setupOf(dock)).getByText('Full access')).toBeTruthy();
@@ -994,7 +994,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
-      name: 'Agent & model: Station, Opus',
+      name: 'Agent & model: Claude, Opus',
     });
     expect(model.getAttribute('title')).toBe(
       'Your last model in this project (retired-model) is no longer offered, so this chat starts on the Agent default model.',
@@ -1182,7 +1182,7 @@ describe('Home and the dock start the same way', () => {
     );
     expect(
       within(setupOf(home)).getByRole('button', {
-        name: 'Agent & model: Station, Opus',
+        name: 'Agent & model: Claude, Opus',
       }),
     ).toBeTruthy();
     fireEvent.change(
