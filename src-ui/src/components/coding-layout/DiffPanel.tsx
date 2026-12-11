@@ -70,6 +70,20 @@ type DiffCommentSide = DiffComment['side'];
 const LIBRARY_FILE_COUNTS_HIDDEN =
   '[data-metadata] > [data-additions-count], [data-metadata] > [data-deletions-count] { display: none; }';
 
+const TURN_COMMENT_GUTTER = `
+  [data-column-number]:has(+ [data-gutter-buffer="annotation"])::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: var(--k-space-2);
+    inline-size: var(--k-space-1);
+    block-size: var(--k-space-1);
+    border-radius: 50%;
+    background: currentColor;
+    transform: translateY(-50%);
+  }
+`;
+
 /** Metadata carried on each annotated diff line: its comments + composer flag. */
 interface DiffCommentAnnotation {
   comments: DiffComment[];
@@ -790,7 +804,29 @@ export function ObservedDiffPanel({
         diffStyle,
         lineDiffType: 'none',
         overflow: wrap ? 'wrap' : 'scroll',
-        unsafeCSS: LIBRARY_FILE_COUNTS_HIDDEN,
+        unsafeCSS: turnReview
+          ? LIBRARY_FILE_COUNTS_HIDDEN + TURN_COMMENT_GUTTER
+          : LIBRARY_FILE_COUNTS_HIDDEN,
+        onLineNumberClick: turnReview
+          ? (line, context) => {
+              if (!('side' in line)) return;
+              const { side, lineNumber } = line;
+              const filePath = fileOf(context.item);
+              if (
+                !turnCommentsByFile
+                  .get(filePath)
+                  ?.has(sideLineKey(side, lineNumber))
+              )
+                return;
+              setComposer((current) =>
+                current?.filePath === filePath &&
+                current.side === side &&
+                current.lineNumber === lineNumber
+                  ? null
+                  : { filePath, side, lineNumber },
+              );
+            }
+          : undefined,
       }}
     />
   );
