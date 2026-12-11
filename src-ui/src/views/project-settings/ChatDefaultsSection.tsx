@@ -78,6 +78,7 @@ function AgentsOffered({
       </PageRow>
       <Dialog
         open={open}
+        overlayClassName="responsive-sheet"
         title={`Agents offered in ${name}`}
         closeLabel="Close agents offered"
         onClose={() => setOpen(false)}

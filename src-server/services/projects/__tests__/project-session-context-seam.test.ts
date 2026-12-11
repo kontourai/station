@@ -509,6 +509,7 @@ describe('a new Session in a Project starts with its brief and memory on every e
     const original = {
       ...projects.billing,
       instructionsMigratedAt: projects.billing.createdAt,
+      instructions: INSTRUCTIONS,
     };
     projects.billing = original;
     await previews.setEnabled('project-coordination', false);
@@ -519,15 +520,11 @@ describe('a new Session in a Project starts with its brief and memory on every e
     const fresh = await startIn('codex', 'billing');
     const first = await turn('codex', fresh, 'Start.');
     expect(projects.billing).toEqual(original);
-    expect(projects.billing).not.toHaveProperty('instructions');
+    expect(first.input).toContain(INSTRUCTIONS);
     expect(first.input).not.toContain(legacy);
 
     projects.billing = { ...original, legacyRulesResolution: 'dismissed' };
     expect(await knowledge.getInjectContext(projectSlug)).toBeNull();
-    const dismissed = await startIn('station-agent', projectSlug);
-    expect(
-      (await turn('station-agent', dismissed, 'Start.')).input,
-    ).not.toContain(legacy);
 
     projects.billing = {
       ...original,

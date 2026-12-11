@@ -352,7 +352,9 @@ test('dismissing the legacy rules notice stops the old source only when the oper
   fixture.project.instructionsMigratedAt = fixture.initial.createdAt;
   settings('general');
   expect(
-    await screen.findByText(/Station still sends these rules/),
+    await screen.findByText(
+      "Agents on Station's engine still get this project's rules from Knowledge › Rules & Steering. Copy them into Instructions, or dismiss them so agents stop getting them. Save to apply.",
+    ),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /^Dismiss$/ }));
   expect(fixture.update).not.toHaveBeenCalled();
@@ -449,7 +451,7 @@ test('phone settings shows values in the section list and opens a detail with a 
     await screen.findByRole('heading', { name: 'Name and icon' }),
   ).toBeTruthy();
   expect(window.location.search).toBe('?section=general');
-  fireEvent.click(screen.getByRole('link', { name: 'Back to settings' }));
+  fireEvent.click(screen.getByRole('link', { name: /^‹?\s*Settings$/ }));
   expect(rail().getByRole('link', { name: 'General Dispatch' })).toBeTruthy();
 });
 

@@ -6331,7 +6331,7 @@ function projectLibraryStateScreens(state: string): Screen[] {
                       partial: false,
                       truncated: false,
                       items:
-                        state === 'library'
+                        state === 'library' || state === 'library-full'
                           ? [
                               {
                                 kind: 'upload',
@@ -6451,26 +6451,31 @@ function projectLibraryStateScreens(state: string): Screen[] {
             }
             return;
           }
-          if (state === 'library-empty' || state === 'library-full') {
+          if (state === 'library-empty') {
             const empty = files.getByText('This Library is empty', {
               exact: true,
             });
             await expect(empty).toBeVisible();
-            if (state === 'library-full') {
-              await files.getByLabel('Choose files to add').setInputFiles({
-                name: 'interview-notes.md',
-                mimeType: 'text/markdown',
-                buffer: Buffer.from('Fixture notes'),
-              });
-              const refusal = files.getByText(
-                'Library is full (2 GB or 2,000 files)',
-                { exact: true },
-              );
-              await expect(refusal).toBeVisible();
-              await refusal.scrollIntoViewIfNeeded();
-            } else {
-              await empty.scrollIntoViewIfNeeded();
-            }
+            await empty.scrollIntoViewIfNeeded();
+            return;
+          }
+          if (state === 'library-full') {
+            await expect(
+              files
+                .getByRole('list', { name: 'Library files' })
+                .getByRole('listitem'),
+            ).toHaveCount(3);
+            await files.getByLabel('Choose files to add').setInputFiles({
+              name: 'interview-notes.md',
+              mimeType: 'text/markdown',
+              buffer: Buffer.from('Fixture notes'),
+            });
+            const refusal = files.getByText(
+              'Library is full (2 GB or 2,000 files)',
+              { exact: true },
+            );
+            await expect(refusal).toBeVisible();
+            await refusal.scrollIntoViewIfNeeded();
             return;
           }
           const list = page.getByRole('list', { name: 'Library files' });
@@ -7235,6 +7240,7 @@ function projectCoordinationScreens(): Screen[] {
     'add-view',
     'draft',
     'refused',
+    'rules-offer',
     'unavailable',
     'pull-requests-unavailable',
     'partial-save',
@@ -7250,7 +7256,9 @@ function projectCoordinationScreens(): Screen[] {
         const size = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
         const slug = `gallery-brief-${section}-${theme}-${size}`;
         const settingsSection =
-          section === 'draft' || section === 'refused'
+          section === 'draft' ||
+          section === 'refused' ||
+          section === 'rules-offer'
             ? 'general'
             : section === 'unavailable'
               ? 'memory'
@@ -7330,6 +7338,35 @@ function projectCoordinationScreens(): Screen[] {
             expect(response.ok()).toBe(true);
             created = true;
             let project = (await response.json()).data;
+            if (section === 'rules-offer') {
+              project = {
+                ...project,
+                instructionsMigratedAt: project.createdAt,
+              };
+              cleanups.push(
+                await withRoute(
+                  page,
+                  `**/api/projects/${slug}/knowledge/ns/rules`,
+                  (route) => {
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: [
+                          {
+                            id: 'fixture-rules',
+                            filename: 'project-rules.md',
+                            namespace: 'rules',
+                            chunkCount: 1,
+                          },
+                        ],
+                      },
+                    });
+                  },
+                ),
+              );
+            }
             if (section === 'partial-save') {
               const previewId = 'pull-request-agent-feedback';
               const prior = (await previews.json()).data.find(
@@ -7391,7 +7428,8 @@ function projectCoordinationScreens(): Screen[] {
                         json: {
                           success: false,
                           persisted: false,
-                          error: 'Feedback defaults need a fresh read.',
+                          error:
+                            'Reload to see the current pull request settings, then retry.',
                         },
                       });
                     if (route.request().method() !== 'GET')
@@ -7688,6 +7726,21 @@ function projectCoordinationScreens(): Screen[] {
                   }),
                 ).toBeVisible();
               }
+            } else if (section === 'rules-offer') {
+              const notice = body.getByText(
+                "Agents on Station's engine still get this project's rules from Knowledge › Rules & Steering. Copy them into Instructions, or dismiss them so agents stop getting them. Save to apply.",
+                { exact: true },
+              );
+              await expect(notice).toBeVisible();
+              await expect(
+                body.getByRole('button', { name: 'Copy them here' }),
+              ).toBeVisible();
+              await expect(
+                body.getByRole('button', { name: 'Dismiss', exact: true }),
+              ).toBeVisible();
+              await notice.evaluate((element) =>
+                element.scrollIntoView({ block: 'center' }),
+              );
             } else if (section === 'partial-save') {
               await body
                 .getByRole('switch', { name: 'Watch Task pull requests' })

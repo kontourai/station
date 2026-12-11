@@ -38,6 +38,9 @@ const loadLibrary = () =>
     ({ ProjectLibrarySection }) => ({ default: ProjectLibrarySection }),
   );
 
+const loadKnowledgeSources = () =>
+  import('./project-settings/ProjectKnowledgeSources');
+
 export function ProjectPage({
   slug,
   page = 'overview',
@@ -206,6 +209,29 @@ function ProjectOperatorPage({
                   componentProps={{ slug }}
                   surface={{ id: 'project-library', label: 'Library' }}
                   pending={<SkeletonBlock count={2} label="Loading Library" />}
+                />
+                <LazyBoundary
+                  key={JSON.stringify([
+                    requestScope.apiBase,
+                    requestScope.authorityKey,
+                    project.id,
+                  ])}
+                  load={loadKnowledgeSources}
+                  componentProps={{
+                    slug,
+                    projectId: project.id,
+                    authority: requestScope,
+                  }}
+                  surface={{
+                    id: 'project-knowledge-libraries',
+                    label: 'Knowledge libraries',
+                  }}
+                  pending={
+                    <SkeletonBlock
+                      count={1}
+                      label="Loading knowledge libraries"
+                    />
+                  }
                 />
                 <PageSection title="Knowledge">
                   {namespacesQuery.isError && (

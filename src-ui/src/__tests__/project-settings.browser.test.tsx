@@ -38,7 +38,7 @@ async function selectSection(page: Page, name: string) {
   await page.locator('.project-settings__editor--phone').waitFor({
     state: phone ? 'visible' : 'hidden',
   });
-  const back = page.getByRole('link', { name: 'Back to settings' });
+  const back = page.getByRole('link', { name: /^‹?\s*Settings$/ });
   if (phone && new URL(page.url()).searchParams.has('section')) {
     await back.click();
   }

@@ -730,7 +730,6 @@ function ProjectSettingsEditor({
             to={settingsPath}
             navigateTo={() => navigateToSection('')}
             className="project-settings__back"
-            label="Back to settings"
           >
             <span aria-hidden="true">‹ </span>Settings
           </InlineLink>

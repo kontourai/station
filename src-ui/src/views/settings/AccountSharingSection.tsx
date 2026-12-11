@@ -168,7 +168,11 @@ function SharingControls({
   const title = 'Project sharing with local accounts';
   if (query.isPending)
     return (
-      <PageSection className="settings__section account-sharing" title={title}>
+      <PageSection
+        id="project-sharing"
+        className="settings__section account-sharing"
+        title={title}
+      >
         <SkeletonBlock count={2} />
       </PageSection>
     );
@@ -178,7 +182,11 @@ function SharingControls({
     const code =
       query.error instanceof StationHttpError ? query.error.code : undefined;
     return (
-      <PageSection className="settings__section account-sharing" title={title}>
+      <PageSection
+        id="project-sharing"
+        className="settings__section account-sharing"
+        title={title}
+      >
         {status === 403 ? (
           <p className="settings__field-hint" role="status">
             Only the Station operator can change this. Open Settings on the
@@ -205,7 +213,11 @@ function SharingControls({
   }
   if (!view)
     return (
-      <PageSection className="settings__section account-sharing" title={title}>
+      <PageSection
+        id="project-sharing"
+        className="settings__section account-sharing"
+        title={title}
+      >
         <p className="settings__field-hint" role="status">
           Station is restarting…
         </p>
@@ -243,6 +255,7 @@ function SharingControls({
 
   return (
     <PageSection
+      id="project-sharing"
       className="settings__section account-sharing"
       title={title}
       description="Invite people to Projects; they sign in with a username and password."

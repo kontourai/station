@@ -276,7 +276,8 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
           {failure.length > 1 && (
             <details>
               <summary>
-                {failure.length - 1} more files skipped or refused
+                {failure.length - 1} more{' '}
+                {failure.length === 2 ? 'file' : 'files'} skipped or refused
               </summary>
               <ul>
                 {failure.slice(1).map(({ path, message }, index) => (
@@ -468,6 +469,7 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
       )}
       <ConfirmModal
         isOpen={removing !== undefined}
+        overlayClassName="responsive-sheet"
         title="Remove this file?"
         message={`${removing ?? ''} leaves the Library. Chats in this Project can no longer read it.`}
         confirmLabel="Remove"

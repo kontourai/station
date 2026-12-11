@@ -448,7 +448,7 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
   await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
   await page.getByRole('link', { name: 'General Demo Project' }).click();
   await expect(page).toHaveURL(/section=general$/);
-  const back = page.getByRole('link', { name: 'Back to settings' });
+  const back = page.getByRole('link', { name: /^‹?\s*Settings$/ });
   expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(
     MIN_TOUCH_TARGET_PX,
   );
@@ -841,7 +841,7 @@ for (const width of [390, 1440]) {
       expect(colors.decoration).toBe('none');
       expect(colors.value).not.toBe(colors.label);
       await general.click();
-      const back = page.getByRole('link', { name: 'Back to settings' });
+      const back = page.getByRole('link', { name: /^‹?\s*Settings$/ });
       await expect(back).toBeVisible();
       expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(
         MIN_TOUCH_TARGET_PX,

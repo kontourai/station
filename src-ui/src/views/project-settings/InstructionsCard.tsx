@@ -124,14 +124,12 @@ export function InstructionsCard({
             setField('goal', event.target.value.replace(/[\r\n]+/g, ' '))
           }
         />
-        <p
-          id={goalHintId}
-          className="project-settings__brief-hint"
-          aria-live="polite"
-        >
+        <p id={goalHintId} className="project-settings__brief-hint">
           One line, shown on the Project page. {form.goal.length} /{' '}
           {PROJECT_GOAL_MAX_CHARS}
-          {goalTooLong && ' · Shorten the goal before saving.'}
+          {goalTooLong && (
+            <span role="status">{' · Shorten the goal before saving.'}</span>
+          )}
         </p>
       </div>
       <div className="project-settings__brief-field">
@@ -164,8 +162,9 @@ export function InstructionsCard({
       {showOffer && !!rules.data?.length && (
         <div>
           <p>
-            Station still sends these rules to agents on its engine. Copy or
-            dismiss, then Save to stop sending them from Knowledge.
+            Agents on Station's engine still get this project's rules from
+            Knowledge › Rules &amp; Steering. Copy them into Instructions, or
+            dismiss them so agents stop getting them. Save to apply.
           </p>
           <Button
             pending={copying}

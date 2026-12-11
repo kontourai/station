@@ -96,7 +96,7 @@ export default function WorkspaceSection({
         <ProjectKeptWorktrees slug={slug} />
       </PageSection>
       <PageSection
-        title="Runs on"
+        title="Computer"
         description="The computer that runs this project's chats and Tasks."
       >
         <EnvironmentPicker

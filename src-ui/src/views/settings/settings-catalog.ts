@@ -297,6 +297,11 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['logLevel'],
   },
   {
+    id: 'project-sharing',
+    title: 'Project sharing with local accounts',
+    section: 'system',
+  },
+  {
     id: 'local-accounts',
     title: 'Accounts and sign-in',
     section: 'system',

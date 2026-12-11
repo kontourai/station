@@ -11,6 +11,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AccountSharingSection } from '../AccountSharingSection';
+import { SETTINGS_CATALOG } from '../settings-catalog';
 
 const host = vi.hoisted(() => ({
   apiBase: 'https://station.example.test',
@@ -388,4 +389,25 @@ test('a server that refuses the preview says where to turn it on', async () => {
   mount();
   expect(await screen.findByText(/Advanced → Feature previews/)).toBeTruthy();
   expect(screen.queryByText(/Update Station/)).toBeNull();
+});
+
+test('the System sharing highlight identifies the rendered sharing controls', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => reply(off)),
+  );
+  mount();
+  const link = new URL(
+    '/settings?view=system&highlight=project-sharing',
+    host.apiBase,
+  );
+  const highlight = link.searchParams.get('highlight');
+  expect(SETTINGS_CATALOG.find(({ id }) => id === highlight)?.section).toBe(
+    link.searchParams.get('view'),
+  );
+  const target = document.getElementById(highlight!);
+  const control = await screen.findByRole('switch', {
+    name: 'Project sharing with local accounts',
+  });
+  expect(target?.contains(control)).toBe(true);
 });
