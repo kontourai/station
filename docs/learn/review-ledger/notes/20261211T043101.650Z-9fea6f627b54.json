@@ -1,0 +1,11 @@
+{
+  "revision": "c34838648d16ef5961f0caf75eecc6e3ca470558",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Station chip, Help and scope-switching entry points. The long-press Station name hint loads when opened and retains the existing name, position and dismissal behavior. The desktop and phone connection states and accessible labels are unchanged by the load boundary.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Station chip, Help and scope-switching entry points. The long-press Station name hint loads when opened and retains the existing name, position and dismissal behavior. The desktop and phone connection states and accessible labels are unchanged by the load boundary.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked the Station chip, Help and scope-switching entry points. The long-press Station name hint loads when opened and retains the existing name, position and dismissal behavior. The desktop and phone connection states and accessible labels are unchanged by the load boundary.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}
