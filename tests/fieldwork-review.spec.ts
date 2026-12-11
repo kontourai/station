@@ -164,7 +164,8 @@ test.describe('Fieldwork Review plugin', () => {
       try {
         await removeFixtureResource(`/api/projects/${PROJECT_SLUG}`);
       } finally {
-        if (workspaceDir) rmSync(workspaceDir, { recursive: true, force: true });
+        if (workspaceDir)
+          rmSync(workspaceDir, { recursive: true, force: true });
       }
     }
   });
