@@ -328,24 +328,12 @@ export function PermissionsSettings({
             settingKeys={['approvalGuardian']}
             readOnly={readOnly}
           />
-          <div className="content-stack">
-            <h5>
-              Autopilot{' '}
-              <InfoTip label="Autopilot">
-                Full access for a set time, every chat.
-              </InfoTip>
-            </h5>
-            {!readOnly && <AutopilotGrantSettings />}
-          </div>
-          <div className="content-stack">
-            <h5>
-              Delegation{' '}
-              <InfoTip label="Delegation">
-                Set the grants used for confined coding.
-              </InfoTip>
-            </h5>
-            {!readOnly && <DelegationGrantSettings />}
-          </div>
+          {!readOnly && (
+            <>
+              <AutopilotGrantSettings />
+              <DelegationGrantSettings />
+            </>
+          )}
         </PageSection>
       </PageSection>
     </PageSection>

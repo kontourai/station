@@ -1,7 +1,8 @@
 import {
+  type EngineCapabilityMatrix,
   resolveEngineCapabilityMatrix,
-  type ToolPolicyDelivery,
 } from '@kontourai/station-contracts/engine-capability-matrix';
+import { adapterToolRuleSupport } from '@kontourai/station-contracts/tool-rule-support';
 import type { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { Empty } from '@kontourai/ui/react';
 import { InlineLink } from '../../components/InlineLink';
@@ -11,17 +12,13 @@ type EngineConnections = NonNullable<
   ReturnType<typeof useEngineConnectionsQuery>['data']
 >;
 
-function ruleSupport(rule: string, delivery: ToolPolicyDelivery | undefined) {
-  if (!delivery) return 'Support unknown';
-  if (delivery.state === 'native' && delivery.autoApprove === 'eligible-calls')
-    return 'Applies to eligible calls';
-  if (
-    delivery.state === 'partial' &&
-    delivery.autoApprove[rule.includes('*') ? 'wildcard' : 'named'] ===
-      'permission-hook'
-  )
+function ruleSupport(rule: string, matrix: EngineCapabilityMatrix | undefined) {
+  if (!matrix) return 'Support unknown';
+  const coverage = adapterToolRuleSupport(matrix.engineId, rule);
+  if (coverage === 'eligible-calls') return 'Applies to eligible calls';
+  if (coverage === 'permission-hook' && matrix.toolPolicy.state === 'partial')
     return (
-      delivery.coverageLimit ??
+      matrix.toolPolicy.coverageLimit ??
       'Applies to eligible calls the engine asks about'
     );
   return 'This rule does not apply';
@@ -42,11 +39,10 @@ export function AgentPermissionRules({
       {agents.map((agent) => {
         const connectionId = agent.execution?.agentConnectionId;
         const connection = engines.find(({ id }) => id === connectionId);
-        const delivery =
+        const matrix =
           connectionId && !connection
             ? undefined
-            : resolveEngineCapabilityMatrix(connectionId, connection)
-                .toolPolicy;
+            : resolveEngineCapabilityMatrix(connectionId, connection);
         const rules = agent.toolsConfig?.autoApprove ?? [];
         return (
           <div key={agent.slug} className="content-stack">
@@ -59,7 +55,7 @@ export function AgentPermissionRules({
               <ul aria-label={`${agent.name} always-allowed tools`}>
                 {rules.map((rule) => (
                   <li key={rule}>
-                    <strong>{rule}</strong> · {ruleSupport(rule, delivery)}
+                    <strong>{rule}</strong> · {ruleSupport(rule, matrix)}
                   </li>
                 ))}
               </ul>

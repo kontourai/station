@@ -6,8 +6,14 @@ import {
   STATION_PRE_TOOL_POLICY_SEAMS,
   UNKNOWN_EXTERNAL_ENGINE_MATRIX,
 } from '@kontourai/station-contracts/engine-capability-matrix';
+import { adapterToolRuleSupport } from '@kontourai/station-contracts/tool-rule-support';
 import ts from 'typescript-api';
 import { describe, expect, test } from 'vitest';
+import { builtinStationControlServerPath } from '../../runtime/bootstrap/station-control-runtime-env.js';
+import {
+  isAutoApproved,
+  isAutoApprovedExternalTool,
+} from '../../runtime/tools/tool-approval.js';
 
 const adapterSource = (module: string) =>
   readFileSync(
@@ -181,6 +187,52 @@ describe('tool-policy delivery declaration tripwire (station#2245)', () => {
     });
     expect(UNKNOWN_EXTERNAL_ENGINE_MATRIX.toolPolicy.state).toBe('unsupported');
   });
+
+  test.each([
+    { pattern: 'Read', externalName: 'Read', nativeName: 'Read' },
+    { pattern: 'Read*', externalName: 'ReadFile', nativeName: 'ReadFile' },
+    {
+      pattern: 'mcp/github/read',
+      externalName: 'mcp__github__read',
+      nativeName: 'mcp/github/read',
+    },
+    {
+      pattern: 'station-control_*',
+      externalName: 'mcp__station-control__list_agents',
+      nativeName: 'station-control_list_agents',
+    },
+  ])(
+    'matches declared adapter coverage for $pattern against the approval matcher',
+    ({ pattern, externalName, nativeName }) => {
+      const servers = [
+        {
+          id: 'station-control',
+          command: 'node',
+          args: [builtinStationControlServerPath()],
+        },
+      ];
+      for (const [engine, { toolPolicy }] of Object.entries(
+        ENGINE_CAPABILITY_MATRICES,
+      )) {
+        const matches =
+          toolPolicy.state === 'native'
+            ? isAutoApproved(nativeName, [pattern])
+            : toolPolicy.state === 'partial' &&
+              isAutoApprovedExternalTool(
+                externalName,
+                [pattern],
+                servers,
+                toolPolicy.permissionHook === 'canUseTool'
+                  ? 'authentic'
+                  : 'self-reported',
+              );
+        expect(
+          adapterToolRuleSupport(engine, pattern) !== 'unsupported',
+          engine,
+        ).toBe(matches);
+      }
+    },
+  );
 
   test.each([
     ['beforeToolCall direct', 'beforeToolCall();', 'beforeToolCall'],

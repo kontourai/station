@@ -91,7 +91,7 @@ export function PermissionsPreview({
       account.data?.values.interactiveApprovalModes?.[accountEngine]
         ? 'the engine exception sets it.'
         : 'your defaults set it.',
-    'station default': 'the station default sets it.',
+    'station default': 'the Station default sets it.',
     'adapter default': 'the engine decides.',
   };
   const reason =

@@ -8,21 +8,18 @@ const AREAS: readonly {
   setting: SettingsCatalogId;
   title: string;
   openPage?: true;
-  group?: 'account' | 'device';
 }[] = [
   { setting: 'account-status', title: 'Account' },
   { setting: 'theme', title: 'Theme' },
-  { setting: 'push-notifications', title: 'Notifications', group: 'account' },
+  { setting: 'push-notifications', title: 'Notifications' },
   {
     setting: 'keyboard-shortcuts',
     title: 'Keyboard shortcuts',
-    group: 'account',
   },
   { setting: 'model-picker-preferences', title: 'Chat and voice' },
   {
     setting: 'show-estimated-costs',
     title: 'Show estimates',
-    group: 'account',
   },
   { setting: 'chat-dock-position', title: 'Chat layout' },
   { setting: 'push-notifications', title: 'Sounds', openPage: true },
@@ -39,12 +36,12 @@ const AREAS: readonly {
 ];
 
 export const SETTINGS_OVERVIEW_AREAS = AREAS.map(
-  ({ setting, title, openPage, group }) => {
+  ({ setting, title, openPage }) => {
     const entry = SETTINGS_CATALOG.find(({ id }) => id === setting);
     if (!entry) throw new Error(`Unknown Settings target: ${setting}`);
     return {
       title,
-      scope: group ?? entry.scope,
+      scope: entry.scope,
       href: openPage
         ? `${SETTINGS_DEEP_LINK_PATH}?view=${entry.section}`
         : settingsDeepLinkUrl({ view: entry.section, highlight: setting }),

@@ -176,7 +176,6 @@ export type ToolPolicyDelivery =
       state: 'native';
       /** Station owns the complete pre-tool blocking/grant dispatch. */
       evidence: 'beforeToolCall';
-      autoApprove: 'eligible-calls';
     }
   | {
       state: 'partial';
@@ -186,10 +185,6 @@ export type ToolPolicyDelivery =
       preToolHook?: 'PreToolUse';
       /** The demonstrably delivered portion of the Station pre-tool chain. */
       evidence: 'tools.autoApprove' | 'sharedStagedPolicy';
-      /** Coverage of each authored tool pattern on this adapter's permission path. */
-      autoApprove: Readonly<
-        Record<'named' | 'wildcard', 'permission-hook' | 'unsupported'>
-      >;
       /** Present when the engine, rather than Station, supplies tool identity. */
       toolIdentity?: 'self-reported';
       /** Display-safe boundary on when the native callback is observable. */
@@ -916,11 +911,7 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
     commands: { state: 'native' },
     modelSelection: { state: 'native' },
     // `createAgentHooks().beforeToolCall` owns the complete Station chain.
-    toolPolicy: {
-      state: 'native',
-      evidence: 'beforeToolCall',
-      autoApprove: 'eligible-calls',
-    },
+    toolPolicy: { state: 'native', evidence: 'beforeToolCall' },
     // archive#1885: `station-agent-adapter.ts`'s `buildRelayInput` forwards
     // each attachment to /chat as an AI-SDK file part, which VoltAgent's
     // `convertToModelMessages` turns into the model's own image part. The
@@ -987,7 +978,6 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
       permissionHook: 'canUseTool',
       preToolHook: 'PreToolUse',
       evidence: 'sharedStagedPolicy',
-      autoApprove: { named: 'permission-hook', wildcard: 'permission-hook' },
       adapterModule: 'claude-adapter',
     },
     // `claude-adapter.ts` builds Anthropic `{type:'image', source:{type:
@@ -1492,7 +1482,6 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
       state: 'partial',
       permissionHook: 'requestPermission',
       evidence: 'sharedStagedPolicy',
-      autoApprove: { named: 'permission-hook', wildcard: 'permission-hook' },
       toolIdentity: 'self-reported',
       coverageLimit:
         'Only calls that invoke requestPermission and report a tool name enter this policy seam.',
@@ -1639,7 +1628,6 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
       state: 'partial',
       permissionHook: 'requestPermission',
       evidence: 'sharedStagedPolicy',
-      autoApprove: { named: 'permission-hook', wildcard: 'permission-hook' },
       toolIdentity: 'self-reported',
       coverageLimit:
         "Only calls OpenCode asks permission for and names a tool for enter this policy seam, over ACP or OpenCode's own server.",

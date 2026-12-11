@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ProjectMetadata } from '@kontourai/station-contracts/project';
+import { ADAPTER_TOOL_RULE_SUPPORT } from '@kontourai/station-contracts/tool-rule-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Suspense } from 'react';
@@ -21,19 +21,23 @@ const fixture = vi.hoisted(() => ({
       slug: 'one',
       name: 'One',
       execution: { agentConnectionId: 'adapter-a' },
-      toolsConfig: { autoApprove: ['Read', 'mcp/*'] },
+      toolsConfig: {
+        autoApprove: ['Read', 'Read*', 'mcp/github/read', 'station-control_*'],
+      },
     },
     {
       slug: 'two',
       name: 'Two',
       execution: { agentConnectionId: 'adapter-b' },
-      toolsConfig: { autoApprove: ['Search'] },
+      toolsConfig: {
+        autoApprove: ['Search', 'mcp/github/read', 'station-control_*'],
+      },
     },
   ],
   engines: [
     { id: 'codex', type: 'codex', name: 'Codex', config: {} },
     { id: 'adapter-a', type: 'claude', config: {} },
-    { id: 'adapter-b', type: 'codex', config: {} },
+    { id: 'adapter-b', type: 'acp', config: {} },
   ],
 }));
 
@@ -159,8 +163,6 @@ test('Preview only changes the example and resolves a Project exception ahead of
   for (const [label, explanation] of [
     ["Where a chat's mode comes from", 'Read left to right'],
     ['Station default', 'Used when nothing above sets a mode'],
-    ['Autopilot', 'Full access for a set time'],
-    ['Delegation', 'grants used for confined coding'],
   ]) {
     const button = screen.getByRole('button', { name: `More about ${label}` });
     fireEvent.click(button);
@@ -191,7 +193,7 @@ test('Preview only changes the example and resolves a Project exception ahead of
     target: { value: 'codex' },
   });
   expect(summary.getByRole('status').textContent).toContain(
-    'would start in Ask first, because the station default sets it.',
+    'would start in Ask first, because the Station default sets it.',
   );
   fireEvent.change(summary.getByRole('combobox', { name: 'Preview project' }), {
     target: { value: 'demo' },
@@ -254,20 +256,35 @@ test('agent rule coverage follows the bound adapter, including custom connection
       .map((row) => row.textContent);
   expect(rows('One')).toEqual([
     'Read · Applies to eligible calls the engine asks about',
-    'mcp/* · Applies to eligible calls the engine asks about',
+    'Read* · Applies to eligible calls the engine asks about',
+    'mcp/github/read · Applies to eligible calls the engine asks about',
+    'station-control_* · Applies to eligible calls the engine asks about',
   ]);
-  expect(rows('Two')).toEqual(['Search · This rule does not apply']);
+  expect(rows('Two')).toEqual([
+    'Search · Only calls that invoke requestPermission and report a tool name enter this policy seam.',
+    'mcp/github/read · This rule does not apply',
+    'station-control_* · This rule does not apply',
+  ]);
+});
+
+test('a Member with previews off sees no empty grant headings', async () => {
+  fixture.preview = false;
+  await setup({ readOnly: true });
+  const change = within(
+    screen.getByRole('region', { name: 'Change settings' }),
+  );
+  expect(
+    change.getByRole('heading', { name: 'Guard rails and safety' }),
+  ).toBeTruthy();
+  expect(
+    change.queryByRole('heading', { name: /Autopilot|Delegation/ }),
+  ).toBeNull();
 });
 
 test('a change to the bound adapter’s wildcard support affects only wildcard rules', async () => {
-  const adapter = ENGINE_CAPABILITY_MATRICES.claude;
-  const original = adapter.toolPolicy;
-  if (original.state !== 'partial')
-    throw new Error('Expected Claude’s permission hook');
-  adapter.toolPolicy = {
-    ...original,
-    autoApprove: { ...original.autoApprove, wildcard: 'unsupported' },
-  };
+  const original = ADAPTER_TOOL_RULE_SUPPORT.claude;
+  if (!original) throw new Error('Expected Claude’s rule declaration');
+  ADAPTER_TOOL_RULE_SUPPORT.claude = { ...original, wildcard: 'unsupported' };
   try {
     await setup();
     const rules = screen.getByText('Rules by agent').closest('details')!;
@@ -279,9 +296,11 @@ test('a change to the bound adapter’s wildcard support affects only wildcard r
       agentRules.getAllByRole('listitem').map((row) => row.textContent),
     ).toEqual([
       'Read · Applies to eligible calls the engine asks about',
-      'mcp/* · This rule does not apply',
+      'Read* · This rule does not apply',
+      'mcp/github/read · Applies to eligible calls the engine asks about',
+      'station-control_* · Applies to eligible calls the engine asks about',
     ]);
   } finally {
-    adapter.toolPolicy = original;
+    ADAPTER_TOOL_RULE_SUPPORT.claude = original;
   }
 });

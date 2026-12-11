@@ -11,6 +11,7 @@ import { Empty, Select } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { InfoTip } from '../../components/InfoTip';
 import { ArrowDownGlyph } from '../../components/icons/Glyph';
 import { PageSection } from '../../components/PageSection';
 import {
@@ -476,7 +477,15 @@ function AutopilotControls({
   }
 
   return (
-    <PageSection title="Autopilot mode">
+    <PageSection
+      headingAs="h5"
+      title={
+        <>
+          Autopilot{' '}
+          <InfoTip label="Autopilot">Grant full access for a set time.</InfoTip>
+        </>
+      }
+    >
       {grants.isPending && <SkeletonBlock />}
       {grants.isError && previewEnabled && (
         <ErrorState

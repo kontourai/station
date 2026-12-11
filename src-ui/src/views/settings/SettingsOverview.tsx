@@ -350,6 +350,8 @@ export function SettingsOverview({
           ? 'Dark'
           : 'Light',
     'Chat and voice': `${device.modelPickerPreferences?.favorites?.length ?? 0} favorites`,
+  };
+  const deviceValues = {
     'Show estimates': device.showEstimatedCosts ? 'On' : 'Off',
     Notifications: device.featureSettings?.pushNotificationsEnabled
       ? 'Push on'
@@ -357,8 +359,6 @@ export function SettingsOverview({
     'Keyboard shortcuts': Object.keys(device.shortcutOverrides ?? {}).length
       ? 'Customized'
       : 'Defaults',
-  };
-  const deviceValues = {
     'Chat layout': {
       bottom: 'Dock at the bottom',
       left: 'Dock on the left',

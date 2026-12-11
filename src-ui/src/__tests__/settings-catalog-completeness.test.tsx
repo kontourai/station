@@ -631,6 +631,22 @@ let pluginVisibilityStale: { error: Error } | null = null;
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isMobile, isDesktop }),
 }));
+const moveRegionPanes = vi.hoisted(() => vi.fn());
+let dockRegionMounted = false;
+vi.mock('../contexts/RegionModelContext', async (load) => {
+  const real = await load<typeof import('../contexts/RegionModelContext')>();
+  const { DEFAULT_DEVICE_REGION_ARRANGEMENT } = await import(
+    '../regions/region-model'
+  );
+  return {
+    ...real,
+    useRegionModelOptional: () =>
+      dockRegionMounted
+        ? { regions: DEFAULT_DEVICE_REGION_ARRANGEMENT, moveRegionPanes }
+        : null,
+  };
+});
+
 const navigateMock = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: navigateMock }),
@@ -868,16 +884,16 @@ describe('settings catalog completeness', () => {
     expect(facts.getByText('Devices with access')).toBeTruthy();
     expect(facts.getByText('Tokens, 7 days')).toBeTruthy();
     expect(
-      account.getByRole('link', { name: 'Show estimates' }).closest('.page-row')
+      device.getByRole('link', { name: 'Show estimates' }).closest('.page-row')
         ?.textContent,
     ).toContain('On');
     const destinations = [
       [account, 'Account', 'account-status'],
       [account, 'Theme', 'theme'],
-      [account, 'Notifications', 'push-notifications'],
-      [account, 'Keyboard shortcuts', 'keyboard-shortcuts'],
+      [device, 'Notifications', 'push-notifications'],
+      [device, 'Keyboard shortcuts', 'keyboard-shortcuts'],
       [account, 'Chat and voice', 'model-picker-preferences'],
-      [account, 'Show estimates', 'show-estimated-costs'],
+      [device, 'Show estimates', 'show-estimated-costs'],
       [device, 'Chat layout', 'chat-dock-position'],
       [device, 'Sounds', null],
       [device, 'Voice input', 'speech-to-text'],
@@ -931,6 +947,29 @@ describe('settings catalog completeness', () => {
         );
       }
       page.unmount();
+    }
+  });
+
+  test('Dock position moves the existing Chat region', async () => {
+    dockRegionMounted = true;
+    try {
+      window.history.replaceState(
+        {},
+        '',
+        '/settings?view=chat&highlight=chat-dock-position',
+      );
+      await renderSettings();
+      const dock = await screen.findByRole('combobox', {
+        name: 'Dock position',
+      });
+      expect(dock).toHaveProperty('value', 'bottom');
+      fireEvent.change(dock, { target: { value: 'right' } });
+      expect(moveRegionPanes).toHaveBeenCalledExactlyOnceWith(
+        'bottom',
+        'right',
+      );
+    } finally {
+      dockRegionMounted = false;
     }
   });
 
