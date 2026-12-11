@@ -6,11 +6,13 @@ import { principalIdMatchesKind } from '@kontourai/station-contracts/principal';
 import {
   type ToolDef,
   type ToolServerEventStreamFrame,
+} from '@kontourai/station-contracts/tool';
+import {
+  secureReferenceNames,
   toolServerConfigIssue,
   toolServerLaunchReadFields,
   toolServerSecureEnvironmentNames,
-} from '@kontourai/station-contracts/tool';
-import { secureReferenceNames } from '@kontourai/station-contracts/tool-server-arguments';
+} from '@kontourai/station-contracts/tool-server-arguments';
 import { LegacyTrustReviewRequiredError } from '@kontourai/station-shared/integration-trust-overlay';
 import {
   canonicalDisabledMcpTools,

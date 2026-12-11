@@ -38,9 +38,6 @@ import {
   personOwnedUntrustedContentFields,
   type ToolDef,
   type ToolMetadata,
-  toolServerConfigIssue,
-  toolServerLaunchReadFields,
-  toolServerSecureEnvironmentNames,
   withStationIntegrationTrustDefaults,
   withUntrustedContentChange,
 } from '@kontourai/station-contracts/tool';
@@ -51,6 +48,9 @@ import {
   INVALID_TOOL_SERVER_CONFIGURATION,
   type MoveToolServerArgument,
   secureReferenceNames,
+  toolServerConfigIssue,
+  toolServerLaunchReadFields,
+  toolServerSecureEnvironmentNames,
   validateToolServerLaunchShape,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import {

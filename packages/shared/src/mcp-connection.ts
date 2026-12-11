@@ -9,7 +9,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   type ToolServerEventStreamFrame,
   type ToolServerEventStreamInput,
-  toolServerSecureEnvironmentNames,
 } from '@kontourai/station-contracts/tool';
 import {
   expandSecureArgumentReferences,
@@ -17,6 +16,7 @@ import {
   MISSING_TOOL_SERVER_ARGUMENT_VALUE,
   secureReferenceNames,
   TOOL_SERVER_ARGUMENTS_UNVERIFIED,
+  toolServerSecureEnvironmentNames,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   type AuthProvider,

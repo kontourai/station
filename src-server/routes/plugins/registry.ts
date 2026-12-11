@@ -6,9 +6,9 @@ import type {
 } from '@kontourai/station-contracts/plugin';
 import {
   isSafeToolServerId,
-  toolServerConfigIssue,
   withoutToolBindingReferences,
 } from '@kontourai/station-contracts/tool';
+import { toolServerConfigIssue } from '@kontourai/station-contracts/tool-server-arguments';
 import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { toolServerExecutionReview } from '../../security/tool-server-review.js';
 import { recordIntegrationOrigin } from '../../services/plugins/integration-origin.js';

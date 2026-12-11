@@ -17,7 +17,6 @@ import {
   isSafeToolServerCredentialKey,
   isSafeToolServerId,
   type ToolDef,
-  toolServerSecureEnvironmentNames,
   withoutToolBindingReferences,
   withStationIntegrationTrustDefaults,
   withUntrustedContentChange,
@@ -28,6 +27,7 @@ import {
   hideRefusedArguments,
   INVALID_TOOL_SERVER_CONFIGURATION,
   secureReferenceNames,
+  toolServerSecureEnvironmentNames,
   validateToolServerLaunchShape,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import {

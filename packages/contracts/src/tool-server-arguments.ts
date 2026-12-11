@@ -1,3 +1,5 @@
+import type { ToolDef } from './tool.js';
+
 const REFERENCE = /\$\{([a-z_][a-z0-9_]{0,127})\}/gi;
 const TOKEN_PREFIX =
   /\b(?:gh[pousr]_|github_pat_|glpat-|sk_live_|rk_live_|sk-|xox[abeprs]-|AKIA|ASIA|AIza|ya29\.|npm_|hf_)[A-Za-z0-9_-]{8,}/;
@@ -10,7 +12,7 @@ const QUERY_CREDENTIAL =
 const HEADER_FLAG = /^(?:-h(?:[=\s])?|--headers?(?:[=\s]|$))([\s\S]*)$/i;
 const HEADER_PAIR = /^([a-z][a-z0-9_-]*)\s*:\s*([\s\S]*)$/i;
 const HEADER_NAME = /^[a-z][a-z0-9_-]*$/i;
-const INLINE_JSON = /^--[a-z][a-z0-9_-]*\s+([\[{][\s\S]*)$/i;
+const INLINE_JSON = /^--[a-z][a-z0-9_-]*\s+([[{][\s\S]*)$/i;
 const FLAG = /^--([a-z][a-z0-9_-]*)(?:=([\s\S]*))?$/i;
 const ASSIGNMENT = /^(?:-e)?([a-z_][a-z0-9_]*)=([\s\S]*)$/i;
 const PATH = /^(?:\/|\.\.?\/|~\/|file:\/\/|[a-z]:[\\/])/i;
@@ -80,9 +82,7 @@ export function expandSecureArgumentReferences(
 ): string[] | undefined {
   return args?.map((arg) =>
     arg.replace(REFERENCE, (reference, name: string) =>
-      names?.includes(name) &&
-      values &&
-      Object.prototype.hasOwnProperty.call(values, name)
+      names?.includes(name) && values && Object.hasOwn(values, name)
         ? values[name]
         : reference,
     ),
@@ -498,3 +498,105 @@ function suggestArguments(
 }
 
 export type MoveToolServerArgument = { index: number; name: string };
+
+/** Secure field names only. Legacy inline environment values do not back argument references. */
+export function toolServerSecureEnvironmentNames(
+  definition: Pick<
+    ToolDef,
+    'storedEnvNames' | 'secretEnvRefs' | 'secretEnv' | 'removeSecretEnvKeys'
+  >,
+): string[] {
+  const names = new Set([
+    ...(definition.storedEnvNames ?? []),
+    ...Object.keys(definition.secretEnvRefs ?? {}),
+    ...Object.entries(definition.secretEnv ?? {})
+      .filter(([, value]) => value !== '')
+      .map(([name]) => name),
+  ]);
+  for (const name of definition.removeSecretEnvKeys ?? []) names.delete(name);
+  return [...names];
+}
+
+export function toolServerLaunchReadFields(def: ToolDef) {
+  const names = [
+    ...toolServerSecureEnvironmentNames(def),
+    ...(def.requiredEnvNames ?? []),
+  ];
+  const hidden = hideRefusedArguments(def.args ?? [], names, def.command);
+  return {
+    ...(def.command && !hidden.hideCommand ? { command: def.command } : {}),
+    ...(def.args ? { args: hidden.args } : {}),
+    ...(hidden.hiddenIndexes.length
+      ? { hiddenArgumentIndexes: hidden.hiddenIndexes }
+      : {}),
+  };
+}
+
+export type ToolServerConfigIssue =
+  | 'headers'
+  | 'arguments'
+  | 'address'
+  | 'definition';
+
+function addressContainsTokenMarker(value: string): boolean {
+  return /(?:^|[=:/])(?:ghp_|github_pat_|sk-|xox[baprs]-|AKIA)[a-z0-9_-]{8,}/i.test(
+    value,
+  );
+}
+
+/** Validate the portable, credential-free launch fields before they are stored. */
+export function toolServerConfigIssue(input: {
+  transport?: ToolDef['transport'];
+  command?: string;
+  args?: readonly unknown[];
+  endpoint?: string;
+  headers?: unknown;
+  secureEnvNames?: readonly string[];
+}): ToolServerConfigIssue | undefined {
+  if (input.headers !== undefined) return 'headers';
+  if (
+    input.args &&
+    (!Array.isArray(input.args) ||
+      input.args.some(
+        (arg) => typeof arg === 'string' && arg.includes(HIDDEN_ARGUMENT),
+      ))
+  )
+    return 'definition';
+  const { refusal } = classifyToolServerLaunch(input);
+  if (refusal)
+    return refusal.rule === 'definition' ? 'definition' : 'arguments';
+  if (input.transport === 'stdio' || (!input.transport && input.command)) {
+    if (
+      !input.command?.trim() ||
+      input.endpoint ||
+      input.command.includes('\0')
+    )
+      return 'definition';
+    return undefined;
+  }
+  if (!input.endpoint || input.command || input.args?.length)
+    return 'definition';
+  try {
+    const url = new URL(input.endpoint);
+    if (
+      !['https:', 'http:'].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.hash ||
+      url.search ||
+      /[?#%\\]/.test(input.endpoint) ||
+      addressContainsTokenMarker(url.hostname) ||
+      url.pathname
+        .split('/')
+        .some(
+          (segment) =>
+            segment !== '' && !/^[a-z][a-z0-9_-]{0,29}$/i.test(segment),
+        ) ||
+      addressContainsTokenMarker(url.pathname)
+    )
+      return 'address';
+  } catch {
+    return 'address';
+  }
+  return undefined;
+}

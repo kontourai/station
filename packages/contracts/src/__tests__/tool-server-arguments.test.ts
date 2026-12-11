@@ -1,5 +1,4 @@
 import { expect, test, vi } from 'vitest';
-import { toolServerConfigIssue } from '../tool.js';
 import {
   classifyToolServerLaunch,
   expandSecureArgumentReferences,
@@ -7,6 +6,7 @@ import {
   hideRefusedArguments,
   secureReferenceNames,
   toolServerArgumentSuggestions,
+  toolServerConfigIssue,
 } from '../tool-server-arguments.js';
 import {
   acceptedArguments,

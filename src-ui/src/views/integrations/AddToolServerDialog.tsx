@@ -1,9 +1,9 @@
 import type { RegistryItem } from '@kontourai/station-contracts/catalog';
-import { toolServerConfigIssue } from '@kontourai/station-contracts/tool';
 import {
   classifyToolServerLaunch,
   secureReferenceNames,
   toolServerArgumentSuggestions,
+  toolServerConfigIssue,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   type IntegrationViewModel,

@@ -1,12 +1,12 @@
 import {
   isSafeToolServerCredentialKey,
   isSafeToolServerId,
-  type ToolServerConfigIssue,
-  toolServerConfigIssue,
 } from '@kontourai/station-contracts/tool';
 import {
   classifyToolServerLaunch,
+  type ToolServerConfigIssue,
   toolServerArgumentSuggestions,
+  toolServerConfigIssue,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import type { IntegrationViewModel } from '@kontourai/station-sdk';
 
