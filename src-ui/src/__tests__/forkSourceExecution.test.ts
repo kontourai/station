@@ -37,7 +37,7 @@ describe('historical fork execution identity', () => {
     });
   });
 
-  test('missing legacy Session omits provider instance/options instead of using a current Agent binding', () => {
+  test('missing legacy Session omits provider instance/options instead of using the Agent’s latest binding', () => {
     expect(resolveHistoricalForkExecution('missing', [])).toEqual({});
   });
 });

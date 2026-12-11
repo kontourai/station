@@ -521,7 +521,7 @@ test('ordinary Home and dock starts have the same model and Start controls with 
   for (const root of [screen.getByTestId('home'), dock()]) {
     const form = formOf(root);
     const setup = within(setupOf(root));
-    expect(setup.getByRole('button', { name: /^Model:/ })).toBeTruthy();
+    expect(setup.getByRole('button', { name: /^Agent & model:/ })).toBeTruthy();
     expect(setup.queryByRole('button', { name: 'Add model' })).toBeNull();
     expect(form.querySelector('.start-composer__model-row')).toBeNull();
     expect(within(form).getByRole('button', { name: /^Start$/ })).toBeTruthy();
@@ -934,7 +934,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
-      name: /^Model: Sonnet/,
+      name: /^Agent & model: Sonnet/,
     });
     expect(model.getAttribute('title')).toBe(
       'The model your last chat in this project started with.',
@@ -955,7 +955,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
-      name: /^Model: Opus/,
+      name: /^Agent & model: Opus/,
     });
     expect(model.getAttribute('title')).toBeNull();
     expect(within(setupOf(dock)).getByText('Full access')).toBeTruthy();
@@ -994,7 +994,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
-      name: /^Model: Opus/,
+      name: /^Agent & model: Opus/,
     });
     expect(model.getAttribute('title')).toBe(
       'Your last model in this project (retired-model) is no longer offered, so this chat starts on the Agent default model.',
@@ -1182,7 +1182,8 @@ describe('Home and the dock start the same way', () => {
     );
     expect(
       within(setupOf(home)).getByRole('button', {
-        name: 'Model: Opus',
+        name: 'Agent & model: Opus',
+        exact: true,
       }),
     ).toBeTruthy();
     fireEvent.change(
@@ -3189,6 +3190,6 @@ test('start setup names the requested effort on the trigger and the Model row', 
   ).toBe('Opus · High');
   fireEvent.click(trigger);
   expect(
-    screen.getByRole('button', { name: /^Model: Opus · High/ }),
+    screen.getByRole('button', { name: /^Agent & model: Opus · High/ }),
   ).toBeTruthy();
 });

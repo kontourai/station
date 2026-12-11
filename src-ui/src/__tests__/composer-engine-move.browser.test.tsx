@@ -461,7 +461,7 @@ test('a phone composer\'s Agent & model trigger keeps "Default differs" whole wh
     await sheet.waitFor();
     for (const name of [
       /^Agent: /,
-      /^Engine & model: /,
+      /^Agent & model: /,
       /^Session mode: /,
       /^Approval: /,
     ])

@@ -13,7 +13,10 @@ import {
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useOptionalPreview } from '../../contexts/PreviewContext';
-import { selectAgentModelLabel } from '../../hooks/useAgentModelLabel';
+import {
+  AGENT_MODEL_LABEL,
+  useAgentModelLabel,
+} from '../../hooks/useAgentModelLabel';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useFileAttachment } from '../../hooks/useFileAttachment';
 import { useDockSlotDevice } from '../../hooks/useIsMobile';
@@ -246,16 +249,6 @@ export interface StartContextItem {
   label: string;
   detail: string;
   selected: boolean;
-}
-
-/** Visible text of the Agent chip: "Agent · Model". */
-function startAgentChipText(chip: StartAgentChip): string {
-  if (chip.status === 'loading') return '';
-  if (!chip.agent) return 'Choose agent';
-  return selectAgentModelLabel({
-    agent: chip.agent.name,
-    model: chip.modelLabel,
-  }).label;
 }
 
 /** The project chip's words for No project. */
@@ -503,10 +496,20 @@ export function StartComposer({
       fonts?.removeEventListener('loadingdone', refit);
     };
   }, [compact, fieldRef, nativeContentSizing]);
-  const agentText =
-    onOpenModel && agent.status === 'ready'
-      ? (agent.agent?.name ?? 'Choose agent')
-      : startAgentChipText(agent);
+  const agentName = agent.status === 'ready' ? agent.agent?.name : undefined;
+  const agentModel =
+    agent.status === 'ready' && agent.modelLabel !== MODEL_NOT_REPORTED
+      ? agent.modelLabel
+      : undefined;
+  const agentIdentity = useAgentModelLabel({
+    agent: agentName,
+    model: agentModel,
+    effort: agent.status === 'ready' ? agent.effortLabel : undefined,
+    fallback: 'Choose agent',
+  });
+  const agentText = onOpenModel
+    ? (agentName ?? 'Choose agent')
+    : agentIdentity.label;
   const draft = layout === 'draft';
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
@@ -549,17 +552,13 @@ export function StartComposer({
     <ComposerChoice
       className="start-composer__chip start-composer__chip--model"
       aria-haspopup="dialog"
-      aria-label={`Model: ${agent.modelLabel && agent.modelLabel !== MODEL_NOT_REPORTED ? `${agent.modelLabel}${agent.effortLabel ? ` · ${agent.effortLabel}` : ''}` : 'Model'}${agent.modelNote ? `. ${agent.modelNote}` : ''}`}
+      aria-label={`${AGENT_MODEL_LABEL}: ${agentIdentity.modelAndEffort || AGENT_MODEL_LABEL}${agent.modelNote ? `. ${agent.modelNote}` : ''}`}
       title={agent.modelNote}
       disabled={!agent.agent}
       onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
       caption="Model"
       valueClassName="chat-input__model-name"
-      value={
-        agent.modelLabel && agent.modelLabel !== MODEL_NOT_REPORTED
-          ? [agent.modelLabel, agent.effortLabel].filter(Boolean).join(' · ')
-          : 'Model'
-      }
+      value={agentIdentity.modelAndEffort || 'Model'}
     />
   );
   return (
@@ -784,17 +783,7 @@ export function StartComposer({
                       ? 'Checking which Agent will start'
                       : undefined
                   }
-                  label={[
-                    agentText || 'Choose agent',
-                    onOpenModel &&
-                    agent.status === 'ready' &&
-                    agent.modelLabel &&
-                    agent.modelLabel !== MODEL_NOT_REPORTED
-                      ? agent.modelLabel
-                      : undefined,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  label={agentIdentity.label}
                   effort={
                     agent.status === 'ready' ? agent.effortLabel : undefined
                   }
@@ -823,7 +812,7 @@ export function StartComposer({
                     <ComposerChoice
                       className={`start-composer__chip start-composer__chip--agent${agent.needsSetup ? ' start-composer__chip--attention' : ''}`}
                       aria-haspopup="dialog"
-                      aria-label={`Agent: ${startAgentChipText(agent)}${agent.needsSetup ? ', needs setup' : ''}${!onOpenModel && agent.status === 'ready' && agent.modelNote ? `. ${agent.modelNote}` : ''}`}
+                      aria-label={`Agent: ${agentIdentity.label}${agent.needsSetup ? ', needs setup' : ''}${!onOpenModel && agent.status === 'ready' && agent.modelNote ? `. ${agent.modelNote}` : ''}`}
                       title={
                         !onOpenModel && agent.status === 'ready'
                           ? agent.modelNote

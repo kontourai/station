@@ -33,10 +33,7 @@ import {
   profileJourney,
 } from './helpers/journey-profile';
 import { mockLongTranscriptConversation } from './helpers/long-transcript-conversation';
-import {
-  composerModelTrigger,
-  MODEL_PICKER_NAME,
-} from './helpers/model-picker';
+import { composerModelTrigger, modelPicker } from './helpers/model-picker';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
@@ -3926,7 +3923,7 @@ test('an iPhone 15 portrait inset is honoured once by the maximized chat', async
 test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
   test.use({ hasTouch: true, isMobile: true });
   for (const theme of ['dark', 'light']) {
-    test(`landscape typing keeps Run setup in the send row in ${theme}`, async ({
+    test(`landscape typing keeps Composer settings in the send row in ${theme}`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width: 852, height: 393 });
@@ -5112,7 +5109,7 @@ test('mobile model provider filters keep a non-overlapping horizontal rail (#226
   expect(modelHit).toBe(true);
   await modelButton.click();
 
-  const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
+  const picker = modelPicker(page);
   const providerRail = picker.getByRole('navigation', {
     name: 'Model collections',
   });
@@ -6706,7 +6703,7 @@ for (const width of [320, 390, 1280]) {
       );
       const model = await runSetupControl(activeComposer, (panel) =>
         panel.getByRole('button', {
-          name: /^Engine & model: Claude Selected Test Model/,
+          name: /^Agent & model: Claude Selected Test Model/,
         }),
       );
       await expect(agent.locator('.chat-input__agent-name')).toHaveText(
@@ -6718,7 +6715,7 @@ for (const width of [320, 390, 1280]) {
       );
       await expect(model).toHaveAttribute(
         'title',
-        /^Engine & model: Claude Selected Test Model/,
+        /^Agent & model: Claude Selected Test Model/,
       );
       const bounds = (await page
         .getByRole('dialog', {
@@ -6764,7 +6761,7 @@ for (const width of [320, 390, 1280]) {
         path: testInfo.outputPath(`composer-${width}-${theme}.png`),
       });
       await (await composerModelTrigger(activeComposer)).click();
-      const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
+      const picker = modelPicker(page);
       await expect(picker).toBeVisible();
       await picker.getByRole('button', { name: 'Close model picker' }).click();
       await expect(picker).toBeHidden();

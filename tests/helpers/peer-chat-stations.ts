@@ -21,6 +21,7 @@ import {
   stationRootForLiveHome,
   stopStation,
 } from './live-station-task';
+import { modelPicker } from './model-picker';
 import {
   closeFixtureServer,
   type OllamaFixtureStream,
@@ -492,14 +493,14 @@ export async function startConnectionChat(
       .getByRole('dialog', { name: 'Where this work runs' })
       .getByRole('button', { name: /Receiver/ })
       .click();
-    const modelPicker = page.getByRole('dialog', { name: 'Engine & model' });
-    if (!(await modelPicker.isVisible()))
+    const picker = modelPicker(page);
+    if (!(await picker.isVisible()))
       await (
         await runSetupControl(form, (panel) =>
-          panel.getByRole('button', { name: /^Model:/ }),
+          panel.getByRole('button', { name: /^Agent & model:/ }),
         )
       ).click();
-    await modelPicker
+    await picker
       .getByRole('button', { name: new RegExp('^' + CONNECTION_MODEL) })
       .click();
     await closeRunSetup(page);

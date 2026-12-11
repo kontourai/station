@@ -1,11 +1,16 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { runSetupControl } from './run-setup';
 
-/**
- * The model picker is one dialog named by its visible title (#4403): "Model",
- * or "Engine & model" where an execution Agent or Station can be chosen too.
- */
-export const MODEL_PICKER_NAME = /^(Model|Engine & model)$/;
+export function modelPicker(page: Page): Locator {
+  return page
+    .getByRole('dialog', { name: 'Agent & model', exact: true })
+    .filter({
+      has: page.getByRole('button', {
+        name: 'Close model picker',
+        exact: true,
+      }),
+    });
+}
 
 export async function composerModelTrigger(
   composer: Locator,

@@ -19,7 +19,7 @@ import {
 } from './helpers/daily-driver-shell';
 import { foregroundMessageReceipt } from './helpers/execution-receipt';
 import { test } from './helpers/fixture-audit';
-import { MODEL_PICKER_NAME } from './helpers/model-picker';
+import { modelPicker } from './helpers/model-picker';
 import { waitForMockOrchestrationSse } from './helpers/orchestration';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 
@@ -154,11 +154,11 @@ async function expectCardReportsModel(
 /** Picks a model through the composer's real picker. */
 async function selectComposerModel(page: Page, optionName: RegExp) {
   const modelButton = await runSetupControl(page, (panel) =>
-    panel.getByRole('button', { name: /^(?:Model:|Engine & model:)/ }),
+    panel.getByRole('button', { name: /^Agent & model:/ }),
   );
   await expect(modelButton).toBeEnabled({ timeout: 10_000 });
   await modelButton.click();
-  const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
+  const picker = modelPicker(page);
   await expect(picker).toBeVisible({ timeout: 5_000 });
   await picker.getByRole('button', { name: optionName }).click();
   await expect(picker).toBeHidden({ timeout: 5_000 });
@@ -254,11 +254,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     // state rather than a silent per-turn side effect.
     await expect(
       await runSetupControl(page, (panel) =>
-        panel.getByRole('button', { name: /^(?:Model:|Engine & model:)/ }),
+        panel.getByRole('button', { name: /^Agent & model:/ }),
       ),
       'the composer must name the model the next turn will ask for',
     ).toHaveAccessibleName(
-      /^(?:Model:|Engine & model:).*Claude Haiku Mid Switch.*session override/i,
+      /^Agent & model:.*Claude Haiku Mid Switch.*session override/i,
       { timeout: 5_000 },
     );
 

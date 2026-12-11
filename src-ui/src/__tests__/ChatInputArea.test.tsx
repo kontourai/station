@@ -315,10 +315,16 @@ describe('ChatInputArea', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Coder · Fast' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Engine & model:/ }));
-    const picker = within(
-      await screen.findByRole('dialog', { name: 'Engine & model' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
+    const close = await screen.findByRole('button', {
+      name: 'Close model picker',
+      exact: true,
+    });
+    const dialog = close.closest('[role=dialog]')!;
+    expect(
+      screen.getAllByRole('dialog', { name: 'Agent & model', exact: true }),
+    ).toContain(dialog);
+    const picker = within(dialog);
     await picker.findByRole('searchbox');
     expect(picker.getByRole('button', { name: 'All models' })).toBeTruthy();
     fireEvent.click(picker.getByRole('button', { name: /^External/ }));
@@ -1291,7 +1297,7 @@ describe('ChatInputArea', () => {
     });
 
     const model = screen.getByRole('button', {
-      name: /^Engine & model:.*Unavailable: This Agent reports no selectable models\./,
+      name: /^Agent & model:.*Unavailable: This Agent reports no selectable models\./,
     });
     expect(model.getAttribute('aria-disabled')).toBe('true');
     model.focus();
@@ -1477,7 +1483,7 @@ describe('ChatInputArea', () => {
   test('opens the model picker when model selection is available', () => {
     const props = renderChatInputArea();
 
-    fireEvent.click(screen.getByRole('button', { name: /^Engine & model:/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
 
     expect(props.onModelOpen).toHaveBeenCalled();
     expect(props.onInputChange).not.toHaveBeenCalled();
@@ -1508,14 +1514,14 @@ describe('ChatInputArea', () => {
     expect(agent.getAttribute('aria-haspopup')).toBe('dialog');
     expect(
       screen
-        .getByRole('button', { name: /^Engine & model:/ })
+        .getByRole('button', { name: /^Agent & model:/ })
         .querySelector('.chat-input__model-name')?.textContent,
     ).not.toBe('Model');
     expect(
       screen
-        .getByRole('button', { name: /^Engine & model:/ })
+        .getByRole('button', { name: /^Agent & model:/ })
         .getAttribute('title'),
-    ).toMatch(/^Engine & model:/);
+    ).toMatch(/^Agent & model:/);
     agent.focus();
     // Browsers synthesize an untrusted click for keyboard activation of a
     // native button; detail=0 distinguishes that path from pointer input.
@@ -1566,14 +1572,14 @@ describe('ChatInputArea', () => {
 
     render(<OfflineComposer />);
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
-    fireEvent.click(screen.getByRole('button', { name: /^Engine & model:/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
 
-    expect(await screen.findByRole('dialog', { name: 'Model' })).toBeTruthy();
+    const unavailable = await screen.findByText(
+      'Models unavailable while this Station is unreachable',
+    );
     expect(
-      await screen.findByText(
-        'Models unavailable while this Station is unreachable',
-      ),
-    ).toBeTruthy();
+      screen.getAllByRole('dialog', { name: 'Agent & model', exact: true }),
+    ).toContain(unavailable.closest('[role=dialog]'));
   });
 
   test('marks hydrated last-known models stale while keeping them selectable', async () => {
@@ -1622,7 +1628,9 @@ describe('ChatInputArea', () => {
       ],
     });
 
-    expect(await screen.findByRole('dialog', { name: 'Model' })).toBeTruthy();
+    expect(
+      await screen.findByRole('dialog', { name: 'Agent & model', exact: true }),
+    ).toBeTruthy();
     // #4403: the popover is the one dialog; the picker inside is not another.
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(
@@ -1640,7 +1648,7 @@ describe('ChatInputArea', () => {
     // `--start`, not `--end`, or the clamp saturates and pins the panel to
     // the far left of the viewport (archive#1291).
     const overlay = screen
-      .getByRole('dialog', { name: 'Model' })
+      .getByRole('dialog', { name: 'Agent & model', exact: true })
       .closest('.responsive-surface-overlay');
     expect(overlay?.className).toContain('composer-popover-overlay--start');
     expect(overlay?.className).not.toContain('composer-popover-overlay--end');
@@ -1658,7 +1666,7 @@ describe('ChatInputArea', () => {
     // (docs/design/chat-composer.md §3.3) — the visible identity spans are
     // aria-hidden, so the name has to carry the selection itself.
     const modelButton = screen.getByRole('button', {
-      name: /^Engine & model:.*OpenCode.*Big Pickle/,
+      name: /^Agent & model:.*OpenCode.*Big Pickle/,
     });
     expect(modelButton.getAttribute('aria-label')).toContain('OpenCode');
     expect(modelButton.getAttribute('aria-label')).toContain('Big Pickle');
@@ -1688,7 +1696,7 @@ describe('ChatInputArea', () => {
     });
 
     const modelButton = screen.getByRole('button', {
-      name: /^Engine & model:/,
+      name: /^Agent & model:/,
     });
     expect(modelButton.textContent).toContain('Default');
     expect(modelButton.textContent).not.toContain('recommended');
@@ -1714,7 +1722,7 @@ describe('ChatInputArea', () => {
     });
 
     const modelButton = screen.getByRole('button', {
-      name: /^Engine & model:/,
+      name: /^Agent & model:/,
     });
     expect(modelButton.textContent).toContain('Opus 5');
   });
@@ -1727,13 +1735,13 @@ describe('ChatInputArea', () => {
     });
 
     const modelButton = screen.getByRole('button', {
-      name: /^Engine & model:/,
+      name: /^Agent & model:/,
     });
     // The phone-width pill keeps a short word; the name keeps the full one.
     expect(
       modelButton.querySelector('.chat-input__model-name')?.textContent,
     ).toBe('Model');
-    expect(modelButton.getAttribute('aria-label')).toMatch(/^Engine & model:/);
+    expect(modelButton.getAttribute('aria-label')).toMatch(/^Agent & model:/);
     expect(screen.queryByText('Model not reported')).toBeNull();
     expect(screen.queryByText('unknown')).toBeNull();
     expect(screen.queryByText('Default Model')).toBeNull();
@@ -1751,7 +1759,7 @@ describe('ChatInputArea', () => {
     // this remains a real guard against the internal "runtime" vocabulary
     // leaking to users (docs/design/chat-composer.md §2).
     const modelButton = screen.getByRole('button', {
-      name: /^Engine & model:/,
+      name: /^Agent & model:/,
     });
     const accessibleName = modelButton.getAttribute('aria-label') ?? '';
     expect(modelButton.textContent).not.toContain('runtime');
@@ -2848,7 +2856,7 @@ describe('ChatInputArea queued-retry Discard', () => {
   );
 });
 
-test('with Chat workspace off, an unnamed setup keeps the Current Agent label', () => {
+test('an unnamed selection uses the Agent & model label', () => {
   renderChatInputArea({
     agentSlug: '',
     agentLabel: undefined,
@@ -2856,7 +2864,7 @@ test('with Chat workspace off, an unnamed setup keeps the Current Agent label', 
     agentDefaultModel: undefined,
     availableModels: [],
   });
-  expect(screen.getByRole('button', { name: 'Current Agent' })).toBe(
+  expect(screen.getByRole('button', { name: 'Agent & model' })).toBe(
     screen.getByTestId('run-setup-trigger'),
   );
 });
@@ -2958,7 +2966,9 @@ test('on a phone, choosing another engine closes Agent & model; another model of
       onModelSelect,
     });
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
-    expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Close settings', exact: true }),
+    ).toBeTruthy();
     fireEvent.click(
       await screen.findByRole(
         'button',
@@ -2966,12 +2976,16 @@ test('on a phone, choosing another engine closes Agent & model; another model of
         { timeout: 5_000 },
       ),
     );
-    expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Close settings', exact: true }),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^GPT Six/ }));
     expect(onModelSelect).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: 'gpt-6' }),
     );
-    expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Close settings', exact: true }),
+    ).toBeNull();
   } finally {
     vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
       ...mobile(query),

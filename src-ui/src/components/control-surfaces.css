@@ -1361,7 +1361,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The next-send destination stays visible while Run setup is closed. */
+/* The next-send destination stays visible while composer settings is closed. */
 .chat-input__next-turn-notice,
 .chat-input__composer-notice {
   display: block;

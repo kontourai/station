@@ -127,21 +127,35 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
     'export const V = () => <button title="Agent & model" />;',
   );
   writeFileSync(join(cwd, 'src-ui/src/views/New.tsx'), 'export {};');
-  mkdirSync(join(cwd, 'src-ui/src/hooks'));
-  writeFileSync(
-    join(cwd, 'src-ui/src/hooks/useAgentModelLabel.ts'),
-    'export const ENGINE_MODEL_LABEL = "Engine & model";\nexport const CURRENT_AGENT_LABEL = "Current Agent";',
-  );
   expect(run().status).toBe(0);
-  writeFileSync(
-    view,
-    'export const V = () => <button title="Engine & model" />;',
-  );
-  for (const args of [[], ['--update', '--allow-growth']]) {
-    const retired = run(...args);
+
+  const hook = 'src-ui/src/hooks/useAgentModelLabel.ts';
+  mkdirSync(join(cwd, 'src-ui/src/hooks'));
+  for (const [file, source, phrase] of [
+    [
+      hook,
+      'export const CURRENT_AGENT_LABEL = "Current Agent";',
+      'Current Agent',
+    ],
+    [
+      'src-ui/src/views/Sync.tsx',
+      'export const V = () => <button title="Engine & model" />;',
+      'Engine & model',
+    ],
+    [
+      'src-ui/src/views/Sync.test.tsx',
+      'const label = "Run setup";',
+      'Run setup',
+    ],
+  ]) {
+    const target = join(cwd, file);
+    writeFileSync(target, source);
+    const retired = run('--update', '--allow-growth');
     expect(retired.status, retired.stdout).toBe(1);
     expect(retired.stderr).toContain(
-      'src-ui/src/views/Sync.tsx: retired agent and model copy "Engine & model"',
+      `${file}: retired agent and model copy "${phrase}"`,
     );
+    writeFileSync(target, 'export {};');
   }
+  expect(run().status).toBe(0);
 }, 60_000);

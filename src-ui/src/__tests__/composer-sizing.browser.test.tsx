@@ -575,7 +575,11 @@ test('Agent & model keeps touch focus, restores focus during model selection, an
     await page.addStyleTag({ content: cascade });
     const draft = page.locator('textarea');
     const trigger = page.getByTestId('run-setup-trigger');
-    const setup = page.getByRole('dialog', { name: 'Agent & model' });
+    const setup = page
+      .getByRole('dialog', { name: 'Agent & model', exact: true })
+      .filter({
+        has: page.getByRole('button', { name: 'Close settings', exact: true }),
+      });
     await draft.tap();
     await trigger.tap();
     await setup.waitFor();
@@ -592,11 +596,15 @@ test('Agent & model keeps touch focus, restores focus during model selection, an
       await draft.evaluate((node) => node === document.activeElement),
     ).toBe(true);
 
-    await setup.getByRole('button', { name: /^Engine & model:/ }).tap();
-    const picker = page.getByRole('dialog', {
-      name: 'Model',
-      exact: true,
-    });
+    await setup.getByRole('button', { name: /^Agent & model:/ }).tap();
+    const picker = page
+      .getByRole('dialog', { name: 'Agent & model', exact: true })
+      .filter({
+        has: page.getByRole('button', {
+          name: 'Close model picker',
+          exact: true,
+        }),
+      });
     await picker.getByRole('button', { name: 'GPT-5.6', exact: true }).tap();
     await picker.waitFor({ state: 'hidden' });
     expect(await page.getByLabel('Model selection focus').textContent()).toBe(

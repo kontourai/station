@@ -9,6 +9,7 @@ import {
   useId,
   useRef,
 } from 'react';
+import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
 import { ResponsiveDialogHeader } from '../ResponsiveDialogSurface';
@@ -21,13 +22,11 @@ import { ResponsiveDialogHeader } from '../ResponsiveDialogSurface';
  */
 export function ModelPickerDialogFrame({
   children,
-  title = 'Model',
   onClose,
   returnFocusTarget,
   hostTitleId,
 }: {
   children: ReactNode;
-  title?: string;
   onClose: () => void;
   /**
    * The control that opened the picker. Without it the frame returns focus to
@@ -107,7 +106,7 @@ export function ModelPickerDialogFrame({
     >
       <ResponsiveDialogHeader
         titleId={titleId}
-        title={title}
+        title={AGENT_MODEL_LABEL}
         subtitle="For this conversation"
         closeLabel="Close model picker"
         onClose={onClose}

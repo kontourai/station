@@ -192,7 +192,7 @@ composer; they are not current references for its attachment controls.
 
 These frozen comparisons record #3490's redesign at the revisions in the media
 manifest. Later Project identity marks, server run-location updates, Agent
-grouping and Engine & model overrides are not pictured; the images are not captures or visual qualification of the current
+grouping and Agent & model overrides are not pictured; the images are not captures or visual qualification of the current
 composer.
 The **⋯** they show held only **Use a visual skill**; that action now appears
 only while the `visual-skills` Feature Preview is on, and **Copy link to this
@@ -1559,7 +1559,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   governs OpenCode it offers only build and plan; on OpenCode's own settings
   it lists every agent. A refusal because Station's approval mode cannot
   apply names the OpenCode setting and the next step, and offers no Retry.
-  Confirming Full access closes Run Setup. If Station refuses, the notice shows
+  Confirming Full access closes the composer settings. If Station refuses, the notice shows
   the outcome first and keeps the operator's instructions under **Full access
   recovery**.
 - The capsule owns one textarea focus ring. Keyboard-focused toolbar controls retain
@@ -2041,8 +2041,8 @@ catalog. The picker also offers provider filters when that catalog has models
 from multiple providers. Saved favorites on other engines stay available in
 those engines’ pickers. Agent choices open the existing handoff flow.
 
-With the preview off, the reply chip is named **Engine & model**. The picker
-keeps its **Model** or **Engine & model** title and regular catalog.
+With the preview off, open **Agent & model** from the composer settings.
+The picker uses the regular catalog in this mode.
 
 **Effort** lists the levels the selected model reports. **Speed** appears
 when there are multiple service tiers. If the model reports a Fast mode

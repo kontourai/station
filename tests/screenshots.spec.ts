@@ -9690,7 +9690,7 @@ const SCREENS: Screen[] = [
   ...[390, 412].map(
     (width): Screen => ({
       name: `run-setup-full-access-${width}`,
-      title: 'Run setup — full access',
+      title: 'Composer settings — full access',
       path: '/?dock=open',
       viewport: { width, height: 915 },
       ...withGalleryProjectsList(
@@ -9793,7 +9793,7 @@ const SCREENS: Screen[] = [
       (viewport): Screen => ({
         captureTheme: theme,
         name: `run-setup-${theme}-${viewport.width}`,
-        title: `Run setup — ${theme}, ${viewport.width}px`,
+        title: `Composer settings — ${theme}, ${viewport.width}px`,
         path: '/?dock=open',
         viewport,
         ...withGalleryProjectsList(
@@ -9816,7 +9816,7 @@ const SCREENS: Screen[] = [
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.getByRole('button', { name: /^Model:/ }),
+              page.getByRole('button', { name: /^Agent & model:/ }),
             ).toBeVisible();
           },
         ),
@@ -9851,17 +9851,17 @@ const SCREENS: Screen[] = [
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.getByRole('button', { name: /^Model:/ }),
+              page.getByRole('button', { name: /^Agent & model:/ }),
             ).toBeVisible();
             await page
               .getByRole('dialog', {
                 name: 'Agent & model',
                 exact: true,
               })
-              .getByRole('button', { name: /^Model:/ })
+              .getByRole('button', { name: /^Agent & model:/ })
               .click();
             const picker = page.getByRole('dialog', {
-              name: /^(Model|Engine & model)$/,
+              name: 'Agent & model',
               exact: true,
             });
             await expect(picker).toBeVisible();

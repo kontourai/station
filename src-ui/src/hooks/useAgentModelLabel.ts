@@ -8,10 +8,8 @@ import {
 } from '../utils/modelCapabilities';
 
 export const AGENT_MODEL_LABEL = 'Agent & model';
-export const ENGINE_MODEL_LABEL = 'Engine & model';
-export const CURRENT_AGENT_LABEL = 'Current Agent';
 
-export function selectAgentModelLabel({
+export function useAgentModelLabel({
   agent,
   modelId,
   models = [],
@@ -57,5 +55,3 @@ export function selectAgentModelLabel({
   const modelAndEffort = [model, effort].filter(Boolean).join(' · ');
   return { label, model, effort, option, modelIdentity, modelAndEffort };
 }
-
-export const useAgentModelLabel = selectAgentModelLabel;
