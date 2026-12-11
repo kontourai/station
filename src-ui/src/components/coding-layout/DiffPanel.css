@@ -311,9 +311,9 @@
 }
 
 .turn-patch-comment-marker {
-  border: 1px solid var(--border-primary);
+  border: 1px solid var(--k-line);
   border-radius: var(--k-radius-sm);
-  background: var(--bg-primary);
+  background: var(--k-bg);
   color: var(--k-text);
   min-inline-size: var(--k-space-6);
   cursor: pointer;
