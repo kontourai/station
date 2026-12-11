@@ -3078,10 +3078,10 @@ export function createOrchestrationRoutes(
     // that peer evidence reach Activity, not that a poll block on a peer's
     // network round trip to do it.
     startDelegatedTaskActivityRefresh(resolveActorPrincipal(deps, c).userId);
-    const all = await orchestrationService.listSessionReadModel(authority, {
+    const data = await orchestrationService.listSessionReadModel(authority, {
       purpose: 'session-list',
+      ...(limitText === undefined ? {} : { newestLimit: Number(limitText) }),
     });
-    const data = limitText === undefined ? all : all.slice(-Number(limitText));
     return c.json({ success: true, data });
   });
 

@@ -6265,7 +6265,12 @@ export class OrchestrationService {
       const endedAt = performance.now();
       this.readModelMeasurement.record({
         purpose: options.purpose,
-        scope: options.threadIds || options.selectThreadIds ? 'threads' : 'all',
+        scope:
+          options.threadIds ||
+          options.selectThreadIds ||
+          options.newestLimit !== undefined
+            ? 'threads'
+            : 'all',
         totalMs: endedAt - startedAt,
         buildMs: endedAt - buildStartedAt,
         ...sample,
@@ -6315,10 +6320,18 @@ export class OrchestrationService {
         (threadId) => threadIds.has(threadId) && canList(threadId),
       ) ?? options.threadIds;
     const only = selected ? new Set(selected) : undefined;
-    const readableThreadIds = [...threadIds].filter(
+    let readableThreadIds = [...threadIds].filter(
       (threadId) => (!only || only.has(threadId)) && canList(threadId),
     );
     const readableThreadSet = new Set(readableThreadIds);
+    if (options.newestLimit !== undefined) {
+      const createdAt = (threadId: string) =>
+        (this.sessionReadModel.get(threadId) ??
+          persistedByThread.get(threadId))!.createdAt;
+      readableThreadIds = readableThreadIds
+        .sort((a, b) => createdAt(a).localeCompare(createdAt(b)))
+        .slice(-options.newestLimit);
+    }
     sample.threadsConsidered = readableThreadIds.length;
     // archive#4466: batched over every readable thread in a fixed number of
     // SQL round trips instead of one `listSessionProjectionEvents` +
