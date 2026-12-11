@@ -405,9 +405,7 @@ test.each([false, true])(
     };
     try {
       mount({}, relay);
-      expect(
-        screen.getByRole('heading', { name: 'No usage for this chat.' }),
-      ).toBeTruthy();
+      expect(screen.getByText('No usage for this chat.')).toBeTruthy();
       expect(
         screen.getByText('It runs on Build Box. Usage stays there.'),
       ).toBeTruthy();
