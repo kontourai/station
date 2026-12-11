@@ -305,7 +305,7 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
           );
           if (!inspect) throw new Error('Expected the approval Inspect action');
           expect(taps.targets.map((target) => target.name)).toEqual([
-            'Dismiss approval alert',
+            '×',
             'Inspect',
             'Allow once',
             'Deny',
