@@ -406,12 +406,10 @@ test.each([false, true])(
     try {
       mount({}, relay);
       expect(
-        screen.getByRole('heading', { name: 'Usage on Build Box' }),
+        screen.getByRole('heading', { name: 'No usage for this chat.' }),
       ).toBeTruthy();
       expect(
-        screen.getByText(
-          'No usage for this chat. It runs on Build Box. Usage stays there.',
-        ),
+        screen.getByText('It runs on Build Box. Usage stays there.'),
       ).toBeTruthy();
       if (saved) {
         fireEvent.click(

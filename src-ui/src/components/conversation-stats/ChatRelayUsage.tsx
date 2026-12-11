@@ -23,10 +23,8 @@ export function ChatRelayUsage({
       .kind === 'switch';
   return (
     <section className="conversation-usage">
-      <h4>Usage on {stationName}</h4>
-      <p>
-        No usage for this chat. It runs on {stationName}. Usage stays there.
-      </p>
+      <h4>No usage for this chat.</h4>
+      <p>It runs on {stationName}. Usage stays there.</p>
       {canOpen && (
         <Button
           variant="secondary"
