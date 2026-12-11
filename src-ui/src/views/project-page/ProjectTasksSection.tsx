@@ -889,6 +889,15 @@ export function ProjectTasksSection({
               <HeldReadNote
                 since={tasksUpdatedAt}
                 failed={Boolean(tasksError)}
+                warning={{
+                  id: `project-tasks:${projectId ?? slug}`,
+                  label: 'Project tasks could not be refreshed',
+                  facts: [
+                    tasksError instanceof Error
+                      ? tasksError.message
+                      : undefined,
+                  ],
+                }}
                 retrying={tasksFetching}
                 onRefresh={
                   readFailureRetryable(tasksError)

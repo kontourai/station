@@ -75,7 +75,11 @@ interface HomeRecentWorkSectionProps {
   workDegraded: boolean;
   workError: boolean;
   /** Rows held from an earlier answer: when it came, and whether a refresh failed over it. */
-  workHeld?: { since: number; failed: boolean };
+  workHeld?: {
+    since: number;
+    failed: boolean;
+    failedReads?: readonly unknown[];
+  };
   agents: readonly SessionIconAgent[];
   remoteReadError?: { description?: string; retry?: () => void };
   remoteUnavailable: { environmentName: string }[];
@@ -208,6 +212,11 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
             <HeldReadNote
               since={props.workHeld.since}
               failed={props.workHeld.failed}
+              warning={{
+                id: 'home-work',
+                label: 'Recent work could not be refreshed',
+                facts: props.workHeld.failedReads ?? [],
+              }}
               retrying={props.updating}
               onRefresh={props.onRetry}
             />

@@ -12,7 +12,12 @@ import { Count } from '../../components/Count';
 import { WorktreeDiscardControl } from '../../components/chat-dock/WorktreeDiscardControl';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
-import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import {
+  Empty,
+  ErrorState,
+  HeldReadNote,
+  SkeletonList,
+} from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
@@ -260,15 +265,30 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
         </Button>
       )}
       {result.isPending && <SkeletonList count={2} label="Loading worktrees" />}
-      {result.isError && (
+      {data && (
+        <HeldReadNote
+          since={result.dataUpdatedAt}
+          failed={result.isError}
+          warning={{
+            id: `kept-worktrees:${slug}`,
+            label: `Worktree list for ${slug} could not be refreshed`,
+            facts: [
+              result.error instanceof StationHttpError
+                ? result.error.status
+                : undefined,
+            ],
+          }}
+          retrying={result.isFetching}
+          onRefresh={() => void result.refetch()}
+        />
+      )}
+      {result.isError && !data && (
         <ErrorState
           variant="compact"
           title={
-            data
-              ? 'Worktree list may be out of date'
-              : unsupported
-                ? 'Worktree list unavailable on this Station'
-                : 'Could not list worktrees'
+            unsupported
+              ? 'Worktree list unavailable on this Station'
+              : 'Could not list worktrees'
           }
           description={
             unsupported

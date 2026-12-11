@@ -1021,6 +1021,11 @@ export function ProjectSidebarBoards({
         <HeldReadNote
           since={dataUpdatedAt}
           failed
+          warning={{
+            id: 'sidebar-apps',
+            label: 'Apps could not be refreshed',
+            facts: [failure?.detail],
+          }}
           retrying={failure.retrying}
           onRefresh={failure.retryable ? () => void refetch() : undefined}
         />

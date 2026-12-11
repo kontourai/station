@@ -650,6 +650,11 @@ function ProjectSidebarImpl() {
                   <HeldReadNote
                     since={projectsRead.dataUpdatedAt}
                     failed
+                    warning={{
+                      id: 'sidebar-projects',
+                      label: 'Projects could not be refreshed',
+                      facts: [projectsFailure?.detail],
+                    }}
                     retrying={projectsFailure.retrying}
                     onRefresh={
                       projectsFailure.retryable

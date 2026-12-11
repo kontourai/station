@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionBannerSource } from '../components/notifications/ConnectionBannerSource';
 import { StationDetailsHost } from '../components/notifications/StationConditions';
 import { openStationDetails } from '../components/notifications/stationDetailsEvents';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { bannerStore } from '../contexts/banner-store';
 import { toastStore } from '../contexts/ToastContext';
 import {
@@ -21,6 +22,7 @@ import {
   setStreamConnectionState,
 } from '../hooks/orchestration/streamConnectionState';
 import type { PlatformProfile } from '../platform/PlatformProfileContext';
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 const connectionStatus = {
   status: 'error' as 'error' | 'connected',
@@ -985,4 +987,47 @@ it('removes an existing lost toast when a decision takes ownership', () => {
   };
   view.rerender(tree());
   expect(toastStore.getSnapshot()).toHaveLength(0);
+});
+
+it('hides a degraded connection condition until the observed reason changes', async () => {
+  const client = new QueryClient();
+  client.setQueryDefaults(['feature-previews', 'default'], {
+    staleTime: Infinity,
+  });
+  client.setQueryData(
+    ['feature-previews', 'default'],
+    [{ id: 'hidden-warnings', enabled: true }],
+  );
+  connectionStatus.reason = 'access-check-unavailable';
+  const ui = () => (
+    <QueryClientProvider client={client}>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'degraded-connection-test',
+          observation: null,
+        }}
+      >
+        <ConnectionBannerSource />
+        <StationDetailsHost />
+        <HiddenWarnings />
+      </AuthorityPersistenceContext.Provider>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(ui());
+  act(openStationDetails);
+  const hide = { name: 'Hide until it changes' };
+  fireEvent.click(await screen.findByRole('button', hide));
+  expect(screen.queryByRole('button', hide)).toBeNull();
+  expect(
+    screen.getByRole('button', { name: /Show again:.*connection warning/ }),
+  ).toBeTruthy();
+
+  connectionStatus.reason = 'unexpected-response';
+  rerender(ui());
+  expect(await screen.findByRole('button', hide)).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: /Show again:.*connection warning/ }),
+  ).toBeNull();
+  client.clear();
 });

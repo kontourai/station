@@ -10,6 +10,7 @@ import {
 } from '../hooks/useConnectedServerUpdateContext';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { describeStationFailure } from '../utils/stationFailure';
+import { useWarningVisibility } from './notifications/hidden-warnings';
 import {
   clearUpdateNotice,
   publishUpdateNotice,
@@ -203,12 +204,45 @@ export function CoreUpdateLaunchCheck({
     return () => clearUpdateNotice('launch-check-failed');
   }, [failure, retry]);
 
+  const sourceMessage =
+    desktopStatus && !desktopError
+      ? sourceComparisonMessage(desktopStatus)
+      : null;
+  const serverUpdate =
+    !isMobile &&
+    context.kind !== 'embedded-sidecar' &&
+    (sourceMessage ||
+      (!desktopError &&
+        desktopStatus?.releaseCheck === 'verified' &&
+        !!desktopStatus.currentVersion &&
+        !!desktopStatus.latestVersion &&
+        desktopStatus.updateAvailable));
+  const updateFact = latest
+    ? {
+        label: 'App update available',
+        fingerprint: JSON.stringify([latest.channel, latest.version]),
+      }
+    : serverUpdate
+      ? {
+          label: 'Server update available',
+          fingerprint: JSON.stringify([
+            desktopStatus?.channel,
+            desktopStatus?.currentVersion,
+            desktopStatus?.latestVersion,
+            desktopStatus?.currentHash,
+            desktopStatus?.remoteHash,
+            desktopStatus?.behind,
+          ]),
+        }
+      : undefined;
+  const { hidden, onHide } = useWarningVisibility(
+    isMobile ? 'app-update' : 'server-update',
+    updateFact,
+  );
   useEffect(() => {
-    const sourceMessage =
-      desktopStatus && !desktopError
-        ? sourceComparisonMessage(desktopStatus)
-        : null;
-    if (latest) {
+    if (hidden) {
+      clearUpdateNotice('launch-update');
+    } else if (latest) {
       publishUpdateNotice({
         id: 'launch-update',
         target: 'desktop',
@@ -217,17 +251,9 @@ export function CoreUpdateLaunchCheck({
         releaseVersion: latest.version,
         actionLabel: 'Update app',
         updateAvailable: true,
+        onHide,
       });
-    } else if (
-      !isMobile &&
-      context.kind !== 'embedded-sidecar' &&
-      (sourceMessage ||
-        (!desktopError &&
-          desktopStatus?.releaseCheck === 'verified' &&
-          !!desktopStatus.currentVersion &&
-          !!desktopStatus.latestVersion &&
-          desktopStatus.updateAvailable))
-    ) {
+    } else if (serverUpdate) {
       publishUpdateNotice({
         id: 'launch-update',
         target: 'server',
@@ -236,12 +262,13 @@ export function CoreUpdateLaunchCheck({
         // The server section states this comparison itself, and the panel
         // that would show it is where an "open Updates" action leads.
         summaryOnly: true,
+        onHide,
       });
     } else {
       clearUpdateNotice('launch-update');
     }
     return () => clearUpdateNotice('launch-update');
-  }, [context.kind, desktopStatus, desktopError, isMobile, latest]);
+  }, [hidden, latest, onHide, serverUpdate, sourceMessage]);
 
   return null;
 }

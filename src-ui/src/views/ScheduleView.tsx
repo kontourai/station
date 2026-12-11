@@ -308,6 +308,21 @@ export function ScheduleView() {
     <HeldReadNote
       since={heldTimes.length ? Math.min(...heldTimes) : 0}
       failed={Boolean(refreshFailed) || runsHeldFailed}
+      warning={{
+        id: 'automations',
+        label: 'Automations could not be refreshed',
+        facts: [
+          refreshFailed
+            ? [
+                jobsUpdatedAt,
+                jobsFailure instanceof Error ? jobsFailure.message : undefined,
+              ]
+            : null,
+          runsHeldFailed
+            ? [runsQuery.dataUpdatedAt, runsFailure?.detail]
+            : null,
+        ],
+      }}
       retrying={
         fetchingJobs ||
         fetchingStatus ||

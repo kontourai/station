@@ -19,6 +19,8 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { UsageLimitBanner } from '../components/chat-dock/UsageLimitBanner';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 const API = 'http://localhost:3242';
 const THREAD = 'limited-session';
@@ -140,25 +142,49 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function renderBanner(props: { active?: boolean; eventCount?: number } = {}) {
+function renderBanner(
+  props: {
+    active?: boolean;
+    eventCount?: number;
+    hiddenWarnings?: boolean;
+  } = {},
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  queryClient.setQueryDefaults(['feature-previews', 'default'], {
+    staleTime: Infinity,
+  });
+  queryClient.setQueryData(
+    ['feature-previews', 'default'],
+    [{ id: 'hidden-warnings', enabled: props.hiddenWarnings ?? false }],
+  );
   const ui = (extra: typeof props = {}) => {
     const { active = true, eventCount = 1 } = { ...props, ...extra };
     return (
       <QueryClientProvider client={queryClient}>
-        <UsageLimitBanner
-          apiBase={API}
-          scope={undefined}
-          session={
-            {
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'usage-limit-warning-test',
+            observation: null,
+          }}
+        >
+          <UsageLimitBanner
+            apiBase={API}
+            scope={undefined}
+            session={{
               id: THREAD,
               usageLimitStopped: active ? true : undefined,
-            } as never
-          }
-          summary={{ threadId: THREAD, eventCount } as never}
-        />
+            }}
+            summary={{
+              threadId: THREAD,
+              eventCount,
+              updatedAt: NOW.toISOString(),
+            }}
+          />
+          <HiddenWarnings />
+        </AuthorityPersistenceContext.Provider>
       </QueryClientProvider>
     );
   };
@@ -168,6 +194,27 @@ function renderBanner(props: { active?: boolean; eventCount?: number } = {}) {
     rerenderWith: (extra: typeof props) => view.rerender(ui(extra)),
   };
 }
+
+test('hides the usage limit until its reset changes', async () => {
+  const view = renderBanner({ hiddenWarnings: true });
+  await screen.findByText('Usage limit reached');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'More usage limit actions' }),
+  );
+  fireEvent.click(
+    screen.getByRole('menuitem', { name: 'Hide until it changes' }),
+  );
+
+  const listed = { name: 'Show again: Usage limit reached' };
+  expect(screen.queryByText('Usage limit reached')).toBeNull();
+  expect(screen.getByRole('button', listed)).toBeTruthy();
+  answers.read = () => ({
+    recovery: projection({ dueAt: '2026-09-25T01:00:00.000Z' }),
+  });
+  view.rerenderWith({ eventCount: 2 });
+  expect(await screen.findByText('Usage limit reached')).toBeTruthy();
+  expect(screen.queryByRole('button', listed)).toBeNull();
+});
 
 const banner = () => screen.findByTestId('usage-limit-banner');
 const button = (name: string) => screen.queryByRole('button', { name });

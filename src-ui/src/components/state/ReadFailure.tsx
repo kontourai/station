@@ -2,6 +2,7 @@ import { useOnline } from '../../hooks/useOnline';
 import { messageTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { OfflineGlyph, TimeGlyph } from '../icons/Glyph';
+import { useWarningVisibility } from '../notifications/hidden-warnings';
 import { ErrorState } from './ErrorState';
 import type { RetainedReadFailure } from './useRetainedReadFailure';
 
@@ -57,20 +58,61 @@ export function ReadFailure({
  * merely pending. A 14px mark leads the line (a clock, or a broken signal while
  * offline), so the state reads by shape as well as by ink.
  */
-export function HeldReadNote({
-  since,
-  failed = false,
-  retrying = false,
-  onRefresh,
-  className,
-}: {
+interface HeldReadNoteProps {
   /** When the held answer arrived (`dataUpdatedAt`). */
   since: number;
   failed?: boolean;
   retrying?: boolean;
   onRefresh?: () => void;
   className?: string;
-}) {
+}
+
+interface HeldWarning {
+  id: string;
+  label: string;
+  facts: readonly unknown[];
+}
+
+export function HeldReadNote({
+  warning,
+  ...props
+}: HeldReadNoteProps & { warning?: HeldWarning }) {
+  return warning ? (
+    <HideableHeldReadNote {...props} warning={warning} />
+  ) : (
+    <HeldReadStatus {...props} />
+  );
+}
+
+function HideableHeldReadNote({
+  warning,
+  ...props
+}: HeldReadNoteProps & { warning: HeldWarning }) {
+  const online = useOnline();
+  const { hidden, onHide } = useWarningVisibility(
+    warning.id,
+    !online
+      ? undefined
+      : props.failed
+        ? {
+            label: warning.label,
+            fingerprint: JSON.stringify([props.since, ...warning.facts]),
+          }
+        : null,
+  );
+  return online && hidden ? null : (
+    <HeldReadStatus {...props} onHide={onHide} />
+  );
+}
+
+function HeldReadStatus({
+  since,
+  failed = false,
+  retrying = false,
+  onRefresh,
+  className,
+  onHide,
+}: HeldReadNoteProps & { onHide?: () => void }) {
   const online = useOnline();
   const time = since > 0 ? messageTime(since, Date.now()) : '';
   if (online && !failed) return null;
@@ -103,6 +145,11 @@ export function HeldReadNote({
           onClick={onRefresh}
         >
           Refresh
+        </Button>
+      )}
+      {onHide && (
+        <Button variant="ghost" size="sm" onClick={onHide}>
+          Hide until it changes
         </Button>
       )}
     </div>

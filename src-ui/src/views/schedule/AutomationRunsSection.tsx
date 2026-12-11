@@ -203,6 +203,11 @@ export function AutomationRunsSection({
       className="automation-page__notice"
       since={query.dataUpdatedAt}
       failed={Boolean(failure)}
+      warning={{
+        id: 'automation-runs',
+        label: 'Runs could not be refreshed',
+        facts: [failure?.detail],
+      }}
       retrying={failure?.retrying ?? false}
       onRefresh={failure?.retryable ? () => void query.refetch() : undefined}
     />

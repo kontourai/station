@@ -1,13 +1,14 @@
 import { useAgentsQuery } from '@kontourai/station-sdk';
-import { Button } from '../components/Button';
 import { AgentGlyph } from '../components/icons/Glyph';
 import { GLOBAL_CONTEXT } from '../components/modals/new-chat-modal-utils';
+import { useWarningVisibility } from '../components/notifications/hidden-warnings';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
 import { AGENTS_PANE_ID } from '../components/split-pane-metrics';
-import { ErrorState } from '../components/state';
+import { WarningNote } from '../components/state/WarningNote';
 import { type AgentData } from '../contexts/AgentsContext';
 import { dispatchNewChatIntent } from '../lib/newChatIntent';
 import type { NavigationView } from '../types';
+import { describeStationFailure } from '../utils/stationFailure';
 import { AgentsViewEditorPane } from './agent-editor/AgentsViewEditorPane';
 import { useAgentsViewModel } from './agent-editor/useAgentsViewModel';
 import './editor-layout.css';
@@ -27,6 +28,7 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
     isError: agentsLoadFailed,
     error: agentsLoadError,
     refetch: refetchAgents,
+    dataUpdatedAt: agentsReadAt,
   } = useAgentsQuery();
   const {
     DiscardModal,
@@ -91,6 +93,22 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
     validationErrors,
   } = useAgentsViewModel({ agents, onNavigate });
 
+  const staleAgents = agentsLoadFailed && listItems.length > 0;
+  const { hidden, onHide } = useWarningVisibility(
+    'agents',
+    staleAgents
+      ? {
+          label: 'Agents could not be refreshed',
+          fingerprint: JSON.stringify([
+            agentsReadAt,
+            describeStationFailure(agentsLoadError).body,
+          ]),
+        }
+      : agentsReadAt && !agentsLoadFailed
+        ? null
+        : undefined,
+  );
+
   return (
     <>
       {/* empty-state action: creation and filter reset are adjacent */}
@@ -125,17 +143,10 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
         onRetry={() => void refetchAgents()}
         listErrorTitle="Couldn't load agents"
         listIntro={
-          agentsLoadFailed && listItems.length > 0 ? (
-            <ErrorState
-              variant="compact"
-              title="Couldn’t refresh agents"
-              description="This list may be out of date."
-              action={
-                <Button size="sm" onClick={() => void refetchAgents()}>
-                  Retry
-                </Button>
-              }
-            />
+          staleAgents && !hidden ? (
+            <WarningNote onHide={onHide} onRetry={() => void refetchAgents()}>
+              Couldn’t refresh agents. This list may be out of date.
+            </WarningNote>
           ) : undefined
         }
         emptyIcon={<AgentGlyph />}

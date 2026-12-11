@@ -161,10 +161,13 @@ export function UpdatesPanel({
     notices
       // A summary-only notice drives the Updates control status; the
       // section already states the same fact itself.
-      .filter((notice) => notice.target === section && !notice.summaryOnly)
+      .filter(
+        (notice) =>
+          notice.target === section && (!notice.summaryOnly || notice.onHide),
+      )
       .map((notice) => (
         <div key={notice.id} className="updates-panel__notice">
-          <p role="status">{notice.message}</p>
+          {!notice.summaryOnly && <p role="status">{notice.message}</p>}
           {notice.detail && <p>{notice.detail}</p>}
           {notice.href && (
             <a href={notice.href} target="_blank" rel="noopener noreferrer">
@@ -174,6 +177,11 @@ export function UpdatesPanel({
           {!notice.href && notice.onAction && (
             <Button onClick={notice.onAction}>
               {notice.actionLabel ?? 'Retry'}
+            </Button>
+          )}
+          {notice.onHide && (
+            <Button variant="ghost" onClick={notice.onHide}>
+              Hide until it changes
             </Button>
           )}
         </div>

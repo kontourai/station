@@ -12,6 +12,7 @@ import { clearSnooze, writeSnooze } from '../../utils/activity-snooze-store';
 import { clockTime } from '../../utils/relativeTime';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { useWarningVisibility } from '../notifications/hidden-warnings';
 import './UsageLimitBanner.css';
 
 /**
@@ -81,8 +82,21 @@ export function UsageLimitBanner({
 }: {
   apiBase: string;
   scope: ApiRequestScope | undefined;
-  session: ChatSession;
-  summary: OrchestrationSessionSummary | null | undefined;
+  session: Pick<
+    ChatSession,
+    'id' | 'conversationId' | 'currentSessionId' | 'usageLimitStopped'
+  >;
+  summary:
+    | Pick<
+        OrchestrationSessionSummary,
+        | 'threadId'
+        | 'eventCount'
+        | 'updatedAt'
+        | 'lastEventMethod'
+        | 'lastRuntimeErrorUsageLimit'
+      >
+    | null
+    | undefined;
 }) {
   // The Session the limit stopped: the dock's own correlation (see
   // `useChatDockViewModel`), so the banner reads the intent the server armed.
@@ -157,6 +171,24 @@ function UsageLimitBannerFor({
   const [notice, setNotice] = useState<string | null>(null);
   const wasEngaged = useRef(false);
   const titleId = useId();
+  const { hidden, onHide } = useWarningVisibility(
+    `usage-limit:${threadId}`,
+    active && recovery && isWaiting(recovery)
+      ? {
+          label: 'Usage limit reached',
+          fingerprint: JSON.stringify([
+            recovery.updatedAt,
+            recovery.dueAt,
+            recovery.outcome,
+            recovery.autoResume,
+            recovery.admission?.reason,
+            recovery.admission?.retryAt,
+          ]),
+        }
+      : active && !recovery
+        ? undefined
+        : null,
+  );
 
   const firstRefresh = useRef(true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey is the trigger.
@@ -260,6 +292,8 @@ function UsageLimitBannerFor({
       );
     return null;
   }
+
+  if (hidden) return null;
 
   const dueKnown = Number.isFinite(dueMs) && recovery?.dueAt !== undefined;
   const resetPassed = dueKnown && dueMs <= nowMs;
@@ -443,7 +477,18 @@ function UsageLimitBannerFor({
         overflowLabel="More usage limit actions"
         primary={resumeAtButton ?? resumeNowButton}
         secondary={secondary ?? continueOnButton}
-        overflow={overflow}
+        overflow={[
+          ...overflow,
+          ...(onHide
+            ? [
+                {
+                  key: 'hide-warning',
+                  label: 'Hide until it changes',
+                  onSelect: onHide,
+                },
+              ]
+            : []),
+        ]}
       />
     </section>
   );

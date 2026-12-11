@@ -40,7 +40,6 @@ import { Header } from './components/header/Header';
 import { LazyBoundary } from './components/LazyBoundary';
 import { NativeContextMenuGuard } from './components/NativeContextMenuGuard';
 import { ConnectionBannerSource } from './components/notifications/ConnectionBannerSource';
-import { HomeRecoveryBannerSource } from './components/notifications/HomeRecoveryBannerSource';
 import {
   SetupReturnNotice,
   StationDetailsHost,
@@ -115,6 +114,10 @@ const loadChatWorkspaceGeometry = () =>
 // first painted shell, and only presents a banner after its status request
 // resolves. Keep its feed validation and version comparison out of that
 // first-paint graph without changing the banner it eventually renders.
+const loadHomeRecoveryBannerSource = () =>
+  import('./components/notifications/HomeRecoveryBannerSource').then(
+    ({ HomeRecoveryBannerSource }) => ({ default: HomeRecoveryBannerSource }),
+  );
 const loadCoreUpdateLaunchCheck = () =>
   import('./components/CoreUpdateLaunchCheck').then((module) => ({
     default: module.CoreUpdateLaunchCheck,
@@ -830,7 +833,11 @@ function App({
                     />
                   )}
                   <ConnectionBannerSource />
-                  <HomeRecoveryBannerSource />
+                  <LazyBoundary
+                    load={loadHomeRecoveryBannerSource}
+                    componentProps={{}}
+                    pending={null}
+                  />
                   {stationRoutes && (
                     <LazyBoundary
                       load={loadStationRouteLearning}

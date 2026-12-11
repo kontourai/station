@@ -37,8 +37,10 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { stationQueryDefaults } from '../lib/queryDefaults';
 import { projectWorktreesQueryKey } from '../utils/projectWorktreesQueryKey';
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 const sdkMocks = vi.hoisted(() => ({
   project: undefined as ProjectConfig | undefined,
@@ -1648,6 +1650,49 @@ describe('ProjectSettingsView (#250 shell port)', () => {
         'git -C /Users/me/dev/demo pull --ff-only',
       );
       expect(notice.textContent).not.toContain('will refuse');
+    });
+
+    test('hides a stale checkout until its facts change', () => {
+      enablePreview();
+      sdkMocks.previews.push({ id: 'hidden-warnings', enabled: true });
+      sdkMocks.checkoutFreshness = stale;
+      const client = new QueryClient();
+      const ui = () => (
+        <QueryClientProvider client={client}>
+          <AuthorityPersistenceContext.Provider
+            value={{
+              status: 'verified',
+              namespace: 'checkout-warning-test',
+              observation: null,
+            }}
+          >
+            <ProjectSettingsView slug="demo" />
+            <HiddenWarnings />
+          </AuthorityPersistenceContext.Provider>
+        </QueryClientProvider>
+      );
+      const { rerender } = render(ui());
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Hide until it changes' }),
+      );
+      const showAgain = { name: 'Show again: Stale checkout for demo' };
+      expect(screen.queryByTestId('project-checkout-stale')).toBeNull();
+      expect(screen.getByRole('button', showAgain)).toBeTruthy();
+
+      sdkMocks.checkoutFreshness = {
+        ...stale,
+        checkedAt: '2026-10-28T13:00:00.000Z',
+      };
+      rerender(ui());
+      expect(screen.queryByTestId('project-checkout-stale')).toBeNull();
+
+      sdkMocks.checkoutFreshness = { ...stale, behind: 184 };
+      rerender(ui());
+      expect(
+        screen.getByText('Checkout is 184 commits behind origin/main'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', showAgain)).toBeNull();
+      client.clear();
     });
 
     test('warns that the pull will refuse when the checkout has its own commits', () => {

@@ -33,13 +33,13 @@ import {
   subscribeStreamConnectionState,
 } from '../../hooks/orchestration/streamConnectionState';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
-import { checkHostCompatibility } from '../../lib/compatibility';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import {
   checkServerHealth,
   probeServerConnection,
 } from '../../lib/serverHealth';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
+import { useWarningVisibility } from './hidden-warnings';
 
 /**
  * archive#4470: removing the active connection is
@@ -286,8 +286,11 @@ export function ConnectionBannerSource() {
 
   const { data: compat } = useQuery({
     queryKey: ['host-compatibility', apiBase],
-    queryFn: ({ signal }) =>
-      checkHostCompatibility(
+    queryFn: async ({ signal }) => {
+      const { checkHostCompatibility } = await import(
+        '../../lib/compatibility'
+      );
+      return checkHostCompatibility(
         apiBase,
         signal,
         undefined,
@@ -297,14 +300,31 @@ export function ConnectionBannerSource() {
         activeConnection
           ? getConnectionCredential(activeConnection.id)
           : undefined,
-      ),
+      );
+    },
     enabled: showCompat,
     retry: false,
     staleTime: 60_000,
   });
 
+  const { hidden, onHide } = useWarningVisibility(
+    `connection-condition:${activeConnection?.id ?? 'local'}`,
+    showDecision &&
+      !blocked &&
+      reason !== 'authentication-failed' &&
+      reason !== 'identity-mismatch' &&
+      reason !== 'relay-authority-unavailable'
+      ? {
+          label: `${activeStationName || 'Station'} connection warning`,
+          fingerprint: JSON.stringify([reason, loopbackFromElsewhere]),
+        }
+      : status === 'connected'
+        ? null
+        : undefined,
+  );
+
   useEffect(() => {
-    if (!showDecision || reason === null) {
+    if (!showDecision || reason === null || hidden) {
       bannerStore.dismiss(BANNER_IDS.offline);
       return;
     }
@@ -439,6 +459,9 @@ export function ConnectionBannerSource() {
                       recheck();
                     },
                   },
+                  ...(onHide
+                    ? [{ label: 'Hide until it changes', onClick: onHide }]
+                    : []),
                 ],
     });
 
@@ -458,6 +481,8 @@ export function ConnectionBannerSource() {
     removeArmed,
     disarm,
     loopbackFromElsewhere,
+    hidden,
+    onHide,
   ]);
 
   useEffect(() => {

@@ -764,7 +764,7 @@ test('a hidden allowance warning survives the same fact and remount, then return
       };
     },
   });
-  const warning = 'Couldn’t refresh the allowance.';
+  const warning = /allowance couldn't be read\. Showing its last reading, from/;
   const hide = 'Hide until it changes';
   const showAgain =
     "Show again: Couldn't refresh the allowance for Codex · Default account";
@@ -872,7 +872,9 @@ test('a failed or empty refresh preserves a hidden exhausted allowance until a c
     );
 
     await refresh('failed');
-    await screen.findByText('Couldn’t refresh the allowance.');
+    await screen.findByText(
+      /allowance couldn't be read\. Showing its last reading, from/,
+    );
     expect(screen.getByRole('button', showAgain)).toBeTruthy();
     await refresh('empty');
     await screen.findByText('Not visible to Station.');

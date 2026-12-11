@@ -286,6 +286,11 @@ export function JobDetail({
       <HeldReadNote
         since={runsQuery.dataUpdatedAt}
         failed={Boolean(historyFailure)}
+        warning={{
+          id: `automation-run-history:${providerId ?? ''}:${name}`,
+          label: 'Run history could not be refreshed',
+          facts: [historyFailure?.detail],
+        }}
         retrying={historyFailure?.retrying ?? false}
         onRefresh={
           historyFailure?.retryable ? () => void runsQuery.refetch() : undefined

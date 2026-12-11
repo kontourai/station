@@ -17,7 +17,7 @@ export function HiddenWarnings() {
           Hidden warnings
         </span>
       }
-      description="Warnings come back when the condition changes."
+      description="Hidden warnings come back if something changes."
     >
       {!warnings.length && (
         <Empty variant="compact" label="No hidden warnings" />

@@ -235,6 +235,11 @@ export function HomeContinueCard({
             <HeldReadNote
               since={model.workHeld.since}
               failed={model.workHeld.failed}
+              warning={{
+                id: 'home-work',
+                label: 'Recent work could not be refreshed',
+                facts: model.workHeld.failedReads ?? [],
+              }}
               retrying={model.workUpdating}
               onRefresh={model.retryWork}
             />

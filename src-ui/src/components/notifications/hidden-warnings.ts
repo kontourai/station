@@ -1,5 +1,5 @@
 import { defaultStorage } from '@kontourai/station-connect';
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -77,7 +77,7 @@ function useWarningNamespace() {
 export function useWarningVisibility(
   id: string,
   fact: WarningFact | null | undefined,
-  canReplace: (storedFingerprint: string) => boolean,
+  canReplace: (storedFingerprint: string) => boolean = () => true,
 ) {
   const namespace = useWarningNamespace();
   useSyncExternalStore(subscribe, getVersion, getVersion);
@@ -94,16 +94,20 @@ export function useWarningVisibility(
     forget(key, storedFingerprint);
   }, [key, observed, storedFingerprint, hidden]);
 
+  const label = fact?.label;
+  const hide = useCallback(() => {
+    if (!key || label === undefined || fingerprint === undefined) return;
+    const saved = defaultStorage.set(
+      key,
+      JSON.stringify({ label, fingerprint }),
+    );
+    if (saved) changed();
+    reportSave(saved);
+  }, [key, label, fingerprint]);
+
   return {
     hidden,
-    onHide:
-      key && fact && canChangeStoredChoice
-        ? () => {
-            const saved = defaultStorage.set(key, JSON.stringify(fact));
-            if (saved) changed();
-            reportSave(saved);
-          }
-        : undefined,
+    onHide: key && fact && canChangeStoredChoice ? hide : undefined,
   };
 }
 

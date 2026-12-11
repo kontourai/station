@@ -25,6 +25,7 @@ vi.mock('@kontourai/station-connect', () => ({
   useConnections: () => ({ apiBase: state.apiBase }),
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useSystemStatusForApiBaseQuery: () => ({
     isFetchedAfterMount: state.fetched,
     isError: false,
