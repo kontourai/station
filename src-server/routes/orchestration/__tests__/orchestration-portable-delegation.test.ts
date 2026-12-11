@@ -422,7 +422,9 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
             fetchCalls.push(
               `${init && (init as any).method ? (init as any).method : 'GET'} ${url}`,
             );
-            return new Response(JSON.stringify(route.reply(init)), {
+            const reply = route.reply(init);
+            if (reply instanceof Response) return reply;
+            return new Response(JSON.stringify(reply), {
               status: 200,
               headers: { 'content-type': 'application/json' },
             });
@@ -1208,6 +1210,14 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
         },
       },
       {
+        name: 'returns an untyped gateway error',
+        reply: () =>
+          Response.json(
+            { success: false, error: 'private peer transport error' },
+            { status: 502 },
+          ),
+      },
+      {
         name: 'returns a receipt without an initial turn',
         reply: () => ({
           success: true,
@@ -1262,6 +1272,35 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
         expect(body.error).not.toContain('private peer transport error');
       },
     );
+
+    test('an authority refusal takes precedence over an unconfirmed attempt', async () => {
+      peerHandshake = () => ({
+        environmentId: PEER_ENV,
+        capabilities: { ...peerCapabilities, delegationAttemptClaims: true },
+      });
+      peerReply = () =>
+        Response.json(
+          { success: false, error: 'unauthorized' },
+          { status: 401 },
+        );
+
+      const response = await postDelegations(
+        compositionApp({}),
+        PEER_PORTABLE_TARGET,
+        'portable-attempt-1',
+      );
+
+      expect(peerPosts).toEqual([
+        expect.objectContaining({
+          body: expect.objectContaining({ attemptId: 'portable-attempt-1' }),
+        }),
+      ]);
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toMatchObject({
+        success: false,
+        code: 'receiver_execution_authority_changed',
+      });
+    });
 
     test('a valid portable attempt receipt confirms the exact Task and initial turn', async () => {
       peerHandshake = () => ({
