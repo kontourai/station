@@ -305,10 +305,15 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
 
     await setup.click();
     const dialog = page.getByRole('dialog', {
-      name: 'Agent & model',
+      name: 'Chat settings',
       exact: true,
     });
-    await dialog.getByLabel(/Engine differs from Agent default/).click();
+    await dialog
+      .getByRole('button', {
+        name: 'Engine details. Engine differs from Agent default',
+        exact: true,
+      })
+      .click();
     expect(
       await dialog
         .getByText('Agent default: OpenCode Zen gateway (work)')
