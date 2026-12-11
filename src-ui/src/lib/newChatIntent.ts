@@ -1,9 +1,18 @@
 import {
+  AUTOPILOT_MAX_DURATION_SECONDS,
+  AUTOPILOT_MIN_DURATION_SECONDS,
+} from '@kontourai/station-contracts/autopilot';
+import {
   type ApprovalMode,
   isApprovalMode,
 } from '@kontourai/station-contracts/provider';
 import { isRecord } from '../utils/isRecord';
 import type { NewChatModelChoice } from '../utils/modelCapabilities';
+
+export interface StartAutopilot {
+  stationKey: string;
+  seconds: number;
+}
 
 export const OPEN_NEW_CHAT_EVENT = 'station:open-new-chat';
 
@@ -19,6 +28,7 @@ export interface NewChatStartSelection {
   model?: NewChatModelChoice;
   /** The Permissions chip's pick, queued on the chat that starts. */
   approvalMode?: ApprovalMode;
+  autopilot?: StartAutopilot;
 }
 
 /**
@@ -274,21 +284,23 @@ const DOCK_LISTEN_FRAMES = 90;
 /**
  * Hand a draft to a dock, showing one first when none is listening: `showChat`
  * reveals the Chat page or dock, and the intent is offered again on each frame
- * until a dock takes it. Resolves `true` once a dock took it and `false` when
- * none did within `frames` (frames only pass while the page is visible, so a
- * tab opened in the background waits for the person to look at it).
+ * until a dock takes it. Resolves `false` if the request is no longer current
+ * or the frame budget expires. A background tab waits for visible frames.
  */
 export function openNewChatDraft(
   intent: NewChatIntent,
   showChat: () => void,
   frames = DOCK_LISTEN_FRAMES,
+  isCurrent = () => true,
 ): Promise<boolean> {
+  if (!isCurrent()) return Promise.resolve(false);
   if (dispatchNewChatIntent(intent)) return Promise.resolve(true);
   showChat();
   return new Promise((resolve) => {
     let waited = 0;
     const retry = () => {
-      if (dispatchNewChatIntent(intent)) resolve(true);
+      if (!isCurrent()) resolve(false);
+      else if (dispatchNewChatIntent(intent)) resolve(true);
       else if (++waited >= frames) resolve(false);
       else requestAnimationFrame(retry);
     };
@@ -326,7 +338,24 @@ function optionalString(value: unknown): string | undefined | null {
 /** A malformed selection is refused whole, never partly applied. */
 function readSelection(value: unknown): NewChatStartSelection | undefined {
   if (!isRecord(value)) return undefined;
-  const { context, agentSlug, model, approvalMode } = value;
+  const { context, agentSlug, model, approvalMode, autopilot } = value;
+  let startAutopilot: StartAutopilot | undefined;
+  if (autopilot !== undefined) {
+    if (
+      !isRecord(autopilot) ||
+      typeof autopilot.stationKey !== 'string' ||
+      !autopilot.stationKey ||
+      typeof autopilot.seconds !== 'number' ||
+      !Number.isInteger(autopilot.seconds) ||
+      autopilot.seconds < AUTOPILOT_MIN_DURATION_SECONDS ||
+      autopilot.seconds > AUTOPILOT_MAX_DURATION_SECONDS
+    )
+      return undefined;
+    startAutopilot = {
+      stationKey: autopilot.stationKey,
+      seconds: autopilot.seconds,
+    };
+  }
   if (typeof context !== 'string' || !context) return undefined;
   if (approvalMode !== undefined && !isApprovalMode(approvalMode))
     return undefined;
@@ -369,6 +398,7 @@ function readSelection(value: unknown): NewChatStartSelection | undefined {
     ...(slug ? { agentSlug: slug } : {}),
     ...(choice ? { model: choice } : {}),
     ...(approvalMode !== undefined ? { approvalMode } : {}),
+    ...(startAutopilot ? { autopilot: startAutopilot } : {}),
   };
 }
 

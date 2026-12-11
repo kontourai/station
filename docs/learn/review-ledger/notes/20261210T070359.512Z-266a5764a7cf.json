@@ -1,0 +1,7 @@
+{
+  "revision": "c3390184cc9a3c204fc103fca761815c53f0e0bc",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Traced the Usage tab through the Feature Preview catalog and host-scoped rollup. Saved tabs are device-local and keyed to the verified viewer. Provider splits use scoped filtered reads; coverage still reflects the rollup bounds. Verified the renamed Agent fallback reads the name captured when its Session starts. Charts and cost display were reviewed in source; this note claims no live provider or screenshot evidence.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageBreakdownSection.tsx","src-ui/src/components/usage-stats/UsageDrillDownModal.tsx","src-ui/src/components/usage-stats/UsageRollupPanel.tsx","src-ui/src/components/usage-stats/UsageStatsPanel.tsx","src-ui/src/components/usage-stats/UsageSummaryCards.tsx","src-ui/src/components/usage-stats/UsageTrendChart.tsx","src-ui/src/components/usage-stats/period.ts","src-ui/src/views/MonitoringView.tsx"]}
+  ]
+}

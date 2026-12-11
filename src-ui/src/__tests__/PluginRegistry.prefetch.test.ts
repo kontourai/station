@@ -198,9 +198,7 @@ test('a stylesheet started early still has its whole deadline from its own turn'
     PLUGIN_REGISTRY_INVENTORY_TIMEOUT_MS - 1_000,
   );
   runBundle(alpha, 'alpha');
-  await vi.advanceTimersByTimeAsync(
-    PLUGIN_REGISTRY_INVENTORY_TIMEOUT_MS - 1_000,
-  );
+  await vi.advanceTimersByTimeAsync(12_000);
   release.get('beta')!();
   runBundle(await nextScript(1, fakeTimeWait), 'beta');
 
@@ -221,7 +219,9 @@ test('a stylesheet that never answers in its turn fails only its plugin, and sto
   registry.setApiBase(SAME_ORIGIN);
   const settled = registry.reload();
 
-  await vi.advanceTimersByTimeAsync(PLUGIN_REGISTRY_INVENTORY_TIMEOUT_MS);
+  await vi.advanceTimersByTimeAsync(19_999);
+  expect(signals.get('alpha')?.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
   expect(signals.get('alpha')?.aborted).toBe(true);
   runBundle(await nextScript(0, fakeTimeWait), 'beta');
 

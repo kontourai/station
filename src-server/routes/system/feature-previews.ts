@@ -54,6 +54,11 @@ export function createFeaturePreviewRoutes(
     description:
       'Allow a connected Windows or macOS desktop app to browse local-network Station advertisements for a bounded foreground request. Results still require explicit pairing.',
   });
+  previews.bind({
+    id: 'permissions-preview',
+    label: 'Preview approval modes',
+    description: 'See which saved approval mode a new chat would start with.',
+  });
 
   app.get('/desktop-nearby/admission', (c) => {
     try {

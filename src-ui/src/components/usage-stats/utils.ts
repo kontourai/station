@@ -1,16 +1,34 @@
+import { formatUsdBreakdown } from '../../lib/cost-formatting';
 import { modelOptionLabel } from '../../utils/modelCapabilities';
-export function formatRecordedCost(stats: {
-  cost: number;
+
+export function formatRecordedCost(
+  stats: {
+    cost?: number;
+    reportedCostUsd?: number;
+    estimatedCostUsd?: number;
+  },
+  showEstimates: boolean,
+  fractionDigits?: number,
+): string {
+  return (
+    formatUsdBreakdown(
+      stats.reportedCostUsd,
+      stats.estimatedCostUsd ?? legacyCostEstimate(stats),
+      showEstimates,
+      fractionDigits,
+    ) ?? 'Not reported'
+  );
+}
+
+export function legacyCostEstimate(stats: {
+  cost?: number;
   reportedCostUsd?: number;
   estimatedCostUsd?: number;
-}): string {
-  if (
-    stats.reportedCostUsd === undefined &&
-    stats.estimatedCostUsd === undefined &&
-    stats.cost === 0
-  )
-    return 'Not reported';
-  return `$${stats.cost.toFixed(2)}`;
+}): number | undefined {
+  return stats.reportedCostUsd === undefined &&
+    stats.estimatedCostUsd === undefined
+    ? stats.cost || undefined
+    : undefined;
 }
 
 export function getTotalUsageConversations(lifetime: {

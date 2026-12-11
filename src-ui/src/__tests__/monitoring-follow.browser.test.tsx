@@ -7,7 +7,7 @@ const feeds: Plugin = {
   setup(builder) {
     const modules: Record<string, string> = {
       '@kontourai/station-sdk':
-        'export const useOrchestrationSessionsQuery=()=>({data:[],status:"success"});',
+        'export const useOrchestrationSessionsQuery=()=>({data:[],status:"success"}); export const useFeaturePreviewsQuery=()=>({data:[]});',
       ModelsContext: 'export const useModels=()=>[];',
       useCopyToClipboardToast:
         'export const useCopyToClipboardToast=()=>()=>{};',
@@ -30,6 +30,7 @@ const feeds: Plugin = {
       'SessionDiagnostics',
       'ToolLatencyPanel',
       'UsageRollupPanel',
+      'UsageViews',
       'StationUsagePanel',
     ]) {
       modules[name === 'FleetReceipts' ? 'FleetRoutingReceipts' : name] =

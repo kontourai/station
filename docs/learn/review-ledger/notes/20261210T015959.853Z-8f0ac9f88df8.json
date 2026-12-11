@@ -1,0 +1,19 @@
+{
+  "revision": "ea5c7fed0ba4231863e4bf563f0153b5eb38149b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Git review workspace owner and review-result cleanup caller. A failed Git remove preserves the checkout and is reported through the existing cleanup result.","inputs":["docs/architecture/module-map.md","src-server/services/evidence/git-review-workspace-source.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the pending discard store and the explicit Session exit policy. The shared branch helper keeps an in-use ref and restores it only when the ref is absent.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/orchestration/worktree-output-settlement-store.ts","src-server/services/projects/worktree-output-settlement-service.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the public SDK and API routes for discard inspection and settlement. The leave-folder and clear-record choices are additive and use the same caller authority.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the new worktree inspection, request choices, refusal codes and settlement evidence against the route. Also traced the unchanged review cleanup result to its Git workspace owner.","inputs":["docs/reference/api.md","src-server/services/evidence/git-review-workspace-source.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the worktree settlement client sends each additive choice and recognizes server-authored discard refusals on the same public subpath.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the discard dialog's leave-folder and clear-record labels, the actions after confirmation, and the resulting Workspace row text.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the linked SDK reference and worktree-settlement subpath for compatibility. The SDK exposure and SDK authoring rules already cover the additive options.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

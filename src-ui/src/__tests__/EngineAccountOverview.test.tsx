@@ -32,6 +32,7 @@ vi.mock('../platform/openExternalLink', () => ({
   openExternalLink: (url: string) => openLink(url),
 }));
 
+import { setShowEstimatedCosts } from '../lib/cost-formatting';
 import {
   EngineAccountCard,
   EngineActivity,
@@ -52,6 +53,7 @@ function EngineAccountOverview(props: {
 }
 
 afterEach(() => {
+  setShowEstimatedCosts(true);
   setClientCredentialResolver(undefined);
   openLink.mockClear();
 });
@@ -542,20 +544,34 @@ test.each([
         expect(window.localStorage.getItem(key)).not.toContain('AUTH#STATE');
     } else expect(await screen.findByText('ABCD-1234')).toBeTruthy();
     if (management) {
-      expect(await screen.findByText('$2.00')).toBeTruthy();
+      expect(
+        await screen.findByText(engine === 'claude' ? '$2.00' : '$2.00 est.'),
+      ).toBeTruthy();
       expect(screen.getByTitle('2026-09-25: Not reported')).toBeTruthy();
       expect(
         screen.getByText(
           engine === 'claude' ? 'Daily reported cost' : 'Daily estimated cost',
         ),
       ).toBeTruthy();
+      act(() => setShowEstimatedCosts(false));
+      expect(
+        screen.queryByRole('button', { name: 'Estimated cost' }),
+      ).toBeNull();
+      expect(screen.queryByText('$2.00 est.')).toBeNull();
+      expect(
+        screen.getByText(
+          engine === 'claude' ? 'Daily reported cost' : 'Daily tokens',
+        ),
+      ).toBeTruthy();
+      if (engine === 'claude') expect(screen.getByText('$2.00')).toBeTruthy();
+      act(() => setShowEstimatedCosts(true));
       mixedCurrencies = true;
       await client.invalidateQueries();
-      await screen.findByText('$2.00 · EUR 3.00');
+      await screen.findByText('$2.00 · 3.00 EUR');
       fireEvent.change(screen.getByRole('combobox', { name: 'Currency' }), {
         target: { value: 'EUR' },
       });
-      expect(screen.getByTitle('2026-09-30: EUR 3.00')).toBeTruthy();
+      expect(screen.getByTitle('2026-09-30: 3.00 EUR')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Tokens' }));
       expect(screen.getByText('Daily tokens')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Estimated cost' }));

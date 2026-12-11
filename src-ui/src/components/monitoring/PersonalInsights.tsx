@@ -20,6 +20,10 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import {
+  formatCostBuckets,
+  useShowEstimatedCosts,
+} from '../../lib/cost-formatting';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
@@ -71,6 +75,7 @@ const signature = (d: AnalyticsViewDefinition) =>
 function value(
   row: UsageRollupRow | undefined,
   measure: AnalyticsViewDefinition['measure'],
+  showEstimates: boolean,
 ) {
   if (
     !row ||
@@ -81,20 +86,16 @@ function value(
     return '—';
   if (measure === 'reportedCost' || measure === 'estimatedCost') {
     const single = row[measure];
-    if (single)
-      return `${single.amount.toLocaleString(undefined, { maximumSignificantDigits: 8 })} ${single.currency}`;
     const buckets =
       measure === 'reportedCost'
         ? row.reportedCostBuckets
         : row.estimatedCostBuckets;
-    return buckets?.length
-      ? buckets
-          .map(
-            (b) =>
-              `${b.amount.toLocaleString(undefined, { maximumSignificantDigits: 8 })} ${b.currency}`,
-          )
-          .join(' · ')
-      : '—';
+    const costs = single ? [single] : buckets;
+    return (
+      (measure === 'reportedCost'
+        ? formatCostBuckets(costs, undefined, showEstimates)
+        : formatCostBuckets(undefined, costs, showEstimates)) ?? '—'
+    );
   }
   return row[measure] === undefined ? '—' : row[measure]!.toLocaleString();
 }
@@ -189,6 +190,7 @@ function UsageWindowResult({
   label: string;
   interval: number;
 }) {
+  const showEstimates = useShowEstimatedCosts();
   const [cursor, setCursor] = useState<{
     selection: string;
     indexId: string;
@@ -267,10 +269,10 @@ function UsageWindowResult({
                       <th scope="row">
                         {row.key.slice(row.key.indexOf(':') + 1)}
                       </th>
-                      <td>{value(row, definition.measure)}</td>
+                      <td>{value(row, definition.measure, showEstimates)}</td>
                       <td>
                         {row.pricingStatus}
-                        {row.estimatedCostBuckets?.length ? (
+                        {showEstimates && row.estimatedCostBuckets?.length ? (
                           <details>
                             <summary>Price provenance</summary>
                             {row.estimatedCostBuckets.map((b, i) => (
@@ -577,6 +579,7 @@ interface Editor {
   applied?: AnalyticsViewDefinition;
 }
 export function PersonalInsights() {
+  const showEstimates = useShowEstimatedCosts();
   const scope = useHostRequestAuthorityScope();
   const scopeKey = JSON.stringify([scope?.apiBase, scope?.authorityKey]);
   const inventory = usePrivateInsightsInventory(scope ?? undefined);
@@ -875,10 +878,16 @@ export function PersonalInsights() {
                       'cacheReadTokens',
                       'cacheWriteTokens',
                       'reportedCost',
-                      'estimatedCost',
+                      ...(showEstimates || draft.measure === 'estimatedCost'
+                        ? ['estimatedCost']
+                        : []),
                     ]
                 ).map((v) => (
-                  <option key={v} value={v}>
+                  <option
+                    key={v}
+                    value={v}
+                    disabled={v === 'estimatedCost' && !showEstimates}
+                  >
                     {measureLabels[v as AnalyticsViewDefinition['measure']]}
                   </option>
                 ))}

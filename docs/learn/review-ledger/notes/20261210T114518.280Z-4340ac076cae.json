@@ -1,0 +1,121 @@
+{
+  "revision": "c02840ceccb0dc90741fab8047729d4506384a1d",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the archived managed-chat cutover against the current foreground seam. A Home Autopilot grant is requested before foreground dispatch and the first turn still follows the canonical chat path described by the decision.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Checked the startup grant binding against the session-summary and request-answerability readers. The new lookup supplies the durable conversation identity to engine launch before the summary exists.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced the startup grant through the chat client, signed Station grant and existing orchestration launch, including the interactive origin and retained workspace confinement.","inputs":["docs/architecture.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Rechecked the UI formatter, usage reporting and foreground routing changes against the listed boundaries. The new startup input uses the same scoped grant and foreground clients.","inputs":["docs/architecture/abstraction-review.md","docs/guides/commands.md","docs/guides/monitoring.md","docs/reference/config.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced Home, Dock Start, the permission picker, device estimate formatting, Settings navigation and the orchestration start policy to their owning modules.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/contexts/active-chats-state.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/lib/newChatIntent.ts","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Rechecked the permission vocabulary and engine caveat disclosures against the approval mappings and the existing runtime tool-policy boundary. The labels describe posture and the separate engine limits.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/badges/ComposerModeSheet.tsx","src-ui/src/utils/approvalMode.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Rechecked the execution walkthrough. The Autopilot start lookup uses the admitted conversation ID, signed owner grant and person-origin check before handing posture to the adapter.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Checked the config test delta. The confined-network test now supplies an operator for its permitted write, and it exercises the route separately from usage consent and publisher tiers.","inputs":["docs/decisions/telemetry-tiers.md","src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the cited foreground send seam. Home Autopilot is a scoped grant prerequisite for a person’s first chat send, while visual skill source starts keep their own authority and request path.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Checked the effective mode ordering and confinement boundary against the live pre-launch Autopilot resolution. Project last-used handling still applies to interactive starts with a Project.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the interactive origin test against channel dispatch. Start-time Autopilot resolves a signed owner grant and keeps the channel caller and delegated attribution boundaries.","inputs":["docs/design/channel-home-authority.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the displayed short and full approval names, engine safety copy, mobile picker, and Home-to-Dock duration handoff. The archived before and after images document the original layout comparison.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/DockStartComposer.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/contexts/active-chats-state.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked that the Home pick binds to the selected Station and that a dock draft rejects a move to another Station before sending with the picked duration.","inputs":["docs/design/connections-onboarding.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the startup grant changes against the request and notification delivery interfaces. Autopilot start resolves posture before the engine launch and uses the existing notification and runtime event surfaces.","inputs":["docs/design/notification-delivery.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Documented that a pending first-turn Autopilot grant is a foreground prerequisite. Reviewed the refusal path and the ordinary durable-send condition.","inputs":["docs/design/offline-outbound-queue.md","src-server/routes/system/config.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Checked the identified session-command and approval resolver seams against the startup grant input. Session identity and the interactive launch verdict remain owned by orchestration.","inputs":["docs/design/orchestration-decomposition-map.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the dock diff against the pane composition. The queued approval state is carried into the existing chat record through the current start callback.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the current dock start wiring against the placement examples. The changes carry permission state on the existing selection and keep dock locations and navigation under the shared region owners.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Checked the startup lookup against the distinction between durable conversation identity and the local engine session ID. The grant binds to the server-resolved conversation.","inputs":["docs/design/portable-project-identity.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Reviewed the transient startup field against persisted chat state and the replay send boundary. The draft choice stays transient and first activation requires a live foreground send.","inputs":["docs/design/session-tape-replay.md","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the existing Station and device persistence boundary. Owner approval config fields use the existing serialized Station mutation and the estimate switch uses the device store.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md","src-server/routes/system/config.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the API edit cited by this guide. It documents authorization for generic Station safety writes, while terminal configuration and terminal activity keep their existing endpoints.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked approved startup posture and engine selection against the documented Agent configuration. Home Autopilot resolves through the signed grant and existing managed ceiling.","inputs":["docs/guides/agent-configuration.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Settings link and the estimate preference. Totals still derive from recorded observations and displayed estimates carry the est. marker.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked slash command suggestions, handlers and the browser route. Station handles /usage and redirects older /stats navigation links. Engine /stats remains available in chat.","inputs":["docs/guides/commands.md","src-ui/src/__tests__/slash-usage.test.ts","src-ui/src/__tests__/useActiveChatSessionMessaging.test.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/slashCommands/usage.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Station capsule and provider account activity against the scoped allowance and cost readers. The device estimate setting applies to account activity and reported cost remains separately labeled.","inputs":["docs/guides/connections.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/__tests__/EngineAccountOverview.test.tsx","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/StationSwitcherMenu.tsx","src-ui/src/views/EngineAccountOverview.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the user Settings guide and preview registry. Overview, approval Preview, allowance and Autopilot continue to use their individual Station preview switches.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API reference edit. Station permission fields require an Owner for a changed value and use the same authenticated endpoint and refusal envelope.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Owner and Member roles against the serialized Station settings guard. The new check distinguishes the Station owner from the holder of a session grant.","inputs":["docs/guides/machine-relationships.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the device estimate switch and formatter callers for engine activity, Profile insights, Activity history and Project Usage. Checked saved usage views across Station and person identities.","inputs":["docs/guides/monitoring.md","src-ui/src/components/ActivityTimeline.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the start metadata against the existing dock layout and validated the Permissions and Home picker at desktop and phone widths.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked request origin filtering on the changed start path. Agent or unattended execution cannot use a person’s pre-armed Autopilot grant.","inputs":["docs/guides/self-configuring-agent.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the request inspector walkthrough and capture scope against the startup posture change. The fixture opens an existing request and stops before any approval action.","inputs":["docs/learn/walkthroughs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the startup integration test and live scripted probe against the smoke evidence definitions. The scripted engine failure is separate from proof of startup grant handling.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the generic config update endpoint against its serialized Owner check, existing managed and full-access refusals, and the route tests for Owner allowed and Member refused.","inputs":["docs/reference/api.md","src-server/routes/system/config.ts","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked confined-network writes and the other Station safety fields against the config route and owner predicate. Adjusted the confined-network authorization sentence.","inputs":["docs/reference/config.md","src-server/routes/system/config.ts","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the changed use sites against the existing signed Autopilot grant and conversation identity contracts. The new startup lookup uses fields already canonically admitted by the server.","inputs":["docs/reference/contracts.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the orchestration change against the documented runtime environment switches. The grant lookup occurs in session preparation using persisted grant policy and the existing preview.","inputs":["docs/reference/env-vars.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK foreground send, authorization-scoped reads and allowance descriptions against the new callers. The client uses the existing grant route, request scope and usage queries.","inputs":["docs/reference/sdk.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked fresh session launch, identity binding and turn dispatch against the new pre-start grant lookup. The SDK sends a normal foreground turn after the grant exists.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the Permissions route, its active tab, the in-app picker link and focus-only section jumps. Existing catalog row targets keep their addresses.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the visual skill path through the touched send hook. A pending Home Autopilot selection is only supported for a normal first send in a new chat.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the documented Station and authorization concepts against the server launch grant and config Owner checks. The preview uses current Station and conversation authority.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the changed Settings reads and cost display against managed policy and usage consent boundaries. The local estimate preference affects presentation of existing measurements.","inputs":["docs/reference/usage-telemetry.md","src-server/routes/system/__tests__/config.routes.test.ts","src-server/routes/system/config.ts","src-server/services/orchestration/orchestration-service.ts","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/StationConfigSection.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked the historical focus evidence against the Station header diff. The new allowance panel is in the existing menu and the named Station trigger remains the menu opener.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the new safety write guard against scoped Member and Owner credentials. The route compares protected values inside the serialized mutation and refuses Member changes before persistence.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the chat start and Station choice described here against the permission pick propagation. The draft choice applies to its new chat on the selected Station.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the first chat workflow with and without the preview. The optional Home duration goes through the same draft handoff and starts only with a signed grant for that conversation.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/contexts/active-chats-state.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/lib/newChatIntent.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the dock start change against Board composition and app launch behavior. The permission handoff uses the existing new-chat selection record.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Updated Settings overview facts, Member capabilities, the estimate switch consumers, and the Home Autopilot choices after checking the mounted UI and auth route.","inputs":["docs/user/settings.md","src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the orchestration launch change against the checkpoint flow. The new grant changes approval posture in the existing workspace confinement before the engine starts.","inputs":["docs/user/workspace-checkpoints.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the SDK host binding descriptions against the foreground startup change. The composer uses the answering Station’s scoped authority to request the existing grant endpoint.","inputs":["packages/sdk/README.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the retained request inspector evidence against the server change. The fixture inspects an existing request and closes before applying a decision. The Autopilot change is confined to resolving an eligible new session’s posture before launch.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the retained request inspector evidence against the server change. The fixture inspects an existing request and closes before applying a decision. The Autopilot change is confined to resolving an eligible new session’s posture before launch.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked the archived new-chat layout comparison and its evidence note. It records the resting picker from the redesign at 390px. The new preview-gated duration chooser is verified in the separate bundle review captures.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the archived new-chat layout comparison and its evidence note. It records the resting picker from the redesign at 390px. The new preview-gated duration chooser is verified in the separate bundle review captures.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Checked the archived Project start layout comparison and its evidence note. It records the resting composer in its sample Project. The Home duration chooser and scoped startup grant are covered by separate review evidence.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked the archived Project start layout comparison and its evidence note. It records the resting composer in its sample Project. The Home duration chooser and scoped startup grant are covered by separate review evidence.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

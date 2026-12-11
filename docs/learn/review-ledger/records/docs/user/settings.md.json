@@ -166,7 +166,15 @@
 
     "src-server/services/chat-apps/chat-app-core.ts",
 
-    "src-server/services/chat-apps/chat-identity-links.ts"
+    "src-server/services/chat-apps/chat-identity-links.ts",
+
+    "src-server/services/orchestration/standing-agent-peer.ts",
+
+    "src-ui/src/views/standing-agents/StandingAgentChannels.tsx",
+
+    "src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts",
+
+    "src-ui/src/views/standing-agents/__tests__/StandingAgentsView.test.tsx"
   ],
 
   "checks": [

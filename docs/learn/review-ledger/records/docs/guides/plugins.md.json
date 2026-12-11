@@ -212,7 +212,13 @@
 
     "src-server/services/chat-apps/chat-app-core.ts",
 
-    "src-server/services/chat-apps/chat-identity-links.ts"
+    "src-server/services/chat-apps/chat-identity-links.ts",
+
+    "src-ui/src/app-shell/RequiredSlotRenderRecovery.tsx",
+
+    "src-ui/src/components/chat-dock/ChatDock.tsx",
+
+    "src-ui/src/views/HomeView.tsx"
   ],
 
   "checks": [
