@@ -28,6 +28,11 @@ const { fetchOutput } = vi.hoisted(() => ({
     vi.fn<(ref: { artifactId: string }) => Promise<{ content: string }>>(),
 }));
 
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
+}));
+
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
 }));

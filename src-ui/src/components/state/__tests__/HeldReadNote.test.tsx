@@ -6,8 +6,11 @@ import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersiste
 import { HiddenWarnings } from '../../../views/settings/HiddenWarnings';
 import { HeldReadNote } from '../ReadFailure';
 
-vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set(['hidden-warnings']),
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'hidden-warnings', enabled: true }],
+  }),
 }));
 
 afterEach(() => {

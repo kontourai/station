@@ -1,8 +1,8 @@
 import { defaultStorage } from '@kontourai/station-connect';
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { toastStore } from '../../contexts/ToastContext';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isRecord } from '../../utils/isRecord';
 
 const KEY_PREFIX = 'station.hidden-warning.v1:';
@@ -69,8 +69,12 @@ function reportSave(saved: boolean) {
 
 function useWarningNamespace() {
   const { namespace } = useAuthorityPersistence();
-  const flags = useSurfaceVisibilityFlags();
-  return flags.has('hidden-warnings') ? namespace : null;
+  const { data } = useFeaturePreviewsQuery(undefined, {
+    enabled: namespace !== null,
+  });
+  return data?.some(({ id, enabled }) => id === 'hidden-warnings' && enabled)
+    ? namespace
+    : null;
 }
 
 /** An unobserved fact is undefined. Null is a confirmed recovery. */

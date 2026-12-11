@@ -210,8 +210,11 @@ test('a list that never loaded still reads as an error (#2345)', () => {
   ).toBeNull();
 });
 
-vi.mock('../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set(['hidden-warnings']),
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'hidden-warnings', enabled: true }],
+  }),
 }));
 
 test('lists a hidden pane refresh warning until the observed failure changes', () => {
