@@ -1,0 +1,25 @@
+{
+  "revision": "aa27fd0639f71f41e6e4c1d27769559bfdf0ed91",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Project Library owner still applies its operator and agent guards. Upload staging and cleanup now stay under the opened parent, and the service preserves quarantined bytes when restoring the original name is unsafe.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/design/motion.md","note":"The changed gallery fixture opens native Library details and verifies the Rules target. It adds no animated treatment or motion policy.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The Project Files screen now calls registrations knowledge libraries consistently. The read-only browser still opens records from the same scoped registration without a host folder path.","inputs":["docs/guides/knowledge.md","src-ui/src/views/project-page/ProjectKnowledgeStores.tsx","src-ui/src/views/project-page/__tests__/ProjectKnowledgeStores.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The Rules notice gives Dismiss a 44-pixel minimum target within the shared responsive action row. No additional breakpoint or shell behavior changed.","inputs":["docs/guides/responsive-ui.md","src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/guides/testing.md","note":"The Project Files gallery opens the read-only Library details and asserts the loaded format with zero path elements. Existing isolated Station and gallery cleanup patterns still apply.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The gallery exercises the existing button, Details and section primitives. The shared exports and input contracts in this reference still match.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped documentation corpus from the updated Project Library architecture. Topic IDs, audience and read tooling retain their documented contracts.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The changed screenshot steps cover Knowledge libraries and the Rules offer. They do not alter the telemetry fixture, disclosure or opt-in wording.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The legacy Rules offer continues to apply changes only when saved. The updated Dismiss hit target leaves the Steps and save behavior accurate.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"The stylesheet change only introduces the Knowledge libraries waiting-list subheading rule. The pictured working-configuration view does not use that markup.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/views/project-settings/ProjectSourcesSection.css"]}
+  ]
+}
