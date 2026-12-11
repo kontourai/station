@@ -713,6 +713,13 @@ function ProjectOperatorPage({
           entries={paneCatalog.entries}
           loading={paneCatalog.isLoading}
           error={paneCatalog.isError}
+          projectSlug={slug}
+          retainedAt={paneCatalog.dataUpdatedAt}
+          failure={
+            paneCatalog.error instanceof Error
+              ? paneCatalog.error.message
+              : undefined
+          }
           hasData={paneCatalog.data !== undefined}
           retrying={paneCatalog.isFetching}
           onRetry={() => void paneCatalog.refetch()}

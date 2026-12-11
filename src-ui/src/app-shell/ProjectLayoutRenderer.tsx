@@ -1333,6 +1333,11 @@ export function LayoutStackHost({
         entries={pickerEntries}
         loading={catalog.isLoading}
         error={catalog.isError}
+        projectSlug={projectSlug}
+        retainedAt={catalog.dataUpdatedAt}
+        failure={
+          catalog.error instanceof Error ? catalog.error.message : undefined
+        }
         hasData={catalog.data !== undefined}
         retrying={catalog.isFetching}
         onRetry={() => void catalog.refetch()}

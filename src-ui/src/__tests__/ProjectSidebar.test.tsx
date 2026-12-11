@@ -610,7 +610,7 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     renderSidebar(<ProjectSidebar />);
     expect(
       document.querySelector('.sidebar__body .empty')?.textContent,
-    ).toContain('Nothing here yet');
+    ).toContain('No projects yet');
   });
 
   test('the sidebar rows ask the family for the glyph mark, not a local override', () => {

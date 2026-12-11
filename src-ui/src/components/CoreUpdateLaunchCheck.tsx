@@ -108,7 +108,7 @@ export function CoreUpdateLaunchCheck({
     identityEnabled: isDesktop,
   });
   const [failure, setFailure] = useState<string | null>(null);
-  const [latest, setLatest] = useState<NativeUpdateFeed | null>(null);
+  const [latest, setLatest] = useState<NativeUpdateFeed | null>();
   const [attempt, setAttempt] = useState(0);
   const scopeKey = coreUpdateScopeFromContext(context);
   const { data: desktopStatus, error: desktopError } = useCoreUpdateStatusQuery(
@@ -234,7 +234,16 @@ export function CoreUpdateLaunchCheck({
             desktopStatus?.behind,
           ]),
         }
-      : undefined;
+      : isMobile
+        ? latest === null && !failure
+          ? null
+          : undefined
+        : desktopStatus &&
+            !desktopError &&
+            (desktopStatus.releaseCheck === 'verified' ||
+              desktopStatus.installKind === 'source-checkout')
+          ? null
+          : undefined;
   const { hidden, onHide } = useWarningVisibility(
     isMobile ? 'app-update' : 'server-update',
     updateFact,

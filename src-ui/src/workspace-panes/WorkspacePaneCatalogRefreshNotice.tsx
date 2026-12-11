@@ -1,4 +1,5 @@
 import { Button } from '../components/Button';
+import { useWarningVisibility } from '../components/notifications/hidden-warnings';
 import { PageCallout } from '../components/PageCallout';
 
 /**
@@ -6,14 +7,63 @@ import { PageCallout } from '../components/PageCallout';
  * background refresh failed and the catalog kept its previous answer
  * (#2319), so what is on screen still works but may be out of date.
  */
+interface RefreshNoticeProps {
+  projectSlug?: string;
+  retainedAt?: number;
+  failure?: string;
+  failed?: boolean;
+  onRetry: () => void;
+  retrying?: boolean;
+}
+
 export function WorkspacePaneCatalogRefreshNotice({
+  projectSlug,
+  retainedAt,
+  failure,
+  failed = true,
+  ...actions
+}: RefreshNoticeProps) {
+  if (!projectSlug || !retainedAt)
+    return failed ? <RefreshNotice {...actions} /> : null;
+  return (
+    <HideableRefreshNotice
+      projectSlug={projectSlug}
+      retainedAt={retainedAt}
+      failure={failure}
+      failed={failed}
+      {...actions}
+    />
+  );
+}
+
+function HideableRefreshNotice({
+  projectSlug,
+  retainedAt,
+  failure,
+  failed,
+  ...actions
+}: RefreshNoticeProps) {
+  const { hidden, onHide } = useWarningVisibility(
+    `workspace-panes:${projectSlug}`,
+    projectSlug && retainedAt
+      ? failed
+        ? {
+            label: `Panes for ${projectSlug} could not be refreshed`,
+            fingerprint: JSON.stringify([retainedAt, failure]),
+          }
+        : null
+      : undefined,
+  );
+  return !failed || hidden ? null : (
+    <RefreshNotice {...actions} onHide={onHide} />
+  );
+}
+
+function RefreshNotice({
   onRetry,
   retrying = false,
-}: {
-  onRetry: () => void;
-  /** A refetch is in flight: Retry refuses a second click. */
-  retrying?: boolean;
-}) {
+  onHide,
+}: Pick<RefreshNoticeProps, 'onRetry' | 'retrying'> & { onHide?: () => void }) {
   return (
     <PageCallout
       calloutId="workspace-pane-catalog-refresh-failed"
@@ -21,9 +71,16 @@ export function WorkspacePaneCatalogRefreshNotice({
       role="status"
       ariaLabel="Pane list not refreshed"
       action={
-        <Button onClick={onRetry} pending={retrying}>
-          Retry
-        </Button>
+        <>
+          <Button onClick={onRetry} pending={retrying}>
+            Retry
+          </Button>
+          {onHide && (
+            <Button variant="ghost" onClick={onHide}>
+              Hide until it changes
+            </Button>
+          )}
+        </>
       }
     >
       Couldn’t refresh the pane list. It may be out of date.

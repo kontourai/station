@@ -213,12 +213,19 @@ export function WorkspacePaneRouteView({
 
   // #2345: the pane below comes from a catalog whose refresh just failed.
   // It still works, so it stays mounted, marked as possibly out of date.
-  const refreshNotice = catalog.isRefetchError ? (
-    <WorkspacePaneCatalogRefreshNotice
-      onRetry={() => void catalog.refetch()}
-      retrying={catalog.isFetching}
-    />
-  ) : null;
+  const refreshNotice =
+    catalog.data === undefined ? null : (
+      <WorkspacePaneCatalogRefreshNotice
+        projectSlug={projectSlug}
+        retainedAt={catalog.dataUpdatedAt}
+        failed={catalog.isRefetchError}
+        failure={
+          catalog.error instanceof Error ? catalog.error.message : undefined
+        }
+        onRetry={() => void catalog.refetch()}
+        retrying={catalog.isFetching}
+      />
+    );
 
   // The states below are facts about the catalog too ("unavailable",
   // "cannot mount"), so a failed refresh qualifies them the same way.

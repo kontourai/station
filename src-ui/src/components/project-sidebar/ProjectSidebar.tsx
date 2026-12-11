@@ -568,7 +568,7 @@ function ProjectSidebarImpl() {
                 <Empty
                   variant="compact"
                   mark="glyph"
-                  label="Nothing here yet"
+                  label="No projects yet"
                 />
               ) : null}
               {online && projectsFailure && projects.length === 0 ? (
