@@ -44,6 +44,7 @@ export const STATION_RESERVED_PLUGIN_IDENTITIES = Object.freeze([
   'home-role',
   'host-approvals',
   'install',
+  'operational-contributions',
   'preview',
   // #3483 mounts `GET /api/plugins/recovery-backups` (plugin-install-routes.ts).
   'recovery-backups',

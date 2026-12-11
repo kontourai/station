@@ -162,6 +162,12 @@
 
     "src-ui/src/views/station/__tests__/StationFleet.test.tsx",
 
+    "src-server/services/plugins/plugin-operational-contributions.ts",
+
+    "src-server/services/chat-apps/chat-app-core.ts",
+
+    "src-server/services/chat-apps/chat-identity-links.ts",
+
     "src-server/services/orchestration/standing-agent-peer.ts",
 
     "src-ui/src/views/standing-agents/StandingAgentChannels.tsx",

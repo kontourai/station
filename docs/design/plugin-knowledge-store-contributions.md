@@ -1,21 +1,22 @@
 # Plugin-contributed Knowledge stores
 
-> **Reading status: proposal, not an available plugin capability.** Current
-> [manifest types](../../packages/contracts/src/plugin.ts) expose knowledge
-> namespaces; the [Knowledge provider](../../src-server/knowledge-store/knowledge-store-provider.ts)
+> **Current boundary.** Plugins can declare Project Knowledge namespaces in
+> [`PluginManifest.knowledge`](../../packages/contracts/src/plugin.ts) for the
+> existing pre-index path. The
+> [Knowledge provider](../../src-server/knowledge-store/knowledge-store-provider.ts)
 > and [root routes](../../src-server/routes/knowledge/knowledge-store-routes.ts)
-> are the existing owners. The proposed reader, opaque binding, permissions,
-> and per-contribution lifecycle below are requirements to implement, not
-> assurances supplied by the current package installer.
+> retain authority over adapter registration and store roots. Read-only
+> plugin-contributed roots remain gated on the prerequisites below.
 
-Status: **proposed for owner/architecture ratification**  
+Status: **current plugin boundary confirmed in #6046. Store projection design remains proposed.**
+
 Issue: [archive#529](https://github.com/kontourai/station-archive/issues/529)  
 Parent: [#30](https://github.com/kontourai/station/issues/30), closed as batched
 into the open [#1228](https://github.com/kontourai/station/issues/1228) knowledge epic.
 
 ## Decision summary
 
-Station should first support **declarative, read-only root projections served by Station-owned,
+The first proposed extension is **declarative, read-only root projections served by Station-owned,
 non-writing Knowledge Kit readers**. A plugin may describe a bundled store or request a
 user-selected local store binding, but it does not receive a raw host path and it does not register
 executable adapter code in this first contract.
@@ -26,7 +27,7 @@ contract. The existing `KnowledgeStoreProvider.registerAdapter()` method is an i
 seam, not a safe public plugin contract by itself.
 
 This proposal does not change plugin loading, root registration, or filesystem access. An
-implementation backlog should be filed only after the questions under [Ratification](#ratification)
+implementation backlog should be filed only after the [future store projection decisions](#future-store-projection-decisions)
 are decided.
 
 ## Why this boundary
@@ -389,9 +390,10 @@ use a sibling checkout or unpublished Kit internals as runtime authority.
 | telemetry/logging leaks content or paths | privacy loss | bounded IDs/state only; no body, raw path, or secrets in telemetry |
 | same-name replacement or plugin reinstall captures an orphan binding | unintended data disclosure | Station-recorded package authority, explicit consent/rebinding, and full revalidation |
 
-## Ratification
+## Future store projection decisions
 
-Owner/architecture decisions required before implementation issues are filed:
+The supported Knowledge boundary in #6046 covers namespaces. Decisions on a future public store
+projection remain open:
 
 1. Ratify Option A as the first public contract and defer executable adapters.
 2. Ratify both `package` and `user-binding` sources, or narrow the first slice to one source kind;
@@ -403,7 +405,7 @@ Owner/architecture decisions required before implementation issues are filed:
 5. Confirm orphan bindings survive update removal and uninstall until the user explicitly forgets
    them.
 
-After ratification, split implementation into independently reviewable vertical slices: redacted
+After those decisions, split implementation into independently reviewable vertical slices: redacted
 root DTO + zero-write reader prerequisite, manifest + preview contract, secure source binding +
 lifecycle projection, read-only query/index enforcement, and package provenance + headless
 conformance. Executable adapter registration remains a separate proposal.
