@@ -520,7 +520,7 @@ async function openDefaultAgentSession(
   await expect(
     await runSetupControl(page, (panel) =>
       panel.getByRole('button', {
-        name: 'Agent & model: Station, Llama3.2',
+        name: 'Agent & model: Station, Ollama, Llama3.2',
         exact: true,
       }),
     ),
