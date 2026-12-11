@@ -21,10 +21,7 @@ import {
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
 } from '@kontourai/station-contracts/environment-security';
 import { expect, type Page } from '@playwright/test';
-import {
-  findFreePortBlock,
-  findFreePortOutside,
-} from '../../scripts/lib/free-ports.mjs';
+import { findPreferredPortBlock } from '../../scripts/lib/free-ports.mjs';
 import {
   e2eOperatorAuthorizationHeaders,
   readE2EOperatorCredential,
@@ -32,6 +29,35 @@ import {
 
 const execFileAsync = promisify(execFile);
 const NODE_BIN = dirname(process.execPath);
+// Station owns four adjacent listeners. The UI uses the fifth port.
+const LIVE_STATION_PORT_COUNT = 5;
+let preferredLiveStationPort = 6610 + (process.pid % 64) * 10;
+const allocatedLiveStationPorts = new Set<number>();
+
+async function allocateLiveStationPorts(): Promise<number> {
+  // A build can run between allocation and bind. Use low ports so the OS
+  // won't normally assign one of these ports to an outbound connection.
+  for (;;) {
+    const port = await findPreferredPortBlock(
+      preferredLiveStationPort,
+      LIVE_STATION_PORT_COUNT,
+    );
+    // A worker can allocate multiple homes before starting any of them.
+    if (
+      [...allocatedLiveStationPorts].some(
+        (allocated) => Math.abs(allocated - port) < LIVE_STATION_PORT_COUNT,
+      )
+    )
+      continue;
+    allocatedLiveStationPorts.add(port);
+    if (
+      port >= preferredLiveStationPort &&
+      port < preferredLiveStationPort + 1000
+    )
+      preferredLiveStationPort = port + 10;
+    return port;
+  }
+}
 
 export interface LiveStation {
   api: string;
@@ -50,10 +76,8 @@ export async function allocateLiveStation(
   homePrefix: string,
   instancePrefix: string,
 ): Promise<LiveStation> {
-  // A Station instance owns server plus terminal, voice, and consent
-  // listeners at +1/+2/+3. Keep the UI outside all four identities.
-  const serverPort = await findFreePortBlock(4);
-  const uiPort = await findFreePortOutside(serverPort, 4);
+  const serverPort = await allocateLiveStationPorts();
+  const uiPort = serverPort + LIVE_STATION_PORT_COUNT - 1;
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), homePrefix)));
   const home = join(root, 'instances', 'e2e');
   // Match the owner-only instance-registry boundary before CLI --clean reads it.
