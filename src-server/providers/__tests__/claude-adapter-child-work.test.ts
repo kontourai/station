@@ -195,6 +195,63 @@ describe('#2457 Claude child work, replayed from real captures', () => {
     expect(items.map((item) => item.backgrounded)).toEqual([false, true]);
   });
 
+  test('a child message_delta with max_tokens preserves the result and marks the child cut off', () => {
+    const [childId, otherChildId] = agentTaskIds('task-subagents');
+    const { events } = replayClaudeTaskCapture('task-subagents', {
+      rewrite: (lines) =>
+        lines.flatMap((line) => {
+          const message = line.message;
+          if (
+            message?.type !== 'system' ||
+            message.subtype !== 'task_notification' ||
+            message.task_id !== childId ||
+            !message.tool_use_id
+          )
+            return [line];
+          return [
+            {
+              message: {
+                type: 'stream_event',
+                uuid: '5ce9c779-44e8-44f8-b3a8-2c371175c777',
+                session_id: message.session_id,
+                parent_tool_use_id: message.tool_use_id,
+                event: {
+                  type: 'message_delta',
+                  context_management: null,
+                  delta: {
+                    container: null,
+                    stop_details: null,
+                    stop_reason: 'max_tokens',
+                    stop_sequence: null,
+                  },
+                  usage: {
+                    cache_creation_input_tokens: null,
+                    cache_read_input_tokens: null,
+                    fallback_credit: null,
+                    input_tokens: null,
+                    iterations: null,
+                    output_tokens: 1024,
+                    output_tokens_details: null,
+                    server_tool_use: null,
+                  },
+                },
+              },
+            },
+            line,
+          ];
+        }),
+    });
+    const items = itemsOf(events);
+    expect(items.find((item) => item.childId === childId)).toMatchObject({
+      status: 'completed',
+      cutOff: true,
+      result: { summary: expect.any(String) },
+    });
+    expect(
+      items.find((item) => item.childId === otherChildId)?.cutOff,
+    ).toBeUndefined();
+  });
+
   test('progress-summary: the model summary and running usage arrive as upserts', () => {
     const deltas = deltasOf(replayClaudeTaskCapture('progress-summary').events);
     const upserts = deltas.filter((delta) => delta.kind === 'upsert');

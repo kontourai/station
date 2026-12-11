@@ -8214,6 +8214,11 @@ export function configureRuntimeRoutes(
     return new DelegationResultDelivery({
       ...deliveryPorts,
       store: eventStore.delegationResultStore(),
+      publishOutgoing: (event) =>
+        context.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, {
+          event,
+          globalSequence: eventStore.readGlobalSequence(event.eventId),
+        }),
       startDeadlineMs: resolveDelegatedStartDeadlineMs(),
       parentSessionEnded: (threadId) =>
         eventStore.latestEventByMethods(

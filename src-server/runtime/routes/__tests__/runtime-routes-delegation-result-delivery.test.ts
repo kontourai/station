@@ -13,7 +13,9 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { serve } from '@hono/node-server';
+import { isClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -190,6 +192,7 @@ async function composeOver(
           store.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
       }),
       delegationResultStore,
+      readGlobalSequence: (eventId: string) => store.readGlobalSequence(eventId),
       listEventsByMethods: (threadId: string, methods: readonly string[]) =>
         store.listEventsByMethods(threadId, methods),
       listTurnEventsByMethods: (
@@ -485,6 +488,47 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     // The engine is told the same as before this was recorded: its text has
     // no title, so a re-drive repeats the bytes an earlier attempt started.
     expect(String(support.continued[0]!.message)).not.toContain(CHILD_TITLE);
+
+    const continued = support.continued[0];
+    if (
+      !isClientOrigin(continued?.clientOrigin) ||
+      typeof continued.message !== 'string'
+    )
+      throw new Error(
+        'The production delivery port did not supply a projected input.',
+      );
+    emit(PARENT, 'turn.started', {
+      turnId: 'parent-turn-1',
+      prompt: continued.message,
+      clientOrigin: continued.clientOrigin,
+    });
+    const transcript = (threadId: string) =>
+      projectRuntimeEventsToMessages(
+        store.listEvents(threadId).map(({ payload }) => payload),
+      );
+    const outgoing = () =>
+      transcript(CHILD).flatMap((message) =>
+        (message.contentParts ?? []).flatMap((part) =>
+          part.type === 'tool-invocation' &&
+          part.toolName === 'mcp__station-control__send_to_session'
+            ? [part]
+            : [],
+        ),
+      );
+    await vi.waitFor(() => expect(outgoing()).toHaveLength(1));
+    const incoming = transcript(PARENT).filter(
+      (message) =>
+        message.role === 'user' && message.sender?.kind === 'delegation-result',
+    );
+    expect(incoming).toHaveLength(1);
+    const requestKey = incoming[0]?.sender?.requestKey;
+    expect(requestKey).toEqual(expect.any(String));
+    expect(incoming[0]?.sender?.sessionId).toBe(CHILD);
+    expect(outgoing()[0]).toMatchObject({
+      args: { sessionId: PARENT, requestKey, mode: 'auto' },
+      state: 'result',
+      result: JSON.stringify({ success: true, data: { outcome: 'started' } }),
+    });
   });
 
   test("a copied-token (url-token) caller's child result is replayed unattributed, never verified-bound", async () => {

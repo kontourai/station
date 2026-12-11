@@ -78,6 +78,7 @@ import {
   deliverSessionMessage,
   parseSessionDeliveryDecision,
   type SessionDeliveryBranch,
+  type SessionMessageDelivery,
   type SessionMessageDeliveryPorts,
   type SessionStartResult,
   type SessionSteerResult,
@@ -544,10 +545,19 @@ function parsePrincipal(value: unknown): PrincipalRef | undefined {
   }
 }
 
-/** The durable records; every transition is one conditional UPDATE. */
+type ConfirmedDelegationDelivery = Extract<
+  SessionMessageDelivery,
+  { outcome: 'started' | 'steered' }
+>;
+
+/** The durable delivery records and their conditional state transitions. */
 export function createSqliteDelegationResultStore(
   db: TransactionalSqliteDatabase,
   now: () => number = () => Date.now(),
+  recordOutgoing?: (
+    row: DelegationResultRow,
+    result: ConfirmedDelegationDelivery,
+  ) => CanonicalRuntimeEvent[],
 ) {
   const ownerOf = (row: Record<string, unknown>): DelegationResultOwner => {
     const principal = parsePrincipal(row.owner_principal_json);
@@ -1294,12 +1304,28 @@ export function createSqliteDelegationResultStore(
          WHERE child_conversation_id = ? AND transition_key = ? AND state = 'claimed'`,
       ).run(decision, now(), ...rowKey(row));
     },
-    delivered(row: DelegationResultRow, result: unknown): void {
-      db.prepare(
-        `UPDATE delegation_result_deliveries
-         SET state = 'delivered', result_json = ?, updated_at = ?
-         WHERE child_conversation_id = ? AND transition_key = ? AND state = 'claimed'`,
-      ).run(JSON.stringify(result), now(), ...rowKey(row));
+    delivered(
+      row: DelegationResultRow,
+      result: ConfirmedDelegationDelivery,
+    ): CanonicalRuntimeEvent[] {
+      return atomically(() => {
+        const update = db
+          .prepare(
+            `UPDATE delegation_result_deliveries
+           SET state = 'delivered', result_json = ?, updated_at = ?
+           WHERE child_conversation_id = ? AND transition_key = ? AND state = 'claimed'`,
+          )
+          .run(JSON.stringify(result), now(), ...rowKey(row));
+        const owner =
+          changes(update) > 0 ? readOwner(row.childConversationId) : undefined;
+        if (
+          owner &&
+          !owner.remoteEnvironmentId &&
+          row.transition !== 'pull_request'
+        )
+          return recordOutgoing?.(row, result) ?? [];
+        return [];
+      });
     },
     /** A final state for a row that will not be sent (or not again). */
     settle(
@@ -1663,6 +1689,8 @@ export interface DelegationResultDeliveryPorts {
     readonly text: string;
     readonly clientInputId: string;
   }): Promise<SessionSteerResult>;
+  /** Publish the sender's already committed transcript entry to live readers. */
+  publishOutgoing?(event: CanonicalRuntimeEvent): void;
   /** Called after each canonical event is persisted; returns the unsubscribe. */
   subscribe(
     listener: (event: { threadId: string; method: string }) => void,
@@ -3206,7 +3234,8 @@ export class DelegationResultDelivery {
     switch (delivery.outcome) {
       case 'started':
       case 'steered':
-        store.delivered(row, delivery);
+        for (const event of store.delivered(row, delivery))
+          this.ports.publishOutgoing?.(event);
         this.clearRetry(row);
         return;
       case 'session_busy':

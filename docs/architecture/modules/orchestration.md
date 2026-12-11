@@ -285,7 +285,12 @@ only its own records: a row a read consumed or another interrupt also cancelled
 stays closed. An engine without mid-turn steer leaves the row pending
 until the parent's turn ends. A start is re-driven only into the Session it
 named, and a row that keeps failing or stays unconfirmed is settled
-`undeliverable` after five attempts. The same store records child requests that need the person. Session-message
+`undeliverable` after five attempts. For a confirmed local delivery, Station adds a **Sent to** entry to the
+sending Session in the same transaction that marks the delivery complete.
+The outgoing entry and the recipient's turn or steer share the delivery key
+used to navigate between them. Remote results and older deliveries can
+still identify the sender without a local outgoing entry.
+The same store records child requests that need the person. Session-message
 subscriptions persist an intent before sending, then bind it to the exact
 started or steered turn using the recorded delivery receipt. Pull request
 status subscriptions consume the feedback poller's observations without
