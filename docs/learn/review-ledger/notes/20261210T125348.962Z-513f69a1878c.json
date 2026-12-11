@@ -1,0 +1,7 @@
+{
+  "revision": "9fc2a13cc1afc436bec2e54e1eaf93536e5227a3",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Project working-directory geometry, named plugin preview and Settings return from Apps. The paths cover the same browser journeys and assertions with explicit startup and preview readiness. The exact-message search fixture retains the live provider query and the matched event, paging and focus assertions.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/plugin-preview.spec.ts","tests/settings.spec.ts"]}
+  ]
+}

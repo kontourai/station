@@ -1,3 +1,4 @@
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import { expect, type Page } from '@playwright/test';
 import { APP_DESTINATION_REGISTRY } from '../src-ui/src/app-shell/destination-registry';
 import { deleteAgent, seedAgent } from './helpers/agents-journey';
@@ -121,6 +122,26 @@ async function tearDownSweepItems(
   await deleteAgent(request, SWEEP_AGENT_SLUG);
   await request.delete(`/api/skills/${SWEEP_SKILL}`);
   await request.delete(`/api/projects/${SWEEP_PROJECT_SLUG}`);
+  await expect
+    .poll(
+      async () => {
+        const response = await request.get('/api/attention');
+        expect(response.status(), 'reading attention after cleanup').toBe(200);
+        const { data } = (await response.json()) as {
+          data: { items: AttentionItem[] };
+        };
+        return data.items.some(
+          (item) =>
+            item.kind === 'setup-incomplete' &&
+            item.source.agentSlug === SWEEP_AGENT_SLUG,
+        );
+      },
+      {
+        message: 'the deleted sweep Agent still has a setup notice',
+        timeout: 10_000,
+      },
+    )
+    .toBe(false);
 }
 
 async function assertNoHorizontalScroll(

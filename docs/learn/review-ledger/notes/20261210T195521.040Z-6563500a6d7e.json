@@ -1,0 +1,17 @@
+{
+  "revision": "12d410cc0e0d001d9e1a5ff0de695c90e1a70372",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Apps launcher and child editor focus ownership. The library passes its captured launcher to the editor for rapid consecutive closes. If the library is open again its focused panel wins through the shared surface guard. Board queries, mutation and plugin permissions follow their existing owners.","inputs":["src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the Apps launcher and child editor focus ownership. The library passes its captured launcher to the editor for rapid consecutive closes. If the library is open again its focused panel wins through the shared surface guard. Board queries, mutation and plugin permissions follow their existing owners.","inputs":["src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the Apps launcher and child editor focus ownership. The library passes its captured launcher to the editor for rapid consecutive closes. If the library is open again its focused panel wins through the shared surface guard. Board queries, mutation and plugin permissions follow their existing owners.","inputs":["src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the New Board and Details dialogs to the shared return-focus helper. The editor can restore Browse apps when both layers have closed before the next frame. The existing dirty decision, save and navigation guards follow the same paths.","inputs":["src-ui/src/views/apps/AppDetailsDialog.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Traced the New Board and Details dialogs to the shared return-focus helper. The editor can restore Browse apps when both layers have closed before the next frame. The existing dirty decision, save and navigation guards follow the same paths.","inputs":["src-ui/src/views/apps/AppDetailsDialog.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Verified both Escape events run in one frame. The test observes the reopened library taking focus, then the launcher receiving focus after the queued callbacks run in the presence of a main landmark.","inputs":["src-ui/src/views/apps/__tests__/AppsLibrary.test.tsx"]}
+  ]
+}

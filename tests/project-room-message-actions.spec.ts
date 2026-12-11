@@ -597,9 +597,10 @@ test.describe
       }
     });
     test('history notices at the 500-message limit: Load earlier by keyboard stops with a note, and incoming messages that unload older rows are announced (900px and 1440px)', async () => {
-      test.setTimeout(600_000);
-      // Seed one channel through the API: 520 messages, paced under the
-      // runtime's per-principal mutation budget (300 a minute).
+      test.setTimeout(840_000);
+      // Pace the real writes below the runtime's 300 mutations per minute.
+      // The writes span seven rate windows while both readers stay active.
+      const writesPerWindow = 240;
       const room = await operatorJson(`/api/projects/${SLUG}/room`);
       const projectId = room.body.data.scope.localProjectId as string;
       const actorId = room.body.data.actor.id as string;
@@ -633,7 +634,7 @@ test.describe
       };
       const postThrough = async (first: number, last: number) => {
         for (let next = first; next <= last; ) {
-          if (inWindow === 200) {
+          if (inWindow === writesPerWindow) {
             await new Promise((resolve) =>
               setTimeout(
                 resolve,
@@ -646,7 +647,9 @@ test.describe
           // Preserve the last row's position while overlapping the HTTP
           // setup writes. Every row still comes from the real mutation API.
           const burstSize =
-            next === last ? 1 : Math.min(6, last - next, 200 - inWindow);
+            next === last
+              ? 1
+              : Math.min(6, last - next, writesPerWindow - inWindow);
           await Promise.all(
             Array.from({ length: burstSize }, (_, i) =>
               post(`History ${next + i}`),
@@ -734,8 +737,9 @@ test.describe
         await limit(client).scrollIntoViewIfNeeded();
         await readable(client, limit(client));
       }
-      // Open just the newest window in each browser before moving the tail
-      // past both that window and the 500-message retained reread span.
+      // Open just the newest window in each browser. Live delivery or a
+      // catch-up read can grow it to 500 rows before the retained reread
+      // starts. Move the tail past both 500-row spans and the original rows.
       await openChannel(clientA, 1440);
       await openChannel(clientB, 900);
       for (const client of [clientA, clientB]) {
@@ -743,7 +747,7 @@ test.describe
           client.room.getByRole('button', { name: 'Load earlier messages' }),
         ).toBeVisible();
       }
-      const latest = 1046;
+      const latest = 520 + 500 + 500 + 1;
       await postThrough(521, latest);
       for (const client of [clientA, clientB]) {
         await expect(

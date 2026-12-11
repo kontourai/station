@@ -256,6 +256,7 @@ export interface WorkItemOpenHandlers {
       signal?: AbortSignal;
       isCurrent?: () => boolean;
       beforeFocus?: () => boolean;
+      conversationTitle?: string;
     },
   ) => Promise<ConversationOpenResult> | ConversationOpenResult;
   onOpenSession: (threadId: string) => void;

@@ -208,7 +208,8 @@ export function ProjectSidebarBoards({
   const online = useOnline();
   const { projects } = useProjects();
   const [mode, setMode] = useState<RowMode>({ kind: 'rest' });
-  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryTrigger, setLibraryTrigger] =
+    useState<HTMLButtonElement | null>(null);
   const surfaceFlags = useSurfaceVisibilityFlags();
   const appsEnabled = surfaceFlags.has('apps-library');
   /**
@@ -508,14 +509,15 @@ export function ProjectSidebarBoards({
   // The Discover row stands for the whole Apps page, Library included.
   const discoverCurrent = resolveViewFromPath(activePath).type === 'apps';
 
-  const library = appsEnabled && libraryOpen && (
+  const library = appsEnabled && libraryTrigger && (
     <LazyBoundary
       load={loadAppsLibrary}
       pending={<SkeletonBlock label="Opening Apps" />}
       componentProps={{
-        onClose: () => setLibraryOpen(false),
+        returnFocusTarget: libraryTrigger,
+        onClose: () => setLibraryTrigger(null),
         onOpen: (slug) => {
-          setLibraryOpen(false);
+          setLibraryTrigger(null);
           openBoard(slug);
         },
       }}
@@ -533,7 +535,7 @@ export function ProjectSidebarBoards({
       {appsEnabled && !collapsed && (
         <Button
           className="apps-library-entry"
-          onClick={() => setLibraryOpen(true)}
+          onClick={(event) => setLibraryTrigger(event.currentTarget)}
         >
           Browse apps
         </Button>

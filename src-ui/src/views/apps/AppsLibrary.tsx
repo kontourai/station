@@ -227,6 +227,7 @@ function Library({
           key={editor.board?.slug ?? 'new'}
           board={editor.board}
           takenSlugs={boards.map((board) => board.slug)}
+          returnFocusTarget={initialReturnFocusTarget}
           onClose={() => setEditor(null)}
           onSaved={(slug, created) => {
             setEditor(null);

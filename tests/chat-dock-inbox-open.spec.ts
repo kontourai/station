@@ -200,6 +200,11 @@ for (const viewport of [
     if (viewport.width === 390)
       await page.getByRole('button', { name: 'Chats', exact: true }).click();
     await expect(inbox).toBeVisible();
+    const refreshToolbar =
+      viewport.width === 390
+        ? page.getByTestId('chat-dock-mobile-header')
+        : inbox;
+    const updated = refreshToolbar.getByTitle('Updated', { exact: true });
     await inbox
       .getByRole('button', {
         name: 'Show more earlier chats and tasks',
@@ -248,16 +253,9 @@ for (const viewport of [
           clickObservation.evaluate((observation) => observation.clickedAt),
         );
         await refresh.click();
-        await freshReads;
+        await Promise.all([freshReads, expect(updated).toBeVisible()]);
         await expect(
           inbox.getByText(freshTitle, { exact: true }),
-        ).toBeVisible();
-        const refreshStatus =
-          viewport.width === 390
-            ? page.getByRole('region', { name: 'Chat dock', exact: true })
-            : inbox;
-        await expect(
-          refreshStatus.getByText('Updated', { exact: true }),
         ).toBeVisible();
         await expect(trigger).toBeFocused();
         expect(
