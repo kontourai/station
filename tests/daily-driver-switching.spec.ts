@@ -899,7 +899,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     });
   });
 
-  test('Chat workspace keeps the chat when choosing a model on another engine', async ({
+  test('Chat workspace keeps the chat when switching to an Agent on another engine', async ({
     page,
   }) => {
     const handoffs: unknown[] = [];
@@ -990,7 +990,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
           conversationId: HANDOFF_CONVERSATION,
           sessionId: HANDOFF_SESSION,
           providerTurnId: 'dd-workspace-handoff-turn',
-          agent: 'claude',
+          agent: 'codex',
           resolution: {
             environmentId: environmentId(
               '11111111-1111-4111-8111-111111111111',
@@ -1004,7 +1004,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         });
         shell.recordHandoff(
           HANDOFF_CONVERSATION,
-          'claude',
+          'codex',
           receipt.sessionId,
           'codex',
         );
@@ -1019,7 +1019,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
                 currentSessionId: receipt.sessionId,
                 outcome: 'created',
                 target: {
-                  agentId: 'claude',
+                  agentId: 'codex',
                   engine: { kind: 'connection', connectionId: 'codex' },
                   modelId: 'gpt-5-codex',
                 },
@@ -1148,43 +1148,30 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(confirm).toContainText('approvals given in this chat');
     await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
 
+    const dock = page.locator('#chat-dock');
     const modelTrigger = await composerModelTrigger(
-      page.locator('.chat-dock'),
+      dock,
       'Agent & model: Claude Runtime, Claude Sonnet 4',
     );
     await modelTrigger.click();
     const picker = modelPicker(page);
-    const otherEngine = picker.getByRole('region', { name: 'Switches agent' });
-    const crossEngineModel = otherEngine.getByRole('button', {
-      name: /GPT-5 Codex/,
-    });
-    await expect(crossEngineModel).toBeEnabled();
-    await crossEngineModel.click();
-    await expect(confirm).toContainText('Recent messages, the workspace');
-    await expect(confirm).toContainText('approvals given in this chat');
-    await confirm.getByRole('button', { name: 'Cancel engine change' }).click();
-    await expect(confirm).toBeHidden();
-    expect(handoffs).toHaveLength(0);
-    await expect(modelTrigger).toHaveAccessibleName(
-      /Claude Code.*Claude Sonnet 4/,
-    );
-    await modelTrigger.click();
     await expect(
-      picker.getByRole('button', { name: /Claude Sonnet 4/ }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    await crossEngineModel.click();
-    await confirm.getByRole('button', { name: /^Switch to Codex/ }).click();
+      picker.getByRole('button', { name: /^Claude Sonnet 4/ }),
+    ).toHaveAttribute('aria-current', 'true');
+    await expect(
+      picker.getByRole('button', { name: /GPT-5 Codex/ }),
+    ).toHaveCount(0);
+    await picker.getByRole('button', { name: 'Close model picker' }).click();
+    const agentTrigger = await runSetupControl(dock, (panel) =>
+      panel.getByRole('button', { name: /^Agent: .*Change Agent/ }),
+    );
+    await agentTrigger.click();
+    await confirm.getByRole('radio', { name: /Codex Runtime/ }).check();
+    await confirm
+      .getByRole('button', { name: /Continue with Codex Runtime/ })
+      .click();
     await expect.poll(() => handoffs.length).toBe(1);
-    expect(handoffs[0]).toMatchObject({
-      target: {
-        agent: {
-          kind: 'agent-execution-override',
-          agent: 'claude',
-          executionAgent: 'codex',
-        },
-        model: { override: 'gpt-5-codex' },
-      },
-    });
+    expect(handoffs[0]).toMatchObject({ target: { agent: 'codex' } });
     await expect(confirm).toBeHidden();
     await expect(transcriptLocator(page)).toContainText(reply);
     expect(new URL(page.url()).searchParams.get('chat')).toBe(

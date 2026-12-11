@@ -43,6 +43,7 @@ export function ComposerRunControl({
   description,
   closeHandle,
   textareaRef,
+  triggerRef,
 }: {
   label: string;
   /** The requested reasoning effort, shown after the model; absent when the engine default applies. */
@@ -61,6 +62,7 @@ export function ComposerRunControl({
    */
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   closeHandle?: { current: (() => void) | null };
+  triggerRef?: RefObject<HTMLButtonElement | null>;
 }) {
   const agent =
     isValidElement<React.ComponentProps<typeof AgentIcon>>(icon) &&
@@ -93,7 +95,8 @@ export function ComposerRunControl({
       closeHandle.current = null;
     };
   }, [closeHandle, close]);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const ownTrigger = useRef<HTMLButtonElement>(null);
+  const trigger = triggerRef ?? ownTrigger;
   const [summaries, setSummaries] = useState<
     Record<string, { label: string; safety?: string; changed?: boolean }>
   >({});
