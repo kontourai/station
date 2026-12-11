@@ -391,18 +391,19 @@
 }
 .start-composer__workspace {
   height: 28px;
+  min-height: 28px;
   min-width: 0;
   border: 1px solid var(--k-line);
   border-radius: var(--st-radius-pill);
   padding-inline: var(--k-space-2);
-  background: transparent;
+  background-color: transparent;
   color: var(--k-text-muted);
   font: inherit;
   font-size: var(--k-text-sm);
   white-space: nowrap;
 }
 .start-composer__workspace:not(:disabled):hover {
-  background: var(--k-panel);
+  background-color: var(--k-panel);
   color: var(--k-text);
 }
 .start-composer__workspace:focus-visible {
