@@ -10,14 +10,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Count } from '../../components/Count';
 import { WorktreeDiscardControl } from '../../components/chat-dock/WorktreeDiscardControl';
+import { useWarningVisibility } from '../../components/notifications/hidden-warnings';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
-import {
-  Empty,
-  ErrorState,
-  HeldReadNote,
-  SkeletonList,
-} from '../../components/state';
+import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { WarningNote } from '../../components/state/WarningNote';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
@@ -130,6 +127,22 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
     refetchOnWindowFocus: 'always',
   });
   const { data } = result;
+  const { hidden, onHide } = useWarningVisibility(
+    `kept-worktrees:${slug}`,
+    result.isRefetchError
+      ? {
+          label: `Worktree list for ${slug} could not be refreshed`,
+          fingerprint: JSON.stringify([
+            result.dataUpdatedAt,
+            result.error instanceof StationHttpError
+              ? result.error.status
+              : undefined,
+          ]),
+        }
+      : result.isSuccess
+        ? null
+        : undefined,
+  );
   const sizeId = useId();
   const estimateId = useId();
   const previews = useFeaturePreviewsQuery(
@@ -265,22 +278,14 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
         </Button>
       )}
       {result.isPending && <SkeletonList count={2} label="Loading worktrees" />}
-      {data && (
-        <HeldReadNote
-          since={result.dataUpdatedAt}
-          failed={result.isError}
-          warning={{
-            id: `kept-worktrees:${slug}`,
-            label: `Worktree list for ${slug} could not be refreshed`,
-            facts: [
-              result.error instanceof StationHttpError
-                ? result.error.status
-                : undefined,
-            ],
-          }}
+      {result.isRefetchError && !hidden && (
+        <WarningNote
+          onHide={onHide}
           retrying={result.isFetching}
-          onRefresh={() => void result.refetch()}
-        />
+          onRetry={unsupported ? undefined : () => void result.refetch()}
+        >
+          Worktree list may be out of date
+        </WarningNote>
       )}
       {result.isError && !data && (
         <ErrorState

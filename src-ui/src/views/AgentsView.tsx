@@ -145,7 +145,8 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
         listIntro={
           staleAgents && !hidden ? (
             <WarningNote onHide={onHide} onRetry={() => void refetchAgents()}>
-              Couldn’t refresh agents. This list may be out of date.
+              <strong>Couldn’t refresh agents</strong>{' '}
+              <span>This list may be out of date.</span>
             </WarningNote>
           ) : undefined
         }

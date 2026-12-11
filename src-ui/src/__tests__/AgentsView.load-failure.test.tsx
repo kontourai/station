@@ -36,6 +36,7 @@ vi.mock('../contexts/NavigationContext', () => {
 
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => state.query,
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useRegistryItemsQuery: (tab: string) =>
     tab === 'agents' ? state.agentCatalog : { data: undefined },
 }));
