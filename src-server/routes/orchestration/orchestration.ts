@@ -3801,6 +3801,11 @@ export function createOrchestrationRoutes(
               });
             }
           }
+          const reviewSessionId =
+            followUpBinding.expectedInboxSessionId ??
+            orchestrationService.currentConversationSessionId(
+              followUp.conversationId,
+            );
           let submitted: ReturnType<ThreadInboxDelivery['submit']> | undefined;
           try {
             submitted = inbox.submit({
@@ -3834,10 +3839,7 @@ export function createOrchestrationRoutes(
           }
           if (submitted.outcome === 'queued') {
             reopenForSender();
-            await markPatchCommentsSent(
-              followUp.conversationId,
-              followUp.clientTurnId,
-            );
+            await markPatchCommentsSent(reviewSessionId, followUp.clientTurnId);
           }
           return queuedFollowUpResponse(c, submitted, followUp);
         };
@@ -3898,7 +3900,7 @@ export function createOrchestrationRoutes(
         body.clientTurnId &&
         data.conversationId === body.conversationId
       )
-        await markPatchCommentsSent(body.conversationId, body.clientTurnId);
+        await markPatchCommentsSent(data.sessionId, body.clientTurnId);
       // archive#1897 logging slice 3: bind conversationId/agentSlug/userId
       // on the handle THIS dispatch actually resolved (never the request
       // body's optional `conversationId`, which is absent for a brand-new

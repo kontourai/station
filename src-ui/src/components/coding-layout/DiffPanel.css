@@ -25,6 +25,10 @@
   flex: none;
 }
 
+.diff-panel__comment-picker {
+  padding-inline: var(--k-space-3);
+}
+
 .diff-panel__body {
   flex: 1;
   min-height: 0;

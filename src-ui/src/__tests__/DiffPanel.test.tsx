@@ -347,7 +347,12 @@ describe('DiffPanel', () => {
       '[data-line-type="change-addition"][data-line]',
     );
     if (!line) throw new Error('Expected an added line in the rendered diff');
-    fireEvent.mouseMove(line, { composed: true });
+    const pointerMove = new MouseEvent('pointermove', {
+      bubbles: true,
+      composed: true,
+    });
+    Object.defineProperty(pointerMove, 'pointerType', { value: 'mouse' });
+    fireEvent(line, pointerMove);
     expect(
       diffContainer.shadowRoot?.querySelector('[data-gutter-utility-slot]'),
     ).toBeNull();

@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { turnPatchCommentContext } from '@kontourai/station-contracts/diff-comment';
 import {
   type ConversationInboxEntry,
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
@@ -10,7 +11,9 @@ import { turnInterruptedContinueClientTurnId } from '@kontourai/station-shared/c
 import { TURN_INTERRUPTED_CONTINUE_PROMPT } from '@kontourai/station-shared/runtime-event-projection';
 import { describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ClientTurnInputConflictError } from '../../../providers/adapter-shape.js';
+import { TurnPatchComments } from '../../../services/checkpoints/turn-patch-comments.js';
 import { restartContinuationEntry } from '../../../services/orchestration/restart-continuation.js';
 import { turnDedupKey } from '../../../services/orchestration/station-turn-dedup-bindings.js';
 import { foregroundTurnSubmissionDigest } from '../../../services/orchestration/turn-submission-digest.js';
@@ -219,6 +222,90 @@ describe('coordination wakes through the inbox harness', () => {
 
 describe('POST /chat whenBusy queue (#3568)', () => {
   const station = createInboxHarness();
+  const makeTempDir = trackTempDirs();
+
+  test.each(['queued', 'capacity'] as const)(
+    'records the patch comment only after successful inbox placement (%s)',
+    async (outcome) => {
+      const home = makeTempDir('inbox-patch-comments-');
+      const comments = new TurnPatchComments(home);
+      const observation = {
+        patch:
+          'diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-old\n+new\n',
+        revision: 'a'.repeat(64),
+      };
+      const world = station({
+        root: home,
+        turnPatchComments: {
+          store: comments,
+          readPatch: async () => observation,
+          requirePreview: () => {},
+        },
+      });
+      await world.busy();
+      const scope = {
+        tenantId: null,
+        threadId: CONVERSATION,
+        turnId: 'reviewed-turn',
+      };
+      const comment = await comments.create(
+        scope,
+        observation,
+        {
+          revision: observation.revision,
+          filePath: 'README.md',
+          side: 'additions',
+          lineNumber: 1,
+          body: 'Clarify the heading.',
+        },
+        OWNER,
+        () => true,
+      );
+      if (!comment) throw new Error('Expected stored patch comment');
+      const key = 'patch-inbox-send';
+      const submit = world.inbox.submit.bind(world.inbox);
+      const beforePlacement = vi.fn(() => ({
+        comment: comments.list(scope, observation.revision)[0],
+        row: world.store.threadInboxStore().read(CONVERSATION, key),
+      }));
+      const placement = vi
+        .spyOn(world.inbox, 'submit')
+        .mockImplementationOnce((input) => {
+          beforePlacement();
+          return outcome === 'capacity' ? { outcome, limit: 1 } : submit(input);
+        });
+      const response = await world.send(
+        key,
+        `Please review.\n\n${turnPatchCommentContext(comment)}`,
+        {
+          whenBusy: 'queue',
+        },
+      );
+      expect(placement).toHaveBeenCalledOnce();
+      expect(beforePlacement.mock.results[0]?.value).toEqual({
+        comment,
+        row: undefined,
+      });
+      if (outcome === 'capacity') {
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({
+          code: 'conversation_inbox_full',
+        });
+        expect(
+          world.store.threadInboxStore().read(CONVERSATION, key),
+        ).toBeUndefined();
+        expect(comments.list(scope, observation.revision)).toEqual([comment]);
+      } else {
+        expect(response.status, await response.clone().text()).toBe(202);
+        expect(
+          world.store.threadInboxStore().read(CONVERSATION, key),
+        ).toMatchObject({ state: 'queued' });
+        expect(comments.list(scope, observation.revision)).toEqual([
+          { ...comment, sentWith: key },
+        ]);
+      }
+    },
+  );
 
   test.each(['same', 'changed', 'changed-during-placement'] as const)(
     'queues an implicit Station-managed folder and preserves its Session binding (%s)',

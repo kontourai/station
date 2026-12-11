@@ -280,6 +280,7 @@ describe('foreground patch comment delivery', () => {
       services.push(service);
       const [, path, body] = routes[0];
       const owner = 'patch-review-owner';
+      const executionSessionId = `${body.conversationId}:handoff`;
       service.seedSessionRecord({
         threadId: body.conversationId,
         provider: 'claude',
@@ -288,9 +289,14 @@ describe('foreground patch comment delivery', () => {
       expect(
         service.canUserMutateSession(body.conversationId, owner, undefined),
       ).toBe(true);
+      service.seedSessionRecord({
+        threadId: executionSessionId,
+        provider: 'claude',
+        ownerUserId: owner,
+      });
       const scope = {
         tenantId: null,
-        threadId: body.conversationId,
+        threadId: executionSessionId,
         turnId: 'reviewed-turn',
       };
       const observation = {
@@ -351,7 +357,7 @@ describe('foreground patch comment delivery', () => {
             if (outcome === 'refused') throw new ProviderSessionStartingError();
             return {
               conversationId: body.conversationId,
-              sessionId: body.conversationId,
+              sessionId: executionSessionId,
               providerTurnId: 'accepted-turn',
               target: { kind: 'agent', id: agentId('codex') },
               resolution: {

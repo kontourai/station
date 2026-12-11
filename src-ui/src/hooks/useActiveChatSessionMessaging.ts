@@ -1501,7 +1501,7 @@ export function useSendMessage(
           : offerInbox
             ? await dispatchPossiblyQueuedForeground(dispatchInput)
             : undefined;
-        const refreshPatchComments = (acceptedConversationId: string) => {
+        const refreshPatchComments = (executionSessionId: string) => {
           if (!content.includes('Patch comment ') || !requestScope?.isCurrent())
             return;
           void queryClient.invalidateQueries({
@@ -1509,12 +1509,14 @@ export function useSendMessage(
               'turn-checkpoint-diff',
               apiBase,
               requestScope.authorityKey,
-              acceptedConversationId,
+              executionSessionId,
             ],
           });
         };
         if (queuedResult?.outcome === 'queued') {
-          refreshPatchComments(sentConversationId);
+          refreshPatchComments(
+            currentState?.currentSessionId ?? sentConversationId,
+          );
           stopDeliveryWatch?.();
           publishConversationInboxReceipt(
             queryClient,
@@ -1577,7 +1579,7 @@ export function useSendMessage(
           : await dispatchForeground(dispatchInput);
 
         stopDeliveryWatch?.();
-        refreshPatchComments(receipt.conversationId);
+        refreshPatchComments(receipt.sessionId);
         // Station answered with the turn: the transcript holds it now.
         await live?.accepted();
         if (connection && !connection.isCurrent())
