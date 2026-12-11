@@ -1137,12 +1137,21 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     });
     await modelTrigger.click();
     const picker = page.getByRole('dialog', { name: 'Agent & model' });
-    const otherEngine = picker.getByRole('region', { name: 'Switches agent' });
-    const crossEngineModel = otherEngine.getByRole('button', {
-      name: /GPT-5 Codex/,
-    });
-    await expect(crossEngineModel).toBeEnabled();
-    await crossEngineModel.click();
+    const chooseCodexModel = async () => {
+      await picker
+        .getByRole('group', { name: 'Agent', exact: true })
+        .getByRole('button', { name: 'Codex Runtime', exact: true })
+        .click();
+      const crossEngineModel = picker
+        .getByRole('group', { name: 'Models', exact: true })
+        .getByRole('button', {
+          name: 'GPT-5 Codex Codex Runtime',
+          exact: true,
+        });
+      await expect(crossEngineModel).toBeEnabled();
+      await crossEngineModel.click();
+    };
+    await chooseCodexModel();
     await expect(confirm).toContainText('Recent messages, the workspace');
     await expect(confirm).toContainText('approvals given in this chat');
     await confirm.getByRole('button', { name: 'Cancel engine change' }).click();
@@ -1155,7 +1164,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(
       picker.getByRole('button', { name: /Claude Sonnet 4/ }),
     ).toHaveAttribute('aria-pressed', 'true');
-    await crossEngineModel.click();
+    await chooseCodexModel();
     await confirm.getByRole('button', { name: /^Switch to Codex/ }).click();
     await expect.poll(() => handoffs.length).toBe(1);
     expect(handoffs[0]).toMatchObject({

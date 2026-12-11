@@ -130,6 +130,25 @@ async function landOnChat(page: Page) {
   await expect(centreChat(page)).toBeVisible({ timeout: 20_000 });
 }
 
+async function openChatFromPalette(page: Page, primary: string) {
+  await page.keyboard.press(`${primary}+KeyK`);
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  const search = palette.getByRole('combobox', {
+    name: 'Search commands, projects and chats',
+    exact: true,
+  });
+  await expect(search).toBeFocused();
+  await search.fill('Open chat dock');
+  await expect(search).toHaveValue('Open chat dock');
+  const command = palette.getByRole('option', {
+    name: 'Open chat dock',
+    exact: true,
+  });
+  await expect(command).toHaveAttribute('aria-selected', 'true');
+  await search.press('Enter');
+  await expect(palette).toHaveCount(0);
+}
+
 async function drillIntoDiff(page: Page) {
   await openCodingView(page, 'Diff');
   await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
@@ -406,11 +425,7 @@ test.describe('Coding stack — the dock is left as the reader had it', () => {
     await page.keyboard.press(`${primary}+KeyD`);
     await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
-    await page.keyboard.press(`${primary}+KeyK`);
-    await page
-      .getByRole('combobox', { name: 'Search commands' })
-      .fill('Open chat dock');
-    await page.keyboard.press('Enter');
+    await openChatFromPalette(page, primary);
     await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
     await expect(page.locator('#chat-dock')).toHaveCount(0);
     // Nothing on the route rewrote the reader's dock.
@@ -444,11 +459,7 @@ test.describe('Coding stack — the dock is left as the reader had it', () => {
     const before = await savedDock();
 
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
-    await page.keyboard.press(`${primary}+KeyK`);
-    await page
-      .getByRole('combobox', { name: 'Search commands' })
-      .fill('Open chat dock');
-    await page.keyboard.press('Enter');
+    await openChatFromPalette(page, primary);
     await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
     await page.keyboard.press(`${primary}+KeyD`);
