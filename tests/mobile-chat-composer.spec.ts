@@ -6808,12 +6808,14 @@ for (const width of [320, 431]) {
       }),
     ).toBe(true);
     await closeRunSetup(page);
-    await input.fill('/stats');
-    await expect(menu.getByText('Platform', { exact: true })).toBeVisible();
-    await menu.getByRole('option').click();
-    await expect(
-      page.getByText('Messages: 0. No usage recorded yet.', { exact: true }),
-    ).toBeVisible();
+    await input.fill('/usage');
+    const usage = menu.getByRole('option', { name: /^\/usage\b/ });
+    await expect(usage.getByText('Platform', { exact: true })).toBeVisible();
+    await usage.click();
+    await expect(page).toHaveURL(
+      (url) => url.pathname === '/usage' && !url.searchParams.has('chat'),
+    );
+    await expect(page.getByText('No chat open', { exact: true })).toBeVisible();
     await expect(page.getByText('No conversation ID available.')).toHaveCount(
       0,
     );
