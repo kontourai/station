@@ -2518,8 +2518,8 @@
   flex: 0 0 auto;
   width: var(--k-space-6);
   height: var(--k-space-6);
-  min-width: 32px;
-  min-height: 32px;
+  min-width: var(--touch-target-min, 32px);
+  min-height: var(--touch-target-min, 32px);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
@@ -2627,6 +2627,22 @@
   box-shadow: none;
   background: var(--k-panel-raised);
 }
+.chat-input__activity .chat-scroll-to-bottom[data-quiet] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--k-text-muted);
+}
+
+.chat-input__activity .chat-scroll-to-bottom[data-quiet]:hover {
+  background: var(--k-panel-raised);
+  color: var(--k-text);
+}
+
+.chat-input__activity .chat-scroll-to-bottom[data-quiet]:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+
 .composer-popover-panel.chat-input__queued-retry-confirm {
   padding: var(--k-space-3);
 }
@@ -2736,12 +2752,4 @@ div.chat-input
 .chat-input__send-glyph {
   width: 18px;
   height: 18px;
-}
-.chat-scroll-to-bottom[data-labelled] {
-  display: inline-flex;
-  width: auto;
-  min-height: 28px;
-  gap: var(--k-space-1);
-  padding-inline: var(--k-space-2);
-  border-radius: var(--st-radius-pill);
 }

@@ -84,6 +84,7 @@ interface DialogProps {
    * contract lives.
    */
   role?: ResponsiveDialogSurfaceProps['role'];
+  ariaDescribedBy?: string;
   dismissible?: boolean;
   historyMode?: ResponsiveDialogSurfaceProps['historyMode'];
   initialFocusRef?: RefObject<HTMLElement | null>;
@@ -149,6 +150,7 @@ export function Dialog({
   footer,
   children,
   role,
+  ariaDescribedBy,
   dismissible,
   historyMode,
   initialFocusRef,
@@ -170,6 +172,7 @@ export function Dialog({
       role={role}
       onClose={onClose}
       ariaLabelledBy={titleId}
+      ariaDescribedBy={ariaDescribedBy}
       dismissible={dismissible}
       historyMode={historyMode}
       initialFocusRef={initialFocusRef}

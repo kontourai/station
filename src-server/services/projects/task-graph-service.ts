@@ -5030,7 +5030,9 @@ export class TaskGraphService {
               });
             } catch (error) {
               throw new TaskDispatchStartRefusedError(
-                errorMessage(error),
+                error instanceof WorktreePreparationError
+                  ? error.taskMessage
+                  : errorMessage(error),
                 undefined,
                 error instanceof WorktreePreparationError
                   ? error.refusal

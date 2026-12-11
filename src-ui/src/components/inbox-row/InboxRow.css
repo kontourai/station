@@ -1032,6 +1032,19 @@
   color: var(--k-text-muted);
 }
 
+.inbox-row__comparison-model {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.inbox-row--slim .inbox-row__comparison-model {
+  max-inline-size: 58%;
+}
+
 .inbox-row .inbox-row__open[aria-pressed]:has(.inbox-row__selection-mark) {
   position: relative;
   padding-inline-start: calc(var(--k-space-6) + var(--k-space-4));

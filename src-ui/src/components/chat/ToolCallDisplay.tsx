@@ -1,3 +1,4 @@
+import type { McpAppPreviewReference } from '@kontourai/station-contracts/board';
 import { parseMcpToolRef } from '@kontourai/station-contracts/layout';
 import { runtimeEventContentForDisplay } from '@kontourai/station-contracts/runtime-event-content';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
@@ -139,6 +140,7 @@ export interface ToolCallData {
   /** A Claude Code Artifact publish's page; see `claude-artifact-link.ts`. */
   claudeArtifact?: unknown;
   appearanceProposal?: unknown;
+  mcpAppPreview?: McpAppPreviewReference;
   state?: string;
   progressMessage?: string;
   /** When the call started (ISO), for a running row's elapsed time. */
@@ -509,6 +511,7 @@ function ToolCallRow({
             toolCallId: id,
             args,
             result: toolCall.output ?? toolCall.result,
+            source: toolCall.mcpAppPreview,
           }}
         />
       )}

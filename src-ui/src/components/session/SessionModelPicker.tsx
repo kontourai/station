@@ -43,6 +43,7 @@ const FavoriteGlyph = glyph(
 );
 
 interface SessionModelPickerProps {
+  footer?: ReactNode;
   models: SelectableModel[];
   /** Keep dialog keyboard/focus behavior while its resolved catalog is pending. */
   loading?: boolean;
@@ -83,6 +84,7 @@ export function formatContextWindow(tokens: number): string {
 }
 
 export function SessionModelPicker({
+  footer,
   models,
   loading = false,
   stale = false,
@@ -665,6 +667,9 @@ export function SessionModelPicker({
                 {resetDisabledReason ? ` · ${resetDisabledReason}` : ''}
               </Button>
             </footer>
+          )}
+          {footer && (
+            <footer className="session-model-picker__footer">{footer}</footer>
           )}
         </>
       )}

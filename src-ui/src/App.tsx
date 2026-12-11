@@ -163,7 +163,12 @@ function resolveCurrentLocation(options: {
 }) {
   const currentPath = `${window.location.pathname}${window.location.search}`;
   const redirect = getLegacyPathRedirect(currentPath);
-  if (redirect) window.history.replaceState(window.history.state, '', redirect);
+  if (redirect)
+    window.history.replaceState(
+      window.history.state,
+      '',
+      redirect + window.location.hash,
+    );
   return resolveViewFromPath(redirect ?? currentPath, options);
 }
 
@@ -496,11 +501,14 @@ function App({
   const homeSurfaceSettled = homeSurfaceSettledFor === homeSurfaceIdentity;
 
   const chatsPreviewPending =
-    currentView.type === 'chats' && visibility.previewsLoading;
+    currentView.type === 'chats' &&
+    !currentView.usage &&
+    visibility.previewsLoading;
   const displayCurrentView: NavigationView =
     window.location.pathname === '/'
       ? { type: 'home' }
       : currentView.type === 'chats' &&
+          !currentView.usage &&
           !chatWorkspace.enabled &&
           !chatsPreviewPending
         ? { type: 'not-found', path: window.location.pathname }

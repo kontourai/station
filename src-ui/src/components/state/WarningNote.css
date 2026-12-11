@@ -1,0 +1,22 @@
+.warning-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-label);
+  padding: var(--st-row-y) var(--st-row-x);
+  border: 1px solid var(--st-warning-line);
+  border-radius: var(--st-radius-control);
+  background: var(--st-warning-soft);
+  color: var(--st-warning-ink);
+  font-size: var(--st-meta);
+}
+
+.warning-note__message {
+  flex: 1 1 14ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.warning-note .button {
+  min-height: var(--touch-target-min, var(--st-control-h-sm));
+}

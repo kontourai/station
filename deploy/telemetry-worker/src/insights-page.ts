@@ -3,8 +3,10 @@ import {
   DASHBOARD_KIT_JS,
   DASHBOARD_STYLE,
 } from '../../../packages/telemetry-broker/src/dashboard-kit.ts';
+import { EXPLORER_HTML, EXPLORER_JS } from './insights-explorer.ts';
 
-export const INSIGHTS_HTML = `<!doctype html>
+export function insightsHtml(explorerEnabled: boolean): string {
+  return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Station insights</title><style>${DASHBOARD_STYLE}</style>
 <script src="/insights/insights.js" defer></script></head><body><main>
@@ -18,9 +20,11 @@ export const INSIGHTS_HTML = `<!doctype html>
 <nav aria-label="Analytics sources"><a href="/public/">Public usage estimates</a> · <a href="/insights/data">Exact report JSON</a> · <a href="https://api.github.com/repos/kontourai/station/releases/tags/nightly-desktop" rel="noreferrer">Nightly desktop release counts (JSON)</a> · <a href="https://api.npmjs.org/downloads/point/last-month/@kontourai/station-cli" rel="noreferrer">CLI downloads, last month (JSON)</a></nav>
 <p>GitHub counts downloads per asset, including updater packages, bots and CI. Replaced rolling assets lose their old counters. npm counts downloads of the CLI package. Neither source measures successful installations or people.</p>
 </details>
+${explorerEnabled ? EXPLORER_HTML : ''}
 <div id="tiles" class="tiles"></div>
 <div id="charts" class="grid"></div>
 </main></body></html>`;
+}
 
 const PAGE_JS = String.raw`
 (function () {
@@ -181,6 +185,7 @@ const PAGE_JS = String.raw`
         var received = data.totals.reduce(function (sum, value) { return sum + value; }, 0);
         status.textContent = received ? 'Received reports are shown below. Overall delivery coverage has not been verified.' : 'No usage reports have been received in this window. Check source provisioning and the endpoint embedded in the running build.';
         render(data);
+        window.StationReportExplorer(data);
         C.onResize(function () { render(data); });
       })
       .catch(function () { status.textContent = 'Insights are unavailable. Try again later.'; });
@@ -189,4 +194,4 @@ const PAGE_JS = String.raw`
 })();
 `;
 
-export const INSIGHTS_JS = DASHBOARD_KIT_JS + PAGE_JS;
+export const INSIGHTS_JS = DASHBOARD_KIT_JS + EXPLORER_JS + PAGE_JS;

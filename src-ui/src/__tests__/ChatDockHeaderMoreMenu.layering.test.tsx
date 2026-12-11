@@ -30,6 +30,7 @@ import { ChatDockHeaderMoreMenu } from '../components/chat-dock/ChatDockHeaderMo
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../../');
 const INDEX_CSS_PATH = resolve(HERE, '../index.css');
+const ANCHORED_MENU_CSS_PATH = resolve(HERE, '../components/AnchoredMenu.css');
 
 /**
  * The real portal arrangement: the trigger inside a `.chat-dock` header, the
@@ -71,7 +72,10 @@ function bodyMarkupWithOpenMenu(): string {
 }
 
 function fixtureHtml(bodyMarkup: string): string {
-  const css = resolveCssImports(INDEX_CSS_PATH);
+  const css = [
+    resolveCssImports(INDEX_CSS_PATH),
+    resolveCssImports(ANCHORED_MENU_CSS_PATH),
+  ].join('\n');
   assertNoImportsSurvive(css);
   return `<!doctype html>
 <html>

@@ -77,7 +77,11 @@ let tasks: Array<{
   taskWorktree?: {
     path: string;
     branch: string;
-    kept?: { reason: 'uncommitted'; at: string; detail?: string };
+    kept?: {
+      reason: 'uncommitted' | 'branch-recreated';
+      at: string;
+      detail?: string;
+    };
   };
   workspaceBinding?: {
     workingDirectory?: string;
@@ -689,45 +693,51 @@ describe('ProjectTasksSection', () => {
     expect(within(running).getByText('Existing task')).toBeTruthy();
   });
 
-  test('Details shows where the Task runs, its worktree branch and why it was kept', () => {
-    tasks[0] = {
-      ...tasks[0],
-      workspaceBinding: {
-        workingDirectory: '/repo',
-        repoRoot: '/repo',
-        worktreePath: '/repo',
-        branch: 'main',
-      },
-      taskWorktree: {
-        path: '/repo-worktrees/task-1',
-        branch: 'station/task/task-1',
-        kept: { reason: 'uncommitted', at: '2026-05-03T00:00:00.000Z' },
-      },
-    };
-    const { rerender } = render(<ProjectTasksSection slug="project-alpha" />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Details for Existing task' }),
-    );
-    const row = (term: string) =>
-      screen.getByText(term, { selector: 'dt' }).nextElementSibling
-        ?.textContent;
-    expect(row('Branch')).toBe('station/task/task-1');
-    expect(row('Working directory')).toBe('/repo-worktrees/task-1');
-    expect(row('Project Git top-level')).toBe('/repo');
-    expect(row('Worktree')).toBe('/repo-worktrees/task-1');
-    expect(row('Kept')).toBe('it has uncommitted changes');
+  test.each([
+    ['uncommitted', 'it has uncommitted changes'],
+    ['branch-recreated', 'its branch was recreated during cleanup'],
+  ] as const)(
+    'Details shows where the Task runs and why cleanup kept it (%s)',
+    (reason, text) => {
+      tasks[0] = {
+        ...tasks[0],
+        workspaceBinding: {
+          workingDirectory: '/repo',
+          repoRoot: '/repo',
+          worktreePath: '/repo',
+          branch: 'main',
+        },
+        taskWorktree: {
+          path: '/repo-worktrees/task-1',
+          branch: 'station/task/task-1',
+          kept: { reason, at: '2026-05-03T00:00:00.000Z' },
+        },
+      };
+      const { rerender } = render(<ProjectTasksSection slug="project-alpha" />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details for Existing task' }),
+      );
+      const row = (term: string) =>
+        screen.getByText(term, { selector: 'dt' }).nextElementSibling
+          ?.textContent;
+      expect(row('Branch')).toBe('station/task/task-1');
+      expect(row('Working directory')).toBe('/repo-worktrees/task-1');
+      expect(row('Project Git top-level')).toBe('/repo');
+      expect(row('Worktree')).toBe('/repo-worktrees/task-1');
+      expect(row('Kept')).toBe(text);
 
-    tasks = [
-      { ...tasks[0], taskWorktree: undefined, taskWorktreeUnknown: true },
-    ];
-    rerender(<ProjectTasksSection slug="project-alpha" />);
-    expect(row('Working directory')).toBe('Unavailable');
-    expect(row('Worktree')).toBe('Unknown (worktree record unreadable)');
+      tasks = [
+        { ...tasks[0], taskWorktree: undefined, taskWorktreeUnknown: true },
+      ];
+      rerender(<ProjectTasksSection slug="project-alpha" />);
+      expect(row('Working directory')).toBe('Unavailable');
+      expect(row('Worktree')).toBe('Unknown (worktree record unreadable)');
 
-    tasks = [{ ...tasks[0], taskWorktreeUnknown: undefined }];
-    rerender(<ProjectTasksSection slug="project-alpha" />);
-    expect(row('Working directory')).toBe('/repo');
-  });
+      tasks = [{ ...tasks[0], taskWorktreeUnknown: undefined }];
+      rerender(<ProjectTasksSection slug="project-alpha" />);
+      expect(row('Working directory')).toBe('/repo');
+    },
+  );
 
   test('separates an indeterminate starter dispatch from correlation repair', async () => {
     window.history.pushState(
@@ -1074,14 +1084,24 @@ describe('ProjectTasksSection', () => {
       'task-worktree-create-unfinished',
       "Git did not finish creating this Task's worktree. Remove it with git worktree remove --force --force, then dispatch again.",
     ],
+    [
+      'task-worktree-parent-unavailable',
+      'If this folder is on a drive or network share, reconnect it. Create it again only if you deleted it, since Station will then forget the previous Task worktree.',
+    ],
   ])(
     'shows the previous worktree path under a refused Task dispatch (%s)',
     async (code, message) => {
       const path = '/workspace/disconnected-drive/task-a';
+      const parentPath = '/workspace/disconnected-drive';
       dispatchTask.mockRejectedValueOnce(
-        new StationHttpError(400, message, {
+        new StationHttpError(409, message, {
           code,
-          details: { worktreePath: path },
+          details: {
+            worktreePath: path,
+            ...(code === 'task-worktree-parent-unavailable'
+              ? { worktreeParentPath: parentPath }
+              : {}),
+          },
         }),
       );
       render(
@@ -1098,9 +1118,42 @@ describe('ProjectTasksSection', () => {
       const alert = await screen.findByRole('alert');
       expect(within(alert).getByText(message)).toBeTruthy();
       expect(within(alert).getByText(path, { selector: 'code' })).toBeTruthy();
+      if (code === 'task-worktree-parent-unavailable')
+        expect(
+          within(alert).getByText(parentPath, { selector: 'code' }),
+        ).toBeTruthy();
       expect(showToast).not.toHaveBeenCalled();
     },
   );
+
+  test('shows changed Project files in Task Details after a refused dispatch', async () => {
+    const message =
+      'The Project folder has uncommitted changes. Commit or discard them in Git, then dispatch again.';
+    const changedPaths = ['a.txt', 'b.txt', '<draft>.txt'];
+    dispatchTask.mockRejectedValueOnce(
+      new StationHttpError(409, message, {
+        code: 'task-worktree-project-dirty',
+        details: { changedPaths, remainingChangedPathCount: 2 },
+      }),
+    );
+    render(
+      <ProjectTasksSection
+        slug="project-alpha"
+        projectId="project-alpha"
+        agents={['agent-one']}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Details for Existing task' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Dispatch' }));
+    const alert = within(await screen.findByRole('alert'));
+    expect(alert.getByText(message)).toBeTruthy();
+    for (const path of changedPaths)
+      expect(alert.getByText(path, { selector: 'code' })).toBeTruthy();
+    expect(alert.getByText('2 more')).toBeTruthy();
+    expect(showToast).not.toHaveBeenCalled();
+  });
 
   test('shows a compact workflow line, tagged "matched by title", on a title-heuristic match', async () => {
     workflowTasks = [

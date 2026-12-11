@@ -11,12 +11,12 @@ import {
 import { createPortal } from 'react-dom';
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import type { OverflowAction } from '../components/ActionOverflowMenu';
+import { AnchoredMenu } from '../components/AnchoredMenu';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
 import { CloseGlyph } from '../components/icons/Glyph';
 import { withShortcutHint } from '../contexts/KeyboardShortcutsContext';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
-import { useMenuFocus } from '../hooks/useMenuFocus';
 import {
   type DockRegionId,
   type RegionId,
@@ -156,16 +156,7 @@ function RegionTabMoveMenu({
   onMove: (region: RegionId) => void;
   onClose: () => void;
 }) {
-  const menuRef = useMenuFocus<HTMLDivElement>(true, onClose);
-  useEffect(() => {
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      onClose();
-    };
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  const menuRef = useRef<HTMLDivElement>(null);
   // Anchored under its trigger (a tab, or the bar's Move button), then kept
   // inside the viewport. Sideways it is pulled back to the edge; vertically it
   // FLIPS ABOVE the trigger when there is no room below, never slides up over
@@ -188,68 +179,34 @@ function RegionTabMoveMenu({
     setPosition((current) =>
       current.x === left && current.y === top ? current : { x: left, y: top },
     );
-  }, [anchor, menuRef]);
-  // ONE dismissal for the events that mean "the gesture ended on the
-  // backdrop" (#1386): a touch that becomes a scroll ends in `pointercancel`
-  // and never clicks, so `click` alone left the menu open. `pointerdown` is
-  // swallowed so the menu keeps focus — the same contract as the toolbar's
-  // `ToolbarMenuSurface`, with one difference: from a tab this menu opens on
-  // `contextmenu`, which Chromium fires on the PRESS of a right-click, so
-  // that gesture's release lands on a backdrop that did not exist when it
-  // began. A release dismisses only after this backdrop saw the press. (The
-  // bar's Move button opens on `click`, whose release is already spent.)
-  const pressed = useRef(false);
-  const dismiss = (event: { stopPropagation: () => void }) => {
-    event.stopPropagation();
-    onClose();
-  };
-  const dismissIfPressed = (event: { stopPropagation: () => void }) => {
-    if (!pressed.current) return;
-    dismiss(event);
-  };
-  return createPortal(
-    <>
-      <button
-        type="button"
-        tabIndex={-1}
-        className="header-menu__dismiss-backdrop chat-dock__more-backdrop"
-        aria-label={`Close move menu for ${tab.title}`}
-        onPointerDown={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          pressed.current = true;
-        }}
-        onPointerUp={dismissIfPressed}
-        onPointerCancel={dismissIfPressed}
-        onClick={dismiss}
-      />
-      <div
-        ref={menuRef}
-        className="menu-surface dock-placement-menu region-tabs__move-menu"
-        role="menu"
-        aria-label={`Move ${tab.title}`}
-        tabIndex={-1}
-        style={{ position: 'fixed', left: position.x, top: position.y }}
-      >
-        {regions.map((region) => (
-          <button
-            key={region}
-            type="button"
-            role="menuitem"
-            className="menu-row"
-            onClick={(event) => {
-              event.stopPropagation();
-              onClose();
-              onMove(region);
-            }}
-          >
-            <span className="menu-row__glyph" aria-hidden="true" />
-            Move to {regionLabel(region)}
-          </button>
-        ))}
-      </div>
-    </>,
-    document.body,
+  }, [anchor]);
+  return (
+    <AnchoredMenu
+      panelRef={menuRef}
+      className="menu-surface dock-placement-menu region-tabs__move-menu"
+      label={`Move ${tab.title}`}
+      style={{ left: position.x, top: position.y }}
+      backdropLabel={`Close move menu for ${tab.title}`}
+      backdropClassName="chat-dock__more-backdrop"
+      onClose={onClose}
+    >
+      {regions.map((region) => (
+        <button
+          key={region}
+          type="button"
+          role="menuitem"
+          className="menu-row"
+          onClick={(event) => {
+            event.stopPropagation();
+            onClose();
+            onMove(region);
+          }}
+        >
+          <span className="menu-row__glyph" aria-hidden="true" />
+          Move to {regionLabel(region)}
+        </button>
+      ))}
+    </AnchoredMenu>
   );
 }
 

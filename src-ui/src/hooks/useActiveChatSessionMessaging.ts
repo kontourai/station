@@ -67,6 +67,7 @@ import {
   type ObservedAgentCatalog,
   observedEngine,
 } from '../lib/expectedEngine';
+import { stationIdentityKey } from '../lib/newChatIntent';
 import type {
   LiveOutboundDispatch,
   OutboundDispatchClaim,
@@ -441,12 +442,12 @@ export function useSendMessage(
         /** The person's original text when this caller already prepared the send. */
         restoreDraft?: string;
         /** Form ownership observes admission without inferring delivery from the legacy return value. */
-        onAdmission?: (status: SendAdmission) => void;
+        onAdmission?: (status: SendAdmission, error?: unknown) => void;
         onAccepted?: (receipt: ForegroundMessageReceipt) => void;
         /** A foreground request was explicitly refused by Station. */
-        onStationRefusal?: () => void;
+        onStationRefusal?: (error: unknown) => void;
         onAuthError?: () => void;
-        onForegroundRequest?: () => void;
+        onForegroundRequest?: (clientTurnId: string) => void;
         /**
          * Called once this send's text is durable in the outbox, before its
          * request is made: the composer's saved draft may be let go then.
@@ -1093,6 +1094,13 @@ export function useSendMessage(
         queueBusyFollowUp = true;
       }
       currentState = latestBeforeSend;
+      const startAutopilot = currentState?.startAutopilot;
+      if (startAutopilot && options?.dispatch) {
+        return {
+          kind: 'not-invoked',
+          reason: 'Send the first Autopilot turn from the chat.',
+        } satisfies OutboundDispatchTransportResult;
+      }
       const transaction = prepareSendTransaction({
         state: currentState,
         submittedDraft,
@@ -1188,6 +1196,7 @@ export function useSendMessage(
       let live: LiveOutboundDispatch | undefined;
       if (
         !options?.dispatch &&
+        !startAutopilot &&
         !sourceStart &&
         !mcpPromptOrigin &&
         !attachments?.length &&
@@ -1425,7 +1434,7 @@ export function useSendMessage(
           automaticBackground: Boolean(options?.dispatch),
           onRequest: () => {
             requestMade = true;
-            options?.onForegroundRequest?.();
+            options?.onForegroundRequest?.(resolvedTurnId);
           },
           signal: abortController.signal,
           skillExperience: sourceStart,
@@ -1454,6 +1463,37 @@ export function useSendMessage(
             !dispatchInput.skillExperience &&
             dispatchInput.executionOnCurrentStation !== false,
         );
+        if (startAutopilot) {
+          if (
+            !requestScope?.isCurrent() ||
+            stationIdentityKey({
+              apiBase,
+              authorityKey: requestScope.authorityKey,
+            }) !== startAutopilot.stationKey ||
+            station.host !== true ||
+            !isFirstSend ||
+            queueBusyFollowUp ||
+            sourceStart ||
+            mcpPromptOrigin
+          ) {
+            throw new Error(
+              'Start Autopilot from the original Station in a new chat.',
+            );
+          }
+          const { armStartAutopilot } = await import('../lib/startAutopilot');
+          await armStartAutopilot(
+            apiBase,
+            sentConversationId,
+            startAutopilot.seconds,
+            {
+              requestScope,
+              signal: abortController.signal,
+            },
+          );
+          if (!requestScope.isCurrent())
+            throw new Error('The Station connection changed.');
+          updateChat(sessionId, { startAutopilot: undefined });
+        }
         if (queueBusyFollowUp && requestScope && !requestScope.isCurrent())
           throw new Error('The Station connection changed.');
         const queuedResult = queueBusyFollowUp
@@ -1764,6 +1804,7 @@ export function useSendMessage(
         // card, not the generic "Retrying may help" error, and the only way
         // on is an explicit send at the mode the chat already has.
         if (isFullAccessRefusal(error) && !options?.dispatch) {
+          if (stationAnswered(error)) options?.onStationRefusal?.(error);
           const refusedState = activeChatsStore.getSnapshot()[sessionId];
           const rollback = rejectedSendRollback(transaction, refusedState);
           updateChat(sessionId, {
@@ -2374,13 +2415,11 @@ export function useSendMessage(
           options?.onStationRefusal &&
           stationAnswered(err) &&
           err.status !== undefined &&
-          err.status >= 400 &&
-          err.status < 500
+          err.status >= 400
         )
-          options.onStationRefusal();
-        options?.onAdmission?.(
-          isProvablyNotSent(err) ? 'not-invoked' : 'indeterminate',
-        );
+          options.onStationRefusal(err);
+        if (isProvablyNotSent(err)) options?.onAdmission?.('not-invoked', err);
+        else options?.onAdmission?.('indeterminate');
         return false;
       }
     },

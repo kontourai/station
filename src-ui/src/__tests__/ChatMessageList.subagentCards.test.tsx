@@ -1267,7 +1267,7 @@ describe('subagent transcript cards', () => {
           selector: '.child-work-activity__name',
         }),
       ).toBeTruthy();
-      expect(within(card).getByText('Running')).toBeTruthy();
+      expect(within(card).getByText('Working')).toBeTruthy();
       expect(
         within(card).getByText('Reading the decision records'),
       ).toBeTruthy();

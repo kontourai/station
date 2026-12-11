@@ -1,0 +1,7 @@
+{
+  "revision": "c3390184cc9a3c204fc103fca761815c53f0e0bc",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Verified the Usage views catalog entry against the UI-only preview registration, Monitoring entry point and per-provider filtered reads. The preview leaves the previously available rollup and coverage reads available. The source review covers the setting entry and makes no live deployment claim.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-server/services/feature-previews/feature-preview-registry.ts"]}
+  ]
+}

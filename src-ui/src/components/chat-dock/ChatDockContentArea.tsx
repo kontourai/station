@@ -66,7 +66,6 @@ interface ChatDockContentAreaProps {
   projectScope?: { slug: string; name: string } | null;
   chatFontSize: number;
   dockHeight: number;
-  showStatsPanel: boolean;
   /** Whether the composer shows the context meter for this chat. */
   showContextMeter?: boolean;
   showReasoning: boolean;
@@ -91,7 +90,7 @@ interface ChatDockContentAreaProps {
   >['onExecutionModelSelect'];
   modelsLoading?: ComponentProps<typeof ChatDockBody>['modelsLoading'];
   onComposerEnabledChange?: (element: HTMLTextAreaElement | null) => void;
-  sendQueuedForUploads?: boolean;
+  sendQueuedForUploads?: boolean | 'start';
   chatInput: ComponentProps<typeof ChatDockBody>['chatInput'];
   secondaryActions?: ComposerActionsMenuProps;
   modelAgentChoices?: ComponentProps<typeof ChatDockBody>['modelAgentChoices'];
@@ -143,7 +142,6 @@ function ChatDockContentAreaImpl({
   projectScope,
   chatFontSize,
   dockHeight,
-  showStatsPanel,
   showContextMeter = false,
   showReasoning,
   showToolDetails,
@@ -294,7 +292,6 @@ function ChatDockContentAreaImpl({
               onRetryOrchestrationSessions={onRetryOrchestrationSessions}
               chatFontSize={chatFontSize}
               dockHeight={dockHeight}
-              showStatsPanel={showStatsPanel}
               showContextMeter={showContextMeter}
               showReasoning={showReasoning}
               showToolDetails={showToolDetails}

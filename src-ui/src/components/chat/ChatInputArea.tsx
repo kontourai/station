@@ -61,6 +61,7 @@ import {
   type ComposerActionsMenuProps,
 } from '../chat-dock/ComposerActionsMenu';
 import type { StartComposerVoice } from '../chat-start/StartComposer';
+import { PENDING_START_DRAFT_REASON } from '../chat-start/startChatSelection';
 import { ConversationStopControl } from '../conversation/ConversationStopControl';
 import { AgentIcon } from '../icons/AgentIcon';
 import { BrandIcon } from '../icons/BrandIcon';
@@ -366,7 +367,7 @@ interface ChatInputAreaProps {
    * The host already sends this draft once its uploads finish (a new chat's
    * first message), so Send waits with it instead of sending a second time.
    */
-  sendQueuedForUploads?: boolean;
+  sendQueuedForUploads?: boolean | 'start';
   /**
    * The latest send-failure notice, one line. Shown in the composer only when
    * a dock too short for the transcript steps it aside (the notice lives there).
@@ -866,6 +867,11 @@ export function ChatInputArea({
   const approvalEngineId = acpApproval
     ? acpApproval.engineId
     : nonAcpApprovalEngine(agentConnectionId);
+  const showApprovalMode =
+    !childReply &&
+    executionMode === EXECUTION_MODE.EXTERNAL &&
+    acpApproval?.control !== 'engine' &&
+    approvalModeKnobSupported(approvalEngineId, acpApproval?.control);
   // Steering takes text only (`steerTurn` carries an input string). A host
   // with `followUpAttachments` queues a draft's files with it; on any other
   // the mid-turn queue holds text only, so a draft with files cannot join a
@@ -938,7 +944,10 @@ export function ChatInputArea({
   // then says why, with Retry or Remove.
   const uploadsInFlight = hasUploadsInFlight(attachmentStages);
   const [sendAfterUploads, setSendAfterUploads] = useState(false);
-  const waitingForUploads = sendQueuedForUploads || sendAfterUploads;
+  const waitingForUploads = Boolean(sendQueuedForUploads || sendAfterUploads);
+  const startPending = sendQueuedForUploads === 'start';
+  const startDescriptionId = React.useId();
+  const pendingDescription = startPending ? startDescriptionId : undefined;
   const refusalReasons = [
     ...new Set(refusedAttachments?.map(({ reason }) => reason)),
   ];
@@ -1678,6 +1687,9 @@ export function ChatInputArea({
 
       <div className="chat-input__capsule">
         <ComposerMessageField>
+          <span id={startDescriptionId} className="sr-only" role="status">
+            {startPending ? PENDING_START_DRAFT_REASON : null}
+          </span>
           {(attachments.length > 0 ||
             attachmentStages.length > 0 ||
             Boolean(refusedAttachments?.length)) && (
@@ -1686,6 +1698,7 @@ export function ChatInputArea({
             >
               <ComposerAttachmentStrip
                 attachments={attachments}
+                disabledDescriptionId={pendingDescription}
                 stages={attachmentStages}
                 refusals={refusedAttachments}
                 onDismissRefusal={onDismissRefusedAttachment}
@@ -1719,7 +1732,7 @@ export function ChatInputArea({
               role="status"
             >
               {sendBlockedReason}
-              {removalUnblocksSend && (
+              {removalUnblocksSend && !startPending && (
                 <span className="chat-input__blocked-actions">
                   <button
                     type="button"
@@ -1737,7 +1750,7 @@ export function ChatInputArea({
               className="chat-input__attachment-notice chat-input__upload-wait"
               role="status"
             >
-              Sends when uploads finish
+              {startPending ? 'Starting…' : 'Sends when uploads finish'}
               {sendAfterUploads && (
                 <span className="chat-input__blocked-actions">
                   <button
@@ -1775,7 +1788,7 @@ export function ChatInputArea({
               {sendFailureNotice}
             </div>
           )}
-          {composerTokens.length > 0 && (
+          {!startPending && composerTokens.length > 0 && (
             <React.Suspense
               fallback={
                 <button type="button" disabled aria-label="Loading attachments">
@@ -1794,46 +1807,50 @@ export function ChatInputArea({
               />
             </React.Suspense>
           )}
-          {mentionQuery && mentionLocation && mentionRequestScope && (
-            <React.Suspense fallback={null}>
-              <FileMentionAutocomplete
-                location={mentionLocation}
-                requestScope={mentionRequestScope}
-                query={mentionQuery.query}
-                listboxId={mentionListboxId}
-                keyboardController={mentionKeyboardController}
-                onActiveDescendantChange={setMentionActiveDescendant}
-                anchorRef={textareaRef}
-                onSelect={(entry) => {
-                  const generation = mentionGeneration.current;
-                  const next = insertComposerMention(
-                    input,
-                    mentionQuery.start,
-                    mentionQuery.end,
-                    {
-                      label: entry.name,
-                      path: entry.path,
-                      workspace: mentionLocation.workingDir,
-                      authority: mentionAuthority ?? '',
-                      type: entry.type,
-                    },
-                  );
-                  onInputChange(next);
-                  updateFromInput?.(next);
-                  setMentionQuery(null);
-                  requestAnimationFrame(() => {
-                    if (mentionGeneration.current !== generation) return;
-                    const textarea = textareaRef.current;
-                    if (!textarea) return;
-                    textarea.focus();
-                    const cursor = mentionQuery.start + entry.name.length + 2;
-                    textarea.setSelectionRange(cursor, cursor);
-                  });
-                }}
-              />
-            </React.Suspense>
-          )}
-          {!childReply &&
+          {!startPending &&
+            mentionQuery &&
+            mentionLocation &&
+            mentionRequestScope && (
+              <React.Suspense fallback={null}>
+                <FileMentionAutocomplete
+                  location={mentionLocation}
+                  requestScope={mentionRequestScope}
+                  query={mentionQuery.query}
+                  listboxId={mentionListboxId}
+                  keyboardController={mentionKeyboardController}
+                  onActiveDescendantChange={setMentionActiveDescendant}
+                  anchorRef={textareaRef}
+                  onSelect={(entry) => {
+                    const generation = mentionGeneration.current;
+                    const next = insertComposerMention(
+                      input,
+                      mentionQuery.start,
+                      mentionQuery.end,
+                      {
+                        label: entry.name,
+                        path: entry.path,
+                        workspace: mentionLocation.workingDir,
+                        authority: mentionAuthority ?? '',
+                        type: entry.type,
+                      },
+                    );
+                    onInputChange(next);
+                    updateFromInput?.(next);
+                    setMentionQuery(null);
+                    requestAnimationFrame(() => {
+                      if (mentionGeneration.current !== generation) return;
+                      const textarea = textareaRef.current;
+                      if (!textarea) return;
+                      textarea.focus();
+                      const cursor = mentionQuery.start + entry.name.length + 2;
+                      textarea.setSelectionRange(cursor, cursor);
+                    });
+                  }}
+                />
+              </React.Suspense>
+            )}
+          {!startPending &&
+            !childReply &&
             modelQuery !== null &&
             input.startsWith('/model ') && (
               <React.Suspense fallback={null}>
@@ -1859,17 +1876,20 @@ export function ChatInputArea({
             )}
           {/* A command runs on select, so a draft-only composer (busy wait,
               conversation still opening) opens no selector. */}
-          {!childReply && commandQuery !== null && !disabled && (
-            <React.Suspense fallback={null}>
-              <SlashCommandSelector
-                query={commandQuery}
-                commands={slashCommands}
-                anchorRef={textareaRef}
-                onSelect={onCommandSelect}
-                onClose={onCommandClose}
-              />
-            </React.Suspense>
-          )}
+          {!startPending &&
+            !childReply &&
+            commandQuery !== null &&
+            !disabled && (
+              <React.Suspense fallback={null}>
+                <SlashCommandSelector
+                  query={commandQuery}
+                  commands={slashCommands}
+                  anchorRef={textareaRef}
+                  onSelect={onCommandSelect}
+                  onClose={onCommandClose}
+                />
+              </React.Suspense>
+            )}
           {queueEditTargetRef && (
             <div
               ref={queueEditTargetRef}
@@ -1882,7 +1902,7 @@ export function ChatInputArea({
             }
             ref={textareaRef}
             data-native-image-paste={
-              selectAttachmentFiles && modelSupportsAttachments
+              !startPending && selectAttachmentFiles && modelSupportsAttachments
                 ? JSON.stringify([
                     sessionId,
                     activeConversationId,
@@ -1906,10 +1926,12 @@ export function ChatInputArea({
             placeholder={placeholder}
             value={displayInput}
             disabled={textareaDisabled}
-            readOnly={queueEditSaving}
+            readOnly={queueEditSaving || startPending}
+            aria-describedby={pendingDescription}
             tabIndex={0}
             onFocus={(e) => {
               setShortcutContext('composerFocused', true);
+              if (startPending) return;
               updateFromInput?.(input);
               // Blur closes the file picker; refocusing inside an `@` query brings it
               // back, as it does for the other pickers. Read the caret a frame later: a
@@ -1936,6 +1958,7 @@ export function ChatInputArea({
               setMentionQuery(null);
             }}
             onChange={(e) => {
+              if (startPending) return;
               const next = childReply
                 ? e.target.value
                 : reconcileComposerDisplay(input, e.target.value);
@@ -1947,6 +1970,10 @@ export function ChatInputArea({
               );
             }}
             onPaste={(event) => {
+              if (startPending) {
+                event.preventDefault();
+                return;
+              }
               if (editingQueue) return;
               const files = filesFromDataTransfer(event.clipboardData);
               if (files.length === 0) return;
@@ -1959,6 +1986,7 @@ export function ChatInputArea({
               void selectAttachmentFiles?.(files);
             }}
             onDragOver={(event) => {
+              if (startPending) return;
               if (
                 !event.dataTransfer.types.includes(
                   CONVERSATION_REFERENCE_DRAG_TYPE,
@@ -1990,6 +2018,10 @@ export function ChatInputArea({
                 event.preventDefault();
             }}
             onDrop={(event) => {
+              if (startPending) {
+                event.preventDefault();
+                return;
+              }
               const conversationId = event.dataTransfer.getData(
                 CONVERSATION_REFERENCE_DRAG_TYPE,
               );
@@ -2032,8 +2064,10 @@ export function ChatInputArea({
               if (editingQueue) return;
               if (isComposing.current || isComposingKeyEvent(e)) return;
               if (e.defaultPrevented) return;
+              if (startPending && e.key !== 'Enter') return;
 
               if (
+                !startPending &&
                 mentionQuery &&
                 (e.key === 'ArrowDown' ||
                   e.key === 'ArrowUp' ||
@@ -2135,7 +2169,7 @@ export function ChatInputArea({
                 (e.ctrlKey || e.metaKey || returnSends)
               ) {
                 e.preventDefault();
-                if (workspaceRefused && !isOverLimit) {
+                if (workspaceRefused && !startPending && !isOverLimit) {
                   await onStartNewChat?.(input, attachments);
                 } else if (
                   (input.trim() ||
@@ -2186,12 +2220,14 @@ export function ChatInputArea({
                 // take input at all, or a model that takes nothing, refuses.
                 disabled={
                   disabled ||
+                  startPending ||
                   (!modelSupportsAttachments && !fileAttachmentsSupported)
                 }
+                disabledDescriptionId={pendingDescription}
                 supportsImages={modelSupportsAttachments}
                 supportsFiles={fileAttachmentsSupported}
                 unavailableReason={
-                  disabled ? undefined : attachUnavailableReason
+                  disabled || startPending ? undefined : attachUnavailableReason
                 }
                 onUnavailable={onAttachUnavailable}
               />
@@ -2204,12 +2240,12 @@ export function ChatInputArea({
               unsupportedReason={voiceUnsupportedReason}
               // Dictation only writes the draft, so a running turn is no
               // reason to refuse it.
-              disabled={disabled && !allowDraftWhileDisabled}
+              disabled={startPending || (disabled && !allowDraftWhileDisabled)}
               onStart={onVoiceStart}
               onStop={onVoiceStop}
             />
           )}
-          {secondaryActions && (
+          {!startPending && secondaryActions && (
             <ComposerActionsMenu
               {...secondaryActions}
               onOpenConversationReference={
@@ -2219,25 +2255,27 @@ export function ChatInputArea({
               }
             />
           )}
-          <React.Suspense fallback={null}>
-            <PortableDraftsMenu
-              textOnly={!!childReply}
-              hideTrigger={isMobile}
-              input={input}
-              quotes={quoteContext}
-              attachments={attachments}
-              open={portableDraftsOpen}
-              onOpenChange={setPortableDraftsOpen}
-              onRestore={(draft) => {
-                onRestorePortableDraft?.(
-                  draft.text,
-                  draft.attachments,
-                  draft.quotes,
-                );
-              }}
-            />
-          </React.Suspense>
-          {isMobile && (
+          {!startPending && (
+            <React.Suspense fallback={null}>
+              <PortableDraftsMenu
+                textOnly={!!childReply}
+                hideTrigger={isMobile}
+                input={input}
+                quotes={quoteContext}
+                attachments={attachments}
+                open={portableDraftsOpen}
+                onOpenChange={setPortableDraftsOpen}
+                onRestore={(draft) => {
+                  onRestorePortableDraft?.(
+                    draft.text,
+                    draft.attachments,
+                    draft.quotes,
+                  );
+                }}
+              />
+            </React.Suspense>
+          )}
+          {!startPending && isMobile && (
             <ActionOverflowMenu
               label="More draft options"
               actions={[
@@ -2258,7 +2296,7 @@ export function ChatInputArea({
               ]}
             />
           )}
-          {input && !isMobile && (
+          {!startPending && input && !isMobile && (
             <ComposerIconAction
               label="Clear message"
               className="chat-input__clear"
@@ -2538,12 +2576,7 @@ export function ChatInputArea({
                   engineHasModes={acpSessionModes.length > 0}
                 />
               ) : (
-                !childReply &&
-                executionMode === EXECUTION_MODE.EXTERNAL &&
-                approvalModeKnobSupported(
-                  approvalEngineId,
-                  acpApproval?.control,
-                ) && (
+                showApprovalMode && (
                   <ApprovalModeChip
                     // Structural reset (not blur-dependent) for the chip's local
                     // confirm state when the active session changes — this
@@ -2763,9 +2796,10 @@ export function ChatInputArea({
                 aria-label={workspaceRefused ? 'Start new chat' : sendLabel}
                 data-submit-action={submitAction ? 'continuation' : undefined}
                 aria-describedby={
-                  sendBlockedReason
+                  pendingDescription ??
+                  (sendBlockedReason
                     ? `composer-attachment-send-gate-${sessionId}`
-                    : undefined
+                    : undefined)
                 }
                 title={
                   workspaceRefused
@@ -2853,7 +2887,7 @@ export function ChatInputArea({
             />
           </ResponsiveDialogSurface>
         )}
-        {sessionReferencesOpen && (
+        {!startPending && sessionReferencesOpen && (
           <React.Suspense
             fallback={<SkeletonBlock label="Conversation reference picker" />}
           >

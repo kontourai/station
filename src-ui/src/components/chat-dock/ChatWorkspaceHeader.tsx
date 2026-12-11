@@ -39,6 +39,7 @@ interface ChatWorkspaceHeaderProps {
   chrome: DockShellChrome;
   title: string;
   meta?: string;
+  showMeta?: boolean;
   parentChat?: SideChatParentLink;
   isMobile: boolean;
   fullscreen: boolean;
@@ -292,7 +293,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         ) : (
           <div className="chat-workspace-header__title">
             <span title={title}>{title}</span>
-            {isMobile && props.meta && <small>{props.meta}</small>}
+            {(isMobile || props.showMeta) && props.meta && (
+              <small>{props.meta}</small>
+            )}
           </div>
         )}
       </div>

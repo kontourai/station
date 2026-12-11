@@ -155,6 +155,7 @@ describe('ChatEmptyState', () => {
     expect(screen.getByTestId('chat-empty-state-unconfigured')).toBeTruthy();
     expect(screen.getByText('Connect a model to start chatting')).toBeTruthy();
     expect(screen.queryByText('Start a chat')).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Open Providers' }));
 

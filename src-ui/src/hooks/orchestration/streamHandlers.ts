@@ -399,6 +399,13 @@ export function handleToolCompletedEvent(
     result: event.output,
     ...(event.spilledContent ? { contentThreadId: event.threadId } : {}),
     ...(event.htmlReply ? { htmlReply: event.htmlReply } : {}),
+    mcpAppPreview: event.mcpAppResourceUri
+      ? {
+          version: 1 as const,
+          sessionId: event.threadId,
+          eventId: event.eventId,
+        }
+      : undefined,
     ...(claudeArtifactLinkOfEvent(event)
       ? { claudeArtifact: claudeArtifactLinkOfEvent(event) }
       : {}),

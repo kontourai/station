@@ -119,7 +119,7 @@ export function PluginDetailPanel({
   updateTarget: string | undefined;
   onUpdate: (name: string) => void;
   onCheckUpdates: () => void;
-  onRemove: (name: string) => void;
+  onRemove: (name: string, trigger?: HTMLElement) => void;
   /** Where a recovery reports its outcome once its panel has unmounted. */
   onRecoveryOutcome?: (message: PluginMessage) => void;
   onToggleProviders: (pluginName: string) => void;
@@ -257,7 +257,7 @@ export function PluginDetailPanel({
               key: 'remove',
               label: 'Remove',
               tone: 'danger' as const,
-              onSelect: () => onRemove(selected.name),
+              onSelect: (trigger) => onRemove(selected.name, trigger),
             },
           ]}
         />

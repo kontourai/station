@@ -26,12 +26,21 @@ import { Button } from '../components/Button';
 import { DisclosureToggle } from '../components/DisclosureToggle';
 import { providerSignInLink } from '../components/engine-sign-in/sign-in-links';
 import { InlineLink } from '../components/InlineLink';
+import { useWarningVisibility } from '../components/notifications/hidden-warnings';
 import { PageSection } from '../components/PageSection';
 import { ResponsiveSurfaceActions } from '../components/ResponsiveDialogSurface';
-import { Empty, ErrorState, SkeletonBlock } from '../components/state';
+import {
+  Empty,
+  ErrorState,
+  ReadFailure,
+  SkeletonBlock,
+  useRetainedReadFailure,
+} from '../components/state';
+import { WarningNote } from '../components/state/WarningNote';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../hooks/useBackgroundStatusReconciliation';
 import { useCoarseNow } from '../hooks/useCoarseNow';
+import { formatCost, useShowEstimatedCosts } from '../lib/cost-formatting';
 import { openExternalLink } from '../platform/openExternalLink';
 import { formatDuration, relativeTimeAgoFromIso } from '../utils/relativeTime';
 import { describeStationFailure } from '../utils/stationFailure';
@@ -341,9 +350,24 @@ function AccountCard({
           />
         )}
         {notice && <p role="status">{notice}</p>}
-        {signedIn && engineOn && (
-          <AccountLimits canManage={canManage} usage={usage} now={now} />
-        )}
+        {signedIn &&
+          engineOn &&
+          (canManage ? (
+            <AccountLimits
+              warningId={JSON.stringify([
+                'allowance',
+                connectionId,
+                ref,
+                account.namespace,
+              ])}
+              accountName={`${engineName} · ${account.label}`}
+              allowRetainedReading={allowance?.enabled !== false}
+              usage={usage}
+              now={now}
+            />
+          ) : (
+            <p>Limit access requires credential-management permission.</p>
+          ))}
         {allowance && (
           <div className="engine-account-card__allowance">
             <label>
@@ -396,46 +420,116 @@ function AccountCard({
 
 /** What the signed-in account reports: every window, or why none is shown. */
 function AccountLimits({
-  canManage,
+  warningId,
+  accountName,
+  allowRetainedReading,
   usage,
   now,
 }: {
-  canManage: boolean;
+  warningId: string;
+  accountName: string;
+  allowRetainedReading: boolean;
   usage: ReturnType<typeof useEngineAccountUsageQuery>;
   now: number;
 }) {
-  if (!canManage)
-    return <p>Limit access requires credential-management permission.</p>;
+  const failure = useRetainedReadFailure(usage, { held: true });
+  const current = usage.data?.status === 'ok' ? usage.data : undefined;
+  const unknown = usage.data?.status === 'unknown' ? usage.data : undefined;
+  // History contains no source marker to distinguish private provider reads
+  // from official engine reads after the account's provider choice is off.
+  const previousObservation = unknown?.history?.observations
+    .filter((reading) => reading.status === 'ok' && reading.windows.length > 0)
+    .at(-1);
+  const retainedQueryReading =
+    failure?.retryable && current?.windows.length ? current : undefined;
+  const lastReading = allowRetainedReading
+    ? failure
+      ? retainedQueryReading
+      : previousObservation
+    : undefined;
+  const exhausted = !failure && current?.exhausted;
+  const reason = failure?.detail ?? unknown?.reason;
+  const warningLabel = lastReading
+    ? `Couldn't refresh the allowance for ${accountName}`
+    : exhausted
+      ? `Allowance reached for ${accountName}`
+      : unknown && !failure
+        ? `Allowance unavailable for ${accountName}`
+        : undefined;
+  const { hidden, onHide } = useWarningVisibility(
+    warningId,
+    warningLabel
+      ? {
+          label: warningLabel,
+          fingerprint: exhausted
+            ? JSON.stringify([
+                'exhausted',
+                current?.windows
+                  .map((window) =>
+                    JSON.stringify([
+                      window.id,
+                      window.resetsAt,
+                      window.limitReached,
+                      window.allowed,
+                    ]),
+                  )
+                  .sort(),
+              ])
+            : JSON.stringify(['unavailable', reason, lastReading?.fetchedAt]),
+        }
+      : current?.windows.length && !failure
+        ? null
+        : undefined,
+    (storedFingerprint) =>
+      !failure &&
+      (Boolean(current?.windows.length) ||
+        (Boolean(unknown) && !storedFingerprint.startsWith('["exhausted",'))),
+  );
+  const refresh = () => void usage.refetch();
+
+  if (failure && !lastReading)
+    return (
+      <ReadFailure failure={failure} thing="the limits" onRetry={refresh} />
+    );
   if (usage.isLoading)
     return <SkeletonBlock count={1} label="Loading allowance" />;
-  if (usage.isError)
-    return (
-      <ErrorState
-        variant="compact"
-        title="Station couldn't load the limits"
-        action={
-          <Button size="sm" onClick={() => void usage.refetch()}>
-            Retry
-          </Button>
-        }
-      />
-    );
-  if (usage.data?.status === 'ok' && usage.data.windows.length > 0)
+  if (lastReading)
     return (
       <>
-        <AccountWindows windows={usage.data.windows} now={now} />
-        {usage.data.exhausted && (
-          <p role="status">
+        {!hidden && (
+          <WarningNote
+            onHide={onHide}
+            onRetry={refresh}
+            retrying={usage.isFetching}
+          >
+            Couldn’t refresh the allowance.
+            {reason && <span> {reason}</span>}
+          </WarningNote>
+        )}
+        <p className="engine-account-card__note">
+          Last reading · {relativeTimeAgoFromIso(lastReading.fetchedAt, now)}
+        </p>
+        <AccountWindows windows={lastReading.windows} now={now} />
+      </>
+    );
+  if (current && current.windows.length > 0)
+    return (
+      <>
+        <AccountWindows windows={current.windows} now={now} />
+        {exhausted && !hidden && (
+          <WarningNote onHide={onHide}>
             Allowance reached. Wait for a reset or use another account.
-          </p>
+          </WarningNote>
         )}
       </>
     );
   return (
-    <p className="engine-account-card__note">
-      Not visible to Station
-      {usage.data?.status === 'unknown' ? `. ${usage.data.reason}` : '.'}
-    </p>
+    <>
+      <p className="engine-account-card__note">Not visible to Station.</p>
+      {unknown && !hidden && (
+        <WarningNote onHide={onHide}>{unknown.reason}</WarningNote>
+      )}
+    </>
   );
 }
 
@@ -1155,10 +1249,13 @@ function AllowanceHistory({
   );
 }
 function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
+  const showEstimates = useShowEstimatedCosts();
   const [currency, setCurrency] = useState('USD');
-  const [metric, setMetric] = useState<
+  const [selectedMetric, setMetric] = useState<
     'auto' | 'tokens' | 'reported' | 'estimated'
   >('auto');
+  const metric =
+    !showEstimates && selectedMetric === 'estimated' ? 'auto' : selectedMetric;
   const rows = data.rows.filter((row) => row.provider === engine);
   if (!rows.length)
     return (
@@ -1183,20 +1280,28 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
   const reported = rows.flatMap((row) =>
     row.reportedCost ? [row.reportedCost] : (row.reportedCostBuckets ?? []),
   );
-  const estimates = rows.flatMap((row) =>
-    row.estimatedCost ? [row.estimatedCost] : (row.estimatedCostBuckets ?? []),
-  );
-  const amountLabel = (amount: number, currency: string) =>
-    currency === 'USD'
-      ? `$${amount.toFixed(2)}`
-      : `${currency} ${amount.toFixed(2)}`;
-  const costTotal = (items: Array<{ amount: number; currency: string }>) => {
+  const estimates = showEstimates
+    ? rows.flatMap((row) =>
+        row.estimatedCost
+          ? [row.estimatedCost]
+          : (row.estimatedCostBuckets ?? []),
+      )
+    : [];
+  const amountLabel = (
+    amount: number,
+    currency: string,
+    source: 'reported' | 'estimated',
+  ) => formatCost({ amount, currency }, source, showEstimates, 2);
+  const costTotal = (
+    items: Array<{ amount: number; currency: string }>,
+    source: 'reported' | 'estimated',
+  ) => {
     const totals = new Map<string, number>();
     for (const item of items)
       totals.set(item.currency, (totals.get(item.currency) ?? 0) + item.amount);
     return (
       [...totals]
-        .map(([currency, amount]) => amountLabel(amount, currency))
+        .map(([currency, amount]) => amountLabel(amount, currency, source))
         .join(' · ') || '—'
     );
   };
@@ -1269,31 +1374,35 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
         </div>
         <div>
           <span>Reported cost</span>
-          <strong>{costTotal(reported)}</strong>
+          <strong>{costTotal(reported, 'reported')}</strong>
         </div>
-        <div>
-          <span>Estimated cost</span>
-          <strong>{costTotal(estimates)}</strong>
-        </div>
+        {showEstimates && (
+          <div>
+            <span>Estimated cost</span>
+            <strong>{costTotal(estimates, 'estimated')}</strong>
+          </div>
+        )}
       </div>
       <fieldset aria-label="Trend measure">
-        {(['tokens', 'reported', 'estimated'] as const).map((value) => (
-          <Button
-            key={value}
-            aria-pressed={
-              metric === value ||
-              (metric === 'auto' &&
-                (costAvailable ? costSource === value : value === 'tokens'))
-            }
-            onClick={() => setMetric(value)}
-          >
-            {value === 'tokens'
-              ? 'Tokens'
-              : value === 'reported'
-                ? 'Reported cost'
-                : 'Estimated cost'}
-          </Button>
-        ))}
+        {(['tokens', 'reported', 'estimated'] as const)
+          .filter((value) => showEstimates || value !== 'estimated')
+          .map((value) => (
+            <Button
+              key={value}
+              aria-pressed={
+                metric === value ||
+                (metric === 'auto' &&
+                  (costAvailable ? costSource === value : value === 'tokens'))
+              }
+              onClick={() => setMetric(value)}
+            >
+              {value === 'tokens'
+                ? 'Tokens'
+                : value === 'reported'
+                  ? 'Reported cost'
+                  : 'Estimated cost'}
+            </Button>
+          ))}
       </fieldset>
       {costAvailable && currencies.length > 1 && (
         <label>
@@ -1326,7 +1435,7 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
           {chartRows.map(({ day }, index) => (
             <span
               key={day}
-              title={`${day}: ${values[index] === undefined ? 'Not reported' : costAvailable ? amountLabel(values[index]!, chartCurrency) : values[index]?.toLocaleString()}`}
+              title={`${day}: ${values[index] === undefined ? 'Not reported' : costAvailable ? amountLabel(values[index]!, chartCurrency, costSource) : values[index]?.toLocaleString()}`}
               data-unreported={values[index] === undefined || undefined}
               style={{
                 height: `${Math.max(2, ((values[index] ?? 0) / peak) * 100)}%`,

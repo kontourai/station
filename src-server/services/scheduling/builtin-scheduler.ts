@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { type Schedule, validateSchedule } from '@kontourai/ephemeris';
+import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-webhook';
 import {
   AUTOMATION_RUN_POLICY,
   SCHEDULER_EXECUTION_LIMITS,
@@ -63,6 +64,7 @@ import {
   SchedulerStorageCorruptError,
   SchedulerStorageUnavailableError,
   type SchedulerUnavailable,
+  type SchedulerWebhookAdmission,
   type StoredSchedulerJob,
 } from './scheduler-ledger.js';
 
@@ -933,18 +935,20 @@ export class BuiltinScheduler implements ISchedulerProvider {
       return;
     }
     this.lastTickAt = Date.now();
-    for (const receipt of receipts) {
-      void this.executeJob(receipt).catch(() =>
-        this.observe(() =>
-          this.options.logger?.warn('Scheduler execution lifecycle failed', {
-            jobId: receipt.jobId,
-            runId: receipt.id,
-            targetKind: receipt.job.target?.kind ?? 'untargeted',
-            errorClass: 'SchedulerExecutionError',
-          }),
-        ),
-      );
-    }
+    for (const receipt of receipts) this.executeInBackground(receipt);
+  }
+
+  private executeInBackground(receipt: SchedulerDispatchReceipt): void {
+    void this.executeJob(receipt).catch(() =>
+      this.observe(() =>
+        this.options.logger?.warn('Scheduler execution lifecycle failed', {
+          jobId: receipt.jobId,
+          runId: receipt.id,
+          targetKind: receipt.job.target?.kind ?? 'untargeted',
+          errorClass: 'SchedulerExecutionError',
+        }),
+      ),
+    );
   }
 
   /** Single-flight: a slow poll is never overlapped by the next tick's. */
@@ -2056,6 +2060,15 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (opts.cron !== undefined && opts.schedule !== undefined) {
       throw new Error('Use either cron or schedule, not both');
     }
+    if (
+      opts.eventTrigger !== undefined &&
+      (opts.eventTrigger.kind !== 'inbound-webhook' ||
+        !isInboundWebhookTokenId(opts.eventTrigger.tokenId) ||
+        opts.cron !== undefined ||
+        opts.schedule !== undefined ||
+        opts.target?.kind !== 'conversation')
+    )
+      throw new Error('An event trigger requires a conversation and no timer');
     if (opts.monitor) {
       // Validate at the durable configuration boundary, not after a timer
       // wakes. This also keeps the fixed-host/SSRF policy out of UI-only code.
@@ -2076,6 +2089,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
       ...(displayName ? { displayName } : {}),
       cron: opts.cron,
       schedule,
+      ...(opts.eventTrigger ? { eventTrigger: opts.eventTrigger } : {}),
       prompt: opts.prompt,
       // A monitor has exactly one Task-Agent authority: monitor.agentId.
       // Never persist a second scheduler-level agent that could diverge.
@@ -2114,6 +2128,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
               displayName,
               cron: opts.cron,
               schedule,
+              eventTrigger: opts.eventTrigger,
               prompt: opts.prompt,
               agent: opts.agent,
               // What the job will do, defaults applied: an omitted field and
@@ -2404,6 +2419,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
       throw new Error(PROJECT_JOB_EXCLUSIVE_MESSAGE);
   }
 
+  containsClaimedJob(runId: string, jobNamePrefix: string): boolean {
+    const found = this.ledger.containsClaimedJob(runId, jobNamePrefix);
+    return found.kind === 'available' && found.value;
+  }
+
   /** #5069: why a manual run of this job is refused now, if it is. */
   private heldRunRefusal(target: string): string | undefined {
     const predicate = this.heldJobPredicate();
@@ -2562,6 +2582,28 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (claimed.kind === 'busy')
       throw new Error(`Job '${target}' is already running`);
     return this.executeManualClaim(target, claimed.receipt);
+  }
+
+  startWebhookEvent(target: string, admission: SchedulerWebhookAdmission) {
+    if (this.stopping) throw new Error('Scheduler is stopping');
+    const claimed = this.ledger.claimManual(
+      target,
+      Date.now(),
+      undefined,
+      undefined,
+      admission,
+    );
+    if (claimed.kind === 'unavailable') throw storageError(claimed);
+    if (claimed.kind === 'busy') return { outcome: 'busy' } as const;
+    if (claimed.kind !== 'claimed') return;
+    const { receipt } = claimed;
+    const runId = createScheduleRunId(
+      this.id,
+      receipt.job.name,
+      `${receipt.id}-${receipt.attempt}`,
+    );
+    this.executeInBackground(receipt);
+    return { outcome: 'started', runId } as const;
   }
 
   prepareStarterManualIntent(operationId: string): PreparedStarterScheduledRun {

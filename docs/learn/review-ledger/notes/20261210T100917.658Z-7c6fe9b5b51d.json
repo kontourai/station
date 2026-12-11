@@ -1,0 +1,7 @@
+{
+  "revision": "89bf2db56fa3f6ba40b49b3e39504d811808e5fe",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the Task worktree read projection against the shared contract, store and branch restore. The API lists the new reason when another checkout needs the branch.","inputs":["docs/reference/api.md","packages/contracts/src/task-graph.ts"]}
+  ]
+}

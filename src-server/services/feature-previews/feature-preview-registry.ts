@@ -101,7 +101,13 @@ export class FeaturePreviewRegistry {
       id: 'several-model-start',
       label: 'Start on several models',
       description:
-        'Start one request on up to four models in a worktree Project. Each chat bills separately.',
+        'Start one request on up to four model and effort choices in a worktree Project.',
+    });
+    this.rememberConsumer({
+      id: 'send-and-start-another',
+      label: 'Send and start another',
+      description:
+        'Send from the chat dock and keep a fresh draft open with the same setup.',
     });
     this.rememberConsumer({
       id: 'task-capabilities',
@@ -206,6 +212,11 @@ export class FeaturePreviewRegistry {
       label: 'Engine program and environment',
       description:
         'On the engine page, choose the program an engine starts and, for Claude Code and Codex, add write-only environment variables. Changing either needs permission to run commands.',
+    });
+    this.rememberConsumer({
+      id: 'usage-views',
+      label: 'Usage views',
+      description: 'Chart recorded usage and save custom views on this device.',
     });
     this.state = new GrantsFileStore<FeaturePreviewState>({
       filePath: featurePreviewStatePath(homeDir),

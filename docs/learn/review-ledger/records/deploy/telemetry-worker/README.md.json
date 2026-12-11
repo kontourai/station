@@ -22,7 +22,9 @@
 
     "packages/telemetry-broker/passive-signals.mjs",
 
-    "src-server/services/telemetry-publisher-service.ts"
+    "src-server/services/telemetry-publisher-service.ts",
+
+    "deploy/telemetry-worker/src/insights-explorer.ts"
   ],
 
   "checks": []
