@@ -1,0 +1,17 @@
+{
+  "revision": "9c2045465a4315ad524bec4cb01d5b200c2aba13",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the public SDK inventory against the merged package exports. Traced chat binding, linking and delivery through digest-bound admission, then checked that revocation only requires a configured adapter and current operator authority. Reviewed the chat safe-mode, legacy-grant, and persisted revocation controls.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md","src-server/domain/config-loader-agents.ts","src-server/routes/plugins/__tests__/plugin-operational-contribution-routes.test.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/chat-apps/chat-app-core.ts","src-server/services/chat-apps/chat-identity-links.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced the preview, boot safe mode, plugin recovery disable and digest-bound grants to adapter admission and the plugin catalog. Checked that existing links can be revoked for configured adapters while admission is blocked, and reviewed the Discord and Standing Agents composition alongside main's recovery behavior.","inputs":["docs/guides/plugins.md","src-server/services/chat-apps/chat-app-core.ts","src-server/services/chat-apps/chat-identity-links.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the Standing Agents and plugin operational contribution preview rows against the merged registrations and routes. Hosts supply chat adapters and can revoke links while admission is unavailable. Turning off the plugin contribution preview still stops new sends.","inputs":["docs/user/settings.md","src-server/services/chat-apps/chat-app-core.ts","src-server/services/chat-apps/chat-identity-links.ts"]},
+
+    {"path":"README.md","note":"Checked the plugin guide links under customization and the SDK. The guide still covers plugin setup, permissions, inspection and recovery. Host-side revocation leaves this onboarding route accurate.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the plugin entry in the integration routing table against the revised author guide. It still directs authors to installed examples, permission review, successful use, revocation and removal.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the getting-started extension setup and its referenced plugin guide. The host-only change lets a caller revoke a configured adapter's link while admission is blocked and adds no setup step or Settings control.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]}
+  ]
+}

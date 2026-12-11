@@ -106,6 +106,7 @@ describe('STATION_RESERVED_PLUGIN_IDENTITIES', () => {
       'home-role',
       'host-approvals',
       'install',
+      'operational-contributions',
       'preview',
       'recovery-backups',
       'reload',

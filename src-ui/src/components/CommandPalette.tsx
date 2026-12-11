@@ -158,6 +158,7 @@ export function CommandPalettePanel({
   bounds,
   coarsePointer = false,
   sheet = false,
+  restoreFocusOnClose,
   children,
 }: {
   id?: string;
@@ -166,6 +167,7 @@ export function CommandPalettePanel({
   bounds?: Pick<CSSProperties, 'top' | 'left' | 'width' | 'height'>;
   coarsePointer?: boolean;
   sheet?: boolean;
+  restoreFocusOnClose?: boolean;
   children: ReactNode;
 }) {
   const overlay = useContext(PaletteOverlayContext);
@@ -177,6 +179,7 @@ export function CommandPalettePanel({
       historyMode="none"
       sheetGesture={false}
       preserveInitialFocus
+      restoreFocusOnClose={restoreFocusOnClose}
       onClose={overlay.onClose}
       ariaLabel={label}
       overlayStyle={

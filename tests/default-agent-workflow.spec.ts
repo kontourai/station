@@ -2,6 +2,7 @@ import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
+import { buildThreadUsageTree } from '@kontourai/station-shared/thread-usage-tree';
 import { expect, test } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
@@ -94,8 +95,7 @@ async function seedDefaultAgentRoutes(
   await installMockOrchestrationEventWindow(page, 'ollama');
   // Without a read-model the dock reports "Session record missing." for the
   // thread this fixture just started, and the chat never adopts its
-  // conversation id — so `/stats` answers "No conversation ID available" for a
-  // conversation that plainly exists. Reported from the executed turns, so it
+  // conversation id — so chat-scoped commands cannot target the conversation. Reported from the executed turns, so it
   // cannot claim a session the test never started.
   await page.route('**/api/orchestration/sessions/read-model', (route) =>
     route.fulfill(
@@ -313,8 +313,7 @@ async function seedDefaultAgentRoutes(
           data: {
             // Required by `parseConversationStatsResponse`
             // (`packages/contracts/src/runtime.ts:137-168`); without it the
-            // whole payload is rejected and `/stats` renders
-            // "Invalid conversation stats response".
+            // Usage inspector rejects the whole payload.
             modelId: 'llama3.2',
             contextTokens: 120,
             contextWindowPercentage: 1.5,
@@ -640,10 +639,40 @@ test.describe('Default agent workflow', () => {
     await emitDefaultReply(page, threadId!);
     await expect(page.locator('body')).toContainText('Hi from Station!');
 
+    await page.route(
+      `**/api/orchestration/conversations/${encodeURIComponent(threadId!)}/usage-tree`,
+      (route) =>
+        route.fulfill(
+          json({
+            success: true,
+            data: buildThreadUsageTree({
+              conversationId: threadId!,
+              threadId: threadId!,
+              provider: 'ollama',
+              receipts: [],
+              subagents: [],
+              delegates: [],
+            }),
+          }),
+        ),
+    );
+    const pathnameBeforeUsage = new URL(page.url()).pathname;
     await closeRunSetup(page);
-    await textarea.fill('/stats');
+    await textarea.fill('/usage');
     await sendButton.click();
-    await expect(page.locator('body')).toContainText('Conversation Statistics');
+    await expect(page).toHaveURL(
+      (url) => url.pathname === `/usage/${encodeURIComponent(threadId!)}`,
+    );
+    const usage = page.getByRole('tabpanel', { name: 'Usage', exact: true });
+    await expect(
+      usage.getByRole('heading', { name: 'This chat used', exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Close inspector', exact: true })
+      .click();
+    await expect(usage).toBeHidden();
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === pathnameBeforeUsage);
 
     const transcript = page.getByRole('log', {
       name: 'Conversation transcript',
