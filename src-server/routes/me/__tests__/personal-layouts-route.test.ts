@@ -964,62 +964,86 @@ describe('promote a Board into a project (#2062)', () => {
     ).toBe(false);
   });
 
-  test('a name the project already uses is a 409 that moves nothing', async () => {
-    const { dir, storage, app } = await seededWithProjects();
-    await createBoard(app, 'alice-laptop', { slug: 'daily', name: 'My Board' });
-    await storage.createLayout('demo', {
-      id: 'someone-elses-layout',
-      projectSlug: 'demo',
-      slug: 'daily',
-      type: 'custom',
-      name: 'The project already had this',
-      config: {},
-      createdAt: NOW,
-      updatedAt: NOW,
-    });
-
-    const refused = await promote(app, 'alice-laptop', 'daily', {
-      projectSlug: 'demo',
-    });
-    expect(refused.status).toBe(409);
-    // Neither half happened: the Board is still personal and the project's
-    // existing Layout is untouched.
-    expect(existsSync(join(personalDir(dir, alice), 'daily.json'))).toBe(true);
-    expect(storage.getLayout('demo', 'daily').id).toBe('someone-elses-layout');
-  });
-
-  test('a promote interrupted after the create completes on the next call', async () => {
+  test('moves to a free project address without renaming the Board', async () => {
     const { dir, storage, app } = await seededWithProjects();
     const created = await createBoard(app, 'alice-laptop', {
       slug: 'daily',
-      name: 'Daily',
+      name: 'Daily brief',
     });
-    const board = (await json<{ data: { id: string } }>(created)).data;
+    expect(created.status).toBe(201);
+    const {
+      data: { id, createdAt },
+    } = await json<{ data: { id: string; createdAt: string } }>(created);
+    for (const slug of ['daily', 'daily-2']) {
+      await storage.createLayout('demo', {
+        id: `existing-${slug}`,
+        projectSlug: 'demo',
+        slug,
+        type: 'custom',
+        name: 'Existing project view',
+        config: {},
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+    }
 
-    // The crash window this order deliberately accepts: the project copy
-    // landed, the personal delete did not. Reproduced by performing only the
-    // first half through the same storage the route uses.
-    await storage.createLayout('demo', {
-      id: board.id,
-      projectSlug: 'demo',
-      slug: 'daily',
-      type: 'custom',
-      name: 'Daily',
-      config: {},
-      createdAt: NOW,
-      updatedAt: NOW,
-    });
-    expect(existsSync(join(personalDir(dir, alice), 'daily.json'))).toBe(true);
-
-    const resumed = await promote(app, 'alice-laptop', 'daily', {
+    const moved = await promote(app, 'alice-laptop', 'daily', {
       projectSlug: 'demo',
     });
-    expect(resumed.status).toBe(200);
-    // Resumed, not refused: the occupant carries this Board's own id, so it is
-    // the interrupted promote's own work rather than a name collision.
+    expect(moved.status).toBe(200);
+    expect(await json<{ data: LayoutMetadata }>(moved)).toMatchObject({
+      data: { id, name: 'Daily brief', slug: 'daily-3', projectSlug: 'demo' },
+    });
+    expect(storage.getLayout('demo', 'daily-3')).toMatchObject({
+      id,
+      createdAt,
+      name: 'Daily brief',
+    });
     expect(existsSync(join(personalDir(dir, alice), 'daily.json'))).toBe(false);
-    expect(storage.getLayout('demo', 'daily').id).toBe(board.id);
+    expect(storage.getLayout('demo', 'daily').id).toBe('existing-daily');
+    expect(storage.getLayout('demo', 'daily-2').id).toBe('existing-daily-2');
   });
+
+  test.each(['daily', 'daily-2'])(
+    'resumes an interrupted move already published at %s',
+    async (destinationSlug) => {
+      const { dir, storage, app } = await seededWithProjects();
+      const created = await createBoard(app, 'alice-laptop', {
+        slug: 'daily',
+        name: 'Daily',
+      });
+      const board = (await json<{ data: { id: string } }>(created)).data;
+
+      // The first move used an alternate address. Its personal delete did not
+      // finish, and the original project address is free by the time we retry.
+      await storage.createLayout('demo', {
+        id: board.id,
+        projectSlug: 'demo',
+        slug: destinationSlug,
+        type: 'custom',
+        name: 'Daily',
+        config: {},
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+      expect(existsSync(join(personalDir(dir, alice), 'daily.json'))).toBe(
+        true,
+      );
+
+      const resumed = await promote(app, 'alice-laptop', 'daily', {
+        projectSlug: 'demo',
+      });
+      expect(resumed.status).toBe(200);
+      // Resumed, not refused: the occupant carries this Board's own id, so it is
+      // the interrupted promote's own work rather than a name collision.
+      expect(existsSync(join(personalDir(dir, alice), 'daily.json'))).toBe(
+        false,
+      );
+      expect(storage.listLayouts('demo')).toMatchObject([
+        { id: board.id, slug: destinationSlug },
+      ]);
+    },
+  );
 
   test('an interrupted move cannot discard a personal Board edited after the Project copy was created', async () => {
     const { dir, storage, app } = await seededWithProjects();
