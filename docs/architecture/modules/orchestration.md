@@ -1844,6 +1844,14 @@ The per-thread queue orders captures with each other, not with engine effects.
 The checkpoint mutation lock coordinates capture, retention, and restore; it
 does not turn a phase label into proof of exact pre-turn or post-turn state.
 
+**Turn patch comments.** The Chat workspace and Parallel worktree changes
+previews expose inline feedback through the authorized checkpoint read. Station
+binds each comment to a Session, turn, observed checkpoint pair, file, diff side,
+and line. Creation rechecks the current principal and Session authority before
+saving the authenticated author. The composer carries the comment as removable
+context. The local foreground send records the outgoing request key on the
+author's comment after accepting the message or queuing it in the Session inbox.
+
 **Restore boundary.** `CheckpointRestoreService.preview` binds a short-lived
 preview to the caller, Session/turn/phase, checkpoint identity, and current
 tree. It shows at most 200 paths and reports truncation. Confirmation rechecks
