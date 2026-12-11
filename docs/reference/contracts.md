@@ -1259,6 +1259,7 @@ non-retryable.
 | `async_event_queue_consumer_conflict` | `conflict` | `false` |
 | `foreground_invocation_unavailable` | `conflict` | `false` |
 | `delegation_attempt_capacity` | `busy` | `true` |
+| `delegation_attempt_indeterminate` | `indeterminate` | `false` |
 | `create_request_capacity` | `busy` | `true` |
 | `create_request_conflict` | `conflict` | `false` |
 | `create_request_indeterminate` | `indeterminate` | `false` |

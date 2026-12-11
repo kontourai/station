@@ -22,15 +22,17 @@ import {
   parseCustomAppearance,
 } from '@kontourai/station-contracts/custom-appearance';
 import {
+  CUSTOM_APPEARANCE_CACHE_KEY,
+  CUSTOM_APPEARANCE_SAFE_SESSION_KEY,
+} from './cache';
+
+import {
   decisionSurfaceMounted,
   subscribeDecisionSurfaces,
 } from './decision-surfaces';
 import { customPaletteCss } from './palette-css';
 import { constructedSheetsSupported, sanitizeCustomCss } from './sanitize-css';
 import { customAppearanceVisualCss } from './visual-css';
-
-export const CUSTOM_APPEARANCE_CACHE_KEY = 'station-custom-appearance-v1';
-const SAFE_SESSION_KEY = 'station-custom-appearance-safe';
 
 interface Applied {
   appearance: CustomAppearance;
@@ -64,10 +66,10 @@ function readSafeMode(): boolean {
     if (
       params.get(CUSTOM_APPEARANCE_SAFE_PARAM) === CUSTOM_APPEARANCE_SAFE_VALUE
     ) {
-      sessionStorage.setItem(SAFE_SESSION_KEY, '1');
+      sessionStorage.setItem(CUSTOM_APPEARANCE_SAFE_SESSION_KEY, '1');
       return true;
     }
-    return sessionStorage.getItem(SAFE_SESSION_KEY) === '1';
+    return sessionStorage.getItem(CUSTOM_APPEARANCE_SAFE_SESSION_KEY) === '1';
   } catch {
     return false;
   }
@@ -239,7 +241,7 @@ export function withoutCustomCss<T>(read: () => T): T {
 /** Leave safe mode in this tab. */
 export function leaveCustomAppearanceSafeMode(): void {
   try {
-    sessionStorage.removeItem(SAFE_SESSION_KEY);
+    sessionStorage.removeItem(CUSTOM_APPEARANCE_SAFE_SESSION_KEY);
   } catch {
     // Nothing to forget.
   }

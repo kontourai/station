@@ -2236,31 +2236,55 @@ export class PeerDelegationAttemptDuplicateError extends Error {
   }
 }
 
+export const PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE =
+  'The selected Station did not confirm the delegation attempt. It may have started. Check the original attempt before starting another.';
+
+export class PeerDelegationAttemptIndeterminateError extends Error {
+  readonly code = 'delegation_attempt_indeterminate';
+
+  constructor(
+    readonly attemptId: string,
+    readonly environmentId: string,
+  ) {
+    super(PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE);
+    this.name = 'PeerDelegationAttemptIndeterminateError';
+  }
+}
+
 /**
- * The portable peer dispatch's own poster: identical wire behavior to
- * {@link postCanonical} for success, but on a non-2xx it consults
- * {@link peerPortableRefusalFor} BEFORE falling back to the plain-error
- * path, so a receiver's closed portable refusal keeps its code and 403 at
- * this Station. A receiver's 409 attempt-duplicate outcome keeps ITS code
- * and attempt reference (#485). Non-portable delegation keeps
- * `postCanonical` byte-for-byte.
+ * A claimed peer dispatch needs a receipt with the initial turn. Without
+ * one, preserve the attempt identity unless the peer reported a typed
+ * refusal or duplicate outcome.
  */
-async function postPeerPortableDelegation<T>(
-  target: Pick<DelegationTarget, 'apiBase' | 'requestOptions' | 'kind'>,
+async function postPeerPortableDelegation(
+  target: Pick<
+    DelegationTarget,
+    'apiBase' | 'requestOptions' | 'kind' | 'environmentId'
+  >,
   path: string,
   body: unknown,
   unavailableMessage: string,
-): Promise<T> {
+  attemptId?: string,
+): Promise<DelegatedTaskHandle> {
+  const trackedAttemptId = target.kind === 'peer' ? attemptId : undefined;
+  const missingReceipt = () =>
+    trackedAttemptId
+      ? new PeerDelegationAttemptIndeterminateError(
+          trackedAttemptId,
+          target.environmentId,
+        )
+      : new Error(unavailableMessage);
   let response: Response;
   try {
     response = await postDelegationJson(target, path, body);
   } catch {
-    throw new Error(unavailableMessage);
+    throw missingReceipt();
   }
-  let payload: (ApiEnvelope<T> & PeerPortableErrorEnvelope) | null;
+  type CreateReply = ApiEnvelope<DelegatedTaskHandle> &
+    PeerPortableErrorEnvelope;
+  let payload: CreateReply | null;
   try {
-    payload = (await response.json()) as ApiEnvelope<T> &
-      PeerPortableErrorEnvelope;
+    payload = (await response.json()) as CreateReply;
   } catch {
     payload = null;
   }
@@ -2279,12 +2303,22 @@ async function postPeerPortableDelegation<T>(
     }
     const refusal = peerPortableRefusalFor(response.status, payload);
     if (refusal) throw refusal;
-    throw new Error(unavailableMessage);
+    throw missingReceipt();
   }
-  if (!payload?.success || payload.data === undefined) {
-    throw new Error(unavailableMessage);
+  const handle = payload?.data;
+  if (
+    payload?.success !== true ||
+    handle === undefined ||
+    (trackedAttemptId &&
+      (handle?.status !== 'dispatched' ||
+        !optionalString(handle.taskId) ||
+        !optionalString(handle.turnId) ||
+        handle.target?.kind !== 'agent' ||
+        !optionalString(handle.target.id)))
+  ) {
+    throw missingReceipt();
   }
-  return payload.data;
+  return handle;
 }
 
 /**
@@ -6100,7 +6134,7 @@ export async function delegateTask(
     // (#485). Non-portable peer dispatch below keeps the plain postCanonical
     // path.
     const remoteHandle = portableIntent
-      ? await postPeerPortableDelegation<DelegatedTaskHandle>(
+      ? await postPeerPortableDelegation(
           selectedTarget,
           '/api/orchestration/delegations',
           {
@@ -6120,6 +6154,7 @@ export async function delegateTask(
               : {}),
           },
           'The selected Station could not start the delegated task',
+          input.delegationAttemptId,
         )
       : await postCanonical<DelegatedTaskHandle>(
           selectedTarget,

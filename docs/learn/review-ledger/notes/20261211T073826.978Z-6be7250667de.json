@@ -1,0 +1,7 @@
+{
+  "revision": "e5072255ba31f6575472ef26a26d347c6e82febc",
+
+  "notes": [
+    {"path":"docs/design/remote-execution-preparation.md","note":"Reviewed the sender capability proof. The older peer still refuses before the request is sent and the advertising peer receives the exact preparation requirement. Its fixture now returns the Task, initial turn, agent target and dispatched status of an accepted attempt.","inputs":["src-server/tools/__tests__/station-control-delegation-preparation.test.ts"]}
+  ]
+}
