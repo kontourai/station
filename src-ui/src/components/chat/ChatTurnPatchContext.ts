@@ -8,6 +8,7 @@ export interface ChatTurnPatchTarget {
   sessionId: string;
   turnId: string;
   station?: StationStateScope;
+  host?: boolean;
 }
 
 export const ChatTurnPatchContext = createContext<

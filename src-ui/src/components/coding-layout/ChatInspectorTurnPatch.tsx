@@ -23,13 +23,15 @@ export function ChatInspectorTurnPatch({
   target: ChatTurnPatchTarget;
 }) {
   const { apiBase, scope, sessionId, turnId, station } = target;
+  const canReview = () =>
+    scope.isCurrent() && (station ? station.isCurrent() : target.host === true);
   const previews = useFeaturePreviewsQuery(
     apiBase,
-    { enabled: scope.isCurrent() && !!station?.isCurrent() },
+    { enabled: canReview() },
     scope,
   );
   const reviewing =
-    !!station?.isCurrent() &&
+    canReview() &&
     previews.data?.some(
       (preview) => preview.id === 'chat-workspace' && preview.enabled,
     ) === true;
@@ -69,7 +71,7 @@ export function ChatInspectorTurnPatch({
   });
 
   const attach = (comment: TurnPatchComment) => {
-    if (!station?.isCurrent() || !scope.isCurrent())
+    if (!canReview())
       throw new Error('Open this chat to attach the comment.');
     const key = activeChatsStore.getChatKeyForExecutionSession(
       sessionId,

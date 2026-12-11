@@ -50,7 +50,17 @@ export function TurnChanges({
   const [expanded, setExpanded] = useState(false);
   const patch =
     enabled && scope
-      ? { apiBase, scope, sessionId, turnId, station: target?.station }
+      ? {
+          apiBase,
+          scope,
+          sessionId,
+          turnId,
+          station: target?.station,
+          host:
+            apiBase === host.apiBase &&
+            hostScope?.isCurrent() === true &&
+            scope.authorityKey === hostScope.authorityKey,
+        }
       : null;
   return (
     <>
