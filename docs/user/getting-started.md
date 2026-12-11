@@ -742,7 +742,7 @@ on, Overview lists the Project's Tasks under what each needs next:
 
 | Group | Contains |
 | --- | --- |
-| **Waiting on you** | The run needs input or approval, failed, or the Task is marked blocked or asks a question |
+| **Needs you** | The run needs input or approval, failed, or the Task is marked blocked or asks a question |
 | **Ready for review** | A pull request or result to review. A ready pull request nobody armed to merge says **Not queued** |
 | **Working** | The run is moving |
 | **Landing** | Every open pull request has auto-merge on or is in the merge queue, or is approved and waiting on checks |
@@ -754,7 +754,7 @@ its pull request with its checks. Select the row to open the Task, or the pull
 request to open it. A Task that was resolved for being idle has a **⋯** menu
 with **Reopen**, which puts it back in its group and restarts the 7 days. A dot
 on the Project in the sidebar and in the Room header means something is
-Waiting on you. Not-started Tasks stay on the **Tasks** board.
+Needs you. Not-started Tasks stay on the **Tasks** board.
 
 Project settings → **Overview and notifications** sets how long an Idle Task
 waits before it resolves (or **Never**), and when this Project notifies you:
@@ -1513,8 +1513,7 @@ discard it**. In a short chat dock, look for **Discard…** by the composer
 controls if the transcript has too little room. The unconfirmed message does
 not hold back later messages.
 
-The chat status says **Needs input** for questions and **Needs approval** for
-tool permissions. Approval takes priority when both wait. Background work keeps
+The chat status says **Needs you** for both questions and tool permissions. Approval takes priority when both wait. Background work keeps
 its count and elapsed time visible after the main turn ends. Elapsed time uses
 words such as **2m 1s**.
 
@@ -1682,7 +1681,7 @@ Home, and the Tasks board card and Project task row of a Task it runs, show
 **Agent plan 3/5** and a thin bar. It is the agent's newest plan in that
 Session's latest turn, refreshed every few seconds while the Session is
 running or needs you, or while the Task is in progress or blocked.
-**Ended** follows the count when a turn stops or fails with steps open.
+**Canceled** or **Failed** follows the count when a turn ends with steps open.
 **Needs you** appears when the Session is waiting for input or approval. There is no bar without a plan, for a plan from an earlier
 turn, on Drafts, on Home's one-line **Earlier** rows, on rows from another
 Station, or on done and canceled Tasks. The count is agent-reported: it never

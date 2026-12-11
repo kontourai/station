@@ -409,7 +409,7 @@ describe('#2316 inline approval card', () => {
     }
   });
 
-  test('the fallback live row receives the known input kind before coarse process status', async () => {
+  test('the fallback live row shows Needs you for a known input request before coarse process status', async () => {
     windowEvents.current = [];
     stubFetch(() => Response.json({ success: true, data: [] }));
     renderCard(
@@ -424,7 +424,7 @@ describe('#2316 inline approval card', () => {
     );
     await waitFor(() =>
       expect(screen.getByTestId('streaming-message').dataset.statusLabel).toBe(
-        'Needs input',
+        'Needs you',
       ),
     );
   });
@@ -1721,12 +1721,12 @@ describe('#2316 inline approval card', () => {
         screen.queryByRole('region', { name: 'Approvals waiting on you' }),
       ).toBeNull();
       // It says it never ran, rather than reading as a call with no result.
-      expect(screen.getByText('Cancelled')).toBeTruthy();
+      expect(screen.getByText('Canceled')).toBeTruthy();
       expect(screen.queryByText('No result recorded')).toBeNull();
     },
   );
 
-  test('a card whose request was settled as cancelled reads Cancelled', async () => {
+  test('a card whose request was settled as cancelled reads Canceled', async () => {
     sequence = 0;
     windowEvents.current = [
       ...claudeBashAwaitingApproval(),
@@ -1738,7 +1738,7 @@ describe('#2316 inline approval card', () => {
     ];
     stubFetch(() => Response.json({ success: true, data: {} }));
     renderCard();
-    expect(await screen.findByText('Cancelled')).toBeTruthy();
+    expect(await screen.findByText('Canceled')).toBeTruthy();
     expect(screen.queryByText('No result recorded')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
   });

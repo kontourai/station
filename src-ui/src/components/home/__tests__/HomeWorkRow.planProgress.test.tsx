@@ -134,7 +134,7 @@ describe("Home rows show the Session's agent-reported plan (#4695)", () => {
     renderRow(session({ lifecycleState: 'needs_input', hasActiveTurn: false }));
     expect(
       screen.getByRole('img', {
-        name: 'Agent-reported plan: 1 of 2 steps done, waiting',
+        name: 'Agent-reported plan: 1 of 2 steps done, Needs you',
       }).textContent,
     ).toBe('Agent plan 1/2 · Needs you');
     cleanup();
@@ -155,9 +155,9 @@ describe("Home rows show the Session's agent-reported plan (#4695)", () => {
     renderRow(session({ lifecycleState: 'failed', hasActiveTurn: false }));
     expect(
       screen.getByRole('img', {
-        name: 'Agent-reported plan: 1 of 2 steps done, stopped',
+        name: 'Agent-reported plan: 1 of 2 steps done, Failed',
       }).textContent,
-    ).toBe('Agent plan 1/2 · Ended');
+    ).toBe('Agent plan 1/2 · Failed');
     expect(useOrchestrationSessionActivityQuery).toHaveBeenCalledWith(
       'thread-1',
       undefined,

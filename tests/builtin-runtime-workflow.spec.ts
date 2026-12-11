@@ -951,7 +951,7 @@ test.describe('Built-in runtime chat workflows', () => {
       page.getByRole('log', { name: 'Conversation transcript' }),
     ).toContainText('secret.txt');
     const approvalQueue = page.getByRole('button', {
-      name: 'Needs approval — show the request',
+      name: 'Needs you — show the request',
     });
     await expect(approvalQueue).toBeVisible({ timeout: 10_000 });
     const approvalPanel = page.getByTestId('approval-queue-panel');

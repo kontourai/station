@@ -4116,7 +4116,7 @@ function projectOverviewScreens(): Screen[] {
             }
             const overview = page.locator('.project-overview');
             for (const label of [
-              'Waiting on you',
+              'Needs you',
               'Ready for review',
               'Working',
               'Landing',
@@ -9595,7 +9595,7 @@ const SCREENS: Screen[] = [
               page
                 .getByTestId('inbox-row')
                 .getByRole('button', {
-                  name: /^Toolbar layout.*Waiting on you.*No project.*unsent draft$/,
+                  name: /^Toolbar layout.*Needs you.*No project.*unsent draft$/,
                 })
                 .first(),
             ).toBeAttached();

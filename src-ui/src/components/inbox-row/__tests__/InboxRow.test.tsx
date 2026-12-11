@@ -238,6 +238,13 @@ describe('the row says exactly what the ladder says', () => {
     expect(statusText()).toBe('Working');
   });
 
+  it('draws a square for a canceled row', () => {
+    renderRow(rowFor({ lifecycleState: 'canceled' }));
+    expect(statusText()).toBe('Canceled');
+    const icon = screen.getByTestId('inbox-row-status').querySelector('svg');
+    expect(icon?.querySelector('path')?.getAttribute('d')).toBe('M4 4h8v8H4z');
+  });
+
   it('a needs-approval row shows the status and opens the chat; it offers no inline decision', () => {
     const onActivate = vi.fn();
     const row = rowFor({
