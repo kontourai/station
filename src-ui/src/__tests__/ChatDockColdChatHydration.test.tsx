@@ -307,12 +307,17 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     await importOriginal<typeof import('@kontourai/station-sdk')>();
   return {
     ...actual,
-    getJson: (...args: Parameters<typeof actual.getJson>) =>
-      args[0] ===
-        'http://test.local/api/connections/future-engine-local/quota' &&
-      accountRead.quota
-        ? Promise.resolve(Response.json(accountRead.quota))
-        : actual.getJson(...args),
+    getJson: async (...args: Parameters<typeof actual.getJson>) => {
+      if (
+        args[0] ===
+          'http://test.local/api/connections/future-engine-local/quota' &&
+        accountRead.quota
+      ) {
+        accountRead.quotaReads++;
+        return Response.json(accountRead.quota);
+      }
+      return actual.getJson(...args);
+    },
     fetchConversationById: (...args: unknown[]) =>
       fetchConversationById(...args),
     telemetry: { track: () => {} },
