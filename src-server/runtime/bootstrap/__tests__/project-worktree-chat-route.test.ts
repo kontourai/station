@@ -341,13 +341,7 @@ describe('Project worktrees through the chat route', () => {
     return data.sessionId;
   }
 
-  test('refuses a forced new worktree under a managed current-checkout lock', async () => {
-    const station = chatStation(
-      projectFixture(),
-      0,
-      { enabled: true },
-      'shared',
-    );
+  function lockWorkspaceToCurrentCheckout() {
     const location = '/test/workspace-policy.json';
     const document = decodeManagedPolicy(location, {
       kind: 'value',
@@ -365,6 +359,16 @@ describe('Project worktrees through the chat route', () => {
       digest: managedPolicyDigest(document),
       summary: summarizeManagedPolicy(document),
     });
+  }
+
+  test('refuses a forced new worktree under a managed current-checkout lock', async () => {
+    const station = chatStation(
+      projectFixture(),
+      0,
+      { enabled: true },
+      'shared',
+    );
+    lockWorkspaceToCurrentCheckout();
 
     const response = await station.send('managed-chat', 'start', 'worktree');
     expect(response.status, await response.clone().text()).toBe(403);
@@ -376,9 +380,13 @@ describe('Project worktrees through the chat route', () => {
     expect(station.adapter.starts).toHaveLength(0);
   });
 
-  test.each(['not-git', 'commit'] as const)(
-    'reports %s availability for a current-checkout Project through chat-defaults',
-    async (worktreeBase) => {
+  test.each([
+    { worktreeBase: 'not-git', locked: false },
+    { worktreeBase: 'commit', locked: false },
+    { worktreeBase: 'commit', locked: true },
+  ] as const)(
+    'reports $worktreeBase availability and lock $locked through chat-defaults',
+    async ({ worktreeBase, locked }) => {
       const fixture = projectFixture();
       const workingDirectory =
         worktreeBase === 'commit'
@@ -398,8 +406,9 @@ describe('Project worktrees through the chat route', () => {
         name: 'Shared checkout Project',
         slug: 'shared-checkout',
         workingDirectory,
-        defaultWorkspaceIsolation: 'shared',
+        defaultWorkspaceIsolation: locked ? 'worktree' : 'shared',
       });
+      if (locked) lockWorkspaceToCurrentCheckout();
 
       async function readDefaults() {
         const response = await runtime['codexToolDispatch']!(
@@ -418,7 +427,7 @@ describe('Project worktrees through the chat route', () => {
       );
       expect(await readDefaults()).toHaveProperty('data.workspaceChoice', {
         defaultMode: 'shared',
-        locked: false,
+        locked,
         worktreeBase,
       });
     },

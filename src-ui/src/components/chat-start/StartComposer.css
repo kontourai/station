@@ -391,10 +391,11 @@
 }
 .control.start-composer__workspace {
   height: 28px;
-  min-height: 28px;
+  min-height: var(--touch-target-min, 28px);
   min-width: 0;
   border: 1px solid var(--k-line);
   border-radius: var(--st-radius-pill);
+  padding-block: 0;
   padding-inline: var(--k-space-2) var(--k-space-6);
   background-color: transparent;
   color: var(--k-text-muted);

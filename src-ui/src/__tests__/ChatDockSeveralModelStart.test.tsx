@@ -2412,6 +2412,27 @@ test('allows a single start and hides Add model when the worktree base is unchec
   await act(async () => answer(0, 'worktree'));
 });
 
+test('blocks Start for a worktree-default Project in a non-Git folder', async () => {
+  fixture.workspacePreview = true;
+  fixture.worktreeBase = 'unchecked';
+  fixture.workspaceChoice = {
+    defaultMode: 'worktree',
+    locked: false,
+    worktreeBase: 'not-git',
+  };
+  await openDraft({ runSetup: false });
+  const start = screen.getByRole('button', { name: 'Start' });
+  expect(start).toHaveProperty('disabled', true);
+  const reason = document.getElementById(
+    start.getAttribute('aria-describedby') ?? '',
+  );
+  expect(reason?.textContent).toBe('A new worktree requires a Git repository.');
+  expect(fixture.dispatchStart).toBeDefined();
+  await act(async () => fixture.dispatchStart!());
+  expect(starts).toHaveLength(0);
+  expect(draftField().value).toBe(message);
+});
+
 test('describes why the workspace choice is disabled during a pending start', async () => {
   fixture.sendAnother = true;
   fixture.workspacePreview = true;
