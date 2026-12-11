@@ -382,7 +382,7 @@ test('the busiest project tile shows progress and retries a project-rollup failu
   ).not.toContain('Not reported');
   fixture.projectsStatus = 'error';
   view.rerender(<UsageViews />);
-  expect(screen.getByText('Couldn’t load project usage')).toBeTruthy();
+  expect(screen.getByText('Project usage is unavailable')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(fixture.retryProjects).toHaveBeenCalledOnce();
   fixture.projectsStatus = 'ready';

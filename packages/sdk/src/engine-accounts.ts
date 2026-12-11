@@ -182,7 +182,6 @@ const usageHistorySchema = z
                     id: z.string(),
                     label: z.string(),
                     usedPercent: z.number().min(0).max(100),
-                    scope: z.literal('account').optional(),
                     resetsAt: z.string().optional(),
                     durationSeconds: z.number().positive().optional(),
                   })
@@ -207,6 +206,7 @@ const engineAccountUsageSchema = z.union([
             id: z.string(),
             label: z.string(),
             usedPercent: z.number().min(0).max(100),
+            scope: z.literal('account').optional(),
             resetsAt: z.string().optional(),
             durationSeconds: z.number().positive().optional(),
             resetAfterSeconds: z.number().nonnegative().optional(),

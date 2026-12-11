@@ -470,7 +470,7 @@ function UsageViewResults({
           projectsRollup.error ? (
             <ErrorState
               variant="compact"
-              title="Couldn’t load project usage"
+              title="Project usage is unavailable"
               action={
                 <Button size="sm" onClick={() => void projectsRollup.refetch()}>
                   Retry
