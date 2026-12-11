@@ -59,6 +59,7 @@ import { useConfig } from './contexts/ConfigContext';
 import { KERNEL_RESERVED_SHORTCUTS } from './contexts/kernelReservedShortcuts';
 import { useModels } from './contexts/ModelsContext';
 import { useNavigation } from './contexts/NavigationContext';
+import { navigationStore } from './contexts/navigation-store';
 import {
   ProjectsProvider,
   useScopedProjectsQuery,
@@ -84,6 +85,11 @@ import { foldedDockRegion } from './regions/region-model';
 const loadVoicePill = () =>
   import('./components/voice/VoicePill').then((module) => ({
     default: module.VoicePill,
+  }));
+
+const loadStationHistoryInput = () =>
+  import('./hooks/useStationHistoryShortcuts').then((module) => ({
+    default: module.StationHistoryInput,
   }));
 
 const loadShortcutsCheatsheet = () =>
@@ -253,6 +259,7 @@ function App({
   const workspaceRoot = useRef<HTMLDivElement>(null);
   const visibility = useSurfaceVisibility();
   const chatWorkspaceEnabled = visibility.flags.has('chat-workspace');
+  const showNavigationHistory = visibility.flags.has('navigation-history');
   const measureChatWorkspace = chatWorkspaceEnabled && !isMobileViewport;
   const [geometry, setGeometry] = useState<ChatWorkspacePreview>();
   const chatWorkspace = (measureChatWorkspace && geometry) || {
@@ -330,6 +337,7 @@ function App({
   // Listen for path changes (back/forward navigation)
   useEffect(() => {
     const handlePathChange = () => {
+      if (navigationStore.traversalAwaitsGuard) return;
       setCurrentView(
         resolveCurrentLocation({ lastProject, lastProjectLayout }),
       );
@@ -816,6 +824,13 @@ function App({
                   Skip to content
                 </button>
                 {!isPanePopOut && <ProjectSidebar />}
+                {showNavigationHistory && !isPanePopOut && (
+                  <LazyBoundary
+                    load={loadStationHistoryInput}
+                    pending={null}
+                    componentProps={{}}
+                  />
+                )}
                 <div
                   className={`app__main${isPanePopOut ? ' app__main--pane-pop-out' : ''}${
                     isMobileDockFullscreen
@@ -827,6 +842,7 @@ function App({
                     <Header
                       currentView={displayCurrentView}
                       onNavigate={navigateToView}
+                      showNavigationHistory={showNavigationHistory}
                     />
                   )}
                   <ConnectionBannerSource />

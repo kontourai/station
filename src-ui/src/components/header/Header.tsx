@@ -8,6 +8,7 @@ import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
 import { MenuGlyph, SidebarGlyph } from '../icons/Glyph';
+import { LazyBoundary } from '../LazyBoundary';
 import { CommandPaletteEntry } from './CommandPaletteEntry';
 import { HeaderActions } from './HeaderActions';
 import { LayoutSwitcher } from './LayoutSwitcher';
@@ -15,6 +16,9 @@ import { RegionToolbarControls } from './RegionToolbarControls';
 import { useHeaderViewModel } from './useHeaderViewModel';
 import '../control-surfaces.css';
 import './Header.css';
+
+const loadNavigationHistoryControls = () =>
+  import('./NavigationHistoryControls');
 
 /**
  * A direct pane route's name, from the same pane-catalog query the route view
@@ -45,14 +49,20 @@ function PaneCrumb({
 interface HeaderProps {
   currentView?: NavigationView;
   onNavigate: (view: NavigationView) => void;
+  showNavigationHistory?: boolean;
 }
 
-export function Header({ currentView, onNavigate }: HeaderProps) {
+export function Header({
+  currentView,
+  onNavigate,
+  showNavigationHistory,
+}: HeaderProps) {
   const isMobile = useIsMobile();
   const { projectSidebarCollapsed } = useDeviceSettings();
   const { foldSidebar } = useChatWorkspacePreview();
   const { projects } = useProjects();
-  const { productName: configuredProductName } = usePlatformProfile();
+  const { productName: configuredProductName, isMobile: isMobileShell } =
+    usePlatformProfile();
   const productName = configuredProductName ?? 'Station';
   const {
     breadcrumb,
@@ -137,6 +147,14 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
           {productName}
         </span>
       </div>
+
+      {showNavigationHistory && !isMobile && !isMobileShell && (
+        <LazyBoundary
+          load={loadNavigationHistoryControls}
+          pending={null}
+          componentProps={{}}
+        />
+      )}
 
       {/* Breadcrumb — always show where you are: project/layout for project
           views, the section name (clickable up to its root) for standalone

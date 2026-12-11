@@ -139,6 +139,12 @@ export class FeaturePreviewRegistry {
         'See connection health and available activity for this Station and its enrolled execution hosts.',
     });
     this.rememberConsumer({
+      id: 'navigation-history',
+      label: 'Back and Forward',
+      description:
+        'Move between recently visited pages from the desktop toolbar.',
+    });
+    this.rememberConsumer({
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:
