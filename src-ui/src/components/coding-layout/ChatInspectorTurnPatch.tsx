@@ -71,8 +71,7 @@ export function ChatInspectorTurnPatch({
   });
 
   const attach = (comment: TurnPatchComment) => {
-    if (!canReview())
-      throw new Error('Open this chat to attach the comment.');
+    if (!canReview()) throw new Error('Open this chat to attach the comment.');
     const key = activeChatsStore.getChatKeyForExecutionSession(
       sessionId,
       station,

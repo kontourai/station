@@ -790,6 +790,7 @@ export function ObservedDiffPanel({
         themeType: theme,
         diffStyle,
         lineDiffType: 'none',
+        enableGutterUtility: Boolean(commentsEnabled || turnReview),
         overflow: wrap ? 'wrap' : 'scroll',
         unsafeCSS: turnReview
           ? LIBRARY_FILE_COUNTS_HIDDEN + turnCommentGutter
