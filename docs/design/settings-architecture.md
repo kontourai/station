@@ -747,7 +747,10 @@ focuses the declared safe row/control, not an arbitrary button. It cancels when
 superseded or when the person has intentionally focused elsewhere, so it does
 not compete with palette return focus. Navigating within mounted Settings keeps
 the form and its drafts alive; only a genuine route leave crosses the existing
-unsaved-changes guard, so Back retains the expected Settings intent.
+unsaved-changes guard, so Back retains the expected Settings intent. The
+Settings filter keeps focus while Overview gives way to search results and
+while the Station configuration loads. A section that loads an editor shows
+its loading state inside the results area so typing can continue.
 
 Epic #2144 slice 3 gives every generic registry row a status strip
 (`src-ui/src/views/settings/SettingRowStatus.tsx`): a scope badge naming the

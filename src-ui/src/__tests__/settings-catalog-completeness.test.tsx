@@ -27,7 +27,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { installStationConnectionAuthorityCapture } from '../connections/station-connection-authority';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
@@ -47,6 +47,22 @@ vi.mock('../views/settings/MemoryReview', () => ({ MemoryReview: () => null }));
 vi.mock('../views/settings/DeviceHostsPanel', () => ({
   DeviceHostsPanel: () => null,
 }));
+let approvalGuardianEditorLoad: Promise<void> | undefined;
+vi.mock('../views/settings/ApprovalGuardianEditor', async (importOriginal) => {
+  const original =
+    await importOriginal<
+      typeof import('../views/settings/ApprovalGuardianEditor')
+    >();
+  return {
+    ...original,
+    ApprovalGuardianEditor(
+      props: ComponentProps<typeof original.ApprovalGuardianEditor>,
+    ) {
+      if (approvalGuardianEditorLoad) throw approvalGuardianEditorLoad;
+      return <original.ApprovalGuardianEditor {...props} />;
+    },
+  };
+});
 vi.mock('@kontourai/station-connect', () => ({
   QRDisplay: () => <div />,
   useConnections: () => ({
@@ -787,7 +803,11 @@ describe('settings catalog completeness', () => {
             namespace: null,
           }}
         >
-          <SettingsView onBack={vi.fn()} />
+          <Suspense
+            fallback={<div role="status" aria-label="Loading Settings page" />}
+          >
+            <SettingsView onBack={vi.fn()} />
+          </Suspense>
         </AuthorityPersistenceContext.Provider>
       </QueryClientProvider>
     );
@@ -2571,6 +2591,38 @@ describe('settings catalog completeness', () => {
     expect(window.location.pathname).toBe('/settings');
     expect(container.querySelector('#section-agent-runs')).toBeNull();
     expect(screen.queryByLabelText('Defaults for')).toBeNull();
+  });
+
+  test('keeps the Settings filter focused while a result editor loads', async () => {
+    overviewPreviewEnabled = true;
+    configSnapshot = {
+      config: { ...INITIAL_CONFIG, approvalGuardian: { enabled: true } },
+      dataUpdatedAt: 1,
+    };
+    window.history.replaceState({}, '', '/settings');
+    await renderSettings();
+    const filter = () =>
+      screen.getByRole('searchbox', { name: 'Filter settings' });
+    let releaseEditor!: () => void;
+    approvalGuardianEditorLoad = new Promise<void>((resolve) => {
+      releaseEditor = resolve;
+    });
+    try {
+      filter().focus();
+      fireEvent.change(filter(), { target: { value: 'approval guardian' } });
+      await screen.findByRole('status', {
+        name: /^Loading settings (section|page)$/i,
+      });
+      expect(document.activeElement).toBe(filter());
+    } finally {
+      approvalGuardianEditorLoad = undefined;
+      await act(async () => releaseEditor());
+    }
+    expect(
+      await screen.findByRole('combobox', { name: 'Guardian mode' }),
+    ).toBeTruthy();
+    fireEvent.change(filter(), { target: { value: '' } });
+    expect(document.activeElement).toBe(filter());
   });
 
   test('searches across topics and restores the selected topic when cleared', async () => {

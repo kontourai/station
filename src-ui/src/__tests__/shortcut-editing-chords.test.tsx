@@ -21,6 +21,7 @@ import {
 import { listedShortcuts } from '../contexts/listedShortcuts';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
+import { importDeviceSettingsEnvelope } from '../lib/device-settings-backup';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { KeyboardShortcutsSection } from '../views/settings/KeyboardShortcutsSection';
 
@@ -96,7 +97,7 @@ afterEach(() => {
 
 test('restoring a displaced shortcut default asks before replacing its current owner', async () => {
   const previous = deviceSettingsStore.getEnvelope();
-  deviceSettingsStore.importEnvelope({ version: 1, values: {} });
+  importDeviceSettingsEnvelope({ version: 1, values: {} });
   const onSettings = vi.fn();
   const onPalette = vi.fn();
   try {
@@ -167,7 +168,7 @@ test('restoring a displaced shortcut default asks before replacing its current o
     expect(onSettings).not.toHaveBeenCalled();
   } finally {
     cleanup();
-    deviceSettingsStore.importEnvelope(previous);
+    importDeviceSettingsEnvelope(previous);
   }
 });
 

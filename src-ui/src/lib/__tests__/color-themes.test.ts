@@ -18,6 +18,7 @@ import {
   resolveColorThemeSelection,
 } from '../color-theme-selection';
 import { COLOR_THEME_OPTIONS } from '../color-themes';
+import { importDeviceSettingsEnvelope } from '../device-settings-backup';
 import { deviceSettingsStore } from '../device-settings-store';
 
 const ENVELOPE_KEY = 'station-device-settings-v1';
@@ -176,7 +177,7 @@ describe('invalid stored or synced values fall back instead of throwing', () => 
   });
 
   test('an import drops an unknown family and keeps the nullable defaults', () => {
-    const { droppedKeys } = deviceSettingsStore.importEnvelope({
+    const { droppedKeys } = importDeviceSettingsEnvelope({
       version: 1,
       values: {
         colorTheme: 'solarized',
@@ -195,7 +196,7 @@ describe('invalid stored or synced values fall back instead of throwing', () => 
   test('an import refuses flavor and accent ids the account server would refuse', () => {
     // A refused field fails the whole account patch, so the device side
     // holds the same id pattern (COLOR_THEME_ID_PATTERN) as the server.
-    const { droppedKeys } = deviceSettingsStore.importEnvelope({
+    const { droppedKeys } = importDeviceSettingsEnvelope({
       version: 1,
       values: {
         colorTheme: 'catppuccin',
@@ -207,7 +208,7 @@ describe('invalid stored or synced values fall back instead of throwing', () => 
       'colorThemeAccent',
       'colorThemeFlavor',
     ]);
-    const kept = deviceSettingsStore.importEnvelope({
+    const kept = importDeviceSettingsEnvelope({
       version: 1,
       values: { colorThemeFlavor: 'frappe', colorThemeAccent: 'deep-blue' },
     });

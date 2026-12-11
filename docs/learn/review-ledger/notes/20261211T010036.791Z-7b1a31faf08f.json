@@ -1,0 +1,15 @@
+{
+  "revision": "81ccd6222124de41e2afdef44f73db8a73e5cc99",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the isolated Station startup used by the Starter Work and Project walkthroughs, the task-room acceptance journey and the saved Task capture. All four Station listeners and the UI now use a probed non-ephemeral block where available, with separate blocks when a worker prepares multiple fixtures. The journeys still use the same isolated homes, authentication, readiness checks, and private control socket. The allocation change has no visible effect on the documented Task view or its capture.","inputs":["tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the isolated Station startup used by the Starter Work and Project walkthroughs, the task-room acceptance journey and the saved Task capture. All four Station listeners and the UI now use a probed non-ephemeral block where available, with separate blocks when a worker prepares multiple fixtures. The journeys still use the same isolated homes, authentication, readiness checks, and private control socket. The allocation change has no visible effect on the documented Task view or its capture.","inputs":["tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the isolated Station startup used by the Starter Work and Project walkthroughs, the task-room acceptance journey and the saved Task capture. All four Station listeners and the UI now use a probed non-ephemeral block where available, with separate blocks when a worker prepares multiple fixtures. The journeys still use the same isolated homes, authentication, readiness checks, and private control socket. The allocation change has no visible effect on the documented Task view or its capture.","inputs":["tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the isolated Station startup used by the Starter Work and Project walkthroughs, the task-room acceptance journey and the saved Task capture. All four Station listeners and the UI now use a probed non-ephemeral block where available, with separate blocks when a worker prepares multiple fixtures. The journeys still use the same isolated homes, authentication, readiness checks, and private control socket. The allocation change has no visible effect on the documented Task view or its capture.","inputs":["tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the isolated Station startup used by the Starter Work and Project walkthroughs, the task-room acceptance journey and the saved Task capture. All four Station listeners and the UI now use a probed non-ephemeral block where available, with separate blocks when a worker prepares multiple fixtures. The journeys still use the same isolated homes, authentication, readiness checks, and private control socket. The allocation change has no visible effect on the documented Task view or its capture.","inputs":["tests/helpers/live-station-task.ts"]}
+  ]
+}

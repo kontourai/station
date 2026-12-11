@@ -11,7 +11,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ThemeToggle } from '../components/header/ThemeToggle';
-import { deviceSettingsStore } from '../lib/device-settings-store';
+import { importDeviceSettingsEnvelope } from '../lib/device-settings-backup';
 
 vi.mock('../hooks/useKeyboardShortcut', () => ({
   useKeyboardShortcut: () => {},
@@ -20,13 +20,13 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
 
 describe('ThemeToggle', () => {
   beforeEach(() => {
-    deviceSettingsStore.importEnvelope({ version: 1, values: {} });
+    importDeviceSettingsEnvelope({ version: 1, values: {} });
     document.documentElement.removeAttribute('data-theme');
   });
 
   afterEach(() => {
     cleanup();
-    deviceSettingsStore.importEnvelope({ version: 1, values: {} });
+    importDeviceSettingsEnvelope({ version: 1, values: {} });
     document.documentElement.removeAttribute('data-theme');
   });
 
@@ -50,7 +50,7 @@ describe('ThemeToggle', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
 
     act(() => {
-      deviceSettingsStore.importEnvelope({
+      importDeviceSettingsEnvelope({
         version: 1,
         values: { theme: 'light' },
       });

@@ -4,19 +4,20 @@
 
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { importDeviceSettingsEnvelope } from '../lib/device-settings-backup';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { AccentColorPicker } from '../views/settings/AccentColorPicker';
 
 describe('AccentColorPicker', () => {
   beforeEach(() => {
-    deviceSettingsStore.importEnvelope({ version: 1, values: {} });
+    importDeviceSettingsEnvelope({ version: 1, values: {} });
     document.documentElement.style.removeProperty('--accent-primary');
     document.documentElement.style.removeProperty('--text-on-accent');
   });
 
   afterEach(() => {
     cleanup();
-    deviceSettingsStore.importEnvelope({ version: 1, values: {} });
+    importDeviceSettingsEnvelope({ version: 1, values: {} });
     document.documentElement.style.removeProperty('--accent-primary');
     document.documentElement.style.removeProperty('--text-on-accent');
   });
@@ -37,7 +38,7 @@ describe('AccentColorPicker', () => {
     render(<AccentColorPicker />);
 
     act(() => {
-      deviceSettingsStore.importEnvelope({
+      importDeviceSettingsEnvelope({
         version: 1,
         values: { accentColor: '#8b5cf6' },
       });
@@ -56,7 +57,7 @@ describe('AccentColorPicker', () => {
     ).toBe('#8b5cf6');
 
     act(() => {
-      deviceSettingsStore.importEnvelope({
+      importDeviceSettingsEnvelope({
         version: 1,
         values: { accentColor: null },
       });
@@ -83,7 +84,7 @@ describe('AccentColorPicker', () => {
     );
 
     act(() => {
-      deviceSettingsStore.importEnvelope({
+      importDeviceSettingsEnvelope({
         version: 1,
         values: { accentColor: null },
       });
@@ -127,7 +128,7 @@ describe('AccentColorPicker', () => {
     ).toBe('#000000');
 
     act(() => {
-      deviceSettingsStore.importEnvelope({
+      importDeviceSettingsEnvelope({
         version: 1,
         values: { accentColor: null },
       });

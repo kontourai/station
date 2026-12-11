@@ -4,6 +4,7 @@
 
 import { DEFAULT_NOTIFICATION_SOUND_PREFERENCES } from '@kontourai/station-contracts/device-settings';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { importDeviceSettingsEnvelope } from '../lib/device-settings-backup';
 import {
   DeviceSettingsImportVersionError,
   deviceSettingsStore,
@@ -55,7 +56,7 @@ describe('settings utils', () => {
       // The device-settings store is a module singleton — clear it back to
       // an empty envelope between tests rather than letting one test's
       // import leak into the next's assertions.
-      deviceSettingsStore.importEnvelope({ version: 1, values: {} });
+      importDeviceSettingsEnvelope({ version: 1, values: {} });
       localStorage.clear();
     });
 
@@ -102,7 +103,7 @@ describe('settings utils', () => {
       const payload = buildSettingsExportPayload(config);
 
       // Simulate a fresh browser: clear the device store before importing.
-      deviceSettingsStore.importEnvelope({ version: 1, values: {} });
+      importDeviceSettingsEnvelope({ version: 1, values: {} });
       expect(deviceSettingsStore.get('theme')).toBe('system');
 
       const { serverConfig } = await parseImportedSettingsFile(
@@ -126,7 +127,7 @@ describe('settings utils', () => {
       deviceSettingsStore.set('snoozeShortcuts', [...fallback.snoozeShortcuts]);
       const payload = buildSettingsExportPayload({} as AppConfig);
       expect(payload.device.values).toMatchObject(fallback);
-      deviceSettingsStore.importEnvelope({ version: 3, values: {} });
+      importDeviceSettingsEnvelope({ version: 3, values: {} });
       expect(deviceSettingsStore.get('interruptions')).toEqual({});
       expect(await parseImportedSettingsFile(jsonFile(payload))).toMatchObject({
         droppedDeviceKeys: [],

@@ -22,7 +22,10 @@ const ENVELOPE_KEY = 'station-device-settings-v1';
  */
 async function freshStore() {
   vi.resetModules();
-  return import('../device-settings-store');
+  return {
+    ...(await import('../device-settings-store')),
+    ...(await import('../device-settings-backup')),
+  };
 }
 
 describe('device-settings-store', () => {
@@ -424,9 +427,10 @@ describe('device-settings-store', () => {
   });
 
   test('drops an imported featureSettings value with an invalid notification sound', async () => {
-    const { deviceSettingsStore } = await freshStore();
+    const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+      await freshStore();
 
-    const result = deviceSettingsStore.importEnvelope({
+    const result = importDeviceSettingsEnvelope({
       version: 2,
       values: {
         featureSettings: {
@@ -591,9 +595,10 @@ describe('device-settings-store', () => {
   });
 
   test('importEnvelope() adopts a whole envelope wholesale', async () => {
-    const { deviceSettingsStore } = await freshStore();
+    const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+      await freshStore();
 
-    deviceSettingsStore.importEnvelope({
+    importDeviceSettingsEnvelope({
       version: 1,
       values: { theme: 'light', chatDockAutoHide: true },
     });
@@ -715,12 +720,15 @@ describe('device-settings-store', () => {
 
   describe('finding 2: importEnvelope validates version and per-value shape', () => {
     test('rejects a version newer than this app understands, adopting nothing', async () => {
-      const { deviceSettingsStore, DeviceSettingsImportVersionError } =
-        await freshStore();
+      const {
+        deviceSettingsStore,
+        DeviceSettingsImportVersionError,
+        importDeviceSettingsEnvelope,
+      } = await freshStore();
 
       // Version 4 is newer than the generic panel-state envelope.
       expect(() =>
-        deviceSettingsStore.importEnvelope({
+        importDeviceSettingsEnvelope({
           version: 4,
           values: { theme: 'light' },
         }),
@@ -729,9 +737,10 @@ describe('device-settings-store', () => {
     });
 
     test('drops an invalid composite value (inboxSections: null) and reports it, rather than crashing a consumer that dereferences it', async () => {
-      const { deviceSettingsStore } = await freshStore();
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
 
-      const result = deviceSettingsStore.importEnvelope({
+      const result = importDeviceSettingsEnvelope({
         version: 1,
         values: { theme: 'light', inboxSections: null },
       });
@@ -750,8 +759,9 @@ describe('device-settings-store', () => {
       { order: ['drafts'] },
       { order: ['unknown'] },
     ])('rejects an invalid inbox section order: %j', async ({ order }) => {
-      const { deviceSettingsStore } = await freshStore();
-      const result = deviceSettingsStore.importEnvelope({
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
+      const result = importDeviceSettingsEnvelope({
         version: 1,
         values: { theme: 'light', inboxSections: { order } },
       });
@@ -764,8 +774,9 @@ describe('device-settings-store', () => {
     });
 
     test('imports a partial inbox order without losing fold choices', async () => {
-      const { deviceSettingsStore } = await freshStore();
-      const result = deviceSettingsStore.importEnvelope({
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
+      const result = importDeviceSettingsEnvelope({
         version: 1,
         values: {
           inboxSections: {
@@ -787,9 +798,10 @@ describe('device-settings-store', () => {
     });
 
     test('imports the valid subset of a partially-valid file', async () => {
-      const { deviceSettingsStore } = await freshStore();
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
 
-      const result = deviceSettingsStore.importEnvelope({
+      const result = importDeviceSettingsEnvelope({
         version: 1,
         values: {
           theme: 'light',
@@ -812,9 +824,10 @@ describe('device-settings-store', () => {
     // composite path accepts any plain object, which would let a
     // `{ version: 99 }` land and every later read re-reject it.
     test('drops an unrecognisable regionArrangement record, canonicalizes a readable one, and boots on a malformed stored one', async () => {
-      const { deviceSettingsStore } = await freshStore();
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
 
-      const dropped = deviceSettingsStore.importEnvelope({
+      const dropped = importDeviceSettingsEnvelope({
         version: 1,
         values: {
           theme: 'light',
@@ -827,7 +840,7 @@ describe('device-settings-store', () => {
         DEFAULT_REGION_ARRANGEMENT_RECORD,
       );
 
-      const readable = deviceSettingsStore.importEnvelope({
+      const readable = importDeviceSettingsEnvelope({
         version: 1,
         values: {
           regionArrangement: {
@@ -906,8 +919,9 @@ describe('device-settings-store', () => {
     });
 
     test('generic panel imports validate session entries and retain Layout identity', async () => {
-      const { deviceSettingsStore } = await freshStore();
-      const dropped = deviceSettingsStore.importEnvelope({
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
+      const dropped = importDeviceSettingsEnvelope({
         version: 3,
         values: { layoutPanels: { version: 7, layouts: {} } },
       });
@@ -915,7 +929,7 @@ describe('device-settings-store', () => {
       expect(deviceSettingsStore.get('layoutPanels')).toEqual(
         DEFAULT_LAYOUT_PANELS_RECORD,
       );
-      const imported = deviceSettingsStore.importEnvelope({
+      const imported = importDeviceSettingsEnvelope({
         version: 3,
         values: {
           layoutPanels: {
@@ -953,9 +967,10 @@ describe('device-settings-store', () => {
 
     describe('shortcutOverrides / modelPickerPreferences shape validation (slice 3 review finding 2)', () => {
       test('a modelPickerPreferences.order sent as a string is dropped, not silently coerced', async () => {
-        const { deviceSettingsStore } = await freshStore();
+        const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+          await freshStore();
 
-        const result = deviceSettingsStore.importEnvelope({
+        const result = importDeviceSettingsEnvelope({
           version: 2,
           values: {
             modelPickerPreferences: {
@@ -975,9 +990,10 @@ describe('device-settings-store', () => {
       });
 
       test('a shortcutOverrides binding with a non-string key is dropped', async () => {
-        const { deviceSettingsStore } = await freshStore();
+        const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+          await freshStore();
 
-        const result = deviceSettingsStore.importEnvelope({
+        const result = importDeviceSettingsEnvelope({
           version: 2,
           values: {
             shortcutOverrides: {
@@ -991,9 +1007,9 @@ describe('device-settings-store', () => {
       });
 
       test('a shortcutOverrides binding with an unrecognized modifier is dropped', async () => {
-        const { deviceSettingsStore } = await freshStore();
+        const { importDeviceSettingsEnvelope } = await freshStore();
 
-        const result = deviceSettingsStore.importEnvelope({
+        const result = importDeviceSettingsEnvelope({
           version: 2,
           values: {
             shortcutOverrides: {
@@ -1006,9 +1022,10 @@ describe('device-settings-store', () => {
       });
 
       test('valid shortcutOverrides and modelPickerPreferences values still import', async () => {
-        const { deviceSettingsStore } = await freshStore();
+        const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+          await freshStore();
 
-        const result = deviceSettingsStore.importEnvelope({
+        const result = importDeviceSettingsEnvelope({
           version: 2,
           values: {
             shortcutOverrides: {
@@ -1148,16 +1165,17 @@ describe('device-settings-store', () => {
     });
 
     test('importEnvelope() accepts a valid chatFontSize number and rejects a non-numeric one', async () => {
-      const { deviceSettingsStore } = await freshStore();
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
 
-      const ok = deviceSettingsStore.importEnvelope({
+      const ok = importDeviceSettingsEnvelope({
         version: 2,
         values: { chatFontSize: 16 },
       });
       expect(ok.droppedKeys).toEqual([]);
       expect(deviceSettingsStore.get('chatFontSize')).toBe(16);
 
-      const bad = deviceSettingsStore.importEnvelope({
+      const bad = importDeviceSettingsEnvelope({
         version: 2,
         values: { chatFontSize: '16' },
       });
@@ -1174,9 +1192,10 @@ describe('device-settings-store', () => {
     // clamped, matching the established import contract for every other
     // kind.
     test('importEnvelope() drops an out-of-range chatFontSize (over max) rather than clamping it', async () => {
-      const { deviceSettingsStore } = await freshStore();
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
 
-      const result = deviceSettingsStore.importEnvelope({
+      const result = importDeviceSettingsEnvelope({
         version: 2,
         values: { chatFontSize: 5000 },
       });
@@ -1186,9 +1205,10 @@ describe('device-settings-store', () => {
     });
 
     test('importEnvelope() drops an out-of-range chatFontSize (under min, negative) rather than clamping it', async () => {
-      const { deviceSettingsStore } = await freshStore();
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
 
-      const result = deviceSettingsStore.importEnvelope({
+      const result = importDeviceSettingsEnvelope({
         version: 2,
         values: { chatFontSize: -12 },
       });
@@ -1198,9 +1218,10 @@ describe('device-settings-store', () => {
     });
 
     test('importEnvelope() drops a non-integer chatFontSize rather than rounding it', async () => {
-      const { deviceSettingsStore } = await freshStore();
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
 
-      const result = deviceSettingsStore.importEnvelope({
+      const result = importDeviceSettingsEnvelope({
         version: 2,
         values: { chatFontSize: 3.7 },
       });
@@ -1210,9 +1231,10 @@ describe('device-settings-store', () => {
     });
 
     test('importEnvelope() accepts an in-range integer chatFontSize', async () => {
-      const { deviceSettingsStore } = await freshStore();
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
 
-      const result = deviceSettingsStore.importEnvelope({
+      const result = importDeviceSettingsEnvelope({
         version: 2,
         values: { chatFontSize: 18 },
       });
@@ -1222,16 +1244,17 @@ describe('device-settings-store', () => {
     });
 
     test('importEnvelope() accepts the exact min/max boundary values (10 and 24)', async () => {
-      const { deviceSettingsStore } = await freshStore();
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
 
-      const min = deviceSettingsStore.importEnvelope({
+      const min = importDeviceSettingsEnvelope({
         version: 2,
         values: { chatFontSize: 10 },
       });
       expect(min.droppedKeys).toEqual([]);
       expect(deviceSettingsStore.get('chatFontSize')).toBe(10);
 
-      const max = deviceSettingsStore.importEnvelope({
+      const max = importDeviceSettingsEnvelope({
         version: 2,
         values: { chatFontSize: 24 },
       });
@@ -1240,10 +1263,11 @@ describe('device-settings-store', () => {
     });
 
     test('importEnvelope() accepts an explicit null chatFontSize (the "follow the Station default" value)', async () => {
-      const { deviceSettingsStore } = await freshStore();
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
 
       deviceSettingsStore.set('chatFontSize', 16);
-      const result = deviceSettingsStore.importEnvelope({
+      const result = importDeviceSettingsEnvelope({
         version: 2,
         values: { chatFontSize: null },
       });
@@ -1253,14 +1277,15 @@ describe('device-settings-store', () => {
     });
 
     test('importEnvelope() rejects null for a non-nullable number-kind field the same way it rejects null strings', async () => {
-      const { deviceSettingsStore } = await freshStore();
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
 
       // No non-nullable number-kind device setting exists yet other than the
       // nullable chatFontSize itself, so this proves the general rule using
       // a value shape check instead: a bogus key is simply dropped by
       // `sanitizeImportedValues` (untouched behavior), confirmed here so a
       // future non-nullable number field inherits the right default.
-      const result = deviceSettingsStore.importEnvelope({
+      const result = importDeviceSettingsEnvelope({
         version: 2,
         values: { dockSlotPlacement: null },
       });
@@ -1269,9 +1294,10 @@ describe('device-settings-store', () => {
     });
 
     test('importEnvelope() rejects an out-of-enum dockSlotPlacement', async () => {
-      const { deviceSettingsStore } = await freshStore();
+      const { deviceSettingsStore, importDeviceSettingsEnvelope } =
+        await freshStore();
 
-      const result = deviceSettingsStore.importEnvelope({
+      const result = importDeviceSettingsEnvelope({
         version: 2,
         values: { dockSlotPlacement: 'floating' },
       });

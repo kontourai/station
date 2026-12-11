@@ -5,6 +5,7 @@ import {
   extractPriorDeviceSettingsRoot,
 } from '@kontourai/station-contracts/device-settings';
 import { APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
+import { importDeviceSettingsEnvelope } from '../../lib/device-settings-backup';
 import {
   type DeviceSettingsEnvelope,
   deviceSettingsStore,
@@ -190,7 +191,7 @@ export async function parseImportedSettingsFile(
     if (record.device && typeof record.device === 'object') {
       // Deliberately not caught here — a future-version envelope must
       // surface as an error to the caller, not fail silently.
-      ({ droppedKeys: droppedDeviceKeys } = deviceSettingsStore.importEnvelope(
+      ({ droppedKeys: droppedDeviceKeys } = importDeviceSettingsEnvelope(
         record.device,
       ));
     }

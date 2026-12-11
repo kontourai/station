@@ -18,6 +18,7 @@ import {
   COLOR_THEME_FLAVOR_ATTRIBUTE,
 } from '../lib/color-theme-apply';
 import { COLOR_THEME_OPTIONS } from '../lib/color-themes';
+import { importDeviceSettingsEnvelope } from '../lib/device-settings-backup';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { prefersReducedMotion } from '../lib/reduced-motion';
 import { AppearancePage, themePreview } from '../pages/AppearancePage';
@@ -68,7 +69,7 @@ async function settleSheetsAndObserve() {
 
 function seed(values: Partial<DeviceSettings>) {
   act(() => {
-    deviceSettingsStore.importEnvelope({ version: 1, values });
+    importDeviceSettingsEnvelope({ version: 1, values });
   });
   settleSheets();
 }
@@ -92,14 +93,14 @@ function attributes() {
 const gallery = () => screen.getByRole('radiogroup', { name: 'Color theme' });
 
 beforeEach(() => {
-  deviceSettingsStore.importEnvelope({ version: 1, values: {} });
+  importDeviceSettingsEnvelope({ version: 1, values: {} });
   unbind = bindColorThemeToSettings(root, deviceSettingsStore);
 });
 
 afterEach(() => {
   cleanup();
   unbind();
-  deviceSettingsStore.importEnvelope({ version: 1, values: {} });
+  importDeviceSettingsEnvelope({ version: 1, values: {} });
   for (const name of [
     COLOR_THEME_ATTRIBUTE,
     COLOR_THEME_FLAVOR_ATTRIBUTE,
