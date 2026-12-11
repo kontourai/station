@@ -94,7 +94,13 @@
 
     "src-server/services/orchestration/create-request-claims.ts",
 
-    "src-server/services/orchestration/peer-delegation-recovery.ts"
+    "src-server/services/orchestration/peer-delegation-recovery.ts",
+
+    "packages/sdk/src/query-domains/taskRemoteDelegations.ts",
+
+    "src-ui/src/views/task-workspace/TaskRemoteDelegationSection.tsx",
+
+    "src-server/routes/orchestration/__tests__/delegation-result-delivery.integration.test.ts"
   ],
 
   "checks": [
