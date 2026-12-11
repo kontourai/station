@@ -2861,8 +2861,8 @@ describe('acting on an automation is admitted against its stored target', () => 
     async (ownership) => {
       let actor = 'victim-person';
       const world = await realWorld(() => actor);
-      const request = (method: string, path: string) =>
-        personRequest(method, path, undefined, world.at.baseUrl);
+      const request = (method: string, path: string, body?: unknown) =>
+        personRequest(method, path, body, world.at.baseUrl);
       try {
         await world.scheduler.runJob('victim-job');
         const before = await request('GET', '/api/runs?source=schedule');
@@ -2870,6 +2870,7 @@ describe('acting on an automation is admitted against its stored target', () => 
         expect(before.body.data).toHaveLength(1);
         const [run] = before.body.data;
         const detail = `/api/runs/${encodeURIComponent(run.runId)}`;
+        expect(run.outputRef).toBeDefined();
         if (ownership === 'preserved at deletion') {
           const db = new DatabaseSync(
             join(world.directory, 'scheduler.sqlite'),
@@ -2885,22 +2886,116 @@ describe('acting on an automation is admitted against its stored target', () => 
         expect(
           (await request('DELETE', '/scheduler/jobs/victim-job')).status,
         ).toBe(200);
+        expect(
+          (await request('POST', '/scheduler/jobs/victim-job/run')).status,
+        ).toBe(404);
+
+        if (ownership === 'recorded at claim') {
+          actor = 'other-person';
+          expect(
+            (
+              await request('POST', '/scheduler/jobs', {
+                name: 'victim-job',
+                schedule: { kind: 'every', everyMs: 60_000 },
+                prompt: 'Replacement',
+                target: { kind: 'conversation', conversationId: 'conv-victim' },
+              })
+            ).status,
+          ).toBe(200);
+          expect(await world.scheduler.listJobs()).toEqual([
+            expect.objectContaining({
+              name: 'victim-job',
+              createdBy: { userId: 'other-person' },
+            }),
+          ]);
+        }
+
+        actor = 'victim-person';
+        facts.mayNotSend.add('conv-victim');
         const kept = await request('GET', '/api/runs?source=schedule');
+        expect(kept.status).toBe(200);
         expect(kept.body.data).toEqual([
           expect.objectContaining({ runId: run.runId }),
         ]);
         expect((await request('GET', detail)).status).toBe(200);
+        const output = await request('POST', '/api/runs/output', run.outputRef);
+        expect(output.status).toBe(200);
+        expect(output.body.data.content).toBe('{}');
 
         actor = 'other-person';
         const refused = await request('GET', '/api/runs?source=schedule');
         expect(refused.status).toBe(200);
         expect(refused.body.data).toEqual([]);
         expect((await request('GET', detail)).status).toBe(404);
+        expect(
+          (await request('POST', '/api/runs/output', run.outputRef)).status,
+        ).toBe(404);
+
+        if (ownership === 'recorded at claim') {
+          expect(
+            (await agent('bound', 'victim', 'GET', detail, undefined, world.at))
+              .status,
+          ).toBe(404);
+          actor = 'victim-person';
+          facts.mayNotRead.add('conv-victim');
+          const revoked = await request('GET', '/api/runs?source=schedule');
+          expect(revoked.status).toBe(200);
+          expect(revoked.body.data).toEqual([]);
+          expect((await request('GET', detail)).status).toBe(404);
+          expect(
+            (await request('POST', '/api/runs/output', run.outputRef)).status,
+          ).toBe(404);
+        }
       } finally {
         await world.close();
       }
     },
   );
+
+  test('a webhook run keeps its output and owner after its routine is deleted', async () => {
+    let actor = 'victim-person';
+    const world = await realWorld(() => actor);
+    const request = (method: string, path: string, body?: unknown) =>
+      personRequest(method, path, body, world.at.baseUrl);
+    try {
+      const tokenId = 'fixture-source';
+      await world.scheduler.createJob({
+        name: 'webhook-routine',
+        prompt: 'Wake on event',
+        eventTrigger: { kind: 'inbound-webhook', tokenId },
+        target: { kind: 'conversation', conversationId: 'conv-victim' },
+        createdBy: { userId: actor },
+      });
+      const started = world.scheduler.startWebhookEvent('webhook-routine', {
+        tokenId,
+        allows: () => true,
+      });
+      if (started?.outcome !== 'started')
+        throw new Error('Routine did not start');
+      const detail = `/api/runs/${encodeURIComponent(started.runId)}`;
+      const completed = await vi.waitFor(async () => {
+        const response = await request('GET', detail);
+        expect(response.status).toBe(200);
+        expect(response.body.data.outputRef).toBeDefined();
+        return response.body.data;
+      });
+      expect(
+        (await request('DELETE', '/scheduler/jobs/webhook-routine')).status,
+      ).toBe(200);
+      expect((await request('GET', detail)).status).toBe(200);
+      const output = await request(
+        'POST',
+        '/api/runs/output',
+        completed.outputRef,
+      );
+      expect(output.status).toBe(200);
+      expect(output.body.data.content).toBe('{}');
+      actor = 'other-person';
+      expect((await request('GET', detail)).status).toBe(404);
+    } finally {
+      await world.close();
+    }
+  });
 
   test('creatorless legacy job remains inspectable by the operator', async () => {
     const world = await realWorld();
@@ -3947,6 +4042,17 @@ describe('Project schedule membership', () => {
         );
         actor = member;
       },
+      revokeMember: async () => {
+        actor = owner;
+        await membership.changeMember(
+          view.scope,
+          member.id,
+          1,
+          { role: 'contributor', status: 'revoked' },
+          access,
+        );
+        actor = member;
+      },
       close: async () => {
         await served.close();
         await scheduler.stop();
@@ -4017,6 +4123,30 @@ describe('Project schedule membership', () => {
           createdBy: { userId: member.id },
         }),
       ]);
+    } finally {
+      await close();
+    }
+  });
+
+  test('a kept Project run becomes unreadable when its owner loses Project access', async () => {
+    const { job, scheduler, request, signInAsMember, revokeMember, close } =
+      await projectWorld();
+    try {
+      signInAsMember();
+      expect((await request('POST', '/scheduler/jobs', job)).status).toBe(200);
+      const run = await scheduler.runJob(job.name);
+      expect(run.outcome).toBe('completed');
+      expect(run.runId).toBeDefined();
+      const detail = `/api/runs/${encodeURIComponent(run.runId!)}`;
+      expect(
+        (await request('DELETE', `/scheduler/jobs/${job.name}`)).status,
+      ).toBe(200);
+      expect((await request('GET', detail)).status).toBe(200);
+      await revokeMember();
+      const list = await request('GET', '/api/runs?source=schedule');
+      expect(list.status).toBe(200);
+      expect(list.body.data).toEqual([]);
+      expect((await request('GET', detail)).status).toBe(404);
     } finally {
       await close();
     }
