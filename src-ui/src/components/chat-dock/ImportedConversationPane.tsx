@@ -307,7 +307,12 @@ export default function ImportedConversationPane({
             onOwnedWorkRemoved={
               onRemoved
                 ? () => {
-                    if (mounted.current) onRemoved();
+                    if (
+                      mounted.current &&
+                      sourceIdentity.current.scope === scope &&
+                      sourceIdentity.current.threadId === threadId
+                    )
+                      onRemoved();
                   }
                 : undefined
             }
