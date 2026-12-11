@@ -1847,18 +1847,23 @@ function LiveConversationBody({
             }
           : model,
     );
-  const workspacePickerModels = chatWorkspace
-    ? [
-        ...availableModels.map((model) => ({
-          ...model,
-          executionAgentId: activeSession.executionAgentId,
-          available: chatInput.canModelSelect && model.available !== false,
-        })),
-        ...(pickerModels?.filter(
-          (model) => model.executionAgentId !== activeSession.executionAgentId,
-        ) ?? []),
-      ]
-    : undefined;
+  const scopedPickerModels =
+    chatWorkspace || (activeSession.agentSlug && availableModels.length > 0)
+      ? [
+          ...availableModels.map((model) => ({
+            ...model,
+            executionAgentId: activeSession.executionAgentId,
+            available: chatInput.canModelSelect && model.available !== false,
+            unavailableReason: chatInput.canModelSelect
+              ? model.unavailableReason
+              : (chatInput.modelSelectionReason ?? model.unavailableReason),
+          })),
+          ...(pickerModels?.filter(
+            (model) =>
+              model.executionAgentId !== activeSession.executionAgentId,
+          ) ?? []),
+        ]
+      : undefined;
   // `chatExecutionBinding` and `chatEngineIdentity` (utils/engine.ts) own
   // which Agent runs this chat and which engine it names; the dock header
   // reads the same two rules.
@@ -1876,8 +1881,7 @@ function LiveConversationBody({
     executionBinding?.engineDisplayName ??
     engineDisplayLabel(activeSession.provider ?? '') ??
     modelProviderLabel;
-  // Undefined while the Session's engine cannot be named: the chip then reads
-  // its neutral "Engine & model" rather than a guess.
+  // When the Session's engine cannot be named, the chip uses the control name.
   const executionEngineLabel = engineIdentity.configurationNamesEngine
     ? (configuredEngineLabel ?? engineIdentity.sessionEngine)
     : engineIdentity.sessionEngine;
@@ -3578,8 +3582,9 @@ function LiveConversationBody({
             defaultModelSource={activeSession.defaultModelSource}
             availableModels={stagedAgentChange?.models ?? availableModels}
             pickerModels={
-              stagedAgentChange?.models ?? workspacePickerModels ?? pickerModels
+              stagedAgentChange?.models ?? scopedPickerModels ?? pickerModels
             }
+            modelFavoriteCatalog={stagedAgentChange?.models ?? executionModels}
             modelAgentControl={
               chatWorkspace && (
                 <fieldset className="chat-model-popover__agents">

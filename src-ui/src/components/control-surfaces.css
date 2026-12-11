@@ -2536,7 +2536,7 @@
         .chat-input__submit-controls:not([data-concealed])
     )
     > .composer-choices.chat-input__settings {
-    flex: 1 1 min(50%, 210px);
+    flex: 1 1 var(--chat-setup-basis, min(50%, 210px));
   }
 
   :root:has(.windows-caption)
@@ -2680,10 +2680,37 @@ div.chat-input
 }
 
 @container (max-width: 420px) {
+  .chat-input .chat-controls-row:has(.chat-input__model-btn--workspace) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .chat-controls-row:has(.chat-input__model-btn--workspace)
+    > .chat-controls-row__spacer {
+    flex-basis: 100%;
+  }
+
+  div.chat-input
+    .chat-controls-row
+    > .composer-choices.chat-input__settings:has(
+      > .choice-trigger.chat-input__model-btn--workspace
+    ) {
+    --chat-setup-basis: 0px;
+    flex: 1 1 var(--chat-setup-basis);
+    justify-content: flex-end;
+    min-width: calc(2 * var(--touch-target-min, 44px) + var(--k-space-2));
+  }
+
   .composer-choices.chat-input__settings
     > .choice-trigger.composer-choice.chat-input__model-btn--workspace {
-    flex: 0 1 auto;
+    flex: 1 1 0;
     min-width: var(--touch-target-min, 44px);
+    max-width: none;
+  }
+
+  .chat-input__model-btn--workspace
+    > :is(.composer-choice__icon, .choice-caret) {
+    display: none;
   }
 
   .composer-choices:has(> .chat-input__model-btn--workspace)

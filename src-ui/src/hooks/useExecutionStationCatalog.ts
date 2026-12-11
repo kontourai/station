@@ -249,9 +249,17 @@ export function useExecutionStationCatalog(
       )
     : undefined;
   const stationName = nameFor(environmentId) ?? 'Selected Station';
+  const profileEngine = counterpart
+    ? (catalog!.targets.find(
+        (binding) =>
+          binding.executionDefault &&
+          binding.engineId === counterpart.engineId &&
+          binding.engineConnectionId === counterpart.engineConnectionId,
+      ) ?? counterpart)
+    : undefined;
   const models: SelectableModel[] = counterpart
     ? catalog!.targets.flatMap((binding) => {
-        if (!binding.executionDefault) return [];
+        if (!binding.executionDefault && binding !== profileEngine) return [];
         const incompatibility =
           profileCompatibilityReason(
             counterpart.profileCapabilities,
@@ -286,6 +294,7 @@ export function useExecutionStationCatalog(
   return {
     stations,
     models,
+    profileExecutionAgentId: profileEngine?.id,
     loading: environmentId !== 'current' && query.isFetching,
     error: query.error,
     unmatched: environmentId !== 'current' && sameEnvironment && !counterpart,

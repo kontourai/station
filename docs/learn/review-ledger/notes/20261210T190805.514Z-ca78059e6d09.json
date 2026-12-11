@@ -1,0 +1,9 @@
+{
+  "revision": "390fdf69e4b900c982ca5e6516f281261a6788c6",
+
+  "notes": [
+    {"path":"docs/guides/ui-copy.md","note":"Reviewed the retired picker copy guard against the preview decision. It allows the single shared Engine & model declaration for the default picker names and continues to reject direct literals elsewhere. The copy inventory and the other style rules retain their existing scope.","inputs":["scripts/ui-copy-style.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the retired picker copy guard against the preview decision. It allows the single shared Engine & model declaration for the default picker names and continues to reject direct literals elsewhere. The copy inventory and the other style rules retain their existing scope.","inputs":["scripts/ui-copy-style.mjs"]}
+  ]
+}

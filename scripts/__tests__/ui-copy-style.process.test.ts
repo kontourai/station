@@ -120,4 +120,28 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   expect(malformed.stderr).toContain(
     'UI copy style inventory must be an object',
   );
+
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  writeFileSync(
+    view,
+    'export const V = () => <button title="Agent & model" />;',
+  );
+  writeFileSync(join(cwd, 'src-ui/src/views/New.tsx'), 'export {};');
+  mkdirSync(join(cwd, 'src-ui/src/hooks'));
+  writeFileSync(
+    join(cwd, 'src-ui/src/hooks/useAgentModelLabel.ts'),
+    'export const ENGINE_MODEL_LABEL = "Engine & model";\nexport const CURRENT_AGENT_LABEL = "Current Agent";',
+  );
+  expect(run().status).toBe(0);
+  writeFileSync(
+    view,
+    'export const V = () => <button title="Engine & model" />;',
+  );
+  for (const args of [[], ['--update', '--allow-growth']]) {
+    const retired = run(...args);
+    expect(retired.status, retired.stdout).toBe(1);
+    expect(retired.stderr).toContain(
+      'src-ui/src/views/Sync.tsx: retired agent and model copy "Engine & model"',
+    );
+  }
 }, 60_000);

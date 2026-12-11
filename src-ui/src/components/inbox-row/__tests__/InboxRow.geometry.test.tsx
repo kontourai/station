@@ -22,6 +22,7 @@ import {
   fireEvent,
   render as renderUI,
   screen,
+  within,
 } from '@testing-library/react';
 import { createRef, type ReactElement } from 'react';
 import {
@@ -46,6 +47,11 @@ import {
   MIN_TOUCH_TARGET_PX,
   minimumMeasuredSize,
 } from '../../../../../tests/helpers/touch-target';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../../../app-shell/chat-workspace-preview';
+import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { writeSnooze } from '../../../utils/activity-snooze-store';
 import {
   buildHomeWorkItems,
@@ -63,12 +69,18 @@ import { MobileInboxPanel } from '../../chat-dock/MobileInboxPanel';
 import { snoozeChoices } from '../snooze-presets';
 
 // Scope for Chats now reads Projects through the shared query boundary.
-function render(ui: ReactElement) {
+function render(ui: ReactElement, preview = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return renderUI(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+    <QueryClientProvider client={client}>
+      <ChatWorkspacePreviewContext.Provider
+        value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: preview }}
+      >
+        {ui}
+      </ChatWorkspacePreviewContext.Provider>
+    </QueryClientProvider>,
   );
 }
 
@@ -89,6 +101,8 @@ const css = [
   '../../icons/BrandIcon.css',
   '../../icons/ProjectIcon.css',
   '../InboxRow.css',
+  '../ChatRowCorners.css',
+  '../../pull-requests/LinkedPullRequestMark.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -168,11 +182,17 @@ function seed() {
   writeSnooze('snoozed', NOW + 3_600_000, NOW);
 }
 
+type RowFixture = {
+  items: HomeWorkItem[];
+  facts: WorkFactsById;
+  preview?: boolean;
+};
+
 /** Pass `accents` to paint the rows' project swatches, `icons` their icons. */
 function panelMarkup(
   accents?: ReadonlyMap<string, string>,
   icons?: ReadonlyMap<string, string>,
-  work = { items: ITEMS, facts: FACTS },
+  work: RowFixture = { items: ITEMS, facts: FACTS },
 ): string {
   seed();
   const { container, unmount } = render(
@@ -190,6 +210,7 @@ function panelMarkup(
       now={NOW}
       workFacts={work.facts}
     />,
+    work.preview,
   );
   // Expand the two collapsed sections the way a user does, so the slim
   // rows are in the measured markup.
@@ -206,7 +227,7 @@ function panelMarkup(
 function sheetMarkup(
   accents?: ReadonlyMap<string, string>,
   icons?: ReadonlyMap<string, string>,
-  work = { items: ITEMS, facts: FACTS },
+  work: RowFixture = { items: ITEMS, facts: FACTS },
   searchVisible = false,
 ): string {
   seed();
@@ -226,6 +247,7 @@ function sheetMarkup(
       now={NOW}
       workFacts={work.facts}
     />,
+    work.preview,
   );
   for (const name of [/^Snoozed/, /^(Settled|Earlier)/]) {
     const toggle = screen.queryByRole('button', { name });
@@ -271,6 +293,213 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     await browser?.close();
   });
   afterEach(() => cleanup());
+
+  test('Row details survives a storage reload and follows Chats from desktop to phone', () => {
+    const work = [item({ id: 'choice', executionProviders: ['codex'] })];
+    const props = {
+      activeChatSessionId: null,
+      openChatSessionIds: [],
+      onFocusChat: vi.fn(),
+      onOpenConversation: vi.fn(),
+      onOpenSession: vi.fn(),
+      onCloseChat: vi.fn(),
+      now: NOW,
+    };
+    localStorage.clear();
+    deviceSettingsStore.reloadFromStorage();
+    const desktop = (
+      <ChatDockInboxPanel {...props} items={work} onOpenHistory={vi.fn()} />
+    );
+    const closed = render(desktop);
+    expect(screen.queryByRole('button', { name: 'Row details' })).toBeNull();
+    closed.unmount();
+    const open = render(desktop, true);
+    const row = screen.getByTestId('inbox-row');
+    expect(within(row).getByRole('img', { name: 'Codex' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Row details' }));
+    fireEvent.click(
+      screen.getByRole('menuitemcheckbox', { name: 'Engine', checked: true }),
+    );
+    expect(within(row).queryByRole('img', { name: 'Codex' })).toBeNull();
+    open.unmount();
+    deviceSettingsStore.reloadFromStorage();
+    const phone = render(
+      <MobileInboxPanel
+        {...props}
+        open
+        tasks={work}
+        triggerRef={createRef()}
+        onClose={vi.fn()}
+      />,
+      true,
+    );
+    expect(
+      within(screen.getByTestId('inbox-row')).queryByRole('img', {
+        name: 'Codex',
+      }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Row details' }));
+    expect(
+      screen.getByRole('menuitemcheckbox', { name: 'Engine', checked: false }),
+    ).toBeTruthy();
+    phone.unmount();
+    deviceSettingsStore.reset('chatRowDetails');
+  });
+
+  test('Chats uses all four corners and reserves one title line on phones', async () => {
+    const branch = 'feature/refined-status';
+    const finished = item({
+      id: 'reference',
+      lifecycleLabel: 'Completed',
+      title:
+        'A long chat title that has enough words to extend past the width of a phone chat row',
+      executionProviders: ['codex'],
+    });
+    const matching = item({ id: 'matching', executionProviders: ['codex'] });
+    const remote = item({
+      id: 'remote',
+      environmentLabel: 'Mac mini',
+      environmentId: 'mac-mini',
+      lifecycleLabel: 'Failed',
+      failureNotice: 'Codex signed out',
+      executionProviders: ['codex'],
+    });
+    const running = item({
+      id: 'active',
+      lifecycleLabel: 'Running',
+      executionProviders: ['codex'],
+    });
+    const reference = {
+      provider: 'github',
+      host: 'github.com',
+      repository: { owner: 'kontourai', name: 'station' },
+      ref: '278',
+      source: 'explicit',
+      observedAt: new Date(NOW).toISOString(),
+      status: {
+        state: 'current',
+        title: 'Improve the display',
+        pullRequestState: 'MERGED',
+      },
+    } as const;
+    const diffStat = {
+      insertions: 1,
+      deletions: 0,
+      files: 1,
+      baseRef: 'origin/main',
+      observedAt: reference.observedAt,
+    };
+    const work: RowFixture = {
+      items: [finished, matching, remote, running],
+      preview: true,
+      facts: new Map([
+        [
+          finished.id,
+          {
+            pullRequests: [reference],
+            observedWorkspace: { branch, diffStat },
+          },
+        ],
+        [matching.id, { observedWorkspace: { branch: 'main', diffStat } }],
+        [
+          running.id,
+          {
+            activity: {
+              childWorkCount: 2,
+              turnStartedAt: new Date(NOW - 12 * 60_000).toISOString(),
+            },
+          },
+        ],
+      ]),
+    };
+    deviceSettingsStore.reset('chatRowDetails');
+    for (const width of [1440, 390]) {
+      const phone = width === 390;
+      const pg = await browser.newPage({
+        viewport: { width, height: 844 },
+        hasTouch: phone,
+        isMobile: phone,
+      });
+      try {
+        const markup = phone
+          ? sheetMarkup(undefined, undefined, work)
+          : panelMarkup(undefined, undefined, work);
+        for (const theme of ['dark', 'light']) {
+          await pg.setContent(
+            page(markup).replace('data-theme="dark"', `data-theme="${theme}"`),
+          );
+          await settle(pg);
+          const row = pg
+            .getByTestId('inbox-row')
+            .filter({ hasText: finished.title });
+          const box = async (selector: string) => {
+            const result = await row.locator(selector).boundingBox();
+            if (!result) throw new Error(`Missing visible ${selector}`);
+            return result;
+          };
+          const project = await box('.inbox-row__project-line');
+          const status = await box('.chat-row__timing');
+          const title = await box('.inbox-row__title');
+          const differences = await box('.chat-row__differences');
+          const right = await box('.chat-row__right');
+          expect(project.x + project.width).toBeLessThan(status.x);
+          expect(project.y + project.height).toBeLessThanOrEqual(title.y);
+          expect(status.y + status.height).toBeLessThanOrEqual(title.y);
+          expect(title.x).toBeCloseTo(project.x, 0);
+          expect(title.x + title.width).toBeCloseTo(status.x + status.width, 0);
+          expect(title.y + title.height).toBeLessThanOrEqual(differences.y);
+          expect(title.y + title.height).toBeLessThanOrEqual(right.y);
+          expect(differences.x + differences.width).toBeLessThanOrEqual(
+            right.x,
+          );
+          expect(await row.getByText(branch, { exact: true }).count()).toBe(1);
+          expect(await pg.getByText('main', { exact: true }).count()).toBe(0);
+          const remoteDifferences = pg
+            .getByTestId('inbox-row')
+            .filter({ hasText: remote.title })
+            .locator('.chat-row__differences');
+          expect(
+            await remoteDifferences
+              .getByText('Mac mini', { exact: true })
+              .count(),
+          ).toBe(1);
+          expect(
+            await remoteDifferences
+              .getByText('Codex signed out', { exact: true })
+              .count(),
+          ).toBe(1);
+          expect(
+            await pg.getByRole('img', { name: '2 subagents' }).isVisible(),
+          ).toBe(true);
+          expect(
+            await row
+              .locator('.linked-pr-mark__glyph:visible')
+              .evaluate((glyph) => getComputedStyle(glyph).color),
+          ).toBe(theme === 'dark' ? 'rgb(164, 117, 249)' : 'rgb(130, 80, 223)');
+          if (phone) {
+            const measured = await row
+              .locator('.inbox-row__title-text')
+              .evaluate((element) => ({
+                height: element.clientHeight,
+                line: Number.parseFloat(getComputedStyle(element).lineHeight),
+                clipped: element.scrollWidth > element.clientWidth,
+              }));
+            expect(measured.height).toBeLessThanOrEqual(
+              Math.ceil(measured.line),
+            );
+            expect(measured.clipped).toBe(true);
+          }
+          const evidence = process.env.STATION_UI_EVIDENCE_DIR;
+          if (evidence)
+            await pg.screenshot({
+              path: `${evidence}/chat-rows-${width}-${theme}.png`,
+            });
+        }
+      } finally {
+        await pg.close();
+      }
+    }
+  });
 
   test('the shared search control and hover actions align without custom input chrome', async () => {
     const artifacts = resolve(REPO_ROOT, '.surface/inbox-chat-polish');

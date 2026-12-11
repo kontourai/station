@@ -860,6 +860,8 @@ export function useActiveChatTranscript(
       {
         stableIds: true,
         markEndedTurns: true,
+        includesFirstTurn:
+          window.settled && !window.hasMore && !partialTurnStartEventIds?.size,
         ...(partialTurnStartEventIds ? { partialTurnStartEventIds } : {}),
         ...(liveOpenTurnThread
           ? {
@@ -1233,6 +1235,8 @@ export function useActiveChatTranscript(
     projectedOpenThread,
     projectedOpenTurn?.turnId,
     window.events,
+    window.hasMore,
+    window.settled,
     serverWindow.memoryContinuation,
     stitchedEvents,
     partialTurnStartEventIds,

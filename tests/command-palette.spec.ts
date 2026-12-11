@@ -187,9 +187,9 @@ test.describe('Command palette', () => {
       page.getByRole('option', { name: /Monitoring/ }),
     ).toBeVisible();
     await expect(page.getByRole('option', { name: /^Agents/ })).toHaveCount(0);
-    await expect(dialog.getByRole('option').last()).toHaveText(
-      'Ask Station about “monitoring”',
-    );
+    await expect(
+      dialog.getByRole('option', { name: /^Ask Station/ }),
+    ).toHaveCount(0);
 
     // Enter runs the highlighted command → navigates.
     await input.press('Enter');

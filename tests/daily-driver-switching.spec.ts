@@ -1133,10 +1133,10 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
 
     const modelTrigger = page.getByRole('button', {
-      name: /^(Model|Engine & model):.*Claude/,
+      name: /^Agent & model:.*Claude/,
     });
     await modelTrigger.click();
-    const picker = page.getByRole('dialog', { name: 'Engine & model' });
+    const picker = page.getByRole('dialog', { name: 'Agent & model' });
     const otherEngine = picker.getByRole('region', { name: 'Switches agent' });
     const crossEngineModel = otherEngine.getByRole('button', {
       name: /GPT-5 Codex/,
