@@ -1,0 +1,53 @@
+{
+  "revision": "8dbfd59405490db35bd174a8ee44cf8b36c4dd7b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Files adds an authority-scoped lazy panel for connecting, attaching and disconnecting existing knowledge libraries. Project Overview and composer entry behavior stay as in the cited example.","inputs":["docs/design/chat-composer.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Fixture captures add the preserved rules notice and show the Library cap refusal beside existing files. The evidence uses a disposable Station and synthetic display paths.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Settings gains a System highlight destination for Project sharing with local accounts. The phone return link now uses its visible Settings name. Its target is still the canonical Project settings list.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/ProjectSettingsView.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Settings gains a System highlight destination for Project sharing with local accounts.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"The phone return link now uses its visible Settings name. Its target is still the canonical Project settings list.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The Project settings guide names where the Station operator connects or disconnects a library, and where a store awaiting attachment can be added.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The two-width layout check follows the phone return link by its visible name. The Project lifecycle journeys keep their existing routes.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-lifecycle.spec.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Project settings guide names where the Station operator connects or disconnects a library, and where a store awaiting attachment can be added.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Files adds an authority-scoped lazy panel for connecting, attaching and disconnecting existing knowledge libraries. Project Overview and composer entry behavior stay as in the cited example.","inputs":["docs/guides/starter-work.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Fixture captures add the preserved rules notice and show the Library cap refusal beside existing files. The evidence uses a disposable Station and synthetic display paths.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Files adds an authority-scoped lazy panel for connecting, attaching and disconnecting existing knowledge libraries. Project Overview and composer entry behavior stay as in the cited example.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Settings gains a System highlight destination for Project sharing with local accounts.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Files adds an authority-scoped lazy panel for connecting, attaching and disconnecting existing knowledge libraries. Project Overview and composer entry behavior stay as in the cited example.","inputs":["docs/reference/sdk.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Fixture captures add the preserved rules notice and show the Library cap refusal beside existing files. The evidence uses a disposable Station and synthetic display paths.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Fixture captures add the preserved rules notice and show the Library cap refusal beside existing files. The evidence uses a disposable Station and synthetic display paths.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Files adds an authority-scoped lazy panel for connecting, attaching and disconnecting existing knowledge libraries. Project Overview and composer entry behavior stay as in the cited example. Agents offered uses the shared phone bottom sheet. The checklist and Project draft behavior stay the same.","inputs":["docs/user/getting-started.md","src-ui/src/views/ProjectPage.tsx","src-ui/src/views/project-settings/ChatDefaultsSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The Project settings guide names where the Station operator connects or disconnects a library, and where a store awaiting attachment can be added. Settings gains a System highlight destination for Project sharing with local accounts. The phone return link now uses its visible Settings name. Its target is still the canonical Project settings list.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Files adds an authority-scoped lazy panel for connecting, attaching and disconnecting existing knowledge libraries. Project Overview and composer entry behavior stay as in the cited example.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Files adds an authority-scoped lazy panel for connecting, attaching and disconnecting existing knowledge libraries. Project Overview and composer entry behavior stay as in the cited example.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Files adds an authority-scoped lazy panel for connecting, attaching and disconnecting existing knowledge libraries. Project Overview and composer entry behavior stay as in the cited example.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"The browser fixture follows the phone Settings link by its visible name. The captured invitation workflow is unchanged.","inputs":["docs/learn/media/project-invitation-before-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"The browser fixture follows the phone Settings link by its visible name. The captured invitation workflow is unchanged.","inputs":["docs/learn/media/project-invitation-before-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"The browser fixture follows the phone Settings link by its visible name. The captured invitation workflow is unchanged.","inputs":["docs/learn/media/project-invitation-after-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"The browser fixture follows the phone Settings link by its visible name. The captured invitation workflow is unchanged.","inputs":["docs/learn/media/project-invitation-after-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}
