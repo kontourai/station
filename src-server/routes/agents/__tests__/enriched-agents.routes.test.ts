@@ -142,7 +142,7 @@ describe('registry-backed enriched Agent routes', () => {
       resolveAvailability: createStationEngineAvailabilityReader({
         providerService,
         connectionService,
-        getLiveAppConfig: () => ({}),
+        getLiveAppConfig: () => ({ defaultModel: 'llama3.2' }),
       }),
     });
 
