@@ -53,7 +53,11 @@ phone; the rest wait behind one overflow row (**{n} more · View all**, with
 On touch, a sideways swipe dismisses a transient toast. Approval and pairing
 cards keep their explicit dismiss. The toast close button stays at the top
 right as the message wraps. When an approval carries the exact request
-reference, **Inspect** opens its request dialog without sending a decision. When the phone Inbox is open, it reserves
+reference, **Inspect** opens its request dialog without sending a decision.
+The inspector stays open if the toast disappears, so the result of a decision
+made in the inspector stays visible. If Station authorization changes, the
+inspector stops offering decisions and asks the reader to inspect again.
+When the phone Inbox is open, it reserves
 space for the displayed notification stack so the scope and search controls
 stay reachable. Taller stacks and the Inbox list scroll independently.
 
@@ -1402,8 +1406,9 @@ and the right conversation.
   including a 403, which keeps the bounded retry and then the Chat surface. A second attempt for the same chat
   while its lookup is in flight (the agent catalog loading mid-lookup) reuses
   that lookup.
-- **Not covered.** Approval notifications open their session, not the
-  pending request inside it: the dock's `?chat=` open does not read the
-  message anchor `surfaceDeepLink` can carry. Android still suppresses every
+- **Open limits.** Activating the notification body opens the session. The
+  dock's `?chat=` open does not read the message anchor `surfaceDeepLink`
+  can carry. The in-app toast's **Inspect** action opens the exact request
+  separately. Android still suppresses every
   Station's notification while the app is in the foreground, including one
   from a Station other than the connected one, which then shows nowhere.
