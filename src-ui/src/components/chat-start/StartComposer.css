@@ -425,19 +425,17 @@
   flex: 1 1 0;
   min-width: 112px;
 }
-@container (max-width: 380px) {
-  .start-composer--draft
-    .start-composer__actions:has(
-      > .start-composer__tools .start-composer__workspace
-    ) {
-    flex-wrap: wrap;
-  }
-  .start-composer--draft
-    .start-composer__actions
-    > .start-composer__tools:has(.start-composer__workspace) {
-    flex: 1 1 min-content;
-    max-width: max-content;
-  }
+.start-composer--draft
+  .start-composer__actions:has(
+    > .start-composer__tools .start-composer__workspace
+  ) {
+  flex-wrap: wrap;
+}
+.start-composer--draft
+  .start-composer__actions
+  > .start-composer__tools:has(.start-composer__workspace) {
+  flex: 4 1 min-content;
+  max-width: max-content;
 }
 .start-composer__tools:empty {
   display: none;

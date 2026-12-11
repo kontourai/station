@@ -517,6 +517,7 @@ describe.skipIf(!chromiumAvailable)(
                   textWidth,
                   overlaps,
                   horizontalOverflow,
+                  toolbarHeight: toolbar.height,
                 };
               },
             );
@@ -527,6 +528,8 @@ describe.skipIf(!chromiumAvailable)(
             expect(measurement.caretInside).toBe(true);
             expect(measurement.overlaps).toBe(false);
             expect(measurement.horizontalOverflow).toBe(0);
+            if (surface === 'bottom dock')
+              expect(measurement.toolbarHeight).toBe(44);
             expect(
               await page
                 .getByRole('button', { name: 'Attach files' })
