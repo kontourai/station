@@ -2211,7 +2211,7 @@ Project Search use the same palette. Shell matches appear immediately.
 Task and message matches use the scoped query below. Selecting a message
 revalidates its locator and opens the exact inspector. **Messages → Search
 connected Stations** switches to the existing connected message search.
-With the preview off, **Search Tasks and messages** opens the local work search
+With the preview off, **Search tasks and messages** opens the local work search
 from the command palette.
 
 `useUnifiedSearchQuery(request, { requestScope, enabled? })` is the protected

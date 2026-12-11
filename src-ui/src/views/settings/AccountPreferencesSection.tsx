@@ -121,6 +121,18 @@ export function AccountPreferencesSection() {
       title="Your account preferences"
       id="section-account-preferences"
     >
+      <PageRow
+        {...settingsRow('account-status')}
+        status={
+          account.status === 'account'
+            ? 'Signed in'
+            : account.status === 'device'
+              ? 'On this device'
+              : account.status === 'loading'
+                ? 'Loading'
+                : 'Unavailable'
+        }
+      />
       <div className="settings__account-help">
         <details>
           <summary>About these preferences</summary>

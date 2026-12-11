@@ -324,7 +324,7 @@ describe('DiffPanel', () => {
     expect(screen.getByText('No changes')).toBeTruthy();
   });
 
-  test('mounts real patch hunks and the inline-comment gutter', async () => {
+  test('mounts Coding Diff hunks without enabling the turn review gutter', async () => {
     diffQueryResult = { data: SAMPLE_PATCH, isLoading: false, error: null };
     const { container } = render(
       <DiffPanel workingDir="/repo" projectSlug="project" />,
@@ -343,8 +343,46 @@ describe('DiffPanel', () => {
       expect(rendered).toContain('const b = 2');
       expect(rendered).toContain('const b = 3');
     });
+    const line = diffContainer.shadowRoot?.querySelector(
+      '[data-line-type="change-addition"][data-line]',
+    );
+    if (!line) throw new Error('Expected an added line in the rendered diff');
+    const pointerMove = new MouseEvent('pointermove', {
+      bubbles: true,
+      composed: true,
+    });
+    Object.defineProperty(pointerMove, 'pointerType', { value: 'mouse' });
+    fireEvent(line, pointerMove);
     expect(
-      diffContainer.querySelector<HTMLButtonElement>('.diff-comment-add'),
+      diffContainer.shadowRoot?.querySelector('[data-gutter-utility-slot]'),
+    ).toBeNull();
+    expect(screen.queryByText('Comment on a line')).toBeNull();
+  });
+
+  test('opens a new turn comment from the keyboard line picker', async () => {
+    render(
+      <ObservedDiffPanel
+        diff={SAMPLE_PATCH}
+        observationKey="turn-review"
+        turnReview={{
+          comments: [],
+          renderLine: (anchor, comments, open) =>
+            open && (
+              <textarea
+                aria-label={`Comment on ${anchor.filePath} ${anchor.side} line ${anchor.lineNumber}`}
+                defaultValue={comments[0]?.body}
+              />
+            ),
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByText('Comment on a line'));
+    const picker = screen.getByRole('combobox', { name: 'Patch line' });
+    fireEvent.change(picker, { target: { value: '0:additions:2' } });
+    expect(
+      await screen.findByRole('textbox', {
+        name: 'Comment on foo.ts additions line 2',
+      }),
     ).toBeTruthy();
   });
 

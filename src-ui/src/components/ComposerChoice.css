@@ -62,7 +62,7 @@
 
 /* A chip in the tool row is ONE line: the caption ("Agent", "Model") stays in
    the accessible name (the button's aria-label) but is not drawn, so the chip
-   measures the picker height with or without one. The Run setup panel lists
+   measures the picker height with or without one. The composer settings panel lists
    its choices as rows and keeps the caption. */
 .composer-choices .chat-input__chip-caption {
   position: absolute;
@@ -91,7 +91,7 @@
   white-space: nowrap;
 }
 
-/* Matches the Run setup trigger's corner badge (ComposerRunControl.css). */
+/* Matches the composer settings trigger's corner badge (ComposerRunControl.css). */
 .composer-choice__safety {
   flex: none;
   color: var(--k-caution);

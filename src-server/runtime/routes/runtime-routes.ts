@@ -844,6 +844,7 @@ import {
   TurnCheckpointCaptureCoordinator,
   wireTurnCheckpointCaptureWhenEnabled,
 } from '../../services/checkpoints/turn-checkpoint-capture.js';
+import { TurnPatchComments } from '../../services/checkpoints/turn-patch-comments.js';
 import { appHomeActive } from '../../services/connections/connection-env.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
@@ -7698,6 +7699,21 @@ export function configureRuntimeRoutes(
     );
   const checkpointHome = context.configLoader.getProjectHomeDir();
   const checkpointIndexStore = new CheckpointIndexStore(checkpointHome);
+  const chatWorkspacePreview = context.featurePreviews.bind({
+    id: 'chat-workspace',
+    label: 'Chat workspace',
+    description:
+      'Try a new chat header, conversation controls and resizable workspace regions.',
+  });
+  const turnPatchComments = new TurnPatchComments(checkpointHome);
+  const requireTurnPatchComments = () => {
+    requireFeaturePreview(
+      chatWorkspacePreview,
+      'chat-workspace',
+      'Chat workspace',
+    );
+    requireParallelWorktreePreview();
+  };
   const checkpointRefStore = new CheckpointRefStore();
   const checkpointRetentionService = new CheckpointRetentionService(
     checkpointIndexStore,
@@ -9055,6 +9071,14 @@ export function configureRuntimeRoutes(
         const patch = await checkpointRestoreService.readTurnDiff(input);
         requireParallelWorktreePreview();
         return patch;
+      },
+      turnPatchComments: {
+        store: turnPatchComments,
+        readPatch: async (input) => {
+          requireTurnPatchComments();
+          return checkpointRestoreService.readTurnPatch(input);
+        },
+        requirePreview: requireTurnPatchComments,
       },
       previewThreadCheckpointRestore: async (input) => {
         if (input.phase === 'undo') requireParallelWorktreePreview();

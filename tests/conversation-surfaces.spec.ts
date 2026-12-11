@@ -529,13 +529,16 @@ for (const access of ['owner', 'member', 'guest'] as const) {
         if (route.request().method() !== 'GET')
           return rejectUnexpectedFixtureRequest(route);
         if (access === 'owner') {
-          // The real initial room snapshot invalidates history. Admit the
-          // fixture checkpoint only after that snapshot has reached its UI.
+          // Start paging after the automatic presence join and announcement.
+          // Receiving the initial viewer id can precede the published row.
+          const presence = page.locator(
+            '[data-station-performance-surface="task-room-presence"]',
+          );
+          await expect(presence).toHaveAttribute('data-viewer-actor-id', /.+/);
+          const viewerId = await presence.getAttribute('data-viewer-actor-id');
           await expect(
-            page.locator(
-              '[data-station-performance-surface="task-room-presence"]',
-            ),
-          ).toHaveAttribute('data-viewer-actor-id', /.+/);
+            presence.locator(`[data-actor-id=${JSON.stringify(viewerId)}]`),
+          ).toBeVisible();
         }
         const cursor = new URL(route.request().url()).searchParams.get(
           'cursor',

@@ -1,0 +1,15 @@
+{
+  "revision": "2a9a43b293448cf8efefc78cafa315433bd625d6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the description beside the Chat Settings row against the same lazy Customize entry and device-settings owner.","inputs":["docs/architecture/module-map.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The new phone case exercises the signature and provenance menu on a settled reply with the preview off. Tool policy event projection and approvals still use their existing assertions.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/__tests__/ChatMessageList.mobileTurnFold.test.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked that the new row description names the presentation choice and that the control still writes the device-scoped reply signature setting.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the row description alongside the existing reply-signature highlight anchor and Chat workspace preview condition.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Settings view change adds a Chat row description. The usage telemetry section and its write controls are unaffected.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

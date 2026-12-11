@@ -41,6 +41,7 @@ import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { ThemeToggle } from '../components/header/ThemeToggle';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { PageCallout } from '../components/PageCallout';
 import type { SectionNavItem } from '../components/SectionNav';
@@ -68,6 +69,8 @@ import {
   useScopedProjectQuery,
   useScopedProjectsQuery,
 } from '../contexts/ProjectsContext';
+import { useRegionModelOptional } from '../contexts/RegionModelContext';
+import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
@@ -75,6 +78,7 @@ import { useLocale } from '../i18n/LocaleContext';
 import { DeviceSettingsImportVersionError } from '../lib/device-settings-store';
 import { prefersReducedMotion } from '../lib/reduced-motion';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
+import { chatRegion, type DockRegionId } from '../regions/region-model';
 import type { AppConfig, NavigationView } from '../types';
 import {
   ANSWER_DELIVERY_OPTIONS,
@@ -214,6 +218,9 @@ export interface SettingsViewProps {
 
 class SharingDetailsChangedError extends Error {}
 
+const loadReplySignatureCustomization = () =>
+  import('../components/chat/ReplySignatureCustomization');
+
 export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { apiBase: currentApiBase } = useApiBase();
   const { observation } = useAuthorityPersistence();
@@ -287,11 +294,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     chatShowToolDetails,
     showEstimatedCosts,
     chatDockAutoHide,
+    dockSlotPlacement,
     diffStyle,
     diffWrap,
   } = useDeviceSettings();
   const { setDeviceSetting, resetDeviceSetting } = useDeviceSettingsActions();
   const { isMobile, isDesktop } = usePlatformProfile();
+  const stationName = useActiveStationName();
+  const regionModel = useRegionModelOptional();
+  const chatDockRegion = regionModel && chatRegion(regionModel.regions);
   const developerFeatures = useDeveloperFeatures();
   const stationRoutesEnabled = useStationRoutesPreview();
   const chatWorkspace = useChatWorkspacePreview().enabled;
@@ -337,6 +348,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     onSuccess: downloadDiagnosticsBundle,
   });
   const [showResetModal, setShowResetModal] = useState(false);
+  const [customizeReplySignature, setCustomizeReplySignature] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightAnnouncement, setHighlightAnnouncement] = useState('');
   const { activeSection, hrefForSection, navigateToSection } =
@@ -1508,6 +1520,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
           {sectionVisible('permissions') && (
             <PermissionsSettings
+              stationName={stationName}
               config={config}
               savedConfig={savedConfig}
               provenance={stationProvenance}
@@ -1732,6 +1745,29 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   }
                 />
               )}
+              {chatWorkspace && (
+                <PageRow
+                  {...settingsRow('reply-signature')}
+                  description="Choose which fields appear below replies."
+                  control={
+                    <Button
+                      size="sm"
+                      onClick={() => setCustomizeReplySignature(true)}
+                    >
+                      Customize
+                    </Button>
+                  }
+                />
+              )}
+              {chatWorkspace && customizeReplySignature && (
+                <LazyBoundary
+                  load={loadReplySignatureCustomization}
+                  pending={null}
+                  componentProps={{
+                    onClose: () => setCustomizeReplySignature(false),
+                  }}
+                />
+              )}
               <ModelPickerPreferencesRow />
               {/* #585: one control names all device-local delivery
             outcomes. The in-chat gear panel renders the same options
@@ -1800,6 +1836,27 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     }
                     label={settingsRow('show-estimated-costs').title}
                   />
+                }
+              />
+              <PageRow
+                {...settingsRow('chat-dock-position')}
+                control={
+                  <Select
+                    aria-label="Dock position"
+                    value={chatDockRegion ?? dockSlotPlacement}
+                    disabled={isMobile || !regionModel}
+                    onChange={(event) => {
+                      const position = event.currentTarget
+                        .value as DockRegionId;
+                      if (chatDockRegion)
+                        regionModel?.moveRegionPanes(chatDockRegion, position);
+                      else regionModel?.placeSurface('chat', position);
+                    }}
+                  >
+                    <option value="left">Left</option>
+                    <option value="bottom">Bottom</option>
+                    <option value="right">Right</option>
+                  </Select>
                 }
               />
               <PageRow
