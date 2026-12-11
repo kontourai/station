@@ -1280,7 +1280,7 @@ verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
 Hosted CI splits that work: `fast-checks-plan` selects once, zero to sixteen planned
 `fast-checks-shard` jobs run the affected tests, and `fast-checks-statics` runs
-the fixed invariants plus browser/performance smoke and the UI bundle budget.
+the fixed invariants plus browser/performance smoke and the entry CSS budget.
 The `fast-checks` result combines job outcomes with exact-plan shard receipts;
 the required `Source verification policy` context reconciles it (the
 [ruleset](#landing-a-pull-request) lists required contexts). A failing shard also annotates each failed test and uploads its
@@ -1291,8 +1291,44 @@ because a job log shows an annotation's message but not its file or title. Local
 Ordinary pull requests use focused local evidence, normal push hooks, and required hosted checks.
 Follow the [local feedback rule](testing.md#what-counts-as-tested).
 GitHub's merge queue verifies the synthesized latest-main candidate.
-Do not run `npm run full:regression`
-locally merely because `main` moved.
+Do not run `npm run full:regression` locally merely because `main` moved.
+
+### Cold Home first paint
+
+The `Cold Home first paint` check in `PR: CI` builds the merge group's exact
+base and composed candidate. Against the base, the candidate may start zero
+extra JavaScript requests and zero extra encoded JavaScript bytes before the
+Home composer paints. The probe compares medians across five cold Chromium
+pairs with network and CPU throttling. It charges the full encoded response
+body for every JavaScript request that starts before the composer marker,
+including modulepreloads and prefetches. Composer paint time is reported with
+each sample. [#6061](https://github.com/kontourai/station/issues/6061)
+
+The marker is the second consecutive animation frame in which the Home
+composer is visible within the viewport and the startup frame is absent.
+The probe serves production assets on an OS-assigned loopback port with
+fixture API responses. Browser cache and service workers are disabled.
+
+To reproduce, run the following in both the base and candidate worktrees:
+
+```bash
+npm run dependencies:ci
+STATION_BUILD_UI_DIR=dist-ui-first-paint npm run build:ui
+```
+
+Then run the same probe from the candidate worktree:
+
+```bash
+npm run install:playwright:ci
+npm run ui:first-paint -- <base-worktree>/dist-ui-first-paint dist-ui-first-paint [report.json]
+```
+
+The web build prints normalized and raw gzip entry sizes. The 450,000-byte
+normalized JS figure is a reporting reference. The build still checks the
+entry asset graph, dependency provenance and entry CSS ceiling. The PR entry
+bundle delta remains available for attribution.
+
+### Local and hosted evidence
 
 Prefer live acceptance before arming auto-merge for a change to a user journey
 or integration when the affected runtime is available. Exercise a representative

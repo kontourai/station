@@ -200,6 +200,7 @@
     "build:ui": "vite build && node scripts/ui-bundle-budget.mjs",
     "build:ui:native": "vite build --mode native && node scripts/ui-bundle-budget.mjs",
     "ui-bundle:budget": "node scripts/ui-bundle-budget.mjs",
+    "ui:first-paint": "node --import tsx scripts/ui-first-paint.mts",
     "performance:workspace:smoke": "node scripts/interactive-workspace-performance.mjs --mode=smoke",
     "performance:workspace:reference": "node scripts/interactive-workspace-performance.mjs --mode=reference",
     "build:native-client": "node scripts/write-native-client-build-manifest.mjs && npm run build:connect && npm run build:sdk && npm run build:ui:native",

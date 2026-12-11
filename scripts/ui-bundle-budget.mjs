@@ -1,56 +1,10 @@
 /**
- * Entry-bundle ceiling gate for `npm run build:ui`.
+ * Reports the entry JS payload and enforces the CSS ceiling for build:ui.
+ * The cold Home request and byte gate is owned by station#6061.
  *
- * ## Why this number exists
- *
- * The entry bundle is what a browser downloads, parses and executes before a
- * user sees anything. It is paid on every cold load, by every user, on whatever
- * connection and device they have — so it is the one measurement in this repo
- * that converts directly into someone else's waiting.
- *
- * The ceiling is a forcing function, not an accounting exercise. It exists to
- * make the cost of an addition visible at the moment it is added, while reuse
- * is still cheap to choose: import the primitive that already ships instead of
- * writing a second one, lazy-load a surface the first paint does not need,
- * delete the dead thing next to the live one. Almost every red this gate has
- * produced was answerable that way, and the answer left the codebase smaller
- * rather than the number larger.
- *
- * So raising it is a legitimate outcome and a LAST one. Reach for it after you
- * have asked what a user gets for the bytes, not before — and if you do raise,
- * say why, because the next reader can only tell a considered raise from a
- * reflexive one by what you wrote down. A ceiling raised reflexively teaches
- * every later lane that the number is paperwork.
- *
- * The ceilings are round numbers with headroom, not the tree's exact size
- * (#1703). The merge queue builds latest main plus each queued pull request,
- * so an exact ceiling failed whichever entry built next on bytes a sibling had
- * just merged — three dequeues in one day, none caused by the dequeued change.
- * Growth stays visible: every build prints the measurement against the
- * ceiling. When a raise is warranted, move to the next round number (JS in
- * steps of 10000, CSS in steps of 1000) that restores the headroom (8 KB JS,
- * 2 KB CSS), never to your own measurement. The lane that crosses the ceiling
- * pays for growth since the last raise, so its commit attributes that growth.
- *
- * ## How the measurement works
- *
- * This measurement is exact only because the UI build is reproducible: a given
- * source tree produces byte-identical entry assets, and build identity lives
- * in index.html outside the JavaScript content-hash graph. A commit-only change
- * therefore cannot read as bundle growth. Anything that leaks wall-clock time,
- * randomness, or ambient state into a chunk breaks that contract (see #1080).
- * If this gate goes red, first check that repeated builds of the same tree still
- * agree; raise a ceiling only once they do.
- *
- * Scope of "initial payload" (station#1218): every asset the built
- * `index.html` references *eagerly* — `<script src>`, `<link rel=stylesheet>`,
- * and `<link rel=modulepreload>` — because a browser fetches all three on
- * first paint regardless of how many the bundler emits. This deliberately
- * does NOT follow the module graph transitively: a chunk that is only
- * discoverable via a lazy `import()` (no matching modulepreload in the built
- * HTML) is normally out of scope here even though it exists on disk. Station's
- * small boot entry immediately imports the app; `station-eager-entry` names
- * that named chunk so its static JS/CSS closure still pays this same budget.
+ * The entry measurement sums index.html scripts, stylesheets and
+ * modulepreloads. Station's boot script immediately loads the named
+ * station-eager-entry chunk, so its static JS/CSS closure is included too.
  */
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -61,11 +15,6 @@ import { assertWorkspacePackageProvenance } from './workspace-dependency-provena
 
 export function evaluateBundleBudget(measured, budget) {
   const failures = [];
-  if (measured.entryJsGzipBytes > budget.entryJsGzipBytes) {
-    failures.push(
-      `entry JS gzip ${measured.entryJsGzipBytes} exceeds ${budget.entryJsGzipBytes} bytes`,
-    );
-  }
   if (measured.entryCssGzipBytes > budget.entryCssGzipBytes) {
     failures.push(
       `entry CSS gzip ${measured.entryCssGzipBytes} exceeds ${budget.entryCssGzipBytes} bytes`,
@@ -298,14 +247,14 @@ export function measureEntryBundle(outputDir) {
   };
 }
 
-export function shouldEnforceUiBundleBudget(env = process.env) {
+export function shouldMeasureUiBundle(env = process.env) {
   return env.VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE !== '1';
 }
 
 /**
- * Ceilings are enforced in the canonical verification environment. A foreign
+ * The CSS ceiling is enforced in the canonical verification environment. A foreign
  * build environment (the container image build: git-less, /app paths)
- * legitimately drifts a few gzip bytes, and one ceiling cannot arbitrate two
+ * legitimately drifts a few gzip bytes, and the ceiling cannot arbitrate two
  * measuring environments — observe mode measures and reports there without
  * failing, leaving enforcement to the canonical lane.
  */
@@ -314,9 +263,9 @@ export function uiBundleBudgetObserveOnly(env = process.env) {
 }
 
 if (invokedDirectly(import.meta.url)) {
-  if (!shouldEnforceUiBundleBudget()) {
+  if (!shouldMeasureUiBundle()) {
     console.log(
-      'Reference diagnostic UI build: ordinary first-paint bundle budget is not applicable.',
+      'Reference diagnostic UI build: entry bundle measurement is not applicable.',
     );
   } else {
     const provenance = assertBundleDependencyProvenance();
@@ -328,7 +277,7 @@ if (invokedDirectly(import.meta.url)) {
     const result = evaluateBundleBudget(measured, budget);
     console.log(
       `Initial UI bundle (${measured.assetCount} assets summed: ${measured.entryJsFiles.length} JS, ${measured.entryCssFiles.length} CSS): ` +
-        `JS ${measured.entryJsGzipBytes}/${budget.entryJsGzipBytes} gzip bytes; CSS ${measured.entryCssGzipBytes}/${budget.entryCssGzipBytes}.`,
+        `JS ${measured.entryJsGzipBytes} gzip bytes (reporting reference ${budget.entryJsGzipBytes}); CSS ${measured.entryCssGzipBytes}/${budget.entryCssGzipBytes} gzip bytes.`,
     );
     console.log(
       `Raw delivered gzip bytes before path-sensitive Vite hash normalization: JS ${measured.entryJsRawGzipBytes}; CSS ${measured.entryCssRawGzipBytes}.`,
@@ -337,49 +286,13 @@ if (invokedDirectly(import.meta.url)) {
     if (!result.ok && uiBundleBudgetObserveOnly()) {
       console.log(
         `OBSERVE: over-ceiling in a foreign build environment (${result.failures.join('; ')}); ` +
-          'ceilings are enforced only in the canonical verification environment.',
+          'the CSS ceiling is enforced only in the canonical verification environment.',
       );
     } else if (!result.ok) {
       console.error(result.failures.join('\n'));
-      // A legitimate feature WILL eventually trip this.
-      // Say what to do here, because the alternative is that whoever trips it
-      // learns the rule from a colleague who happens to be watching — and the
-      // failure reaches them wherever they are, which no message can.
       console.error(
-        [
-          '',
-          'This is the payload a browser downloads, parses and runs before a user sees',
-          'anything — paid on every cold load, by every user, on whatever connection they',
-          'have. The ceiling exists to make that cost visible while reuse is still cheap',
-          'to choose, not to be reconciled. Ask what a user gets for these bytes before',
-          'you ask whether you may raise the number.',
-          '',
-          'Growing the ceiling is legitimate when a change genuinely adds weight, and it',
-          'is the LAST of the three steps below, not the first. The rule is that the',
-          'bytes get owned:',
-          '',
-          '  1. Measure your share: build this tree and the merge-base in the SAME',
-          '     worktree with its OWN node_modules. Never symlink node_modules from another',
-          "     worktree — @kontourai/* resolve through it into that tree's packages/ and you",
-          '     will measure a plausible, wrong number (station#2776).',
-          '  2. Look for waste first, and for something to reuse. The usual cause is eager',
-          '     weight, not feature code: a root barrel is a chunk-placement magnet, so',
-          '     anything a lazy view imports THROUGH the barrel is hoisted into the entry',
-          '     chunk. Deep-import at the EAGER importers — doing it at a lazy consumer',
-          '     while the barrel still re-exports measures 0 bytes. Then ask the DRY',
-          '     questions, because they are the ones that shrink the tree rather than',
-          '     relocating it: does a primitive for this already ship (see the state',
-          '     primitives and shell skeletons in AGENTS.md)? Does the first paint need',
-          '     this surface at all, or can it lazy-load? Is there a dead sibling next to',
-          '     the live one you can delete in the same change?',
-          '  3. If the residual is genuinely the feature, raise the ceiling to the next',
-          '     round number (JS steps of 10000, CSS 1000) that restores the headroom (8 KB',
-          '     JS, 2 KB CSS). The crossing lane pays for growth since the last raise, so',
-          '     say in the commit what grew and what the bytes buy. Never set it to your',
-          '     exact measurement:',
-          '     the merge queue builds latest main plus your change, so a zero-headroom',
-          '     ceiling fails the next queued pull request on bytes it did not add (#1703).',
-        ].join('\n'),
+        'Compare CSS with the merge base using the UI entry bundle delta report. ' +
+          'Reuse existing styles or defer CSS for lazy surfaces before raising the ceiling.',
       );
       process.exitCode = 1;
     }

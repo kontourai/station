@@ -3683,8 +3683,9 @@ Each allocated slice runs inside its twenty-minute completion budget and
 writes a receipt (an empty slice passes explicitly with an `empty`
 receipt); `fast-checks-statics` runs `ci:fast` with
 `STATION_CI_FAST_SCOPE=statics` plus the browser smoke, performance smoke and
-UI bundle budget, enforced by the fresh browser startup build rather than a
-second standalone UI build. `fast-checks` requires successful plan/statics jobs.
+entry CSS budget, enforced by the fresh browser startup build. The separate
+[Cold Home first paint](development.md#cold-home-first-paint) job measures
+pre-paint JavaScript on the exact merge-group pair. `fast-checks` requires successful plan/statics jobs.
 The `aggregate` command independently validates empty-plan omission or proves
 that each allocated shard ran its exact slice. Each nonempty resource group also
 compares Vitest’s reported file identities with its planned files; missing,
