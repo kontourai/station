@@ -16,6 +16,7 @@ import { describe, expect, test } from 'vitest';
 import { resolveClaudeChildStop } from '../adapters/claude-adapter-child-work.js';
 import {
   CLAUDE_TASK_CAPTURES,
+  type ClaudeTaskCaptureLine,
   type ClaudeTaskCaptureName,
   loadClaudeTaskCapture,
   replayClaudeTaskCapture,
@@ -198,14 +199,29 @@ describe('#2457 Claude child work, replayed from real captures', () => {
   test('a child message_delta with max_tokens preserves the result and marks the child cut off', () => {
     const [childId, otherChildId] = agentTaskIds('task-subagents');
     const { events } = replayClaudeTaskCapture('task-subagents', {
-      rewrite: (lines) =>
-        lines.flatMap((line) => {
+      rewrite: (lines) => {
+        const started = lines
+          .map(({ message }) => message)
+          .find(
+            (message) =>
+              message?.type === 'system' &&
+              message.subtype === 'task_started' &&
+              message.task_id === childId,
+          );
+        if (
+          started?.type !== 'system' ||
+          started.subtype !== 'task_started' ||
+          !started.tool_use_id
+        )
+          throw new Error('The captured child has no spawning tool call.');
+        const toolUseId = started.tool_use_id;
+        return lines.flatMap((line): ClaudeTaskCaptureLine[] => {
           const message = line.message;
           if (
             message?.type !== 'system' ||
-            message.subtype !== 'task_notification' ||
+            message.subtype !== 'task_updated' ||
             message.task_id !== childId ||
-            !message.tool_use_id
+            message.patch?.status !== 'completed'
           )
             return [line];
           return [
@@ -214,7 +230,7 @@ describe('#2457 Claude child work, replayed from real captures', () => {
                 type: 'stream_event',
                 uuid: '5ce9c779-44e8-44f8-b3a8-2c371175c777',
                 session_id: message.session_id,
-                parent_tool_use_id: message.tool_use_id,
+                parent_tool_use_id: toolUseId,
                 event: {
                   type: 'message_delta',
                   context_management: null,
@@ -239,7 +255,8 @@ describe('#2457 Claude child work, replayed from real captures', () => {
             },
             line,
           ];
-        }),
+        });
+      },
     });
     const items = itemsOf(events);
     expect(items.find((item) => item.childId === childId)).toMatchObject({

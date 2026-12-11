@@ -1205,12 +1205,12 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
         scenario: 'subagent',
         rewrite: (record) =>
           record.event?.type === 'session.step.ended' &&
-          record.event.data.sessionID === childId
+          record.event.data?.sessionID === childId
             ? {
                 ...record,
                 event: {
                   ...record.event,
-                  data: { ...record.event.data, finish },
+                  data: { ...record.event.data, finish, rawFinish: finish },
                 },
               }
             : record,
