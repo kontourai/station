@@ -604,9 +604,9 @@ would. Write what you want done
 and choose **Start**. You do not need to choose anything first; the controls
 show what **Start** will use:
 
-- **Agent & model** shows the Agent’s icon, the model it will use, and any
-  effort you chose, such as **Opus · High**. Choose an Agent first. The model
-  picker shows models for that Agent’s engine in **Favorites**, **Recent**,
+- **Run settings** shows the Agent’s icon, the model it will use, and any
+  effort you chose, such as **Opus · High**. Choose an Agent first. **Model**
+  opens the **Agent & model** picker, which shows models for that Agent’s engine in **Favorites**, **Recent**,
   and **All**. Search covers the whole engine. Favorites from other engines
   stay saved and the picker counts them below the list.
   **Effort** shows the levels the selected model reports. **Speed** appears
@@ -645,7 +645,7 @@ show what **Start** will use:
   [**Prompt links**](settings.md#feature-previews) is on.
 
 With [**Start on several models**](settings.md#feature-previews) enabled, open
-**Agent & model** in the chat dock and choose **Add model** next to **Model**.
+**Run settings** in the chat dock and choose **Add model** next to **Model**.
 In a worktree Project on this Station, you can pick up to four models for
 the same request. If the current branch has no commit, make a first commit
 to use **Add model**.
@@ -671,7 +671,7 @@ project** clears it. Home and New Chat use the same composer and pickers;
 **Runs on <Station>** sits below the message box.
 
 When another Station is available, **Runs on <Station>** opens **Where this work
-runs**. Choose the Station, then its **Agent & model**. A Station that
+runs**. Choose the Station, then its Agent and model in **Run settings**. A Station that
 cannot take work right now is greyed out with its reason, such as
 **Recovering · server down or restarting** or **Unreachable**. With **Paired Station
 chats** enabled in Settings → Advanced → Feature previews, choose a Project
@@ -682,8 +682,8 @@ Stop and approval answers use that Station. A refused message offers **Retry**
 and **Edit**. If delivery is uncertain, use **Check** before sending a
 changed copy. Station keeps the original pending message.
 
-To move a chat you already have to a paired Station, open the Agent picker in
-**Agent & model** and choose that Station; the dialog becomes **Continue
+To move a chat you already have to a paired Station, choose **Agent** in
+**Run settings** and select that Station; the dialog becomes **Continue
 elsewhere**. Pick its engine and
 one of its Projects, then **Continue on <Station>**. A new chat opens there,
 and its Agent gets this chat's messages as context. The new chat shows messages
