@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Reviewed the package.json scripts pointer: the added docs script declares no graph input and changes no script the graph names.","inputs":["docs/guides/repository-knowledge-graph.md","package.json#/scripts"]}
+  ]
+}

@@ -96,17 +96,53 @@ describe('resolveHomeSurface', () => {
     ).toEqual({ status: 'error', source: 'projects' });
   });
 
-  test('projects error wins when projects and first-project layouts both fail', () => {
+  test('projects error with nothing held wins over first-project layouts failing', () => {
+    expect(
+      resolveHomeSurface(
+        makeInput({
+          projectsError: true,
+          projects: [],
+          firstProjectSlug: '',
+          firstProjectLayoutsError: true,
+        }),
+      ),
+    ).toEqual({ status: 'error', source: 'projects' });
+  });
+
+  // The sidebar keeps the rows it already has and says they are older; Home
+  // must not contradict it by calling the workspace unloadable.
+  test('a failed refresh over held projects resolves from the held list', () => {
     expect(
       resolveHomeSurface(
         makeInput({
           projectsError: true,
           projects: [{ slug: 'alpha' }],
-          firstProjectSlug: 'alpha',
-          firstProjectLayoutsError: true,
+          lastProject: 'alpha',
+          lastProjectLayout: 'coding',
         }),
       ),
-    ).toEqual({ status: 'error', source: 'projects' });
+    ).toEqual({
+      status: 'resolved',
+      target: {
+        type: 'layout',
+        projectSlug: 'alpha',
+        layoutSlug: 'coding',
+      },
+    });
+  });
+
+  test('a failure with held projects is not host-unavailable either', () => {
+    expect(
+      resolveHomeSurface(
+        makeInput({
+          connectionStatus: 'error',
+          projectsError: true,
+          projects: [{ slug: 'alpha' }],
+          lastProject: 'alpha',
+          lastProjectLayout: 'coding',
+        }),
+      ).status,
+    ).toBe('resolved');
   });
 
   test('priority 1: resolves to the persisted project+layout when it still exists', () => {

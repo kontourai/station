@@ -42,11 +42,22 @@ export function createFeaturePreviewRoutes(
   logger: Logger,
 ) {
   const app = new Hono();
+  previews.bind({
+    id: 'hidden-warnings',
+    label: 'Hide warnings until they change',
+    description:
+      'Hide allowance warnings on this device until their condition changes. Show them again from Notifications settings.',
+  });
   const desktopNearby = previews.bind({
     id: 'desktop-nearby',
     label: 'Desktop Nearby discovery',
     description:
-      'Allow a connected Windows desktop to browse local-network Station advertisements for a bounded foreground request. Results still require explicit pairing.',
+      'Allow a connected Windows or macOS desktop app to browse local-network Station advertisements for a bounded foreground request. Results still require explicit pairing.',
+  });
+  previews.bind({
+    id: 'permissions-preview',
+    label: 'Preview approval modes',
+    description: 'See which saved approval mode a new chat would start with.',
   });
 
   app.get('/desktop-nearby/admission', (c) => {
@@ -86,7 +97,11 @@ export function createFeaturePreviewRoutes(
         // Through the shared sanitized boundary rather than raw `.message`:
         // same text for this typed error, and the route-error-egress gate's
         // reviewed list stays reserved for cases that genuinely need it.
-        return c.json({ success: false, error: errorMessage(error) }, 404);
+        // Refused before anything was stored: a client may say so.
+        return c.json(
+          { success: false, error: errorMessage(error), persisted: false },
+          404,
+        );
       }
       logger.error('Failed to update feature preview', { error });
       return c.json({ success: false, error: errorMessage(error) }, 500);

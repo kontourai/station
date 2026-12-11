@@ -29,6 +29,7 @@ import {
   MCP_SIGN_IN_REQUIRED_CODE,
   RESOURCE_ENGINE_START_CAPACITY_CODE,
   SESSION_START_INDETERMINATE_CODE,
+  WORKTREE_UNAVAILABLE_CODE,
 } from '@kontourai/station-contracts/provider-failure';
 import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
 
@@ -662,7 +663,21 @@ export function translateChatError(
     return {
       title: "This Station couldn't verify who's asking",
       body: "This device isn't authorized to chat on this Station yet. It needs to be paired and approved before it can send messages.",
-      hint: 'Retrying won’t fix this. Pair this device, then try again.',
+      hint: 'Retrying won’t fix this. Connect this device, then try again.',
+    };
+  }
+
+  if (
+    code === WORKTREE_UNAVAILABLE_CODE &&
+    /^(?:worktree_unavailable: )?Station could not resolve worktree base HEAD to a Git commit\.$/.test(
+      text,
+    )
+  ) {
+    return {
+      title: 'Chat could not start',
+      body: 'Station couldn’t set up a separate folder for this chat.',
+      hint: 'Make a commit on the current branch, then send again.',
+      disclosureRaw: true,
     };
   }
 

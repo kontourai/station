@@ -2,6 +2,17 @@ import type {
   ConnectionConfig,
   ProviderConnectionConfig,
 } from '@kontourai/station-contracts/tool';
+import {
+  projectConnectionEnv,
+  restoreConnectionEnv,
+} from '../../services/connections/connection-env.js';
+import {
+  FORMAT_EVIDENCE_FIELD,
+  retainFormatEvidence,
+  settleCredentialRevision,
+  withoutCredentialRevision,
+  withoutStationRecords,
+} from '../../services/connections/provider-format-evidence.js';
 
 const API_KEY_CONFIGURED_FIELD = 'apiKeyConfigured';
 const API_KEY_CLEAR_FIELD = 'apiKeyClearRequested';
@@ -18,7 +29,10 @@ type ProviderConfigOwner = {
 function redactProviderSecrets<T extends ProviderConfigOwner>(
   connection: T,
 ): T {
-  const config = connection.config ?? {};
+  // What a format check saw, and the credential revision it was taken at, stay
+  // on the server: the answers are read back through the provider's check
+  // evidence, and a client never writes either.
+  const config = withoutStationRecords(connection.config ?? {});
   const apiKey = typeof config.apiKey === 'string' ? config.apiKey.trim() : '';
   if (!apiKey) {
     const { [API_KEY_CONFIGURED_FIELD]: _configured, ...safeConfig } = config;
@@ -37,12 +51,11 @@ function redactProviderSecrets<T extends ProviderConfigOwner>(
   };
 }
 
-export function redactConnectionSecrets(
-  connection: ConnectionConfig,
-): ConnectionConfig {
-  return connection.kind === 'model'
-    ? redactProviderSecrets(connection)
-    : connection;
+export function redactConnectionSecrets<T extends ConnectionConfig>(
+  connection: T,
+): T {
+  if (connection.kind === 'model') return redactProviderSecrets(connection);
+  return { ...connection, config: projectConnectionEnv(connection.config) };
 }
 
 /** Thrown when a save would send a saved key to an address the key was not saved for. */
@@ -117,16 +130,23 @@ function restoreProviderSecrets<T extends ProviderConfigOwner>(
     throw new ProviderKeyDestinationError();
   }
 
+  // Stored answers and the credential revision are never taken from a client.
+  // The revision moves with the key, and the saved record's own answers are
+  // kept only while they still describe the configuration being saved, so an
+  // edit to the address, the named format or the key retires them.
   return {
     ...incoming,
-    config: {
-      ...persistedConfig,
-      ...(replacement
-        ? { apiKey: replacement }
-        : clearRequested !== true && configured === true && existingApiKey
-          ? { apiKey: existingApiKey }
-          : {}),
-    },
+    config: retainFormatEvidence(
+      settleCredentialRevision(existing?.config, {
+        ...withoutCredentialRevision(persistedConfig),
+        ...(replacement
+          ? { apiKey: replacement }
+          : clearRequested !== true && configured === true && existingApiKey
+            ? { apiKey: existingApiKey }
+            : {}),
+      }),
+      existing?.config?.[FORMAT_EVIDENCE_FIELD],
+    ),
   };
 }
 
@@ -134,12 +154,22 @@ export function restoreConnectionSecrets(
   incoming: ConnectionConfig,
   existing?: ConnectionConfig | null,
 ): ConnectionConfig {
-  return incoming.kind === 'model'
-    ? (restoreProviderSecrets(
-        incoming,
-        existing?.kind === 'model' ? existing : null,
-      ) as ConnectionConfig)
-    : incoming;
+  if (incoming.kind === 'model') {
+    return restoreProviderSecrets(
+      incoming,
+      existing?.kind === 'model' ? existing : null,
+    );
+  }
+  const previous =
+    existing?.kind === 'agent' &&
+    incoming.id === existing.id &&
+    incoming.type === existing.type
+      ? existing.config
+      : undefined;
+  return {
+    ...incoming,
+    config: restoreConnectionEnv(incoming.config, previous),
+  };
 }
 
 export function redactLegacyProviderSecrets(

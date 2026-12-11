@@ -1,0 +1,9 @@
+{
+  "revision": "6ee02b149fdeeac3c802b231faf1624f9a47102d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Read the added sentence in the New chat draft's Back paragraph against src-ui/src/components/dialog-history.ts: a trusted history event that lands on a state-less entry of the same page is taken as a fragment change and leaves the draft's layer open with its text. Seen on a running instance at desktop and phone widths.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/placement.md","note":"Read the added sentences on fragment entries against src-ui/src/components/dialog-history.ts: the entry beneath a layer is stamped with the registration's token, a browser-made fragment entry is told apart by carrying no state, and Back from one fragment entry returns to the layer's own entry. With several fragment entries Back passes each in turn before the layer's own entry; the cases the fix leaves out are in #5965.","inputs":["docs/design/placement.md"]}
+  ]
+}

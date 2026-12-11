@@ -1,6 +1,8 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
+import type { MemoryWorkspaceCoordinate } from './memory-file-anchors.js';
 import type { MemoryReviewService } from './memory-review.js';
 import type { MemoryRootManager } from './memory-root.js';
 
@@ -42,6 +44,82 @@ export interface MemoryBriefDelivery {
 export interface MemoryBrief extends MemoryBriefDelivery {
   text: string | null;
   entries: number;
+  isCurrent(): boolean;
+}
+
+export interface MemoryBriefSession {
+  /** Undefined for direct callers. Null when the relay has no recorded owner. */
+  relayOwner?: string | null;
+  conversationId?: string;
+  workspace?: MemoryWorkspaceCoordinate;
+}
+
+type ReadMemoryBrief = (
+  session: MemoryBriefSession,
+) => Promise<MemoryBrief | null>;
+
+const memoryBriefRequest = new AsyncLocalStorage<ReadMemoryBrief>();
+
+export async function withMemoryBriefRequest<T>(
+  read: ReadMemoryBrief,
+  run: () => Promise<T>,
+): Promise<T> {
+  let readForTurn: ReadMemoryBrief | undefined = read;
+  try {
+    return await memoryBriefRequest.run(
+      (session) => readForTurn?.(session) ?? Promise.resolve(null),
+      run,
+    );
+  } finally {
+    readForTurn = undefined;
+  }
+}
+
+export function pendingExternalMemoryBrief(
+  session: MemoryBriefSession,
+): Promise<MemoryBrief | null> | undefined {
+  return memoryBriefRequest.getStore()?.(session);
+}
+
+export function privateMemoryAccess(
+  deps: Omit<MemoryBriefProviderDeps, 'review'>,
+  request: Request,
+  relayOwner?: string | null,
+) {
+  const isCurrent = () =>
+    deps.enabled() && !request.signal.aborted && deps.isRequestCurrent(request);
+  if (!isCurrent()) return null;
+  const scope = deps.authority(request);
+  if (
+    scope?.mode !== 'personal' ||
+    relayOwner === null ||
+    (relayOwner !== undefined && relayOwner !== scope.userId)
+  )
+    return null;
+  const assertCurrent = () => {
+    if (!isCurrent()) throw new Error('Private memory authority ended.');
+  };
+  return {
+    scope,
+    isCurrent,
+    async read<T>(
+      serve: (
+        scope: SessionReadAuthority,
+        root: KnowledgeStoreRoot,
+        assertCurrent: () => void,
+      ) => Promise<T>,
+    ) {
+      const root = await deps.manager.findRoot(scope, assertCurrent);
+      if (!root || !(await deps.mayReadRoot(request, root))) return null;
+      const result = await serve(scope, root, assertCurrent);
+      const guarded = await deps.guardReadResponse(
+        request,
+        [root],
+        new Response(null, { status: 200 }),
+      );
+      return guarded.ok && isCurrent() ? result : null;
+    },
+  };
 }
 
 export function createMemoryBriefProvider(
@@ -86,21 +164,11 @@ export function createMemoryBriefProvider(
   };
   return async (
     request: Request,
-    session: {
-      relayOwner?: string | null;
-      conversationId?: string;
-    } = {},
+    session: MemoryBriefSession = {},
   ): Promise<MemoryBrief | null> => {
-    if (!deps.enabled()) return null;
-    const scope = deps.authority(request);
-    if (!scope || scope.mode !== 'personal' || !deps.isRequestCurrent(request))
-      return null;
-    // Station's relay carries its own internal identity, which is the local
-    // operator whoever the session belongs to. The brief follows the session's
-    // owner: with no recorded owner, or another person, there is no brief.
-    if (session.relayOwner === null) return null;
-    if (session.relayOwner !== undefined && session.relayOwner !== scope.userId)
-      return null;
+    const access = privateMemoryAccess(deps, request, session.relayOwner);
+    if (!access) return null;
+    const { scope, isCurrent } = access;
     const key = session.conversationId
       ? keyOf(scope.userId, session.conversationId)
       : undefined;
@@ -124,48 +192,32 @@ export function createMemoryBriefProvider(
     }
     let handedOff = false;
     try {
-      const assertCurrent = () => {
-        if (
-          !deps.enabled() ||
-          request.signal.aborted ||
-          !deps.isRequestCurrent(request)
-        )
-          throw new Error('Private memory authority ended.');
-      };
-      const root = await deps.manager.findRoot(scope, assertCurrent);
-      if (!root || !(await deps.mayReadRoot(request, root))) return null;
-      const before = await deps.review.withBriefSnapshot(
-        scope,
-        root,
-        assertCurrent,
-        async (digest) => digest,
-      );
-      const brief = await deps.review.brief(scope, root, assertCurrent);
-      const after = await deps.review.withBriefSnapshot(
-        scope,
-        root,
-        assertCurrent,
-        async (digest) => digest,
-      );
-      if (before !== after) return null;
-      const guarded = await deps.guardReadResponse(
-        request,
-        [root],
-        new Response(null, { status: 200 }),
-      );
-      if (
-        !guarded.ok ||
-        !deps.enabled() ||
-        request.signal.aborted ||
-        !deps.isRequestCurrent(request)
-      )
-        return null;
+      const snapshot = await access.read(async (scope, root, assertCurrent) => {
+        const readDigest = () =>
+          deps.review.withBriefSnapshot(
+            scope,
+            root,
+            assertCurrent,
+            async (digest) => digest,
+          );
+        const before = await readDigest();
+        const brief = await deps.review.brief(scope, root, assertCurrent, {
+          workspace: session.workspace,
+        });
+        const after = await readDigest();
+        return before === after
+          ? { brief, scope, root, assertCurrent, after }
+          : null;
+      });
+      if (!snapshot || !isCurrent()) return null;
+      const { brief, scope, root, assertCurrent, after } = snapshot;
       if (!brief.text) {
         if (key) finish(key, owner);
         if (onAbort) request.signal.removeEventListener('abort', onAbort);
         return {
           text: null,
           entries: 0,
+          isCurrent,
           delivered: () => {},
           abandoned: () => {},
           invokeIfCurrent: async (invoke) => ({
@@ -178,13 +230,14 @@ export function createMemoryBriefProvider(
       return {
         text: brief.text,
         entries: brief.entries.length,
+        isCurrent,
         invokeIfCurrent: (invoke) =>
           deps.review.withBriefSnapshot(
             scope,
             root,
             assertCurrent,
             async (digest) =>
-              digest === after
+              digest === after && isCurrent()
                 ? { current: true as const, result: await invoke() }
                 : { current: false as const },
           ),

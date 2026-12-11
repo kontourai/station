@@ -35,6 +35,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import {
+  AutomationStepList,
+  WhenAutomationSteps,
+} from '../components/AutomationStepList';
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
@@ -79,8 +83,8 @@ import {
   resolveTaskExperiences,
   type TaskExperienceId,
 } from './task-experiences';
+import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
-import { TaskCodeReviewPanel } from './task-workspace/TaskCodeReviewPanel';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
 import { TaskMemoryPanel } from './task-workspace/TaskMemoryPanel';
 import {
@@ -95,6 +99,7 @@ import {
   TaskRoomRail,
   TaskRoomResults,
 } from './task-workspace/TaskRoomPage';
+import { TaskRoomVerification } from './task-workspace/TaskRoomVerification';
 import { TaskSupervisionPanel } from './task-workspace/TaskSupervisionPanel';
 import { TaskTurnReferenceView } from './task-workspace/TaskTurnReferenceView';
 import { TaskUserInputReferences } from './task-workspace/TaskUserInputReferences';
@@ -791,7 +796,10 @@ function TaskWorkspaceContent({
           />
         ) : null}
         <TaskRoomEditorPane taskId={taskId} startInPreview />
-        <TaskMemoryPanel taskId={graph.task.id} />
+        <TaskMemoryPanel
+          taskId={graph.task.id}
+          automationSteps={graph.task.automation?.steps}
+        />
         {graph.task.status === 'done' ? (
           <TaskLearningPanel
             taskId={graph.task.id}
@@ -809,6 +817,27 @@ function TaskWorkspaceContent({
         id="task-panel-Overview"
         aria-labelledby="task-tab-Overview"
       >
+        {/* #5869: a Needs you row opens here, so a stepped automation's
+            open question is answerable first. */}
+        {graph.task.automation?.steps?.question ? (
+          <WhenAutomationSteps>
+            <section
+              className="task-workspace__section"
+              aria-labelledby="task-automation-question"
+            >
+              <h3
+                id="task-automation-question"
+                className="task-workspace__section-title"
+              >
+                Needs your answer
+              </h3>
+              <AutomationStepChoices
+                steps={graph.task.automation.steps}
+                showQuestion
+              />
+            </section>
+          </WhenAutomationSteps>
+        ) : null}
         <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
         {tab === 'Overview' && (
           <TaskCapabilityPath
@@ -825,22 +854,19 @@ function TaskWorkspaceContent({
             }}
           />
         )}
-        {reviewEnabled &&
-          supervisionAuthority &&
-          (graph.task.workspaceBinding?.repoRoot ||
-            graph.task.taskWorktree ||
-            graph.task.taskWorktreeUnknown) && (
-            <TaskCodeReviewPanel
-              key={`${supervisionAuthority.apiBase}:${supervisionAuthority.authorityKey}:${projectId}:${graph.task.id}:${graph.task.createdAt}`}
-              authority={supervisionAuthority}
-              projectId={projectId}
-              taskId={graph.task.id}
-              taskCreatedAt={graph.task.createdAt}
-              visible={tab === 'Overview'}
-            />
-          )}
+        {reviewEnabled && supervisionAuthority && (
+          <TaskRoomVerification
+            key={`${supervisionAuthority.apiBase}:${supervisionAuthority.authorityKey}:${projectId}:${graph.task.id}:${graph.task.createdAt}`}
+            authority={supervisionAuthority}
+            projectId={projectId}
+            projectSlug={projectSlug}
+            graph={graph}
+            visible={tab === 'Overview'}
+          />
+        )}
         {supervisionAuthority && (
           <TaskSupervisionPanel
+            projectSlug={projectSlug}
             taskId={graph.task.id}
             taskCreatedAt={graph.task.createdAt}
             projectId={graph.task.projectId}
@@ -1464,6 +1490,9 @@ function AutomationMandateSection({
           A person took over this Task’s chat using their own permissions.
         </p>
       ) : null}
+      {automation.steps ? (
+        <AutomationStepChoices steps={automation.steps} showQuestion />
+      ) : null}
       <dl className="task-workspace__details">
         <TaskDetail label="Rule" value={mandate.ruleName} />
         <TaskDetail label="Rule ID" value={mandate.ruleId} />
@@ -1499,7 +1528,12 @@ function AutomationMandateSection({
           <>
             <TaskDetail
               label="Approval"
-              value={action.approvalMode ?? 'Agent default'}
+              value={
+                // #5869: a run in steps answers in text; it asks for no approval.
+                action.steps
+                  ? 'None: answers in text, no tools'
+                  : (action.approvalMode ?? 'Agent default')
+              }
             />
             <TaskDetail
               label="Budget"
@@ -1508,6 +1542,22 @@ function AutomationMandateSection({
           </>
         ) : null}
         <TaskDetail label="Instructions" value={action.instructions} />
+        {automation.steps && action.kind === 'dispatch-task' && action.steps ? (
+          <WhenAutomationSteps>
+            <div className="task-workspace__detail task-workspace__detail--wide">
+              <dt>
+                Step {automation.steps.stepIndex + 1} of{' '}
+                {automation.steps.stepCount}
+              </dt>
+              <dd>
+                <AutomationStepList
+                  steps={action.steps}
+                  answers={automation.steps.answers}
+                />
+              </dd>
+            </div>
+          </WhenAutomationSteps>
+        ) : null}
         <TaskDetail
           label="Amendments"
           value={
@@ -1543,12 +1593,23 @@ function WorkspaceBindingSection({ task }: { task: TaskRecord }) {
           label="Project working directory"
           value={binding?.workingDirectory}
         />
+        <TaskDetail label="Project Git top-level" value={binding?.repoRoot} />
         <TaskDetail
-          label="Git top-level/repository root"
-          value={binding?.repoRoot}
+          label="Task worktree"
+          value={
+            task.taskWorktreeUnknown
+              ? 'Unknown (worktree record unreadable)'
+              : (task.taskWorktree?.path ?? binding?.worktreePath)
+          }
         />
-        <TaskDetail label="Task worktree" value={binding?.worktreePath} />
-        <TaskDetail label="Branch" value={binding?.branch} />
+        <TaskDetail
+          label="Branch"
+          value={
+            task.taskWorktreeUnknown
+              ? 'Unknown (worktree record unreadable)'
+              : (task.taskWorktree?.branch ?? binding?.branch)
+          }
+        />
         <TaskDetail label="Session" value={task.sessionId} />
         <TaskDetail label="Agent" value={task.agentId} />
       </dl>
@@ -1914,7 +1975,7 @@ function TaskLoadError({
   return (
     <div className="page page--full task-workspace task-workspace__state">
       <ErrorState
-        title={notFound ? 'Task not found' : 'Unable to load task'}
+        title={notFound ? 'Task not found' : "Couldn't load task"}
         description={description}
         action={
           <button

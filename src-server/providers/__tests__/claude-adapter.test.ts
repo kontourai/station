@@ -10,7 +10,12 @@ import {
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import {
+  parseManagedPolicyDocument,
+  summarizeManagedPolicy,
+} from '@kontourai/station-contracts/managed-policy';
 import type { ResolvedAgentToolServer } from '@kontourai/station-contracts/provider';
+import { AGENT_STATION_TOOLS_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
 import * as childWorkload from '@kontourai/station-shared/child-workload';
 import {
   afterEach,
@@ -24,6 +29,7 @@ import {
 import { scenarios as deliveryScenarios } from '../../../scripts/engine-delivery-probes.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
+import { installManagedEngineLimits } from '../../security/managed-engine-limits.js';
 import { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import { createSessionAgentResolver } from '../../services/orchestration/session-agent-resolution.js';
 import { withSessionToolRestriction } from '../../services/orchestration/session-tool-restriction.js';
@@ -1398,6 +1404,92 @@ describe('ClaudeAdapter', () => {
       }),
     );
     expect(controlled.mcpServerStatus).toHaveBeenCalled();
+    await adapter.stopSession(threadId);
+  });
+
+  test("a person's running chat gains its Agent's Station Control before the next turn", async () => {
+    const controlled = createControlledMockQuery();
+    controlled.mcpServerStatus.mockResolvedValueOnce([]);
+    mockQuery.mockReturnValue(controlled);
+    let attached = false;
+    const instance = { connect: vi.fn(), close: vi.fn() };
+    const createInProcessStationControl = vi.fn(() => instance);
+    const adapter = new ClaudeAdapter({
+      resolveAgentStationControl: async () =>
+        attached ? GENUINE_STATION_CONTROL_TOOLSERVER : undefined,
+      createInProcessStationControl,
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    const until = async (method: string, accept = (_event: any) => true) => {
+      for (let i = 0; i < 40; i++) {
+        const event = (await iterator.next()).value;
+        if (event?.method === method && accept(event)) return event;
+      }
+      throw new Error('event missing');
+    };
+    const threadId = 'agent-station-tools';
+    await adapter.startSession({ provider: 'claude', threadId });
+    await adapter.sendTurn({ threadId, input: 'first' });
+    await until('turn.started');
+    // Without the attachment, the turn ran with nothing added.
+    expect(controlled.setMcpServers).not.toHaveBeenCalled();
+    await completeClaudeTurn(controlled, threadId, iterator);
+    attached = true;
+    await adapter.sendTurn({ threadId, input: 'next' });
+    expect(createInProcessStationControl).toHaveBeenCalledWith(
+      threadId,
+      undefined,
+      undefined,
+    );
+    expect(controlled.setMcpServers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        'station-control': expect.objectContaining({ type: 'sdk', instance }),
+      }),
+    );
+    const delivered = await until(
+      'session.configured',
+      (event) => event.metadata?.capabilityDelivery?.toolServers !== undefined,
+    );
+    expect(
+      delivered.metadata.capabilityDelivery.toolServers.delivered,
+    ).toContain('station-control');
+    // Already attached: a later turn does not add it again.
+    await completeClaudeTurn(controlled, threadId, iterator);
+    await adapter.sendTurn({ threadId, input: 'again' });
+    expect(controlled.setMcpServers).toHaveBeenCalledTimes(1);
+    await adapter.stopSession(threadId);
+  });
+
+  test('a failed live add still sends the turn, warns once and is not retried', async () => {
+    const controlled = createControlledMockQuery();
+    controlled.mcpServerStatus.mockResolvedValueOnce([]);
+    controlled.setMcpServers.mockRejectedValueOnce(new Error('transport lost'));
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter({
+      resolveAgentStationControl: async () =>
+        GENUINE_STATION_CONTROL_TOOLSERVER,
+      createInProcessStationControl: () => ({
+        connect: vi.fn(),
+        close: vi.fn(),
+      }),
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    const threadId = 'agent-station-tools-failed';
+    await adapter.startSession({ provider: 'claude', threadId });
+    const turn = await adapter.sendTurn({ threadId, input: 'go' });
+    expect(turn.turnId).toEqual(expect.any(String));
+    let warning: any;
+    for (let i = 0; i < 40 && !warning; i++) {
+      const event = (await iterator.next()).value;
+      if (event?.method === 'runtime.warning') warning = event;
+    }
+    expect(warning).toMatchObject({
+      code: AGENT_STATION_TOOLS_UNAVAILABLE_CODE,
+      severity: 'warning',
+    });
+    await completeClaudeTurn(controlled, threadId, iterator);
+    await adapter.sendTurn({ threadId, input: 'retry' });
+    expect(controlled.setMcpServers).toHaveBeenCalledTimes(1);
     await adapter.stopSession(threadId);
   });
 
@@ -12604,6 +12696,23 @@ echo '{"loggedIn":true}'
   describe('#1551 installed Claude Code executable', () => {
     const INSTALLED = '/Users/example/.local/bin/claude';
 
+    /** A managed policy that pins Claude's program, until the test ends. */
+    function pinClaude(locked: boolean, binaryPath: string) {
+      const policy = parseManagedPolicyDocument({
+        schemaVersion: 1,
+        organization: 'Acme',
+        limits: {
+          engines: { instances: { claude: { locked, binaryPath } } },
+        },
+      });
+      if (!policy.ok) throw new Error(JSON.stringify(policy.problems));
+      installManagedEngineLimits({
+        document: policy.document,
+        summary: summarizeManagedPolicy(policy.document),
+      });
+      onTestFinished(() => installManagedEngineLimits(null));
+    }
+
     /** A `claude --version` result, exactly as the CLI prints it. */
     function versionResult(version: string) {
       return { stdout: `${version} (Claude Code)\n`, stderr: '', code: 0 };
@@ -12634,6 +12743,216 @@ echo '{"loggedIn":true}'
       expect(mockQuery.mock.calls[0][0].options).toMatchObject({
         pathToClaudeCodeExecutable: INSTALLED,
       });
+    });
+
+    test('passes an explicitly chosen older program to the SDK instead of the bundle', async () => {
+      const selected = join(tmpdir(), 'claude-selected.exe');
+      const findBinary = vi.fn(async (command: string) =>
+        command === selected ? selected : null,
+      );
+      mockRunCliCommand.mockResolvedValue(versionResult('2.1.200'));
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        getConnectionLaunch: async () => ({
+          binaryPath: selected,
+          env: undefined,
+          args: [],
+        }),
+        findBinary,
+        readBundledVersion: () => '2.1.224',
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-selected-claude',
+        cwd: '/workspace/project',
+        modelId: 'claude-sonnet-4-6',
+      });
+      expect(findBinary).toHaveBeenCalledExactlyOnceWith(selected);
+      expect(mockQuery.mock.calls[0][0].options).toMatchObject({
+        pathToClaudeCodeExecutable: selected,
+      });
+      await adapter.stopSession('thread-selected-claude');
+    });
+
+    test.each(['missing', 'not executable', 'relative'])(
+      'refuses a %s selected program before invoking the SDK',
+      async (state) => {
+        const selected =
+          state === 'relative'
+            ? 'relative'
+            : join(tmpdir(), 'claude-unusable.exe');
+        const findBinary = vi.fn(async (command: string) =>
+          command !== selected || state === 'not executable'
+            ? join(tmpdir(), 'available-claude.exe')
+            : null,
+        );
+        if (state === 'not executable')
+          mockRunCliCommand.mockResolvedValue({
+            stdout: '',
+            stderr: '',
+            code: 126,
+          });
+        const adapter = new ClaudeAdapter({
+          getConnectionLaunch: async () => ({
+            binaryPath: selected,
+            env: undefined,
+            args: [],
+          }),
+          findBinary,
+          readBundledVersion: () => '2.1.224',
+        });
+        await expect(
+          adapter.startSession({
+            provider: 'claude',
+            threadId: 'thread-broken-claude',
+            cwd: '/workspace/project',
+            modelId: 'claude-sonnet-4-6',
+          }),
+        ).rejects.toThrow(/program set for this engine could not run/i);
+        expect(mockQuery).not.toHaveBeenCalled();
+        expect(findBinary).not.toHaveBeenCalledWith('claude');
+      },
+    );
+
+    test('a selected Windows .cmd launcher is refused for what it is, not as a missing file', async () => {
+      const selected = join(tmpdir(), 'claude.cmd');
+      const findBinary = vi.fn(async (command: string) =>
+        command === selected ? selected : null,
+      );
+      const adapter = new ClaudeAdapter({
+        getConnectionLaunch: async () => ({
+          binaryPath: selected,
+          env: undefined,
+          args: [],
+        }),
+        findBinary,
+        executablePlatform: 'win32',
+        readBundledVersion: () => '2.1.224',
+      });
+      // The file exists, so the launch refusal names the launcher, and the
+      // engine is not started on a program it cannot run.
+      await expect(
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-cmd-launcher',
+          cwd: '/workspace/project',
+          modelId: 'claude-sonnet-4-6',
+        }),
+      ).rejects.toThrow(
+        /Station can't launch a \.cmd launcher\. Choose claude\.exe or the CLI's \.js entry\./,
+      );
+      expect(mockQuery).not.toHaveBeenCalled();
+
+      // Readiness says the same: the shared builder, handed no spawnable
+      // program, would otherwise report "isn't at <path>".
+      mockBuildCliRuntimePrerequisites.mockResolvedValue([
+        {
+          id: 'claude-cli',
+          name: 'Claude CLI',
+          description: `The program set for this engine isn't at ${selected}.`,
+          status: 'missing',
+          category: 'required',
+        },
+      ]);
+      const readiness = await adapter.getPrerequisites?.();
+      expect(readiness?.[0]?.status).toBe('missing');
+      expect(readiness?.[0]?.description).toMatch(
+        /Station can't launch a \.cmd launcher/,
+      );
+      expect(readiness?.[0]?.description).not.toMatch(/isn't at/);
+
+      // An engine not yet added is read without running anything, and the
+      // same file reads the same way.
+      const detected = await adapter.getPrerequisites?.({ detectOnly: true });
+      expect(detected?.[0]?.description).toMatch(
+        /Station can't launch a \.cmd launcher/,
+      );
+    });
+
+    // A pin that cannot be launched is never answered with the bundled copy,
+    // locked or not: readiness says sessions do not start, so a start must
+    // not quietly run something else.
+    test.each([
+      ['an unlocked', false],
+      ['a locked', true],
+    ])(
+      '%s pin to a program that is missing refuses the start',
+      async (_kind, locked) => {
+        const pinned = join(tmpdir(), 'claude-pinned.exe');
+        pinClaude(locked, pinned);
+        const findBinary = vi.fn(async () => null);
+        const adapter = new ClaudeAdapter({
+          findBinary,
+          readBundledVersion: () => '2.1.224',
+        });
+        await expect(
+          adapter.startSession({
+            provider: 'claude',
+            threadId: 'thread-missing-pin',
+            cwd: '/workspace/project',
+            modelId: 'claude-sonnet-4-6',
+          }),
+        ).rejects.toThrow(
+          /pinned executable .*claude-pinned\.exe.* could not be launched/,
+        );
+        expect(findBinary).toHaveBeenCalledWith(pinned);
+        expect(findBinary).not.toHaveBeenCalledWith('claude');
+        expect(mockQuery).not.toHaveBeenCalled();
+      },
+    );
+
+    test('an unlocked pin does not stop the connection program from launching', async () => {
+      const selected = join(tmpdir(), 'claude-selected.exe');
+      pinClaude(false, join(tmpdir(), 'claude-pinned.exe'));
+      const findBinary = vi.fn(async (command: string) =>
+        command === selected ? selected : null,
+      );
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        getConnectionLaunch: async () => ({
+          binaryPath: selected,
+          env: undefined,
+          args: [],
+        }),
+        findBinary,
+        readBundledVersion: () => '2.1.224',
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-unlocked-pin-own-program',
+        cwd: '/workspace/project',
+        modelId: 'claude-sonnet-4-6',
+      });
+      expect(mockQuery.mock.calls[0][0].options).toMatchObject({
+        pathToClaudeCodeExecutable: selected,
+      });
+      await adapter.stopSession('thread-unlocked-pin-own-program');
+    });
+
+    test('a proxy route that cannot resolve leaves readiness reading "missing", not throwing', async () => {
+      mockFindCliBinaryAsync.mockResolvedValue(null);
+      mockBuildCliRuntimePrerequisites.mockResolvedValue([
+        {
+          id: 'claude-cli',
+          name: 'Claude CLI',
+          description: 'Required to launch the Claude engine.',
+          status: 'missing',
+          category: 'required',
+        },
+      ]);
+      const adapter = new ClaudeAdapter({
+        // A disabled or removed model connection: launch reports it, readiness
+        // does not.
+        getConnectionLaunch: async () => {
+          throw new Error('The model connection this engine uses is disabled.');
+        },
+        readBundledVersion: () => '2.1.224',
+      });
+
+      const ready = await adapter.getPrerequisites?.();
+      expect(ready?.[0]?.status).toBe('missing');
+      const detected = await adapter.getPrerequisites?.({ detectOnly: true });
+      expect(detected?.[0]?.status).toBe('missing');
     });
 
     test('passes the resolved executable to the adopted-session spawn', async () => {

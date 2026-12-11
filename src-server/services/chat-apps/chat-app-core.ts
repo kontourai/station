@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
+  type BuiltinChatAppId,
   type ChatAppId,
   type ChatAppKillSwitch,
   type ChatChannelBinding,
@@ -8,8 +9,10 @@ import {
   type ChatDeliveryOutcome,
   type ChatDiscordImport,
   importLegacyDiscordConfiguration,
+  parseChatAppId,
   parseChatAppKillSwitch,
   parseChatChannelBinding,
+  parseChatDeliveryLogEntry,
 } from '@kontourai/station-contracts/chat-app';
 import type {
   DiscordCapability,
@@ -21,6 +24,10 @@ import {
   isDiscordGatewayConfiguration,
 } from '../discord/discord-gateway-config-store.js';
 import { ChatAppStore, readChatRecord } from './chat-app-store.js';
+import {
+  ChatChannelAdapterRegistry,
+  type ChatChannelDeliveryContext,
+} from './chat-channel-adapter-registry.js';
 import { ChatIdentityLinks } from './chat-identity-links.js';
 
 export interface LegacyDiscordRequest {
@@ -45,11 +52,12 @@ export type LegacyDiscordAuthorization =
         | 'app_disabled';
     };
 
-type DeliveryContext = Omit<
-  ChatDeliveryLogEntry,
-  'id' | 'createdAt' | 'outcome'
->;
+type SendChatMessage = () => Promise<void | { externalMessageId: string }>;
 type DiscordImportPolicy = Pick<ChatDiscordImport, 'enabled' | 'guilds'>;
+type ChatChannelDestination = Pick<
+  ChatChannelBinding,
+  'app' | 'externalWorkspaceId' | 'externalChannelId' | 'externalThreadId'
+>;
 
 const logger = createLogger({ name: 'chat-app-core' });
 const snowflake = (id: string) => /^[0-9]{17,20}$/.test(id);
@@ -66,11 +74,15 @@ export interface DiscordImportResult {
 
 export class ChatAppCore {
   private readonly store: ChatAppStore;
+  private readonly adapters: ChatChannelAdapterRegistry;
   readonly links: ChatIdentityLinks;
 
-  constructor(homeDir: string) {
+  constructor(homeDir: string, adapters = new ChatChannelAdapterRegistry()) {
+    this.adapters = adapters;
     this.store = new ChatAppStore(homeDir);
-    this.links = new ChatIdentityLinks(this.store);
+    this.links = new ChatIdentityLinks(this.store, this.adapters, (db, app) =>
+      this.customAdapterDisabledIn(db, app),
+    );
   }
 
   importLegacyDiscord(
@@ -170,14 +182,32 @@ export class ChatAppCore {
     beforeCommit: () => boolean,
   ): LegacyDiscordAuthorization {
     this.importLegacyDiscord(configuration, beforeCommit);
-    return this.store.transaction((db) => {
-      const refuse = (
-        reason: Extract<
-          LegacyDiscordAuthorization,
-          { allowed: false }
-        >['reason'],
-        logReason: Extract<ChatDeliveryOutcome, { state: 'refused' }>['reason'],
-      ): LegacyDiscordAuthorization => {
+    return this.store.transaction(
+      (db) => this.discordAuthorizationIn(db, configuration, request, true),
+      beforeCommit,
+    );
+  }
+
+  readDiscordAuthorization(
+    configuration: DiscordGatewayConfiguration,
+    request: LegacyDiscordRequest,
+  ): LegacyDiscordAuthorization {
+    return this.store.read((db) =>
+      this.discordAuthorizationIn(db, configuration, request, false),
+    );
+  }
+
+  private discordAuthorizationIn(
+    db: DatabaseSync,
+    configuration: DiscordGatewayConfiguration,
+    request: LegacyDiscordRequest,
+    recordRefusals: boolean,
+  ): LegacyDiscordAuthorization {
+    const refuse = (
+      reason: Extract<LegacyDiscordAuthorization, { allowed: false }>['reason'],
+      logReason: Extract<ChatDeliveryOutcome, { state: 'refused' }>['reason'],
+    ): LegacyDiscordAuthorization => {
+      if (recordRefusals)
         this.appendDeliveryIn(db, {
           id: randomUUID(),
           app: 'discord',
@@ -198,90 +228,91 @@ export class ChatAppCore {
           outcome: { state: 'refused', reason: logReason },
           createdAt: new Date().toISOString(),
         });
-        return { allowed: false, reason };
-      };
-      if (this.killSwitchIn(db, 'discord')?.disabled)
-        return refuse('app_disabled', 'app-disabled');
-      const imported = this.discordImportIn(db);
-      const allowedIn = (guilds: DiscordImportPolicy['guilds']) =>
-        guilds.some(
-          (scope) =>
-            scope.guildId === request.guildId &&
-            scope.channelIds.includes(request.channelId),
-        );
-      const currentGuilds = (configuration.guilds ?? []).map((scope) => ({
-        guildId: scope.guildId,
-        channelIds: scope.channelIds ?? [],
-      }));
-      if (!imported || !allowedIn(imported.guilds) || !allowedIn(currentGuilds))
-        return refuse('outside_allowed_scope', 'channel-unbound');
-      if (request.expectedSessionId) {
-        const currentBinding = findDiscordChannelSessionBinding(
-          configuration,
-          request.guildId,
-          request.channelId,
-        );
-        const retained = this.resolveBindingIn(db, {
-          app: 'discord',
-          externalWorkspaceId: request.guildId,
-          externalChannelId: request.channelId,
-        });
-        if (
-          currentBinding?.sessionId !== request.expectedSessionId ||
-          retained?.target.kind !== 'conversation' ||
-          retained.target.conversationId !== request.expectedSessionId
-        )
-          return refuse('outside_allowed_scope', 'channel-unbound');
-      }
-      const lookup = this.links.lookupIn(db, 'discord', request.discordUserId);
-      if (lookup.state === 'unlinked')
-        return refuse('unmapped_identity', 'unlinked-sender');
-      if (lookup.state === 'revoked')
-        return refuse('unmapped_identity', 'link-revoked');
-      const legacy = lookup.link.provenance;
-      const current = configuration.identities?.find(
-        (mapping) => mapping.discordUserId === request.discordUserId,
+      return { allowed: false, reason };
+    };
+    if (this.killSwitchIn(db, 'discord')?.disabled)
+      return refuse('app_disabled', 'app-disabled');
+    const imported = this.discordImportIn(db);
+    const allowedIn = (guilds: DiscordImportPolicy['guilds']) =>
+      guilds.some(
+        (scope) =>
+          scope.guildId === request.guildId &&
+          scope.channelIds.includes(request.channelId),
       );
-      if (!current) return refuse('unmapped_identity', 'unlinked-sender');
-      if (current.revokedAt !== undefined)
-        return refuse('unmapped_identity', 'link-revoked');
-      // A newly linked principal needs current Project membership admission in
-      // the later start/approve lanes; it cannot inherit a v1 user's grants.
-      if (!legacy || current.stationIdentity !== legacy.stationIdentity)
-        return refuse('not_permitted', 'capability-unavailable');
+    const currentGuilds = (configuration.guilds ?? []).map((scope) => ({
+      guildId: scope.guildId,
+      channelIds: scope.channelIds ?? [],
+    }));
+    if (!imported || !allowedIn(imported.guilds) || !allowedIn(currentGuilds))
+      return refuse('outside_allowed_scope', 'channel-unbound');
+    if (request.expectedSessionId) {
+      const currentBinding = findDiscordChannelSessionBinding(
+        configuration,
+        request.guildId,
+        request.channelId,
+      );
+      const retained = this.resolveBindingIn(db, {
+        app: 'discord',
+        externalWorkspaceId: request.guildId,
+        externalChannelId: request.channelId,
+      });
       if (
-        !legacy.capabilities.includes(request.capability) ||
-        !current.capabilities?.includes(request.capability)
+        currentBinding?.sessionId !== request.expectedSessionId ||
+        retained?.target.kind !== 'conversation' ||
+        retained.target.conversationId !== request.expectedSessionId
       )
-        return refuse('not_permitted', 'capability-unavailable');
-      if (
-        request.capability === 'project-files:read' &&
-        (!request.projectSlug ||
-          !legacy.projectFileProjects.includes(request.projectSlug) ||
-          !current.projectFileProjects?.includes(request.projectSlug))
-      )
-        return refuse('not_permitted', 'capability-unavailable');
-      return { allowed: true, stationIdentity: legacy.stationIdentity };
-    }, beforeCommit);
+        return refuse('outside_allowed_scope', 'channel-unbound');
+    }
+    const lookup = this.links.lookupIn(db, 'discord', request.discordUserId);
+    if (lookup.state === 'unlinked')
+      return refuse('unmapped_identity', 'unlinked-sender');
+    if (lookup.state === 'revoked')
+      return refuse('unmapped_identity', 'link-revoked');
+    const legacy = lookup.link.provenance;
+    const current = configuration.identities?.find(
+      (mapping) => mapping.discordUserId === request.discordUserId,
+    );
+    if (!current) return refuse('unmapped_identity', 'unlinked-sender');
+    if (current.revokedAt !== undefined)
+      return refuse('unmapped_identity', 'link-revoked');
+    // A newly linked principal needs current Project membership admission in
+    // the later start/approve lanes; it cannot inherit a v1 user's grants.
+    if (!legacy || current.stationIdentity !== legacy.stationIdentity)
+      return refuse('not_permitted', 'capability-unavailable');
+    if (
+      !legacy.capabilities.includes(request.capability) ||
+      !current.capabilities?.includes(request.capability)
+    )
+      return refuse('not_permitted', 'capability-unavailable');
+    if (
+      request.capability === 'project-files:read' &&
+      (!request.projectSlug ||
+        !legacy.projectFileProjects.includes(request.projectSlug) ||
+        !current.projectFileProjects?.includes(request.projectSlug))
+    )
+      return refuse('not_permitted', 'capability-unavailable');
+    return { allowed: true, stationIdentity: legacy.stationIdentity };
   }
 
-  resolveBinding(input: {
-    app: ChatAppId;
-    externalWorkspaceId: string;
-    externalChannelId: string;
-    externalThreadId?: string;
-  }): ChatChannelBinding | undefined {
-    return this.store.read((db) => this.resolveBindingIn(db, input));
+  resolveBuiltinBinding(
+    destination: ChatChannelDestination & { app: BuiltinChatAppId },
+  ): ChatChannelBinding | undefined {
+    if (!this.adapters.isBuiltin(destination.app)) return undefined;
+    return this.store.read((db) => this.resolveBindingIn(db, destination));
+  }
+
+  async resolveBinding(
+    input: ChatChannelDestination,
+  ): Promise<ChatChannelBinding | undefined> {
+    const destination = { ...input };
+    const admission = await this.adapters.admit(destination.app);
+    if (!admission?.isCurrent()) return undefined;
+    return this.store.read((db) => this.resolveBindingIn(db, destination));
   }
 
   private resolveBindingIn(
     db: DatabaseSync,
-    input: {
-      app: ChatAppId;
-      externalWorkspaceId: string;
-      externalChannelId: string;
-      externalThreadId?: string;
-    },
+    input: ChatChannelDestination,
   ): ChatChannelBinding | undefined {
     const read = (threadId: string) =>
       readChatRecord<ChatChannelBinding>(
@@ -315,13 +346,22 @@ export class ChatAppCore {
   }
 
   // UNWIRED(#4143): lane 3C supplies current operator authority for management writes.
-  bind(binding: ChatChannelBinding, beforeCommit: () => boolean): void {
+  async bind(
+    binding: ChatChannelBinding,
+    beforeCommit: () => boolean,
+  ): Promise<void> {
     const parsed = parseChatChannelBinding(binding);
     if (!parsed || parsed.provenance)
       throw new Error('Invalid channel binding');
+    const admission = await this.adapters.admit(parsed.app);
+    if (!admission) throw new Error('Invalid channel binding');
     this.store.transaction(
-      (db) => this.appendBindingIn(db, parsed),
-      beforeCommit,
+      (db) => {
+        if (this.customAdapterDisabledIn(db, parsed.app))
+          throw new Error('Chat app is unavailable');
+        this.appendBindingIn(db, parsed);
+      },
+      () => beforeCommit() && admission.isCurrent(),
     );
   }
 
@@ -343,16 +383,38 @@ export class ChatAppCore {
     return parsed;
   }
 
-  isDisabled(app: ChatAppId): boolean {
+  private customAdapterDisabledIn(db: DatabaseSync, app: ChatAppId): boolean {
+    if (this.adapters.isBuiltin(app)) return false;
+    try {
+      return this.killSwitchIn(db, app)?.disabled === true;
+    } catch {
+      return true;
+    }
+  }
+
+  isBuiltinDisabled(app: BuiltinChatAppId): boolean {
     return this.store.read(
       (db) => this.killSwitchIn(db, app)?.disabled === true,
+    );
+  }
+
+  async isDisabled(app: ChatAppId): Promise<boolean> {
+    const admission = await this.adapters.admit(app);
+    return (
+      !admission?.isCurrent() ||
+      this.store.read((db) =>
+        admission.send
+          ? this.customAdapterDisabledIn(db, app)
+          : this.killSwitchIn(db, app)?.disabled === true,
+      )
     );
   }
 
   // UNWIRED(#4143): lane 3C supplies current operator authority for management writes.
   setKillSwitch(value: ChatAppKillSwitch, beforeCommit: () => boolean): void {
     const parsed = parseChatAppKillSwitch(value);
-    if (!parsed) throw new Error('Invalid chat app kill switch');
+    if (!parsed || !this.adapters.isConfigured(parsed.app))
+      throw new Error('Invalid chat app kill switch');
     this.store.transaction((db) => {
       db.prepare(
         'INSERT INTO chat_app_kill_switches(app, record) VALUES (?,?)',
@@ -371,7 +433,7 @@ export class ChatAppCore {
   }
 
   recordDelivery(
-    context: DeliveryContext,
+    context: ChatChannelDeliveryContext,
     outcome: ChatDeliveryOutcome,
   ): string {
     const entry = {
@@ -427,19 +489,105 @@ export class ChatAppCore {
   }
 
   async deliver(
-    context: DeliveryContext,
-    send: () => Promise<void | { externalMessageId: string }>,
+    input: ChatChannelDeliveryContext,
+    message: string | SendChatMessage,
   ): Promise<boolean> {
-    const id = this.recordDelivery(context, { state: 'pending' });
-    if (this.isDisabled(context.app)) {
-      this.settleDelivery(id, { state: 'refused', reason: 'app-disabled' });
+    const context = { ...input };
+    if (!parseChatAppId(context.app)) return false;
+    const builtin = this.adapters.isBuiltin(context.app);
+    const admission = builtin
+      ? undefined
+      : await this.adapters.admit(context.app);
+    const sender = admission?.send;
+    const entry: ChatDeliveryLogEntry = {
+      ...context,
+      id: randomUUID(),
+      createdAt: new Date().toISOString(),
+      outcome: { state: 'pending' },
+    };
+    if (!builtin && !parseChatDeliveryLogEntry(entry)) return false;
+    const refuse = (reason: 'not-connected' | 'invalid-message') => {
+      this.recordDelivery(context, { state: 'refused', reason });
+      return false;
+    };
+    if (!builtin && !sender) return refuse('not-connected');
+    let send: SendChatMessage;
+    if (sender) {
+      if (typeof message !== 'string' || context.direction !== 'outbound')
+        return refuse('invalid-message');
+      const { externalWorkspaceId, externalChannelId, externalThreadId } =
+        context;
+      send = () =>
+        sender(
+          { externalWorkspaceId, externalChannelId, externalThreadId },
+          message,
+        );
+    } else {
+      if (typeof message !== 'function') return refuse('invalid-message');
+      send = message;
+    }
+    this.store.transaction(
+      (db) => this.appendDeliveryIn(db, entry),
+      () => true,
+    );
+    const disabled = this.store.read((db) =>
+      sender
+        ? this.customAdapterDisabledIn(db, context.app)
+        : this.killSwitchIn(db, context.app)?.disabled === true,
+    );
+    if (disabled) {
+      this.settleDelivery(entry.id, {
+        state: 'refused',
+        reason: 'app-disabled',
+      });
       return false;
     }
-    let receipt: void | { externalMessageId: string };
+    if (sender) {
+      const target = this.store.read((db) => {
+        try {
+          return parseChatChannelBinding(this.resolveBindingIn(db, context))
+            ?.target;
+        } catch {
+          return undefined;
+        }
+      });
+      const matchesTarget =
+        target?.kind === 'project'
+          ? target.projectId === context.projectId
+          : target?.kind === 'conversation' &&
+            target.conversationId === context.conversationId;
+      if (!matchesTarget) {
+        this.settleDelivery(entry.id, {
+          state: 'refused',
+          reason: 'channel-unbound',
+        });
+        return false;
+      }
+      if (!admission?.isCurrent()) {
+        this.settleDelivery(entry.id, {
+          state: 'refused',
+          reason: 'not-connected',
+        });
+        return false;
+      }
+    }
+    let outcome:
+      | Extract<ChatDeliveryOutcome, { state: 'delivered' }>
+      | undefined;
     try {
-      receipt = await send();
+      const receipt = await send();
+      if (receipt)
+        outcome = {
+          state: 'delivered',
+          externalMessageId: receipt.externalMessageId,
+        };
+      if (
+        sender &&
+        (!outcome || !parseChatDeliveryLogEntry({ ...entry, outcome }))
+      )
+        throw new Error('Invalid chat channel adapter receipt');
     } catch {
-      this.settleDelivery(id, {
+      this.settleDelivery(entry.id, {
         state: 'failed',
         reason: 'transport-delivery-failed',
       });
@@ -447,12 +595,8 @@ export class ChatAppCore {
     }
     // An injected/older transport may acknowledge without a provider message
     // id. Retain pending/unknown custody instead of inventing delivery proof.
-    if (receipt)
-      this.settleDelivery(id, {
-        state: 'delivered',
-        externalMessageId: receipt.externalMessageId,
-      });
-    return Boolean(receipt);
+    if (outcome) this.settleDelivery(entry.id, outcome);
+    return Boolean(outcome);
   }
 }
 

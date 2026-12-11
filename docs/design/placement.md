@@ -56,6 +56,11 @@ Short coarse-pointer viewports retain the single-tool mobile presentation. Below
 tools are drill-ins; at or above it, the existing side/lower panels apply.
 This source contract does not renew browser or native geometry qualification.
 
+Checkout file links in Coding's conversation open in the Coding workbench
+while the Chat workspace preview is off. With the preview enabled, those
+links open in a related File preview region. A session file outside the
+checkout still uses the Station-scoped preview in either mode.
+
 ## Mobile tool navigation (2026-10-27)
 
 On a phone, the Coding workbench replaces its trailing icon rail and breadcrumb
@@ -105,6 +110,27 @@ different owners.
 │ └───────────────────────────────────────────────────────────────────┘ │
 └──────────────────────────────────────────────────────────────────────┘
 ```
+
+With the [Chat workspace preview](../user/settings.md#feature-previews)
+enabled, the side regions use the full dock area height and the bottom region
+sits beneath the centre column. Expanded side regions shrink toward their
+minimum width to leave about 480px for the centre. A side region folds to an
+icon rail when its minimum would still leave too little room. Each rail button names its
+pane and opens it in the maximized region. Restoring the region returns it to
+the rail if space is still tight. The bottom Chat dock defaults to half the
+height below the app toolbar. Resize controls keep their saved sizes within
+the space available. A vertical separator uses 16px arrow steps, and
+double-click restores its default. The app toolbar stays above the workspace.
+
+The preview adds **Chats** to the sidebar. The `/chats` route gives the shared
+conversation pane the full height below the app toolbar. Opening a conversation
+from the list selects `/chats/<id>` and creates a browser history entry. Starting
+the first chat from the empty route, closing the selected chat, and resolving its
+canonical address replace the current entry. A link that cannot open offers Retry.
+The chat header's **Details** and **Changes** controls activate the inspector.
+**Files** and **Terminal** use the chat's working folder. Switching chats detaches
+the terminal view and the shell keeps running. On narrow screens
+the same panel opens on demand.
 
 **Layer 1: shell regions.** The shell owns four fixed slots: `main`, `left`,
 `right`, `bottom` (`REGION_IDS`, `src-ui/src/regions/region-model.ts`). Each
@@ -233,8 +259,8 @@ every other route. These rules make it a region rather than a special case
     own: the link's entry is the entry, and the adoption clears the command
     from it. Limits: a
     page chosen from a dialog (the command palette) closes that dialog, as
-    any navigation does, and leaves its entry orphaned beneath, which costs
-    one extra Forward press on the way back; a swap also closes any other
+    any navigation does, and leaves its entry orphaned beneath (see the
+    closed entry below); a swap also closes any other
     open dialog, and abandons a navigation still waiting on its precommit,
     as a navigation does; a swap asked for from inside another navigation's
     notification gets no entry of its own; and the page a traversal
@@ -249,8 +275,63 @@ every other route. These rules make it a region rather than a special case
     traversal. Removed views, changed captured URLs and failed history writes cancel
     unpublished registrations; they do not move an old dialog onto a new route.
     Ordinary canonical navigation retires the old stack from top to bottom;
-    a native Back traversal dismisses only its top layer. A retained phone reader
-    registers its own Back step at the selected destination, below new dialogs.
+    a native Back traversal dismisses only its top layer. A change to only the
+    address fragment (a same-page link, a link pasted into the open tab) is not
+    a traversal away: the browser adds an entry with no state on the same page,
+    and the top layer stays open. Entries are told apart by what they carry, not
+    by their address: a layer stamps the entry it opens over with the identity of
+    this registration (one per opening, so a layer opened again under the same
+    name is not mistaken for its earlier self), so an entry the browser makes at
+    the very address the layer was opened on (the fragment changed and then set
+    back) is still a new entry. A fragment entry is stamped when a traversal
+    first lands on it. Back from a fragment entry returns to the entry it came
+    from. Back past the layer's own entry dismisses it. A retained phone
+    reader registers its own Back step at the selected destination, below new
+    dialogs.
+
+    When a fragment change follows a transcript chat link in that same phone
+    reader, the navigation store asks the layer to recognize the new entry
+    against the linked chat's page before notifying subscribers. One history
+    write gives the entry the reader's marker, a fragment stamp, the
+    transcript-link flag and its own navigation index. The store advances
+    its index and drops discarded Forward destinations after the write
+    succeeds. Back removes the fragment and keeps the linked chat. Further
+    Back presses return to the originating chat and then to Inbox. The marker
+    lets another transcript link continue the same reader and lets a reload
+    reattach on the fragment. Closing the reader on either the link or the
+    fragment removes the marker and preserves that entry's index. The dock
+    uses the linked chat's index to choose the slide direction, so a fragment
+    change alone does not leave a slide pending.
+
+    Fragments on ordinary reader entries get the layer stamp alone. A
+    lightweight section push preserves the layer marker and its traversal
+    stamps. It borrows the navigation index and drops the indexed-entry and
+    reader source-index fields. Closing the reader on that copy assigns a new
+    index so Back can consult a registered navigation guard.
+
+    **Known limits**
+
+    - A dialog stacked above a linked reader owns its fragment. The dialog
+      stays open, and the reader underneath can fall back to the source chat.
+    - **Back to Chats** on a linked fragment shows Chats and leaves the history
+      entry in place. The first browser Back removes the fragment. Chats stays
+      on screen.
+    - In browsers that cannot report entry positions, Back, Forward, Back
+      after closing a linked fragment can skip the linked chat on the last
+      Back and land on the source chat.
+
+    Where the browser reports where entries sit (the Navigation API), two more
+    rules apply. A traversal that lands below a layer's own entry (a jump of
+    several entries) has left that layer and every layer stacked on it, whatever
+    the landed entry carries; an entry that carries the top layer's marker is
+    still that layer's, wherever it sits. And the entry of a layer that has
+    closed is marked closed, on the entry itself, the first time a traversal
+    lands on it: every later landing is carried on in the direction of travel,
+    forward when it came from below and an entry follows, back otherwise, so
+    both Back and Forward pass it. The marking is read once a dialog has opened
+    in the page load. Where positions are not reported, the direction of a
+    traversal is not known: the entry is skipped back once and is an ordinary
+    entry afterwards, which costs one extra Forward press on the way back.
     See [the history owner](../../src-ui/src/components/dialog-history.ts) and its
     [Chromium handoff tests](../../src-ui/src/__tests__/dialog-history.browser.test.tsx).
 
@@ -267,8 +348,8 @@ every other route. These rules make it a region rather than a special case
   floor) and this slice does not widen that fold; Home still reaches `main`
   there through the sidebar's two Home affordances (the header's app-name
   button and the Work list's Home row, `ProjectSidebar.tsx`) and the
-  `?surface=home` deep link. Home is `hiddenFromNav` and has no palette
-  entry.
+  `?surface=home` deep link. Home is `hiddenFromNav`; the palette lists it
+  first under Go to, and that entry reveals Home the same way.
 - **A `main` occupant's toggle returns it to the dock.** A surface's chord
   (⌘D for Chat) and its row in the folded Regions menu are one model
   command, `toggleSurface` (#1523; the toolbar carries no placement rule of its
@@ -739,7 +820,10 @@ decides what a link names by PARSING absolute URLs (the pathname names a
 pull request; a host carrying the shape in its query is external) and
 `ChatMarkdownAnchor` opens it, leaving the browser what the browser owns: a
 modified or non-primary click, a middle click, an already-prevented event,
-and every anchor outside a conversation. The CONVERSATION's project resolves
+and every anchor outside a conversation. Chat links such as
+`/activity?session=<id>` and `/?surface=chat&session=<id>` use Station's
+navigation history. Older addresses resolve through the same redirect as a
+direct visit. The CONVERSATION's project resolves
 a path, not the dock's binding; where they differ the link keeps the
 `setLayout` route it had, because a dock pane binds the DOCK's project and
 rebinding would name a file in a checkout the conversation never mentioned.
@@ -1060,6 +1144,11 @@ text and its shared status pill for child rows; `TaskRow` keeps both. While a
 child covers the chat, the dock header hides the parent's activity chip and
 the child's own "Subagent of …" row, since the header's breadcrumb (or the
 phone header's second line) is the way back.
+
+The chat inspector's running child work uses the same
+[delegated work card](../../src-ui/src/components/chat/DelegatedWorkCard.tsx)
+as the transcript. **Open chat** is available from the collapsed card when
+the child has a chat the reader can open. The title opens the child's details.
 
 **Implemented by #1969 (the Device pane), 2026-09-14.** A captured
 simulator or emulator screen as a dock tab (`device`, `exposure: 'catalog'`,
@@ -1436,7 +1525,8 @@ terminal belongs under the conversation that is driving it), Files stays on
 the left (`coding:file-browser`), and everything else that is not Home
 defaults to the right: Activity, Agents, Device, Diff, and the
 instance-keyed families (`pr:`, `file-preview:`, `browser-preview:`, `board:`,
-`layout:` and, since #3964, `plugin-pane:`). A plugin-opened terminal
+`layout:`, `plugin-pane:`, and `visual-reply:`). The visual reply tab starts
+on the right when the transcript offers **Open beside**. A plugin-opened terminal
 (`terminal-pane:`) defaults to the bottom, with the Coding terminal. Home's only placement is
 `main`. The table is pinned in `region-model.test.ts`, so a later change to
 any entry is an argued edit rather than a drift.
@@ -2157,7 +2247,42 @@ crowded and that nothing said what belonged in it. The rule:
 | A Chat settings gear, then one overflow (⋯), in groups divided by a rule (`groupDockMoreActions`, 2026-11-15): the working chats and Open chat…; this chat's commands and panels (New Task from this, Changed files and Task context as checked toggles, History, coordinator, Background tasks, Chat inventory, Browse turns); the Copy rows; where the chat came from (a disabled note); and, where the region host offers its commands (`RegionMenu` in `RegionChromeSlots`), the region's Move to …, Add pane… and Maximize/Restore size. Open in Coding is a composer "+" action, beside Open terminal ([chat composer §3](chat-composer.md#3-target-composer)). What the This chat card carries leaves the menu while the card shows it (2026-11-16): beside the transcript, Background tasks, the Copy rows and the origin note are the card's (its Activity row, footer and From row; Chat inventory stays a row, since it opens the full reader and the card's footer link the compact view); folded behind the chip, the Copy rows and the origin note are the chip's sheet's while Background tasks keeps its row and its count on the trigger; a card that has not loaded leaves them all in the menu. A lone working chat stays behind the trigger, which carries its count. | Region Move, "+" and maximize buttons: rows of that menu. The bar drops its own buttons only while a pane absorbs the rows; other panes keep them. |
 | The region's ⋮⋮ grab (shown on hover or focus) and the show/hide chevron. | In a side region narrower than its 400px default, the grab and the agent avatar step aside and the spacing tightens, so the title keeps room beside the × (#4401); Move to … stays in the overflow. |
 | The "This chat" chip, only while the card is folded away. | — |
-| — | Context meter: an unboxed ring with its percentage inside, beside Send; on a phone, also the Actions sheet's Conversation stats row. |
+| — | Context meter: an unboxed ring with its percentage inside, beside Send; on a phone, also the Actions sheet's Usage row. |
+
+### Chat workspace preview
+
+The preview uses one header across the dock, the full-screen chat and phones.
+On desktop, the Chats toggle shows the working count and unread indicator
+while the list is closed. A Chat pane at least 640 pixels wide can show the
+Chats column beside the conversation. Drag the divider or use its arrow
+keys to resize the column. Double-click the divider to reset it. Station
+remembers the width on this device. If a vertical display crease crosses the
+pane, it fixes the divider in place. In a narrower pane, Chats fills the
+conversation area and Back returns to the conversation. Phones use the
+grouped Chats list. Ctrl+O (Command+O on Mac) opens the chat palette.
+
+The header names the conversation and shows the visible conversation’s
+changed-file count. Changes opens the file list. **More → Details** shows
+the workspace, branch, model, approvals, work and Usage. While a subagent is
+open on desktop, a breadcrumb takes the title’s place and leads back to the
+parent. Phones use the dock’s phone header for the child.
+
+Maximize stays visible wherever the region can change size. As the header
+narrows, Changes shortens its label and then moves into More. The bar’s
+empty space resizes the dock, and the placement grab moves the whole region
+and its panes. More uses a menu on desktop and a sheet on phones.
+
+The composer’s activity pill shows the turn status, current tool and elapsed
+time above the draft. Stop sits with the status. Approvals and input requests
+take priority over progress. The Agent and model control opens the chat’s
+setup choices. During a turn, the send-mode control switches between Queue
+and Steer when the engine supports both. The down arrow returns to the
+bottom of the transcript. On touch it has a 44-pixel target. Message actions
+appear on hover or focus on desktop and remain visible on touch. Event replay
+is in More under Developer when Developer tools are enabled.
+
+The preview is off by default. Turn it on in **Settings → Advanced → Feature
+previews → Chat workspace**.
 
 A control earns a place in the bar when it is about the chat on screen or is
 the dock's primary verb, and it is used often enough that a menu would cost

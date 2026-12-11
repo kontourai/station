@@ -6,6 +6,7 @@ import { getOrchestrationDatabasePath } from '../src-server/domain/migrations/00
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../src-server/services/identity/principal-resolver';
 import { EventStore } from '../src-server/services/orchestration/event-store';
 import { expect, test } from './helpers/authenticated-request';
+import { resolveE2EApiBase } from './helpers/e2e-target';
 
 function runnerOwnedHome(): string {
   const home = process.env.STATION_E2E_HOME;
@@ -51,18 +52,23 @@ function runnerOwnedHome(): string {
   return realpathSync(home);
 }
 
-test('keyboard search reveals historical A canonical event despite current child B and pages its text', async ({
+test('global search opens a historical message from the header and restores its selection', async ({
   page,
+  authenticatedRequest,
 }) => {
   const home = runnerOwnedHome();
   const store = new EventStore(getOrchestrationDatabasePath(home));
   const a = `search-a-${randomUUID()}`;
   const b = `search-b-${randomUUID()}`;
-  const needle = `heliotrope${randomUUID().replaceAll('-', '')}`;
-  const prefix = `Historical A canonical ${needle}. `;
+  const needle = 'heliotrope release';
+  const prefix = 'Prepare the heliotrope release checklist. ';
+  const context =
+    'Verify the release notes, review the rollback plan and confirm the deployment window with the team. ';
   const body =
     prefix +
-    'a'.repeat(4096 - prefix.length) +
+    context
+      .repeat(Math.ceil(4096 / context.length))
+      .slice(0, 4096 - prefix.length) +
     'Second canonical text page from historical A.';
   const seed = (threadId: string, content: string, createdAt: string) => {
     store.upsertSession({
@@ -95,7 +101,27 @@ test('keyboard search reveals historical A canonical event despite current child
       prompt: content,
     });
   };
+  const previewUrl = `${resolveE2EApiBase()}/api/feature-previews/global-find`;
+  let restorePreview = false;
   try {
+    const catalog = await authenticatedRequest.get(
+      `${resolveE2EApiBase()}/api/feature-previews`,
+    );
+    expect(catalog.ok()).toBe(true);
+    const preview = (await catalog.json()).data.find(
+      (entry: { id: string }) => entry.id === 'global-find',
+    );
+    expect(preview).toBeDefined();
+    if (!preview.enabled) {
+      restorePreview = true;
+      expect(
+        (
+          await authenticatedRequest.put(previewUrl, {
+            data: { enabled: true },
+          })
+        ).ok(),
+      ).toBe(true);
+    }
     seed(a, body, '2026-09-03T00:00:00.000Z');
     store.reserveNextConversationSession({
       conversationId: a,
@@ -105,7 +131,7 @@ test('keyboard search reveals historical A canonical event despite current child
     });
     seed(
       b,
-      `Current B different message ${needle}`,
+      `Confirm the ${needle} date with Support.`,
       '2026-09-04T00:00:00.000Z',
     );
     for (let index = 0; index < 25; index++)
@@ -124,49 +150,51 @@ test('keyboard search reveals historical A canonical event despite current child
         .listEventWindowByTurn(a, { turnLimit: 10 })
         .events.some((entry) => entry.payload.eventId === `${a}:exact`),
     ).toBe(false);
-    await page.goto('/');
-    await expect(async () => {
-      await page.evaluate(() =>
-        window.dispatchEvent(
-          new KeyboardEvent('keydown', {
-            key: 'k',
-            metaKey: true,
-            bubbles: true,
-            cancelable: true,
-          }),
-        ),
-      );
-      await expect(
-        page.getByRole('dialog', { name: 'Command palette', exact: true }),
-      ).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 15000 });
-    await page
-      .getByRole('button', {
-        name: 'Search Tasks and messages',
-        exact: true,
-      })
-      .click();
     const legacyReads: string[] = [];
     page.on('request', (request) => {
       if (new URL(request.url()).pathname === '/api/conversations/search')
         legacyReads.push(request.url());
     });
-    const input = page.getByRole('combobox', {
-      name: "Search this Station's work",
+    await page.goto('/');
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: /Search or jump to/ })
+      .click();
+    const search = page.getByRole('dialog', {
+      name: 'Search this Station',
+      exact: true,
     });
+    const input = search.getByRole('combobox', { name: 'Search', exact: true });
     await expect(input).toBeFocused();
-    await input.fill(needle);
-    const historical = page
-      .getByRole('option')
-      .filter({ hasText: `Historical A canonical ${needle}` });
+    const [results] = await Promise.all([
+      page.waitForResponse(
+        (response) => {
+          const request = response.request();
+          return (
+            request.method() === 'POST' &&
+            new URL(response.url()).pathname === '/api/search' &&
+            request.postDataJSON()?.query === needle
+          );
+        },
+        { timeout: 30_000 },
+      ),
+      input.fill(needle),
+    ]);
+    expect(results.ok()).toBe(true);
+    const historical = search
+      .getByRole('listbox')
+      .getByRole('option', { name: /Read matched message/ })
+      .filter({
+        hasText: prefix.trim(),
+        hasNotText: 'Confirm the heliotrope release date',
+      });
     await expect(historical).toBeVisible();
-    const id = await historical.getAttribute('id');
-    if (!id || !/^workspace-result-\d+$/.test(id))
-      throw new Error('Missing keyboard result identity');
-    const index = Number(id.slice('workspace-result-'.length));
-    expect(index).toBeLessThan(16);
-    for (let step = 0; step < index; step++) await input.press('ArrowDown');
-    await expect(input).toHaveAttribute('aria-activedescendant', id);
+    const count = await search.getByRole('listbox').getByRole('option').count();
+    for (let step = 0; step < count; step++) {
+      if ((await historical.getAttribute('aria-selected')) === 'true') break;
+      await input.press('ArrowDown');
+    }
+    await expect(historical).toHaveAttribute('aria-selected', 'true');
     await input.press('Enter');
     const inspector = page.getByRole('dialog', {
       name: 'Matched message',
@@ -178,21 +206,57 @@ test('keyboard search reveals historical A canonical event despite current child
     await expect(exact).toHaveAttribute('data-search-event-id', `${a}:exact`);
     await expect(exact).toContainText(prefix.trim());
     await expect(exact).toBeFocused();
-    await expect(inspector).not.toContainText('Current B different message');
+    await expect(inspector).not.toContainText(
+      'Confirm the heliotrope release date',
+    );
     await expect(inspector).toContainText('Agent: retired-search-agent');
     await inspector.getByRole('button', { name: 'Next text page' }).click();
     await expect(exact).toContainText(
       'Second canonical text page from historical A.',
     );
     await expect(inspector).not.toContainText(prefix.trim());
-    expect(legacyReads).toEqual([]);
     await inspector
-      .getByRole('button', { name: 'Close matched message' })
+      .getByRole('button', { name: /Back to (search|results)/ })
       .click();
-    await expect(inspector).toHaveCount(0);
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue(needle);
+    expect(legacyReads).toEqual([]);
+    await expect(historical).toHaveAttribute('aria-selected', 'true');
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({
+          colorScheme: theme,
+          reducedMotion: 'reduce',
+        });
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(historical).toBeInViewport();
+        await test.info().attach(`global-find-${width}-${theme}`, {
+          contentType: 'image/png',
+          body: await search.screenshot(),
+        });
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 430 });
+    await input.press('ArrowUp');
+    await input.press('ArrowDown');
+    await expect(historical).toHaveAttribute('aria-selected', 'true');
+    await expect(historical.getByText('Read matched message')).toBeInViewport();
   } finally {
-    store.deleteThread(b);
-    store.deleteThread(a);
-    await expect.poll(() => store.close().kind).toBe('closed');
+    try {
+      store.deleteThread(b);
+      store.deleteThread(a);
+      await expect.poll(() => store.close().kind).toBe('closed');
+    } finally {
+      if (restorePreview) {
+        const restored = await authenticatedRequest.put(previewUrl, {
+          data: { enabled: false },
+        });
+        expect(restored.ok()).toBe(true);
+      }
+    }
   }
 });

@@ -23,6 +23,52 @@ import { unansweredApprovalRequests } from '../hooks/orchestration/pendingReques
 // after a reload. (Previously cited ToolLifecycleHandler.test.ts, which
 // tested a handler with no production caller — see archive#3117.)
 
+describe('tool server attribution', () => {
+  test.each([
+    [
+      'station-control/search_sessions',
+      undefined,
+      'station-control',
+      'search_sessions',
+    ],
+    [
+      'mcp__station_docs__search_docs',
+      undefined,
+      'station_docs',
+      'search_docs',
+    ],
+    [
+      'station-docs_search_docs',
+      'station-docs',
+      'station-docs',
+      'station-docs_search_docs',
+    ],
+  ])(
+    'shows the server and tool for %s',
+    (toolName, server, expectedServer, expectedTool) => {
+      render(
+        <ToolCallDisplay
+          toolCall={{
+            type: 'tool-invocation',
+            toolCallId: 'mcp-call',
+            toolName,
+            server,
+            result: { content: [{ type: 'text', text: 'Tool result' }] },
+          }}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { expanded: false }));
+      expect(screen.getByText('Server:').parentElement?.textContent).toBe(
+        `Server: ${expectedServer}`,
+      );
+      expect(screen.getByText('Tool:').parentElement?.textContent).toBe(
+        `Tool: ${expectedTool}`,
+      );
+    },
+  );
+});
+
 describe('ToolCallDisplay — policy-denied state (station#3091, #3117)', () => {
   test('renders a distinct, labelled "Blocked by Station" badge naming the reason', () => {
     const reason =
@@ -41,7 +87,7 @@ describe('ToolCallDisplay — policy-denied state (station#3091, #3117)', () => 
 
     const badge = screen.getByText('Blocked by Station');
     expect(badge).toBeTruthy();
-    expect(badge.className).toContain('tool-call__status-badge--warning');
+    expect(badge.className).toContain('status-pill--caution');
     // The reason is surfaced in the expandable error details section, the
     // same mechanism every tool error already uses. The collapsed row itself
     // is the disclosure button (archive#2652 redesign).
@@ -81,7 +127,7 @@ describe('ToolCallDisplay — policy-denied state (station#3091, #3117)', () => 
     // Different label text and different modifier class — not the same
     // rendering with different words.
     expect(userBadge.className).not.toBe(policyBadge.className);
-    expect(userBadge.className).toContain('tool-call__status-badge--error');
+    expect(userBadge.className).toContain('status-pill--negative');
   });
 
   // Negative control: a call with genuinely unknown approval state (no
@@ -125,7 +171,7 @@ describe('ToolCallDisplay — policy-denied state (station#3091, #3117)', () => 
 
     expect(screen.queryByText('Blocked by Station')).toBe(null);
     const failedFlag = screen.getByText('Failed');
-    expect(failedFlag.className).toContain('tool-call__status-badge--error');
+    expect(failedFlag.className).toContain('status-pill--negative');
     // Visible in the COLLAPSED row: no details panel is open.
     expect(document.querySelector('.tool-call__details')).toBe(null);
     expect(screen.queryByText('Success')).toBe(null);
@@ -423,7 +469,6 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
       />,
     );
 
-    expect(screen.queryByText('No result was reported')).toBe(null);
     expect(screen.queryByText('No result recorded')).toBe(null);
     expect(document.querySelector('.tool-call__label')?.textContent).toBe(
       'Ran npm test',
@@ -457,12 +502,12 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
       />,
     );
 
-    expect(screen.getByText('No result was reported')).toBeTruthy();
+    // One phrase for "no result", whether the engine reported it or Station
+    // only noticed it: said once, never as two flags.
+    expect(screen.getAllByText('No result recorded')).toHaveLength(1);
     expect(screen.queryByText('Failed')).toBe(null);
     expect(screen.queryByText('Cancelled')).toBe(null);
-    // The inferred badge for a start with no terminal at all must not also
-    // fire — this call HAS a terminal event.
-    expect(screen.queryByText('No result recorded')).toBe(null);
+    expect(screen.queryByText('No result was reported')).toBe(null);
     // Past tense would claim work that may never have happened.
     expect(document.querySelector('.tool-call__label')?.textContent).toBe(
       'Run npm test',
@@ -473,7 +518,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     // `queryByText('Success')` is null either way — assert what the footer
     // actually says instead.
     const footer = document.querySelector('.tool-call__status-footer');
-    expect(footer?.textContent).toBe('No result was reported');
+    expect(footer?.textContent).toBe('No result recorded');
     expect(footer?.textContent).not.toContain('Success');
   });
 
@@ -861,6 +906,45 @@ const ZERO_WIDTH_JOINER = String.fromCodePoint(0x200d);
 const SOFT_HYPHEN = String.fromCodePoint(0xad);
 const TAG_LATIN_A = String.fromCodePoint(0xe0061);
 const WOMAN_TECHNOLOGIST = String.fromCodePoint(0x1f469, 0x200d, 0x1f4bb);
+
+test('Codex transcript rows name the shell commands inside a code mode call', () => {
+  const args = [
+    '// tools.exec_command({cmd: "commented out"})',
+    'const sample = \'tools.exec_command({cmd: "quoted example"})\';',
+    'const results = await Promise.allSettled([',
+    '  tools.exec_command({cmd: "git log --format=\\"%s\\""}),',
+    "  tools.exec_command({cmd: 'git status --short'}),",
+    ']);',
+  ].join('\n');
+  const event = {
+    provider: 'codex' as const,
+    threadId: 'thread-codex',
+    turnId: 'turn-codex',
+    createdAt: '2026-10-05T00:00:00.000Z',
+  };
+  const part = projectRuntimeEventsToMessages([
+    { ...event, method: 'turn.started', eventId: 'start', prompt: 'Check git' },
+    {
+      ...event,
+      method: 'tool.started',
+      eventId: 'call',
+      itemId: 'exec-1',
+      toolCallId: 'exec-1',
+      toolName: 'exec',
+      arguments: args,
+    },
+  ])
+    .flatMap((message) => message.parts)
+    .find((part) => part.toolCallId === 'exec-1')!;
+  const [toolCall] = conversationPartToContentParts(part);
+  if (toolCall?.type !== 'tool-invocation') throw new Error('Missing tool row');
+  render(<ToolCallDisplay toolCall={toolCall} />);
+  fireEvent.click(screen.getByRole('button', { name: /Run git log/ }));
+  expect(
+    screen.getByText('Run git log --format="%s" (+1 command)'),
+  ).toBeTruthy();
+  expect(screen.getByText(/const results = await Promise/)).toBeTruthy();
+});
 
 describe('ToolCallDisplay — review round (#3382)', () => {
   test('a Codex command approval (no tool name, command in the payload) is a command row that counts its lines and opens', () => {

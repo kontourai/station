@@ -1,0 +1,49 @@
+{
+  "revision": "adbdf2901ca4b9b8695070b447727a2195c5ff8c",
+
+  "notes": [
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"Checked the additive choice-tile stylesheet export against the React and headless entry points. The stylesheet is an explicit UI import and the Agent and client entry points keep their separation.","inputs":["docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/architecture.md","note":"Checked the SDK entry map and pairing UI ownership. The SDK makes the choice-tile styling available to Connect and the shell. The existing SDK and Connect responsibilities still apply.","inputs":["docs/architecture.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the Share Answer button and pairing prompt. The accessible name starts with the visible action and the existing minting, authentication fallback, and expiry contracts still apply.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/components/chat/ShareAnswerButton.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Checked gallery ordering after updating the Share Answer button locator. It still requires the real Provenance dialog and matching-number state. The reduced-motion cases keep their existing motion assertions.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the native controls in account selection and its disclosure. The larger radio rows and summary keep the existing binding eligibility, form submission, and consent paths.","inputs":["docs/design/operator-device-access.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked the SDK export map after adding an opt-in CSS path. The headless Agent entry and its client import examples still resolve to their existing owners.","inputs":["docs/guides/agent-development.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Reviewed the additive SDK stylesheet export against the starter import examples. The tutorial uses the existing component and hook exports, and the new path is an optional UI import.","inputs":["docs/guides/build-your-first-plugin.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the linked SDK reference addition for labelled radio targets. The integration guide continues to route application callers to the correct SDK and API entry points.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the updated account choice and disclosure controls against the approval and operator-session sequence. The sizing changes keep the same passkey consent and review transitions.","inputs":["docs/guides/operator-passkeys.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked About You after moving its choice-tile stylesheet into the shared SDK owner. The same choices, profile writes, and text are used by the existing starter work path.","inputs":["docs/guides/starter-work.md","src-ui/src/views/settings/AboutYouSettings.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked named gallery selection and the anchored Share Answer button. The fixture continues through the actual dialog and browser request, and the findings judge uses the exact same reporting and pruning rules.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the Settings link to Devices with access. It still opens the documented Station section and now has a full touch target. Pairing and notification eligibility still come from their existing owners.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/views/settings/PairingSection.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked UI styling ownership after exporting the existing choice-tile recipe from the SDK. The shell and Connect share the same stylesheet and keep their own row layout.","inputs":["docs/patterns/frontend.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the pairing form changes against the pending request and account review contract. The native controls preserve the selected scope, account binding, and approval payload.","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the requester field, endpoint field, disclosures, and native radio rows. The shared layout and focus treatments preserve the existing request data, approval number, and pairing decisions.","inputs":["docs/reference/connect.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the additive choice-tile export against its stylesheet and consumers. The reference describes the native radio structure and the required host touch-target token.","inputs":["docs/reference/sdk.md","packages/sdk/package.json","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the gallery's Share Answer selector and sample fixture inputs. The fixture still uses a synthetic transcript and the existing sample workspace seed keeps its first-run projection.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked Usage Sharing after importing the shared choice-tile stylesheet and verified that its choices, consent writes, and controlled gallery fixtures still use their existing owners.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/UsageSharingChoices.tsx","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the About You choice styling import and the documented pairing journey. The current option labels and setup choices still match the guide.","inputs":["docs/user/getting-started.md","src-ui/src/views/settings/AboutYouSettings.tsx"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"Checked the visible Share answer label, the accessible name, and the pairing prompt. The Provenance action and link creation still follow the documented steps.","inputs":["docs/user/sharing-answers.md","src-ui/src/components/chat/ShareAnswerButton.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the SDK reference and its additive CSS export. The new entry has a public reference and shares the existing native-control recipe with Connect.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the SDK package map after adding the optional radio stylesheet. The React root, client subpaths, and headless Agent entry retain their existing roles.","inputs":["packages/sdk/README.md","packages/sdk/package.json#/exports"]}
+  ]
+}

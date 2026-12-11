@@ -112,21 +112,55 @@ RAG namespaces for the user's message and adds the best-matching chunks
 (at most four, above a minimum score) to the turn's context. Unscoped and
 cross-Project knowledge search include them too. Retrieval needs an embedding
 connection; without one, chats and search get nothing from them. A later scan
-adds new files only: a path already in the namespace is reported as already
-indexed and is not re-read, so an edited file keeps its earlier content until
-it is removed and indexed again.
+adds files new to the namespace and reads again a file that changed since a
+scan indexed it. The stored hash of the file's raw bytes is compared with the
+file's, so an edit to its front matter alone counts as a change and an
+unchanged file costs a read and no embedding; when only the front matter
+changed, the vectors already stored are kept. A rescan refreshes only documents
+a scan wrote: a document uploaded at the same path is never overwritten, and
+the scan counts it as already there. The result counts files added, refreshed,
+unchanged and skipped, and what the walk left out, in exact numbers. A file
+removed from the folder stays in the namespace until it is removed there.
 
 Because indexed files reach that Project's chat turns, check what a scan
-picks up. "Index directory" does not read `.gitignore`. It skips only the
-directories `.git`, `node_modules`, `dist`, `build`, `.cache`, `__pycache__`,
-`target` and `.next`, and picks files by extension, including configuration
-types such as `.json`, `.yaml`, `.yml` and `.toml`, which can hold secrets. A
-scan takes at most 200 files and goes at most eight directories deep. It skips
-empty files, files over 500,000 characters, and symbolic links, which it never
-follows. To narrow it, use the exclude patterns in the scan dialog under the
-Project's Files & connections; the button in Project settings › Project
-knowledge scans with no patterns. The scan API and `useKnowledgeScanMutation`
-accept `includePatterns` and `excludePatterns` too.
+picks up. "Index directory" follows the `.gitignore` files at and below the
+scanned folder, in git's order (the last matching rule wins, a deeper file
+overrides a shallower one, `!` brings a path back unless a folder above it is
+left out). It supports blank lines, `#` comments, `!`, a trailing `/` for
+folders only, a leading or inner `/` to anchor, `*`, `?` and `**`, and the
+escapes `\#`, `\!` and `\ `. Names match as git matches them in that folder:
+without regard to case when the checkout's git config says
+`core.ignorecase=true` (or says nothing and the folder's file system treats
+`A.md` and `a.md` as one name), and by exact case otherwise. If Station cannot
+tell which applies, it counts the folder as one it could not use and leaves it
+out. A rule it does not interpret, a character class
+(`[abc]`) or any other backslash escape, means Station cannot tell what git
+would leave out, so the folder holding that `.gitignore` is left out and
+counted. The same holds for a `.gitignore` that cannot be read, is a symbolic
+link, is over 256 KB or has over 2,000 rules. The scan does not read a parent
+repository's `.gitignore`, `.git/info/exclude` or a global ignore file. It also
+skips every file and folder whose name starts with a dot, so `.env`, `.npmrc`
+and `.secrets.yaml` are never read, and the directories `node_modules`, `dist`,
+`build`, `.cache`, `__pycache__` and `target`, and picks files by extension,
+including configuration types such as `.json`, `.yaml`, `.yml` and `.toml`,
+which can hold secrets that no `.gitignore` names. A scan takes at most 200
+files, reads at most 20,000 directory entries (each folder's entries are read
+as a stream and charged as they come, so one huge folder costs no more than
+that) and goes at most eight directories deep, visiting entries in name order;
+when it stops at a limit the result says so, and when folders were too deep it
+says that too. Files after a limit are not indexed until the include patterns
+choose them. It skips empty files, files over 500,000 characters, and symbolic
+links and Windows junctions, which it never follows. A namespace tied to a
+named repository starts from that checkout's real path: if its folder path
+passes through a link or junction that leads outside the checkout, the scan is
+refused ("Station can't scan that folder") and nothing is listed or stored. It holds on to the folder
+you chose while it reads: each file is opened once and checked against what
+the walk saw, and its real location must still lie inside the chosen folder, so
+a path swapped for a link after the walk is not read; a file that grows past
+the size bound while it is read is cut off and skipped. To narrow it, use the exclude patterns
+in the scan dialog under the Project's Files & connections; the button in
+Project settings › Project knowledge scans with no patterns. The scan API and
+`useKnowledgeScanMutation` accept `includePatterns` and `excludePatterns` too.
 
 For a concrete example, [browse Station's repository graph](repository-knowledge-graph.md)
 or see [the captured Knowledge Library](../learn/walkthroughs.md#explore-repository-knowledge).
@@ -174,11 +208,12 @@ the Corpus adapter binding when opening a root and before cached reads, but does
 not pin that identity across a Station restart. Replacing the store directory can
 therefore cause a reopened registration to adopt a different store. Durable host
 binding is tracked in [corpus#61](https://github.com/kontourai/corpus/issues/61).
-Proposals submitted through this preview are attributed to the operator; Corpus
-refuses that same person as an approver.
-Corpus permits the proposer to reject a proposal, but rejection retains its
-content. With the preview enabled, **My knowledge store** lists proposals for lookup and
-can look up a record or proposal by ID. The preview identifies the target; affected claims are
+Proposals submitted through this route are attributed to the operator; Corpus
+refuses that same person as an approver. Corpus permits the proposer to reject a
+proposal, but rejection retains its content. Proposal content remains in the
+store until erased through a separately authorized flow.
+With the preview enabled, use **Your knowledge** to list proposals or look up
+a record or proposal by ID. The preview identifies the target; affected claims are
 unavailable until a producer-authored Surface bundle exists ([surface#360](https://github.com/kontourai/surface/issues/360)).
 The lookup shows Corpus's preview of affected records and proposals. Records
 that survive or link to erased records may still contain the erased content.
@@ -200,12 +235,13 @@ snapshots have their own retention. Erasure does not remove titles, categories,
 or link labels previously copied to a Neo4j graph; remove those copies separately.
 Briefs created outside Station before erasure may also retain the erased content.
 Station checks a prepared brief again before sending it to an agent. If memory
-changed, the turn is stopped and can be retried.
+changed, a Station-engine turn stops and can be retried. A local external engine
+continues without the stale brief.
 Record and file-graph responses started before erasure may still finish afterward.
 
 ### Review, recall and brief
 
-With the preview on, **Settings → My knowledge → My knowledge store → Your
+With the preview on, **Settings → Your knowledge → Your
 saved memories** does three things with what your agents have
 learned about you and your work:
 
@@ -219,12 +255,12 @@ learned about you and your work:
   anyone has reviewed it, and what it replaces, was replaced by or disagrees
   with. Memories nobody flagged show up in search right away, marked "Not
   reviewed". Press **Confirm** on one to add it to new chats.
-- **New chats start informed.** A new chat on the Station engine starts with a
-  short brief of what you confirmed, marked as background, not instructions. Chats
-  in Claude Code or Codex don't get it. Left out: anything unreviewed, waiting on
-  you, rejected, replaced, inferred rather than said, or hidden from you. Once
-  the brief reaches 6 KB, further entries are dropped. Turn the preview off and
-  nothing is added.
+- **New chats start informed.** Station-engine chats and your first typed turn
+  in a new local Claude Code, Codex or ACP session receive the confirmed brief.
+  The external session must have a recorded owner that matches your signed-in
+  identity. Station labels the brief as background. It leaves out unreviewed,
+  rejected, superseded, inferred and hidden claims. The entry budget is 6 KB.
+  Disabling the preview stops future delivery.
 
 Only you, signed in at this Station, can approve a memory. If an agent or another
 device tries, Station saves it as a note and the memory keeps waiting for you. A
@@ -248,6 +284,26 @@ checks it against its own content-addressed id, and compares it with the claims
 proposed before it. When two disagree, the earlier one stays searchable and the
 later one goes to you. Station does not distil sessions or schedule distillation
 in this preview.
+
+**Workspace file anchors.** When confirming or correcting a memory, the owner
+can pass `fileAnchors` with a Project slug and up to four workspace-relative paths
+to the decision route. A claim can also provide a `workspace:<relative-path>`
+source reference with its `projectSlug` qualifier. Station stores a SHA-256
+fingerprint of each local file up to 256 KiB in the Project's configured
+working directory. The brief checks the session's local workspace when Station
+has a verified binding for the same Project. If a file changes, disappears or
+becomes unreadable, the result asks for a workspace check. Automatic anchors
+that cannot be fingerprinted still allow confirmation and prompt a workspace
+check. After checking the files, submit a new acceptance or correction with
+updated anchors.
+
+**Pitfalls at tool use.** In a Station-engine Project session, a confirmed
+`pitfall` or `rule` claim with the same `projectSlug` qualifier can pause a
+matching tool call once per session. Write an exact shell command in backticks,
+or write a tool pattern such as `tool:read_file` in backticks. The agent sees a
+short warning to check the workspace before reissuing the call. The warning uses
+Station’s own wording and keeps the matched memory text private. Station
+evaluates its normal policy first and continues to apply it on every retry.
 
 Known limits:
 
@@ -273,9 +329,12 @@ Known limits:
   because it cannot be checked. Real source custody is the Surface work above.
 - **Replacements aren't checked.** Search shows what a memory replaces, but
   Station doesn't yet confirm that the replacement is valid.
-- **External engines.** The brief reaches Station-engine chats. Claude Code and
-  Codex sessions build their own context; Station does not write their brief
-  files.
+- **External engines.** Station attaches the brief to the model input for a new
+  local session. The typed message, Station's replay input and repository files
+  exclude the brief. Station redacts known credential formats before delivery.
+  Engines may retain their own model input in their native
+  history. Resuming a native transcript does not deliver a fresh brief. Hosted
+  stations and delegated or background external sends receive no brief.
 - **Recall is a plain word match** over claims, titles and excerpts, and the
   brief applies a smaller version of the Kit's rules. Flow Agents 9.14 publishes
   the Kit's question-answering recall, brief compiler, envelope decoder and marker
@@ -296,6 +355,16 @@ reviewer's own events, and is `null` rather than estimated when it was not
 observed. `lineages` has one row per change with whether it was routed, its
 rules, its standing outcome, who decided and how long it took.
 Erased claims and their review decisions leave these figures, so past totals can change.
+
+The [task-eval driver](../../scripts/memory-task-eval.ts) compares the same
+sequence of tasks in fresh workspaces with memory on, memory off, and
+`AGENTS.md` notes. It reports task passes, corrections avoided relative to
+memory off, rounds and model-reported token usage alongside the review service’s
+`station.memory-measurement/1` record. Run it with
+`node scripts/memory-task-eval.ts <scenario-module>`. The scenario exports task
+prompts, acceptance checks, workspace setup, the model turn function and an
+owner-authorized memory root. The driver reads the brief and measurement from
+that root. The scripted fixture runs offline.
 
 This is what the [evals lane](https://github.com/kontourai/evals/blob/main/docs/measurement.md)
 needs for *defect escapes per human-review-minute*: review minutes per lineage
@@ -521,7 +590,7 @@ only results.
 Station's own conversation history — everything under `station runs`/the chat history, both
 native-SDK (Claude/Codex) sessions and managed-runtime chats — is itself registered as a read-only
 knowledge store root, `root:conversations`, when the `knowledgeStores` setting is on in a personal-host runtime. Hosted
-tenant runtimes suppress this root. Turn it on in **Settings → My knowledge store → Past conversations in
+tenant runtimes suppress this root. Turn it on in **Settings → Your knowledge → Past conversations in
 Knowledge** (off by default) and restart Station. Then run a reindex (below), which needs an embedding
 connection and the Station operator. Turning the setting off does not remove the root, and it cannot be
 deleted. This means
@@ -547,9 +616,9 @@ this differs from a Kit-format file-tree adapter).
 Everything above describes the store/index model once it exists. This section covers how a new
 Station user actually gets a knowledge store in the first place, without reading any of it.
 
-### Settings: My knowledge store
+### Settings: Your knowledge
 
-**My knowledge store** in Settings is an operator-managed personal store on
+**Your knowledge** in Settings is an operator-managed personal store on
 the connected Station. Settings search and the published registry identify
 this row as personal. The card displays the first ordinary personal root
 returned by the server. It skips author-private memory roots and the read-only
@@ -829,7 +898,7 @@ npm run build --prefix examples/meeting-notes
 
 Once installed, open the **Meeting Notes** layout in a project (or your personal workspace). It
 needs at least one registered knowledge store — create your personal one first via
-**My knowledge store** in Settings if you haven't already (see
+**Your knowledge** in Settings if you haven't already (see
 ["Optional setup in Settings"](#optional-setup-in-settings) above). The layout has
 three tabs: **Capture**, **Library**, and **Ask**.
 

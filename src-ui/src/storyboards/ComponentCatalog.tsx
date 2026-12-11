@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '../components/Button';
 import { DisclosureToggle } from '../components/DisclosureToggle';
+import { MobileWelcome } from '../components/MobileWelcomeBoundary';
 import { Empty, ErrorState, SkeletonList } from '../components/state';
 import '../index.css';
 import '../tailwind.css';
@@ -76,6 +77,11 @@ const stories = [
       '../components/state/ErrorState.tsx',
       '../../../packages/sdk/src/components/ErrorState.tsx',
     ],
+  },
+  {
+    id: 'phone-welcome',
+    title: 'Phone welcome',
+    files: ['../components/MobileWelcomeBoundary.tsx'],
   },
 ];
 
@@ -192,7 +198,7 @@ function Catalog() {
           <Empty variant="compact" label="No open Tasks" />
           <ErrorState
             variant="compact"
-            title="Could not load Tasks"
+            title="Couldn't load Tasks"
             action={
               <Button variant="secondary" onClick={() => setRetrying(true)}>
                 Retry
@@ -200,6 +206,20 @@ function Catalog() {
             }
           />
           {retrying && <p role="status">Retry started</p>}
+        </section>
+        <section id="phone-welcome">
+          <h2>Phone welcome</h2>
+          <p>
+            What a phone shows before it has a Station. The app shows it only in
+            the native phone shell; here it renders on its own.
+          </p>
+          <div className="catalog-phone-welcome">
+            <MobileWelcome
+              productName="Station"
+              onPaired={() => setResult('Paired')}
+              onOpenSample={() => setResult('Sample opened')}
+            />
+          </div>
         </section>
       </div>
       <section>

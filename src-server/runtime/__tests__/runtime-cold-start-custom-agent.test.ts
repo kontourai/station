@@ -105,6 +105,7 @@ import { UsageTelemetryService } from '../../services/usage-telemetry-service.js
 import * as fakeGh from '../../services/work-item-providers/__tests__/fixtures/fake-gh.js';
 import type { TaskFollowUpStoreHolder } from '../../services/work-item-providers/task-follow-up-store.js';
 import { preToolPolicyLaunchFingerprint } from '../agents/pre-tool-policy-generation.js';
+import type { EnginePrerequisitePrimingOptions } from '../bootstrap/engine-prerequisite-priming.js';
 import { builtinStationControlServerPath } from '../bootstrap/station-control-runtime-env.js';
 import { stationControlDisclosureForToken } from '../mcp/station-control-mcp-token.js';
 import { installSignedStartupProvider } from './fixtures/signed-provider-startup.js';
@@ -346,18 +347,24 @@ vi.mock('../bootstrap/store-integrity-verification.js', () => ({
  * recorded here is what proves boot actually performs it.
  */
 const enginePrerequisitePriming = vi.hoisted(() => ({
-  calls: [] as Array<{ adapters: unknown[]; signal?: AbortSignal }>,
-  primeEnginePrerequisites: vi.fn(),
+  calls: [] as EnginePrerequisitePrimingOptions[],
 }));
 vi.mock('../bootstrap/engine-prerequisite-priming.js', () => ({
-  primeEnginePrerequisites: (options: {
-    adapters: unknown[];
-    signal?: AbortSignal;
-  }) => {
+  primeEnginePrerequisites: (options: EnginePrerequisitePrimingOptions) => {
     enginePrerequisitePriming.calls.push(options);
     return Promise.resolve();
   },
 }));
+
+function primingCallsFor(runtime: InstanceType<typeof StationRuntime>) {
+  const { enginePrerequisitePrimingAbort } = runtime as unknown as {
+    enginePrerequisitePrimingAbort: AbortController;
+  };
+  // A fire-and-forget prime can reach the mock after its case's teardown.
+  return enginePrerequisitePriming.calls.filter(
+    ({ signal }) => signal === enginePrerequisitePrimingAbort.signal,
+  );
+}
 
 /**
  * #1791. Boot also fires native-engine adoption, and the real thing probes
@@ -1766,24 +1773,18 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     vi.spyOn(MCPManager, 'loadAgentTools').mockResolvedValue([]);
     // The registry really holds no Claude Code connection, which is what makes
     // the zero below mean "nothing to warm" and not "the check has not run".
-    const added = vi.spyOn(
-      runtime as unknown as { claudeIsAddedAndOn: () => Promise<boolean> },
-      'claudeIsAddedAndOn',
-    );
+    const subject = runtime as unknown as {
+      claudeIsAddedAndOn(): Promise<boolean>;
+      primeClaudePrerequisitesWhenAddedAndOn(): Promise<void>;
+    };
+    const added = vi.spyOn(subject, 'claudeIsAddedAndOn');
+    const priming = vi.spyOn(subject, 'primeClaudePrerequisitesWhenAddedAndOn');
 
     await expect(runtime.initialize()).resolves.toBeUndefined();
-    // The decision is asynchronous: wait for the boot's own, then repeat it,
-    // so an empty call list cannot be read before the check has finished.
-    await vi.waitFor(() => expect(added).toHaveBeenCalled(), {
-      timeout: 15_000,
-    });
-    await (
-      runtime as unknown as {
-        primeClaudePrerequisitesWhenAddedAndOn: () => Promise<void>;
-      }
-    ).primeClaudePrerequisitesWhenAddedAndOn();
-    await expect(added.mock.results.at(-1)?.value).resolves.toBe(false);
-    expect(enginePrerequisitePriming.calls).toEqual([]);
+    expect(priming).toHaveBeenCalledOnce();
+    await expect(priming.mock.results[0]?.value).resolves.toBeUndefined();
+    await expect(added.mock.results[0]?.value).resolves.toBe(false);
+    expect(primingCallsFor(runtime)).toEqual([]);
   });
 
   it('primes engine prerequisites once at boot when Claude Code is added and on, and a signal shutdown aborts (station#1586)', async () => {
@@ -1810,11 +1811,12 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     nativeEngineAdoption.result = new Promise((resolve) => {
       landAdoption = () => resolve({ outcomes: {} });
     });
-    runtime = new StationRuntime({
+    const bootRuntime = new StationRuntime({
       projectHomeDir: home,
       port: TEST_PORT,
       host: '127.0.0.1',
     });
+    runtime = bootRuntime;
     vi.spyOn(
       runtime as unknown as { resolveBuiltinEngineBinding: () => unknown },
       'resolveBuiltinEngineBinding',
@@ -1835,11 +1837,14 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     await expect(runtime.initialize()).resolves.toBeUndefined();
 
     // The warm-up starts after an asynchronous registry check.
-    await vi.waitFor(
-      () => expect(enginePrerequisitePriming.calls).toHaveLength(1),
+    const [primed] = await vi.waitFor(
+      () => {
+        const calls = primingCallsFor(bootRuntime);
+        expect(calls).toHaveLength(1);
+        return calls;
+      },
       { timeout: 15_000 },
     );
-    const [primed] = enginePrerequisitePriming.calls;
     // The adapter the runtime itself constructed and registered — priming a
     // different instance would warm a memo no session ever reads. Typed
     // first: `toEqual([runtime.claudeAdapter])` alone passes when BOTH are
@@ -2184,6 +2189,11 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect.objectContaining({
         bound: expect.any(Function),
         stop: expect.any(Function),
+      }),
+      // #6048: the Wi-Fi listeners reach the server beside its loopback one.
+      expect.objectContaining({
+        attach: expect.any(Function),
+        configure: expect.any(Function),
       }),
     );
     expect(attachVoiceWebSocket).toHaveBeenCalledWith(
@@ -2617,6 +2627,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         account
           ? { principalId: 'human:deployment:dana', kind: 'account' }
           : undefined,
+        { matchNumber: request.matchNumber, mayDeny: true },
       );
       return pairing.exchange({
         offerId: offer.offerId,

@@ -1,0 +1,31 @@
+{
+  "revision": "49c4b0ff4ad4dfc2ec65762baa4e95ad9c80e576",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the final palette focus handoff after activation. The same saved and attached conversation routes remain in use. The dock requests composer focus when activation yields a working chat and leaves return focus with the palette for readers without a working chat. The inbox, placement, plugin recovery, and scope claims were checked against their unchanged callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the final palette focus handoff after activation. The same saved and attached conversation routes remain in use. The dock requests composer focus when activation yields a working chat and leaves return focus with the palette for readers without a working chat. The inbox, placement, plugin recovery, and scope claims were checked against their unchanged callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the final palette focus handoff after activation. The same saved and attached conversation routes remain in use. The dock requests composer focus when activation yields a working chat and leaves return focus with the palette for readers without a working chat. The inbox, placement, plugin recovery, and scope claims were checked against their unchanged callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the final palette focus handoff after activation. The same saved and attached conversation routes remain in use. The dock requests composer focus when activation yields a working chat and leaves return focus with the palette for readers without a working chat. The inbox, placement, plugin recovery, and scope claims were checked against their unchanged callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the final palette focus handoff after activation. The same saved and attached conversation routes remain in use. The dock requests composer focus when activation yields a working chat and leaves return focus with the palette for readers without a working chat. The inbox, placement, plugin recovery, and scope claims were checked against their unchanged callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the final palette focus handoff after activation. The same saved and attached conversation routes remain in use. The dock requests composer focus when activation yields a working chat and leaves return focus with the palette for readers without a working chat. The inbox, placement, plugin recovery, and scope claims were checked against their unchanged callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the final palette focus handoff after activation. The same saved and attached conversation routes remain in use. The dock requests composer focus when activation yields a working chat and leaves return focus with the palette for readers without a working chat. The inbox, placement, plugin recovery, and scope claims were checked against their unchanged callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the final palette focus handoff after activation. The same saved and attached conversation routes remain in use. The dock requests composer focus when activation yields a working chat and leaves return focus with the palette for readers without a working chat. The inbox, placement, plugin recovery, and scope claims were checked against their unchanged callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the final palette focus handoff after activation. The same saved and attached conversation routes remain in use. The dock requests composer focus when activation yields a working chat and leaves return focus with the palette for readers without a working chat. The inbox, placement, plugin recovery, and scope claims were checked against their unchanged callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the final palette focus handoff after activation. The same saved and attached conversation routes remain in use. The dock requests composer focus when activation yields a working chat and leaves return focus with the palette for readers without a working chat. The inbox, placement, plugin recovery, and scope claims were checked against their unchanged callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the final palette focus handoff after activation. The same saved and attached conversation routes remain in use. The dock requests composer focus when activation yields a working chat and leaves return focus with the palette for readers without a working chat. The inbox, placement, plugin recovery, and scope claims were checked against their unchanged callers.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked selection and dismissal through the Chat palette. An attached reader without a requested composer focus returns to the opening control, and a working chat receives focus through the existing composer focus owner.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked selection and dismissal through the Chat palette. An attached reader without a requested composer focus returns to the opening control, and a working chat receives focus through the existing composer focus owner.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]}
+  ]
+}

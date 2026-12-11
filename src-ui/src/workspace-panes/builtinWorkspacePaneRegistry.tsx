@@ -150,6 +150,14 @@ import {
   requestsWaitingOnUser,
 } from '../utils/waiting-approvals';
 
+import { VISUAL_REPLY_PANE_RENDERER } from './visual-reply-pane';
+
+const VisualReplyPane = lazy(() =>
+  import('./VisualReplyPane').then(({ VisualReplyPane }) => ({
+    default: VisualReplyPane,
+  })),
+);
+
 const LazyFilePreviewPane = lazy(() =>
   import('./FilePreviewPane').then(({ FilePreviewPane }) => ({
     default: FilePreviewPane,
@@ -337,7 +345,7 @@ function CodingLayoutReadFailure({
   return (
     <ErrorState
       variant="compact"
-      title="Unable to load this Project's layout"
+      title="Couldn't load this Project's layout"
       description={describeReadFailure(error)}
       action={
         <Button size="sm" onClick={onRetry}>
@@ -1095,6 +1103,11 @@ const builtinWorkspacePaneRegistry: Record<
   [WORKSPACE_TRUST_PANE_RENDERER_NAME]: WorkspaceTrustPane,
   [WORKSPACE_BROWSER_PREVIEW_PANE_RENDERER_NAME]: BrowserPreviewWorkspacePane,
   [WORKSPACE_FILE_PREVIEW_PANE_RENDERER_NAME]: FilePreviewWorkspacePane,
+  [VISUAL_REPLY_PANE_RENDERER]: (props) => (
+    <Suspense fallback={<SkeletonBlock label="Loading visual reply" />}>
+      <VisualReplyPane instance={props.instance} />
+    </Suspense>
+  ),
   [WORKSPACE_PLUGIN_DRAFT_PANE_RENDERER_NAME]: PluginDraftWorkspacePaneEntry,
   [WORKSPACE_PULL_REQUEST_PANE_RENDERER_NAME]: PullRequestWorkspacePane,
   [WORKSPACE_LAYOUT_PANE_RENDERER_NAME]: LayoutWorkspacePaneEntry,

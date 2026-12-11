@@ -513,6 +513,22 @@ function gitConfigEffect(words: readonly string[]): string | undefined {
   return undefined;
 }
 
+export function shellToolCommand(
+  toolName: string,
+  toolArgs: unknown,
+): string | undefined {
+  if (!SHELL_TOOLS.has(operationKey(toolName))) return undefined;
+  const command =
+    toolArgs && typeof toolArgs === 'object'
+      ? (toolArgs as Record<string, unknown>).command
+      : undefined;
+  return Array.isArray(command)
+    ? command.filter((part) => typeof part === 'string').join(' ')
+    : typeof command === 'string'
+      ? command
+      : undefined;
+}
+
 /** Whether a tool can reach a protected location at all, by name alone. */
 export function isPersistenceRelevantTool(toolName: string): boolean {
   const name = operationKey(toolName);
@@ -540,17 +556,8 @@ export function untrustedPersistenceTarget(
     );
     return target === undefined ? undefined : { kind: 'write', target };
   }
-  if (SHELL_TOOLS.has(name)) {
-    const command =
-      toolArgs && typeof toolArgs === 'object'
-        ? (toolArgs as Record<string, unknown>).command
-        : undefined;
-    const text = Array.isArray(command)
-      ? command.filter((part) => typeof part === 'string').join(' ')
-      : typeof command === 'string'
-        ? command
-        : undefined;
-    if (!text) return undefined;
+  const text = shellToolCommand(name, toolArgs);
+  if (text) {
     const words = shellWords(text);
     // `GIT_DIR=…`, `GIT_CONFIG_*=…` redirect or reconfigure git for the
     // command that follows, as an assignment or an `export`.

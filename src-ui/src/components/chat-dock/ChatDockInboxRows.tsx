@@ -7,12 +7,14 @@ import {
   type CSSProperties,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
+import { activeChatsStore } from '../../contexts/active-chats-store';
 import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { useConversationOnScreen } from '../../contexts/conversation-on-screen-store';
 import { useSessionWorkClaims } from '../../contexts/WorkClaimsContext';
@@ -22,6 +24,7 @@ import {
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
 import { useDocumentFocused } from '../../hooks/useDocumentFocused';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { agentMark, workIdentityMarks } from '../../utils/identity-marks';
 import { clockTime, relativeTime } from '../../utils/relativeTime';
@@ -47,6 +50,11 @@ import {
   type ContextMenuAction,
   contextMenuAnchor,
 } from '../ContextMenu';
+import {
+  comparisonModelEffort,
+  comparisonModelLabel,
+  ModelComparisonPreview,
+} from '../chat-start/startChatSelection';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { DiscardDraftButton } from '../drafts/DiscardDraftButton';
 import {
@@ -54,6 +62,7 @@ import {
   CopyGlyph,
   DiscardGlyph,
   EditGlyph,
+  FolderGlyph,
   MessageGlyph,
   MoreGlyph,
   PinGlyph,
@@ -82,6 +91,7 @@ import { UnconfirmedDeliveryFlag } from '../inbox-row/UnconfirmedDeliveryFlag';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
 import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
+import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LazyBoundary } from '../LazyBoundary';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import {
@@ -103,6 +113,11 @@ import {
 import '../inbox-row/InboxRow.css';
 // The danger row treatment the sheet's Discard shares with every overflow.
 import '../ActionOverflowMenu.css';
+import { ChatRowCorners, ChatRowFacts } from '../inbox-row/ChatRowCorners';
+import {
+  ChatRowDetailsMenu,
+  useChatRowDetails,
+} from '../inbox-row/ChatRowDetails';
 
 const SETTLED_PAGE_SIZE = 20;
 
@@ -129,7 +144,7 @@ const SETTLED_PAGE_SIZE = 20;
  * keyboard focus, and a Details sheet on a touch chrome.
  *
  * The row's metadata hover card (`ChatInboxHoverCard`) is part of the shared
- * anatomy: hover/focus opens it on a hover chrome, touch pointers never do.
+ * anatomy: hover or visible keyboard focus opens it on a hover chrome.
  *
  * `chrome="touch"` (the sheet, and Home, which is used on phones) lays the
  * actions out as an always-visible ≥44px column instead: there is no hover
@@ -221,8 +236,8 @@ function ProjectAccentSwatch({
 /**
  * The row's metadata hover card (`ChatInboxHoverCard`), lazily chunk-loaded
  * on first open so the dock's eager bundle never carries the card's data
- * imports. Hover opens it after the same delay `GitTooltip` uses; focus
- * opens it immediately, which is the keyboard path. Touch/pen pointers
+ * imports. Hover opens it after the same delay `GitTooltip` uses; visible
+ * keyboard focus opens it immediately. Touch/pen pointers
  * never open it — the sheet's touch chrome has no hover to be honest about.
  *
  * State is per-row on purpose: only the hovered row mounts a card, so two
@@ -531,8 +546,18 @@ function InboxCommandButton({
 }
 
 interface InboxRowProps {
+  rowDetails?: ReturnType<typeof useChatRowDetails>;
   inlineApproval?: boolean;
   item: HomeWorkItem;
+  chatList?: {
+    sideChatParent?: string;
+    option?: {
+      id: string;
+      selected: boolean;
+      match: string;
+      onHover: () => void;
+    };
+  };
   isCurrent: boolean;
   isSnoozed: boolean;
   now: number;
@@ -668,6 +693,53 @@ function useHasUnsentComposerDraft(item: HomeWorkItem): boolean {
   );
 }
 
+function ComparedChatModel({ item }: { item: HomeWorkItem }) {
+  const enabled = useContext(ModelComparisonPreview);
+  if (!enabled || !item.chatSessionId) return null;
+  return (
+    <ComparedChatLabelForChat
+      sessionId={item.chatSessionId}
+      model={item.modelLabel}
+    />
+  );
+}
+
+function ComparedChatLabelForChat({
+  sessionId,
+  model,
+}: {
+  sessionId: string;
+  model: string;
+}) {
+  const comparison = useSyncExternalStore(
+    activeChatsStore.subscribe,
+    () => {
+      const chat = activeChatsStore.getSnapshot()[sessionId];
+      return comparisonModelEffort(chat);
+    },
+    () => undefined,
+  );
+  return (
+    comparison !== undefined && (
+      <ComparedChatModelLabel model={model} effort={comparison} />
+    )
+  );
+}
+
+function ComparedChatModelLabel({
+  model,
+  effort,
+}: {
+  model: string;
+  effort?: string;
+}) {
+  const previews = useSurfaceVisibilityFlags();
+  const label = comparisonModelLabel(model, effort);
+  return previews.has('several-model-start') && label ? (
+    <span className="inbox-row__comparison-model">{label}</span>
+  ) : null;
+}
+
 /**
  * The row title. Unread sets it bold (#3075), and a weight change must not
  * move anything: a bolder title is wider, so it could re-wrap a two-line
@@ -675,14 +747,36 @@ function useHasUnsentComposerDraft(item: HomeWorkItem): boolean {
  * size of its bold rendering (an invisible bold copy, `data-title`, laid in
  * the same grid cell by CSS), whichever weight is showing.
  */
-function InboxRowTitle({ title, pinned }: { title: string; pinned: boolean }) {
+function InboxRowTitle({
+  title,
+  pinned,
+  match,
+}: {
+  title: string;
+  pinned: boolean;
+  match?: string;
+}) {
+  const start = match
+    ? title.toLocaleLowerCase().indexOf(match.toLocaleLowerCase())
+    : -1;
+  const end = start + (match?.length ?? 0);
   return (
     <strong
       className="chat-dock-inbox__title inbox-row__title"
       title={title}
       data-title={title}
     >
-      <span className="inbox-row__title-text">{title}</span>
+      <span className="inbox-row__title-text">
+        {start < 0 ? (
+          title
+        ) : (
+          <>
+            {title.slice(0, start)}
+            <mark>{title.slice(start, end)}</mark>
+            {title.slice(end)}
+          </>
+        )}
+      </span>
       {pinned && <InboxPinIndicator />}
     </strong>
   );
@@ -698,16 +792,17 @@ function InboxRowProjectLine({
   hasUnsentDraft,
   compact = true,
   remoteProject = false,
+  folder = false,
   children,
-  showTaskPrefix = true,
 }: Pick<InboxRowProps, 'item' | 'projectIcon' | 'projectAccent' | 'compact'> & {
   statusId: string;
   contextLabel: string;
+  /** The label names the folder the chat runs in, not a project. */
+  folder?: boolean;
   stationLabel?: string;
   hasUnsentDraft?: boolean;
   remoteProject?: boolean;
   children?: ReactNode;
-  showTaskPrefix?: boolean;
 }) {
   return (
     <span
@@ -719,7 +814,6 @@ function InboxRowProjectLine({
           : undefined
       }
     >
-      {showTaskPrefix && item.kind === 'task' && 'Task · '}
       {(!compact || item.projectSlug || item.projectLabel !== 'No project') && (
         <ProjectAccentSwatch
           size={compact ? 16 : 12}
@@ -728,6 +822,9 @@ function InboxRowProjectLine({
           name={contextLabel}
           fallback={compact || remoteProject ? 'initials' : 'dot'}
         />
+      )}
+      {folder && (
+        <FolderGlyph className="inbox-row__folder-glyph" aria-hidden="true" />
       )}
       <span className="inbox-row__project">{contextLabel}</span>
       {stationLabel && (
@@ -756,6 +853,7 @@ function InboxRowSummary({
   statusId: string;
   children: ReactNode;
 }) {
+  const quietSince = status.rung === 'quiet' ? status.since : undefined;
   return (
     <>
       <InboxRowTitle title={item.title} pinned={pinned} /> {children}{' '}
@@ -773,7 +871,14 @@ function InboxRowSummary({
               : status.word}
           </span>
         </span>{' '}
-        {status.since !== undefined ? (
+        {status.turnStartedAt !== undefined || quietSince !== undefined ? (
+          <WorkRunDuration
+            startedAt={status.turnStartedAt}
+            quietSince={quietSince}
+            className="inbox-row__elapsed"
+            descriptionId={`${statusId}-duration`}
+          />
+        ) : status.since !== undefined ? (
           <InboxRowDuration
             since={status.since}
             now={now}
@@ -782,7 +887,9 @@ function InboxRowSummary({
           />
         ) : status.rung === 'scheduled' && item.nextWakeUpAt ? (
           <span>Check at {clockTime(Date.parse(item.nextWakeUpAt), now)}</span>
-        ) : item.updatedAt > 0 ? (
+        ) : status.rung !== 'running' &&
+          status.childWorkCount === undefined &&
+          item.updatedAt > 0 ? (
           <span className="inbox-row__time">
             {relativeTime(
               status.rung === 'done' || status.rung === 'cutOff'
@@ -803,8 +910,10 @@ function InboxRowSummary({
 }
 
 export function InboxRow({
+  rowDetails,
   onCloseChat,
   item,
+  chatList,
   inlineApproval,
   isCurrent,
   isSnoozed,
@@ -881,13 +990,23 @@ export function InboxRow({
   const claims = useSessionWorkClaims(facts?.hostDetails === false ? {} : item);
   const remoteProject = Boolean(item.environmentId || facts?.station);
   const stationLabel = facts?.station?.label ?? item.environmentLabel;
-  const chips = inboxRowChips(item, { isWoken, claims, stationLabel });
+  const chips = inboxRowChips(item, {
+    isWoken,
+    claims,
+    stationLabel,
+    unread,
+  });
   // Provider identity does not establish which app originated a transcript.
-  const agentText = item.agentLabel;
+  // A Task no agent is assigned to carries the word "Task" as its agent label,
+  // which is the kind again, not an agent: the status line already says it.
+  const agentText =
+    item.kind === 'task' && item.agentLabel === 'Task'
+      ? undefined
+      : item.agentLabel;
   const directoryContext =
     !item.projectSlug && item.projectLabel === 'No project' && item.cwdLabel;
   const contextLabel = directoryContext
-    ? `Directory · ${directoryContext}`
+    ? directoryContext
     : compact &&
         !remoteProject &&
         facts?.hostDetails !== false &&
@@ -919,7 +1038,7 @@ export function InboxRow({
     element: HTMLElement,
     point: ContextMenuPoint | null,
   ) => {
-    if (!rowActionsEnabled || detailsOpen || !rowButtonRef.current)
+    if (chatList || !rowActionsEnabled || detailsOpen || !rowButtonRef.current)
       return false;
     rowButtonRef.current.focus();
     hoverQuiet.current = true;
@@ -973,7 +1092,8 @@ export function InboxRow({
         : undefined,
   });
   // Open chat alone is the row itself: no menu for it.
-  const hasActions = details || actions.some((action) => action.id !== 'open');
+  const hasActions =
+    !chatList && (details || actions.some((action) => action.id !== 'open'));
   const serverDiscard = actions.find(
     (action): action is Extract<InboxRowAction, { kind: 'discard' }> =>
       action.kind === 'discard',
@@ -1131,6 +1251,7 @@ export function InboxRow({
       item={item}
       statusId={statusId}
       contextLabel={contextLabel}
+      folder={Boolean(directoryContext)}
       compact={summary}
       projectAccent={projectAccent}
       projectIcon={projectIcon}
@@ -1149,6 +1270,7 @@ export function InboxRow({
   );
   const spokenContext = [
     pinned && 'Pinned',
+    chatList?.sideChatParent && `side chat of ${chatList.sideChatParent}`,
     size === 'slim' && contextLabel,
     size === 'slim' && agentText,
     item.controlMode === 'read-only-attached' && 'third-party session',
@@ -1157,13 +1279,21 @@ export function InboxRow({
   ]
     .filter(Boolean)
     .join(', ');
+  const quietSince = status.rung === 'quiet' ? status.since : undefined;
+  const hasRunDuration =
+    status.turnStartedAt !== undefined || quietSince !== undefined;
+  const showRelativeTime =
+    hasTime && status.rung !== 'running' && status.rung !== 'quiet';
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: hover/focus host for the metadata card; the keyboard paths are the row button (focus opens the card) and Escape (the card closes itself).
     <div
       className={[
         'chat-dock-inbox__row',
         'inbox-row',
+        rowDetails && 'chat-row',
+        rowDetails && actionsOnHold && 'chat-row--phone',
         `inbox-row--${size}`,
+        chatList && 'inbox-row--chat-list',
         `inbox-row--${chrome}`,
         hasActions && !actionsOnHold ? 'inbox-row--has-actions' : '',
         isCurrent ? 'is-current' : '',
@@ -1178,9 +1308,11 @@ export function InboxRow({
       data-testid="inbox-row"
       data-unread={unread ? '' : undefined}
       data-read-unknown={readUnknown ? '' : undefined}
+      data-side-chat={chatList?.sideChatParent ? '' : undefined}
       data-row-key={rowKey ?? item.id}
       data-status-rung={status.rung}
       data-lane={status.lane}
+      onPointerMoveCapture={chatList?.option?.onHover}
       {...gesture}
       onPointerDown={(event) => {
         gesture.onPointerDown(event);
@@ -1247,7 +1379,13 @@ export function InboxRow({
       }}
       onFocus={(event) => {
         prefetch.onFocus();
-        if (tooltip && !context && !detailsOpen && !hoverQuiet.current)
+        if (
+          tooltip &&
+          !context &&
+          !detailsOpen &&
+          !hoverQuiet.current &&
+          event.target.matches(':focus-visible')
+        )
           hover.onFocus(event);
       }}
       onBlur={(event) => {
@@ -1281,13 +1419,33 @@ export function InboxRow({
         // The visible row supplies its name in reading order. Only the
         // off-screen reason and coarse duration belong in its description.
         ref={rowButtonRef}
-        aria-describedby={describedBy}
+        id={chatList?.option?.id}
+        role={chatList?.option ? 'option' : undefined}
+        {...(chatList?.option && { 'aria-selected': chatList.option.selected })}
+        tabIndex={chatList?.option ? -1 : undefined}
+        onMouseDown={
+          chatList?.option ? (event) => event.preventDefault() : undefined
+        }
+        data-working-chat-origin={chatList && !chatList.option ? '' : undefined}
+        aria-describedby={
+          rowDetails
+            ? [
+                explanation && reasonId,
+                (hasRunDuration || status.since !== undefined) && durationId,
+                facts?.unconfirmedDelivery && flagId,
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            : size === 'slim' && hasRunDuration
+              ? [describedBy, durationId].filter(Boolean).join(' ')
+              : describedBy
+        }
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         aria-current={isCurrent ? 'true' : undefined}
         onClick={() =>
           selectedIds && onSelectRow ? onSelectRow(item) : onActivate(item)
         }
-        {...(referenceable?.ids.has(item.id)
+        {...(!chatList?.option && referenceable?.ids.has(item.id)
           ? {
               draggable: true,
               onDragStart: (event: React.DragEvent<HTMLElement>) =>
@@ -1305,7 +1463,31 @@ export function InboxRow({
             {selectedIds.has(item.id) ? <CheckGlyph /> : null}
           </span>
         )}
-        {summary && size !== 'slim' ? (
+        {rowDetails ? (
+          <ChatRowCorners
+            item={item}
+            now={now}
+            status={status}
+            statusId={statusId}
+            reasonId={reasonId}
+            durationId={durationId}
+            facts={facts}
+            chips={chips}
+            station={remoteProject ? stationLabel : undefined}
+            title={<InboxRowTitle title={item.title} pinned={pinned} />}
+            project={
+              <InboxRowProjectLine
+                item={item}
+                statusId={statusId}
+                contextLabel={contextLabel}
+                projectIcon={projectIcon}
+                projectAccent={projectAccent}
+                folder={Boolean(directoryContext)}
+                hasUnsentDraft={hasUnsentDraft}
+              />
+            }
+          />
+        ) : summary && size !== 'slim' ? (
           <>
             <InboxRowSummary
               item={item}
@@ -1322,27 +1504,51 @@ export function InboxRow({
           </>
         ) : size === 'slim' ? (
           <>
-            <span className="inbox-row__slim-status" data-tone={status.tone}>
-              <InboxRowStatusGlyph rung={status.rung} />
+            <span
+              className="inbox-row__slim-status"
+              data-tone={status.tone}
+              title={
+                chatList && !chatList.option
+                  ? workStatusText(status)
+                  : undefined
+              }
+            >
+              {chatList && status.rung === 'running' ? (
+                <span className="button__spinner" aria-hidden="true" />
+              ) : (
+                <InboxRowStatusGlyph rung={status.rung} />
+              )}
             </span>
-            <ProjectAccentSwatch
-              accent={projectAccent}
-              icon={projectIcon}
-              fallback={remoteProject ? 'initials' : 'dot'}
-              name={contextLabel}
-            />
-            <InboxRowTitle title={item.title} pinned={pinned} />{' '}
+            {!chatList && (
+              <ProjectAccentSwatch
+                accent={projectAccent}
+                icon={projectIcon}
+                fallback={remoteProject ? 'initials' : 'dot'}
+                name={contextLabel}
+              />
+            )}
+            <InboxRowTitle
+              title={item.title}
+              pinned={pinned}
+              match={chatList?.option?.match}
+            />{' '}
             {hasUnsentDraft && <DraftMarker />}
             {/* Provenance survives the one-line size: a remote row must
                 never read as local work. */}
-            {stationLabel && (
+            {stationLabel && !chatList && (
               <span className="inbox-row__slim-remote">
                 <bdi>{stationLabel}</bdi>
               </span>
             )}{' '}
             <span
               id={statusId}
-              className="inbox-row__slim-word"
+              className={
+                chatList &&
+                (!chatList.option ||
+                  (status.lane !== 'needsYou' && status.rung !== 'failed'))
+                  ? 'sr-only'
+                  : 'inbox-row__slim-word'
+              }
               data-testid="inbox-row-status"
               // No duration in the tooltip: it would be frozen at the
               // list's coarse clock beside a ticking number.
@@ -1358,11 +1564,18 @@ export function InboxRow({
                 </span>
               )}
             </span>{' '}
-            {hasTime && (
-              <span className="inbox-row__time">
+            {hasRunDuration ? (
+              <WorkRunDuration
+                startedAt={status.turnStartedAt}
+                quietSince={quietSince}
+                className="inbox-row__time"
+                descriptionId={durationId}
+              />
+            ) : showRelativeTime ? (
+              <span className="inbox-row__time inbox-row__time--relative">
                 {relativeTime(item.updatedAt, now)}
               </span>
-            )}
+            ) : null}
           </>
         ) : (
           <>
@@ -1371,13 +1584,18 @@ export function InboxRow({
                 hover actions take over. */}
             <span className="inbox-row__headline">
               <InboxRowTitle title={item.title} pinned={pinned} />{' '}
-              {/* Never a fabricated duration: an item with no real
-                  timestamp shows no time. */}
-              {hasTime && (
+              {hasRunDuration ? (
+                <WorkRunDuration
+                  startedAt={status.turnStartedAt}
+                  quietSince={quietSince}
+                  className="inbox-row__time"
+                  descriptionId={durationId}
+                />
+              ) : showRelativeTime ? (
                 <span className="inbox-row__time">
                   {relativeTime(item.updatedAt, now)}
                 </span>
-              )}
+              ) : null}
             </span>{' '}
             <span className="inbox-row__state">
               <InboxRowStatusLine
@@ -1392,6 +1610,7 @@ export function InboxRow({
             <InboxRowChips chips={chips} />
           </>
         )}
+        <ComparedChatModel item={item} />
         {spokenContext && (
           <>
             {' '}
@@ -1399,13 +1618,13 @@ export function InboxRow({
           </>
         )}
       </button>
-      {!actionsOnHold && facts?.pullRequests?.length ? (
+      {!chatList && !actionsOnHold && facts?.pullRequests?.length ? (
         <InboxLinkedPullRequest
           links={facts?.pullRequests}
           projectSlug={item.projectSlug}
         />
       ) : null}
-      {facts?.observedWorkspace?.diffStat && (
+      {!chatList && facts?.observedWorkspace?.diffStat && (
         <span
           className="inbox-row__diff-stat inbox-row__chip"
           role="img"
@@ -1453,7 +1672,7 @@ export function InboxRow({
               : null}
         </div>
       )}
-      {facts?.unconfirmedDelivery && (
+      {!chatList && facts?.unconfirmedDelivery && (
         <UnconfirmedDeliveryFlag
           turns={facts.unconfirmedDelivery}
           checkable={!remoteProject && facts.hostDetails !== false}
@@ -1556,6 +1775,17 @@ export function InboxRow({
             }}
           />
         )}
+      {rowDetails && (
+        <ChatRowFacts
+          details={rowDetails}
+          item={item}
+          facts={facts}
+          identity={identity}
+          status={status}
+          phone={actionsOnHold}
+          canOpenPullRequest={!chatList && !actionsOnHold}
+        />
+      )}
     </div>
   );
 }
@@ -1689,8 +1919,9 @@ export function InboxTaskRow({
           statusId={id}
           pinned={pinned}
         >
+          {/* The status line already says "Task · …": the kind is said once,
+              then the project, then the source. */}
           <InboxRowProjectLine
-            showTaskPrefix={!attention}
             item={item}
             statusId={id}
             contextLabel={projectName ?? item.projectLabel}
@@ -1698,7 +1929,6 @@ export function InboxTaskRow({
             projectIcon={projectIcon}
             stationLabel={facts?.station?.label ?? item.environmentLabel}
           />
-          {attention && <span className="inbox-row__task-kind">Task</span>}
         </InboxRowSummary>
       </button>
       {rowActionsEnabled && context && rowButtonRef.current && (
@@ -1926,6 +2156,7 @@ export function InboxGroupList({
   actionsInDetails,
   workFacts,
 }: InboxGroupListProps) {
+  const rowDetails = useChatRowDetails();
   const [expandedFamilies, setExpandedFamilies] = useState<ReadonlySet<string>>(
     new Set(),
   );
@@ -2062,6 +2293,7 @@ export function InboxGroupList({
       <InboxRow
         key={item.id}
         {...project}
+        rowDetails={rowDetails}
         compact
         onCloseChat={canCloseChat?.(item) ? onCloseChat : undefined}
         actionsOnHold={actionsOnHold}
@@ -2090,7 +2322,11 @@ export function InboxGroupList({
         facts={facts}
         detailsOpen={detailsFor === item.id}
         onDetailsOpenChange={(open) => setDetailsFor(open ? item.id : null)}
-        size={!actionsOnHold && SLIM_GROUPS.has(group.id) ? 'slim' : 'card'}
+        size={
+          !rowDetails && !actionsOnHold && SLIM_GROUPS.has(group.id)
+            ? 'slim'
+            : 'card'
+        }
         gitLocation={
           gitLocationByThreadId?.get(
             item.orchestrationThreadId ?? item.chatSessionId ?? '',
@@ -2191,6 +2427,9 @@ export function InboxGroupList({
     : undefined;
   return (
     <>
+      {rowDetails && visibleGroups.length > 0 && (
+        <ChatRowDetailsMenu details={rowDetails} />
+      )}
       {resolutionState.query.isError && (
         <ErrorState
           variant="compact"

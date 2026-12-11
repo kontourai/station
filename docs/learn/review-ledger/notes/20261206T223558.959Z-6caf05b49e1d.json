@@ -1,0 +1,9 @@
+{
+  "revision": "66020040e8916bb73624d2d95bead076e66cbd1c",
+
+  "notes": [
+    {"path":"README.md","note":"Stale because docs/guides/plugins.md changed: one button name (the project's Add layout). The README only links the plugin guide (lines 85 and 201) for installation, recovery and inspection; searched it for Add layout and the install steps: none. No claim depends on the changed words.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Stale because docs/learn/walkthroughs.md changed: one sentence saying the inspect-request picture predates the shared dialog layout. The review's only mention (line 324) says the walkthroughs retain the observed appearance and its dated limits, which that sentence supports rather than contradicts. Searched for Inspect request and Open session: none.","inputs":["docs/architecture/abstraction-review.md","docs/learn/walkthroughs.md"]}
+  ]
+}

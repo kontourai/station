@@ -12,6 +12,10 @@ import {
 } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../../../app-shell/chat-workspace-preview';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import type { NewChatModelChoice } from '../../../utils/modelCapabilities';
 import { StartModelPicker } from '../StartMenus';
@@ -122,6 +126,61 @@ describe('StartModelPicker', () => {
     await waitFor(() => expect(screen.getByText('picker closed')).toBeTruthy());
   });
 });
+
+test.each([false, true])(
+  'the Station-scoped start picker respects Chat workspace (%s)',
+  async (enabled) => {
+    const onSelect = vi.fn();
+    const external = {
+      id: 'external',
+      name: 'External model',
+      engineName: 'Codex',
+      executionAgentId: 'codex',
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChatWorkspacePreviewContext.Provider
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled }}
+        >
+          <StartModelPicker
+            anchor={null}
+            layer="dialog"
+            models={[...models, external]}
+            loading={false}
+            modelConnections={[]}
+            profile={{ slug: agentId('reviewer'), name: 'Reviewer' }}
+            onEnvironmentChange={vi.fn()}
+            onSelect={onSelect}
+            onReset={vi.fn()}
+            onRuntimeOptionChange={vi.fn()}
+            onClose={vi.fn()}
+          />
+        </ChatWorkspacePreviewContext.Provider>
+      </QueryClientProvider>,
+    );
+    const picker = within(
+      screen.getByRole('dialog', {
+        name: enabled ? 'Agent & model' : 'Engine & model',
+      }),
+    );
+    await picker.findByRole('searchbox');
+    expect(
+      picker.getByRole('button', { name: enabled ? 'All 2' : 'All models' }),
+    ).toBeTruthy();
+    const externalModel = picker.queryByRole('button', {
+      name: /^External model/,
+    });
+    if (enabled) {
+      expect(externalModel).toBeNull();
+    } else {
+      expect(externalModel).toBeTruthy();
+      fireEvent.click(externalModel!);
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ id: external.id }),
+      );
+    }
+  },
+);
 
 test('the Station control remains inside the picker dismissal and focus boundary', async () => {
   const onClose = vi.fn();

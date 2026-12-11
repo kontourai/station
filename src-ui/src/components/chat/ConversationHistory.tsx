@@ -1,11 +1,15 @@
 import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
+import {
+  type ConversationListItem,
+  useFeaturePreviewsQuery,
+} from '@kontourai/station-sdk';
 import { useEffect, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useSessionManagementMenu } from '../../hooks/useSessionManagementMenu';
 import { useSessionManagementViewModel } from '../../hooks/useSessionManagementViewModel';
+import { withoutListedSideChats } from '../../utils/side-chats';
 import { Button } from '../Button';
 import { workGroupLabelText } from '../inbox-row/work-group-label';
 import { ConfirmModal } from '../modals/ConfirmModal';
@@ -38,17 +42,16 @@ interface ConversationHistoryProps {
   projects: Array<{ slug: string; name: string }>;
   /** Explicit dock scope. Null keeps History global. */
   projectScope?: { slug: string; name: string } | null;
+  /**
+   * The Side chats preview is on, as the dock read it: a side chat is listed
+   * on its parent's row instead of as a row of its own.
+   */
+  sideChats?: boolean;
   onTitleUpdate: (sessionId: string, newTitle: string) => void;
   onDelete: (sessionId: string) => void;
   onSelect: (sessionId: string) => void;
   onOpenImportedSession?: (threadId: string) => void;
-  onOpenConversation: (
-    conversationId: string,
-    agentSlug: string,
-    projectSlug?: string,
-    projectName?: string,
-    model?: string,
-  ) => void;
+  onOpenConversation: (conversation: ConversationListItem) => Promise<boolean>;
   onClose: () => void;
 }
 
@@ -58,6 +61,7 @@ export function ConversationHistory({
   agents,
   projects,
   projectScope,
+  sideChats: sideChatsEnabled = false,
   onTitleUpdate,
   onDelete,
   onSelect,
@@ -116,39 +120,45 @@ export function ConversationHistory({
   } = useSessionManagementViewModel(agents, true);
   // Preserve project-less legacy history under an explicit Project scope so
   // older conversations never disappear behind a filter they predate.
-  const visibleConversations = projectScope
+  const scopedConversations = projectScope
     ? conversations.filter(
         (conversation) =>
           !conversation.projectSlug ||
           conversation.projectSlug === projectScope.slug,
       )
     : conversations;
-  const mutableConversations = visibleConversations.filter(
+  // A side chat is listed on its parent's row, not as a row of its own.
+  const visibleConversations = sideChatsEnabled
+    ? withoutListedSideChats(scopedConversations)
+    : scopedConversations;
+  // Clear all works from the scoped inventory, before any side chat is folded
+  // under its chat: an unsent side chat is an editable conversation, exactly as
+  // its row would be with the preview off.
+  const mutableConversations = scopedConversations.filter(
     (conversation) => conversation.mutable !== false,
   );
   const conversationsById = new Map(
     conversations.map((conversation) => [conversation.id, conversation]),
   );
+  // A side chat's entry (its title, Open and Delete) is drawn from the scoped
+  // inventory the rows are: a child that would have no row in this scope has
+  // no entry, and so no Delete.
+  const scopedById = new Map(
+    scopedConversations.map((conversation) => [conversation.id, conversation]),
+  );
 
-  const handleSelectConversation = (conv: {
-    id: string;
-    agentSlug: string;
-    projectSlug?: string;
-    model?: string;
-  }) => {
-    const existing = sessions.find((s) => s.conversationId === conv.id);
+  const handleSelectConversation = async (
+    conversation: ConversationListItem,
+  ) => {
+    const existing = sessions.find(
+      (session) => session.conversationId === conversation.id,
+    );
     if (existing) {
       onSelect(existing.id);
-    } else {
-      onOpenConversation(
-        conv.id,
-        conv.agentSlug,
-        conv.projectSlug,
-        undefined,
-        conv.model,
-      );
+      onClose();
+    } else if (await onOpenConversation(conversation)) {
+      onClose();
     }
-    onClose();
   };
 
   return (
@@ -257,6 +267,21 @@ export function ConversationHistory({
               }}
               resolveConversationTitle={(conversationId) =>
                 conversationsById.get(conversationId)?.title
+              }
+              sideChats={sideChatsEnabled}
+              resolveSideChatTitle={(conversationId) =>
+                scopedById.get(conversationId)?.title
+              }
+              onOpenSideChat={(conversationId) => {
+                const sideChat = scopedById.get(conversationId);
+                if (sideChat) handleSelectConversation(sideChat);
+              }}
+              onDeleteSideChat={(conversationId) => {
+                const sideChat = scopedById.get(conversationId);
+                if (sideChat) menu.handleDelete(sideChat);
+              }}
+              canDeleteSideChat={(conversationId) =>
+                scopedById.get(conversationId)?.mutable !== false
               }
               onTitleChange={menu.setNewTitle}
             />

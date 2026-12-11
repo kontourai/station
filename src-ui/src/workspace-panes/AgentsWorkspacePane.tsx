@@ -256,16 +256,24 @@ function engineItemFor(
  */
 export function AgentsWorkspacePane({
   station,
+  runningFor,
+  onNavigate,
 }: {
   station?: StationConnection;
+  runningFor?: string;
+  onNavigate?: () => void;
 } = {}) {
   const activeChat = useNavigation((state) => state.activeChat);
   // Navigation carries the chat's DURABLE id; the stores are keyed by the
   // session key. `useChatStoreKey` is the store's own resolution.
-  const chatKey = useChatStoreKey(activeChat ?? null);
+  const chatKey = useChatStoreKey(runningFor ?? activeChat ?? null);
   const [storedScope, setStoredScope] = useState(readScope);
   // No chat on screen: there is no "this conversation" to show.
-  const scope: ChildWorkScope = chatKey ? (storedScope ?? 'chat') : 'all';
+  const scope: ChildWorkScope = runningFor
+    ? 'chat'
+    : chatKey
+      ? (storedScope ?? 'chat')
+      : 'all';
   const { apiBase } = useApiBase();
   const source: StationStateSource = station ?? apiBase;
   const activeStationName = useActiveStationName();
@@ -451,11 +459,17 @@ export function AgentsWorkspacePane({
         })
       : undefined;
 
-  const openSession = (threadId: string) =>
+  const openSession = (threadId: string) => {
+    onNavigate?.();
     showSurface('chat', { session: threadId });
-  const openChildWork = useOpenChildWork(
+  };
+  const navigateChildWork = useOpenChildWork(
     (threadId) => tasksState.delegateParents[threadId],
   );
+  const openChildWork = (item: ChildWorkItem, title: string) => {
+    onNavigate?.();
+    navigateChildWork(item, title);
+  };
   // A task card whose work has a chat: a delegate's session, or the engine
   // subagent a provider-task card stands for, when it has a transcript.
   const taskChild = (entry: BackgroundTaskEntry): ChildWorkItem | undefined => {
@@ -488,6 +502,7 @@ export function AgentsWorkspacePane({
       <TaskRow
         key={entry.id}
         entry={entry}
+        chatPanelChild={runningFor ? child : undefined}
         onOpen={child ? () => openChildWork(child, entry.title) : undefined}
         agent={delegateIcon(entry.delegateThreadId)}
         provider={
@@ -517,6 +532,7 @@ export function AgentsWorkspacePane({
           : undefined
       }
       showProvenance={showProvenance}
+      inChatPanel={Boolean(runningFor)}
       onOpenSession={openSession}
       onOpenChild={openChildWork}
     />
@@ -527,6 +543,17 @@ export function AgentsWorkspacePane({
     row.kind === 'task'
       ? taskRow(row.entry)
       : childRow(row.row, showProvenance);
+
+  if (runningFor) {
+    return runningRows.length > 0 ? (
+      <ul
+        className="background-tasks-sheet__list"
+        aria-label="Running background tasks"
+      >
+        {runningRows.map((row) => workRow(row, false))}
+      </ul>
+    ) : null;
+  }
 
   const toggleGroup = (key: string) =>
     setCollapsed((current) => {
@@ -570,7 +597,7 @@ export function AgentsWorkspacePane({
         variant="compact"
         title={
           readModelFailed
-            ? 'Could not load agent work'
+            ? "Couldn't load agent work"
             : 'Could not refresh agent work'
         }
         description="Delegated tasks come from this Station's session list, which did not answer."
@@ -607,7 +634,7 @@ export function AgentsWorkspacePane({
         )}
         {readModelFailed && (
           <p className="agents-pane__note" role="status">
-            Delegated tasks could not be loaded.{' '}
+            Couldn't load delegated tasks.{' '}
             <Button size="sm" variant="ghost" tone="link" onClick={retry}>
               Retry
             </Button>

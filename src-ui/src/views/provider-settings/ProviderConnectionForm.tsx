@@ -1,5 +1,5 @@
 import { useAwsProfilesQuery } from '@kontourai/station-sdk';
-import { Fragment, useId, useMemo } from 'react';
+import { Fragment, useId, useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConnectionReadinessNotice } from '../../components/connections/ConnectionReadinessNotice';
 import { InfoTip } from '../../components/InfoTip';
@@ -217,6 +217,12 @@ export function ProviderConnectionForm({
 }) {
   const fieldId = useId();
   const addressReason = connectionAddressReason(form, isNew);
+  // The field is marked invalid (the danger outline) only for an error that
+  // blocks Save AND that the person has reached: after they typed in the field
+  // or left it. A blank address on a new connection, or a saved connection
+  // that is off, explains itself in words but is not painted red first.
+  const [addressTouched, setAddressTouched] = useState(false);
+  const addressInvalid = Boolean(addressReason?.blocksSave) && addressTouched;
   const nameId = `${fieldId}-name`;
   const serverUrlId = `${fieldId}-server-url`;
   const apiKeyId = `${fieldId}-api-key`;
@@ -606,7 +612,7 @@ export function ProviderConnectionForm({
             <div
               style={{
                 color: 'var(--text-muted)',
-                fontSize: '12px',
+                fontSize: 'var(--st-meta)',
                 marginTop: '6px',
               }}
             >
@@ -629,13 +635,15 @@ export function ProviderConnectionForm({
               type="text"
               value={(form.config.baseUrl as string) ?? ''}
               placeholder="https://api.openai.com/v1"
-              aria-invalid={addressReason ? true : undefined}
+              aria-invalid={addressInvalid ? true : undefined}
               aria-describedby={
                 addressReason ? CONNECTION_ADDRESS_REQUIRED_ID : undefined
               }
-              onChange={(event) =>
-                onSetConfigField('baseUrl', event.target.value)
-              }
+              onBlur={() => setAddressTouched(true)}
+              onChange={(event) => {
+                setAddressTouched(true);
+                onSetConfigField('baseUrl', event.target.value);
+              }}
             />
             {addressReason && (
               <div id={CONNECTION_ADDRESS_REQUIRED_ID} className="editor-error">
@@ -879,7 +887,7 @@ export function ProviderConnectionForm({
             alignItems: 'center',
             gap: '8px',
             cursor: 'pointer',
-            fontSize: '13px',
+            fontSize: 'var(--st-body)',
             color: 'var(--text-primary)',
           }}
         >
@@ -935,7 +943,7 @@ export function ProviderConnectionForm({
           {testResult && (
             <div
               style={{
-                fontSize: '13px',
+                fontSize: 'var(--st-body)',
                 color: testResult.healthy
                   ? 'var(--success-text, #22c55e)'
                   : 'var(--error-text)',
@@ -960,7 +968,7 @@ export function ProviderConnectionForm({
           {testError && (
             <div
               style={{
-                fontSize: '13px',
+                fontSize: 'var(--st-body)',
                 color: 'var(--error-text)',
                 marginTop: '6px',
               }}

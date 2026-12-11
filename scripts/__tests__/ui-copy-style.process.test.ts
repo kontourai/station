@@ -87,7 +87,18 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   expect(grown.stderr).not.toContain('jargon:reconcile');
   expect(grown.stderr).not.toContain('Sync.test.tsx');
 
-  const updated = run('--update');
+  // A rewrite may tighten a baseline but not quietly accept new findings.
+  const refused = run('--update');
+  expect(refused.status, refused.stdout).toBe(1);
+  expect(refused.stderr).toContain('Refusing to write a baseline that grows');
+  expect(refused.stderr).toContain('src-ui/src/views/New.tsx: issue-ref (+1)');
+  expect(
+    JSON.parse(readFileSync(baseline, 'utf8')).files[
+      'src-ui/src/views/New.tsx'
+    ],
+  ).toBeUndefined();
+
+  const updated = run('--update', '--allow-growth');
   expect(updated.status, updated.stderr).toBe(0);
   expect(JSON.parse(readFileSync(baseline, 'utf8'))).toEqual({
     version: 1,
@@ -109,4 +120,28 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   expect(malformed.stderr).toContain(
     'UI copy style inventory must be an object',
   );
+
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  writeFileSync(
+    view,
+    'export const V = () => <button title="Agent & model" />;',
+  );
+  writeFileSync(join(cwd, 'src-ui/src/views/New.tsx'), 'export {};');
+  mkdirSync(join(cwd, 'src-ui/src/hooks'));
+  writeFileSync(
+    join(cwd, 'src-ui/src/hooks/useAgentModelLabel.ts'),
+    'export const ENGINE_MODEL_LABEL = "Engine & model";\nexport const CURRENT_AGENT_LABEL = "Current Agent";',
+  );
+  expect(run().status).toBe(0);
+  writeFileSync(
+    view,
+    'export const V = () => <button title="Engine & model" />;',
+  );
+  for (const args of [[], ['--update', '--allow-growth']]) {
+    const retired = run(...args);
+    expect(retired.status, retired.stdout).toBe(1);
+    expect(retired.stderr).toContain(
+      'src-ui/src/views/Sync.tsx: retired agent and model copy "Engine & model"',
+    );
+  }
 }, 60_000);

@@ -26,6 +26,7 @@ import {
   type ChatUIState,
 } from '../../contexts/active-chats-state';
 import type { AgentSummary } from '../../types';
+import { incomingSenderChipLabel } from '../../utils/agent-sender-labels';
 import { serverWorkLive } from '../../utils/conversation-activity';
 import type { HomeLifecycleLabel } from '../../utils/lifecycle-priority';
 import {
@@ -50,7 +51,12 @@ import {
 } from './work-item-open-policy';
 
 export interface HomeWorkItem {
-  receivedAgentMessage?: true;
+  /**
+   * Who sent the latest recorded input when another agent Session or a
+   * Station flow sent it (`incomingSenderChipLabel`), e.g. "From Codex".
+   * Absent when a person sent it or no sender was recorded.
+   */
+  receivedAgentMessage?: string;
   nextWakeUpAt?: string;
   id: string;
   /** Durable conversation identity when this row represents one. */
@@ -99,7 +105,7 @@ export interface HomeWorkItem {
    * per engine; `provider` remains the current execution's engine.
    */
   executionProviders?: readonly EngineId[];
-  /** Compact display-only working-directory hint for orchestration rows. */
+  /** The folder's name (or "Chat workspace"), display-only, for orchestration rows. */
   cwdLabel?: string;
   /**
    * archive#4054: copied verbatim from the server's watchdog projection.
@@ -336,6 +342,35 @@ export type ResolveModelLabel = (modelId: string | null | undefined) => string;
 export const defaultResolveModelLabel: ResolveModelLabel = (modelId) =>
   modelIdentityLabel(modelId);
 
+/**
+ * A chat that stored no project name falls back to its slug, which is an id,
+ * not a name. Where the project list is at hand, a row reads the project's
+ * name, the way the compact dock row looks it up. A slug the list does not
+ * know stays as it is: that row has nothing better to say.
+ *
+ * The list is this Station's. A slug on work from another Station (a remote
+ * session, or a task delegated to a paired Station) names that Station's
+ * project, which may share a slug with a different local one: those rows keep
+ * the label they came with, never a local project's name.
+ */
+export function withProjectNames(
+  items: HomeWorkItem[],
+  projectNames: ReadonlyMap<string, string>,
+): HomeWorkItem[] {
+  if (projectNames.size === 0) return items;
+  let changed = false;
+  const named = items.map((item) => {
+    if (item.environmentId || item.delegationEnvironmentKind) return item;
+    const name = item.projectSlug
+      ? projectNames.get(item.projectSlug)
+      : undefined;
+    if (!name || item.projectLabel !== item.projectSlug) return item;
+    changed = true;
+    return { ...item, projectLabel: name };
+  });
+  return changed ? named : items;
+}
+
 export function buildHomeWorkItems({
   chats,
   sessions,
@@ -505,8 +540,8 @@ function buildSessionWorkItem(
     controlMode: session.controlMode,
   };
   if (session.conversationId) item.conversationId = session.conversationId;
-  if (clientOriginSender(session.turnOrigin?.latest))
-    item.receivedAgentMessage = true;
+  const sender = clientOriginSender(session.turnOrigin?.latest);
+  if (sender) item.receivedAgentMessage = incomingSenderChipLabel(sender);
   if (cwdLabel) item.cwdLabel = cwdLabel;
   if (isTerminalLifecycle(lifecycleLabel)) {
     const terminalAt = Date.parse(session.lifecycleChangedAt ?? '');

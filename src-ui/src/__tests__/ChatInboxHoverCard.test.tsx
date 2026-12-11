@@ -34,8 +34,15 @@ import {
 import { getConversationPullRequestLinks } from '@kontourai/station-sdk/conversation-pull-request-links';
 import { useSessionInventoryQuery } from '@kontourai/station-sdk/session-inventory';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxRow } from '../components/chat-dock/ChatDockInboxRows';
 import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
 import {
@@ -43,6 +50,7 @@ import {
   type HomeWorkItem,
 } from '../views/home/home-view-model';
 import { useHomeWorkLanes } from '../views/home/useHomeWorkLanes';
+import type { WorkFacts } from '../views/home/work-facts';
 
 vi.mock(
   '@kontourai/station-sdk',
@@ -169,7 +177,11 @@ const queryClient = new QueryClient({
 function renderRow(
   item: HomeWorkItem,
   cwd?: string,
-  project: { projectAccent?: string; projectIcon?: string } = {},
+  options: {
+    projectAccent?: string;
+    projectIcon?: string;
+    facts?: WorkFacts;
+  } = {},
 ) {
   return render(
     <QueryClientProvider client={queryClient}>
@@ -182,7 +194,7 @@ function renderRow(
         gitLocation={
           cwd ? { projectSlug: 'station', workingDir: cwd } : undefined
         }
-        {...project}
+        {...options}
       />
     </QueryClientProvider>,
   );
@@ -200,9 +212,7 @@ async function openCard(
   project?: { projectAccent?: string; projectIcon?: string },
 ) {
   renderRow(item, cwd, project);
-  // Focus opens immediately (no hover delay) — the keyboard path, and the
-  // deterministic way for a test to mount the card.
-  fireEvent.focus(screen.getByTestId('inbox-row'));
+  await userEvent.setup().tab();
   return screen.findByTestId('inbox-row-hover-card');
 }
 
@@ -224,6 +234,58 @@ beforeEach(() => {
     observedAt: '2026-09-13T11:00:00.000Z',
     links: [],
   });
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('turn durations in the row and its hover card', () => {
+  it.each([
+    ['Running', '22m', false],
+    ['No progress', '22m · quiet 5m', true],
+  ] as const)(
+    'shows matching compact time for %s',
+    async (status, duration, quiet) => {
+      vi.spyOn(Date, 'now').mockReturnValue(NOW);
+      const lastProgress = new Date(NOW - 325_000).toISOString();
+      renderRow(
+        workItem({
+          lifecycleLabel: 'Running',
+          failureNotice: undefined,
+          turnProgress: quiet
+            ? {
+                lastProgressEventAt: lastProgress,
+                progressSilence: {
+                  detectedAt: new Date(NOW).toISOString(),
+                  silentSinceEventAt: lastProgress,
+                  windowMs: 180_000,
+                  provider: 'claude',
+                },
+              }
+            : undefined,
+        }),
+        undefined,
+        {
+          facts: {
+            activity: {
+              turnStartedAt: new Date(NOW - 1_355_000).toISOString(),
+            },
+          },
+        },
+      );
+
+      const row = within(screen.getByTestId('inbox-row'));
+      expect(row.getByText(status)).toBeTruthy();
+      const rowTime = row.getByText(duration);
+      hoverRow();
+
+      const card = within(await screen.findByTestId('inbox-row-hover-card'));
+      const cardStatus = card.getByText('Status').nextElementSibling;
+      const cardTime = card.getByText(duration);
+      expect(cardStatus?.textContent).toContain(`${status} · `);
+      expect(cardTime.closest('dd')).toBe(cardStatus);
+      expect(cardTime.textContent).toBe(rowTime.textContent);
+    },
+  );
 });
 
 describe('inbox hover card opening (through the real row)', () => {
@@ -259,14 +321,12 @@ describe('inbox hover card opening (through the real row)', () => {
     );
   });
 
-  it('focus opens it immediately and blur closes it', async () => {
+  it('tabbing into the row opens the card and tabbing away closes it', async () => {
     renderRow(workItem());
-    // Focus runs no reveal timer: the card mounts as soon as its chunk
-    // resolves (first open pays the import), with no hover dwell anywhere in
-    // the path — no pointerEnter has happened in this test.
-    fireEvent.focus(screen.getByTestId('inbox-row'));
+    const user = userEvent.setup();
+    await user.tab();
     await screen.findByTestId('inbox-row-hover-card');
-    fireEvent.blur(screen.getByTestId('inbox-row'));
+    await user.tab();
     expect(screen.queryByTestId('inbox-row-hover-card')).toBeNull();
   });
 
@@ -563,7 +623,7 @@ describe('the git section on Home', () => {
         <HomeRows items={buildOrchestrationItems([session], [])} />
       </QueryClientProvider>,
     );
-    fireEvent.focus(screen.getByTestId('inbox-row'));
+    await userEvent.setup().tab();
     return screen.findByTestId('inbox-row-hover-card');
   }
 
@@ -613,7 +673,7 @@ it('a receiver row never reads or renders host detail data for a colliding conve
       />
     </QueryClientProvider>,
   );
-  fireEvent.focus(screen.getByTestId('inbox-row'));
+  await userEvent.setup().tab();
   const card = await screen.findByTestId('inbox-row-hover-card');
   expect(vi.mocked(useGitStatusQuery).mock.calls.at(-1)?.[0]).toBeNull();
   expect(getConversationPullRequestLinks).not.toHaveBeenCalled();

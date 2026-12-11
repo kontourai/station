@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { build } from 'esbuild';
 import { buildMcpAppsSandboxProxyDocument } from '../src-server/runtime/mcp/mcp-ui-frame-server.js';
+import { readMcpUiFrameOrigin } from './helpers/mcp-ui-frame';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -35,7 +36,6 @@ const VIEW_SOURCE = `
   app.connect().catch(() => {});
 `;
 
-const FRAME_ORIGIN = 'http://127.0.0.1:9788';
 const stationBaseUrl = process.env.PW_BASE_URL;
 if (!stationBaseUrl) {
   throw new Error('PW_BASE_URL is required for MCP UI browser tests.');
@@ -117,12 +117,14 @@ const BRIDGE_LAYOUT = {
 };
 
 const SEED_STORAGE = `
-  window.localStorage.setItem('station-connect-connections', JSON.stringify([
-    { id: 'c1', name: 'Agent Proof', url: window.location.origin, lastConnected: Date.now() }
-  ]));
-  window.localStorage.setItem('station-connect-connections-active', 'c1');
-  window.localStorage.setItem('lastProject', 'bridge-proof');
-  window.localStorage.setItem('lastProjectLayout', 'bridge');
+  if (window === window.top) {
+    window.localStorage.setItem('station-connect-connections', JSON.stringify([
+      { id: 'c1', name: 'Agent Proof', url: window.location.origin, lastConnected: Date.now() }
+    ]));
+    window.localStorage.setItem('station-connect-connections-active', 'c1');
+    window.localStorage.setItem('lastProject', 'bridge-proof');
+    window.localStorage.setItem('lastProjectLayout', 'bridge');
+  }
 `;
 
 function jsonRoute(data: unknown) {
@@ -134,13 +136,14 @@ function jsonRoute(data: unknown) {
 }
 
 async function seedRoutes(page: Page) {
+  const frameOrigin = await readMcpUiFrameOrigin();
   const configWithFlag = jsonRoute({
     success: true,
     data: {
       defaultModel: 'claude-sonnet',
       region: 'us-east-1',
       mcpUiHost: true,
-      mcpUiFrameOrigin: FRAME_ORIGIN,
+      mcpUiFrameOrigin: frameOrigin,
     },
   });
   await Promise.all([
@@ -192,7 +195,7 @@ async function seedRoutes(page: Page) {
         }),
       ),
     ),
-    page.route(`${FRAME_ORIGIN}/mcp-ui/proxy`, (r) =>
+    page.route(`${frameOrigin}/mcp-ui/proxy`, (r) =>
       r.fulfill({
         status: 200,
         contentType: 'text/html',

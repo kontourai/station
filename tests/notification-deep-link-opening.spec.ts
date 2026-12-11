@@ -189,6 +189,7 @@ const STATION_BOOTSTRAP = new Set([
   'GET /api/tasks',
   'POST /api/presence/focus',
   'GET /acp/connections',
+  'GET /acp/registry',
   'GET /config/app',
 ]);
 
@@ -274,12 +275,21 @@ async function fulfillConversationRead(route: Route): Promise<boolean> {
     });
     return true;
   }
+  if (
+    /^\/api\/orchestration\/sessions\/conv-[12]\/worktree-settlement$/.test(
+      path,
+    )
+  ) {
+    await json(route, { settlement: null, worktree: null });
+    return true;
+  }
   // orchestration.ts GET /sessions/:threadId/inventory (the Inbox hover card):
   // no inventory is kept for these sessions here.
   if (
     [
       `/api/orchestration/sessions/${encodeURIComponent(ATTACHED)}/inventory`,
       '/api/orchestration/sessions/session-1/inventory',
+      '/api/orchestration/sessions/session-2/inventory',
     ].includes(path) &&
     url.search === '?scope=whole-session'
   ) {
@@ -689,7 +699,7 @@ for (const [width, viewport] of [
         );
       };
 
-      test('names the opening conversation and covers the previous one', async ({
+      test('shows the opening status once and covers the previous conversation', async ({
         page,
       }, testInfo) => {
         const hold = await holdLookup(page);
@@ -698,9 +708,10 @@ for (const [width, viewport] of [
           await openFromNotifications(page, 'Finished: Release notes');
           await hold.reached;
           await expect(openingStatus(page)).toBeVisible();
-          await expect(headerTitle(page, phone)).toHaveText(
-            'Opening conversation',
-          );
+          await expect(
+            page.getByText('Opening conversation', { exact: true }),
+          ).toHaveCount(1);
+          await expect(headerTitle(page, phone)).toHaveText('Chat');
           await expect(
             page.getByRole('log', { name: 'Conversation transcript' }),
           ).toHaveCount(0);
@@ -779,7 +790,8 @@ for (const [width, viewport] of [
           ).toBeVisible();
           await page
             .getByRole('button', {
-              name: new RegExp(`^${IMPORTED_TITLE},.*third-party session`),
+              name: `${IMPORTED_TITLE} Dev Claude Code Read only on Nov 16 Claude Code · Replies unavailable here third-party session`,
+              exact: true,
             })
             .click();
           const continueAction = page.getByRole('button', {

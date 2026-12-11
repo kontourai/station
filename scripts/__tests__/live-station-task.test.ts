@@ -1,15 +1,13 @@
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { findPreferredPortBlock } from '../lib/free-ports.mjs';
 
 const fs = vi.hoisted(() => ({
   mkdirSync: vi.fn(),
   mkdtempSync: vi.fn(),
   realpathSync: vi.fn(),
   nativeRealpathSync: vi.fn(),
-}));
-const ports = vi.hoisted(() => ({
-  findFreePortBlock: vi.fn(),
-  findFreePortOutside: vi.fn(),
 }));
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -23,7 +21,6 @@ vi.mock('node:fs', async (importOriginal) => {
     }),
   };
 });
-vi.mock('../lib/free-ports.mjs', () => ports);
 
 import {
   allocateLiveStation,
@@ -33,8 +30,7 @@ import {
 describe('allocateLiveStation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    ports.findFreePortBlock.mockResolvedValue(43100);
-    ports.findFreePortOutside.mockResolvedValue(43110);
+    fs.nativeRealpathSync.mockReturnValue('/canonical-live-station-root');
   });
 
   test('uses native realpath for a temporary home before it crosses the Station CLI boundary', async () => {
@@ -56,5 +52,36 @@ describe('allocateLiveStation', () => {
     });
     expect(live.home).toBe(expectedHome);
     expect(stationRootForLiveHome(live.home)).toBe(canonicalHome);
+  });
+
+  test('avoids an occupied auxiliary port and allocates distinct blocks before either Station starts', async () => {
+    const first = await allocateLiveStation('station-home-', 'test');
+    const nextBlock = await findPreferredPortBlock(first.serverPort + 10, 5);
+    const occupiedPort = nextBlock + 2;
+    const otherListener = createServer();
+    await new Promise<void>((resolve, reject) => {
+      otherListener.once('error', reject);
+      otherListener.listen(occupiedPort, '127.0.0.1', resolve);
+    });
+    try {
+      const stations = await Promise.all([
+        allocateLiveStation('station-home-', 'test'),
+        allocateLiveStation('station-home-', 'test'),
+      ]);
+      const claimed = stations.flatMap(({ serverPort, uiPort }) => [
+        serverPort,
+        serverPort + 1,
+        serverPort + 2,
+        serverPort + 3,
+        uiPort,
+      ]);
+      expect(first.serverPort).toBeLessThan(32768);
+      expect(claimed).not.toContain(occupiedPort);
+      expect(new Set(claimed).size).toBe(10);
+    } finally {
+      await new Promise<void>((resolve) =>
+        otherListener.close(() => resolve()),
+      );
+    }
   });
 });

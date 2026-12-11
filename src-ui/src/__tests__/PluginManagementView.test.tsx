@@ -204,7 +204,7 @@ describe('PluginManagementView error wiring (Review H1)', () => {
     render(<PluginManagementView />);
 
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText('Unable to load plugins')).toBeTruthy();
+    expect(screen.getByText("Couldn't load plugins")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('No plugins installed yet')).toBeNull();
   });

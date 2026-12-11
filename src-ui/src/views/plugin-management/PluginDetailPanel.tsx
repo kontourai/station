@@ -6,10 +6,13 @@ import type {
   PluginProviderDetail,
   PluginSettingField,
 } from '@kontourai/station-sdk';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
 import { Skeleton } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
+import { AppDetailFacts, installedAppFacts } from './AppDetailFacts';
+import { LayoutAppAction, PaneAppAction } from './PaneAppAction';
 import {
   type PluginPermissionEntry,
   PluginPermissionsSection,
@@ -116,7 +119,7 @@ export function PluginDetailPanel({
   updateTarget: string | undefined;
   onUpdate: (name: string) => void;
   onCheckUpdates: () => void;
-  onRemove: (name: string) => void;
+  onRemove: (name: string, trigger?: HTMLElement) => void;
   /** Where a recovery reports its outcome once its panel has unmounted. */
   onRecoveryOutcome?: (message: PluginMessage) => void;
   onToggleProviders: (pluginName: string) => void;
@@ -193,6 +196,7 @@ export function PluginDetailPanel({
   const update = updates.find((entry) => entry.name === selected.name);
   const providersExpanded = expandedProviders.has(selected.name);
   const contributions = pluginContributions(selected);
+  const appFacts = installedAppFacts(selected);
 
   return (
     <div className="detail-panel">
@@ -215,43 +219,48 @@ export function PluginDetailPanel({
           variant: 'muted' as const,
         }}
       >
-        {update || (selected.retainedOnRemoval && selected.git?.remote) ? (
-          <button
-            type="button"
-            className="editor-btn editor-btn--primary"
-            onClick={() => onUpdate(selected.name)}
-            disabled={updatePending && updateTarget === selected.name}
-          >
-            {updatePending && updateTarget === selected.name
-              ? 'Updating…'
-              : !update
-                ? 'Update from source'
-                : update.source === 'git'
-                  ? `Update (${update.latestVersion})`
-                  : `Update to v${update.latestVersion}`}
-          </button>
-        ) : (
-          <button type="button" className="editor-btn" onClick={onCheckUpdates}>
-            Check for Updates
-          </button>
-        )}
-        {localSource?.status === 'changed' && onReinstallFromSource && (
-          <button
-            type="button"
-            className="editor-btn editor-btn--primary"
-            onClick={onReinstallFromSource}
-            disabled={reinstallPending}
-          >
-            {reinstallPending ? 'Checking source…' : 'Reinstall from source'}
-          </button>
-        )}
-        <button
-          type="button"
-          className="editor-btn editor-btn--danger"
-          onClick={() => onRemove(selected.name)}
-        >
-          Remove
-        </button>
+        <ActionRow
+          overflowLabel="More plugin actions"
+          primary={
+            update || (selected.retainedOnRemoval && selected.git?.remote) ? (
+              <Button
+                variant="primary"
+                onClick={() => onUpdate(selected.name)}
+                disabled={updatePending && updateTarget === selected.name}
+              >
+                {updatePending && updateTarget === selected.name
+                  ? 'Updating…'
+                  : !update
+                    ? 'Update from source'
+                    : update.source === 'git'
+                      ? `Update (${update.latestVersion})`
+                      : `Update to v${update.latestVersion}`}
+              </Button>
+            ) : (
+              <Button onClick={onCheckUpdates}>Check for updates</Button>
+            )
+          }
+          secondary={
+            localSource?.status === 'changed' && onReinstallFromSource ? (
+              <Button
+                onClick={onReinstallFromSource}
+                disabled={reinstallPending}
+              >
+                {reinstallPending
+                  ? 'Checking source…'
+                  : 'Reinstall from source'}
+              </Button>
+            ) : undefined
+          }
+          overflow={[
+            {
+              key: 'remove',
+              label: 'Remove',
+              tone: 'danger' as const,
+              onSelect: (trigger) => onRemove(selected.name, trigger),
+            },
+          ]}
+        />
       </DetailHeader>
       {localSource && (
         <LocalSourceNote
@@ -280,10 +289,18 @@ export function PluginDetailPanel({
           )}
         </div>
 
+        {appFacts && (
+          <AppDetailFacts
+            facts={appFacts}
+            capabilities={selected.capabilities ?? []}
+          />
+        )}
+
         {/* #1536 G2: manifest chips did not say that a layout arrived, what
             it is called, or how to reach it — installing a starter and then finding nothing to open
-            was the whole complaint. Only a layout gets an action, because a
-            layout is the only contribution the operator has to place. */}
+            was the whole complaint. A layout gets "Add to project", and a pane
+            that needs no project gets "Add to my apps" (#6000); nothing else
+            has to be placed. */}
         {contributions.length > 0 && (
           <div className="detail-panel__section">
             <div className="plugins__contributions-header">What it adds</div>
@@ -310,6 +327,22 @@ export function PluginDetailPanel({
                           ? `Add to ${layoutTargetProjectName}`
                           : 'Add to project…'}
                     </Button>
+                  )}
+                  {contribution.kind === 'layout' &&
+                    contribution.layoutSlug &&
+                    appFacts?.opensAs.includes('screen') && (
+                      <LayoutAppAction
+                        pluginName={selected.name}
+                        layoutSlug={contribution.layoutSlug}
+                        layoutName={contribution.name}
+                      />
+                    )}
+                  {contribution.appPaneId && (
+                    <PaneAppAction
+                      pluginName={selected.name}
+                      workspacePaneId={contribution.appPaneId}
+                      paneName={contribution.name}
+                    />
                   )}
                 </li>
               ))}

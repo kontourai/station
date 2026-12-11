@@ -38,16 +38,23 @@ remain available.
 
 ## Create and edit
 
-Choose **New Board** in the command palette. Station creates an Untitled Board
-and opens it. With the sidebar expanded on a desktop, its name is ready to type
-in **Apps**; otherwise rename it from the row's **⋯** menu (on a phone, open
-the navigation drawer first; on the collapsed rail, expand the sidebar first). **Apps** has no
-**+**: **Discover** finds apps to add. Start with
+Choose **New Board** in the Apps launcher (see Browse Apps above); the command
+palette has no entry for it. Rename a Board from its row's **⋯** menu in **Apps** (on a phone, open
+the navigation drawer first; on the collapsed rail, expand the sidebar first).
+**Apps** has no **+**: **Discover** finds apps to add. Start with
 **Daily brief**, **Project watch**, **Review desk**, or **Start blank**. Project
 watch asks you to choose an available Project first.
 
 If the Project list cannot load, choose **Retry Projects**. Retrying keeps your
 Board draft and its selected Project filters.
+
+In the sidebar, a failed **Apps** read shows one row with **Retry**. The row
+offers no Retry when the failure is a refusal that trying again cannot change
+(missing access, for example). While the device has no connection and no Apps
+are listed, whether they never loaded or the last answer was an empty list, the
+section says **Offline** instead and asks again when the connection returns. If
+a refresh fails after the Apps were already listed, the list stays and a quiet
+note offers **Refresh**.
 
 Use **Edit Board** to change its name and description, add or remove sections,
 move sections up or down, and choose half or full width. Live sections can show
@@ -86,7 +93,9 @@ For example:
 > Projects, recent work, and a note reminding me to review the release.
 
 The Agent can list and read Personal Boards, then propose a new dashboard or a
-revision. It cannot apply that proposal through the authoring tools. An existing
+revision. It can use `get_personal_board` to inspect accepted section settings,
+check for a stale revision, or validate a candidate before saving a proposal.
+It cannot apply that proposal through the authoring tools. An existing
 saved Board stays visible until you choose **Review proposal**, inspect the
 preview, and choose **Apply Board**. You can edit the proposal before applying
 it, or dismiss it. A newly proposed Board is marked **(draft)** in the sidebar.
@@ -116,6 +125,14 @@ newer contents. Apply or dismiss a pending proposal before moving; unpublished
 content cannot travel into a Project. Saved dashboard sections and existing
 Layout tabs render in Main, a docked region, and the destination Project.
 
+With the **Plugin apps** preview on, the menu is an app's menu instead:
+**Open**, **Open beside chat**, **Move up** and **Move down**, **Rename** and
+**Remove…**. Your own Board keeps **Move to project…**; an installed app offers
+**Add to a project as a view…** and **About** instead. Station keeps the order
+you choose for you alone, across devices. **Remove…** asks first and offers
+**Undo** like **Delete**; removing an installed app's Board leaves the app
+installed.
+
 After you confirm **Delete**, or choose a Project in **Move to project…**, the
 Board leaves the sidebar and a notice offers **Undo**. **⌘Z** on macOS or
 **Ctrl+Z** on Windows and Linux also undoes the latest one. Station deletes or
@@ -127,7 +144,12 @@ page closes or reloads before the notice closes, the Board is kept. A refused
 delete or move is reported, and the Board comes back.
 
 Existing Boards with configured Layout tabs keep those tabs when you add a
-dashboard. Arbitrary plugin-pane composition still follows the existing Layout
+dashboard. A plugin pane you added with **Add to my apps** (the **Plugin apps**
+preview; see [plugins](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md#let-a-pane-be-an-app-of-its-own))
+is a Board with one tab that renders the pane and no Project. It is listed
+under **Apps** like any Board and offers no **Build dashboard**, because the
+screen is the plugin's. Removing that plugin also removes the app, unless you
+renamed it or added tabs. Arbitrary plugin-pane composition still follows the existing Layout
 and Workspace Pane contracts; the dashboard editor offers the bounded built-in
 sections above. Instance-wide shared Boards are not part of this feature.
 

@@ -62,6 +62,12 @@ const SESSIONS: OrchestrationSessionSummary[] = [
   },
 ];
 
+// The inbox rows read project names from the projects query; this suite is
+// about status, not names, and mounts no query client of its own.
+vi.mock('../hooks/useProjectNames', () => {
+  const none = new Map<string, string>();
+  return { useProjectNames: () => none };
+});
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://test.local' }),
   useHostRequestAuthorityScope: () => undefined,
@@ -115,6 +121,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   }),
   useUpdatePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   useDeletePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
+  usePersonalAppOrderCapability: () => ({ data: undefined }),
+  useReorderPersonalLayoutsMutation: () => ({ mutate: () => {} }),
+  usePluginsQuery: () => ({ data: [] }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
   usePromotePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
 }));
 

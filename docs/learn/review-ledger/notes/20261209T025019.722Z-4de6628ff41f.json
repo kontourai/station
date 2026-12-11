@@ -1,0 +1,7 @@
+{
+  "revision": "defdb79d5e32213234452fd7f2d253db650e4e2a",
+
+  "notes": [
+    {"path":"docs/guides/discord-gateway.md","note":"Checked the migration transaction against the existing SQLite schema. It copies only links, bindings and kill switches with original sequences, reinstates append-only triggers and keeps the import and delivery tables in place. The gateway still supplies live Discord policy.","inputs":["docs/guides/discord-gateway.md","src-server/domain/migrations/032-chat-channel-adapters.ts"]}
+  ]
+}

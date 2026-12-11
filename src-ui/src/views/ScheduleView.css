@@ -43,16 +43,14 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
 }
 
 /* ── Failure State ── */
-/* Keeps the centered, bounded column the scheduler banner has always used;
-   the banner itself is the shared ErrorState primitive. */
+/* The first failure is the family's compact row in the list's place, under
+   "All automations": it sits where the rows would, not centred on the page. */
 .schedule__failure {
-  padding: 3rem;
-  max-width: 600px;
-  margin: 0 auto;
+  min-width: 0;
 }
 
 /* ── Job Form Modal ──
@@ -77,7 +75,7 @@
    optional"). Two dialogs, two label systems, one app. Matched to
    `.editor-label`, which is the treatment the reference dialog uses. */
 .schedule__field-label {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -93,8 +91,8 @@
   color: var(--k-text-muted);
 }
 .schedule__field-error {
-  font-size: var(--k-text-sm);
-  color: var(--error-text);
+  font-size: var(--st-meta);
+  color: var(--st-danger-ink);
   margin-top: 0.25rem;
 }
 /* The Agent-catalog read's own retry, inline in the field's error line. */
@@ -107,25 +105,53 @@
   text-decoration: underline;
   cursor: pointer;
 }
+/* A field the Station refused, or that names its own error, is outlined in the
+   danger tone: the chip beside Create says what to do, the field says where. */
+.schedule__field input[aria-invalid="true"],
+.schedule__field input[aria-invalid="true"]:focus {
+  /* Focus adds the accent ring (below) but keeps the danger edge: after a
+     refusal, focus lands here, and the field must still say where. */
+  border-color: var(--st-danger);
+}
+/* One control treatment for the form's inputs, selects and the Agent
+   trigger: the same height, border and fill, in the body face. Only a cron
+   field is code, and the cron editor styles its own. */
 .schedule__field input,
 .schedule__field textarea,
-.schedule__field select {
-  padding: 0.625rem 0.75rem;
-  font-size: 0.85rem;
-  font-family: var(--font-mono);
+.schedule__field select,
+.schedule__field .agent-picker__trigger {
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: var(--st-prose);
+  /* The UI font: a name, a chat choice or an instruction is prose. Mono stays
+     in the cron fields, the syntax table and the next-fire times below. */
+  font-family: inherit;
   background: var(--bg-secondary);
   color: var(--text-primary);
   border: 1px solid var(--border-primary);
   border-radius: 0.5rem;
-  outline: none;
-  resize: vertical;
   transition:
     border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
 }
+/* The text controls draw their focus as the ring below; the Agent trigger
+   keeps the global keyboard-focus outline. */
+.schedule__field input,
+.schedule__field textarea,
+.schedule__field select {
+  outline: none;
+}
+.schedule__field textarea {
+  resize: vertical;
+}
+.schedule__field input[type="checkbox"] {
+  min-height: 0;
+}
 .schedule__field input:focus,
 .schedule__field textarea:focus,
-.schedule__field select:focus {
+.schedule__field select:focus,
+.schedule__field .agent-picker__trigger:focus-visible {
   border-color: var(--accent-primary);
   box-shadow: 0 0 0 3px
     color-mix(in srgb, var(--accent-primary) 12%, transparent);
@@ -137,48 +163,20 @@
 }
 
 /* ── Friendly schedule modes ── */
-.schedule-mode-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
+/* The schedule stacks a choice, its fields and a summary: they need more air
+   than a label needs from its control. */
+.schedule__field--schedule > .schedule-mode-editor__tabs ~ * {
+  margin-block-start: var(--k-space-2);
 }
 
-.schedule-mode-editor__tabs {
+/* The mode tabs are the shared segmented control (components/Segmented.css);
+   only the equal widths are the form's own. */
+fieldset.schedule-mode-editor__tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border: 1px solid var(--border-primary);
-  border-radius: 0.625rem;
-  background: var(--bg-secondary);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   margin: 0;
-  min-width: 0;
-}
-
-.schedule-mode-editor__tab {
-  min-height: 38px;
-  border: 0;
-  border-radius: 0.4375rem;
-  background: transparent;
-  color: var(--text-secondary);
-  font: 600 0.8rem var(--font-sans);
-  cursor: pointer;
-  transition:
-    color var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard),
-    box-shadow var(--motion-fast) var(--ease-standard);
-}
-
-.schedule-mode-editor__tab:hover {
-  color: var(--text-primary);
-  background: var(--bg-tertiary);
-}
-
-.schedule-mode-editor__tab[aria-pressed="true"] {
-  color: var(--accent-primary);
-  background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-primary));
-  box-shadow: 0 0 0 1px
-    color-mix(in srgb, var(--accent-primary) 30%, transparent);
+  min-inline-size: 0;
 }
 
 .schedule-mode-editor__tab:focus-visible,
@@ -187,7 +185,6 @@
   outline-offset: 2px;
 }
 
-.schedule-mode-editor__row,
 .schedule-mode-editor__time-row {
   display: flex;
   align-items: center;
@@ -195,14 +192,9 @@
   flex-wrap: wrap;
 }
 
-.schedule-mode-editor__sentence,
 .schedule-mode-editor__time-row > span:first-child {
   color: var(--text-secondary);
-  font-size: 0.85rem;
-}
-
-.schedule-mode-editor__number {
-  width: 5.5rem;
+  font-size: var(--st-prose);
 }
 
 .schedule-mode-editor__weekly {
@@ -212,9 +204,9 @@
 }
 
 .schedule-mode-editor__days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.375rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
   margin: 0;
   padding: 0;
   min-width: 0;
@@ -222,13 +214,15 @@
 }
 
 .schedule-mode-editor__day {
-  min-width: 0;
-  min-height: 42px;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  flex: none;
+  padding: 0;
   border: 1px solid var(--border-primary);
   border-radius: 50%;
   background: var(--bg-secondary);
   color: var(--text-secondary);
-  font: 600 0.75rem var(--font-sans);
+  font: 600 var(--st-meta) var(--font-sans);
   cursor: pointer;
   transition:
     color var(--motion-fast) var(--ease-standard),
@@ -253,14 +247,19 @@
   );
 }
 
-.schedule-mode-editor__local-label,
-.schedule-mode-editor__note {
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
+.schedule-mode-editor__time-row input[type="time"] {
+  inline-size: auto;
+}
+.schedule-mode-editor__time-row input[type="number"] {
+  inline-size: 6rem;
 }
 
-.schedule-mode-editor__note {
-  line-height: 1.45;
+/* Why Create is disabled, at the start of the footer's action row. */
+.schedule__submit-hint {
+  margin-inline-end: auto;
+  align-self: center;
+  color: var(--text-muted);
+  font-size: var(--k-text-sm);
 }
 
 /* ── Divider between form sections ── */
@@ -298,7 +297,7 @@
   background: none;
   border: none;
   outline: none;
-  font-size: 1.75rem;
+  font-size: var(--st-hero);
   font-weight: 500;
   font-family: inherit;
   text-align: center;
@@ -364,7 +363,7 @@
   animation: cron-help-in var(--motion-fast) var(--ease-standard);
 }
 .cron-editor__error {
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   color: var(--error-text);
   font-weight: 500;
   text-align: center;
@@ -423,7 +422,7 @@
 
 .schedule__cron-human {
   width: 100%;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   color: var(--accent-primary);
   font-weight: 500;
   margin-bottom: 0.25rem;
@@ -434,12 +433,15 @@
 .schedule__cron-label {
   font-weight: 500;
 }
+/* The next fire times are values to read, not a hint: body text, so they
+   keep their contrast on the dialog surface in both themes. */
 .schedule__cron-time {
+  color: var(--st-text);
   background: color-mix(in srgb, var(--k-text) 5%, transparent);
   padding: 0.2rem 0.5rem;
   border-radius: 0.375rem;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: var(--st-label);
+  font-variant-numeric: tabular-nums;
   border: 1px solid var(--border-primary);
 }
 
@@ -449,22 +451,47 @@
   .schedule__field input,
   .schedule__field textarea,
   .schedule__field select {
-    font-size: max(1rem, var(--k-text-md));
+    font-size: max(var(--st-field-floor), var(--st-prose));
   }
 
+  /* Five fields share the dialog's width, so the box gives its side padding
+     back and the value drops a size: "1-5" is three characters of a mono face
+     and must fit its column whole. */
   .cron-editor__fields,
   .cron-editor__labels {
-    grid-template-columns: repeat(5, 1fr);
-    gap: 0.25rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--k-space-1);
+  }
+
+  .cron-editor__fields {
+    padding: var(--k-space-3) var(--k-space-2);
+  }
+
+  .cron-editor__labels {
+    padding: 0 var(--k-space-2);
   }
 
   .cron-editor__input {
-    font-size: 1.25rem;
+    font-size: var(--st-heading);
   }
 
-  .schedule-mode-editor__tab,
+  /* Seven 44px circles do not fit a phone sheet's width: the row becomes
+     seven equal columns, each a 44px-tall pill whose gap completes the 44px
+     spacing between targets. */
+  .schedule-mode-editor__days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--k-space-1);
+  }
   .schedule-mode-editor__day {
-    min-height: 44px;
+    inline-size: auto;
+    block-size: 44px;
+    border-radius: var(--st-radius-pill);
+  }
+
+  /* Four repeat tabs stay on one line in a phone's width. */
+  .schedule-mode-editor__tab {
+    padding-inline: var(--k-space-2);
   }
 
   /* Agent picker is a primary form control — meet the 44px tap target */
@@ -492,14 +519,18 @@
   color: var(--text-muted);
 }
 
+/* Layer and anchoring belong to `ResponsiveDialogSurface` and the shared
+   `.composer-popover-*` shell; a z-index here is trapped inside the overlay's
+   stacking context and could never lift the panel above its dialog. */
 .agent-picker__dropdown {
-  z-index: calc(var(--layer-dialog) + 1);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-primary);
-  border-radius: 0.375rem;
-  max-height: 280px;
-  overflow: auto;
-  box-shadow: var(--shadow-menu);
+  --composer-popover-width: 440px;
+}
+/* The trigger, the list and a click outside already say where this is and
+   how to leave on desktop; the phone sheet keeps its title and close. */
+.composer-popover-overlay:not([data-sheet])
+  > .agent-picker__dropdown
+  > .responsive-dialog-header {
+  display: none;
 }
 
 .agent-picker__filter-wrap {
@@ -514,7 +545,7 @@
   border-radius: 0.25rem;
   background: var(--bg-input);
   color: var(--text-primary);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   box-sizing: border-box;
 }
 
@@ -557,7 +588,7 @@
 }
 
 .agent-picker__option-name {
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   font-weight: 500;
   color: var(--text-primary);
 }
@@ -577,5 +608,5 @@
 
 .agent-picker__check {
   color: var(--accent-primary);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
 }

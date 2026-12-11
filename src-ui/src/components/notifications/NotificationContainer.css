@@ -41,13 +41,12 @@
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--st-body);
   font-weight: 650;
 }
 
 .notification-approval-queue__trigger:focus-visible,
-.toast-card button:focus-visible,
-.notification-container__dismiss-all:focus-visible {
+.toast-card button:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
@@ -69,7 +68,7 @@
   border-radius: 999px;
   background: var(--accent-primary);
   color: var(--text-on-accent);
-  font-size: 12px;
+  font-size: var(--st-meta);
   line-height: 1;
 }
 
@@ -90,18 +89,17 @@
   display: flex;
 }
 
-/* A toast floats over the transcript, so it takes the raised surface rather
-   than the page's own background. Its shadow stays small: the scrolling
-   stack clips anything wider into a hard-edged slab. */
+/* A toast is an overlay: the one overlay surface (raised panel in dark, the
+   line, the card radius, elevation 2). Its tone is the icon and nothing else. */
 .toast-card {
   width: 100%;
   min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-overlay);
-  background: var(--k-panel-raised);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
-  color: var(--k-text);
+  padding: var(--k-space-3);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
+  color: var(--st-text);
   pointer-events: auto;
 }
 
@@ -153,29 +151,32 @@
 }
 
 .toast-card__eyebrow {
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-  font-weight: 650;
-  letter-spacing: 0.04em;
+  color: var(--st-text-muted);
+  font-size: var(--st-meta);
+  font-weight: var(--st-w-strong);
+  letter-spacing: var(--st-label-tracking);
   text-transform: uppercase;
 }
 
 .toast-card__time {
   margin-left: auto;
-  color: var(--text-tertiary);
-  font-size: 11px;
+  color: var(--st-text-faint);
+  font-size: var(--st-meta);
 }
 
 .toast-card__message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-2);
   overflow-wrap: anywhere;
-  font-size: 14px;
-  line-height: 1.4;
+  font-size: var(--st-body);
+  line-height: var(--st-leading);
 }
 
 .toast-card__detail {
-  margin-top: 6px;
-  color: var(--text-muted);
-  font-size: 12px;
+  margin-top: var(--k-space-1);
+  color: var(--st-text-muted);
+  font-size: var(--st-meta);
   line-height: 1.4;
   white-space: pre-line;
 }
@@ -195,10 +196,10 @@
 
 .toast-card__conversation {
   align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  color: var(--text-secondary);
-  font-size: 13px;
+  gap: var(--k-space-2);
+  margin-top: var(--k-space-1);
+  color: var(--st-text-muted);
+  font-size: var(--st-body);
 }
 
 .toast-card__link {
@@ -225,62 +226,172 @@
 .toast-card__shortcut {
   padding: 2px 6px;
   border-radius: 4px;
-  background: var(--bg-tertiary);
-  color: var(--text-muted);
-  font-family: monospace;
-  font-size: var(--k-text-sm);
+  background: var(--st-sunken);
+  color: var(--st-text-muted);
+  font-family: var(--k-font-mono);
+  font-size: var(--st-meta);
 }
 
 .toast-card__dismiss {
   display: grid;
-  width: 44px;
-  height: 44px;
+  /* The control height on a desktop, the 44px touch floor on a touch screen
+     (--touch-target-min is set only there), reaching into the card's padding
+     instead of growing the card below a one-line message. */
+  width: max(var(--st-control-h), var(--touch-target-min, 0px));
+  height: max(var(--st-control-h), var(--touch-target-min, 0px));
   flex: 0 0 auto;
   place-items: center;
-  /* The 44px target reaches into the card's padding instead of growing the
-     card below a one-line message. */
   margin-block: calc(-1 * var(--k-space-3));
   margin-inline-end: calc(-1 * var(--k-space-2));
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--st-radius-control);
   background: none;
-  color: var(--text-muted);
+  color: var(--st-text-muted);
   cursor: pointer;
-  font-size: 20px;
+  font-size: var(--st-icon-lg);
   line-height: 1;
 }
 
 .toast-card__dismiss:hover {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
+  background: var(--st-hover);
+  color: var(--st-text);
 }
 
 .toast-card__actions {
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--k-space-2);
+  margin-top: var(--k-space-2);
+}
+
+/* A plain toast is one line when it fits: icon, message, ×n, the link, ⋯ and
+   ×. Its header dissolves so the message, the actions and × are one flex row,
+   and the row wraps only when the message is too long to leave the actions
+   room: they then drop under it, still ending at ×.
+
+   A toast with an eyebrow, a detail, a chat title or diagnostics is several
+   lines of its own and keeps the stacked card. */
+.toast-card:not(
+  :has(
+    .toast-card__meta,
+    .toast-card__detail,
+    .toast-card__conversation,
+    .toast-card__diagnostics
+  )
+) {
+  --toast-dismiss-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--k-space-2);
+  row-gap: var(--k-space-1);
+}
+
+.toast-card:not(
+    :has(
+      .toast-card__meta,
+      .toast-card__detail,
+      .toast-card__conversation,
+      .toast-card__diagnostics
+    )
+  )
+  > .toast-card__header {
+  display: contents;
+}
+
+.toast-card:not(
+    :has(
+      .toast-card__meta,
+      .toast-card__detail,
+      .toast-card__conversation,
+      .toast-card__diagnostics
+    )
+  )
+  .toast-card__content {
+  order: 1;
+  flex: 1 1 auto;
+  padding-right: 0;
+}
+
+.toast-card:not(
+    :has(
+      .toast-card__meta,
+      .toast-card__detail,
+      .toast-card__conversation,
+      .toast-card__diagnostics
+    )
+  )
+  > .toast-card__actions {
+  order: 2;
+  flex: 0 0 auto;
+  margin-top: 0;
+  /* The × that follows is part of this unit: it reserves the × box here so
+     the actions wrap only if the ×, too, cannot sit on their line. */
+  margin-inline-end: var(--toast-dismiss-size);
+}
+
+.toast-card:not(
+    :has(
+      .toast-card__meta,
+      .toast-card__detail,
+      .toast-card__conversation,
+      .toast-card__diagnostics
+    )
+  )
+  .toast-card__dismiss {
+  order: 3;
+  margin-block: calc(-1 * var(--k-space-3));
+  margin-inline-start: auto;
+}
+
+/* With actions, × takes back the room the actions reserved for it. */
+.toast-card:not(
+    :has(
+      .toast-card__meta,
+      .toast-card__detail,
+      .toast-card__conversation,
+      .toast-card__diagnostics
+    )
+  ):has(> .toast-card__actions)
+  .toast-card__dismiss {
+  margin-inline-start: calc(-1 * var(--toast-dismiss-size));
 }
 
 .toast-card__action {
-  min-height: 44px;
-  padding: 8px 14px;
+  min-height: max(var(--st-control-h-sm), var(--touch-target-min, 0px));
+  padding: 0 var(--k-space-3);
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--st-radius-control);
   cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
 }
 
-.toast-card__action--primary {
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
+/* A transient toast offers one action, drawn as a link. Start-aligned on
+   every width: its text starts where the message starts, so it carries no side
+   padding of its own. */
+.toast-card__action--primary,
+.toast-card__action--link {
+  background: transparent;
+  color: var(--st-link);
+}
+
+.toast-card .toast-card__action--link {
+  padding-inline: 0;
 }
 
 .toast-card__action--secondary {
-  border-color: var(--border-primary);
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
+  border-color: var(--st-line-strong);
+  background: var(--st-surface);
+  color: var(--st-text);
+}
+
+/* The approval queue holds decisions: Allow is the one filled button. */
+.notification-approval-queue__panel .toast-card__action--primary {
+  background: var(--st-accent);
+  color: var(--st-on-accent);
 }
 
 /* A danger action (an approval's Deny) is the secondary shape in the danger
@@ -291,32 +402,47 @@
   color: var(--st-danger-ink);
 }
 
+/* The card's menu: a ghost icon button at the small control height, with its
+   44px hit area on touch from the box that is not drawn. */
+.toast-card .action-overflow__trigger.toast-card__more {
+  position: relative;
+  width: var(--st-control-h-sm);
+  height: var(--st-control-h-sm);
+  min-width: 0;
+  min-height: 0;
+  align-self: center;
+  border: 0;
+  border-radius: var(--st-radius-control);
+  background: transparent;
+  color: var(--st-text-muted);
+  font-size: var(--st-body);
+}
+
+.toast-card .action-overflow__trigger.toast-card__more:hover,
+.toast-card .action-overflow__trigger.toast-card__more.is-active {
+  background: var(--st-hover);
+  color: var(--st-text);
+}
+
+.toast-card .action-overflow__trigger.toast-card__more::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--touch-target-min, 0px));
+  height: max(100%, var(--touch-target-min, 0px));
+  transform: translate(-50%, -50%);
+}
+
 /* The approval's session-grant menu takes its buttons' height, as it does
    beside an `ActionRow` (ActionOverflowMenu.css). */
-.toast-card__actions > .action-overflow__trigger {
+.notification-approval-queue__panel
+  .toast-card__actions
+  > .action-overflow__trigger {
   width: auto;
   min-width: 44px;
   height: auto;
   align-self: stretch;
-}
-
-.notification-container__dismiss-all {
-  align-self: flex-end;
-  /* archive#3513: a direct child of `.notification-container`, not of any
-     `__actions`/`__footer`/`__toolbar` wrapper, so `index.css`'s global
-     mobile touch-target net (a descendant selector) never reaches it. Below
-     the 44px WCAG 2.5.5 floor at every viewport, not just mobile ones, so
-     this is unconditional rather than gated behind a breakpoint. */
-  min-height: 44px;
-  padding: 6px 10px;
-  border: 1px solid var(--border-primary);
-  border-radius: 7px;
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 550;
-  pointer-events: auto;
 }
 
 .toast-stack {
@@ -352,19 +478,21 @@
   }
 }
 
+/* The overflow row: how many cards wait, a link to all of them, and Dismiss
+   all, in one overlay row. */
 .notification-container__overflow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-2) var(--k-space-1) var(--k-space-3);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
   pointer-events: auto;
-  min-height: 44px;
-  padding: var(--k-space-2) var(--k-space-3);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
-  color: var(--k-text);
-  cursor: pointer;
-  font-size: var(--k-text-sm);
 }
 
-.notification-container__overflow:focus-visible,
 .toast-card--clickable:focus-visible {
   outline: 2px solid var(--k-focus-ring);
   outline-offset: 2px;
@@ -375,14 +503,15 @@
 }
 
 .toast-card__repeat {
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
+  flex: none;
+  color: var(--st-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .toast-card__action-error {
   margin-top: var(--k-space-2);
-  color: var(--k-negative);
-  font-size: var(--k-text-sm);
+  color: var(--st-danger-ink);
+  font-size: var(--st-meta);
 }
 
 .toast-card__action:disabled {
@@ -390,43 +519,30 @@
   opacity: 0.7;
 }
 
-/* Severity is the card itself, not just a stripe: the tone's soft fill over
-   the raised surface, a toned border, and a toned label with its mark. */
+/* Severity is the icon: the tone's dot colour on a 16px glyph, with no
+   fill, border or word. */
 .toast-card--success {
-  --toast-tone: var(--k-positive);
-  --toast-tone-soft: var(--k-positive-soft);
+  --toast-tone: var(--st-success);
 }
 .toast-card--warning {
-  --toast-tone: var(--k-caution);
-  --toast-tone-soft: var(--k-caution-soft);
+  --toast-tone: var(--st-warning);
 }
 .toast-card--error {
-  --toast-tone: var(--k-negative);
-  --toast-tone-soft: var(--k-negative-soft);
-}
-.toast-card--success,
-.toast-card--warning,
-.toast-card--error {
-  border-color: color-mix(in oklab, var(--toast-tone) 55%, var(--k-line));
-  border-inline-start: var(--k-space-1) solid var(--toast-tone);
-  background:
-    linear-gradient(var(--toast-tone-soft), var(--toast-tone-soft)),
-    var(--k-panel-raised);
+  --toast-tone: var(--st-danger);
 }
 
-.toast-card__severity {
+.toast-card__icon {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: var(--k-space-1);
+  /* The glyph centres on the first line of the message. */
+  block-size: calc(var(--st-body) * var(--st-leading));
   color: var(--toast-tone);
-  font-weight: 700;
-  vertical-align: top;
 }
 
-.toast-card__severity svg {
-  width: 1.1em;
-  height: 1.1em;
-  flex: 0 0 auto;
+.toast-card__icon svg {
+  width: var(--st-icon);
+  height: var(--st-icon);
 }
 
 @media (max-width: 640px) {
@@ -455,7 +571,9 @@
     padding: 12px;
   }
 
-  .toast-card__action {
+  /* The approval queue's decision buttons share the row. A transient toast's
+     link is as wide as its words and starts at the message's left edge. */
+  .notification-approval-queue__panel .toast-card__action {
     /* archive#3513 fix round: `min-height: 44px` here used to duplicate a
        floor `index.css`'s global mobile touch-target net already wins at
        (0,2,0) vs this rule's (0,1,0) specificity — `.toast-card__action` is
@@ -519,24 +637,6 @@
   .toast-card--turn .toast-card__dismiss {
     order: 2;
     margin: 0;
-  }
-}
-
-/* archive#3513: `.toast-card__dismiss` sits inside `.toast-card__header`, not
-   `.toast-card__actions`, so it is outside the reach of `index.css`'s global
-   mobile touch-target net (a descendant selector scoped to `__actions`/
-   `__footer`/`__toolbar` wrappers) the same way `.notification-container__
-   dismiss-all` above is. Its own override used to live in the `640px` block
-   above — a different breakpoint from the shell net's `768px`/coarse-pointer
-   query, which left a 641-768px (and coarse-pointer landscape) gap where
-   neither rule applied and the base 32x32 declaration won. Matching the
-   shell's exact query here — rather than picking a single width number —
-   keeps this control's floor in the same regime as everything the net
-   already protects. */
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .toast-card__dismiss {
-    width: 44px;
-    height: 44px;
   }
 }
 

@@ -57,6 +57,80 @@
     saved?.density === 'compact' ? 'compact' : 'comfortable';
   if (saved?.motion === 'reduce') root.dataset.motion = 'reduce';
 
+  // Text size and the two fonts (lib/font-preferences.ts). Per-device choices,
+  // so they come from the device envelope only: the account cache never holds
+  // them. Resolved exactly like that module (the startup-theme test runs both
+  // over the same inputs): nothing is set for a default, a size is used only
+  // when it is a whole percent from 85 to 130 (the registry's rule, so the
+  // settings store agrees and nothing flashes), and a custom family is applied
+  // only when it passes the same character check, so no stored value can leave
+  // the quoted string.
+  try {
+    const device = JSON.parse(
+      localStorage.getItem('station-device-settings-v1'),
+    )?.values;
+    const percent = device?.textSize;
+    if (
+      typeof percent === 'number' &&
+      Number.isInteger(percent) &&
+      percent >= 85 &&
+      percent <= 130 &&
+      percent !== 100
+    )
+      root.style.setProperty('--st-font-scale', String(percent / 100));
+    // Built at run time: an engine without \p{...} escapes skips only the
+    // custom families instead of failing the whole script.
+    let family = null;
+    try {
+      // A regex literal with \p{...} is a SyntaxError on an engine without
+      // property escapes, and that would fail this whole script (theme and
+      // density too). The constructor fails only here, inside the try.
+      // biome-ignore lint/complexity/useRegexLiterals: see above.
+      family = new RegExp('^[\\p{L}\\p{N}][\\p{L}\\p{N} ._+-]*$', 'u');
+    } catch {
+      // No custom families on this engine.
+    }
+    const presets = {
+      interface: {
+        system:
+          'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif',
+        humanist: '"Segoe UI", "Trebuchet MS", Candara, Verdana, sans-serif',
+        serif: 'Georgia, "Times New Roman", Times, serif',
+      },
+      code: {
+        system:
+          'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+        courier: '"Courier New", Courier, monospace',
+      },
+    };
+    const fallback = {
+      interface: 'system-ui, sans-serif',
+      code: 'ui-monospace, monospace',
+    };
+    const applyFont = (role, value, properties) => {
+      let stack = null;
+      if (typeof value === 'string' && value.startsWith('custom:')) {
+        const name = value.slice(7).trim().replace(/ {2,}/g, ' ');
+        if (family && name.length > 0 && name.length <= 64 && family.test(name))
+          stack = `"${name}", ${fallback[role]}`;
+      } else if (typeof value === 'string') {
+        // biome-ignore lint/suspicious/noPrototypeBuiltins: Object.hasOwn needs Chrome 93.
+        if (Object.prototype.hasOwnProperty.call(presets[role], value))
+          stack = presets[role][value];
+      }
+      if (stack !== null)
+        for (const property of properties)
+          root.style.setProperty(property, stack);
+    };
+    applyFont('interface', device?.interfaceFont, [
+      '--st-font-ui',
+      '--k-font-ui',
+    ]);
+    applyFont('code', device?.codeFont, ['--st-font-mono', '--k-font-mono']);
+  } catch {
+    // Without a readable envelope the default sizes and fonts apply.
+  }
+
   // Color theme (docs/decisions/user-color-themes.md): stamp the selection the
   // generated stylesheet keys on, and its page canvas as theme-color, before
   // the stylesheets load (Station adds neither). Resolved like lib/color-theme-selection.ts
@@ -65,7 +139,7 @@
   // it has no prior key. The index below is generated from the catalog.
   // BEGIN GENERATED COLOR THEMES (npm run gen:color-themes; do not edit)
   const COLOR_THEMES = JSON.parse(
-    '{"catppuccin":{"stylesheet":"/color-themes/catppuccin.css?v=54f0e774","light":{"id":"latte","background":"#e6e9ef"},"dark":[{"id":"frappe","background":"#292c3c"},{"id":"macchiato","background":"#1e2030"},{"id":"mocha","background":"#181825"}],"defaultDarkFlavor":"mocha","accents":["rosewater","flamingo","pink","mauve","red","maroon","peach","yellow","green","teal","sky","sapphire","blue","lavender"],"defaultAccent":"mauve"},"rose-pine":{"stylesheet":"/color-themes/rose-pine.css?v=9ddb0a07","light":{"id":"dawn","background":"#faf4ed"},"dark":[{"id":"main","background":"#191724"},{"id":"moon","background":"#232136"}],"defaultDarkFlavor":"main","accents":["love","gold","rose","pine","foam","iris"],"defaultAccent":"iris"},"gruvbox":{"stylesheet":"/color-themes/gruvbox.css?v=ac25797c","light":{"id":"light","background":"#f2e5bc"},"dark":[{"id":"dark","background":"#1d2021"}],"defaultDarkFlavor":"dark","accents":["red","green","yellow","blue","purple","aqua","orange"],"defaultAccent":"orange"},"nord":{"stylesheet":"/color-themes/nord.css?v=d7d3a840","light":{"id":"snow-storm","background":"#e5e9f0"},"dark":[{"id":"polar-night","background":"#2e3440"}],"defaultDarkFlavor":"polar-night","accents":["frost","teal","blue","deep-blue","red","orange","yellow","green","purple"],"defaultAccent":"frost"},"tokyo-night":{"stylesheet":"/color-themes/tokyo-night.css?v=bd16964b","light":{"id":"day","background":"#d0d5e3"},"dark":[{"id":"night","background":"#16161e"},{"id":"storm","background":"#1f2335"}],"defaultDarkFlavor":"night","accents":["blue","cyan","teal","green","yellow","orange","red","magenta","purple"],"defaultAccent":"blue"}}',
+    '{"catppuccin":{"stylesheet":"/color-themes/catppuccin.css?v=9e587789","light":{"id":"latte","background":"#e6e9ef"},"dark":[{"id":"frappe","background":"#292c3c"},{"id":"macchiato","background":"#1e2030"},{"id":"mocha","background":"#181825"}],"defaultDarkFlavor":"mocha","accents":["rosewater","flamingo","pink","mauve","red","maroon","peach","yellow","green","teal","sky","sapphire","blue","lavender"],"defaultAccent":"mauve"},"rose-pine":{"stylesheet":"/color-themes/rose-pine.css?v=aa86908f","light":{"id":"dawn","background":"#faf4ed"},"dark":[{"id":"main","background":"#191724"},{"id":"moon","background":"#232136"}],"defaultDarkFlavor":"main","accents":["love","gold","rose","pine","foam","iris"],"defaultAccent":"iris"},"gruvbox":{"stylesheet":"/color-themes/gruvbox.css?v=0efbc202","light":{"id":"light","background":"#f2e5bc"},"dark":[{"id":"dark","background":"#1d2021"}],"defaultDarkFlavor":"dark","accents":["red","green","yellow","blue","purple","aqua","orange"],"defaultAccent":"orange"},"nord":{"stylesheet":"/color-themes/nord.css?v=897ff593","light":{"id":"snow-storm","background":"#e5e9f0"},"dark":[{"id":"polar-night","background":"#2e3440"}],"defaultDarkFlavor":"polar-night","accents":["frost","teal","blue","deep-blue","red","orange","yellow","green","purple"],"defaultAccent":"frost"},"tokyo-night":{"stylesheet":"/color-themes/tokyo-night.css?v=cbda371d","light":{"id":"day","background":"#d0d5e3"},"dark":[{"id":"night","background":"#16161e"},{"id":"storm","background":"#1f2335"}],"defaultDarkFlavor":"night","accents":["blue","cyan","teal","green","yellow","orange","red","magenta","purple"],"defaultAccent":"blue"}}',
   );
   // END GENERATED COLOR THEMES
   try {

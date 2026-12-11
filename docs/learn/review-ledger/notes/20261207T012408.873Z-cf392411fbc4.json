@@ -1,0 +1,13 @@
+{
+  "revision": "fa040b8bf02ccedd2c001ebeb8a03fbef80ed22f",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the changed hosted analytics section against daily sender/history, Worker Access/routes, page scripts and passive report. Links, arrival-date units, lack of installation identity, download/upgrade distinctions and ownership match. Existing unrelated guide claims are not newly qualified; collection completeness and packaged/native delivery remain unverified.","inputs":["docs/reference/usage-telemetry.md","deploy/telemetry-worker/src/insights-page.ts","deploy/telemetry-worker/src/worker.ts","packages/telemetry-broker/passive-signals.mjs"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Reviewed changed dashboard source links, metric semantics, public-noise caveat, scoped GitHub authentication and draft exclusion, Terraform hostname ownership and CSP beacon guidance. Live authenticated readback/operator refusal and public page observed; no claim of new backup/restore, complete collection or packaged qualification.","inputs":["deploy/telemetry-worker/README.md","deploy/telemetry-worker/src/insights-page.ts","packages/telemetry-broker/passive-signals.mjs","packages/telemetry-broker/src/public-dashboard.ts","src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Reviewed passive-report subsection against actual collector and credential-table fixture: optional GH_TOKEN/GITHUB_TOKEN is limited to GitHub, redirects refused, drafts excluded before assets and partial metadata fails. Successful live public traversal recorded. Broader receiver delivery/backup claims retain their prior limits.","inputs":["packages/telemetry-broker/README.md","packages/telemetry-broker/passive-signals.mjs","packages/telemetry-broker/src/__tests__/passive-signals.test.ts","packages/telemetry-broker/src/public-dashboard.ts"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Classified as a proposal linked to issue 5936. Separates future opt-in installation identity from current identifier-free Lite and rotating Detailed. No new mode, producer, consent contract or deployed metric is claimed.","inputs":["docs/design/opt-in-installation-analytics.md"]}
+  ]
+}

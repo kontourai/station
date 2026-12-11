@@ -3,35 +3,35 @@
    Color tokens stay in the themed :root blocks in index.css. */
 
 :root {
-  /* Font families */
-  --font-sans:
-    "DM Sans", "DM Sans Fallback", "DM Sans Roboto Fallback", system-ui,
-    sans-serif;
-  --font-mono:
-    "JetBrains Mono", "SF Mono", "Fira Code", "Cascadia Code", monospace;
+  /* Font families. The person's interface and code fonts (Settings →
+     Appearance) arrive as inline `--st-font-ui` and `--st-font-mono` on the
+     root, with the kit's `--k-font-ui` and `--k-font-mono` set to the same
+     stack (lib/font-preferences.ts, public/startup-theme.js); the stacks after
+     the comma are Station's own, used when none is chosen, and the kit keeps
+     its own faces then. Read a family token (--k-font-* in new CSS), never a
+     literal: a font setting changes them in one place. */
+  --font-sans: var(
+    --st-font-ui,
+    "DM Sans",
+    "DM Sans Fallback",
+    "DM Sans Roboto Fallback",
+    system-ui,
+    sans-serif
+  );
+  --font-mono: var(
+    --st-font-mono,
+    "JetBrains Mono",
+    "SF Mono",
+    "Fira Code",
+    "Cascadia Code",
+    monospace
+  );
 
-  /* Font size scale. Controls and labels are at least 12px; 11px is only for
-     secondary metadata such as timestamps and counts (#4403). `--text-micro`
-     sizes the decorative loading dots, not text. */
-  --text-micro: 8px;
-  /* The scale below is the type roles (--st-*, set per density further down),
-     so a size changes in one place. Several steps collapse onto one role:
-     nothing in the app needs 16, 18 and 15px headings side by side. */
-  --text-2xs: var(--st-label);
-  --text-xs: var(--st-meta);
-  --text-sm: var(--st-meta);
-  --text-base: var(--st-body);
-  --text-md: var(--st-body);
-  --text-lg: var(--st-prose);
-  --text-15: var(--st-heading);
-  --text-xl: var(--st-heading);
-  --text-2xl: var(--st-heading);
-  --text-3xl: var(
-    --st-title
-  ); /* only the Knowledge stat value still reads this */
-  --text-4xl: var(--st-title);
-  --text-5xl: var(--st-title);
-  --text-6xl: var(--st-hero);
+  /* Type sizes are the --st-* roles below (set per density and text size
+     further down), so a size changes in one place. The old --text-* names
+     are retired: read the role. Controls and labels are at least 12px at
+     100%; 11px is only for secondary metadata such as timestamps and counts
+     (#4403). */
 
   /* Line heights */
   --leading-tight: 1.2;
@@ -143,11 +143,28 @@
    which index.css imports after this file. `density-tokens.browser.test.tsx`
    measures them applied. */
 :root:not([data-density="compact"]) {
-  --k-text-sm: 13px;
+  --st-body-base: 13px;
 }
 
 :root[data-density="compact"] {
-  --k-text-sm: 12.5px;
+  --st-body-base: 12.5px;
+}
+
+/* Text size (Settings → Appearance → Text size). `--st-font-scale` is the
+   person's percentage as a multiplier, set inline on the root by
+   lib/font-preferences.ts and public/startup-theme.js; 1 when none is chosen.
+   Every size role multiplies by it, and so do the kit's text sizes below,
+   because kit components read those directly. Both selectors outrank the
+   kit's `:root` declarations, which index.css imports after this file. The
+   page's `rem` spacing is not scaled: only text is. */
+:root:not([data-density="compact"]),
+:root[data-density="compact"] {
+  --k-text-xs: calc(11px * var(--st-font-scale));
+  --k-text-sm: calc(var(--st-body-base) * var(--st-font-scale));
+  --k-text-md: calc(14px * var(--st-font-scale));
+  --k-text-lg: calc(18px * var(--st-font-scale));
+  --k-text-xl: calc(22px * var(--st-font-scale));
+  --k-text-2xl: calc(clamp(26px, 3.4vw, 38px) * var(--st-font-scale));
 }
 
 /* Station roles (--st-*): the visual system's one layer between the kit and
@@ -167,19 +184,32 @@
 /* Type, rhythm, shape and icons. Comfortable is the default; Compact and the
    phone set their own values below. */
 :root {
-  /* Type: five sizes and three weights, plus the list label. */
-  --st-hero: 28px; /* Home's one question. */
-  --st-title: 22px; /* A page title. */
-  --st-heading: 15px; /* A card, dialog or settings-group heading. */
-  --st-body: var(--k-text-sm); /* Everything else, buttons and inputs too. */
-  --st-meta: 12px; /* Second lines, times, counts, chips. */
-  --st-label: 11px; /* The uppercase label above a live list. */
+  /* Type: five sizes and three weights, plus the list label. Each is its
+     size at 100% times --st-font-scale (the person's Text size). */
+  --st-font-scale: 1;
+  /* A large empty-state or error glyph: an icon drawn as text, not a title. */
+  --st-display: calc(40px * var(--st-font-scale));
+  --st-hero: calc(28px * var(--st-font-scale)); /* Home's one question. */
+  --st-title: calc(22px * var(--st-font-scale)); /* A page title. */
+  /* A panel, detail or dialog title: above a card heading, below a page
+     title. */
+  --st-lead: calc(18px * var(--st-font-scale));
+  /* A card, dialog or settings-group heading. */
+  --st-heading: calc(15px * var(--st-font-scale));
+  /* Everything else, buttons and inputs too: 13px, or 12.5px in Compact. */
+  --st-body: var(--k-text-sm);
+  /* Second lines, times, counts, chips. */
+  --st-meta: calc(12px * var(--st-font-scale));
+  /* The uppercase label above a live list. */
+  --st-label: calc(11px * var(--st-font-scale));
+  --st-chip-label-min: 11px;
   /* Chat answers and the composer's text box read at a size above the body. */
-  --st-prose: 14px;
+  --st-prose: calc(14px * var(--st-font-scale));
   /* The smallest size a phone text field may use without the browser
-     zooming the page on focus. */
+     zooming the page on focus. Not scaled: a smaller text size must not
+     bring the zoom back. */
   --st-field-floor: 16px;
-  --st-mono: 12px;
+  --st-mono: calc(12px * var(--st-font-scale));
   --st-w-regular: 400;
   --st-w-medium: 500;
   --st-w-strong: 600;
@@ -197,6 +227,7 @@
   --st-control-h: 32px; /* buttons, inputs, selects, segmented controls */
   --st-control-h-sm: 26px; /* an action inside a row */
   --st-chip-h: 22px;
+  --st-picker-h: 28px; /* the picker chip in a composer or toolbar */
   /* The touch floor. Density never changes it. */
   --st-touch: 44px;
 
@@ -225,6 +256,15 @@
   --st-text: var(--k-text);
   --st-text-muted: var(--k-text-muted);
   --st-text-faint: var(--k-text-faint);
+  /* The overlay surface: a menu, a popover, a dialog or a toast. The panel in
+     a light scheme, one step up (the raised panel) in a dark one. */
+  --st-overlay: var(--k-panel);
+  /* The text on a tone's soft fill (a callout's title and body). The soft fill
+     darkens a low-contrast theme's page (Tokyo Night day), where its own text
+     is 5.1:1 on the page and fails on the fill, so the text is pulled toward
+     the scheme's own text colour. color-theme-contrast.test.ts rates it on
+     every soft fill over the page, the panel and the raised panel. */
+  --st-on-soft: color-mix(in srgb, var(--k-text) 50%, CanvasText);
 
   /* The accent has four jobs: the one primary button, keyboard focus, the
      selected indicator and links. It reads the kit's action role, so a colour
@@ -273,12 +313,14 @@
   --st-neutral-soft: color-mix(in oklab, var(--k-neutral) 13%, transparent);
   --st-neutral-line: var(--k-line-strong);
 
-  /* Elevation: flat in the page, one lift, one overlay. */
+  /* Elevation: one lift and one overlay, with an upward cast for a docked sheet. */
   --st-elev-1: 0 1px 2px rgba(0, 0, 0, 0.08);
   --st-elev-2: var(--k-elevation-overlay);
+  --st-elev-sheet: 0 -12px 36px rgba(0, 0, 0, 0.28);
 }
 
 [data-theme="dark"] {
+  --st-overlay: var(--k-panel-raised);
   --st-selected: color-mix(in oklab, var(--st-accent) 14%, transparent);
   --st-elev-1: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
@@ -286,8 +328,9 @@
 /* Density sets the rhythm as well as the type (#4692). Touch targets keep
    --st-touch. Both selectors outrank the kit's :root declaration. */
 :root[data-density="compact"] {
-  --st-title: 20px;
-  --st-heading: 14px;
+  --st-title: calc(20px * var(--st-font-scale));
+  --st-heading: calc(14px * var(--st-font-scale));
+  --st-lead: calc(17px * var(--st-font-scale));
   /* --st-meta stays 12px: the floor for times, counts and second lines
      (#4403). Compact fits more through the rhythm below, not smaller meta. */
   --st-space-page: 24px;
@@ -304,8 +347,8 @@
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   :root,
   :root[data-density="compact"] {
-    --st-hero: 22px;
-    --st-title: 20px;
+    --st-hero: calc(22px * var(--st-font-scale));
+    --st-title: calc(20px * var(--st-font-scale));
     --st-space-page: 16px;
     --st-space-section: 28px;
     --st-row-y: 10px;

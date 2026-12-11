@@ -89,9 +89,21 @@ export function ConversationOpenRevalidator({
     let cancelled = false;
     setLanded(undefined);
     const read = observation?.read(conversationId, 'open', () => !cancelled);
+    const acceptAnswer = () => {
+      if (cancelled || connection?.isCurrent() === false) return false;
+      if (read?.current() !== false) return true;
+      const current = activeChatsStore.getSnapshot()[sessionId];
+      if (
+        current?.conversationOpenPending &&
+        current.conversationId === conversationId
+      ) {
+        setReadGeneration((generation) => generation + 1);
+      }
+      return false;
+    };
     void import('./conversationOpenController')
       .then(async (controller) => {
-        if (cancelled || read?.current() === false) return;
+        if (!acceptAnswer()) return;
         const resolution =
           await controller.resolveConversationOpenAuthoritatively(
             conversationId,
@@ -100,7 +112,7 @@ export function ConversationOpenRevalidator({
             () => !cancelled && read?.current() !== false,
             ...(connection ? [connection] : []),
           );
-        if (cancelled || read?.current() === false) return;
+        if (!acceptAnswer()) return;
         setLanded({
           controller,
           resolution,
@@ -109,7 +121,7 @@ export function ConversationOpenRevalidator({
         });
       })
       .catch(() => {
-        if (cancelled || read?.current() === false) return;
+        if (!acceptAnswer()) return;
         if (observation?.unavailable(conversationId) === undefined)
           read?.failed();
         updateChat(sessionId, {

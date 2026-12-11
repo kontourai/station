@@ -338,6 +338,30 @@ describe('navigationStore dialog history isolation', () => {
     expect(window.history.state[DIALOG_HISTORY_KEY]).toBeUndefined();
   });
 
+  // #5876: a layer stamps the entry beneath it and the fragment entries it
+  // sees. A new route's entry says what that route is, not what the entry it
+  // was made from sat under.
+  test('does not carry entry stamps of a dialog layer into a new route entry', () => {
+    window.history.replaceState(
+      {
+        __stationDialogBeneath: 'new-chat#1',
+        __stationDialogFragment: 'new-chat#1',
+        __stationDialogClosed: true,
+        keep: 'this',
+      },
+      '',
+      '/',
+    );
+
+    navigationStore.navigate('/customize/providers');
+
+    expect(window.location.pathname).toBe('/customize/providers');
+    expect(window.history.state.__stationDialogBeneath).toBeUndefined();
+    expect(window.history.state.__stationDialogFragment).toBeUndefined();
+    expect(window.history.state.__stationDialogClosed).toBeUndefined();
+    expect(window.history.state.keep).toBe('this');
+  });
+
   test('commits a same-route chat selection beyond the dialog Back marker', () => {
     window.history.replaceState(
       { [DIALOG_HISTORY_KEY]: 'new-chat' },

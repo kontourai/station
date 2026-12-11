@@ -1,8 +1,11 @@
 import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
 import { memo, useMemo } from 'react';
+import { useChatWorkspacePreview } from '../../../app-shell/chat-workspace-preview';
 import { sessionTitle } from '../../../utils/sessionDisplay';
+import { useOptionalConversationConnection } from '../../conversation/ConversationConnectionContext';
 import { OutboxGlyph } from '../../icons/Glyph';
 import { AgentSessionLink } from './AgentSessionLink';
+import { agentAccentStyle } from './agentSenderAccent';
 import {
   describeStationControlCall,
   type SendToSessionCall,
@@ -37,14 +40,20 @@ function preview(text: string | undefined): string | undefined {
  */
 export const OutgoingSessionMessage = memo(function OutgoingSessionMessage({
   toolCall,
+  senderSessionId,
 }: {
   toolCall: Parameters<typeof describeStationControlCall>[0];
+  senderSessionId?: string;
 }) {
   const call = useMemo(
     () => describeStationControlCall(toolCall),
     [toolCall],
   ) as SendToSessionCall;
-  const { data: sessions } = useOrchestrationSessionsQuery();
+  const connection = useOptionalConversationConnection();
+  const { data: sessions } = useOrchestrationSessionsQuery(
+    connection?.station ? { readTarget: connection.station } : undefined,
+    connection?.requestScope,
+  );
   const target = call.targetSessionId
     ? sessions?.find((session) => session.threadId === call.targetSessionId)
     : undefined;
@@ -60,6 +69,10 @@ export const OutgoingSessionMessage = memo(function OutgoingSessionMessage({
       ? `Refused: ${call.reason}`
       : OUTCOME_LABEL[call.outcome];
   const text = preview(call.text);
+  const accent =
+    useChatWorkspacePreview().enabled && senderSessionId
+      ? agentAccentStyle({ sessionId: senderSessionId })
+      : undefined;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a named group around one transcript row, not a set of form controls
     <div
@@ -67,6 +80,8 @@ export const OutgoingSessionMessage = memo(function OutgoingSessionMessage({
       role="group"
       data-station-send-request={call.requestKey}
       aria-label={`${lead} ${title}: ${outcome}`}
+      data-agent-accent={accent ? '' : undefined}
+      style={accent}
     >
       <div className="agent-outgoing__line">
         <span className="agent-outgoing__icon" aria-hidden="true">

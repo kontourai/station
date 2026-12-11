@@ -5,6 +5,7 @@
  * service, so each case is a device minted the way production mints it.
  */
 import {
+  DEFAULT_GRANT_PAIRING_SCOPE,
   PAIRING_SCOPE_ACCESS_MANAGE,
   pairingScopeIncludes,
   pairingScopePresetString,
@@ -40,7 +41,12 @@ async function station(environment: NodeJS.ProcessEnv = {}) {
       proof: offer.challenge,
       deviceName: 'Phone',
     });
-    pairing.confirmRequest(request.requestId, { kind: 'presented-credential' });
+    pairing.confirmRequest(
+      request.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     return pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -166,5 +172,69 @@ describe('owner-device standing', () => {
         approval: 'on-create',
       }),
     ).toThrow();
+  });
+});
+
+describe('reachability leaves (#6048)', () => {
+  const LEAVES = [
+    { method: 'GET', path: '/api/pairing/reachability' },
+    { method: 'POST', path: '/api/pairing/reachability/tailnet' },
+    { method: 'POST', path: '/api/pairing/reachability/tailnet/remove' },
+  ];
+
+  test('the host launcher browser reaches them; a read-only device does not', async () => {
+    const { security, pairing, pair } = await station();
+    const browser = pair(DEFAULT_GRANT_PAIRING_SCOPE, {
+      locality: 'home-possession',
+      mintKind: 'ui-bootstrap',
+    });
+    expect(pairing.isHostBrowserSessionCredential(browser.credential)).toBe(
+      true,
+    );
+    const readOnly = pair(pairingScopePresetString('read-only'));
+    for (const leaf of LEAVES) {
+      expect(
+        security.authorizeCredential(browser.credential, leaf),
+        leaf.path,
+      ).toBe(true);
+      expect(
+        security.authorizeCredential(readOnly.credential, leaf),
+        leaf.path,
+      ).toBe(false);
+    }
+    // A neighbouring path is not absorbed by the exact leaves.
+    expect(
+      security.authorizeCredential(browser.credential, {
+        method: 'POST',
+        path: '/api/pairing/reachability/tailnet/reset',
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('the endpoint check leaf (#6048)', () => {
+  test('whoever may create a pairing code may check its address; a read-only device may not', async () => {
+    const { security, pair } = await station();
+    const leaf = { method: 'POST', path: '/api/pairing/endpoint-check' };
+    const offer = { method: 'POST', path: '/api/pairing/offers' };
+    const browser = pair(DEFAULT_GRANT_PAIRING_SCOPE, {
+      locality: 'home-possession',
+      mintKind: 'ui-bootstrap',
+    });
+    const readOnly = pair(pairingScopePresetString('read-only'));
+    for (const credential of [browser.credential, readOnly.credential]) {
+      // The same answer as making the code itself.
+      expect(security.authorizeCredential(credential, leaf)).toBe(
+        security.authorizeCredential(credential, offer),
+      );
+    }
+    expect(security.authorizeCredential(browser.credential, leaf)).toBe(true);
+    expect(security.authorizeCredential(readOnly.credential, leaf)).toBe(false);
+    expect(
+      security.authorizeCredential(browser.credential, {
+        method: 'GET',
+        path: '/api/pairing/endpoint-check',
+      }),
+    ).toBe(false);
   });
 });

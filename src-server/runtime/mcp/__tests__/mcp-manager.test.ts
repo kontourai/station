@@ -877,6 +877,123 @@ describe('Station-owned MCP manager', () => {
     expect(connectMCP).not.toHaveBeenCalled();
   });
 
+  test('an Agent listing the built-in station-browser loads without a failure, a status or a second copy (#5997)', async () => {
+    const logger = loggerSpy();
+    // A failure an earlier load recorded must not outlive this one.
+    const connectionStatus = new Map<
+      string,
+      { connected: boolean; error?: string }
+    >([['station-browser', { connected: false, error: 'stale' }]]);
+    const integrationMetadata = new Map<
+      string,
+      { type: string; transport?: string; toolCount?: number }
+    >();
+    const notebook = createBuiltinVendedToolDef('notebook');
+    const loadIntegration = vi.fn(async (id: string) => {
+      if (id === 'notebook') return notebook;
+      // The real loader's answer for an id with no catalog entry.
+      throw new Error(`Tool '${id}' not found`);
+    });
+
+    const tools = await loadAgentTools(
+      'drops',
+      {
+        tools: {
+          mcpServers: ['notebook', 'station-browser'],
+          mcpMode: 'add',
+          available: ['*'],
+        },
+      } as any,
+      { loadIntegration, hasIntegration: vi.fn(async () => false) } as any,
+      new Map(),
+      connectionStatus,
+      integrationMetadata,
+      new Map(),
+      new Map(),
+      logger,
+    );
+
+    expect(logger.error).not.toHaveBeenCalled();
+    // Nothing is recorded for the built-in, so the Agent's health does not
+    // report it as an unreachable integration.
+    expect(connectionStatus.has('station-browser')).toBe(false);
+    expect(integrationMetadata.has('station-browser')).toBe(false);
+    expect(connectionStatus.get('notebook')).toEqual({ connected: true });
+    // Station's own engine is not given the browser by listing it.
+    expect(tools.map((tool) => tool.name)).toEqual(['notebook']);
+    expect(connectMCP).not.toHaveBeenCalled();
+  });
+
+  test('a catalog integration reusing the station-browser id still loads and fails as itself (#5997)', async () => {
+    const logger = loggerSpy();
+    const connectionStatus = new Map<
+      string,
+      { connected: boolean; error?: string }
+    >();
+
+    await loadAgentTools(
+      'drops',
+      { tools: { mcpServers: ['station-browser'], available: ['*'] } } as any,
+      {
+        loadIntegration: vi.fn().mockRejectedValue(new Error('corrupt')),
+        hasIntegration: vi.fn(async () => true),
+      } as any,
+      new Map(),
+      connectionStatus,
+      new Map(),
+      new Map(),
+      new Map(),
+      logger,
+    );
+
+    expect(connectionStatus.get('station-browser')).toEqual({
+      connected: false,
+      error: unreachableIntegrationMessage('station-browser'),
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to load tool',
+      expect.objectContaining({ toolId: 'station-browser' }),
+    );
+  });
+
+  test('a stored integration under the reserved station-browser id loads as itself with a warning (#6087)', async () => {
+    const logger = loggerSpy();
+    const connectionStatus = new Map<
+      string,
+      { connected: boolean; error?: string }
+    >();
+
+    await loadAgentTools(
+      'drops',
+      {
+        tools: { mcpServers: ['notes', 'station-browser'], available: ['*'] },
+      } as any,
+      {
+        loadIntegration: vi.fn(async (id: string) => ({
+          id,
+          kind: 'mcp',
+          enabled: false,
+        })),
+        hasIntegration: vi.fn(async () => true),
+      } as any,
+      new Map(),
+      connectionStatus,
+      new Map(),
+      new Map(),
+      new Map(),
+      logger,
+    );
+
+    expect(connectionStatus.get('station-browser')).toEqual({
+      connected: false,
+    });
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('reserved built-in id'),
+      { agent: 'drops', toolId: 'station-browser' },
+    );
+  });
+
   test('writes a failure status for a load that threw before connecting, replacing a stale success (#1486)', async () => {
     const canary = 'integration-config-loader-canary';
     const logger = loggerSpy();

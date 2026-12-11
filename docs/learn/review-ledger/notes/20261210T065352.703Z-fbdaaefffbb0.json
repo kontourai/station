@@ -1,0 +1,31 @@
+{
+  "revision": "1aaedf7e8340cf1893683547a939bca93219d235",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the keyboard guide's revised fallback and preview actions. Routing remains in the command registry and existing dialog owners.","inputs":["docs/architecture/abstraction-review.md","docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the expanded command palette through the Settings catalog, conversation controls and notification destination. The indexed module entry points still identify their owners.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the palette tests against destination projection and Global find. Ranked shell entries retain the live registry, connected search remains explicit and exact message reads stay in the inspector.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Traced the foreground command to ApprovalModeChip and ComposerModeSheet. It uses the same confirmation, managed ceiling, bound Station and apply callback. Adapter policy behavior was outside this review.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/badges/ApprovalModeChip.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the reply composer registers its supported mode picker under the Chat workspace preview, retaining the existing engine-specific choices and selection callback.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked catalog titles, synonyms and section identity against Settings reveal. Section links use view alone, and controls keep their view and stable highlight, labels, availability and scope.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked catalog search metadata against the settings control inventory. The title, row IDs, runtime conditions and edit authorities used by the triage remain in place.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked that the palette still projects enabled registered shortcuts and keeps the existing desktop Quit handler and chord.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked Mod+K entry, the ranked search, actions-only filtering, focus, Enter and the no-match draft. Reviewed the Chat workspace preview's Settings synonyms, permission and approval actions, and Copy link.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Confirmed that the Settings catalog remains the source of section and row identity. The new navigation projection uses those IDs and leaves configuration writes with their existing owners.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the shell search and plugin palette paths. Existing SDK requests, Global find authorities and plugin effect admission remain in their existing owners.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that the reply palette opens the existing permission picker through its composer control. Start-time defaults and approval handling use the same owners and choices.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked catalog-backed row navigation, device and operator filters and Settings search. The existing guide links to the keyboard guide for the new Chat workspace palette options.","inputs":["docs/user/settings.md","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}

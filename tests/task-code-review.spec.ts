@@ -11,6 +11,8 @@ import {
   createRepository,
 } from './helpers/live-station-task';
 
+test.use({ hasTouch: true });
+
 test('repo-free Tasks keep human review available without showing code-specific controls', async ({
   page,
 }) => {
@@ -68,6 +70,8 @@ test('repo-free Tasks keep human review available without showing code-specific 
   ).toHaveCount(0);
 });
 
+const fixtureGoal = 'Verify the committed feature against the Task plan.';
+
 async function fixture(page: Page, info: TestInfo) {
   const directory = info.outputPath('repository');
   await createRepository(directory, 'main');
@@ -98,6 +102,7 @@ async function fixture(page: Page, info: TestInfo) {
     body: JSON.stringify({
       projectId: slug,
       title: 'Review the committed feature',
+      description: fixtureGoal,
       agentId: 'station',
       createdBy: 'user',
       workspaceBinding: {
@@ -172,7 +177,7 @@ async function capture(
   testInfo: TestInfo,
   taskId: string,
   name: string,
-  unavailable = false,
+  { unavailable = false, inspectIncomplete = false } = {},
 ) {
   for (const theme of ['dark', 'light'] as const) {
     const url = page.url();
@@ -202,11 +207,16 @@ async function capture(
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const panel = unavailable
       ? page.getByText('Code review unavailable', { exact: true })
-      : page.getByRole('region', { name: 'Code review', exact: true });
+      : page.getByRole('region', {
+          name: inspectIncomplete ? 'Verification evidence' : 'Code review',
+          exact: true,
+        });
     await expect(panel).toBeVisible();
-    await expect(
-      page.getByText('Add the goal to the plan.', { exact: true }),
-    ).toBeVisible();
+    const review = inspectIncomplete
+      ? panel.getByRole('button', { name: /Review incomplete/ })
+      : undefined;
+    await review?.press('Enter');
+    await expect(page.getByText(fixtureGoal, { exact: true })).toBeVisible();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await panel.scrollIntoViewIfNeeded();
@@ -255,6 +265,7 @@ async function capture(
         );
       }
     }
+    await review?.press('Enter');
   }
 }
 
@@ -374,8 +385,12 @@ test('controlled review transport loss never automatically starts another review
   await expect(request).toBeEnabled();
   await request.press('Enter');
   await expect(
-    f.panel.getByText('Request outcome unknown', { exact: true }),
+    f.panel.getByText('Confirming review request…', { exact: true }),
   ).toBeVisible();
+  // The unknown-outcome message follows three status reads scheduled over 10.5 seconds.
+  await expect(
+    f.panel.getByText('Request outcome unknown', { exact: true }),
+  ).toBeVisible({ timeout: 20_000 });
   await page.reload();
   await expect(
     f.panel.getByRole('button', { name: 'Retry request', exact: true }),
@@ -386,39 +401,64 @@ test('controlled review transport loss never automatically starts another review
     name: 'Retry request',
     exact: true,
   });
-  await retry.scrollIntoViewIfNeeded();
-  const retryBounds = await retry.boundingBox();
-  expect(retryBounds).not.toBeNull();
-  const touch = await page.context().newCDPSession(page);
-  try {
-    await touch.send('Input.synthesizeTapGesture', {
-      x: retryBounds!.x + retryBounds!.width / 2,
-      y: retryBounds!.y + retryBounds!.height / 2,
-      gestureSourceType: 'touch',
-    });
-  } finally {
-    await touch.detach();
-  }
+  await retry.tap();
   await expect(f.panel.getByText('Running', { exact: true })).toBeVisible();
   expect(submissions).toBe(2);
   view.requests[0] = {
     ...view.requests[0],
     state: 'completed',
+    receiptId: 'a'.repeat(64),
     baseSha: f.view.workspace.baseSha,
     headSha: f.view.workspace.headSha,
     freshness: 'different-revision',
+    requirementsFreshness: 'changed',
     reviewers: [{ name: 'Independent reviewer', status: 'failed' }],
   };
   await f.panel
     .getByRole('button', { name: 'Refresh code review', exact: true })
     .click();
+  const evidence = page.getByRole('region', {
+    name: 'Verification evidence',
+    exact: true,
+  });
+  const review = evidence.getByRole('button', { name: /Review incomplete/ });
+  await review.press('Enter');
+  const drawer = evidence.getByRole('region', { name: /Review incomplete/ });
   await expect(
-    f.panel.getByText('Checkout revision changed', { exact: false }),
+    drawer.getByText('Checkout revision changed', { exact: false }),
   ).toBeVisible();
   await expect(
-    f.panel.getByText('Reviewer execution did not complete.', { exact: true }),
+    drawer.getByText('Independent reviewer: failed', { exact: true }),
   ).toBeVisible();
-  await capture(page, info, f.task.id, 'pass-2-review');
+  await expect(
+    drawer.getByText('Task requirements changed after review was requested.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(
+    drawer.getByText('0 findings recorded', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    drawer.getByText('All reviewers finished with no findings.', {
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await capture(page, info, f.task.id, 'pass-2-review', {
+    inspectIncomplete: true,
+  });
+  view.requests[0] = { ...view.requests[0], freshness: 'same-revision' };
+  await f.panel
+    .getByRole('button', { name: 'Refresh code review', exact: true })
+    .click();
+  await review.press('Enter');
+  await expect(
+    drawer.getByText('Same committed revision', { exact: false }),
+  ).toBeVisible();
+  await expect(
+    drawer.getByText('Task requirements changed after review was requested.', {
+      exact: false,
+    }),
+  ).toBeVisible();
   expect(submissions).toBe(2);
   view.requests = [];
   view.requestsUnavailable = true;
@@ -504,10 +544,14 @@ test('controlled denied refresh removes cached findings and recovers through the
   await f.panel
     .getByRole('button', { name: 'Refresh code review', exact: true })
     .click();
-  await f.panel
-    .getByRole('button', { name: '1 finding · Details', exact: true })
+  const evidence = page.getByRole('region', {
+    name: 'Verification evidence',
+    exact: true,
+  });
+  await evidence
+    .getByRole('button', { name: /Review recorded/ })
     .press('Enter');
-  await expect(f.panel.getByText(summary, { exact: true })).toBeVisible();
+  await expect(evidence.getByText(summary, { exact: true })).toBeVisible();
   denied = true;
   await f.panel
     .getByRole('button', { name: 'Refresh code review', exact: true })
@@ -516,14 +560,14 @@ test('controlled denied refresh removes cached findings and recovers through the
     page.getByText('Code review unavailable', { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(summary, { exact: true })).toHaveCount(0);
-  await capture(page, info, f.task.id, 'pass-4-denied', true);
+  await capture(page, info, f.task.id, 'pass-4-denied', { unavailable: true });
   denied = false;
   await page
     .getByRole('button', { name: 'Reload review data', exact: true })
     .click();
   await expect(f.panel).toBeVisible();
   await expect(
-    f.panel.getByText('Review recorded', { exact: true }),
+    evidence.getByRole('button', { name: /Review recorded/ }),
   ).toBeVisible();
   await page.unroute(`**/api/tasks/${f.task.id}/review/code*`);
 });

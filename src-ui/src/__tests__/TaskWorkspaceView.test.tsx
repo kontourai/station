@@ -3,6 +3,8 @@
  */
 
 import { createHash, webcrypto } from 'node:crypto';
+import type { TaskCodeReviewView } from '@kontourai/station-contracts/task-review';
+import type { FlowGateEvaluationProjection } from '@kontourai/station-sdk/flow-gate-evaluations';
 import {
   QueryClient,
   QueryClientProvider,
@@ -52,6 +54,13 @@ vi.mock('../views/task-workspace/TaskOverviewTimeline', () => ({
     ) : null,
 }));
 let featurePreviews: Array<{ id: string; enabled: boolean }> = [];
+let flowPreview = false;
+let taskReviewView: TaskCodeReviewView | undefined;
+let keptGateEvaluations: FlowGateEvaluationProjection[] = [];
+
+vi.mock('@kontourai/station-sdk/flow-gate-evaluations', () => ({
+  useTaskFlowGateEvaluationsQuery: () => ({ data: keptGateEvaluations }),
+}));
 
 const makeDiffTempDir = trackTempDirs();
 let realDiffFixture: ReturnType<typeof codingDiffFixture> | undefined;
@@ -135,6 +144,7 @@ const pluginsResult: {
   data: Array<{ enabled?: boolean; manifest?: { capabilities?: string[] } }>;
 } = { data: [] };
 const bindStarterWork = vi.hoisted(() => vi.fn());
+const answerAutomationStep = vi.hoisted(() => vi.fn());
 const roomCommand = vi.hoisted(() =>
   vi.fn(async () => ({
     kind: 'available',
@@ -164,8 +174,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     mutate: vi.fn(),
   }),
   useTaskCodeReviewQuery: () => ({
-    data: undefined,
-    error: new Error('Code review is unavailable in this Task-view fixture.'),
+    data: taskReviewView,
+    error: taskReviewView
+      ? null
+      : new Error('Code review is unavailable in this Task-view fixture.'),
     isFetching: false,
     refetch: vi.fn(),
   }),
@@ -240,6 +252,12 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: false,
   }),
   useWriteTaskRecordMutation: () => ({ mutate: vi.fn(), isPending: false }),
+  // #5869: the choice buttons' mutation; the test reads what was sent.
+  useAnswerAutomationStep: () => ({
+    mutate: answerAutomationStep,
+    isPending: false,
+    error: null,
+  }),
   TaskSummaryConflictError: class extends Error {},
   useTaskTurnReferencesQuery: () => turnReferencesResult,
   useAnswerSupportBundlesQuery: () => answerSupportBundlesResult,
@@ -374,7 +392,12 @@ vi.mock('../components/coding-layout/DiffPanel', async (importOriginal) => {
   };
 });
 vi.mock('../contexts/DeviceSettingsContext', () => ({
-  useDeviceSettings: () => ({ diffStyle: 'unified', diffWrap: true }),
+  useDeviceSettings: () => ({
+    diffStyle: 'unified',
+    diffWrap: true,
+    developerToolsEnabled: flowPreview,
+    experimentalFlowEnabled: flowPreview,
+  }),
   useDeviceSettingsActions: () => ({ setDeviceSetting: vi.fn() }),
 }));
 vi.mock('../components/chat/LazyMarkdown', () => ({
@@ -609,6 +632,9 @@ function bindDownloadedVersion(bytes: Uint8Array) {
 describe('TaskWorkspaceView', () => {
   beforeEach(() => {
     featurePreviews = [];
+    flowPreview = false;
+    taskReviewView = undefined;
+    keptGateEvaluations = [];
     navigationStore.navigate('/projects/project-alpha/tasks/task-alpha', {
       taskView: null,
       thread: null,
@@ -1125,6 +1151,208 @@ describe('TaskWorkspaceView', () => {
         'https://github.com/kontourai/station/actions/runs/42',
       ],
     ]);
+  });
+
+  /** A stepped automation Task, waiting at its first question or not. */
+  const steppedTask = (
+    waiting: boolean,
+    answers?: {
+      stepIndex: number;
+      choiceId: string;
+      label: string;
+      next: 'continue' | 'stop';
+      principalId: string;
+      at: string;
+    }[],
+  ) =>
+    graph({
+      createdBy: 'automation-rule',
+      automation: {
+        state: waiting ? 'waiting' : 'running',
+        amendments: [],
+        steps: {
+          runId: 'a'.repeat(64),
+          stepIndex: waiting ? 0 : 1,
+          stepCount: 2,
+          ...(answers ? { answers } : {}),
+          ...(waiting
+            ? {
+                question: {
+                  waitId: 'b'.repeat(32),
+                  text: 'Open a pull request with the fix?',
+                  choices: [
+                    { id: 'yes', label: 'Open it', next: 'continue' },
+                    { id: 'no', label: 'Leave it', next: 'stop' },
+                  ],
+                  openedAt: '2026-12-01T00:00:00.000Z',
+                  expiresAt: '2026-12-08T00:00:00.000Z',
+                },
+              }
+            : {}),
+        },
+        mandate: {
+          ruleId: 'rule-1',
+          ruleName: 'Diagnose',
+          sourceId: 'source-1',
+          episodeId: '42',
+          policyFingerprint: 'a'.repeat(64),
+          capturedAt: '2026-11-06T00:00:00.000Z',
+          event: {
+            type: 'github.workflow_run.completed',
+            semanticKey: 'workflow_run:42:1:completed',
+            occurredAt: '2026-11-06T00:00:00.000Z',
+            fields: {
+              repository: 'kontourai/station',
+              'workflow.path': '.github/workflows/ci.yml',
+              'run.id': '42',
+              'run.conclusion': 'failure',
+              'run.html_url':
+                'https://github.com/kontourai/station/actions/runs/42',
+            },
+          },
+          action: {
+            kind: 'dispatch-task',
+            projectId: 'project-alpha',
+            agentId: 'agent-alpha',
+            instructions: 'Diagnose the failing run.',
+            budget: { maxTurns: 2, maxTokens: 1000, maxWallRuntimeMs: 60000 },
+            steps: [
+              {
+                id: 'look',
+                instructions: 'Find the cause.',
+                ask: {
+                  question: 'Open a pull request with the fix?',
+                  choices: [
+                    { id: 'yes', label: 'Open it', next: 'continue' },
+                    { id: 'no', label: 'Leave it', next: 'stop' },
+                  ],
+                },
+              },
+              { id: 'act', instructions: 'Open the pull request.' },
+            ],
+          },
+        },
+      },
+    });
+
+  test('with the steps preview off a waiting stepped Task shows no question, no choice buttons and no step list (#5869)', () => {
+    queryResult.data = steppedTask(true);
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(
+      screen.queryByRole('region', { name: 'Needs your answer' }),
+    ).toBeNull();
+    expect(screen.queryByTestId('automation-step-choices')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.queryByTestId('automation-step-list')).toBeNull();
+    expect(screen.queryByTestId('automation-step-choices')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open it' })).toBeNull();
+  });
+
+  test('a stepped automation waiting for an answer shows its question and choices on Overview, and a choice answers the run (#5869)', () => {
+    answerAutomationStep.mockReset();
+    featurePreviews = [{ id: 'automation-steps', enabled: true }];
+    queryResult.data = steppedTask(true);
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    // Overview is where a Needs you row opens the Task.
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    const asking = screen.getByRole('region', { name: 'Needs your answer' });
+    expect(
+      within(asking).getByText('Open a pull request with the fix?'),
+    ).toBeTruthy();
+    expect(
+      within(asking).getByRole('button', { name: 'Leave it' }),
+    ).toBeTruthy();
+    fireEvent.click(within(asking).getByRole('button', { name: 'Open it' }));
+    // The button names the wait the Task read showed, not only the choice.
+    expect(answerAutomationStep).toHaveBeenCalledWith({
+      runId: 'a'.repeat(64),
+      waitId: 'b'.repeat(32),
+      choiceId: 'yes',
+    });
+    // The automation's own record shows the same question, and its steps.
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    expect(within(block).getByRole('button', { name: 'Open it' })).toBeTruthy();
+    expect(within(block).getByText('Step 1 of 2')).toBeTruthy();
+    // A run in steps answers in text: no approval posture is claimed.
+    expect(
+      within(block).getByText('None: answers in text, no tools'),
+    ).toBeTruthy();
+    expect(
+      within(within(block).getByTestId('automation-step-list'))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Find the cause. Then asks: Open a pull request with the fix? (Open it: continues; Leave it: stops)',
+      'Open the pull request.',
+    ]);
+  });
+
+  test('a stepped automation shows the choice a person recorded beside the step it answered (#5869)', () => {
+    featurePreviews = [{ id: 'automation-steps', enabled: true }];
+    queryResult.data = steppedTask(false, [
+      {
+        stepIndex: 0,
+        choiceId: 'no',
+        label: 'Leave it',
+        next: 'stop',
+        principalId: 'operator',
+        at: '2026-12-01T10:00:00.000Z',
+      },
+    ]);
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    const items = within(
+      within(block).getByTestId('automation-step-list'),
+    ).getAllByRole('listitem');
+    expect(
+      within(items[0]!).getByTestId('automation-step-answer').textContent,
+    ).toMatch(/^ Answered: Leave it · /);
+    expect(
+      within(items[1]!).queryByTestId('automation-step-answer'),
+    ).toBeNull();
+  });
+
+  test('a stepped automation that is not waiting offers no answer, and an unstepped one shows no steps (#5869)', () => {
+    featurePreviews = [{ id: 'automation-steps', enabled: true }];
+    queryResult.data = steppedTask(false);
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(
+      screen.queryByRole('region', { name: 'Needs your answer' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.queryByRole('button', { name: 'Open it' })).toBeNull();
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Started by automation' }),
+      ).getByText('Step 2 of 2'),
+    ).toBeTruthy();
+    view.unmount();
+    const plain = steppedTask(false);
+    const { steps: _steps, ...automation } = (
+      plain.task as unknown as {
+        automation: {
+          steps: unknown;
+          mandate: { action: Record<string, unknown> };
+        };
+      }
+    ).automation;
+    const { steps: _actionSteps, ...action } = automation.mandate.action;
+    queryResult.data = graph({
+      createdBy: 'automation-rule',
+      automation: { ...automation, mandate: { ...automation.mandate, action } },
+    });
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    expect(within(block).queryByTestId('automation-step-list')).toBeNull();
+    expect(within(block).queryByText(/^Step \d/)).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'Needs your answer' }),
+    ).toBeNull();
   });
 
   test('a Task no automation started shows no mandate block', () => {
@@ -1975,15 +2203,41 @@ describe('TaskWorkspaceView', () => {
     queryResult.data = graph({
       workspaceBinding: { availability: 'available', worktreePath: '/task' },
     });
-    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />);
 
     expect(screen.getAllByText('Inspect the workspace')).toHaveLength(2);
     expect(screen.getByText('Task ID')).toBeTruthy();
-    expect(screen.getByText('Git top-level/repository root')).toBeTruthy();
+    const row = (label: string) =>
+      within(screen.getByRole('region', { name: 'Local workspace' })).getByText(
+        label,
+        { selector: 'dt' },
+      ).nextElementSibling?.textContent;
+    expect(row('Project Git top-level')).toBe('Unavailable');
     // Missing workspace facts remain visibly unavailable; the hidden items
     // are only the three product experiences that cannot actually open.
     expect(screen.getAllByText('Unavailable')).toHaveLength(3);
     expect(screen.getByText('/task')).toBeTruthy();
+
+    const workspaceBinding = {
+      availability: 'available',
+      repoRoot: '/project',
+      worktreePath: '/project',
+      branch: 'main',
+    };
+    queryResult.data = graph({
+      workspaceBinding,
+      taskWorktree: { path: '/isolated', branch: 'station/task/isolated' },
+    });
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(row('Project Git top-level')).toBe('/project');
+    expect(row('Task worktree')).toBe('/isolated');
+    expect(row('Branch')).toBe('station/task/isolated');
+
+    queryResult.data = graph({ workspaceBinding, taskWorktreeUnknown: true });
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(row('Project Git top-level')).toBe('/project');
+    expect(row('Task worktree')).toBe('Unknown (worktree record unreadable)');
+    expect(row('Branch')).toBe('Unknown (worktree record unreadable)');
   });
 
   test('remains useful when optional integrations are absent', () => {
@@ -2519,6 +2773,186 @@ describe('TaskWorkspaceView', () => {
     ).toBe('true');
   });
 
+  test('Task Overview keeps incomplete review and retained gate evidence distinct', () => {
+    const task = graph();
+    const checkedAt = task.task.createdAt;
+    const headSha = 'a'.repeat(40);
+    const baseSha = 'b'.repeat(40);
+    const currentHead = 'c'.repeat(40);
+    taskReviewView = {
+      version: 'station.task-code-review/v1',
+      projectId: task.task.projectId,
+      projectSlug: 'alpha',
+      projectCreatedAt: checkedAt,
+      taskCreatedAt: checkedAt,
+      workspace: {
+        state: 'available',
+        kind: 'task-worktree',
+        headSha: currentHead,
+      },
+      canRequest: false,
+      reviewers: [],
+      requests: [
+        {
+          requestId: 'review-a',
+          receiptId: 'receipt-a',
+          state: 'completed',
+          startedAt: checkedAt,
+          updatedAt: checkedAt,
+          freshness: 'different-revision',
+          requirementsFreshness: 'changed',
+          headSha,
+          baseSha,
+          reviewers: [
+            { name: 'Reviewer A', status: 'completed' },
+            { name: 'Reviewer B', status: 'failed' },
+          ],
+          findings: [],
+          omittedFindings: 0,
+        },
+      ],
+      omittedRequests: 0,
+      requestsUnavailable: false,
+    };
+    const routeBack = {
+      ref: {
+        runId: 'run-a',
+        gateId: 'verify',
+        evaluationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      },
+      evaluatedAt: checkedAt,
+      validityAsOf: checkedAt,
+      originalVerdict: 'route-back',
+      currentStanding: 'superseded',
+      currentRun: { status: 'active', currentStep: 'fix' },
+      kind: 'initial',
+      trigger: 'ordinary',
+      selectedEvidence: [],
+      routeBack: {
+        selectedRoute: 'fix',
+        reason: 'Resolve the failing check.',
+      },
+      validityScope: 'retained-immutable-bundle',
+      externalRevocation: 'not-observed',
+    } satisfies Extract<
+      FlowGateEvaluationProjection,
+      { kept: true }
+    >['evaluation'];
+    keptGateEvaluations = [
+      { referenceId: 'gate-a', kept: true, evaluation: routeBack },
+      {
+        referenceId: 'gate-b',
+        kept: true,
+        evaluation: {
+          ...routeBack,
+          ref: {
+            runId: 'run-b',
+            gateId: 'integration',
+            evaluationId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          },
+          originalVerdict: 'pass',
+          currentStanding: 'current',
+          routeBack: undefined,
+          selectedEvidence: [
+            {
+              evidenceId: 'integration-report',
+              standing: 'missing',
+              freshness: 'stale',
+              revocationCodes: ['revoked'],
+              authority: 'unavailable',
+            },
+          ],
+        },
+      },
+      { state: 'unavailable' },
+    ];
+    task.links.push({
+      id: 'gate-a',
+      sourceType: 'task',
+      sourceId: task.task.id,
+      targetType: 'gate_evaluation',
+      targetId: 'retained-gate',
+      relationType: 'references_gate_evaluation',
+      confidence: 1,
+      createdAt: checkedAt,
+      source: 'user',
+    });
+    queryResult.data = task;
+    const view = render(<TaskWorkspaceView taskId={task.task.id} />, {
+      openDetails: false,
+    });
+    expect(
+      screen.queryByRole('region', { name: 'Verification evidence' }),
+    ).toBeNull();
+    featurePreviews = [{ id: 'task-review', enabled: true }];
+    flowPreview = true;
+    view.rerender(<TaskWorkspaceView taskId={task.task.id} />);
+
+    const overview = screen.getByRole('tabpanel', { name: 'Overview' });
+    const strip = within(overview).getByRole('region', {
+      name: 'Verification evidence',
+    });
+    const review = within(strip).getByRole('button', {
+      name: /Review incomplete/,
+    });
+    expect(review.textContent).not.toMatch(/clean|passed/i);
+    fireEvent.click(review);
+    const drawer = within(strip).getByRole('region', {
+      name: /Review incomplete/,
+    });
+    expect(within(drawer).getByText(headSha)).toBeTruthy();
+    expect(within(drawer).getByText(baseSha)).toBeTruthy();
+    expect(within(drawer).queryByText(currentHead)).toBeNull();
+    expect(
+      within(drawer).getByText(/Not every reviewer finished/),
+    ).toBeTruthy();
+    expect(within(drawer).getByText(/Findings are advisory/)).toBeTruthy();
+    expect(within(drawer).queryByText(/All reviewers finished/)).toBeNull();
+    expect(
+      within(drawer).getByRole('button', { name: 'Copy review ID' }),
+    ).toBeTruthy();
+
+    const historicalPass = within(strip).getByRole('button', {
+      name: /Original verdict.*Flow gate passed.*Evidence needs review/,
+    });
+    fireEvent.click(historicalPass);
+    const gateDetails = within(strip).getByRole('region', {
+      name: /Original verdict.*Flow gate passed.*Evidence needs review/,
+    });
+    const originalVerdict = within(gateDetails).getByRole('region', {
+      name: 'Flow gate verdict: pass',
+    });
+    expect(originalVerdict.classList.contains('flow-gate-card--pass')).toBe(
+      false,
+    );
+    expect(
+      within(gateDetails).getByText(/The evaluation was current/),
+    ).toBeTruthy();
+    expect(
+      within(gateDetails).getByText(/missing.*stale.*unavailable.*revoked/),
+    ).toBeTruthy();
+
+    const gate = within(strip).getByRole('button', {
+      name: /Flow gate routed work back.*superseded/,
+    });
+    fireEvent.click(gate);
+    expect(within(strip).queryByText(headSha)).toBeNull();
+    expect(
+      within(strip).getByText('Code revision was not recorded.'),
+    ).toBeTruthy();
+    expect(within(strip).getByText('fix')).toBeTruthy();
+    expect(
+      within(overview).getByText('Some gate evaluations are unavailable'),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(strip).getByRole('button', { name: 'Inspect route-back' }),
+    );
+    expect(window.location.pathname).toBe('/projects/alpha/flow-console');
+    expect(new URLSearchParams(window.location.search).get('run')).toBe(
+      'run-a',
+    );
+  });
+
   test('reveals the capability path only with its preview and follows canonical Task navigation', () => {
     const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
       openDetails: false,
@@ -2735,7 +3169,7 @@ describe('TaskWorkspaceView', () => {
     render(<TaskWorkspaceView taskId="task-alpha" />);
 
     expect(screen.getByRole('alert').textContent).toContain(
-      'Couldn’t load Task outputs: Try again in a moment.',
+      "Couldn't load Task outputs: Try again in a moment.",
     );
     expect(screen.getByRole('alert').textContent).not.toContain('Offline');
     fireEvent.click(screen.getByRole('button', { name: 'Retry outputs' }));

@@ -52,7 +52,7 @@
 
 .detail-header__title {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--st-lead);
   line-height: 1.25;
   font-weight: 680;
   color: var(--text-primary);
@@ -100,7 +100,7 @@
      text's, and the width is still whatever the identity gives it. */
   contain: inline-size;
   overflow-wrap: anywhere;
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   line-height: 1.45;
   color: var(--text-muted);
   margin: 4px 0 0;
@@ -347,4 +347,14 @@
   color: var(--error-text);
   background: color-mix(in srgb, var(--error-text) 10%, transparent);
   border-color: color-mix(in srgb, var(--error-text) 30%, transparent);
+}
+
+/* A record header inside a card (the Tasks detail pane): transparent, in
+   flow, a rule under it, and no side padding, so the title, the reason and the
+   folded sections under it share one left edge. */
+.detail-header.detail-header--inset {
+  position: static;
+  padding: 0 0 var(--k-space-3);
+  background: transparent;
+  border-bottom: 1px solid var(--st-line);
 }

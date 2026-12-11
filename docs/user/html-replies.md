@@ -21,7 +21,8 @@ and a disposable profile. If Chromium is unavailable, install it through the
 Browser workspace; publishing itself does not need Chromium. Preview checks the
 browser's effective WebRTC policy before loading authored content. It refuses an
 unsupported browser or enterprise override that prevents the restrictive policy,
-even when the profile file requests it.
+even when the profile file requests it. If preview is refused, the Agent can
+still publish the same HTML with `html_render`.
 
 Local HTML pages and PNG images that a reply links to, or embeds as a
 Markdown image, in a Project conversation also open inline. A path
@@ -95,7 +96,9 @@ For example, Codex configured with approval policy `never` can refuse the write;
 select a session mode that permits approval. Station does not mislabel the
 publishing tool as read-only to avoid that decision.
 
-Pages appear at their tool result, remain outside collapsed tool batches, and
+For Codex and ACP, Station records the page in the active turn when publishing,
+including calls made inside a tool wrapper. Pages appear at their publication,
+remain outside collapsed tool batches, and
 survive reload. They follow light/dark mode, support 50–200% zoom and an expanded
 view. Expanding recreates the page and resets unsaved interaction state. Links
 require recent interaction with that reply and confirmation before opening
@@ -182,3 +185,23 @@ entries into existing arrays rather than removing other tool servers. Start a
 new conversation after saving tool settings. Authored Agents may optionally
 configure auto-approval; otherwise approve the calls when the engine asks.
 Codex policy `never`, for example, can refuse either call.
+
+## Choose or keep a visual reply
+
+Turn on **Visual reply actions** in **Settings → Advanced → Feature previews**.
+When an agent publishes choices, select **Choose** below the visual reply to
+add that choice to your draft. Review the draft and send it when ready. A page
+can highlight one of its choices to point it out. Choices stay visible while
+the reply composer is unavailable and become selectable when it is ready.
+
+**Open beside** opens the same reply in the right region when there is room.
+**Pin to Board** adds it to the Session or Task Board. A pin follows access to
+the original conversation. When the conversation belongs to a Task, use
+**Keep in Task** to save a downloadable copy in its Outputs. The action may
+appear under **More visual reply actions**. A downloaded copy can run scripts
+outside Station's sandbox when you open it in a browser.
+
+The same switch offers **Open beside** and **Pin to Board** for eligible MCP App
+previews. These actions are available to the Station operator. App pins require
+access to the original Session and use the current App resource to display its
+recorded result.

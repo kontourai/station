@@ -4,7 +4,7 @@ import type {
 } from '@kontourai/station-contracts/task-review';
 import {
   useRequestTaskCodeReviewMutation,
-  useTaskCodeReviewQuery,
+  type useTaskCodeReviewQuery,
 } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
@@ -16,22 +16,17 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { reviewRequirementsMessage } from '../../components/review/reviewEvidenceCopy';
 import { StatusSummary } from '../../components/StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { errorText } from '../../utils/errorText';
 import './TaskCodeReviewPanel.css';
-import { StatusChip } from '../../components/StatusChip';
 
-const freshnessLabels = {
-  'same-revision': 'Same committed revision',
-  'different-revision': 'Checkout revision changed',
-  unavailable: 'Revision unavailable',
-};
 const stateLabels = {
   running: 'Running',
-  completed: 'Completed',
+  completed: 'Review details unavailable',
   rejected: 'Request rejected',
   indeterminate: 'Outcome unknown',
   'not-verified': 'Not verified',
@@ -42,22 +37,15 @@ export function TaskCodeReviewPanel({
   projectId,
   taskId,
   taskCreatedAt,
-  visible,
+  query,
 }: {
   authority: ApiRequestScope & { draftRecoveryKey?: string };
   projectId: string;
   taskId: string;
   taskCreatedAt: string;
-  visible: boolean;
+  query: ReturnType<typeof useTaskCodeReviewQuery>;
 }) {
   const { navigate } = useNavigationActions();
-  const query = useTaskCodeReviewQuery(
-    authority,
-    projectId,
-    taskId,
-    taskCreatedAt,
-    visible,
-  );
   const mutation = useRequestTaskCodeReviewMutation(
     authority,
     projectId,
@@ -162,6 +150,9 @@ export function TaskCodeReviewPanel({
       />
     );
   if (!view) return <SkeletonBlock label="Loading code review" />;
+  const requestsWithoutReceipt = view.requests.filter(
+    (entry) => !entry.receiptId,
+  );
   const selectedReviewer = reviewer || view.reviewers[0]?.slug || '';
   const selectedBase = base ?? view.workspace.baseSha ?? '';
   const blocked = !view.canRequest
@@ -252,6 +243,32 @@ export function TaskCodeReviewPanel({
         }
         checkedAt={query.dataUpdatedAt}
       />
+      {Boolean(view.workspace.writers?.length) && (
+        <div>
+          <p>
+            Active chats working in this folder (up to five). Coordinate edits
+            in these chats or wait for their work to finish.
+          </p>
+          <ul>
+            {view.workspace.writers?.map((writer) => (
+              <li key={writer.conversationId}>
+                <Button
+                  onClick={() =>
+                    navigate('/', { chat: writer.conversationId, dock: 'open' })
+                  }
+                >
+                  {writer.title}
+                  {view.workspace.writers?.some(
+                    (other) =>
+                      other.conversationId !== writer.conversationId &&
+                      other.title === writer.title,
+                  ) && ` · ${writer.conversationId.slice(-8)}`}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {view.workspace.dirty && (
         <p className="task-code-review__note">
           Uncommitted changes are outside this review.
@@ -399,21 +416,19 @@ export function TaskCodeReviewPanel({
           action={refresh('Retry history')}
         />
       )}
-      {view.requests.length ? (
+      {requestsWithoutReceipt.length > 0 && (
         <div className="task-code-review__history">
-          {view.requests.map((entry) => (
+          {requestsWithoutReceipt.map((entry) => (
             <ReviewEntry key={entry.requestId} entry={entry} />
           ))}
         </div>
-      ) : (
-        !view.requestsUnavailable &&
-        !blocked && (
-          <Empty
-            variant="compact"
-            label="Nothing here yet"
-            description="Request a review of the committed changes in this checkout."
-          />
-        )
+      )}
+      {!view.requests.length && !view.requestsUnavailable && !blocked && (
+        <Empty
+          variant="compact"
+          label="Nothing here yet"
+          description="Request a review of the committed changes in this checkout."
+        />
       )}
       {view.omittedRequests > 0 && (
         <p className="task-code-review__note">
@@ -425,123 +440,21 @@ export function TaskCodeReviewPanel({
 }
 
 function ReviewEntry({ entry }: { entry: TaskCodeReviewEntry }) {
-  const [expanded, setExpanded] = useState(false);
-  const id = useId();
-  const incomplete = entry.reviewers.some(
-    (reviewer) => reviewer.status !== 'completed',
-  );
+  const requirements = reviewRequirementsMessage(entry.requirementsFreshness);
   return (
     <article className="task-code-review__entry">
       <StatusSummary
-        title={
-          entry.reviewers.map((reviewer) => reviewer.name).join(', ') ||
-          'Code review'
-        }
+        title="Code review"
         badge={{
-          label:
-            entry.state === 'completed'
-              ? incomplete
-                ? 'Review incomplete'
-                : 'Review recorded'
-              : stateLabels[entry.state],
-          tone:
-            entry.state === 'rejected' ||
-            entry.state === 'indeterminate' ||
-            incomplete
-              ? 'caution'
-              : 'neutral',
+          label: stateLabels[entry.state],
+          tone: entry.state === 'running' ? 'active' : 'caution',
         }}
       />
       <p className="task-code-review__note">
-        {entry.headSha
-          ? freshnessLabels[entry.freshness]
-          : 'Review evidence pending'}
+        Requested {new Date(entry.startedAt).toLocaleString()}
       </p>
-      {incomplete && (
-        <p className="task-code-review__note">
-          Reviewer execution did not complete.
-        </p>
-      )}
+      {requirements && <p>{requirements}</p>}
       {entry.failureReason && <p>{entry.failureReason}</p>}
-      <DisclosureToggle
-        expanded={expanded}
-        onToggle={() => setExpanded(!expanded)}
-        controls={`${id}-findings`}
-      >
-        {incomplete
-          ? 'Review details'
-          : `${entry.findings.length + entry.omittedFindings} ${entry.findings.length + entry.omittedFindings === 1 ? 'finding' : 'findings'} · Details`}
-      </DisclosureToggle>
-      {expanded && (
-        <div id={`${id}-findings`}>
-          <p className="task-code-review__note">
-            Requested {new Date(entry.startedAt).toLocaleString()}
-          </p>
-          <dl>
-            {entry.baseSha && (
-              <div>
-                <dt>Base commit</dt>
-                <dd>
-                  <code>{entry.baseSha}</code>
-                </dd>
-              </div>
-            )}
-            {entry.headSha && (
-              <div>
-                <dt>Reviewed commit</dt>
-                <dd>
-                  <code>{entry.headSha}</code>
-                </dd>
-              </div>
-            )}
-            {entry.receiptId && (
-              <div>
-                <dt>Receipt</dt>
-                <dd>
-                  <code>{entry.receiptId}</code>
-                </dd>
-              </div>
-            )}
-          </dl>
-          {entry.findings.length ? (
-            <ul>
-              {entry.findings.map((finding) => (
-                <li key={finding.findingId}>
-                  <strong>{finding.summary}</strong>
-                  <p>
-                    <StatusChip
-                      tone={
-                        finding.severity === 'critical' ||
-                        finding.severity === 'high'
-                          ? 'negative'
-                          : finding.severity === 'medium'
-                            ? 'caution'
-                            : 'neutral'
-                      }
-                    >
-                      {finding.severity}
-                    </StatusChip>{' '}
-                    <code>
-                      {finding.location.file}:{finding.location.line}
-                    </code>
-                  </p>
-                  <p>{finding.scenario.stateOrInput}</p>
-                  <p>{finding.scenario.wrongOutcome}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>
-              {incomplete
-                ? 'Findings are unavailable because the review did not finish.'
-                : 'No findings recorded. Review evidence is separate from acceptance.'}
-            </p>
-          )}
-          {entry.omittedFindings > 0 && (
-            <p>{entry.omittedFindings} additional findings are not shown.</p>
-          )}
-        </div>
-      )}
     </article>
   );
 }

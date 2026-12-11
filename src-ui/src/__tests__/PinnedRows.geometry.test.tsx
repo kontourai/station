@@ -106,6 +106,7 @@ if (chromiumRequired() && !chromiumAvailable)
 
 const css = [
   '../index.css',
+  '../components/AnchoredMenu.css',
   '../components/project-sidebar/ProjectSidebar.css',
   '../components/project-sidebar/ProjectSidebarBoards.css',
   '../components/project-sidebar/PinnedRows.css',
@@ -119,9 +120,9 @@ assertNoImportsSurvive(css);
 
 afterEach(cleanup);
 
-/** The sidebar body's markup with the pinned rows, the menu closed or open. */
+/** The sidebar and its portalled menu as rendered in the document body. */
 function sidebarMarkup(openMenu: boolean): string {
-  const { container, unmount } = render(
+  const { unmount } = render(
     withAccount(
       <nav className="sidebar sidebar--expanded">
         <div className="sidebar__body">
@@ -138,7 +139,7 @@ function sidebarMarkup(openMenu: boolean): string {
   if (openMenu)
     fireEvent.click(screen.getByRole('button', { name: 'Providers actions' }));
   if (openMenu) expect(screen.getByRole('menu')).toBeTruthy();
-  const html = container.innerHTML;
+  const html = document.body.innerHTML;
   unmount();
   return html;
 }
@@ -170,6 +171,7 @@ describe.skipIf(!chromiumAvailable)('pinned items, in a real engine', () => {
       };
       const before = await rows(closed);
       const during = await rows(open);
+      expect(before.menuPosition).toBeNull();
       expect(during.menuPosition).toBe('fixed');
       expect(during.providers).toBe(before.providers);
       expect(during.tools).toBe(before.tools);

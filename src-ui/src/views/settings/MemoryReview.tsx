@@ -295,7 +295,7 @@ export function MemoryReview() {
           )}
           {queue.isError && !refused && (
             <ErrorState
-              title="Couldn’t load the queue"
+              title="Couldn't load the queue"
               action={
                 <Button onClick={() => void queue.refetch()}>Retry</Button>
               }

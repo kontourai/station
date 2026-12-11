@@ -53,6 +53,7 @@ export function useChatDockOverlays({
   setDeviceSetting,
   setShowNewChatModalState,
   hasConversationIntent,
+  transcriptChatLink,
   onReaderIntent,
   hostSessionRef,
   workingParentPending = false,
@@ -63,6 +64,7 @@ export function useChatDockOverlays({
   setDeviceSetting: DeviceSettingsActions['setDeviceSetting'];
   setShowNewChatModalState: (open: boolean) => void;
   hasConversationIntent: boolean;
+  transcriptChatLink?: boolean;
   onReaderIntent: () => void;
   hostSessionRef?: RefObject<WorkingParent | null>;
   /**
@@ -89,6 +91,14 @@ export function useChatDockOverlays({
     SurfaceIntentRecord & { workingSessionId?: string }
   >();
   const consumeIntent = regionModel?.consumeSurfaceIntent;
+  const wasTranscriptChatLink = useRef(false);
+  useEffect(() => {
+    if (wasTranscriptChatLink.current && !transcriptChatLink) {
+      setImportedSessionId(null);
+      setReaderSurfaceIntent(undefined);
+    }
+    wasTranscriptChatLink.current = Boolean(transcriptChatLink);
+  }, [transcriptChatLink]);
   useEffect(() => {
     if (!incoming?.session) return;
     const opensChild = Boolean(
@@ -183,10 +193,38 @@ export function useChatDockOverlays({
   // opened hands its text back to that sender instead. It lives as long as
   // this dock does.
   const keptNewChatText = useRef(new Map<string, string>());
-  const keptNewChatTextFor = useCallback(
-    (scope: string) => keptNewChatText.current.get(scope),
-    [],
-  );
+  const startingDraftTexts = useRef(new Map<string, Set<string>>());
+  const activeDraftStart = useRef<{ text: string } | undefined>(undefined);
+  const keptNewChatTextFor = useCallback((scope: string) => {
+    const text = keptNewChatText.current.get(scope);
+    return text && !startingDraftTexts.current.get(scope)?.has(text)
+      ? text
+      : undefined;
+  }, []);
+  const reserveNewChatText = useCallback((scope: string, text: string) => {
+    const reserved = startingDraftTexts.current.get(scope) ?? new Set<string>();
+    if (reserved.has(text)) return undefined;
+    reserved.add(text);
+    startingDraftTexts.current.set(scope, reserved);
+    const draft = { text };
+    activeDraftStart.current = draft;
+    let settled = false;
+    return (outcome: 'in-chat' | 'unconfirmed' | 'keep-current') => {
+      if (settled) return;
+      if (activeDraftStart.current === draft)
+        activeDraftStart.current = undefined;
+      if (outcome !== 'unconfirmed') {
+        settled = true;
+        reserved.delete(text);
+        if (!reserved.size) startingDraftTexts.current.delete(scope);
+      }
+      if (
+        outcome !== 'keep-current' &&
+        keptNewChatText.current.get(scope) === text
+      )
+        keptNewChatText.current.delete(scope);
+    };
+  }, []);
   // Whether the open request is a plain one, which takes the kept text.
   const [newChatRestoresKept, setNewChatRestoresKept] = useState(false);
   const [newChatStartWithDefault, setNewChatStartWithDefault] = useState(false);
@@ -220,6 +258,8 @@ export function useChatDockOverlays({
     ) => {
       const closingText = newChatDraftText.current;
       const scope = newChatScopeRef?.current ?? '';
+      const closingStart = activeDraftStart.current;
+      activeDraftStart.current = undefined;
       // A bound start is reported accepted only once its first send is admitted
       // (the dock takes the callback when it starts the chat, see
       // `takeNewChatBoundStart`). One still here when its draft closes as
@@ -231,9 +271,18 @@ export function useChatDockOverlays({
         newChatOnClosed.current(closedAs, closingText);
       else if (closedAs === 'started') keptNewChatText.current.delete(scope);
       else if (closingText !== undefined) {
-        if (closingText.trim()) keptNewChatText.current.set(scope, closingText);
-        else keptNewChatText.current.delete(scope);
+        if (
+          closingText.trim() &&
+          closingText !== closingStart?.text &&
+          !startingDraftTexts.current.get(scope)?.has(closingText)
+        )
+          keptNewChatText.current.set(scope, closingText);
+        else if (!closingText.trim()) keptNewChatText.current.delete(scope);
       }
+      const restoredText =
+        open && !newChatIntentCarriesPayload(options)
+          ? keptNewChatTextFor(scope)
+          : undefined;
       newChatDraftText.current = undefined;
       newChatDraftHasFiles.current = false;
       newChatDraftReported.current = false;
@@ -241,8 +290,7 @@ export function useChatDockOverlays({
         open &&
         (Boolean(options?.initialPrompt?.trim()) ||
           (options?.initialFiles?.length ?? 0) > 0 ||
-          (!newChatIntentCarriesPayload(options) &&
-            Boolean(keptNewChatText.current.get(scope)?.trim())));
+          Boolean(restoredText?.trim()));
       newChatOnClosed.current = open ? options?.onClosed : undefined;
       setNewChatTaskShaping(open && options?.taskShaping === true);
       setNewChatInitialPrompt(open ? options?.initialPrompt : undefined);
@@ -267,7 +315,12 @@ export function useChatDockOverlays({
       }
       setShowNewChatModalState(open);
     },
-    [setShowNewChatModalState, onReaderIntent, newChatScopeRef],
+    [
+      setShowNewChatModalState,
+      onReaderIntent,
+      newChatScopeRef,
+      keptNewChatTextFor,
+    ],
   );
 
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -354,6 +407,7 @@ export function useChatDockOverlays({
     newChatInitialPrompt,
     newChatRestoresKept,
     keptNewChatTextFor,
+    reserveNewChatText,
     newChatInitialFiles,
     newChatSelection,
     newChatHandoff,

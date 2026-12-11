@@ -1,0 +1,7 @@
+{
+  "revision": "ba255324a98e910e457361beacfac3fa919df927",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Override file reader now validates entries field by field; the documented engine/model override behavior is unchanged.","inputs":["docs/guides/agent-configuration.md"]}
+  ]
+}

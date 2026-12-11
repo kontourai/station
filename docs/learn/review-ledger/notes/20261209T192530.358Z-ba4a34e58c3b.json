@@ -1,0 +1,13 @@
+{
+  "revision": "2f88d6395bcd940250d05ad9b2f0ea074014e697",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the failed-read title changed, from 'Unable to load chats' to 'Couldn't load chats', to match the copy rule. Searched the citing pages for 'Unable to load', 'Couldn't load' and 'load chats': neither quotes the title, and no claim about the palette's behaviour changes.","inputs":["src-ui/src/components/chat-dock/ChatPalette.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only the failed-read title changed, from 'Unable to load chats' to 'Couldn't load chats', to match the copy rule. Searched the citing pages for 'Unable to load', 'Couldn't load' and 'load chats': neither quotes the title, and no claim about the palette's behaviour changes.","inputs":["src-ui/src/components/chat-dock/ChatPalette.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the failed-read title changed, from 'Unable to load chats' to 'Couldn't load chats', to match the copy rule. Searched the citing pages for 'Unable to load', 'Couldn't load' and 'load chats': neither quotes the title, and no claim about the project chat lists changes.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only the failed-read title changed, from 'Unable to load chats' to 'Couldn't load chats', to match the copy rule. Searched the citing pages for 'Unable to load', 'Couldn't load' and 'load chats': neither quotes the title, and no claim about the project chat lists changes.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]}
+  ]
+}

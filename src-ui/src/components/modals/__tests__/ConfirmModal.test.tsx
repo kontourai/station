@@ -134,6 +134,36 @@ describe('ConfirmModal focus contract (station#1110)', () => {
     fireEvent.keyDown(cancel, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(cancel);
   });
+
+  // A focused button that becomes disabled drops its focus onto the page,
+  // where Escape and Tab no longer reach the dialog (#5990). It happens when
+  // a confirmed action fails and the dialog then blocks a second try.
+  test('a confirm button that becomes disabled while focused hands its focus to Cancel', () => {
+    const { rerender } = render(<TriggerHarness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove connection' }));
+    const confirm = screen.getByRole('button', { name: 'Remove' });
+    confirm.focus();
+    expect(document.activeElement).toBe(confirm);
+
+    rerender(<TriggerHarness confirmDisabled />);
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Cancel' }),
+    );
+  });
+
+  test('a confirm button disabled while focus is elsewhere in the dialog leaves it there', () => {
+    const { rerender } = render(<TriggerHarness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove connection' }));
+    const close = screen.getByRole('button', {
+      name: 'Close Remove Connection',
+    });
+    close.focus();
+
+    rerender(<TriggerHarness confirmDisabled />);
+
+    expect(document.activeElement).toBe(close);
+  });
 });
 
 describe('ConfirmModal portal containment (station#1111)', () => {
@@ -257,13 +287,9 @@ describe('ConfirmModal role', () => {
       onCancel: () => {},
     };
     const view = render(<ConfirmModal {...props} />);
-    expect(screen.getByRole('dialog').closest('.responsive-sheet')).toBeNull();
+    expect(screen.getByRole('dialog').closest('.confirm-extra')).toBeNull();
 
-    view.rerender(
-      <ConfirmModal {...props} overlayClassName="responsive-sheet" />,
-    );
-    expect(
-      screen.getByRole('dialog').closest('.responsive-sheet'),
-    ).not.toBeNull();
+    view.rerender(<ConfirmModal {...props} overlayClassName="confirm-extra" />);
+    expect(screen.getByRole('dialog').closest('.confirm-extra')).not.toBeNull();
   });
 });

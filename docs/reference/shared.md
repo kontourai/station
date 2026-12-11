@@ -22,9 +22,12 @@ For runtime helpers, use explicit subpaths:
 - `@kontourai/station-shared/git`
 - `@kontourai/station-shared/mcp` — also `setRemoteTransportFetchPolicy`, through which the server pins catalog-supplied remote servers to checked addresses
 - `@kontourai/station-shared/git-no-global-config` — `NO_GLOBAL_GIT_CONFIG_ENV`, the environment (`GIT_CONFIG_GLOBAL` set to the empty string, `GIT_CONFIG_NOSYSTEM=1`) that makes a git step skip the global and system configuration files, as every offline repository-acquisition step and the workspace-package runner's non-content-policy steps use it. The sources a step still reads are the repository's own configuration (`.git/config`, and its worktree and include files) and the command line (`-c`, `GIT_CONFIG_COUNT` pairs the caller set). The empty string, not the null device (which Git for Windows cannot open as config) and not a file (a mutable input). It exports `omitEnv`, `overlayEnv`, `readEnv` and `foldEnvName`, which compare environment names the way the host does (case-insensitively on Windows), so an override replaces every spelling of the name and the child sees exactly one; a single layer that spells a name twice keeps the last spelling, and `readEnv` reports that one
+- `@kontourai/station-shared/active-local-station` — Node-only `<home>/runtime/active-local.json`, the loopback API base and owner pid of the Station serving a home: owner-only atomic publish that replaces any existing record, owner-exact removal, and the reader `station environment offer` and `station core` use. `station start` publishes for its child; a desktop sidecar publishes for itself when its shell sets `STATION_PUBLISH_ACTIVE_LOCAL=1`
+- `@kontourai/station-shared/tailscale` — Node-only Tailscale access shared by the server and CLI: the reviewed executable list (the macOS app bundle, then `tailscale` on PATH), a bounded non-throwing runner, and the MagicDNS and Serve-status readers, including `parseServeOwnedOrigins`, the rule for which Serve addresses serve only this Station
 - `@kontourai/station-shared/remote-address-guard` — Node-only private and loopback address rules and `createAddressPinnedFetch`, which resolves each hostname once per connection, refuses any private answer unless allowed, and connects only to the checked addresses
 - `@kontourai/station-shared/mcp-tool-selection` — browser-safe original/qualified/runtime MCP identities and selection matching
 - `@kontourai/station-shared/thread-usage-tree` — the conversation usage tree fold and the per-engine rules for how a subagent's usage relates to its parent's
+- `@kontourai/station-shared/usage-pricing-snapshot` — prices a usage observation from a captured snapshot for the receipt and reply projections. It preserves currency and price provenance without a catalog read.
 - `@kontourai/station-shared/display-text` — browser-safe display form for untrusted text on a one-line surface: bidi controls removed, control characters as spaces, the line split approval surfaces share, and code-point truncation
 - `@kontourai/station-shared/display-reveal` — for raw views: `revealHiddenCharacters` and friends show hidden characters as visible `«U+XXXX»` tokens (a separate subpath so the one-line display form can ship in an entry bundle without it)
 - `@kontourai/station-shared/release-version-order` — browser-safe Station release order (`compareStationReleaseVersions`), plus `clientVersionInHostOrder`, which writes a client build's version in the host stream's shape so a client can compare itself with the server it reaches
@@ -45,6 +48,17 @@ The browser-safe `@kontourai/station-shared/html-reply-document` subpath builds
 the restrictive page document and page-only proxy bootstrap used by the
 [HTML reply sandbox](../decisions/html-replies.md). It also validates bounded page references for event-window projection. It
 carries no MCP tool or session bridge and does not publish or store pages.
+
+## Sample workspace
+
+`@kontourai/station-shared/sample-workspace` exports
+[`createSampleWorkspaceSeed(now?)`](../../packages/shared/src/sample-workspace/index.ts).
+Pass a fixed date for repeatable captures or omit it to use the viewer’s clock.
+The seed joins fictional Projects, Tasks and Sessions by ID and includes
+transcripts, gate and review receipts, pending approvals, plan progress and
+activity. Keep `isSample` and `sampleLabel` when adapting records for display.
+The unpaired tour and the Gallery’s sample automation use the seed’s `firstRun`
+selection. Learn atlas and static demo adapters can import the same subpath.
 
 ## Recorded MCP app results
 
@@ -641,6 +655,7 @@ interface KnowledgeDocumentMeta {
   source: 'upload' | 'directory-scan' | 'sync';
   chunkCount: number;
   contentHash?: string;
+  sourceHash?: string;
   createdAt: string;
   updatedAt?: string;
   metadata?: Record<string, any>;
@@ -723,11 +738,17 @@ interface ProjectMetadata {
   workingDirectory?: string;
   layoutCount: number;
   hasKnowledge: boolean;
+  defaultApprovalMode?: ProjectChatApprovalPosture;
+  defaultApprovalModeSelection?: ProjectChatDefaultSelection;
   defaultProviderId?: string;
   position?: number;
   lifecycle?: ProjectLifecycle; // paused or archived; absent is active
 }
 ```
+
+The operator's Project list includes saved approval fields when set. Read
+`GET /api/projects/:slug/chat-defaults` for the mode resolved for the caller,
+including their last-used mode when the Project uses that setting.
 
 Operator Project lists and details may return `derivedIcon` from repository
 artwork under 12 KiB without saving it. Explicit `icon` and `iconDisabled` take

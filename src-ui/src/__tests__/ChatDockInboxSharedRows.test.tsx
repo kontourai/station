@@ -183,7 +183,7 @@ function renderSheetHost(
   );
 }
 
-function expectSharedRowAnatomy(root: ParentNode, recency = '1m ago') {
+function expectSharedRowAnatomy(root: ParentNode) {
   // One shared row implementation: the class family is the contract.
   expect(root.querySelector('.chat-dock-inbox__row')).not.toBeNull();
   expect(root.querySelector('.inbox-row__agent')?.textContent).toBe(
@@ -192,11 +192,8 @@ function expectSharedRowAnatomy(root: ParentNode, recency = '1m ago') {
   expect(root.querySelector('.inbox-row__project')?.textContent).toBe(
     'Shared project',
   );
-  // The ladder's word, not the raw wire enum — AND the recency in the meta
-  // line's slot: a status row used to drop its time entirely, leaving "how
-  // long has it sat like this?" unanswerable from the inbox.
-  expect(root.querySelector('.inbox-row__word')?.textContent).toBe('Running');
-  expect(root.querySelector('.inbox-row__time')?.textContent).toBe(recency);
+  expect(root.querySelector('.inbox-row__word')?.textContent).toBe('Idle');
+  expect(root.querySelector('.inbox-row__time')?.textContent).toBe('1m ago');
 }
 
 describe('shared inbox rows render in both hosts (station#3312)', () => {
@@ -477,7 +474,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
       />,
     );
 
-    expect(screen.getByText('No chats yet.')).toBeTruthy();
+    expect(screen.getByText('No chats yet')).toBeTruthy();
     expect(screen.queryByText('No work in this filter.')).toBeNull();
   });
 
@@ -908,7 +905,9 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
   );
 
   it('desktop panel host renders the shared anatomy', () => {
-    const { container } = renderPanelHost(workItem());
+    const { container } = renderPanelHost(
+      workItem({ lifecycleLabel: 'Ready' }),
+    );
     expectSharedRowAnatomy(container);
     expect(
       screen.getByRole('button', {
@@ -918,7 +917,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
   });
 
   it('sheet host renders the same shared anatomy with touch chrome', () => {
-    renderSheetHost(workItem());
+    renderSheetHost(workItem({ lifecycleLabel: 'Ready' }));
     const dialog = screen.getByRole('region', { name: 'Chats' });
     expectSharedRowAnatomy(dialog);
     expect(

@@ -41,7 +41,7 @@
   border-radius: 4px;
   background: var(--bg-input);
   color: var(--text-secondary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
 .queued-message__order {
@@ -191,7 +191,7 @@
   border: none;
   background: none;
   color: var(--text-muted);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   line-height: 1;
   opacity: 0.6;
   cursor: pointer;
@@ -220,7 +220,7 @@
   align-items: center;
   gap: 8px;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--st-meta);
   color: var(--text-secondary);
 }
 
@@ -231,7 +231,7 @@
   align-items: center;
   gap: 8px;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--st-meta);
   color: var(--k-text-muted, var(--text-secondary));
 }
 
@@ -757,21 +757,21 @@
 }
 
 .queued-messages[data-next-first] .queued-message__steer {
-  color: var(--k-action-contrast);
+  color: var(--st-on-accent);
 }
 
 .queued-messages[data-next-first] .queued-message__steer::before {
   border-color: transparent;
-  background: var(--k-action);
+  background: var(--st-accent);
 }
 
 .queued-messages[data-next-first] .queued-message__steer:not(:disabled):hover {
-  color: var(--k-action-contrast);
+  color: var(--st-on-accent);
 }
 
 .queued-messages[data-next-first]
   .queued-message__steer:not(:disabled):hover::before {
-  background: color-mix(in srgb, var(--k-action) 85%, var(--k-text));
+  background: color-mix(in srgb, var(--st-accent) 85%, var(--k-text));
 }
 
 .queue-swipe-row {

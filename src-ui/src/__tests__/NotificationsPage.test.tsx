@@ -2,6 +2,10 @@
  * @vitest-environment jsdom
  */
 
+import {
+  ConnectionStore,
+  ConnectionsProvider,
+} from '@kontourai/station-connect';
 import type { AttentionProjection } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
@@ -31,6 +35,9 @@ let sessions: OrchestrationSessionSummary[] = [];
 // The person's own feed (#4799), at the SDK boundary.
 let personFeed: Notification[] = [];
 let personFeedPending = false;
+let personFeedFailed = false;
+let personFeedError: unknown = new TypeError('Failed to fetch');
+const refetchPersonFeed = vi.fn();
 let hostScope = true;
 const markPersonRead = vi.fn(async () => 'read');
 
@@ -114,6 +121,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
       mutate: action,
     }),
     DevicePairingRequestActionError: class extends Error {},
+    StationStepUpRequiredError: sdk.StationStepUpRequiredError,
     useConfirmDevicePairingRequestMutation: () => ({
       isPending: false,
       error: null,
@@ -131,19 +139,28 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     }),
     acknowledgeAttentionItem: sdkMocks.acknowledgeAttentionItem,
     usePersonNotificationsQuery: () =>
-      personFeedPending
+      personFeedFailed
         ? {
             data: undefined,
-            isError: false,
+            isError: true,
+            error: personFeedError,
             isSuccess: false,
-            refetch: vi.fn(),
+            isFetching: false,
+            refetch: refetchPersonFeed,
           }
-        : {
-            data: personFeed,
-            isError: false,
-            isSuccess: true,
-            refetch: vi.fn(),
-          },
+        : personFeedPending
+          ? {
+              data: undefined,
+              isError: false,
+              isSuccess: false,
+              refetch: vi.fn(),
+            }
+          : {
+              data: personFeed,
+              isError: false,
+              isSuccess: true,
+              refetch: vi.fn(),
+            },
     useMarkPersonNotificationReadMutation: () => ({
       mutateAsync: markPersonRead,
     }),
@@ -177,11 +194,15 @@ import { NotificationsPage } from '../pages/NotificationsPage';
 
 function renderPage() {
   const client = new QueryClient();
-  const view = render(
+  const connections = new ConnectionStore({ storageKey: 'notifications-test' });
+  const page = () => (
     <QueryClientProvider client={client}>
-      <NotificationsPage />
-    </QueryClientProvider>,
+      <ConnectionsProvider store={connections}>
+        <NotificationsPage />
+      </ConnectionsProvider>
+    </QueryClientProvider>
   );
+  const view = render(page());
   return {
     ...view,
     /**
@@ -189,12 +210,7 @@ function renderPage() {
      * refetch a mutation's `invalidateQueries` triggers. A fresh element is
      * required: React bails out of a re-render handed the identical element.
      */
-    refresh: () =>
-      view.rerender(
-        <QueryClientProvider client={client}>
-          <NotificationsPage />
-        </QueryClientProvider>,
-      ),
+    refresh: () => view.rerender(page()),
   };
 }
 
@@ -256,6 +272,9 @@ describe('NotificationsPage', () => {
     sessions = [];
     personFeed = [];
     personFeedPending = false;
+    personFeedFailed = false;
+    personFeedError = new TypeError('Failed to fetch');
+    refetchPersonFeed.mockClear();
     hostScope = true;
     markPersonRead.mockClear();
     clearActivity.mockReset();
@@ -359,12 +378,21 @@ describe('NotificationsPage', () => {
     fireEvent.click(
       within(attentionSection).getByRole('button', { name: 'Review' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    const review = within(screen.getByRole('dialog', { name: /Test Phone/ }));
+    const number = review.getByRole('textbox', {
+      name: 'Number shown on the device',
+    });
+    expect((number as HTMLInputElement).value).toBe('');
+    fireEvent.click(review.getByRole('button', { name: 'Approve' }));
+    expect(confirmPairing).not.toHaveBeenCalled();
+    expect(review.getByRole('alert').textContent).toBe('Type all six digits.');
+    fireEvent.change(number, { target: { value: '482913' } });
+    fireEvent.click(review.getByRole('button', { name: 'Approve' }));
     expect(confirmPairing).toHaveBeenCalledWith(
-      'pair-req-1',
+      { requestId: 'pair-req-1', scope: undefined, matchNumber: '482913' },
       expect.anything(),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+    fireEvent.click(review.getByRole('button', { name: 'Deny' }));
     expect(denyPairing).toHaveBeenCalledWith('pair-req-1', expect.anything());
     // The mirror notification does not double up in the activity list.
     expect(screen.getByText(/Showing 0 of 0 activity items/)).toBeTruthy();
@@ -400,9 +428,14 @@ describe('NotificationsPage', () => {
     expect(denyPairing).not.toHaveBeenCalled();
     if (!target) throw new Error('Target pairing card missing');
     fireEvent.click(within(target).getByRole('button', { name: 'Review' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    const review = within(screen.getByRole('dialog', { name: /pair-target/ }));
+    fireEvent.change(
+      review.getByRole('textbox', { name: 'Number shown on the device' }),
+      { target: { value: '159284' } },
+    );
+    fireEvent.click(review.getByRole('button', { name: 'Approve' }));
     expect(confirmPairing).toHaveBeenCalledWith(
-      'pair-target',
+      { requestId: 'pair-target', scope: undefined, matchNumber: '159284' },
       expect.anything(),
     );
   });
@@ -662,6 +695,46 @@ describe('NotificationsPage', () => {
     },
   );
 
+  test('reversed dates from a link are put in order on load, so no date field is invalid until the person edits one', () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/notifications?from=2026-08-20&to=2026-08-10',
+    );
+    // Some activity, so the page shows its filter bar and not the empty state.
+    const at = '2026-08-15T12:00:00.000Z';
+    notifications = [
+      {
+        id: 'pairing-range',
+        source: 'device-pairing',
+        category: 'pairing-request',
+        title: 'Pixel pairing expired',
+        priority: 'normal',
+        status: 'expired',
+        createdAt: at,
+        updatedAt: at,
+      },
+    ];
+    renderPage();
+    const from = screen.getByLabelText('From') as HTMLInputElement;
+    const to = screen.getByLabelText('To') as HTMLInputElement;
+    // Swapped into order, so the range is usable and nothing is red.
+    expect(from.value).toBe('2026-08-10');
+    expect(to.value).toBe('2026-08-20');
+    expect(from.getAttribute('aria-invalid')).toBe('false');
+    expect(to.getAttribute('aria-invalid')).toBe('false');
+    expect(screen.queryByText('From date must be on or before To date.')).toBe(
+      null,
+    );
+    // The person edits From past To: now, and only now, the range is invalid.
+    fireEvent.change(from, { target: { value: '2026-08-25' } });
+    expect(from.getAttribute('aria-invalid')).toBe('true');
+    expect(to.getAttribute('aria-invalid')).toBe('true');
+    expect(
+      screen.getByText('From date must be on or before To date.'),
+    ).toBeTruthy();
+  });
+
   test('filters both inbox sections and stores shareable filters in the URL', () => {
     const timestamp = '2026-08-11T12:00:00.000Z';
     attention = {
@@ -752,13 +825,46 @@ describe('NotificationsPage', () => {
     });
   });
 
+  test('a failed For you feed says it could not load mentions, with the one Retry', () => {
+    personFeedFailed = true;
+
+    renderPage();
+
+    const forYou = screen
+      .getByRole('heading', { name: 'For you' })
+      .closest('section');
+    expect(forYou?.textContent).toContain("Couldn't load mentions");
+    expect(forYou?.textContent).not.toContain('could not be loaded');
+    fireEvent.click(
+      within(forYou as HTMLElement).getByRole('button', { name: 'Retry' }),
+    );
+    expect(refetchPersonFeed).toHaveBeenCalledOnce();
+  });
+
+  test('a For you feed Station refused (403) shows the failure and no Retry', () => {
+    personFeedFailed = true;
+    personFeedError = Object.assign(new Error('Forbidden'), {
+      status: 403,
+      stationEnvelope: true,
+    });
+
+    renderPage();
+
+    const forYou = screen
+      .getByRole('heading', { name: 'For you' })
+      .closest('section') as HTMLElement;
+    expect(forYou.textContent).toContain("Couldn't load mentions");
+    expect(within(forYou).queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
   test('reports notification loading failures and retries both sources', () => {
     notificationsError = new Error('Notification service unavailable');
 
     renderPage();
 
-    expect(screen.getByText('Unable to load notifications')).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText("Couldn't load notifications")).toBeTruthy();
+    // Station named no cause, so the Retry button says it all.
+    expect(screen.queryByText('Try again in a moment.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(invalidateQueries).toHaveBeenCalledWith({
@@ -778,7 +884,7 @@ describe('NotificationsPage', () => {
 
     renderPage();
 
-    expect(screen.getByText('Unable to load notifications')).toBeTruthy();
+    expect(screen.getByText("Couldn't load notifications")).toBeTruthy();
     // The title is the page frame's (page-frame-registry.ts) and never
     // depended on the read; what this page must keep publishing on a
     // failure is its own header action.

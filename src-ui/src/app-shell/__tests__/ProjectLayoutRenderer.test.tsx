@@ -488,7 +488,7 @@ describe('ProjectLayoutRenderer', () => {
     [
       'the catalog failing',
       { isError: true, entries: [], refetch: vi.fn() },
-      'Couldn’t load coding workspace',
+      "Couldn't load coding workspace",
     ],
     ['no Coding occurrence', { entries: [] }, 'Coding workspace unavailable'],
   ])('%s still shows the one centre Chat', (_state, catalog, text) => {
@@ -918,7 +918,7 @@ describe('ProjectLayoutRenderer', () => {
     render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />);
 
     expect(screen.getByRole('alert').textContent).toContain(
-      'Couldn’t load coding workspace',
+      "Couldn't load coding workspace",
     );
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
@@ -968,7 +968,7 @@ describe('ProjectLayoutRenderer', () => {
       <ProjectLayoutRenderer projectSlug="project-route" layoutSlug="coding" />,
     );
 
-    expect(screen.queryByText('Couldn’t load coding workspace')).toBeNull();
+    expect(screen.queryByText("Couldn't load coding workspace")).toBeNull();
     // The Coding occurrence is the layout's Chat position: the stack's Chat
     // page, never a pane of the host.
     expect(screen.getByTestId('coding-center-chat')).toBeTruthy();
@@ -1086,11 +1086,12 @@ describe('ProjectLayoutRenderer', () => {
     expect(screen.getByText(/Hosted 3008a697/)).toBeTruthy();
     // Files, diff and terminal remain available with previews off.
     expect(screen.getByText(/instances 3/)).toBeTruthy();
-    expect(screen.getByText('Diff unavailable')).toBeTruthy();
-    expect(
-      screen.getByText(/Choose a Git repository before opening this pane/),
-    ).toBeTruthy();
-    expect(screen.getByText(/Next: Select Git repository/)).toBeTruthy();
+    // No repository is a fact about the project: one line and one action, not
+    // "Diff unavailable… Next: Select Git repository".
+    expect(screen.getByText('This project has no Git repository')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add repository' })).toBeTruthy();
+    expect(screen.queryByText('Diff unavailable')).toBeNull();
+    expect(screen.queryByText(/Next: Select Git repository/)).toBeNull();
   });
 
   function codingCatalog() {

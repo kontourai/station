@@ -11,18 +11,19 @@ import { PageSection } from '../../components/PageSection';
 import { JobDetail } from '../../components/scheduler/JobDetail';
 import { useDeepLinkRunFocus } from '../../components/scheduler/useDeepLinkRunFocus';
 import {
-  describeReadFailure,
   Empty,
-  ErrorState,
+  HeldReadNote,
+  ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../../components/state';
 import { useRunsQuery } from '../../hooks/useScheduler';
+import { durationText } from '../../utils/runTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { runMoment } from './AutomationFacts';
 import {
   type AutomationRun,
   automationRuns,
-  durationText,
   findRunTarget,
   runDestination,
   runsSummary,
@@ -39,7 +40,7 @@ const OUTCOME_WORDS: Record<AutomationRun['outcome'], string> = {
   failed: 'Failed',
   skipped: 'Skipped',
   unknown: 'Outcome unknown',
-  running: 'Running',
+  running: WORK_STATUS_WORDS.working,
 };
 
 function RunOutcomeGlyph({ outcome }: { outcome: AutomationRun['outcome'] }) {
@@ -175,12 +176,7 @@ export function AutomationRunsSection({
   // A read that failed stays a failure while it is retried (the card does not
   // flicker to a skeleton), and neither it nor a read still on the wire is
   // ever said as "hasn't run yet": only a read that answered empty is.
-  const retained = useRetainedReadFailure(query);
-  const failure =
-    retained ??
-    (query.error
-      ? { error: query.error, retrying: query.fetchStatus !== 'idle' }
-      : null);
+  const failure = useRetainedReadFailure(query, { held: true });
   const waiting =
     rows.length === 0 && (query.isPending || !query.isFetchedAfterMount);
   const runMissing =
@@ -190,25 +186,27 @@ export function AutomationRunsSection({
     query.isFetchedAfterMount &&
     !findRunTarget(allRows, runTarget);
 
-  // A failed read says so with a Retry, in the card's own place: alone when
-  // there is nothing cached to show, above the cached runs otherwise.
+  // A read that failed with nothing cached to show is the family's failure row
+  // and Retry, alone in the card. Runs held from an earlier answer keep their
+  // place, with the one held note above them ("From 4:52 PM · Refresh", or
+  // "Offline · from 4:52 PM" with no action).
   const failureNotice = failure ? (
-    <ErrorState
+    <ReadFailure
       className="automation-page__notice"
-      variant="compact"
-      title="Run history unavailable"
-      description={describeReadFailure(failure.error)}
-      action={
-        <Button
-          size="sm"
-          pending={failure.retrying}
-          onClick={() => void query.refetch()}
-        >
-          Retry
-        </Button>
-      }
+      thing="run history"
+      failure={failure}
+      onRetry={() => void query.refetch()}
     />
   ) : null;
+  const heldNote = (
+    <HeldReadNote
+      className="automation-page__notice"
+      since={query.dataUpdatedAt}
+      failed={Boolean(failure)}
+      retrying={failure?.retrying ?? false}
+      onRefresh={failure?.retryable ? () => void query.refetch() : undefined}
+    />
+  );
 
   let body: React.ReactNode;
   if (failure && rows.length === 0) body = failureNotice;
@@ -219,7 +217,7 @@ export function AutomationRunsSection({
   else
     body = (
       <>
-        {failureNotice}
+        {heldNote}
         <div className="automation-page__strip">
           <OutcomeCells
             outcomes={outcomes}

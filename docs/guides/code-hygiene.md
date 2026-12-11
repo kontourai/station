@@ -12,7 +12,8 @@ repository against a pinned list.
 
 ## Executable source and contract-test policies
 
-Station pins the registry-published Veritas 1.12.2 package and Oxlint 1.96.0.
+Station pins the registry-published Veritas and Oxlint versions in
+[`package.json`](../../package.json).
 The public `@kontourai/veritas/hygiene/oxlint` plugin is configured by
 `config/code-hygiene.oxlint.json`; the `code-hygiene` Repo Standard selects its
 `npm run lint:hygiene` Evidence Check. That check is required in readiness,
@@ -98,7 +99,7 @@ Run every check with `npm run hygiene:report`, or one with its own script.
 | `npm run hygiene:markers` | Markers whose issue is closed, markers citing a missing number or a pull request, malformed markers, and `STATION_FEATURES` flags without an adjacent `SUNSET` marker. | Comments and Markdown prose in tracked files (fixtures excluded); issue state from GitHub in batched GraphQL requests; flags from the syntax tree of `src-server` code that reads `STATION_FEATURES`. |
 | `npm run hygiene:issue-refs` | Bare `#N`, `station#N`, `kontourai/station#N` and issue URLs whose number is above the highest issue or pull request number in this repository. | Comments and Markdown prose; one GitHub request for the highest number. |
 | `npm run hygiene:plan-labels` | Private plan identifiers, `--plan.md` file names, wave, track and review-round labels, delta-review labels, and severity tags such as `MED-4`. | Comments and Markdown prose outside tests and fixtures. |
-| `npm run hygiene:module-ownership` | Directories under `src-server/services/` and `packages/` that are named neither in the [module map](../architecture/module-map.md) nor by their own `README.md`. | The tracked tree and the module map text. |
+| `npm run hygiene:module-ownership` | Directories under `src-server/services/` and `packages/` that are named neither in the [module map](../architecture/module-map.md) nor by their own `README.md`. | The tracked tree and the index and subsystem map text. |
 | `npm run hygiene:design-status` | Design and plan documents with no status line, an open status (proposed, draft, active, blocked, in progress) whose cited issues are all closed, or an open status that cites no issue in this repository. | `docs/design/*.md` and `docs/plans/*.md` banners; issue state from GitHub. |
 | `npm run hygiene:evidence-retention` | Dated evidence directories without a retention line, and retention dates that have passed. | Directories under `docs/reviews/`, `docs/strategy/onboarding-*`, `docs/strategy/dogfood`, `docs/strategy/catches`, and any directory named `*-YYYYMMDD`. |
 
@@ -211,25 +212,42 @@ composite widget controls are separate interaction patterns. In the shell a
 state is a `StatusChip`, a kind or scope a `Tag` and a number a `Count`, and
 `Button` has four variants (`primary`, `secondary`, `ghost`, `danger`) in two
 sizes; `lint:component-style` reads those components through renamed imports,
-namespace imports (of a module that owns a `Button`, or the kit for badges)
-and one-hop aliases (`const Action = Button`, `const Action = UI . Button`).
-An alias resolves in the scope it is written in. The nearest enclosing block,
+namespace imports (of a module that owns a `Button`, or the kit for badges),
+one-hop aliases (`const Action = Button`, `const Action = UI . Button`), a
+member taken from a namespace (`const { Button } = UI`), a variable that is
+assigned later, whether it was declared bare or with another value
+(`var Action; Action = Button`, `let Action = Link; Action = Button`) and a
+local component that passes its props to the shared `Button`, by spread or by
+name (`function Button(props) { return <SharedButton {...props} /> }`,
+`<SharedButton variant={props.variant} />`). A write counts for a variable only
+when it resolves to that variable's own binding: an assignment to a `let` of the
+same name in a nested block or function is that block's variable. A forwarded
+prop counts only where its name still means the parameter, and a quoted key
+(`{ "variant": choice }`) is read by its value. A named import is read by the symbol it
+imports and the module it comes from, never by the local name: `import { Field
+as Button }` is a Field. An alias resolves in the scope it is written in. The nearest enclosing block,
 function or file that declares the name wins, so an alias in one function never
 reaches a same-named parameter or variable in another, and an inner `const`,
-`let`, import or parameter hides an outer alias. The resolver treats `var` as
-block-scoped, so a `var` declared inside a nested block does not hide an outer
-alias for code after that block. Station's TSX declares no `var`. Namespace and
-member names are read from the syntax tree, so spacing and line breaks around
-the dot do not matter. A name that is not a named or namespace import or a
-one-hop alias is matched by its own spelling. That covers an undeclared name, a
-default import, a parameter, a destructured binding, and a local function or
-class, so a parameter named `Button` is read as a Button. The operands that can supply a prop's
+`let`, import or parameter hides an outer alias. A `var` belongs to its function, so it hides an outer alias for the whole
+function, not only the block it is written in. Namespace and member names are
+read from the syntax tree, so spacing and line breaks around the dot do not
+matter. A name the file declares as something else (a parameter, a destructured
+binding, a local function or class, a variable that is not an alias) is not the
+shared component, whatever it is called, and a default import is a Button only
+when its module owns one. Only a name the file never declares is matched by its
+own spelling. The operands that can supply a prop's
 value are both conditional branches, both sides of `||` and `??`, and the right
 side of `&&` and of a comma expression; the condition of a conditional, a
 comparison and the left side of `&&` never become the value, so an alias does
 not hide a kit badge or a retired variant and a comparison against `"link"` is
 not one. The CSS ratchet
 reads CSS number syntax, exponents included (`1e2%`, `7e2`).
+
+`npm run ui-css-slop:ratchet` checks each stylesheet for new class roots
+ending in `-pill`, `-badge` or `-chip`, including roots used only by their
+modifiers or elements. Use `StatusChip`, `Tag` or `Count` for the shared
+appearance. When a root goes away, `npm run ui-css-slop:ratchet -- --update`
+removes it from the baseline. The update command rejects new roots.
 
 Shared token definitions come from `@kontourai/ui`. Legacy Station spacing
 names are compatibility aliases mapped by value, not by suffix: old
@@ -243,23 +261,30 @@ feature-specific geometry are not blanket utility conversions.
 and CSS, including untracked non-ignored source. Its baseline names each
 inherited file/signature: new legacy-token references (pre-`--k-*` families:
 space, text, radius, font, background, border, accent, color, status and shadow), standard-action
-native-button recipes, native `dialog`/`alertdialog` shells and `role="alert"`
-elements that hold their own button fail. Each finding prints its own fix.
-For an alert that offers a retry or other recovery, use `ErrorState` with an
-`action` (`variant="compact"` inline). When the action is not a recovery (a
-dismiss, a conflict choice, navigation), add the file/signature to the baseline
-and state the reason in the pull request. Native switches, menu triggers, ordinary
+native-button recipes, native `dialog`/`alertdialog` shells, JSX literals
+`role="alert"` outside the canonical owner, alerts that hold their own button
+(`alert-with-action`), a native `select` (`raw-select`), a solid fill
+that reads the kit action token instead of `--st-accent` (`kit-accent-fill`) and a
+callout whose action is a primary button (`callout-action:…:primary`) or holds a
+second control (`callout-action:…:extra`, one per extra control) fail. The two
+are counted separately, so a baselined callout that gains a control fails even
+though its inherited primary is already in the baseline. Each finding prints its own fix.
+Use `ReadFailure` for failed reads and `ErrorState` for other errors, with one
+next step where the surface can offer recovery. The gate prints the current
+alert count and its baseline. Reduce the file counts as alerts migrate.
+Native switches, menu triggers, ordinary
 geometry and literal code examples are not rejected solely for using native
 elements. A passing scan is not rendered-layout, accessibility or behavioral
 proof. Existing Fallow clone findings remain advisory candidates requiring
 source review; repeated small layout declarations are not automatically defects.
 
-The same command advises on new literal font sizes, padding and gaps in
+The same command advises on new literal font sizes in
 stylesheets and direct JSX style objects across the shell, SDK, Connect and
 pane packages. Follow the reported locations to inspect the owning row,
 control or layout recipe. This advisory has no baseline file. It compares
 the current branch and working tree with their merge base and reports a
-narrower scope when that base is unavailable.
+narrower scope when that base is unavailable. The CSS slop ratchet enforces
+the recorded spacing counts, and `--update` accepts reductions only.
 
 The baseline records inherited migration debt, not permission to add more.
 Reduce matching entries when consolidating an owner. New exceptions need owner
@@ -285,3 +310,23 @@ visually equivalent copy of a recipe, which is why the syntactic guard runs
 alongside them. Injected legacy-token/action/dialog violations must fail the
 real command, and canonical controls and literal examples must remain green
 before changing its required coverage.
+
+## Architecture guardrails
+
+Run `npm run architecture:ratchet` after staging new source files. It holds
+the checked-in ceilings for local token, path, hash and truncation helper
+definitions, direct UI HTML writes, literal remote asset URLs, and unmapped
+service directories. It also tracks the service rows under **Directories
+without a module entry** in the [module map](../architecture/module-map.md).
+Use `npm run architecture:ratchet -- --update` to record reductions after
+migrating a helper or completing a map entry. The command refuses to write
+the baseline if any ceiling grows.
+
+Run `npm run providers:protocol:check` after changing an ACP or Codex adapter.
+The [compatibility matrix](../../config/protocol-schemas/tested-adapters.json)
+identifies the RPC handlers and ACP SDK bindings covered by the check. The
+fixtures pin the ACP v1 unstable schema shipped with the installed SDK and
+the Codex app-server schema from `codex app-server generate-json-schema
+--experimental`. When upgrading either provider, review its schema against
+the supported handlers and direct payload fields before changing the pins.
+The check runs offline and reports static adapter compatibility.

@@ -28,6 +28,9 @@ export const PERMISSION_LABELS: Record<string, string> = {
     'Put Chat in its layout’s centre, in place of the dock’s Chat',
   'events.subscribe': 'Subscribe to Station events',
   'events.read-payload': 'Read the contents of Station events',
+  'chat.channels.register': 'Declare chat channel adapters',
+  'automations.triggers.register': 'Declare Automation trigger sources',
+  'standing-agents.templates.register': 'Offer Standing Agent templates',
 };
 
 /**

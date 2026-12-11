@@ -1192,6 +1192,14 @@ export interface DelegatedTaskReason {
 /** Upper bound accepted for forwarded supervision limits (24 h; mirrors the muse adapter cap). */
 const DELEGATED_SUPERVISION_LIMIT_MAX_MS = 24 * 60 * 60_000;
 
+/**
+ * #5960: what an isolated delegated writer and its Session record say. The
+ * worktree starts from a commit, so the other writer's uncommitted changes
+ * in the Project folder are not in it, and the reason says so.
+ */
+const PARALLEL_WRITER_ISOLATED_REASON =
+  'Own worktree: another agent is writing in this folder. Its uncommitted changes there are not in this worktree.';
+
 function optionalPositiveBoundedMs(value: unknown): number | undefined {
   return typeof value === 'number' &&
     Number.isFinite(value) &&
@@ -6652,7 +6660,7 @@ export async function delegateTask(
             policy,
             reason:
               policy === 'isolate'
-                ? 'Own worktree: another agent is writing in this folder'
+                ? PARALLEL_WRITER_ISOLATED_REASON
                 : 'Shared folder warning: another agent is writing in this folder',
           };
         }
@@ -6843,6 +6851,13 @@ export async function delegateTask(
                   provisioner.provision({
                     ...request,
                     repoPath: sourceProjectDirectory,
+                    // #5960: isolated from another writer, this child must
+                    // not inherit that writer's uncommitted work, so a
+                    // busy folder being dirty is expected, not a refusal.
+                    ...(parallelWriterDecision?.policy === 'isolate' &&
+                    !worktreeGrant
+                      ? { excludeUncommittedSource: true as const }
+                      : {}),
                     ...(canAdoptUnstartedWorktree &&
                     !(await orchestrationService.hasSessionStartRecord(
                       sessionId,
@@ -7455,6 +7470,7 @@ export async function executeExecutionTargetMessage(
       'attachments',
       'expectedInputRequest',
       'skillExperience',
+      'clientObservation',
     ]);
   const capturedProject = admission?.project;
   const capturedAgent = admission?.agentSpec;
@@ -7473,6 +7489,7 @@ export async function executeExecutionTargetMessage(
       input.attachments?.length ||
       input.resolveAttachments ||
       input.ambientContext ||
+      input.clientObservation ||
       input.delegation ||
       input.automaticBackground ||
       input.ephemeral ||
@@ -7560,6 +7577,7 @@ export async function executeExecutionTargetMessage(
     // derives its own from the credential that reaches it.
     const {
       automaticBackground: _automaticBackground,
+      clientObservation: _clientObservation,
       fullAccessGrant: _fullAccessGrant,
       // #2873: this Station's own scope decision; never forwarded.
       dispatchCwdAdmission: _dispatchCwdAdmission,
@@ -7904,6 +7922,7 @@ export async function executeExecutionTargetMessage(
         connectionId?: string;
         modelOverride?: string;
         expectedInboxSessionId?: string;
+        sameSessionOnly?: true;
       },
     ) => {
       // The runtime service always owns this seam. Keep explicitly scoped
@@ -8302,6 +8321,9 @@ export async function executeExecutionTargetMessage(
             dispatchContext,
             {
               nativeMemoryReadAuthority: readAuthority,
+              ...(context?.clientObservation
+                ? { clientObservation: context.clientObservation }
+                : {}),
               ...(input.taskRoomInvocationAdmission
                 ? {
                     receiverExecutionAdmission:
@@ -8577,6 +8599,7 @@ export async function continueExecutionTargetMessage(
       'attachments',
       'expectedInputRequest',
       'skillExperience',
+      'clientObservation',
     ]);
   const readAuthority = readAuthorityForInput(input);
   const selectedTarget = await resolveTarget(

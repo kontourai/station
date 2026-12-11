@@ -51,10 +51,22 @@ vi.mock('@kontourai/station-sdk', () => ({
   useUpdatePersonalLayoutMutation: () => ({ mutate: () => {} }),
   useDeletePersonalLayoutMutation: () => ({ mutate: () => {} }),
   usePromotePersonalLayoutMutation: () => ({ mutate: () => {} }),
+  usePersonalAppOrderCapability: () => ({ data: undefined }),
+  useReorderPersonalLayoutsMutation: () => ({ mutate: () => {} }),
+  usePluginsQuery: () => ({ data: [] }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
 }));
 
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [], isLoading: false }),
+  useProjectsRead: () => ({
+    data: undefined,
+    error: null,
+    errorUpdatedAt: 0,
+    dataUpdatedAt: 0,
+    fetchStatus: 'idle',
+    refetch: async () => undefined,
+  }),
 }));
 
 vi.mock('../contexts/RegionModelContext', () => ({

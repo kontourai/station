@@ -1,0 +1,45 @@
+/*
+ * The resize strip on a panel's edge (ResizeEdge.tsx). The panel is the
+ * positioned parent; the strip straddles its inner edge: the right edge of a
+ * panel anchored on the left (`--end`), the left edge of one anchored on the
+ * right (`--start`). Zero specificity (`:where`), so a caller's own class
+ * (the dock's `.chat-dock__resize-handle`) restyles it without a fight over
+ * load order.
+ */
+:where(.resize-edge) {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--k-space-2);
+  z-index: var(--layer-sticky);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+:where(.resize-edge--end) {
+  right: calc(var(--k-space-1) * -1);
+}
+
+:where(.resize-edge--start) {
+  left: calc(var(--k-space-1) * -1);
+}
+
+:where(.resize-edge:not(:has(> *)))::after {
+  content: "";
+  width: var(--k-space-1);
+  height: 100%;
+  background: transparent;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.resize-edge:not(:has(> *)):hover::after,
+.resize-edge:not(:has(> *)):focus-visible::after {
+  background: var(--st-accent);
+}

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { PairedDevice } from '@kontourai/station-contracts';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import {
   act,
   fireEvent,
@@ -112,7 +113,7 @@ describe('PairedDevicesPanel', () => {
     expect(await screen.findByText('Suspended by Acme’s policy')).toBeTruthy();
     // Only the unsuspended device claims access.
     expect(screen.getAllByText('Has access')).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: /Revoke/ })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /Remove/ })).toHaveLength(2);
   });
 
   test.each(['operator_session_required', 'insufficient_scope'])(
@@ -196,7 +197,7 @@ describe('PairedDevicesPanel', () => {
     renderPanel();
 
     expect(await screen.findByText('Pixel 9')).toBeTruthy();
-    expect(screen.getByText(/Paired 1 day ago/)).toBeTruthy();
+    expect(screen.getByText(/Connected 1 day ago/)).toBeTruthy();
     expect(screen.getByText('Last used 8 minutes ago')).toBeTruthy();
   });
 
@@ -234,18 +235,19 @@ describe('PairedDevicesPanel', () => {
         device({ id: 'access', name: 'Access' }),
         device({
           id: 'revoked',
-          name: 'Revoked',
+          name: 'Removed',
           revokedAt: Date.now() - MINUTE,
         }),
       ],
     });
     renderPanel();
     expect(await screen.findByText('Connected')).toBeTruthy();
-    expect(screen.getByText('Connected now · 2')).toBeTruthy();
-    expect(screen.getByText('Connected now · 2 sessions')).toBeTruthy();
+    expect(screen.getAllByText(/^Connected now/)).toEqual([
+      screen.getByText('Connected now · 2 sessions'),
+    ]);
     expect(screen.getByText('Active recently')).toBeTruthy();
     expect(screen.getAllByText('Has access')).toHaveLength(2);
-    expect(screen.getByText('Revoked 1 minute ago')).toBeTruthy();
+    expect(screen.getByText('Removed 1 minute ago')).toBeTruthy();
   });
 
   test('separates revoked devices from devices that still have access', async () => {
@@ -265,12 +267,12 @@ describe('PairedDevicesPanel', () => {
     const withAccess = screen.getByRole('region', {
       name: 'Devices with access',
     });
-    const revoked = screen.getByRole('region', { name: 'Revoked devices' });
+    const revoked = screen.getByRole('region', { name: 'Removed devices' });
 
     expect(withAccess.textContent).toContain('Still allowed');
     expect(withAccess.textContent).not.toContain('Turned off');
     expect(revoked.textContent).toContain('Turned off');
-    expect(revoked.textContent).toContain('Revoked 1 hour ago');
+    expect(revoked.textContent).toContain('Removed 1 hour ago');
   });
 
   test('offers record removal, not revocation, for an already-revoked device', async () => {
@@ -281,11 +283,11 @@ describe('PairedDevicesPanel', () => {
 
     await screen.findByText('Turned off');
     expect(
-      screen.queryByRole('button', { name: 'Revoke Turned off' }),
+      screen.queryByRole('button', { name: 'Remove Turned off' }),
     ).toBeNull();
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Remove revoked record for Turned off',
+        name: 'Remove the record for Turned off',
       }),
     );
     await waitFor(() => {
@@ -303,9 +305,12 @@ describe('PairedDevicesPanel', () => {
     });
     renderPanel();
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Revoke Pixel 9' }),
-    );
+    const remove = await screen.findByRole('button', {
+      name: 'Remove Pixel 9',
+    });
+    // The word Station › Devices with access shows too.
+    expect(remove.textContent).toBe(PAIRING_LABELS.removeDevice);
+    fireEvent.click(remove);
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
@@ -358,7 +363,7 @@ describe('PairedDevicesPanel', () => {
     });
     renderPanel();
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Revoke Pixel 9' }),
+      await screen.findByRole('button', { name: 'Remove Pixel 9' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
@@ -445,7 +450,7 @@ describe('PairedDevicesPanel', () => {
     );
     renderPanel();
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Revoke Pixel 9' }),
+      await screen.findByRole('button', { name: 'Remove Pixel 9' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
@@ -514,7 +519,7 @@ describe('PairedDevicesPanel', () => {
     });
     renderPanel();
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Revoke Pixel 9' }),
+      await screen.findByRole('button', { name: 'Remove Pixel 9' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
@@ -545,7 +550,7 @@ describe('PairedDevicesPanel', () => {
     });
     renderPanel();
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Revoke Pixel 9' }),
+      await screen.findByRole('button', { name: 'Remove Pixel 9' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() =>
@@ -562,12 +567,12 @@ describe('PairedDevicesPanel', () => {
     renderPanel();
 
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Revoke Pixel 9' }),
+      await screen.findByRole('button', { name: 'Remove Pixel 9' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
-    expect(screen.getByRole('button', { name: 'Revoke Pixel 9' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove Pixel 9' })).toBeTruthy();
   });
 
   test('reports a rejected revoke instead of implying access was cut', async () => {
@@ -575,7 +580,7 @@ describe('PairedDevicesPanel', () => {
     renderPanel();
 
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Revoke Pixel 9' }),
+      await screen.findByRole('button', { name: 'Remove Pixel 9' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
@@ -657,7 +662,7 @@ describe('PairedDevicesPanel', () => {
       expect(
         screen.queryByLabelText('Operator credential for device changes'),
       ).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Revoke Pixel 9' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Pixel 9' }));
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
       });
@@ -714,7 +719,7 @@ describe('PairedDevicesPanel', () => {
     ).toBeNull();
 
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Revoke Pixel 9' }),
+      await screen.findByRole('button', { name: 'Remove Pixel 9' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
@@ -766,13 +771,13 @@ describe('PairedDevicesPanel', () => {
     });
 
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Revoke Pixel 9' }),
+      await screen.findByRole('button', { name: 'Remove Pixel 9' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(
-      'Station Desktop can’t revoke a device. Run `station environment access revoke <device>` on the host, then reopen this list.',
+      'Station Desktop can’t remove a device. Run `station environment access revoke <device>` on the host, then reopen this list.',
     );
     expect(alert.textContent).not.toContain('managed by');
   });
@@ -789,7 +794,7 @@ describe('PairedDevicesPanel', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Remove revoked record for Turned off',
+        name: 'Remove the record for Turned off',
       }),
     );
 
@@ -853,7 +858,7 @@ describe('PairedDevicesPanel', () => {
     expect(row?.textContent).toContain('Delegation');
 
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Revoke Peer: box-b' }),
+      await screen.findByRole('button', { name: 'Remove Peer: box-b' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 

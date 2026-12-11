@@ -62,8 +62,8 @@ describe('ConversationStatsModal — measured figures', () => {
     expect(rowValue('In')).toBe('1,200');
     expect(rowValue('Out')).toBe('340');
     expect(rowValue('Total')).toBe('1,540');
-    expect(screen.getByText('Total: $0.0125')).toBeTruthy();
-    expect(screen.getByText('Per Turn: $0.0063')).toBeTruthy();
+    expect(screen.getByText('Total: $0.0125 est.')).toBeTruthy();
+    expect(screen.getByText('Per Turn: $0.0063 est.')).toBeTruthy();
   });
 
   test('a Station-measured session gets no unreported disclosure', () => {
@@ -75,7 +75,7 @@ describe('ConversationStatsModal — measured figures', () => {
   test('a reported zero cost still renders as a cost, not a dash', () => {
     renderModal({ ...MEASURED, estimatedCost: 0 });
 
-    expect(screen.getByText('Total: $0.0000')).toBeTruthy();
+    expect(screen.getByText('Total: $0.0000 est.')).toBeTruthy();
   });
 
   test('keeps per-model missing measurements distinct from measured zeroes', () => {
@@ -104,7 +104,7 @@ describe('ConversationStatsModal — measured figures', () => {
     expect(screen.getByText('In: 0')).toBeTruthy();
     expect(screen.getByText('Out: 0')).toBeTruthy();
     expect(screen.getByText('Total: 0')).toBeTruthy();
-    expect(screen.getByText('Cost: $0.0000')).toBeTruthy();
+    expect(screen.getByText('Cost: $0.0000 est.')).toBeTruthy();
   });
 });
 
@@ -295,7 +295,7 @@ describe('ConversationStatsModal read failure', () => {
 
     expect(screen.queryByText('No stats available')).toBeNull();
     expect(
-      screen.getByText('Unable to load conversation statistics'),
+      screen.getByText("Couldn't load conversation statistics"),
     ).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('stats read failed')).toBeNull();
@@ -309,7 +309,7 @@ describe('ConversationStatsModal read failure', () => {
 
     expect(screen.getByText('No stats available')).toBeTruthy();
     expect(
-      screen.queryByText('Unable to load conversation statistics'),
+      screen.queryByText("Couldn't load conversation statistics"),
     ).toBeNull();
   });
 
@@ -327,7 +327,7 @@ describe('ConversationStatsModal read failure', () => {
       screen.getByLabelText('Loading conversation statistics'),
     ).toBeTruthy();
     expect(
-      screen.queryByText('Unable to load conversation statistics'),
+      screen.queryByText("Couldn't load conversation statistics"),
     ).toBeNull();
   });
 });
@@ -360,7 +360,7 @@ describe('ConversationStatsModal — cache-honest totals (station#4196)', () => 
     expect(rowValue('Cache write')).toBe('10,100');
     // The known answer: 135 + 10,100 + 18,400 — where the pre-fix modal
     // said 135 under the same "sent across all API calls" subtitle.
-    expect(rowValue('Prompt total')).toBe('28,635');
+    expect(rowValue('Input total')).toBe('28,635');
     // And the card total includes cache too: 735 + 28,500.
     expect(rowValue('Total')).toBe('29,235');
   });
@@ -383,7 +383,7 @@ describe('ConversationStatsModal — cache-honest totals (station#4196)', () => 
     // Station-built sum anywhere — the provider's own figures stand.
     expect(rowValue('In')).toBe('2,200');
     expect(rowValue('Cache read')).toBe('900');
-    expect(screen.queryByText(/Prompt total/)).toBeNull();
+    expect(screen.queryByText(/Input total/)).toBeNull();
     expect(rowValue('Total')).toBe('3,000');
     expect(screen.queryByText(/3,900/)).toBeNull();
   });
@@ -406,7 +406,7 @@ describe('ConversationStatsModal — cache-honest totals (station#4196)', () => 
     expect(rowValue('In (uncached)')).toBe('500');
     expect(screen.queryByText(/Cache read/)).toBeNull();
     expect(screen.queryByText(/Cache write/)).toBeNull();
-    expect(screen.queryByText(/Prompt total/)).toBeNull();
+    expect(screen.queryByText(/Input total/)).toBeNull();
     expect(rowValue('Total')).toBe('700');
   });
 
@@ -415,7 +415,7 @@ describe('ConversationStatsModal — cache-honest totals (station#4196)', () => 
 
     expect(rowValue('In')).toBe('1,200');
     expect(screen.queryByText(/uncached/)).toBeNull();
-    expect(screen.queryByText(/Prompt total/)).toBeNull();
+    expect(screen.queryByText(/Input total/)).toBeNull();
   });
 });
 
@@ -463,7 +463,6 @@ describe('ConversationStatsModal — "Not reported", never a false 0 (#5390)', (
    * What the stats route returns for a Station-agent chat whose model
    * reported no usage, after one turn: Station counted the turn, nothing
    * reported tokens or cost, and the agent's prompt is unknown. The same
-   * response is rendered by `/stats` in `slash-stats-cache-honesty.test.ts`.
    */
   const NO_USAGE: ConversationStatsSnapshot = {
     turns: 1,
@@ -528,8 +527,8 @@ describe('ConversationStatsModal — "Not reported", never a false 0 (#5390)', (
     expect(rowValue('In (uncached)')).toBe('0');
     expect(rowValue('Out')).toBe('0');
     expect(screen.getByText('Total: 0')).toBeTruthy();
-    expect(screen.getByText('Total: $0.0000')).toBeTruthy();
-    expect(screen.getByText('Per Turn: $0.0000')).toBeTruthy();
+    expect(screen.getByText('Total: $0.0000 est.')).toBeTruthy();
+    expect(screen.getByText('Per Turn: $0.0000 est.')).toBeTruthy();
     expect(screen.queryByText(/did not report/)).toBeNull();
   });
 
@@ -541,7 +540,7 @@ describe('ConversationStatsModal — "Not reported", never a false 0 (#5390)', (
     expect(screen.getByText('Per Turn: Not reported')).toBeTruthy();
   });
 
-  test("lists only Station's own estimates that exist, as /stats does", () => {
+  test("lists only Station's own estimates that exist", () => {
     renderModal({ ...NO_USAGE, contextWindowPercentage: 13 });
 
     // The same labels `slash-stats-cache-honesty.test.ts` expects.
@@ -611,7 +610,7 @@ describe('ConversationStatsModal — several engines reported tokens (#5389)', (
     expect(claude).toContain('Cache write: 20');
     // Claude Code's declared cache accounting backs its own sums.
     expect(claude).toContain('In (uncached): 14');
-    expect(claude).toContain('Prompt total: 254');
+    expect(claude).toContain('Input total: 254');
     expect(claude).toContain('Total: 265');
     const codex = engineBlock('Codex');
     expect(codex).toContain('Out: 90');

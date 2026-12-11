@@ -1,11 +1,17 @@
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { PluginComponent } from '@kontourai/station-contracts/plugin';
+import type { EngineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import type {
+  PluginComponent,
+  PluginManifest,
+} from '@kontourai/station-contracts/plugin';
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
 import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { hasPluginAgentEngineOverride } from '../../domain/plugin-agent-operator-overrides.js';
 import type { PluginProviderReadView } from '../../providers/registries/registry.js';
 import { getPluginRegistryProviders } from '../../providers/registries/registry.js';
+import { RegistryAppFactsReader } from '../../providers/registries/registry-app-facts.js';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { PrincipalUnresolvedError } from '../../services/identity/principal-resolver.js';
@@ -17,6 +23,7 @@ import {
   scanInstalledPluginInventory,
 } from '../../services/plugins/installed-plugin-inventory.js';
 import type { PackageMcpAdmissionJournal } from '../../services/plugins/package-mcp-admission.js';
+import type { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
 import { readPluginCatalogInstallationAsync } from '../../services/plugins/plugin-catalog-installation.js';
 import { settlePluginCommandEffectsForResponse } from '../../services/plugins/plugin-command-effects.js';
 import { scanPluginPromptFileSafety } from '../../services/plugins/plugin-command-skill-source.js';
@@ -35,6 +42,7 @@ import {
   installPluginFromSource,
   type PluginInstallTransactionDeps,
   previewInstalledPluginRecovery,
+  readPluginAgentDeclaredExecution,
   recoverInstalledPlugin,
   resolvePluginRegistryInstall,
 } from '../../services/plugins/plugin-install-transaction.js';
@@ -98,8 +106,23 @@ import { pluginInstallTrustErrorResponse } from './plugin-install-trust-errors.j
 import { personOnly } from './plugin-person-approval.js';
 import { recordProposalCompletion } from './plugin-proposal-routes.js';
 
+/**
+ * #5995: what an install offers a contributed Agent that names no engine.
+ * `defaultConnectionId` is the engine Station's default Agent uses (`null`:
+ * Station's own engine); `connectionIds` are the engines an Agent may name.
+ */
+export interface PluginAgentEngineChoiceDeps {
+  preview: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  describe(): Promise<{
+    defaultConnectionId: EngineConnectionId | null;
+    connectionIds: readonly string[];
+  }>;
+}
+
 interface PluginInstallRouteDeps {
+  browserRecovery?: PluginBrowserRecovery;
   recoveryInventoryPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  agentEngineChoice?: PluginAgentEngineChoiceDeps;
   installationHost?: PluginInstallationHost;
   /** Install trust policy; absent in production, which uses the default. */
   installTrust?: PluginInstallTrustPolicy;
@@ -158,6 +181,68 @@ interface PluginInstallRouteDeps {
   proposals?: PluginLifecycleProposalService;
 }
 
+/**
+ * #5995: the engine the preview offers each Agent that names none, or
+ * `undefined` while the `plugin-agent-engine-choice` preview is off.
+ */
+async function offeredAgentEngine(
+  choice: PluginAgentEngineChoiceDeps | undefined,
+): Promise<{ defaultConnectionId: EngineConnectionId | null } | undefined> {
+  if (!choice?.preview.select({ enabled: () => true, disabled: () => false }))
+    return undefined;
+  return { defaultConnectionId: (await choice.describe()).defaultConnectionId };
+}
+
+/**
+ * Whether the install will choose this Agent's engine: its definition names
+ * none, and no engine choice is recorded for it under this plugin (#5996).
+ */
+function choosesPluginAgentEngine(
+  pluginDir: string,
+  projectHomeDir: string,
+  pluginName: string,
+  agent: NonNullable<PluginManifest['agents']>[number],
+): boolean {
+  try {
+    if (readPluginAgentDeclaredExecution(pluginDir, agent)?.agentConnectionId)
+      return false;
+  } catch {
+    return false;
+  }
+  return !hasPluginAgentEngineOverride(projectHomeDir, agent.slug, pluginName);
+}
+
+/**
+ * #5995: the engine each contributed Agent that names none is installed on.
+ * The request's `agentEngines` (an engine connection id, or `null` for
+ * Station's own engine) wins; otherwise the engine Station's default Agent
+ * uses. With the preview off the request's choice is ignored and nothing is
+ * recorded, as before.
+ */
+export async function installAgentEngineChoice(
+  choice: PluginAgentEngineChoiceDeps | undefined,
+  requested: Record<string, string | null> | undefined,
+): Promise<{
+  engineFor?: (slug: string) => EngineConnectionId | null | undefined;
+  refused?: string;
+}> {
+  if (!choice?.preview.select({ enabled: () => true, disabled: () => false }))
+    return {};
+  const { defaultConnectionId, connectionIds } = await choice.describe();
+  const chosen = requested ?? {};
+  for (const [slug, connectionId] of Object.entries(chosen))
+    if (connectionId !== null && !connectionIds.includes(connectionId))
+      return {
+        refused: `Agent '${slug}' can't run on '${connectionId}': no such engine connection is enabled. Preview the plugin again and choose another engine.`,
+      };
+  return {
+    engineFor: (slug) =>
+      Object.hasOwn(chosen, slug)
+        ? (chosen[slug] as EngineConnectionId | null)
+        : (defaultConnectionId ?? undefined),
+  };
+}
+
 export function registerPluginInstallRoutes(
   app: Hono,
   deps: PluginInstallRouteDeps,
@@ -174,6 +259,9 @@ export function registerPluginInstallRoutes(
     reconcileEngineConnections,
     quiesceEventSubscriptions,
   } = deps;
+  // #5462: what an installed app is, read the way Apps › Discover reads a
+  // catalog entry, so its Library detail states the same facts.
+  const appFacts = new RegistryAppFactsReader(logger);
   // Sources once installed without their git metadata stay that way after
   // the proposal that named them resolves (#2719).
   const sourceStaging = new PluginSourceStaging(projectHomeDir);
@@ -325,6 +413,10 @@ export function registerPluginInstallRoutes(
             catalog.artifact.digest,
           );
           const granted = grantState.granted;
+          const app = await appFacts.read(manifest.name, {
+            physical: catalog.packageRoot,
+            location: catalog.packageRoot,
+          });
           plugins.push({
             name: manifest.name,
             displayName: manifest.displayName,
@@ -344,12 +436,20 @@ export function registerPluginInstallRoutes(
             hasBundle:
               catalog.readiness.state === 'ready' &&
               existsSync(join(catalog.packageRoot, 'dist', 'bundle.js')),
+            ...(deps.browserRecovery?.isDisabled(manifest.name)
+              ? { browserDisabled: true }
+              : {}),
             ...(catalog.retained ? { retainedOnRemoval: true } : {}),
             hasSettings:
               catalog.readiness.state === 'ready' &&
               Array.isArray(manifest.settings) &&
               manifest.settings.length > 0,
             layout: manifest.layout,
+            // #5462: absent when Station could not read what the app is.
+            ...(app ? { app } : {}),
+            ...(manifest.capabilities
+              ? { capabilities: manifest.capabilities }
+              : {}),
             // Command declarations and the generation a command request must
             // echo are published only for a ready installation: a pending or
             // unavailable one has no generation that admission would accept.
@@ -663,6 +763,7 @@ export function registerPluginInstallRoutes(
         ];
         const components: PluginComponent[] = [];
 
+        const agentEngine = await offeredAgentEngine(deps.agentEngineChoice);
         for (const agent of manifest.agents || []) {
           const slug = agent.slug;
           const conflict = conflicts.find(
@@ -673,6 +774,15 @@ export function registerPluginInstallRoutes(
             id: slug,
             detail: agent.source,
             conflict,
+            ...(agentEngine &&
+            choosesPluginAgentEngine(
+              tempDir,
+              projectHomeDir,
+              manifest.name,
+              agent,
+            )
+              ? { engine: agentEngine }
+              : {}),
           });
         }
 
@@ -990,6 +1100,7 @@ export function registerPluginInstallRoutes(
         dataPolicy,
         expectedInstallation,
         proposalId,
+        agentEngines,
       } = getBody(c);
       // archive#4288. Refused before the source is even staged: this route is
       // how an operator admits a plugin's code into the shell's own document,
@@ -1048,6 +1159,12 @@ export function registerPluginInstallRoutes(
           ? { dependencyApprovals: consent.dependencyApprovals }
           : {}),
       };
+      const engineChoice = await installAgentEngineChoice(
+        deps.agentEngineChoice,
+        agentEngines,
+      );
+      if (engineChoice.refused)
+        return c.json({ success: false, error: engineChoice.refused }, 400);
       const mutation = await capturePluginConfigurationMutation(
         applyConfigurationMutation,
         async (beginMutation, _activation, activationSession) => {
@@ -1077,6 +1194,9 @@ export function registerPluginInstallRoutes(
               expectedInstallation,
               activationSession,
               excludeGitMetadata,
+              ...(engineChoice.engineFor
+                ? { agentEngineFor: engineChoice.engineFor }
+                : {}),
             },
           );
           return installed;

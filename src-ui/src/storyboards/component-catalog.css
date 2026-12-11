@@ -46,3 +46,9 @@
   display: block;
   margin-block: var(--k-space-2);
 }
+
+/* The welcome fills a phone screen; keep it to one here. */
+.catalog-phone-welcome {
+  max-width: 390px;
+  border: 1px solid var(--k-line);
+}

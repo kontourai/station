@@ -1,0 +1,37 @@
+{
+  "revision": "2fe0fdf2a7d4eea4efe414964a3ce98b35fb145f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked Project catalogue storage and member projection, composer ownership and Settings draft routing against the Z2 changes. ProjectMetadata adds two optional saved fields, ConversationBody still supplies the bound target, and the permissions section reuses the Station config draft. No new workspace or conversation owner.","inputs":["docs/architecture/module-map.md","src-server/domain/file-storage-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Traced the permission sheet's shared descriptions, engine disclosure, reported reviewer and managed limit checks. The adapter matrix continues to own tool delivery. Settings projects the same delivery from each Agent's bound connection and adds no tool grant path. This was source review, without live provider qualification.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/runtime/bootstrap/station-runtime.ts","src-ui/src/components/badges/ApprovalModeChip.tsx","src-ui/src/components/badges/ComposerModeSheet.tsx","src-ui/src/utils/approvalMode.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Home and reply routing into ComposerModeSheet. Source, pending and confirmed mode still come from the existing composer boundaries. Shared mode descriptions are shown first with engine details in a disclosure. Autopilot's running-chat controls use the existing bound grant route and the draft explains that choices become available after start.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the Station config draft and provenance reads through SettingsView and StationConfigSection. The saved summary and illustrative Preview do not edit config. Project and Agent exceptions open their existing editors, engine exceptions open the corresponding account row, and the project scope selector stays with Agent runs.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the narrow ConversationBody change and Project catalogue projection. New permission controls are children of the existing composer; layout ownership, navigation state and Project identity keep their existing owners.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced Autopilot inputs from ConversationBody to the chat permission section. The new placement keeps the existing exact API base and captured operator scope checks. The paired-Station send, grants, reply and observation paths are outside the delta.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the settings-guide material relied on here. Approval-mode Preview simulates a new chat without a send or write. Existing optional feature-preview and ordinary authorization descriptions still apply.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked Preview approval modes through catalog route composition and the consumer in PermissionsSettings. The UI-only feature starts off and reads existing queries after opt-in. Authored config and grant operations keep their existing gates, and the catalog docs check found 95 matching previews.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/routes/system/__tests__/feature-previews.routes.test.ts","src-server/routes/system/feature-previews.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the changed Project catalogue projection against the FileStorageAdapter and the operator/member route reader. Two optional saved approval fields supplement the operator's metadata. Caller-specific last-used and resolved posture remain on the separate chat-defaults route.","inputs":["docs/reference/api.md","src-server/domain/file-storage-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed optional ProjectMetadata approval fields against ProjectConfig and ProjectChatDefaultsView. They are stored values for the operator catalogue and do not change the canonical per-caller resolver or member projection.","inputs":["docs/reference/contracts.md","packages/contracts/src/project.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked canonical Settings selection and the mounted permissions editor rows. The new page keeps existing section and config row IDs, and engine exceptions use the existing account highlight IDs. No URL parameter or page route was added.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Updated the ProjectMetadata example to match the optional saved approval fields projected by FileStorageAdapter. The authorized operator route passes those fields through while the member route keeps its closed projection. The user-specific resolution remains on chat-defaults.","inputs":["docs/reference/shared.md","packages/contracts/src/project.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked SettingsView and StationConfigSection's narrow changes. The new permissions layout uses Station config and saved config separately, with no edits to telemetry choice routing, disclosure, scope or save behavior.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/bootstrap/station-runtime.ts","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/StationConfigSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the described approval precedence and Codex disclosures with the shared resolver and chip consumers. The permission panel still reports the source and engine-confirmed mode, shows engine details in a disclosure and keeps initial picks on the existing first-send path.","inputs":["docs/user/getting-started.md","packages/contracts/src/project.ts","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the new Permissions instructions against the saved summary, settings links, adapter coverage and preview flags. Autopilot now appears in Guard rails and safety and under a running chat's permission chip on engines with a mode picker. Existing operator and managed policy checks still own effects.","inputs":["docs/user/settings.md","src-server/routes/system/feature-previews.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked that ConversationBody still owns the bound reply composition and passes the chat and Station target down. The chip and Settings page use their existing data owners, and the conversation boundary scanner passed.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

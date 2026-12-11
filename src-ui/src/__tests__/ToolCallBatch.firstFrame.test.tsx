@@ -12,7 +12,7 @@
  * regression back to the suspending path shows its pending rows here and
  * FAILS, where a mounted render of the same regression never settled.
  */
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
@@ -146,7 +146,7 @@ describe('tool-call batches in their first frame', () => {
     ).toEqual({ standalone: 0, batches: 1 });
   });
 
-  test('a batch chunk that cannot load leaves the calls as standalone rows', async () => {
+  test('a batch chunk that cannot load keeps the run on one line, its calls one tap away', async () => {
     vi.resetModules();
     vi.doMock('../components/chat/ToolCallBatch', () => {
       throw new Error('chunk failed to load');
@@ -167,8 +167,16 @@ describe('tool-call batches in their first frame', () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
-    expect(shape(view.container)).toEqual({ standalone: 2, batches: 0 });
-    expect(view.container.textContent).not.toContain('Unable to load');
+    expect(shape(view.container)).toEqual({ standalone: 0, batches: 1 });
+    expect(view.container.textContent).toContain('2 tool calls');
+    expect(view.container.textContent).not.toContain("Couldn't load");
+    await act(async () => {
+      fireEvent.click(
+        view.container.querySelector<HTMLElement>('.tool-call-batch__summary')!,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(view.container.querySelectorAll('.tool-call')).toHaveLength(2);
     vi.doUnmock('../components/chat/ToolCallBatch');
   });
 });

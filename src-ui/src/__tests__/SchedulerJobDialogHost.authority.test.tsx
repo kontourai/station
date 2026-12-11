@@ -125,7 +125,7 @@ test('changing captured authority closes the mounted draft and does not reopen i
   expect(inputs.add).not.toHaveBeenCalled();
 });
 
-test('a late save callback from the old mounted form cannot close a newer draft', () => {
+test('a late save callback from the old mounted form cannot close a newer draft', async () => {
   schedulerJobDialogStore.open({
     authority: inputs.authority,
     prefill: { name: 'old', prompt: 'old instructions' },
@@ -140,14 +140,18 @@ test('a late save callback from the old mounted form cannot close a newer draft'
       prefill: { name: 'new', prompt: 'new instructions' },
     }),
   );
-  act(() => oldSuccess());
+  // A create is a confirmed write: its success settles a promise, so each
+  // callback is awaited, and the old form's late answer has fully landed
+  // before the newer draft is checked.
+  await act(async () => oldSuccess());
   expect(screen.getByLabelText('Name')).toHaveProperty('value', 'new');
   expect(screen.getByLabelText('Instructions')).toHaveProperty(
     'value',
     'new instructions',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
-  act(() => inputs.add.mock.calls[1]?.[1].onSuccess());
+  expect(inputs.add).toHaveBeenCalledTimes(2);
+  await act(async () => inputs.add.mock.calls[1]?.[1].onSuccess());
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
@@ -220,9 +224,7 @@ test('a reconciling final read refreshes unchanged snapshots until a current cat
   inputs.agents = [{ ...broken, available: true }];
   view.rerender(<SchedulerJobDialogHost />);
   await act(async () => {});
-  expect(screen.getByRole('alert').textContent).toContain(
-    'current agent setup',
-  );
+  expect(screen.getByRole('alert').textContent).toContain('agent setup');
   expect(
     screen.getByRole('button', { name: 'Create automation' }),
   ).toHaveProperty('disabled', true);

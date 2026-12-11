@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -42,6 +44,287 @@ function request(id: string): PendingApprovalRequest {
 }
 
 describe('the conversation approval sheet', () => {
+  test.each([
+    ['Deny', 'deny'],
+    ['Allow once', 'once'],
+    ['Allow all Bash commands for this session', 'trust'],
+    ['Allow everything for this session', 'trust-all'],
+  ] as const)('answers in place on a phone with %s', async (label, action) => {
+    const pending: PendingApprovalRequest = {
+      ...request(`inline-${action}`),
+      approvalToolName: 'Bash',
+      approvalSessionGrant: 'tool',
+      approvalAllGrant: true,
+    };
+    const approve = vi.fn<
+      React.ComponentProps<typeof ApprovalSheetProvider>['onApprove']
+    >(async () => 'answered' as const);
+    render(
+      <ApprovalSheetProvider
+        requests={[pending]}
+        onApprove={approve}
+        reviewInPlace
+      >
+        <ToolCallDisplay
+          toolCall={pending}
+          onApprove={(choice) => approve(pending, choice)}
+        />
+      </ApprovalSheetProvider>,
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    if (action === 'deny' || action === 'once') {
+      fireEvent.click(screen.getByRole('button', { name: label }));
+    } else {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Allow for this session' }),
+      );
+      fireEvent.click(await screen.findByRole('menuitem', { name: label }));
+    }
+    await waitFor(() =>
+      expect(approve.mock.calls).toEqual([[pending, action]]),
+    );
+  });
+
+  test('keeps approvals that arrive during Review all unchecked', async () => {
+    const first = request('seen-one');
+    const second = request('seen-two');
+    const arrival = { ...request('unseen-three'), toolName: 'Write' };
+    const approve = vi.fn<
+      React.ComponentProps<typeof ApprovalSheetProvider>['onApprove']
+    >(async () => 'answered' as const);
+    const tree = (requests: PendingApprovalRequest[]) => (
+      <ApprovalSheetProvider
+        requests={requests}
+        onApprove={approve}
+        reviewInPlace
+      >
+        <ToolCallDisplay
+          toolCall={first}
+          onApprove={(action) => approve(first, action)}
+        />
+      </ApprovalSheetProvider>
+    );
+    const mounted = render(tree([first, second]));
+    fireEvent.click(
+      screen.getByRole('button', { name: '1 of 2 · Review all' }),
+    );
+    await screen.findByRole('dialog');
+    mounted.rerender(tree([first, second, arrival]));
+    const sheet = within(
+      await screen.findByRole('dialog', { name: 'Approvals (3)' }),
+    );
+    expect(sheet.getByText('New')).toBeTruthy();
+    const checkbox = sheet.getByRole('checkbox', {
+      name: 'Include Write in Allow all',
+    });
+    expect((checkbox as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(checkbox);
+    expect(
+      sheet.getByRole('button', { name: 'Allow all 3 once' }),
+    ).toBeTruthy();
+    fireEvent.click(checkbox);
+    fireEvent.click(
+      sheet.getByRole('button', { name: 'Allow selected (2) once' }),
+    );
+    await waitFor(() =>
+      expect(approve.mock.calls).toEqual([
+        [first, 'once'],
+        [second, 'once'],
+      ]),
+    );
+  });
+
+  test('counts only bulk-safe approvals and keeps question and spilled requests out of bulk', async () => {
+    const first = request('eligible-first');
+    const second = request('eligible-second');
+    const questions = [
+      'AskUserQuestion',
+      'ExitPlanMode',
+      'cursor/ask_question',
+    ].map((toolName, index) => ({
+      ...request(`question-${index}`),
+      toolName,
+      approvalToolName: toolName,
+    }));
+    const spilled = {
+      ...request('spilled'),
+      approvalContentEvent: {
+        provider: 'claude',
+        method: 'request.opened',
+        eventId: 'event-spilled',
+        threadId: 'approval-sheet-thread',
+        createdAt: '2026-12-10T12:00:00Z',
+        requestId: 'spilled',
+        requestType: 'permission',
+        title: 'Allow Bash',
+        payload: { toolName: 'Bash' },
+      } as const,
+    };
+    const approve = vi.fn<
+      React.ComponentProps<typeof ApprovalSheetProvider>['onApprove']
+    >(async () => 'answered' as const);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ApprovalSheetProvider
+          requests={[...questions, spilled, first, second]}
+          onApprove={approve}
+          reviewInPlace
+        >
+          <ToolCallDisplay
+            toolCall={first}
+            onApprove={(action) => approve(first, action)}
+          />
+        </ApprovalSheetProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: '1 of 2 · Review all' }),
+    );
+    const sheet = within(
+      await screen.findByRole('dialog', { name: 'Approvals (2)' }),
+    );
+    expect(sheet.getAllByRole('checkbox')).toHaveLength(2);
+    fireEvent.click(sheet.getByRole('button', { name: 'Allow all 2 once' }));
+    await waitFor(() =>
+      expect(approve.mock.calls).toEqual([
+        [first, 'once'],
+        [second, 'once'],
+      ]),
+    );
+  });
+
+  test('leaves an in-flight denial out of Review all before its transport replies', async () => {
+    const requests = [
+      'denied-inline',
+      'bulk-remaining-1',
+      'bulk-remaining-2',
+    ].map(request);
+    const apiBase = 'http://approval-review.test';
+    const {
+      answerOrchestrationRequest,
+      inspectApprovalAnswer,
+      forgetApprovalAnswer,
+    } = await import('../../../hooks/orchestration/answerRequest');
+    transport.inspect
+      .mockReset()
+      .mockResolvedValue({ state: 'open', canRespond: true });
+    transport.resolve
+      .mockReset()
+      .mockImplementation((query) =>
+        query.decision === 'decline'
+          ? new Promise(() => {})
+          : Promise.resolve({}),
+      );
+    const approve = vi.fn<
+      React.ComponentProps<typeof ApprovalSheetProvider>['onApprove']
+    >((target, action) =>
+      answerOrchestrationRequest(apiBase, {
+        threadId: target.approvalThreadId!,
+        requestId: target.approvalId!,
+        requestEventId: target.approvalEventId!,
+        decision: action === 'deny' ? 'decline' : 'accept',
+      }),
+    );
+    try {
+      render(
+        <ApprovalSheetProvider
+          apiBase={apiBase}
+          requests={requests}
+          onCheck={(target) =>
+            inspectApprovalAnswer(apiBase, {
+              threadId: target.approvalThreadId!,
+              requestId: target.approvalId!,
+              requestEventId: target.approvalEventId!,
+            })
+          }
+          onApprove={approve}
+          reviewInPlace
+        >
+          <ToolCallDisplay
+            toolCall={requests[0]}
+            onApprove={(action) =>
+              approve(requests[0], action === 'deny' ? 'deny' : 'once')
+            }
+          />
+        </ApprovalSheetProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole('button', { name: '1 of 3 · Review all' }),
+        );
+      });
+      const sheet = within(await screen.findByRole('dialog'));
+      expect(transport.inspect).toHaveBeenCalledWith(
+        apiBase,
+        expect.objectContaining({ requestId: 'denied-inline' }),
+        expect.anything(),
+      );
+      fireEvent.click(sheet.getByRole('button', { name: 'Allow all 2 once' }));
+      await waitFor(() =>
+        expect(approve.mock.calls).toEqual([
+          [requests[0], 'deny'],
+          [requests[1], 'once'],
+          [requests[2], 'once'],
+        ]),
+      );
+    } finally {
+      for (const target of requests)
+        forgetApprovalAnswer(target.approvalThreadId!, target.approvalId!);
+    }
+  });
+
+  test.each(['same', 'different'] as const)(
+    'offers the session-wide grant only for a single thread (%s)',
+    async (thread) => {
+      const first: PendingApprovalRequest = {
+        ...request(`session-scope-first-${thread}`),
+        approvalAllGrant: true,
+      };
+      const second = {
+        ...request(`session-scope-second-${thread}`),
+        approvalThreadId:
+          thread === 'same' ? first.approvalThreadId : 'other-thread',
+      };
+      const approve = vi.fn<
+        React.ComponentProps<typeof ApprovalSheetProvider>['onApprove']
+      >(async () => 'already-settled' as const);
+      render(
+        <ApprovalSheetProvider
+          requests={[first, second]}
+          onApprove={approve}
+          reviewInPlace
+        >
+          <ToolCallDisplay
+            toolCall={first}
+            onApprove={() => approve(first, 'once')}
+          />
+        </ApprovalSheetProvider>,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: '1 of 2 · Review all' }),
+      );
+      const sheet = within(await screen.findByRole('dialog'));
+      fireEvent.click(sheet.getByRole('button', { name: 'For this session' }));
+      const menu = within(await screen.findByRole('menu'));
+      const grant = menu.queryByRole('menuitem', {
+        name: 'Allow everything for this session',
+      });
+      if (thread === 'different') {
+        expect(grant).toBeNull();
+        return;
+      }
+      expect(grant).toBeTruthy();
+      await act(async () => {
+        fireEvent.click(grant!);
+      });
+      expect(approve.mock.calls).toEqual([[first, 'trust-all']]);
+      expect(
+        screen.getByRole('dialog', { name: 'Approvals (1)' }),
+      ).toBeTruthy();
+    },
+  );
+
   test('opens all current requests together and answers only the selected request', async () => {
     const requests = [request('group-first'), request('group-second')];
     const approve = vi.fn(async () => 'answered' as const);
@@ -279,6 +562,71 @@ describe('the conversation approval sheet', () => {
       expect(within(reopened).queryByRole('alert')).toBeNull();
       expect(transport.resolve).toHaveBeenCalledTimes(1);
       forgetApprovalAnswer(reference.threadId, reference.requestId);
+    },
+  );
+
+  test.each([
+    ['Allow these tools for this session', ['trust', 'trust']],
+    ['Allow everything for this session', ['trust-all', 'once']],
+  ] as const)(
+    'applies the selected sheet requests with %s',
+    async (label, actions) => {
+      const requests: PendingApprovalRequest[] = [
+        {
+          ...request(`scope-first-${label}`),
+          approvalSessionGrant: 'tool',
+          approvalAllGrant: true,
+        },
+        {
+          ...request(`scope-second-${label}`),
+          toolName: 'Read',
+          approvalSessionGrant: 'tool',
+        },
+        {
+          ...request(`scope-excluded-${label}`),
+          toolName: 'Write',
+          approvalSessionGrant: 'tool',
+        },
+      ];
+      const approve = vi.fn<
+        React.ComponentProps<typeof ApprovalSheetProvider>['onApprove']
+      >(async () => 'answered' as const);
+      render(
+        <ApprovalSheetProvider
+          requests={requests}
+          onApprove={approve}
+          reviewInPlace
+        >
+          <ToolCallDisplay
+            toolCall={requests[0]}
+            onApprove={(choice) => approve(requests[0], choice)}
+          />
+        </ApprovalSheetProvider>,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: '1 of 3 · Review all' }),
+      );
+      const sheet = await screen.findByRole('dialog', {
+        name: 'Approvals (3)',
+      });
+      fireEvent.click(
+        within(sheet).getByRole('checkbox', {
+          name: 'Include Write in Allow all',
+        }),
+      );
+      expect(
+        within(sheet).getByRole('button', { name: 'Allow selected (2) once' }),
+      ).toBeTruthy();
+      fireEvent.click(
+        within(sheet).getByRole('button', { name: 'For this session' }),
+      );
+      fireEvent.click(await screen.findByRole('menuitem', { name: label }));
+      await waitFor(() =>
+        expect(approve.mock.calls).toEqual([
+          [requests[0], actions[0]],
+          [requests[1], actions[1]],
+        ]),
+      );
     },
   );
 

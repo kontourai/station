@@ -531,7 +531,7 @@ export function QueuedMessages({
               border: '1px solid var(--accent-primary)',
               borderRadius: '3px',
               padding: '2px 6px',
-              fontSize: '13px',
+              fontSize: 'var(--st-body)',
               color: 'var(--text-primary)',
               outline: 'none',
             }}
@@ -1091,7 +1091,7 @@ export function QueuedMessages({
       {held?.unavailable && (
         <div className="queued-messages__hold" role="status">
           <span className="queued-messages__failure-text">
-            Couldn’t load inbox entries.
+            Couldn't load inbox entries.
           </span>
           <button
             type="button"

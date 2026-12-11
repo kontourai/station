@@ -1,0 +1,7 @@
+{
+  "revision": "3b3be02d528c1a67eab5a13b2426603d1024a9e8",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked testing.md's two passages that cite the slot holder against 3b3be02d52. The change only keeps the Windows holder's event loop alive until the owned launcher's result arrives, and fails the check within a liveness-scaled bound if the launcher exits without one. 'On Windows an owned Job binds the compiler to the runner and settles before releasing the slot' and the macOS/Linux blocking-stdio passage both still hold; no wording changed.","inputs":["scripts/lib/slot-holder-exec.mjs"]}
+  ]
+}

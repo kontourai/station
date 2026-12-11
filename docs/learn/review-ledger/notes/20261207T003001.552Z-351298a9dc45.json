@@ -1,0 +1,7 @@
+{
+  "revision": "2cf9573aed684d1d188eeef41d779792e6ce6e6a",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the dead-code ceiling guide against the pinned Fallow 3.48.0 report reader. Schema 11 is the version emitted by the installed analyzer. Count validation, headroom, baseline update order and NOT_VERIFIED behavior are unchanged. The real-analyzer suite went from 13 schema-related failures to all 15 passing, including malformed and foreign report controls.","inputs":["docs/guides/code-quality.md","scripts/fallow-ceiling.mjs"]}
+  ]
+}

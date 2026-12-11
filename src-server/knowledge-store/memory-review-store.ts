@@ -4,6 +4,7 @@ import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycl
 import type { ReviewDecision, ReviewSessionEvent } from '@kontourai/survey';
 import { JsonFileStore } from '../services/infra/json-store.js';
 import { assertExistingPathInside } from '../utils/path-containment.js';
+import type { MemoryFileAnchor } from './memory-file-anchors.js';
 
 /**
  * The person's own review records for their private memory: Survey
@@ -28,6 +29,7 @@ export interface MemoryReviewState {
   decisions: ReviewDecision[];
   events: ReviewSessionEvent[];
   bindings?: Record<string, string>;
+  fileAnchors?: Record<string, MemoryFileAnchor[]>;
 }
 
 const EMPTY: MemoryReviewState = { version: 1, decisions: [], events: [] };
@@ -152,6 +154,15 @@ export class MemoryReviewStore {
             bindings: Object.fromEntries(
               Object.entries(state.bindings ?? {}).filter(([id]) => keep(id)),
             ),
+            ...(state.fileAnchors
+              ? {
+                  fileAnchors: Object.fromEntries(
+                    Object.entries(state.fileAnchors).filter(([id]) =>
+                      keep(id),
+                    ),
+                  ),
+                }
+              : {}),
           },
           result: undefined,
         };

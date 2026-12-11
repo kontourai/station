@@ -4,15 +4,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--k-space-1);
-  padding: var(--k-space-6) var(--k-space-3);
+  padding: var(--k-space-5) var(--k-space-3);
 }
 
 .customize-nav__title {
   margin: 0 0 var(--k-space-3);
-  padding: 0 var(--k-space-3);
-  color: var(--k-text);
-  font-size: var(--k-text-lg);
-  font-weight: 600;
+  padding: 0 var(--k-space-2);
+  color: var(--st-text);
+  font-size: var(--st-heading);
+  font-weight: var(--st-w-strong);
 }
 
 .customize-nav__group {
@@ -21,73 +21,25 @@
 
 .customize-nav__group-label {
   margin: 0 0 var(--k-space-1);
-  padding: 0 var(--k-space-3);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  padding: 0 var(--k-space-2);
+  color: var(--st-text-faint);
+  font-size: var(--st-meta);
+  font-weight: var(--st-w-strong);
+  letter-spacing: var(--st-label-tracking);
   text-transform: uppercase;
 }
 
 .customize-nav__list {
   display: flex;
   flex-direction: column;
-  gap: var(--k-space-1);
+  /* The sidebar's pitch: rows touch, 32px each. */
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.customize-nav__item {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-3);
-  min-height: 2.5rem;
-  padding: var(--k-space-2) var(--k-space-3);
-  border-radius: var(--k-radius-md);
-  color: var(--k-text);
-  text-decoration: none;
-}
-
-.customize-nav__item:hover {
-  background: var(--k-panel-raised);
-}
-
-.customize-nav__item:focus-visible {
-  outline: var(--k-focus-ring-width) solid var(--k-focus);
-  outline-offset: var(--k-focus-ring-offset);
-}
-
-.customize-nav__item[aria-current="page"] {
-  background: color-mix(in srgb, var(--k-action) 12%, var(--k-panel));
-  color: var(--k-action);
-}
-
-.customize-nav__item > svg {
-  flex: none;
-  color: var(--k-text-muted);
-}
-
-.customize-nav__item[aria-current="page"] > svg {
-  color: currentColor;
-}
-
-.customize-item__label {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.customize-item__dot {
-  flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--k-caution);
-}
-
-.customize-item__count {
-  flex: none;
-}
+/* A list row is the shared NavRow (components/NavRow.css). */
 
 .customize-landing {
   display: flex;
@@ -157,6 +109,7 @@
 }
 
 .customize-card__title a {
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-block-size: var(--touch-target-min, 0px);
@@ -318,31 +271,6 @@
 }
 
 /* The two notes at the foot read as one block. */
-.customize-landing__notes {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
-}
-
-.customize-landing__note {
-  margin: 0;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
-
-.customize-landing__note a {
-  /* Positioned, so a sentence that wraps beneath it cannot take its last pixel
-     row and column: an in-flow inline link in a wrapped paragraph loses them
-     to the paragraph (measured in Chromium). */
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  /* A way in on a phone, so it gets the touch floor there, in both
-     directions: a one-word link is narrower than the floor by itself. */
-  min-block-size: var(--touch-target-min, 0px);
-  min-inline-size: var(--touch-target-min, 0px);
-}
-
 /* A card's Pin sits in its top-right corner (`navigation-08` change 5). */
 .customize-card__pin-wrap {
   position: relative;
@@ -364,7 +292,7 @@
   border-radius: var(--k-radius-md);
   background: none;
   color: var(--k-text-muted);
-  font-size: 1.125rem;
+  font-size: var(--st-heading);
   cursor: pointer;
 }
 
@@ -398,7 +326,7 @@
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
-  box-shadow: var(--k-elevation-overlay);
+  box-shadow: var(--st-elev-2);
   color: var(--k-text);
   font-size: var(--k-text-sm);
   line-height: var(--k-leading-normal);

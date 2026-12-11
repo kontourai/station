@@ -26,6 +26,7 @@ import {
 } from '../../security/coding-authority.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { StartOwnerAttribution } from '../orchestration/session-owner-attribution.js';
+import type { TaskWorktreeRefusal } from './worktree-provisioning-service.js';
 
 /**
  * The sole public intent for the remote task-dispatch vertical. Cancellation
@@ -84,6 +85,19 @@ export type DispatchIntent = TaskDispatchInput & {
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
   readonly monitor?: MonitorTaskDispatchIntent;
+  /**
+   * #5869: set by the Automation runtime alone, for a rule in steps whose
+   * Agent runs on Station's own engine. The Session starts on the engine
+   * adapter that answers from the Agent's saved model provider, with the
+   * model resolved against that provider, and with no model options. Every
+   * other part of the start (the Agent, its Project, its directory, the
+   * Session's binding) is what the Agent's own resolution answered. No
+   * route accepts this field.
+   */
+  readonly steppedAutomationStart?: {
+    readonly provider: EngineId;
+    readonly modelId: string;
+  };
   /** Exact standing Task incarnation admitted by the Automation runtime. */
   readonly recurringAutomationTask?: {
     createdAt: string;
@@ -96,7 +110,7 @@ export type DispatchIntent = TaskDispatchInput & {
 export type DispatchOutcome =
   | { kind: 'dispatched'; result: TaskDispatchResult }
   | { kind: 'not-found' | 'contended' | 'terminal'; reason: string }
-  | { kind: 'failed'; reason: string }
+  | { kind: 'failed'; reason: string; worktreeRefusal?: TaskWorktreeRefusal }
   | {
       kind: 'forbidden';
       code: typeof APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE;
@@ -233,7 +247,7 @@ export interface TaskDispatchRemoteSessions {
     intent: DispatchIntent,
   ): Promise<
     | { kind: 'ready'; agentStart?: TaskDispatchAgentStart }
-    | { kind: 'refused'; reason: string }
+    | { kind: 'refused'; reason: string; worktreeRefusal?: TaskWorktreeRefusal }
     | { kind: 'unavailable'; reason: string }
   >;
   startOrSeed(
@@ -345,8 +359,7 @@ class TaskDispatcherImplementation implements TaskDispatcher {
         return { kind: 'aborted', reason: error.message, retryable: true };
       prepared = { kind: 'refused', reason: errorMessage(error) };
     }
-    if (prepared?.kind === 'refused')
-      return { kind: 'failed', reason: prepared.reason };
+    if (prepared?.kind === 'refused') return { ...prepared, kind: 'failed' };
     if (prepared?.kind === 'unavailable')
       return { kind: 'unavailable', reason: prepared.reason, retryable: true };
     const agentStart = prepared?.agentStart;
@@ -519,9 +532,13 @@ class TaskDispatcherImplementation implements TaskDispatcher {
           reason: errorMessage(error),
           retryable: true,
         };
+      if (blocked) return { kind: 'contended', reason: errorMessage(error) };
       return {
-        kind: blocked ? 'contended' : 'failed',
+        kind: 'failed',
         reason: errorMessage(error),
+        ...(startRefused && error.worktreeRefusal
+          ? { worktreeRefusal: error.worktreeRefusal }
+          : {}),
       };
     } finally {
       if (execution && !executionHandled) finishExecution(false);
@@ -592,6 +609,7 @@ export class TaskDispatchStartRefusedError extends Error {
   constructor(
     message: string,
     readonly code?: string,
+    readonly worktreeRefusal?: TaskWorktreeRefusal,
   ) {
     super(message);
     this.name = 'TaskDispatchStartRefusedError';

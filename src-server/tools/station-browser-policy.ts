@@ -7,6 +7,44 @@
 /** The server id, and the key it is delivered under. */
 export const STATION_BROWSER_MCP_SERVER_ID = 'station-browser';
 
+/**
+ * #5997, #6087: whether an Agent's `tools.mcpServers` entry names the
+ * built-in browser: the id is `station-browser` and the tool catalog holds
+ * no integration under it. A catalog integration reusing the id (stored
+ * before the id was reserved) is a tool server like any other.
+ */
+export function namesBuiltinBrowser(id: string, catalogued: boolean): boolean {
+  return id === STATION_BROWSER_MCP_SERVER_ID && !catalogued;
+}
+
+/**
+ * #6087: the built-in's id is reserved in the integration store. Station
+ * never writes it there (the browser is delivered in-process), so a catalog
+ * integration under it could only shadow the built-in's name. Throws for a
+ * write that would create or change one; deleting one stays possible.
+ */
+export function assertIntegrationIdNotReserved(id: string): void {
+  if (id === STATION_BROWSER_MCP_SERVER_ID)
+    throw new Error(
+      `Integration id '${STATION_BROWSER_MCP_SERVER_ID}' is reserved for Station's built-in browser tools. Choose another id.`,
+    );
+}
+
+/**
+ * #5997: whether an Agent's `tools.mcpServers` entry is the built-in browser
+ * the tool loader set aside. The loader records a connection status for
+ * every entry it tries to load, a catalog integration reusing this id
+ * included; it records none for the built-in, which the engines that get it
+ * receive in-process. Health reports skip such an entry instead of calling
+ * it disconnected.
+ */
+export function isUnloadedBuiltinBrowserEntry(
+  id: string,
+  status: unknown,
+): boolean {
+  return namesBuiltinBrowser(id, status !== undefined);
+}
+
 /** Names served by the separate Browser MCP server, also used by parity checks. */
 export const STATION_BROWSER_TOOL_NAMES = [
   'browser_capture_to_task',

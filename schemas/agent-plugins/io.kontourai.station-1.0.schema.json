@@ -92,6 +92,9 @@
       "maxItems": 64,
       "items": { "type": "object" }
     },
+    "chatChannels": { "$ref": "#/$defs/operationalSources" },
+    "automationTriggers": { "$ref": "#/$defs/operationalSources" },
+    "standingAgentTemplates": { "$ref": "#/$defs/operationalSources" },
     "providers": {
       "type": "array",
       "maxItems": 64,
@@ -112,6 +115,11 @@
     "prompts": { "type": "object" }
   },
   "$defs": {
+    "operationalSources": {
+      "type": "array",
+      "maxItems": 16,
+      "items": { "type": "object" }
+    },
     "id": {
       "type": "string",
       "minLength": 1,

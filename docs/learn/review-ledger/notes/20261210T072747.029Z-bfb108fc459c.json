@@ -1,0 +1,9 @@
+{
+  "revision": "36caf14ae58a606432624f302ebf84c47c50deb9",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the mobile Task-first Home active-work journey. It still exercises the real sheets and focus, then opens the exact changed file. The route assertion waits for Coding and the selected file parameter in the same browser URL.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Rechecked the Task-first Home browser journey against the guidance on causal test evidence. The visible file action and dialog dismissal are unchanged. The navigation check waits for the exact committed file preview URL, and dropping the preview key made that assertion fail in Chromium.","inputs":["docs/guides/testing.md","tests/task-first-home.spec.ts"]}
+  ]
+}

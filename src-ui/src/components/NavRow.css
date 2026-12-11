@@ -1,0 +1,92 @@
+/* The one navigation row: the sidebar's destinations, Customize's list and
+   the Settings rail. 32px (the control height; 44px on a touch screen), a
+   16px icon, 13/400 and 500 when selected. Selected is a soft fill. A count is
+   `Count`; attention is a warning dot or a count.
+
+   Station's own Customize list (`views/station/StationNav`) still writes the
+   older `customize-nav__item` names, so they carry the same recipe. */
+:is(.nav-row, .customize-nav__item, .section-nav--rail > .page__tab) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  padding: 0 var(--k-space-2);
+  border: 0;
+  border-radius: var(--st-radius-control);
+  background: transparent;
+  color: var(--st-text);
+  font: inherit;
+  font-size: var(--st-body);
+  font-weight: var(--st-w-regular);
+  text-align: left;
+  text-decoration: none;
+  white-space: normal;
+  cursor: pointer;
+}
+
+:is(.nav-row, .customize-nav__item, .section-nav--rail > .page__tab):hover {
+  background: var(--st-hover);
+  color: var(--st-text);
+}
+
+:is(
+  .nav-row,
+  .customize-nav__item,
+  .section-nav--rail > .page__tab
+):focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--st-text);
+  outline-offset: calc(var(--k-focus-ring-offset) * -1);
+}
+
+/* Selected is a soft fill and a medium weight, nothing louder. */
+:is(.nav-row, .customize-nav__item)[aria-current="page"],
+:is(.nav-row, .customize-nav__item)[aria-current="location"],
+.section-nav--rail > .page__tab--active {
+  background: var(--st-selected);
+  color: var(--st-text);
+  font-weight: var(--st-w-medium);
+}
+
+:is(.nav-row, .customize-nav__item) > svg,
+.nav-row__icon {
+  width: var(--st-icon);
+  height: var(--st-icon);
+  flex: none;
+  color: var(--st-text-muted);
+}
+
+:is(.nav-row, .customize-nav__item)[aria-current] > svg {
+  color: var(--st-text);
+}
+
+.nav-row[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.nav-row__label,
+.customize-item__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Attention is a warning dot; a count that needs the person is a Count. */
+.nav-row__dot,
+.customize-item__dot {
+  flex: none;
+  width: calc(var(--k-space-2) - 1px);
+  height: calc(var(--k-space-2) - 1px);
+  border-radius: 50%;
+  background: var(--st-warning);
+}
+
+.nav-row__count,
+.customize-item__count {
+  flex: none;
+}

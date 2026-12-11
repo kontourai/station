@@ -129,7 +129,7 @@ export function ProjectPage({ slug }: { slug: string }) {
       <div className="project-page">
         <div className="project-page__inner">
           <ErrorState
-            title="Could not load project"
+            title="Couldn't load project"
             description={
               projectQuery.error instanceof StationHttpError &&
               [401, 403, 404].includes(projectQuery.error.status)
@@ -269,7 +269,7 @@ function ProjectOperatorPage({
   const layoutOpenNotice = layoutsPending
     ? 'Layouts are still loading.'
     : layoutsError
-      ? 'Could not load layouts. Close this picker and retry.'
+      ? "Couldn't load layouts. Close this picker and retry."
       : undefined;
   const { data: gitStatus } = useGitStatus(slug, project?.workingDirectory);
   const { data: gitLog = [] } = useGitLog(slug, project?.workingDirectory, 5);
@@ -655,7 +655,7 @@ function ProjectOperatorPage({
               />
               {namespacesQuery.isError && (
                 <ErrorState
-                  title="Could not load document categories"
+                  title="Couldn't load document categories"
                   description={errorText(namespacesQuery.error)}
                   action={
                     <Button onClick={() => void namespacesQuery.refetch()}>
@@ -666,7 +666,7 @@ function ProjectOperatorPage({
               )}
               {knowledgeStatusQuery.isError && (
                 <ErrorState
-                  title="Could not load indexing status"
+                  title="Couldn't load indexing status"
                   description={errorText(knowledgeStatusQuery.error)}
                   action={
                     <Button onClick={() => void knowledgeStatusQuery.refetch()}>

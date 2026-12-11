@@ -6,11 +6,17 @@ interface PageRowProps {
   label?: ReactNode;
   title?: ReactNode;
   id?: string;
+  'aria-describedby'?: string;
   'data-catalog-id'?: string;
   description?: ReactNode;
   status?: ReactNode;
   statusPlacement?: 'aside' | 'label';
   control?: ReactNode;
+  /**
+   * How the last change to this row's control ended (a `WriteOutcome` chip):
+   * before the control, and on its own line on a phone.
+   */
+  outcome?: ReactNode;
   children?: ReactNode;
   className?: string;
   /** A mark before the title (an icon tile), kept on the title's line. */
@@ -37,11 +43,13 @@ export function PageRow({
   label,
   title,
   id,
+  'aria-describedby': describedBy,
   'data-catalog-id': catalogId,
   description,
   status,
   statusPlacement = 'aside',
   control,
+  outcome,
   children,
   className,
   icon,
@@ -74,13 +82,18 @@ export function PageRow({
           >
             {icon}
             {to ? (
-              <InlineLink to={to} className="page-row__link">
+              <InlineLink
+                to={to}
+                className="page-row__link"
+                aria-describedby={describedBy}
+              >
                 {heading}
               </InlineLink>
             ) : onSelect ? (
               <button
                 type="button"
                 className="inline-link page-row__link"
+                aria-describedby={describedBy}
                 onClick={onSelect}
               >
                 {heading}
@@ -99,11 +112,15 @@ export function PageRow({
         )}
         {children}
       </div>
-      {((statusPlacement === 'aside' && status) || control || chevron) && (
+      {((statusPlacement === 'aside' && status) ||
+        control ||
+        outcome ||
+        chevron) && (
         <div className="page-row__aside">
           {statusPlacement === 'aside' && status && (
             <div className="page-row__status">{status}</div>
           )}
+          {outcome && <div className="page-row__outcome">{outcome}</div>}
           {control && <div className="page-row__control">{control}</div>}
           {chevron && (
             <span className="page-row__chevron" aria-hidden="true">

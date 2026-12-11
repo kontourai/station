@@ -159,7 +159,9 @@ describe('AttentionHistoryItem — session-failed kind', () => {
       />,
     );
 
-    screen.getByRole('button', { name: 'Mark done' }).click();
+    // Housekeeping, so it lives in the row menu rather than the footer.
+    expect(screen.queryByRole('button', { name: 'Mark done' })).toBeNull();
+    chooseRowAction('Mark done');
 
     // The write is the host's to hold behind an Undo; the row sends nothing.
     expect(onMarkDone).toHaveBeenCalledWith(item);
@@ -240,7 +242,7 @@ describe('AttentionHistoryItem — session-failed kind', () => {
     const onClose = vi.fn();
     renderRow(baseFailure(), { onClose });
 
-    screen.getByRole('link', { name: 'Fix the login redirect' }).click();
+    screen.getByRole('link', { name: 'Open session' }).click();
 
     expect(onClose).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(
@@ -521,6 +523,8 @@ describe.each(AMBIGUITY_CASES)(
       outside.querySelector('[data-testid="attention-raw"]')?.remove();
       expect(outside.textContent).not.toContain(message);
 
+      // The recovery is the row's one next step, in place of Open session.
+      expect(screen.queryByRole('link', { name: 'Open session' })).toBeNull();
       fireEvent.click(screen.getByRole('link', { name: 'Open providers' }));
       expect(navigate).toHaveBeenCalledWith('/customize/providers');
       expect(acknowledgeAsync).not.toHaveBeenCalled();

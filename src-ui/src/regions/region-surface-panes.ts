@@ -129,6 +129,14 @@ import {
   terminalPaneInstance,
 } from '../workspace-panes/terminalPaneOccurrence';
 
+import {
+  forgetVisualReplyPlacement,
+  isVisualReplyPaneInstance,
+  VISUAL_REPLY_PANE_ID,
+  visualReplyPaneInstance,
+  WORKSPACE_VISUAL_REPLY_PANE_DESCRIPTOR,
+} from '../workspace-panes/visual-reply-pane';
+
 /** What a region host knows when it builds its panes: the dock's project. */
 export interface RegionPaneContext {
   /** The active project's id, or null when the dock has none. */
@@ -329,6 +337,8 @@ export const REGION_SURFACE_SOURCE_FILES: Readonly<Record<string, string>> = {
  * dropped from the build), where it cost every user one there (#90 D9).
  */
 export const INSTANCE_SURFACE_SOURCE_FILES: Readonly<Record<string, string>> = {
+  'visual-reply:': 'src-ui/src/workspace-panes/VisualReplyPane.tsx',
+  'mcp-app-preview:': 'src-ui/src/workspace-panes/VisualReplyPane.tsx',
   'pr:': 'src-ui/src/components/coding-layout/PullRequestReviewPanel.tsx',
   'file-preview:': 'src-ui/src/workspace-panes/FilePreviewPane.tsx',
   'browser-preview:':
@@ -568,6 +578,16 @@ export function regionSurfacePane(
 ): RegionSurfacePane | undefined {
   const registered = REGION_SURFACE_PANES.get(surfaceId);
   if (registered) return registered;
+  if (VISUAL_REPLY_PANE_ID.test(surfaceId))
+    return {
+      surfaceId,
+      descriptorId: WORKSPACE_VISUAL_REPLY_PANE_DESCRIPTOR.id,
+      instanceId: toWorkspacePaneInstanceId(surfaceId),
+      instance: () => visualReplyPaneInstance(surfaceId),
+      isCanonical: (instance) =>
+        String(instance.instanceId) === surfaceId &&
+        isVisualReplyPaneInstance(instance),
+    };
   if (surfaceId.startsWith('pr:')) return pullRequestSurfacePane(surfaceId);
   if (FILE_PREVIEW_PANE_ID.test(surfaceId))
     return filePreviewSurfacePane(surfaceId);
@@ -588,6 +608,10 @@ export function regionSurfacePane(
  * stood for would outlive the only thing that could ever read it.
  */
 export function forgetRegionPaneState(surfaceId: string): void {
+  if (VISUAL_REPLY_PANE_ID.test(surfaceId)) {
+    forgetVisualReplyPlacement(surfaceId);
+    return;
+  }
   const storage = filePreviewStorage();
   if (!storage) return;
   try {

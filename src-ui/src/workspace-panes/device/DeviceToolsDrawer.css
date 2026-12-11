@@ -20,7 +20,7 @@
 
 .device-tools--overlay {
   bottom: 0;
-  box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / 0.35));
+  box-shadow: var(--st-elev-2);
   max-width: 288px;
   position: absolute;
   right: 0;
@@ -194,6 +194,8 @@
   background: rgb(14 165 233);
   border-radius: 2px;
   color: #fff;
+  /* A literal on purpose: the tag has a fixed 14px line over a device
+     screenshot, so it must not grow with the Text size (ui-css-slop allowlist). */
   font-size: 9px;
   left: 0;
   line-height: 14px;

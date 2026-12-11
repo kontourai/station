@@ -1280,9 +1280,7 @@ describe('a device on an SSH device host (#2442)', () => {
       'apps',
     );
     expect(
-      await within(drawer).findByText(
-        'The device’s host is busy. Try again in a moment.',
-      ),
+      await within(drawer).findByText('The device’s host is busy.'),
     ).toBeTruthy();
   });
 

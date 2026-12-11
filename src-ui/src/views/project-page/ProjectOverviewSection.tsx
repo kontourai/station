@@ -122,7 +122,7 @@ function ProjectOverviewGroups({
       <section className="project-overview" aria-label="Tasks by next step">
         <ErrorState
           variant="compact"
-          title="Could not load Tasks"
+          title="Couldn't load Tasks"
           description={errorText(tasksError)}
           action={
             <Button onClick={() => void refetchTasks()}>Retry Tasks</Button>

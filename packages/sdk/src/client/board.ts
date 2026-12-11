@@ -8,7 +8,10 @@ import type {
   Board,
   BoardReference,
   BoardWidgetSize,
+  McpAppPreviewReference,
+  RecordedMcpAppPreview,
 } from '@kontourai/station-contracts/board';
+import type { HtmlReplyReference } from '@kontourai/station-contracts/html-reply';
 import { envelopeError } from './api-error-message';
 import {
   type ClientRequestOptions,
@@ -115,10 +118,36 @@ export interface PinBoardWidgetInput {
   readonly after?: string;
 }
 
+/** Read a recorded MCP App under its original Session's authority. */
+export async function getRecordedMcpAppPreview(
+  apiBase: string,
+  { sessionId, eventId }: McpAppPreviewReference,
+  opts?: ClientRequestOptions,
+): Promise<RecordedMcpAppPreview> {
+  const query = new URLSearchParams({ sessionId, eventId });
+  const response = await getJson(
+    `${apiBase}/api/board/mcp-app-preview?${query}`,
+    {
+      ...opts,
+      maxResponseBytes: 64 * 1024,
+    },
+  );
+  return unwrapBoardResponse<RecordedMcpAppPreview>(response);
+}
+
 /** `POST /api/board/pin` — refuses (`BoardProvenanceRefusedError`) a claiming block with no `derivedFrom`. */
 export async function pinBoardWidget(
   apiBase: string,
-  input: PinBoardWidgetInput,
+  input:
+    | PinBoardWidgetInput
+    | {
+        readonly reference: BoardReference;
+        readonly htmlReply: HtmlReplyReference;
+      }
+    | {
+        readonly reference: BoardReference;
+        readonly mcpAppPreview: McpAppPreviewReference;
+      },
   opts?: ClientRequestOptions,
 ): Promise<Board> {
   const response = await mutateJson(

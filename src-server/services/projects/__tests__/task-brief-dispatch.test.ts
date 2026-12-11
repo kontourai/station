@@ -175,6 +175,14 @@ const DOCUMENT = [
 /** Task memory, written to the real store before dispatch. */
 const SUMMARY = 'Parser landed. Next: wire the route.';
 const MEMORY: TaskRecordWrite[] = [
+  { kind: 'question', key: 'row-limit', text: 'How many rows should we test?' },
+  {
+    kind: 'question',
+    key: 'row-limit',
+    action: 'answer',
+    text: 'Test exactly 10,001 rows.',
+    keepInBrief: true,
+  },
   {
     kind: 'decision',
     key: 'first-turn',
@@ -247,6 +255,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       observeWorkItem?: WorkItemObserver['observeWorkItem'];
       document?: string;
       memory?: TaskRecordWrite[];
+      omitDispatchBrief?: boolean;
       /** Dispatch this existing Task again instead of creating one. */
       taskId?: string;
       /** Who dispatches; the Station operator by default. */
@@ -300,10 +309,15 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
         ).toBe('recorded');
     }
     const bindSource = (source: TaskBriefSource) => {
+      service.bindTaskHandoffBriefReader(async (session) => {
+        const result = await source.forSession(session);
+        if (result.kind !== 'brief') throw new Error('Task brief unavailable');
+        return result.brief;
+      });
       service.bindMandatoryTaskContextVerifier((sessionId, digest) =>
         source.assertMandatoryContextCurrent(sessionId, digest),
       );
-      return source;
+      return options.omitDispatchBrief ? undefined : source;
     };
     const dispatcher = composeTaskDispatcher(graph, {
       orchestrationService: service,
@@ -368,6 +382,65 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
     );
     return { task, sessionId };
   }
+
+  test.each([false, true])(
+    'an answer reaches the new engine on the first handoff turn (original brief omitted: %s)',
+    async (omitDispatchBrief) => {
+      const { task, sessionId } = await dispatch('codex', {
+        omitDispatchBrief,
+        memory: [{ kind: 'question', key: 'rows', text: 'Which row count?' }],
+      });
+      const owner = 'human:local:operator';
+      const answered = eventStore.taskMemoryStore().writeRecord({
+        projectId: task.projectId,
+        taskId: task.id,
+        taskCreatedAt: task.createdAt,
+        author: { kind: 'person', principalId: owner },
+        write: {
+          kind: 'question',
+          key: 'rows',
+          action: 'answer',
+          text: 'Use 10,001 rows.',
+          keepInBrief: true,
+        },
+      });
+      expect(answered.kind).toBe('recorded');
+      const successor = eventStore.reserveNextConversationSession({
+        conversationId: sessionId,
+        predecessorSessionId: sessionId,
+        proposedSessionId: `${sessionId}-handoff`,
+        createdAt: new Date().toISOString(),
+      }).lineage.sessionId;
+      const started = await service.startSessionInternal(
+        {
+          type: 'start-session',
+          input: { threadId: successor, provider: 'claude', cwd: tmp },
+        },
+        { userId: owner },
+        {
+          conversationIdentity: {
+            conversationId: sessionId,
+            environmentId: 'local',
+          },
+        },
+      );
+      expect(started.status).toBe('accepted');
+      await waitFor(() =>
+        eventStore
+          .listEvents(successor)
+          .some((event) => event.method === 'session.started'),
+      );
+      await service.dispatch({
+        type: 'sendTurn',
+        input: { threadId: successor, input: 'Continue.' },
+      });
+      const sent = adapters.find((adapter) => adapter.provider === 'claude')!
+        .sendTurn.mock.calls[0]![0];
+      expect(sent.input).toContain(
+        'Question:\n> Which row count?\nAnswer:\n> Use 10,001 rows.',
+      );
+    },
+  );
 
   test('#5062: a dispatched Task Session starts with its Project brief too, before the Task brief', async () => {
     await service.shutdown();
@@ -486,6 +559,9 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       // `ambientContext` beside the typed text.
       expect(first.input).toContain('# Station Task brief');
       expect(first.input).toContain(`Task id: ${task.id}`);
+      expect(first.input).toContain(
+        '> How many rows should we test?\nAnswer:\n> Test exactly 10,001 rows.',
+      );
       expect(first.input).toContain('Task document revision: rev-7');
       // Memory comes from the store; the document is shown as written.
       expect(first.input).toContain(
@@ -493,7 +569,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       );
       expect(first.input).toContain(`\n> ${SUMMARY}\n`);
       expect(first.input).toContain(
-        '## Standing decisions (newest first)\n- `first-turn` (by session session-a):\n> Use the first-turn channel on every engine.',
+        '- `first-turn` (by session session-a):\n> Use the first-turn channel on every engine.',
       );
       expect(first.input).toContain(
         '- `tracker-reread` (asked by session session-a):\n> Should get_task_brief re-read the tracker?',

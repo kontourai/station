@@ -26,6 +26,7 @@ import {
 } from '../../../tests/helpers/css-cascade-fixture';
 import { SubagentTranscriptCard } from '../components/chat/SubagentTranscriptCard';
 import { ChatDockHeader } from '../components/chat-dock/ChatDockHeader';
+import { ChatWorkspaceHeader } from '../components/chat-dock/ChatWorkspaceHeader';
 import { ChildChatNavigation } from '../components/chat-dock/ChildChatNavigation';
 import type { ChildChatController } from '../components/chat-dock/ChildChatNavigationContext';
 import {
@@ -38,6 +39,7 @@ import { backgroundTasksStore } from '../contexts/background-tasks-store';
 import { childWorkGlobalStore } from '../contexts/child-work-global-store';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { PreviewProvider } from '../contexts/PreviewContext';
+import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { RegionChromeSlotsContext } from '../workspace-panes/RegionChromeSlots';
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
@@ -358,7 +360,7 @@ test('a failed read of earlier messages keeps the recorded ones visible with a r
   render(tree());
   fireEvent.click(screen.getByRole('button', { name: 'Open nested' }));
   expect(
-    await screen.findByText('Could not load earlier messages'),
+    await screen.findByText("Couldn't load earlier messages"),
   ).toBeTruthy();
   expect(screen.getByText('Inspect the child files')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -605,6 +607,145 @@ test('a read already in flight is not cancelled by a request for earlier message
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(history.fetchPreviousPage).not.toHaveBeenCalled();
 });
+test("the chat workspace header names an open subagent as its parent chat's child, with the way back", async () => {
+  const chrome = {
+    canMaximize: false,
+    isDockMaximized: false,
+    isDockOpen: true,
+    availableDockSlotPlacements: [],
+    effectiveDockSlotPlacement: 'bottom',
+    commitDockPlacement: vi.fn(),
+    toggleDockMaximize: vi.fn(),
+    setRegionOpen: vi.fn(),
+  } as unknown as DockShellChrome;
+  render(
+    <KeyboardShortcutsProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <PreviewProvider>
+          <ConversationConnectionProvider value={connection}>
+            {/* The dock outlet hides the reader's own way back: the header
+                is the only place the breadcrumb can come from. */}
+            <ChildChatNavigation
+              dockOutlet
+              rootKey="parent"
+              title="Parent chat"
+            >
+              <ChatWorkspaceHeader
+                chrome={chrome}
+                title="Parent chat"
+                isMobile={false}
+                fullscreen
+                paletteAnchor={createRef()}
+                inbox={{
+                  column: true,
+                  open: false,
+                  needsYou: 0,
+                  working: 0,
+                  unread: 0,
+                  trigger: createRef(),
+                  onToggle: vi.fn(),
+                }}
+                details={{
+                  open: false,
+                  trigger: createRef(),
+                  onOpen: vi.fn(),
+                }}
+                changes={{ count: 2, open: false, onOpen: vi.fn() }}
+                actions={[]}
+              />
+              <Parent />
+            </ChildChatNavigation>
+          </ConversationConnectionProvider>
+        </PreviewProvider>
+      </QueryClientProvider>
+    </KeyboardShortcutsProvider>,
+  );
+  const header = () =>
+    document.querySelector<HTMLElement>(
+      '.chat-workspace-header',
+    ) as HTMLElement;
+  expect(within(header()).getByText('Parent chat')).toBeTruthy();
+  expect(
+    within(header()).getByRole('button', { name: /^Changes/ }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Open nested' }));
+  const trail = await within(header()).findByRole('navigation', {
+    name: 'Chat breadcrumb',
+  });
+  expect(
+    within(trail).getByText('Nested review').getAttribute('aria-current'),
+  ).toBe('page');
+  expect(
+    within(trail).getByRole('button', { name: 'Parent chat' }),
+  ).toBeTruthy();
+  const styles = [
+    'src-ui/src/index.css',
+    ...[
+      ...createUiModuleGraph().closure(
+        [
+          'src-ui/src/components/chat-dock/ChatWorkspaceHeader.tsx',
+          'src-ui/src/components/chat-dock/ChildChatNavigation.tsx',
+        ],
+        { followDynamic: false },
+      ),
+    ].filter((path) => path.endsWith('.css')),
+  ]
+    .map((path) => resolveCssImports(resolve(path)))
+    .join('\n');
+  assertNoImportsSurvive(styles);
+  const output = resolve('test-results/chat-workspace-child-header');
+  mkdirSync(output, { recursive: true });
+  const markup = header().outerHTML;
+  const browser = await chromium.launch();
+  try {
+    for (const width of [1440, 720]) {
+      for (const theme of ['dark', 'light']) {
+        const page = await browser.newPage({
+          viewport: { width, height: 120 },
+        });
+        await page.setContent(
+          `<!doctype html><html data-theme="${theme}"><head><style>${styles}</style></head><body style="margin:0"><div style="display:flex">${markup}</div></body></html>`,
+        );
+        const geometry = await page.evaluate(() => {
+          const bar = document.querySelector('.chat-workspace-header');
+          const current = document.querySelector(
+            '.child-chat-trail [aria-current="page"]',
+          );
+          return {
+            width: document.documentElement.scrollWidth,
+            bar: bar?.getBoundingClientRect().height ?? 0,
+            current: current?.getBoundingClientRect().width ?? 0,
+          };
+        });
+        expect(geometry.width).toBeLessThanOrEqual(width);
+        // One row: the trail sits at the bar's own hit size.
+        expect(geometry.bar).toBeLessThanOrEqual(48);
+        expect(geometry.current).toBeGreaterThan(40);
+        await page.screenshot({
+          path: `${output}/header-${width}-${theme}.png`,
+        });
+        await page.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  // Changes belong to the parent beneath the subagent.
+  expect(
+    within(header()).queryByRole('button', { name: /^Changes/ }),
+  ).toBeNull();
+  fireEvent.click(
+    within(trail).getByRole('button', { name: 'Back to parent chat' }),
+  );
+  expect(
+    screen.queryByRole('navigation', { name: 'Chat breadcrumb' }),
+  ).toBeNull();
+  expect(within(header()).getByText('Parent chat')).toBeTruthy();
+  expect(
+    within(header()).getByRole('button', { name: /^Changes/ }),
+  ).toBeTruthy();
+});
+
 test('the breadcrumb names the current child, shows one separator, and offers a back action', async () => {
   render(tree());
   fireEvent.click(screen.getByRole('button', { name: 'Open nested' }));
@@ -692,8 +833,16 @@ test('mid-run user records stay in the run as muted notices, and a result with n
     return button;
   });
   fireEvent.click(summary);
-  const activity = await screen.findByRole('dialog');
-  expect(await within(activity).findByText(/Tool result/)).toBeTruthy();
+  const activity = document.getElementById(
+    summary.getAttribute('aria-controls') ?? '',
+  );
+  if (!activity || !transcript.contains(activity)) {
+    throw new Error('Expected tool activity inside the child transcript');
+  }
+  const result = await within(activity).findByText(/Tool result/, {
+    selector: '.tool-call__label',
+  });
+  expect(result.closest('.tool-call')).toBeTruthy();
   const prose = [
     ...transcript.querySelectorAll(
       '[data-message-role="assistant"] .markdown-content, [data-message-role="assistant"] p:not(.message-notice)',

@@ -1,0 +1,9 @@
+{
+  "revision": "e2cd75692960579a2224a0a25467b66d01514a0f",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The changed branch passes the originating Session ID to the existing outgoing Station Control message row for sender color. Verified that required approvals and denials still use ToolCallRow, and checked that MCP Apps mounting and disclosure, permission delivery, persisted policy, and public SDK and integration boundaries retain their existing behavior. Focused transcript and Station Control row tests exercise the changed branch. No live provider or browser qualification.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The changed branch passes the originating Session ID to the existing outgoing Station Control message row for sender color. Verified that required approvals and denials still use ToolCallRow, and checked that MCP Apps mounting and disclosure, permission delivery, persisted policy, and public SDK and integration boundaries retain their existing behavior. Focused transcript and Station Control row tests exercise the changed branch. No live provider or browser qualification.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]}
+  ]
+}

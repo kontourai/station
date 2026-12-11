@@ -1,0 +1,69 @@
+.standing-agent-layout {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: auto;
+  min-block-size: 0;
+  block-size: 100%;
+}
+
+.standing-agent-list,
+.standing-agent-panel {
+  min-inline-size: 0;
+  overflow: auto;
+  padding: var(--k-space-4);
+}
+
+.standing-agent-list {
+  flex: 1 1 10rem;
+  min-inline-size: min(100%, 10rem);
+  border-inline-end: 1px solid var(--k-line);
+}
+
+.standing-agent-inspector {
+  flex: 1 1 16rem;
+  min-inline-size: min(100%, 16rem);
+  border-inline-start: 1px solid var(--k-line);
+}
+
+.standing-agent-setup,
+.standing-agent-conversation {
+  flex: 3 1 24rem;
+  min-inline-size: min(100%, 24rem);
+}
+
+.standing-agent-conversation {
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.standing-agent-proposal {
+  padding: var(--k-space-5);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+
+.standing-agent-routine {
+  padding-block: var(--k-space-3);
+  border-block-start: 1px solid var(--k-line);
+}
+
+.standing-agent-channel-action {
+  min-block-size: 44px;
+}
+
+.standing-agent-panel p,
+.standing-agent-panel dd {
+  overflow-wrap: anywhere;
+}
+
+.standing-agent-panel input:not([type="checkbox"]),
+.standing-agent-panel textarea,
+.standing-agent-panel select {
+  inline-size: 100%;
+}
+
+.standing-agent-conversation:has(.chat-workspace-pane) {
+  min-block-size: 70svh;
+}

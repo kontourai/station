@@ -24,7 +24,7 @@
 .skill-detail__source-note {
   margin: 0.5rem 0 0;
   color: var(--text-secondary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   line-height: 1.5;
 }
 
@@ -92,7 +92,7 @@
   white-space: pre-wrap;
   word-break: break-word;
   font-family: var(--font-mono);
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   line-height: 1.6;
   color: var(--text-secondary);
   background: var(--bg-tertiary);
@@ -107,7 +107,7 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   color: var(--text-muted);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
 @media (max-width: 768px) {
@@ -122,23 +122,6 @@
   border-color: var(--accent-primary);
   color: var(--accent-primary);
   background: var(--accent-hover);
-}
-
-/*
- * The list row's source chip (#1582 D6). Same token pair and metrics as
- * `.engine-chip__pill` — `--text-tertiary` on `--bg-tertiary`, measured there
- * at 8.49:1 dark / 5.91:1 light — rather than a new tone, so the two quiet
- * chips a row can carry read as one family.
- */
-.skill-source-chip {
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: var(--bg-tertiary);
-  color: var(--text-tertiary);
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
 }
 
 .skill-library__intro {

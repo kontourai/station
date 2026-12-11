@@ -1,0 +1,7 @@
+{
+  "revision": "d5279968e1681bf5557b3ee784981296ead1a613",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the Chats row preview from the desktop and phone list through the shared row and device settings registry. Checked corner placement, one-line phone title truncation, and an engine choice after browser reload in a Chromium component fixture. Source review confirmed the existing inline approval and swipe owners and the scoped optional issue and browser reads. Live Station and native device evidence remain with the bundle.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/lib/device-settings-store.ts","src-ui/src/components/inbox-row/ChatRowCorners.tsx","src-ui/src/components/inbox-row/ChatRowDetails.tsx"]}
+  ]
+}

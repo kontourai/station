@@ -55,6 +55,9 @@ function validateDocumentMeta(
       (entry.contentHash !== undefined &&
         (typeof entry.contentHash !== 'string' ||
           !/^[a-f0-9]{64}$/.test(entry.contentHash))) ||
+      (entry.sourceHash !== undefined &&
+        (typeof entry.sourceHash !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(entry.sourceHash))) ||
       typeof entry.createdAt !== 'string' ||
       !Number.isFinite(Date.parse(entry.createdAt)) ||
       (entry.updatedAt !== undefined &&

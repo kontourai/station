@@ -1,0 +1,13 @@
+{
+  "revision": "276b5ef98f5e60f5d85f7227af26be68518703f4",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed gallery attempt ordering and the reduced-motion cases. The Share Answer fixture resets its same-origin document before app navigation and after the visual and control checks. Reduced-motion cases keep their pre-capture motion assertions.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked shared-page screenshot execution and the named screen filter. Share Answer navigates to an inert same-origin document to clear storage and then validates the current case's exchange credentials. Cleanup unregisters case routes and tolerates page teardown.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked gallery sample workspace setup and the Share Answer transcript fixture. The Share Answer reset removes synthetic pending pairing and active-chat state. Gallery sample automation still uses the fixed sample workspace projection and firstRun selection.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the telemetry gallery entries and their evidence scope. The Share Answer-only reset acts on synthetic pairing and active-chat data. Usage-sharing variants still use the controlled desktop and 390 px gallery fixtures.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

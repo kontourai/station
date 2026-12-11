@@ -62,10 +62,8 @@ vi.mock('../contexts/ToastContext', () => ({
   toastStore: { show: (message: string) => toasts.push(message) },
 }));
 
-import {
-  PROJECT_LIST_WAIT_MS,
-  PromptLinkHost,
-} from '../app-shell/PromptLinkHost';
+import { PromptLinkHost } from '../app-shell/PromptLinkHost';
+import { PROJECT_LIST_WAIT_MS } from '../lib/promptLink';
 
 function StandInDock({ listening = true }: { listening?: boolean }) {
   const [draft, setDraft] = useState('');

@@ -239,6 +239,15 @@
       "configKey": "experimentalInboxRowActionsEnabled"
     },
     {
+      "id": "experimental-linked-pull-requests",
+      "label": "Linked pull requests preview",
+      "help": "Show linked pull requests as state icons in Chats and find chats by pull request number or title.",
+      "scope": "device",
+      "section": "developer-tools",
+      "route": "/settings?view=developer-tools&highlight=experimental-linked-pull-requests",
+      "configKey": "experimentalLinkedPullRequestsEnabled"
+    },
+    {
       "id": "shared-answers",
       "label": "Shared answers",
       "scope": "station",
@@ -511,15 +520,6 @@
       "route": "/settings?view=diagnostics&highlight=diagnostics-troubleshoot"
     },
     {
-      "id": "approval-guardian",
-      "label": "Approval guardian",
-      "help": "A second model screens tool calls that would pause for your approval and clears the safe ones so they run uninterrupted.",
-      "scope": "station",
-      "section": "permissions",
-      "route": "/settings?view=permissions&highlight=approval-guardian",
-      "configKey": "approvalGuardian"
-    },
-    {
       "id": "default-approval-mode",
       "label": "Default approval mode",
       "help": "New chats start in this approval posture unless the chat or its Agent names its own.",
@@ -527,6 +527,15 @@
       "section": "permissions",
       "route": "/settings?view=permissions&highlight=default-approval-mode",
       "configKey": "defaultApprovalMode"
+    },
+    {
+      "id": "approval-guardian",
+      "label": "Approval guardian",
+      "help": "A second model screens tool calls that would pause for your approval and clears the safe ones so they run uninterrupted.",
+      "scope": "station",
+      "section": "permissions",
+      "route": "/settings?view=permissions&highlight=approval-guardian",
+      "configKey": "approvalGuardian"
     },
     {
       "id": "default-model",
@@ -700,6 +709,15 @@
       "configKey": "defaultChatFontSize"
     },
     {
+      "id": "chat-return-behavior",
+      "label": "Return in chat",
+      "help": "Automatic adds a line on touch devices and sends on desktop; Shift+Return adds a line and Ctrl/Cmd+Return sends, including attached keyboards.",
+      "scope": "device",
+      "section": "chat",
+      "route": "/settings?view=chat&highlight=chat-return-behavior",
+      "configKey": "chatReturnBehavior"
+    },
+    {
       "id": "model-picker-preferences",
       "label": "Model picker preferences",
       "help": "The model picker in your interface orders, hides, and highlights models as you arranged them.",
@@ -743,6 +761,15 @@
       "section": "chat",
       "route": "/settings?view=chat&highlight=chat-show-tool-details",
       "configKey": "chatShowToolDetails"
+    },
+    {
+      "id": "show-estimated-costs",
+      "label": "Show estimated costs",
+      "help": "Show estimated costs alongside reported costs on this device.",
+      "scope": "device",
+      "section": "chat",
+      "route": "/settings?view=chat&highlight=show-estimated-costs",
+      "configKey": "showEstimatedCosts"
     },
     {
       "id": "chat-dock-auto-hide",
@@ -904,8 +931,8 @@
     },
     {
       "id": "lan-discovery",
-      "label": "Discover this Station nearby",
-      "help": "Make this Station name and local API address visible to nearby devices.",
+      "label": "Let nearby devices find this Station",
+      "help": "Make this Station name and its local address, or its one HTTPS app address, visible to nearby devices.",
       "scope": "station",
       "section": "pairing",
       "route": "/settings?view=pairing&highlight=lan-discovery",
@@ -931,7 +958,7 @@
     },
     {
       "id": "personal-knowledge-store",
-      "label": "My knowledge store",
+      "label": "Your knowledge",
       "scope": "personal",
       "section": "knowledge",
       "route": "/settings?view=knowledge&highlight=personal-knowledge-store"

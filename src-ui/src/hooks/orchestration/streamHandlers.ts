@@ -117,6 +117,7 @@ export function handleTextDeltaEvent(
       streamingMessage.contentParts,
       'text',
       event.delta,
+      event.itemId,
     ),
   };
 
@@ -156,6 +157,7 @@ export function handleReasoningDeltaEvent(
       streamingMessage.contentParts,
       'reasoning',
       event.delta,
+      event.itemId,
     ),
   };
 
@@ -380,6 +382,7 @@ export function handleToolCompletedEvent(
     ...(event.toolKind !== undefined ? { toolKind: event.toolKind } : {}),
     purpose: toolPurposeView(event),
     sourceEventId: event.eventId,
+    completedAt: event.createdAt,
     state:
       event.status === 'success'
         ? 'completed'
@@ -397,6 +400,13 @@ export function handleToolCompletedEvent(
     result: event.output,
     ...(event.spilledContent ? { contentThreadId: event.threadId } : {}),
     ...(event.htmlReply ? { htmlReply: event.htmlReply } : {}),
+    mcpAppPreview: event.mcpAppResourceUri
+      ? {
+          version: 1 as const,
+          sessionId: event.threadId,
+          eventId: event.eventId,
+        }
+      : undefined,
     ...(claudeArtifactLinkOfEvent(event)
       ? { claudeArtifact: claudeArtifactLinkOfEvent(event) }
       : {}),

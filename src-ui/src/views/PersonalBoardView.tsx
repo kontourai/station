@@ -98,9 +98,14 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
       </PersonalBoardWorkspace>
     );
 
+  // A plugin's app (#6000) is the plugin's screen: building a dashboard over
+  // it would replace that screen, so only the person's own Boards offer it.
+  const pluginApp = typeof board?.config.plugin === 'string';
   return (
-    <SDKAdapter layout={layout}>
-      <Button onClick={() => setAuthoring(true)}>Build dashboard</Button>
+    <SDKAdapter layout={layout} appName={pluginApp ? layout.name : undefined}>
+      {!pluginApp && (
+        <Button onClick={() => setAuthoring(true)}>Build dashboard</Button>
+      )}
       <LayoutNavigationProvider
         activeTabId={activeTab?.id}
         layoutSlug={layout.slug}
@@ -108,6 +113,7 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
         <LayoutRenderer
           layout={layout}
           canLaunchPrompts={false}
+          showIdentity={pluginApp}
           activeTab={activeTab}
           activeTabId={activeTab?.id}
           onTabChange={setActiveTabId}

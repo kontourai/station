@@ -1,0 +1,7 @@
+{
+  "revision": "96ad6f46408a31458a51e52cdd1209c7aace2f15",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Checked after merging main: connect.md's pairing panel text (Camera app, Opens line, Change, matching number, Scan a QR code) and focusOnOpen paragraph match the merged panel; glossary terms unchanged.","inputs":["docs/reference/connect.md"]}
+  ]
+}

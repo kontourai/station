@@ -9,27 +9,30 @@ test('Settings offers topic links that stay within Settings', () => {
     <SectionNav
       aria-label="Settings sections"
       items={settingsSectionNavItems((section) => `/settings?view=${section}`)}
-      activeKey="general"
+      activeKey="permissions"
       onNavigate={() => {}}
     />,
   );
   expect(screen.getAllByRole('navigation')).toHaveLength(1);
   expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
     'General',
+    'Permissions and safety',
     'Appearance',
     'Chat',
     'Notifications & voice',
     'Keyboard shortcuts',
     'Devices',
     'Privacy & sharing',
-    'My knowledge',
+    'Your knowledge',
     'Advanced',
     'About',
   ]);
   for (const link of screen.getAllByRole('link')) {
     expect(link.getAttribute('href')).toMatch(/^\/settings\?view=/);
   }
-  expect(
-    screen.getByRole('link', { name: 'General' }).getAttribute('aria-current'),
-  ).toBe('location');
+  const permissions = screen.getByRole('link', {
+    name: 'Permissions and safety',
+  });
+  expect(permissions.getAttribute('href')).toBe('/settings?view=permissions');
+  expect(permissions.getAttribute('aria-current')).toBe('location');
 });

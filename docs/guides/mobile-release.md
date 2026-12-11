@@ -181,16 +181,31 @@ never count: the app's builds never compile them. Unrelated candidates, drafts a
 release PR receive a successful skipped job without consuming macOS capacity;
 the merge group still builds a relevant candidate. The cancellation group
 supersedes stale runs for the same candidate.
+
+When GitHub drops a candidate because it could not acquire a macOS runner,
+[landing automation](development.md#landing-a-pull-request) can requeue the
+unchanged, human-enqueued PR head up to twice. The new merge group still needs
+a passing `build-ios-verification` check. A build or test failure leaves the
+PR dequeued with its diagnostic report. App-armed (`station-autoland`) PRs
+receive no automatic iOS retries. Convert the PR to draft to opt out. Another
+candidate's classifier can delay the retry by 90 seconds. If its iOS build
+is active or classification stays unresolved, read the report and requeue
+manually when ready.
+
 The macOS job builds an unsigned iOS 26.5 simulator app, installs it on an
 iPhone 17 Pro simulator, and uses native XCUITest against the packaged
 WKWebView accessibility tree. A clean install must leave the startup surface
-and expose **Scan pairing QR code** within the existing 90-second startup
-budget. The smoke checks that QR/manual welcome actions are hittable, at least
-44 points tall and inside the viewport, while protected workspace navigation is
-absent. It opens **Enter a pairing code**, checks the real address/code fields
-and title geometry before/after keyboard focus, closes that surface, then follows
-**More ways to connect → Manage Stations → Connect a Station**. The
-existing address/title horizontal containment and focus-scale checks remain.
+and expose the welcome's first card, **Scan the code on your computer with
+your phone’s Camera app**, within the existing 90-second startup budget, while
+protected workspace navigation is absent. The smoke checks that the inline
+**Enter a pairing code** card follows it with the real **Pairing code** and
+**Station address** fields, and that focusing the address keeps them and the
+steps inside the viewport at the same scale. It then scrolls to the quieter
+routes and checks that **Scan a QR code** (Station's own scanner) and **Find
+nearby Stations** are hittable, at least 44 points tall and inside the
+viewport, then follows **More ways to connect → Manage Stations → Connect a
+Station**. The existing address/title horizontal containment and focus-scale
+checks remain.
 It submits no pairing request and does not prove camera capture, host approval,
 credential persistence or physical-device behavior. Notification-sheet discovery
 and dismissal share a two-second budget; the test reactivates Station only after a sheet was actually dismissed.

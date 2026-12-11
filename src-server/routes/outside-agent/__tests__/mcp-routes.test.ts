@@ -185,6 +185,34 @@ test('outside layout listing does not open replacement records after a slug is r
   expect(JSON.stringify(result)).not.toContain('id-replacement');
 });
 
+/**
+ * #5868: the design excludes notifications from this surface in v1, and the
+ * milestone feed answers a person's own credential only. This fails if a
+ * tool for it is ever added here without the design admitting it.
+ */
+test('the milestone feed is not in the outside catalog, and a call to it is an unknown tool', async () => {
+  const f = await fixture();
+  const tokens = f.grant();
+  const { session, response } = await f.initialize(tokens.accessToken);
+  await response.text();
+  const listed = await payload(
+    await f.rpc(tokens.accessToken, 'tools/list', {}, session),
+  );
+  const names = listed.result.tools.map((tool: { name: string }) => tool.name);
+  expect(names).toContain('list_projects');
+  expect(names).not.toContain('list_milestones');
+  const called = await f.rpc(
+    tokens.accessToken,
+    'tools/call',
+    { name: 'list_milestones', arguments: {} },
+    session,
+  );
+  expect((await payload(called)).error).toMatchObject({
+    code: -32602,
+    message: 'Unknown tool',
+  });
+});
+
 describe('outside-agent MCP transport and live authority', () => {
   test('list_active_work filters the live grant before projection and refuses another grant’s cursor', async () => {
     let projectedStore!: EventStore;
@@ -374,6 +402,10 @@ describe('outside-agent MCP transport and live authority', () => {
     };
     const alpha = await client();
     const listed = await payload(await alpha.list());
+    // With every reader this surface has wired, still no milestone feed.
+    expect(
+      listed.result.tools.map((tool: { name: string }) => tool.name),
+    ).not.toContain('list_milestones');
     expect(listed.result.tools).toContainEqual(
       expect.objectContaining({
         name: 'list_active_work',

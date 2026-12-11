@@ -7,12 +7,11 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { useFixedMenuPlacement } from '../../hooks/useFixedMenuPlacement';
-import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
 import { countWords } from '../../utils/text-display';
 import type { OverflowMenuHandle } from '../ActionOverflowMenu';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { Dialog } from '../Dialog';
 import { LazyBoundary } from '../LazyBoundary';
 import type { ForkTurnSource } from './fork-turn-source';
@@ -148,7 +147,6 @@ export default function TurnActionsMenu({
   const close = () =>
     setView((current) => (current === 'menu' ? 'closed' : current));
   const closeDialog = () => setView('closed');
-  const menuRef = useMenuFocus<HTMLDivElement>(open, close);
   // Inside the phone's answer sheet: Regenerate leaves the chat, so it
   // closes the sheet too.
   const closeSheet = useContext(MessageDetailsCloseContext);
@@ -262,7 +260,6 @@ export default function TurnActionsMenu({
     <>
       {view === 'provenance' && provenance && (
         <Dialog
-          eyebrow="This turn"
           title="Provenance"
           subtitle="What Station observed about how this answer was produced."
           closeLabel="Close provenance"
@@ -281,7 +278,6 @@ export default function TurnActionsMenu({
       )}
       {view === 'reasoning' && reasoning && (
         <Dialog
-          eyebrow="This turn"
           title="Reasoning"
           subtitle={`${reasoningWordCount.toLocaleString()} ${reasoningWordCount === 1 ? 'word' : 'words'} recorded for this turn.`}
           closeLabel="Close reasoning"
@@ -335,26 +331,18 @@ export default function TurnActionsMenu({
           settles. */}
       {view !== 'closed' && (
         <>
-          {createPortal(
-            <div
-              hidden={!open}
-              ref={menuRef}
-              className="turn-footer__overflow-menu"
-              style={position}
-              role="menu"
-              aria-label="Answer actions"
-              tabIndex={-1}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  close();
-                }
-              }}
-            >
-              {rows('menuitem')}
-            </div>,
-            document.body,
-          )}
+          <AnchoredMenu
+            open={open}
+            keepMounted
+            anchorRef={triggerRef}
+            retainAnchorFocus={false}
+            className="turn-footer__overflow-menu"
+            label="Answer actions"
+            style={position}
+            onClose={close}
+          >
+            {rows('menuitem')}
+          </AnchoredMenu>
           {dialogs}
         </>
       )}
@@ -423,7 +411,6 @@ export function UserMessageActionsMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const close = () =>
     setView((current) => (current === 'menu' ? 'closed' : current));
-  const menuRef = useMenuFocus<HTMLDivElement>(open, close);
   const closeSheet = useContext(MessageDetailsCloseContext);
   const canFork = Boolean(forkSource && onForkFromTurn);
   const pinsToTask = Boolean(taskTarget) && !inline;
@@ -543,28 +530,20 @@ export function UserMessageActionsMenu({
       >
         <MoreActionsGlyph />
       </button>
-      {/* Portalled for the same reason as the answer menu above. */}
-      {view !== 'closed' &&
-        createPortal(
-          <div
-            hidden={!open}
-            ref={menuRef}
-            className="turn-footer__overflow-menu"
-            style={position}
-            role="menu"
-            aria-label="Message actions"
-            tabIndex={-1}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                close();
-              }
-            }}
-          >
-            {rows(close, 'menuitem')}
-          </div>,
-          document.body,
-        )}
+      {view !== 'closed' && (
+        <AnchoredMenu
+          open={open}
+          keepMounted
+          anchorRef={triggerRef}
+          retainAnchorFocus={false}
+          className="turn-footer__overflow-menu"
+          label="Message actions"
+          style={position}
+          onClose={close}
+        >
+          {rows(close, 'menuitem')}
+        </AnchoredMenu>
+      )}
     </span>
   );
 }

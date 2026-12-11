@@ -253,6 +253,11 @@ Approvals are also excluded. They are live server decisions with expiring
 authority. Station queues the user turn that led to an approval, never the
 approval response itself.
 
+A first send with an Autopilot duration chosen on Home waits for its
+conversation grant on the selected Station. If Station refuses the grant,
+the message stays available for retry. The pending activation does not enter
+the browser outbox.
+
 Personal approval defaults are captured for a first interactive send before it
 becomes durable. The pending choice retains the account namespace that selected
 it. Unknown authority holds the choice for verification; a different verified
@@ -322,8 +327,11 @@ activate immediately and remove older shell caches; registration bypasses the
 HTTP worker cache and checks for updates at launch and on returning to the tab.
 An already open page offers **Reload to update** when its controller changes.
 The action appears above the Chat dock. When the dock fills a phone screen,
-the shell reserves a row above the dock header for the action. **Read saved copies** retains a separate position when both
-actions appear.
+the shell reserves a row above the dock header for the action. **Read saved copies**
+is not a floating box: while offline it is a slim strip above the whole app, in
+the page's flow, so it never covers a card's text or a row's time, and the app
+takes the rest of the column. It does not share a corner with **Reload to update**
+when both actions appear.
 A page loaded from the anonymous fallback reloads on reconnect to obtain the
 current runtime bootstrap. Ordinary navigations always request fresh HTML.
 

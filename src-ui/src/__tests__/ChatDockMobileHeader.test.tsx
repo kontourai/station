@@ -6,7 +6,7 @@ import {
  * @vitest-environment jsdom
  */
 
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { createRef } from 'react';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { DockMoreAction } from '../components/chat-dock/ChatDockHeaderMoreMenu';
@@ -145,6 +145,9 @@ function renderHeader(
     /** The subagent on screen under the trail, as `ChildChatNavigation` sets it. */
     childTitle?: string;
     reportedStart?: string;
+    /** Side chats preview: the chat this side chat was asked from. */
+    sideChatParent?: { title: string; onOpen: () => void };
+    sentFromApp?: string;
   } = {},
 ) {
   const onClear = overrides.onClear ?? vi.fn<() => void>();
@@ -166,6 +169,7 @@ function renderHeader(
       }
     >
       <ChatDockMobileHeader
+        sentFromApp={overrides.sentFromApp}
         inboxActive={overrides.inboxActive}
         hasConversation={overrides.hasConversation}
         extentToggle={overrides.extentToggle}
@@ -209,6 +213,7 @@ function renderHeader(
           onOpenChatSettings: vi.fn(),
           onOpenProject: overrides.onOpenProject ?? null,
           openProjectName: overrides.openProjectName ?? null,
+          sideChatParent: overrides.sideChatParent,
           onOpenProfile: vi.fn(),
           onOpenAppSettings: vi.fn(),
           onCollapseDock: vi.fn(),
@@ -265,6 +270,52 @@ test.each([
 );
 
 describe('mobile conversation focus', () => {
+  test('the preview-off sheet keeps the main ordering and coordinator row', async () => {
+    const coordinate = vi.fn();
+    renderHeader({
+      showConnection: false,
+      projectScope: null,
+      onTurnIntoTask: vi.fn(),
+      onOpenBackgroundTasks: vi.fn(),
+      backgroundTasksRunningCount: 2,
+      panelActions: [
+        {
+          key: 'panel-files',
+          label: 'Changed files (2)',
+          checked: false,
+          onSelect: vi.fn(),
+        },
+      ],
+      copyActions: [
+        {
+          key: 'coordinator-designate',
+          label: 'Make project coordinator',
+          onSelect: coordinate,
+        },
+        { key: 'copy-thread-id', label: 'Copy chat ID', onSelect: vi.fn() },
+      ],
+    });
+    const sheet = await openActions();
+    const rows = Array.from(sheet.querySelectorAll('[role^="menuitem"]')).map(
+      (item) => item.textContent?.trim(),
+    );
+    expect(rows).toEqual([
+      'New chat',
+      'Changed files (2)',
+      'Make project coordinator',
+      'Copy chat ID',
+      'Chats',
+      'New Task from this',
+      'Background tasks — 2 running',
+      'Full screen',
+      'Chat settings',
+    ]);
+    fireEvent.click(
+      within(sheet).getByRole('menuitem', { name: 'Make project coordinator' }),
+    );
+    expect(coordinate).toHaveBeenCalledOnce();
+  });
+
   test('keeps project choice out of the unresolved header', () => {
     renderHeader({ agentIdentity: null });
     expect(
@@ -361,7 +412,7 @@ describe('mobile conversation focus', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Chat actions' }));
       const failure = await screen.findByRole('alert');
       expect(failure.getAttribute('data-lazy-surface')).toBe('chat-actions');
-      expect(failure.textContent).toContain('Unable to load Chat actions.');
+      expect(failure.textContent).toContain("Couldn't load Chat actions.");
       actionSheetFailure.active = false;
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(
@@ -373,7 +424,7 @@ describe('mobile conversation focus', () => {
     }
   });
 
-  test('the sheet carries the panel toggles the composer menu no longer holds', async () => {
+  test('the sheet passes its persistent opener to active work panels', async () => {
     const onFiles = vi.fn();
     renderHeader({
       panelActions: [
@@ -401,8 +452,10 @@ describe('mobile conversation focus', () => {
         .getByRole('menuitemcheckbox', { name: 'Task context' })
         .getAttribute('aria-checked'),
     ).toBe('false');
+    const opener = screen.getByRole('button', { name: 'Chat actions' });
     fireEvent.click(files);
     expect(onFiles).toHaveBeenCalledOnce();
+    expect(onFiles).toHaveBeenCalledWith(opener);
   });
 
   test('keeps New chat callable from the actions sheet', async () => {
@@ -467,6 +520,19 @@ describe('mobile conversation focus', () => {
 });
 
 /** #928 C2b retires occupant switching; primary context actions remain direct. */
+describe('a chat sent from an app (#5463)', () => {
+  test('the phone header says which app sent it', () => {
+    renderHeader({ sentFromApp: 'Enterprise' });
+    expect(
+      document.querySelector('.chat-dock__mobile-eyebrow')?.textContent,
+    ).toContain('Sent from Enterprise');
+  });
+  test('a chat started anywhere else carries no such label', () => {
+    renderHeader();
+    expect(screen.queryByText(/Sent from/)).toBeNull();
+  });
+});
+
 describe('the mobile dock bar control set (#928 C2b)', () => {
   test('an open bar exposes navigation, primary context actions, and secondary actions', () => {
     renderHeader();
@@ -565,7 +631,7 @@ describe('the ⋯ sheet’s Conversation stats row', () => {
   beforeEach(() => {
     statsRead.contextWindowPercentage = undefined;
   });
-  test('names the context share and opens the stats panel', async () => {
+  test('names the context share and opens Usage', async () => {
     const onOpen = vi.fn<() => void>();
     renderHeader({
       conversationStats: {
@@ -575,7 +641,7 @@ describe('the ⋯ sheet’s Conversation stats row', () => {
     });
     await openActions();
     const row = await screen.findByRole('menuitem', {
-      name: 'Conversation stats — Context 19% used',
+      name: 'Usage — Context 19% used',
     });
     expect(row.getAttribute('aria-haspopup')).toBe('dialog');
     fireEvent.click(row);
@@ -588,23 +654,47 @@ describe('the ⋯ sheet’s Conversation stats row', () => {
     await openActions();
     expect(
       await screen.findByRole('menuitem', {
-        name: 'Conversation stats — Context 42% used',
+        name: 'Usage — Context 42% used',
       }),
     ).toBeTruthy();
   });
   test('reads plainly while the share is unknown', async () => {
     renderHeader({ conversationStats: { onOpen: vi.fn() } });
     await openActions();
-    expect(
-      await screen.findByRole('menuitem', { name: 'Conversation stats' }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('menuitem', { name: 'Usage' })).toBeTruthy();
   });
   test('offers no row where the composer shows no meter', async () => {
     renderHeader();
     await openActions();
     await screen.findByRole('menuitem', { name: 'Chat settings' });
+    expect(screen.queryByRole('menuitem', { name: /^Usage/ })).toBeNull();
+  });
+});
+
+/**
+ * Side chats preview (#5865), difference 5: inside a side chat the phone's ⋯ sheet
+ * lists the way back to the chat it was asked from. Without the row a phone has
+ * no link at all (the desktop header link is not drawn there).
+ */
+describe('the ⋯ sheet’s Back to parent chat row (Side chats preview)', () => {
+  test('names the way back, runs it and dismisses the sheet', async () => {
+    const onOpen = vi.fn<() => void>();
+    renderHeader({ sideChatParent: { title: 'Pulse chat', onOpen } });
+    await openActions();
+    const row = await screen.findByRole('menuitem', {
+      name: /Back to parent chat/,
+    });
+    expect(row.textContent).toContain('Pulse chat');
+    fireEvent.click(row);
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog', { name: 'Chat actions' })).toBeNull();
+  });
+  test('an ordinary chat has no such row', async () => {
+    renderHeader();
+    await openActions();
+    await screen.findByRole('menuitem', { name: 'Chat settings' });
     expect(
-      screen.queryByRole('menuitem', { name: /^Conversation stats/ }),
+      screen.queryByRole('menuitem', { name: /Back to parent chat/ }),
     ).toBeNull();
   });
 });

@@ -154,9 +154,6 @@ vi.mock('../../../contexts/AnalyticsContext', () => ({
 vi.mock('../../../contexts/ConversationsContext', () => ({
   ConversationsProvider: Through,
 }));
-vi.mock('../../../contexts/KeyboardShortcutsContext', () => ({
-  KeyboardShortcutsProvider: Through,
-}));
 vi.mock('../../../contexts/MessageContextContext', () => ({
   MessageContextContext: Through,
 }));
@@ -226,6 +223,19 @@ vi.mock('../../../components/DeferredCapabilityBoundary', () => ({
 vi.mock('../../../components/OnboardingGate', () => ({
   OnboardingGate: () => <div data-testid="entry-recovery-controls" />,
 }));
+// Code pairing reaches the connect package's own ConnectionsProvider hook,
+// which the exported useConnections mock above cannot replace; the welcome
+// boundary's pairing behavior is covered in MobileWelcomeBoundary.test.tsx.
+vi.mock('../../../components/useCodePairing', () => ({
+  useCodePairing: () => ({
+    paired: null,
+    pairingError: undefined,
+    setPairingError: () => {},
+    succeeded: () => {},
+    handlePaired: async () => {},
+    dismissPaired: () => {},
+  }),
+}));
 vi.mock('../../../components/BrandingThemeBridge', () => ({
   BrandingThemeBridge: () => null,
 }));
@@ -264,6 +274,9 @@ vi.mock('../../../App', () => ({
     entry.operator();
     return <div>Operator workspace</div>;
   },
+}));
+vi.mock('../../../app-shell/ShellBootBoundary', () => ({
+  ShellBootBoundary: Through,
 }));
 function expectOperatorProviderPlacement() {
   const workspace = screen.getByText('Operator workspace');

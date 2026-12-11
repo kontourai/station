@@ -34,7 +34,8 @@ YAML blocks and comment-only values are not presented as executable commands;
 read the retained source before selecting a validation procedure.
 
 The [Task brief owner](../../src-server/services/projects/task-brief-source.ts)
-serves both dispatch and `get_task_brief`. It shares one 16K-character bound
+serves new dispatches and `get_task_brief`. With Task answer handoff enabled,
+it also supplies the first turn after an engine handoff. It shares one 16K-character bound
 across Task state, reviewed Project rules, guidance and source pointers. Scoped
 repository rules without a known relevant path stay lazy pointers. Omission
 counts and exact reviewed revisions remain visible. A smaller brief alone does
@@ -237,15 +238,55 @@ billing totals cannot supply that evidence. Unsupported or unknown combinations
 stay unavailable. Safe-turn admission, coalescing and retained backoff prevent
 repeated summary attempts on the turn's critical path.
 
+### Reuse the prompt prefix
+
+Station Agent on VoltAgent puts stable instructions and tool definitions
+ahead of the conversation. Live template values, memory and briefs join the
+current user turn. If the active model, instructions or tool roster changes,
+the provider sees a different prefix. Each provider decides whether it can
+reuse cached input.
+
+### Fold completed tool work
+
+Enable **Tool folding** in **Settings → Advanced → Feature previews** to
+shorten Station Agent prompts on VoltAgent. On a later turn, a completed client
+tool call and its result become a one-line status summary. Authored messages,
+assistant replies, and the full transcript stay intact. Active tool exchanges
+still reach the model in full. Folding makes no model call and works alongside
+summary compaction. Changing the switch affects the next turn.
+
+### Inspect context and cache
+
+Enable **Context and cache inspector** on a personal Station and open the
+Usage tab from the context meter in a Station Agent chat. **Context and cache**
+refreshes while Usage is open and shows the latest observed model step for the current turn. The token
+breakdown estimates prompt parts independently of the provider's token count.
+Delegated work counts delegation tool content included in the prompt. The
+child conversation's own model usage remains in the usage tree.
+
+A positive reported cache read is **Warm**. A reported zero is **Cold**.
+Missing cache read data stays **Unknown**. The hit rate is the reported share
+of input tokens read from cache. A context percentage requires a matching
+capacity observation for the model that served the request. The panel also
+shows the enabled compaction mode and automatic summary threshold. Live prompt
+observations are held in memory and refill as the model serves new requests
+after a restart.
+
 ## Retain supervision and question delivery
 
 Supervision wakes the person's coordinator, so it also needs the
 `coordinator-session` preview. Opted-in Task supervision retains the Task
-incarnation, coordinator identity, checkpoint and known wait state.
+incarnation, coordinator identity, checkpoint and known wait state. If no
+coordinator is designated, open an existing chat from **Work chats** or use
+**Start a project chat**. In the chat’s **More** menu, select **Make this Houston**. Return to Task Overview to set
+the wake limit and enable supervision.
 Reconciliation reads canonical Task and Session facts; an idle Session does not
 prove unfinished work. Approval, capacity, quota
 and indeterminate delivery remain waits, not invitations to launch duplicates.
 The existing durable inbox places eligible work under the original request key.
+For an uncertain wake, **Check original delivery** reads the receipt and
+**Open original chat** opens the conversation that received the request.
+Neither action sends another wake.
 
 Task-question versions are also a durable wake outbox. A restart between the
 question commit and inbox submission can recover the original version and key.
@@ -281,7 +322,9 @@ or causal cost savings. Those remain separate acceptance observations.
 [Controlled visual captures](../learn/media/agent-efficiency-captures.json) retain
 390/1440 light/dark examples. The learning comparisons show access granted →
 read refused in the same captured component, with synthetic owner data. They do
-not establish a live account, installed app or causal savings result.
+not establish a live account, installed app or causal savings result. They predate
+the formatted source time and the shared dialog layout: the Learning source dialog
+in them shows the raw timestamp.
 
 ## Run an isolated GitHub repair
 

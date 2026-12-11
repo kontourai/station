@@ -262,6 +262,7 @@ export interface ChatMessage {
     result?: any;
     output?: any;
     htmlReply?: import('@kontourai/station-contracts/html-reply').HtmlReplyReference;
+    mcpAppPreview?: import('@kontourai/station-contracts/board').McpAppPreviewReference;
     claudeArtifact?: import('@kontourai/station-contracts/claude-artifact').ClaudeArtifactLink;
     stationControlRefusal?: import('@kontourai/station-contracts/station-control-refusal').StationControlRefusalView;
     /** chat-24: see `MessagePart.modelReroute`. */
@@ -316,6 +317,7 @@ export interface ChatMessage {
     activityAt?: string;
     /** When the call started (ISO), from its `tool.started`; see `MessagePart.startedAt`. */
     startedAt?: string;
+    completedAt?: string;
     progressMessage?: string;
     /** archive#3769: the durable projection's own runtime.error marker — see
      * `MessagePart.runtimeError` in `packages/shared/src/conversation-message.ts`. */
@@ -411,6 +413,8 @@ export interface ChatSession {
   peerChat?: PeerChatBinding;
   peerChatInvalid?: boolean;
   taskShaping?: boolean;
+  /** #5463: the app this chat was sent from, named in its header. */
+  sentFromApp?: string;
   skillExperienceDraft?: import('./lib/skill-experience-draft').SkillExperienceDraft;
   skillExperienceDraftInvalid?: boolean;
   skillExperienceActive?: boolean;
@@ -617,6 +621,7 @@ export type AppConfig = Partial<
 /** The Station page's sections; their paths and words live in `views/station/station-sections.ts`. */
 export type StationSection =
   | 'overview'
+  | 'fleet'
   | 'devices'
   | 'people'
   | 'stations'
@@ -624,6 +629,7 @@ export type StationSection =
 
 export type NavigationView =
   | { type: 'home' }
+  | { type: 'chats'; chatId?: string; usage?: true }
   | { type: 'agents' }
   | { type: 'agent-new' }
   | {
@@ -658,6 +664,7 @@ export type NavigationView =
   | { type: 'registry'; tab?: RegistryCatalogTab }
   | { type: 'developer'; tab?: DeveloperTab }
   | { type: 'schedule' }
+  | { type: 'standing-agents' }
   /** One automation's own page: `/automations/<name>`, `name` its slug. */
   | { type: 'automation'; name: string }
   | { type: 'settings' }

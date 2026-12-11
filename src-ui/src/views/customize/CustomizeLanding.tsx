@@ -1,5 +1,8 @@
 import { STATION_AGENT_ID } from '@kontourai/station-contracts/agent-identity';
-import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
+import type {
+  AgentConnectionView,
+  ConnectionConfig,
+} from '@kontourai/station-contracts/tool';
 import {
   useACPConnectionsQuery,
   useEngineConnectionsQuery,
@@ -18,6 +21,7 @@ import { InlineLink } from '../../components/InlineLink';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { PageCallout } from '../../components/PageCallout';
 import { PageGroup } from '../../components/PageGroup';
+import { destinationIcon } from '../../components/project-sidebar/nav-items';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState } from '../../components/state';
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';
@@ -26,6 +30,7 @@ import {
   useNavigationActions,
 } from '../../contexts/NavigationContext';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
+import { useSetEngineEnabled } from '../../hooks/useSetEngineEnabled';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import type { ConnectionProblem } from '../connections-hub/connection-problems';
 import {
@@ -35,6 +40,7 @@ import {
 import type { ProviderConnection } from '../provider-settings/types';
 import { STATION_PATH } from '../station/station-sections';
 import { AskStationButton } from './AskStationButton';
+import { CUSTOMIZE_ITEM_GLYPHS } from './customize-glyphs';
 import { NewChatDefaultLine } from './NewChatDefaultLine';
 import { PinToggle } from './PinToggle';
 import { type CustomizeItem, useCustomizeGroups } from './useCustomizeGroups';
@@ -45,7 +51,6 @@ import {
 } from './useCustomizeSummaries';
 import './customize.css';
 
-/** Apps is not a Customize item; this page links to it from a note. */
 const APPS_PATH = APP_DESTINATION_REGISTRY.get('plugins')!.route;
 
 /**
@@ -199,60 +204,145 @@ function ProblemFix({ problem }: { problem: ConnectionProblem }) {
   );
 }
 
-function CustomizeCard({
-  item,
-  summary,
+function TurnOffButton({
+  connection,
+  words,
+  locked,
 }: {
-  item: CustomizeItem;
-  summary: string | null;
+  connection: AgentConnectionView;
+  words: string;
+  locked: boolean;
 }) {
-  const next = NEXT_STEP[item.id];
+  const { setEnabled, pendingId, error } = useSetEngineEnabled();
+  return (
+    <>
+      <button
+        type="button"
+        className="customize-card__fix"
+        disabled={locked || pendingId !== null}
+        aria-label={`Turn off, ${words}`}
+        onClick={() => void setEnabled(connection, false)}
+      >
+        {pendingId ? 'Turning off…' : 'Turn off'}
+      </button>
+      {error && (
+        <span className="customize-card__fix-error" role="status">
+          Couldn't turn it off.
+        </span>
+      )}
+    </>
+  );
+}
+
+function CustomizeCardShell({
+  icon,
+  label,
+  route,
+  summary,
+  status,
+  children,
+  trailing,
+}: {
+  icon: ReactNode;
+  label: string;
+  route: string;
+  summary: string | null;
+  status?: ReactNode;
+  children?: ReactNode;
+  trailing?: ReactNode;
+}) {
   return (
     <li
       className={
-        item.needsAttention
-          ? 'customize-card customize-card--attention'
-          : 'customize-card'
+        status ? 'customize-card customize-card--attention' : 'customize-card'
       }
     >
       <span className="customize-card__icon" aria-hidden="true">
-        {item.icon}
+        {icon}
       </span>
-      {/* The body takes the width, so the Pin button sits beside it. */}
       <div className="customize-card__body">
         <h3 className="customize-card__title">
-          <InlineLink to={item.route}>{item.label}</InlineLink>
-          {item.needsAttention ? (
-            <StatusChip tone="caution">
-              {item.problems.length} needs you
-            </StatusChip>
-          ) : null}
+          <InlineLink to={route}>{label}</InlineLink>
+          {status}
         </h3>
-        {summary ? <p className="customize-card__summary">{summary}</p> : null}
-        {item.problems.length > 0 ? (
-          <ul className="customize-card__problems">
-            {item.problems.map((problem) => (
+        {summary && <p className="customize-card__summary">{summary}</p>}
+        {children}
+      </div>
+      {trailing}
+    </li>
+  );
+}
+
+function CustomizeLinkCard(props: {
+  icon: ReactNode;
+  label: string;
+  route: string;
+  summary: string;
+}) {
+  return <CustomizeCardShell {...props} />;
+}
+
+function CustomizeCard({
+  item,
+  summary,
+  engines,
+  managedStateFor,
+}: {
+  item: CustomizeItem;
+  summary: string | null;
+  engines: readonly AgentConnectionView[];
+  managedStateFor: ReturnType<typeof useManagedEngineStateFor>;
+}) {
+  const next = NEXT_STEP[item.id];
+  return (
+    <CustomizeCardShell
+      icon={item.icon}
+      label={item.label}
+      route={item.route}
+      summary={summary}
+      status={
+        item.needsAttention ? (
+          <StatusChip tone="caution">
+            {item.problems.length} needs you
+          </StatusChip>
+        ) : undefined
+      }
+      trailing={<PinToggle id={item.id} label={item.label} />}
+    >
+      {item.problems.length > 0 ? (
+        <ul className="customize-card__problems">
+          {item.problems.map((problem) => {
+            const connection =
+              problem.turnOff &&
+              engines.find(({ id }) => id === problem.turnOff?.id);
+            return (
               <li key={problem.key} className="customize-card__problem">
                 <WarningGlyph aria-hidden="true" />
                 <span>{problem.words}</span>
                 <ProblemFix problem={problem} />
+                {connection && (
+                  <TurnOffButton
+                    connection={connection}
+                    words={problem.words}
+                    locked={managedStateFor(connection)?.pin?.locked === true}
+                  />
+                )}
               </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="customize-card__next">
-            <InlineLink to={item.route}>Open</InlineLink>
-            {next ? (
-              <>
-                <span aria-hidden="true"> · </span>
-                <InlineLink to={next.route}>{next.label}</InlineLink>
-              </>
-            ) : null}
-          </p>
-        )}
-      </div>
-      <PinToggle id={item.id} label={item.label} />
-    </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="customize-card__next">
+          <InlineLink to={item.route}>Open</InlineLink>
+          {next ? (
+            <>
+              <span aria-hidden="true"> · </span>
+              <InlineLink to={next.route}>{next.label}</InlineLink>
+            </>
+          ) : null}
+        </p>
+      )}
+    </CustomizeCardShell>
   );
 }
 
@@ -336,21 +426,15 @@ function NothingCanStartBanner() {
       title="Nothing can start a chat yet."
       ariaLabel="Nothing can start a chat yet."
       action={
-        <>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => navigate('/customize/engines')}
-          >
-            Open Engines
-          </Button>
-          <InlineLink
-            to={words.providerLink.to}
-            className="customize-callout__link"
-          >
-            {words.providerLink.label}
-          </InlineLink>
-        </>
+        // One link. The other way in (a provider) stays on its own card.
+        <Button
+          variant="ghost"
+          tone="link"
+          size="sm"
+          onClick={() => navigate('/customize/engines')}
+        >
+          Open Engines
+        </Button>
       }
     >
       {words.sentence}
@@ -454,21 +538,33 @@ export function CustomizeLanding() {
                 key={item.id}
                 item={item}
                 summary={summaries[item.id] ?? null}
+                engines={engines.data ?? []}
+                managedStateFor={managedStateFor}
               />
             ))}
           </ul>
         </PageGroup>
       ))}
-      <div className="customize-landing__notes">
-        <p className="customize-landing__note">
-          <InlineLink to={APPS_PATH}>Apps</InlineLink> finds screens built for
-          one job and manages the ones you added.
-        </p>
-        <p className="customize-landing__note">
-          <InlineLink to={STATION_PATH}>Station</InlineLink> lists the devices
-          with access, the people who use it and other Stations.
-        </p>
-      </div>
+      <PageGroup
+        id="customize-landing-elsewhere"
+        label="Elsewhere"
+        description="Set up outside Customize"
+      >
+        <ul className="customize-landing__cards">
+          <CustomizeLinkCard
+            icon={destinationIcon('plugins')}
+            label="Apps"
+            route={APPS_PATH}
+            summary="Screens built for one job, and the ones you added"
+          />
+          <CustomizeLinkCard
+            icon={CUSTOMIZE_ITEM_GLYPHS.station}
+            label="Station"
+            route={STATION_PATH}
+            summary="Devices with access, people and other Stations"
+          />
+        </ul>
+      </PageGroup>
     </div>
   );
 }

@@ -437,19 +437,33 @@ describe('Scroll to bottom', () => {
     expect(scrollToBottomButton()).toBeNull();
   });
 
-  test.each([
-    ['status pill', revealApprovalCard],
-    ['approval queue', focusRenderedApprovalCard],
-  ] as const)(
-    'a mounted approval reveal from the %s supersedes the glide',
-    async (_source, reveal) => {
+  test.each(
+    (
+      [
+        ['status pill', revealApprovalCard],
+        ['approval queue', focusRenderedApprovalCard],
+      ] as const
+    ).flatMap(([source, reveal]) =>
+      (
+        [
+          'visible at the bottom',
+          'in a fallback card at the bottom',
+          'offscreen during a glide',
+          'at the edge when the composer expands',
+          'below the viewport',
+        ] as const
+      ).map((position) => [source, position, reveal] as const),
+    ),
+  )(
+    'a mounted approval reveal from the %s with the request %s',
+    async (_source, position, reveal) => {
       stubMotion(false);
       const base = session();
-      const { scroller } = renderList({
+      const { scroller, geometry } = renderList({
         activeSession: {
           ...base,
           messages: base.messages.map((message, index) =>
-            index === 3
+            index === 3 && position !== 'in a fallback card at the bottom'
               ? {
                   ...message,
                   contentParts: [
@@ -473,25 +487,53 @@ describe('Scroll to bottom', () => {
             <div
               data-approval-id="reveal-request"
               data-approval-thread="reveal-thread"
+              className="tool-call"
             >
-              <button type="button" className="tool-call__approve-btn">
-                Allow
-              </button>
+              <div className="action-row approval-decision-row">
+                <button type="button" className="button button--primary">
+                  Allow
+                </button>
+              </div>
             </div>
           ) : (
-            <>{message.content}</>
+            message.content
           ),
       });
       const card = scroller.querySelector<HTMLElement>('[data-approval-id]')!;
+      const approve = screen.getByRole('button', { name: 'Allow' });
+      clampScrollTop(scroller, geometry);
+      const atBottom =
+        position === 'visible at the bottom' ||
+        position === 'in a fallback card at the bottom';
+      const composerExpands =
+        position === 'at the edge when the composer expands';
+      const interruptsGlide =
+        composerExpands || position === 'offscreen during a glide';
+      if (!atBottom) {
+        readerScrollsTo(scroller, 1_300);
+        advanceFrames(1_000);
+      }
+      if (interruptsGlide) {
+        fireEvent.click(scrollToBottomButton()!);
+        advanceFrames(48);
+      }
+      const buttonTop = {
+        'visible at the bottom': 1_700,
+        'in a fallback card at the bottom': 1_700,
+        'offscreen during a glide': 400,
+        'at the edge when the composer expands':
+          scroller.scrollTop + geometry.clientHeight - 32,
+        'below the viewport': 1_970,
+      }[position];
       card.getBoundingClientRect = () =>
         ({ width: 300, height: 100 }) as DOMRect;
-      card.scrollIntoView = vi.fn(() => {
-        scroller.scrollTop = 400;
-      });
-      readerScrollsTo(scroller, 1_300);
-      advanceFrames(1_000);
-      fireEvent.click(scrollToBottomButton()!);
-      advanceFrames(48);
+      card.scrollIntoView = () => {
+        scroller.scrollTop = 1_350;
+      };
+      approve.getBoundingClientRect = () => {
+        const top = buttonTop - scroller.scrollTop;
+        return { top, bottom: top + 30 } as DOMRect;
+      };
       await act(async () => {
         expect(
           await reveal(
@@ -500,11 +542,23 @@ describe('Scroll to bottom', () => {
           ),
         ).toBe(true);
       });
+      if (composerExpands) {
+        geometry.clientHeight -= 60;
+        deliverResize(scroller);
+      }
       advanceFrames(500);
-      expect(scroller.scrollTop).toBe(400);
-      expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: 'Allow' }),
+      expect(scroller.scrollTop).toBeCloseTo(
+        {
+          'visible at the bottom': 1_600,
+          'in a fallback card at the bottom': 1_600,
+          'offscreen during a glide': 400,
+          'at the edge when the composer expands':
+            buttonTop + 30 - geometry.clientHeight,
+          'below the viewport': 1_600,
+        }[position],
       );
+      expect(document.activeElement).toBe(approve);
+      expect(Boolean(scrollToBottomButton())).toBe(interruptsGlide);
     },
   );
 
@@ -663,6 +717,21 @@ describe('a pinned transcript clamped by layout', () => {
     scroller.scrollTop = 1_579;
     fireEvent.scroll(scroller);
     expect(scroller.scrollTop).toBe(2_000);
+    expect(scrollToBottomButton()).toBeNull();
+  });
+
+  test('keeps a virtualized tail pinned when geometry changes before a programmatic scroll settles', () => {
+    const { scroller, geometry } = renderList({ activeSession: session(240) });
+    expect(screen.getByTestId('virtualized-transcript-spacer')).toBeTruthy();
+    clampScrollTop(scroller, geometry);
+
+    geometry.clientHeight = 380;
+    deliverResize(scroller);
+    expect(scroller.scrollTop).toBe(1620);
+
+    geometry.scrollHeight += 47;
+    fireEvent.scroll(scroller);
+    expect(scroller.scrollTop).toBe(1667);
     expect(scrollToBottomButton()).toBeNull();
   });
 

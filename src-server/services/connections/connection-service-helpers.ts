@@ -13,6 +13,7 @@ import type {
   ProviderSessionSurfaceEvidence,
 } from '@kontourai/station-contracts/catalog';
 import type { AppConfig } from '@kontourai/station-contracts/config';
+import { hasConfigurableEngineProgram } from '@kontourai/station-contracts/connection';
 import {
   type CredentialRecoveryGroupProjection,
   resolveCredentialProfileApplicationCapability,
@@ -63,6 +64,7 @@ import {
   sanitizeConnectionConfigHome,
   sanitizeConnectionEnvMap,
 } from './connection-env.js';
+import { connectionBinaryPath } from './engine-program.js';
 
 export type RuntimeConnectionProjection = Omit<AgentConnectionView, 'id'> & {
   /** Adapter-private selector; ConnectionService brands the public projection. */
@@ -197,8 +199,10 @@ export function runtimeSetupState(
   id: string,
   prerequisites: Prerequisite[],
   ready: boolean,
+  added?: boolean,
 ): AgentConnectionView['setup'] {
-  const configured = Object.hasOwn(appConfig.agentConnections ?? {}, id);
+  const configured =
+    added ?? Object.hasOwn(appConfig.agentConnections ?? {}, id);
   const cliPrerequisites = prerequisites.filter((prerequisite) =>
     prerequisite.id.endsWith('-cli'),
   );
@@ -210,7 +214,14 @@ export function runtimeSetupState(
       : ready;
 
   return {
-    state: ready ? 'ready' : configured ? 'configured' : 'available',
+    state:
+      added === false
+        ? 'available'
+        : ready
+          ? 'ready'
+          : configured
+            ? 'configured'
+            : 'available',
     detected,
     configured,
   };
@@ -331,6 +342,10 @@ export function sanitizeRuntimeConfig(
     typeof defaultModel === 'string' && defaultModel.trim().length > 0
       ? { defaultModel: defaultModel.trim() }
       : {};
+  if (hasConfigurableEngineProgram(id)) {
+    const binaryPath = connectionBinaryPath(config.binaryPath);
+    if (binaryPath !== undefined) sanitized.binaryPath = binaryPath;
+  }
   if (id === CLAUDE_RUNTIME_ID) {
     // Absent/empty ⇒ off, the default — never inferred (docs/design/
     // connections-onboarding.md §5's "never silent" hygiene rule).
@@ -371,10 +386,18 @@ export function mergeRuntimeConfig(
   appConfig: AppConfig,
   overrides: AgentConnectionSettings,
 ): Record<string, unknown> {
-  return {
+  const config = {
     ...runtimeDefaultConfig(id, appConfig),
     ...sanitizeRuntimeConfig(id, overrides.config ?? {}),
   };
+  // A hand-edited invalid path still counts as a launch choice when clearing it.
+  if (
+    hasConfigurableEngineProgram(id) &&
+    overrides.config?.binaryPath !== undefined &&
+    config.binaryPath === undefined
+  )
+    config.binaryPath = '';
+  return config;
 }
 
 const MODEL_OPTION_MAX_ENTRIES = 1000;

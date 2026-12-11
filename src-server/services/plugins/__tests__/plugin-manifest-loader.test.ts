@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { isReservedObjectKey } from '../../../utils/reserved-object-keys.js';
 import { ContextSafetyError } from '../../orchestration/context-safety.js';
 import { DistributionProfileService } from '../distribution-profile-service.js';
+import { derivePluginConsentBasis } from '../plugin-install-consent.js';
 import {
   readPluginManifestFile,
   readPluginManifestFileWithFormat,
@@ -20,6 +21,119 @@ describe('plugin-manifest-loader', () => {
 
   afterEach(() => {
     rmSync(dir, { force: true, recursive: true });
+  });
+
+  describe('inert operational sources', () => {
+    const declarations = {
+      chatChannels: [{ id: 'matrix', version: 1 }],
+      automationTriggers: [{ id: 'review-requested', version: 1 }],
+      agents: [{ slug: 'reviewer', source: './reviewer.json' }],
+      standingAgentTemplates: [
+        {
+          id: 'review-kit',
+          version: 1,
+          title: 'Review kit',
+          agentId: 'reviewer',
+        },
+      ],
+    };
+
+    function writeManifest(fields: Record<string, unknown>, portable: boolean) {
+      const manifestPath = join(dir, 'plugin.json');
+      const base = { name: 'acme.ops', version: '1.0.0' };
+      writeFileSync(
+        manifestPath,
+        JSON.stringify(
+          portable
+            ? {
+                ...base,
+                $schema:
+                  'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
+                extensions: {
+                  'io.kontourai.station': { schemaVersion: '1.0', ...fields },
+                },
+              }
+            : { ...base, ...fields },
+        ),
+      );
+      return manifestPath;
+    }
+
+    test.each([false, true])(
+      'valid declarations enter install consent in portable=%s manifests',
+      async (portable) => {
+        const manifest = await readPluginManifestFile(
+          writeManifest(declarations, portable),
+        );
+        expect(manifest).toMatchObject(declarations);
+        expect(derivePluginConsentBasis(dir, manifest)).toMatchObject({
+          autoGranted: [],
+          pendingConsent: [
+            { permission: 'automations.triggers.register', tier: 'trusted' },
+            { permission: 'chat.channels.register', tier: 'trusted' },
+            {
+              permission: 'standing-agents.templates.register',
+              tier: 'active',
+            },
+          ],
+        });
+      },
+    );
+
+    test.each([
+      ['chatChannels', null],
+      ['chatChannels', [{ id: 'other-plugin:discord', version: 1 }]],
+      ['chatChannels', [{ id: 'matrix', version: 1, module: './server.js' }]],
+      ['chatChannels', [{ id: 'matrix', version: 2 }]],
+      [
+        'standingAgentTemplates',
+        [{ ...declarations.standingAgentTemplates[0], agentId: 'other' }],
+      ],
+      [
+        'standingAgentTemplates',
+        [
+          declarations.standingAgentTemplates[0],
+          declarations.standingAgentTemplates[0],
+        ],
+      ],
+      ['automationTriggers', [{ id: 'constructor', version: 1 }]],
+      [
+        'automationTriggers',
+        [{ id: 'review-requested', version: 1, action: 'start' }],
+      ],
+      [
+        'automationTriggers',
+        [
+          declarations.automationTriggers[0],
+          declarations.automationTriggers[0],
+        ],
+      ],
+      [
+        'automationTriggers',
+        Array.from({ length: 17 }, (_, index) => ({
+          id: `source-${index}`,
+          version: 1,
+        })),
+      ],
+    ])(
+      'refuses unsafe %s declarations in both formats',
+      async (field, value) => {
+        const fields = { ...declarations, [field]: value };
+        await expect(
+          readPluginManifestFile(writeManifest(fields, false)),
+        ).rejects.toThrow(new RegExp(field));
+        const portable = await readPluginManifestFileWithFormat(
+          writeManifest(fields, true),
+        );
+        expect(portable.stationExtension?.status).toBe('disabled');
+        expect(portable.manifest).not.toHaveProperty('chatChannels');
+        expect(portable.manifest).not.toHaveProperty('automationTriggers');
+        expect(portable.manifest).not.toHaveProperty('standingAgentTemplates');
+        expect(
+          derivePluginConsentBasis(dir, portable.manifest)?.pendingConsent,
+        ).toEqual([]);
+      },
+    );
   });
 
   test('allows benign security-themed manifest metadata', async () => {

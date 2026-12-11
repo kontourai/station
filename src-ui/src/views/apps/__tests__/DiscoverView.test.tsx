@@ -2,8 +2,15 @@
  * @vitest-environment jsdom
  */
 
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { RegistryItem } from '../../../components/registry/registryCatalogModel';
 import exampleCatalog from './fixtures/example-catalog.json';
 
@@ -26,6 +33,21 @@ const catalogRows = (): RegistryItem[] =>
     catalogFreshness: 'live' as const,
   }));
 
+const StationHttpError = vi.hoisted(
+  () =>
+    class StationHttpError extends Error {
+      constructor(
+        readonly status: number,
+        message?: string,
+        readonly options: { persisted?: false } = {},
+      ) {
+        super(message ?? `HTTP ${status}`);
+        if (options.persisted === false) this.persisted = false;
+      }
+      persisted?: false;
+    },
+);
+
 const state = vi.hoisted(() => ({
   rows: [] as unknown[],
   installed: [] as unknown[],
@@ -36,18 +58,50 @@ const state = vi.hoisted(() => ({
   pluginCalls: [] as Array<Record<string, unknown>>,
   sourceActions: [] as unknown[],
   sources: [] as unknown[],
+  /** An install answers with this refusal instead of success. */
+  installError: null as Error | null,
+  /** The plugin list a fresh read answers with, and whether it can be read. */
+  pluginRows: [] as Array<{ name: string }>,
+  pluginsReadable: true,
   navigate: vi.fn(),
   showToast: vi.fn(),
   registryListeners: new Set<() => void>(),
   phone: false,
+  /** Extra preview components, e.g. an Agent offered an engine (#6085). */
+  previewAgents: [] as unknown[],
+  registryAgentEngines: true as boolean | null,
   registryStatus: {
     state: 'ready',
     failedPluginNames: [] as string[],
     failure: undefined as string | undefined,
   },
+  /** Enabled feature previews, as `/api/feature-previews` lists them. */
+  previews: [] as Array<{ id: string; enabled: boolean }>,
+  /** The host's `pluginPaneAppRemoval` flag. */
+  appRemoval: true as boolean | null,
+  /** `GET /api/me/layouts/from-plugin-pane/boards`, by plugin. */
+  apps: {} as Record<
+    string,
+    {
+      remove: Array<{ slug: string; name: string }>;
+      keep: Array<{ slug: string; name: string }>;
+    }
+  >,
+  appsQueried: [] as string[],
+  /** Every call in order: the uninstall, then the apps' removal. */
+  calls: [] as string[],
+  removeAppsCalls: [] as unknown[],
+  removeAppsFails: false,
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  StationHttpError,
+  // #5462: placing a just-installed app; the Plugin apps preview is off here.
+  useAddPluginLayoutAppMutation: () => ({ mutateAsync: vi.fn() }),
+  useAddPluginPaneAppMutation: () => ({ mutateAsync: vi.fn() }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutateAsync: vi.fn() }),
+  usePluginLayoutAppsCapability: () => ({ data: true }),
+  usePluginPaneAppsCapability: () => ({ data: true }),
   useRegistryItemsQuery: () => ({
     data: state.loading ? undefined : state.error ? undefined : state.rows,
     error: state.error,
@@ -71,7 +125,10 @@ vi.mock('@kontourai/station-sdk', () => ({
       callbacks.onSuccess({
         valid: true,
         manifest: { name: id, displayName: 'Knowledge Docs', version: '1.0.0' },
-        components: [{ type: 'layout', id: 'knowledge-docs' }],
+        components: [
+          { type: 'layout', id: 'knowledge-docs' },
+          ...state.previewAgents,
+        ],
         conflicts: [],
         contentDigest: 'sha256:digest',
         registryTrustRevision: 'trust-1',
@@ -89,9 +146,17 @@ vi.mock('@kontourai/station-sdk', () => ({
     variables: undefined,
     mutate: (
       variables: Record<string, unknown>,
-      callbacks: { onSuccess: (result: unknown) => void },
+      callbacks: {
+        onSuccess: (result: unknown) => void;
+        onError: (error: Error) => void;
+      },
     ) => {
       state.pluginCalls.push(variables);
+      state.calls.push(`plugin:${String(variables.action)}`);
+      if (state.installError) {
+        callbacks.onError(state.installError);
+        return;
+      }
       // The server after a removal: the app is no longer installed.
       if (variables.action === 'uninstall') {
         state.installed = state.installed.filter(
@@ -106,9 +171,73 @@ vi.mock('@kontourai/station-sdk', () => ({
       callbacks.onSuccess({ success: true });
     },
   }),
+  useFeaturePreviewsQuery: () => ({ data: state.previews, isLoading: false }),
+  usePluginPaneAppRemovalCapability: (enabled: boolean) => ({
+    isPending: false,
+    data: enabled ? state.appRemoval : undefined,
+  }),
+  usePluginPaneAppBoardsQuery: (
+    plugin: string,
+    config: { enabled?: boolean },
+  ) => {
+    if (!config.enabled) return { isPending: true, isError: false };
+    state.appsQueried.push(plugin);
+    return {
+      isPending: false,
+      isError: false,
+      data: { plugin, ...(state.apps[plugin] ?? { remove: [], keep: [] }) },
+      refetch: vi.fn(),
+    };
+  },
+  useRemovePluginPaneAppsMutation: () => ({
+    mutate: (
+      input: unknown,
+      callbacks?: { onError?: (error: Error) => void },
+    ) => {
+      state.removeAppsCalls.push(input);
+      state.calls.push('apps:remove');
+      if (state.removeAppsFails)
+        callbacks?.onError?.(new Error('Could not remove'));
+    },
+  }),
   useRegistryAgentActionMutation: () => ({ isPending: false, mutate: vi.fn() }),
+  // #6085: the direct-install flag is on; Discover must ask for its own.
+  usePluginAgentEnginesCapability: () => ({ data: true }),
+  usePluginRegistryAgentEnginesCapability: () => ({
+    data: state.registryAgentEngines,
+  }),
+  useEngineConnectionsQuery: () => ({
+    data: [
+      {
+        id: 'claude',
+        name: 'Claude Code',
+        kind: 'agent',
+        type: 'claude',
+        enabled: true,
+        capabilities: ['agent-runtime'],
+        config: { engineId: 'claude' },
+      },
+      {
+        id: 'codex',
+        name: 'Codex',
+        kind: 'agent',
+        type: 'codex',
+        enabled: true,
+        capabilities: ['agent-runtime'],
+        config: { engineId: 'codex' },
+      },
+    ],
+  }),
   useReloadPluginsMutation: () => ({ mutateAsync: async () => undefined }),
-  usePluginsQuery: () => ({ data: [] }),
+  usePluginsQuery: () => ({
+    data: [],
+    refetch: () =>
+      Promise.resolve(
+        state.pluginsReadable
+          ? { isError: false, data: state.pluginRows }
+          : { isError: true, data: undefined },
+      ),
+  }),
   useRegistrySourcesQuery: () => ({
     data: state.sources,
     isLoading: false,
@@ -175,12 +304,21 @@ afterEach(() => {
   state.sources = [];
   state.navigate.mockReset();
   state.phone = false;
+  state.previewAgents = [];
+  state.registryAgentEngines = true;
   state.showToast.mockReset();
   state.registryStatus = {
     state: 'ready',
     failedPluginNames: [],
     failure: undefined,
   };
+  state.previews = [];
+  state.appRemoval = true;
+  state.apps = {};
+  state.appsQueried.length = 0;
+  state.calls.length = 0;
+  state.removeAppsCalls.length = 0;
+  state.removeAppsFails = false;
 });
 state.rows = catalogRows();
 
@@ -380,6 +518,104 @@ describe('Apps › Discover', () => {
     ).toBeNull();
   });
 
+  describe('the apps Add to my apps made from it (#6086)', () => {
+    const installKnowledgeDocs = () => {
+      state.installed = [{ id: 'knowledge-docs-starter', installed: true }];
+      state.rows = catalogRows().map((row) =>
+        row.id === 'knowledge-docs-starter'
+          ? {
+              ...row,
+              installed: true,
+              installedPluginName: 'knowledge-docs-starter',
+            }
+          : row,
+      );
+      state.apps['knowledge-docs-starter'] = {
+        remove: [
+          { slug: 'docs', name: 'Docs' },
+          { slug: 'docs-2', name: 'Glossary' },
+        ],
+        keep: [{ slug: 'docs-3', name: 'My notes' }],
+      };
+    };
+    const openRemove = () => {
+      render(<DiscoverView />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Remove Knowledge Docs Starter' }),
+      );
+      return screen.getByRole('dialog', { name: 'Remove plugin' });
+    };
+
+    test('the question names the apps it removes and the changed ones it keeps; Remove takes them after the plugin', async () => {
+      state.previews = [{ id: 'pane-apps', enabled: true }];
+      installKnowledgeDocs();
+      const dialog = openRemove();
+      expect(state.appsQueried).toContain('knowledge-docs-starter');
+      expect(within(dialog).getByTestId('remove-plugin-apps').textContent).toBe(
+        'Also removes Docs and Glossary from your apps.',
+      );
+      expect(within(dialog).getByTestId('remove-plugin-kept').textContent).toBe(
+        'You changed My notes, so it stays in your apps and shows as unavailable.',
+      );
+      await act(async () => {
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+      });
+      expect(state.calls).toEqual(['plugin:uninstall', 'apps:remove']);
+      expect(state.removeAppsCalls).toEqual([
+        { plugin: 'knowledge-docs-starter', slugs: ['docs', 'docs-2'] },
+      ]);
+    });
+
+    test('Cancel removes neither the plugin nor its apps', () => {
+      state.previews = [{ id: 'pane-apps', enabled: true }];
+      installKnowledgeDocs();
+      const dialog = openRemove();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      expect(state.calls).toEqual([]);
+    });
+
+    test('says so when the plugin went and its apps could not', async () => {
+      state.previews = [{ id: 'pane-apps', enabled: true }];
+      state.removeAppsFails = true;
+      installKnowledgeDocs();
+      const dialog = openRemove();
+      await act(async () => {
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+      });
+      expect(
+        screen.getByText(
+          'Removed Knowledge Docs Starter. Its apps are still in your sidebar.',
+        ),
+      ).toBeTruthy();
+    });
+
+    test.each([
+      ['the Plugin apps preview is off', [], true],
+      [
+        'the host cannot remove apps',
+        [{ id: 'pane-apps', enabled: true }],
+        false,
+      ],
+    ])(
+      'with %s, the question names no apps and Remove takes only the plugin',
+      async (_label, previews, appRemoval) => {
+        state.previews = previews;
+        state.appRemoval = appRemoval;
+        installKnowledgeDocs();
+        const dialog = openRemove();
+        expect(within(dialog).queryByTestId('remove-plugin-apps')).toBeNull();
+        expect(within(dialog).queryByTestId('remove-plugin-kept')).toBeNull();
+        expect(state.appsQueried).toEqual([]);
+        await act(async () => {
+          fireEvent.click(
+            within(dialog).getByRole('button', { name: 'Remove' }),
+          );
+        });
+        expect(state.calls).toEqual(['plugin:uninstall']);
+      },
+    );
+  });
+
   test('Review installs through the preview with the decision attached, then points at Library', () => {
     render(<DiscoverView />);
     fireEvent.click(
@@ -388,7 +624,7 @@ describe('Apps › Discover', () => {
     expect(state.previewCalls).toEqual(['knowledge-docs-starter']);
     expect(state.pluginCalls).toEqual([]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     expect(state.pluginCalls).toEqual([
       expect.objectContaining({
         id: 'knowledge-docs-starter',
@@ -399,6 +635,155 @@ describe('Apps › Discover', () => {
         }),
       }),
     ]);
+  });
+
+  describe('an install whose answer never came', () => {
+    beforeEach(() => {
+      state.installError = new StationHttpError(504, 'Gateway Timeout');
+    });
+    afterEach(() => {
+      state.installError = null;
+      state.pluginRows = [];
+      state.pluginsReadable = true;
+    });
+    const install = () => {
+      render(<DiscoverView />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    };
+
+    test('is read against the installed list, and an app found there is installed, not failed', async () => {
+      state.pluginRows = [{ name: 'knowledge-docs-starter' }];
+      install();
+      await waitFor(() =>
+        expect(state.showToast).toHaveBeenCalledWith(
+          'Installed Knowledge Docs',
+          undefined,
+          undefined,
+          expect.anything(),
+          'success',
+        ),
+      );
+      expect(state.pluginCalls).toHaveLength(1);
+      expect(screen.queryByText("Couldn't confirm")).toBeNull();
+      expect(screen.queryByText(/failed/i)).toBeNull();
+    });
+
+    test('that cannot be read says Couldn’t confirm · Check and offers no second install', async () => {
+      state.pluginsReadable = false;
+      install();
+      expect(
+        await screen.findByText("Couldn't confirm", undefined, {
+          timeout: 4000,
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.getByTitle("Station couldn't confirm whether it was installed."),
+      ).toBeTruthy();
+      expect(screen.queryByText('Not installed')).toBeNull();
+      expect(state.pluginCalls).toHaveLength(1);
+
+      state.pluginsReadable = true;
+      state.pluginRows = [{ name: 'knowledge-docs-starter' }];
+      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+      await waitFor(() =>
+        expect(state.showToast).toHaveBeenCalledWith(
+          'Installed Knowledge Docs',
+          undefined,
+          undefined,
+          expect.anything(),
+          'success',
+        ),
+      );
+      expect(state.pluginCalls).toHaveLength(1);
+    });
+  });
+
+  describe('the install chip sits on its own card', () => {
+    afterEach(() => {
+      state.installError = null;
+      state.pluginRows = [];
+      state.pluginsReadable = true;
+    });
+    const review = () => {
+      render(<DiscoverView />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    };
+
+    test('a timed-out install shows Couldn’t confirm inside that app’s card and nowhere else', async () => {
+      state.installError = new StationHttpError(504, 'Gateway Timeout');
+      state.pluginsReadable = false;
+      review();
+      const chip = await screen.findByText("Couldn't confirm", undefined, {
+        timeout: 4000,
+      });
+      const card = chip.closest('li.discover__card')!;
+      expect(card.querySelector('h3')?.textContent).toBe(
+        'Knowledge Docs Starter',
+      );
+      expect(card.querySelector('.discover__card-footer')?.contains(chip)).toBe(
+        true,
+      );
+      expect(screen.getAllByText("Couldn't confirm")).toHaveLength(1);
+      expect(document.querySelector('.discover__notice')).toBeNull();
+    });
+
+    test('a refusal Station marked reads Not installed once, with what it said in its hover and no second copy', async () => {
+      state.installError = new StationHttpError(409, 'Blocked by policy', {
+        persisted: false,
+      });
+      review();
+      expect(await screen.findByText('Not installed')).toBeTruthy();
+      expect(screen.getByTitle('It said: Blocked by policy')).toBeTruthy();
+      expect(document.querySelector('.discover__notice')).toBeNull();
+      expect(
+        screen.getByText('Not installed').closest('li')?.querySelector('h3')
+          ?.textContent,
+      ).toBe('Knowledge Docs Starter');
+    });
+  });
+
+  test('Review shows the Engine row for a contributed Agent and installs on the engine picked', () => {
+    state.previewAgents = [
+      { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
+    ];
+    render(<DiscoverView />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
+    );
+    const engine = screen.getByRole('combobox', {
+      name: 'Engine',
+    }) as HTMLSelectElement;
+    expect(engine.value).toBe('claude');
+    fireEvent.change(engine, { target: { value: 'codex' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    expect(state.pluginCalls).toEqual([
+      expect.objectContaining({
+        id: 'knowledge-docs-starter',
+        action: 'install',
+        agentEngines: { drops: 'codex' },
+      }),
+    ]);
+  });
+
+  test('a host whose registry install ignores the engine shows no Engine row and is sent none', () => {
+    state.previewAgents = [
+      { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
+    ];
+    state.registryAgentEngines = false;
+    render(<DiscoverView />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
+    );
+    expect(screen.queryByRole('combobox', { name: 'Engine' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    expect(state.pluginCalls).toHaveLength(1);
+    expect(state.pluginCalls[0]).not.toHaveProperty('agentEngines');
   });
 
   test('facet counts follow the search and the other facet, and a chosen value stays to be cleared', () => {

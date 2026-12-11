@@ -8,7 +8,7 @@
 > list, redirects and shortcuts below, this page is their only description.
 
 `/developer` is a lazy-loaded diagnostic workspace with **Logs, System,
-Monitoring, Memory, and Archive** sections. Settings and Developer use the same
+Monitoring, and Archive** sections, with Memory reachable only by its own address (`/developer/memory`) and absent from the section list for the first release. Settings and Developer use the same
 [section navigation](../../src-ui/src/components/SectionNavigation.tsx): a desktop
 rail and a narrow-screen selector. The [route allowlist](../../src-ui/src/app-shell/routing.ts)
 is the contract: unknown tab segments are not-found rather than silently
@@ -62,9 +62,10 @@ not supplied by these operator aggregates.
 The Activity tab separates Activity, Tool latency, Usage, Context, and Routing.
 Activity keeps the event explorer and adds expandable current session diagnostics.
 Tool latency uses only measured result events in the loaded, filtered window;
-truncated or unreadable history is marked partial. Usage reuses the receipt
-rollup and operator Station overview rather than process-lifetime direct-chat
-metrics. Context reads the selected conversation's statistics, reporting missing
+truncated or unreadable history is marked partial. Usage reads the receipt
+rollup and operator Station overview. The **Usage views** Feature Preview
+adds charts and saved views of the selected Station's usage. Context reads
+the selected conversation's statistics, reporting missing
 occupancy explicitly and distinguishing engine observations from Station estimates.
 Missing-conversation placeholders do not produce an occupancy figure. Performance
 history starts afresh when the connected host changes. Routing keeps both inference receipt readers. Their time

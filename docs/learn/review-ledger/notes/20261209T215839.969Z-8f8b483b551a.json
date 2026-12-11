@@ -1,0 +1,9 @@
+{
+  "revision": "3b25d06903e9bd646a6ec3e2d89937dbfd49d884",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Home and fixture guidance against the pointer-release start journey. The current reader requests whole-session inventory for an admitted history entry. The fixture declares its unavailable response for those records and still fails unrecognized requests. The interaction assertions are unchanged.","inputs":["tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Home and fixture guidance against the pointer-release start journey. The current reader requests whole-session inventory for an admitted history entry. The fixture declares its unavailable response for those records and still fails unrecognized requests. The interaction assertions are unchanged.","inputs":["tests/helpers/task-first-home.ts"]}
+  ]
+}

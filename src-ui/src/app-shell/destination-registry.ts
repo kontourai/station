@@ -1,4 +1,9 @@
 import type { NavigationView } from '../types';
+import {
+  STATION_FLEET_LABEL,
+  STATION_FLEET_PATH,
+  STATION_FLEET_PREVIEW,
+} from '../views/station/station-sections';
 
 type ManagementDestinationId =
   | 'agents'
@@ -21,6 +26,7 @@ export const CUSTOMIZE_NAV_GROUP_ORDER = [
 export type CustomizeNavGroupId = (typeof CUSTOMIZE_NAV_GROUP_ORDER)[number];
 
 export type DestinationIconId =
+  | 'chats'
   | 'agents'
   | 'appearance'
   | 'customize'
@@ -93,6 +99,14 @@ export interface DestinationDefinition {
     params?: Readonly<Record<string, string | null>>;
     /** One plain line under the row, for a destination its name does not explain. */
     detail?: string;
+    /**
+     * Listed under Go to when the palette is empty (`navigation-22`), at this
+     * place in that list. A destination without it is found by typing only.
+     * `label` is the name the row reads by when the destination's own is not
+     * what a person goes looking for ("Discover apps"); `kind` is the quiet tag
+     * at the row's right.
+     */
+    goTo?: { order: number; kind?: string; label?: string };
   };
   /** Stable semantic owner used by sidebar selection and management routing. */
   managementGroup?: ManagementDestinationId;
@@ -379,8 +393,19 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     regionSurface: 'home',
     label: () => 'Home',
     hiddenFromNav: true,
+    palette: { order: 5, goTo: { order: 10 } },
     managementViewTypes: ['home'],
     view: { type: 'home' },
+  },
+  {
+    id: 'chats',
+    route: '/chats',
+    label: () => 'Chats',
+    icon: 'chats',
+    previewFlag: 'chat-workspace',
+    sidebar: { order: 10 },
+    managementViewTypes: ['chats'],
+    view: { type: 'chats' },
   },
   {
     id: 'agents',
@@ -390,7 +415,7 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     icon: 'agents',
     customizeNav: { group: 'your-agents', order: 10 },
     managementGroup: 'agents',
-    palette: { order: 10 },
+    palette: { order: 10, goTo: { order: 60, kind: 'Customize' } },
     managementViewTypes: ['agents', 'agent-new', 'agent-edit'],
     view: { type: 'agents' },
   },
@@ -430,7 +455,11 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     label: () => 'Skills',
     keywords: ['skills', 'guidance'],
     hiddenFromNav: true,
-    palette: { order: 30, params: { tab: 'skills' } },
+    palette: {
+      order: 30,
+      params: { tab: 'skills' },
+      goTo: { order: 70, kind: 'Customize' },
+    },
   },
   {
     // Connections is no longer a destination: its parts are the items below,
@@ -445,7 +474,7 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     keywords: ['connections', 'set up', 'providers', 'models', 'integrations'],
     icon: 'customize',
     managementGroup: 'customize',
-    palette: { order: 50 },
+    palette: { order: 50, goTo: { order: 50 } },
     managementViewTypes: ['customize'],
     view: { type: 'customize' },
   },
@@ -456,7 +485,7 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     keywords: ['claude code', 'codex', 'acp'],
     customizeNav: { group: 'run-on', order: 10 },
     managementGroup: 'customize',
-    palette: { order: 51 },
+    palette: { order: 51, goTo: { order: 80, kind: 'Customize' } },
     managementViewTypes: [
       'connections-engines',
       'connections-engine-edit',
@@ -470,7 +499,7 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     keywords: ['models', 'api keys'],
     customizeNav: { group: 'run-on', order: 20 },
     managementGroup: 'customize',
-    palette: { order: 52 },
+    palette: { order: 52, goTo: { order: 90, kind: 'Customize' } },
     managementViewTypes: [
       'connections-models',
       'connections-model-edit',
@@ -484,7 +513,7 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     keywords: ['tool servers', 'mcp', 'integrations'],
     customizeNav: { group: 'can-reach', order: 10 },
     managementGroup: 'customize',
-    palette: { order: 53 },
+    palette: { order: 53, goTo: { order: 100, kind: 'Customize' } },
     managementViewTypes: ['connections-tools', 'connections-tool-edit'],
   },
   {
@@ -494,7 +523,7 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     keywords: ['search', 'embeddings'],
     customizeNav: { group: 'can-reach', order: 20 },
     managementGroup: 'customize',
-    palette: { order: 54 },
+    palette: { order: 54, goTo: { order: 110, kind: 'Customize' } },
     managementViewTypes: ['connections-knowledge'],
   },
   {
@@ -509,11 +538,14 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
   },
   {
     // Opened from the header's Station chip, from Settings and from the
-    // palette; not a Customize item.
+    // palette; not a Customize item. The palette lists it by the Station's own
+    // name (`navigation-22` 3), so this label is what a typed "station" finds.
     id: 'station',
     route: '/station',
     label: () => 'Station',
     keywords: [
+      'station',
+      'this station',
       'devices',
       'connect a device',
       'people',
@@ -522,9 +554,19 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
       'rename',
     ],
     hiddenFromNav: true,
-    palette: { order: 56 },
+    palette: { order: 56, goTo: { order: 120, kind: 'Station' } },
     managementViewTypes: ['station'],
     view: { type: 'station', section: 'overview' },
+  },
+  {
+    id: 'station-fleet',
+    route: STATION_FLEET_PATH,
+    label: () => STATION_FLEET_LABEL,
+    keywords: ['fleet', 'station', 'execution hosts'],
+    previewFlag: STATION_FLEET_PREVIEW,
+    hiddenFromNav: true,
+    palette: { order: 57 },
+    view: { type: 'station', section: 'fleet' },
   },
   {
     id: 'plugins',
@@ -539,7 +581,10 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     // redirects from `/plugins` and `/registry` are its doors. There is no Registry destination: each
     // remaining catalogue is a page entered from where its kind is used.
     managementGroup: 'plugins',
-    palette: { order: 60 },
+    palette: {
+      order: 60,
+      goTo: { order: 130, kind: 'Apps', label: 'Discover apps' },
+    },
     managementViewTypes: ['apps'],
     view: { type: 'apps', tab: 'discover' },
   },
@@ -566,13 +611,25 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
         : null,
   },
   {
+    id: 'standing-agents',
+    route: '/standing-agents',
+    label: () => 'Standing Agents',
+    icon: 'agents',
+    keywords: ['standing agents', 'routines', 'persistent chat'],
+    previewFlag: 'standing-agents',
+    sidebar: { order: 65 },
+    palette: { order: 68 },
+    managementViewTypes: ['standing-agents'],
+    view: { type: 'standing-agents' },
+  },
+  {
     id: 'schedule',
     route: '/automations',
     label: () => 'Automations',
     keywords: ['automations', 'schedule', 'cron', 'jobs', 'check-backs', 'boo'],
     icon: 'schedule',
     managementGroup: 'schedule',
-    palette: { order: 70 },
+    palette: { order: 70, goTo: { order: 20 } },
     managementViewTypes: ['schedule', 'automation'],
     view: { type: 'schedule' },
   },
@@ -657,7 +714,7 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     keywords: ['settings', 'preferences', 'config'],
     icon: 'settings',
     // The footer's account menu, ⌘, and the palette open it.
-    palette: { order: 100 },
+    palette: { order: 100, goTo: { order: 140 } },
     managementViewTypes: ['settings'],
     view: { type: 'settings' },
   },

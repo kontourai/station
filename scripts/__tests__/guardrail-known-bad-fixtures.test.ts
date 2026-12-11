@@ -169,7 +169,11 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
   timeout: 30_000,
 }, () => {
   const SCRIPT = 'state-primitives-ratchet.mjs';
-  const LIBS = ['gate-scope.mjs', 'ratchet-utils.mjs'];
+  const LIBS = [
+    'gate-scope.mjs',
+    'literal-dialog-ratchet.mjs',
+    'ratchet-utils.mjs',
+  ];
   const GATE = 'state-primitives';
 
   function runStatePrimitives(dir: string) {
@@ -226,6 +230,7 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
     // above, so the honest ceiling for a clean tree is exactly their count.
     baseline.emptyFamilyCeiling = S4_DEFERRED_EXCLUSIONS.length;
     return {
+      'scripts/literal-dialog-baseline.json': '{}\n',
       'scripts/state-primitives-baseline.json': `${JSON.stringify(baseline, null, 2)}\n`,
       'src-ui/src/App.tsx': fixture(GATE, 'app.tsx.fixture'),
       'src-ui/src/main.tsx': fixture(GATE, 'main.tsx.fixture'),
@@ -243,6 +248,54 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
     const result = runStatePrimitives(dir);
     expect(result.output).not.toContain('FAIL:');
     expect(result.status).toBe(0);
+  });
+
+  it('checks untracked literal dialogs and ignores files excluded by Git', () => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: cleanFiles(),
+    });
+    const markup = 'export const Dialog = () => <section role="dialog" />;\n';
+    const path = 'src-ui/src/views/UntrackedDialog.tsx';
+    writeFileSync(join(dir, '.gitignore'), 'IgnoredDialog.tsx\n');
+    writeFileSync(join(dir, 'src-ui/src/views/IgnoredDialog.tsx'), markup);
+    writeFileSync(join(dir, path), markup);
+    const result = runStatePrimitives(dir);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${path}:1: role="dialog"`);
+    expect(result.stderr).not.toContain('IgnoredDialog.tsx');
+  });
+
+  it.each([
+    ['dialog', '<section role="dialog" aria-label="Custom settings" />'],
+    [
+      'alertdialog',
+      '<section role={\'alertdialog\'} aria-label="Discard draft" />',
+    ],
+  ])('rejects a literal %s when its file ceiling is zero', (role, markup) => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: {
+        ...cleanFiles(),
+        'src-ui/src/views/CustomDialog.tsx': `export function View() { return ${markup}; }\n`,
+        'src-ui/src/views/SharedDialog.tsx':
+          'import { Dialog as Surface } from "../components/Dialog";\n' +
+          'export function View() { return <Surface role="alertdialog" />; }\n',
+        'src-ui/src/views/ProjectChooser.tsx':
+          'import { SidebarPopover } from "../components/project-sidebar/SidebarPopover";\n' +
+          'export function View() { return <SidebarPopover role="dialog" />; }\n',
+        'packages/sdk/src/components/AutoSelectModal.tsx':
+          'export function Picker() { return <section role="dialog" />; }\n',
+      },
+    });
+    const result = runStatePrimitives(dir);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      `src-ui/src/views/CustomDialog.tsx:1: role="${role}"`,
+    );
+    expect(result.stderr.match(/^FAIL:/gm)).toHaveLength(1);
   });
 
   it('rejects a bespoke *__empty className (station#993, #996)', () => {
@@ -1466,6 +1519,7 @@ describe('typecheck:scripts refuses a scripts/ tree it does not fully account fo
         'typecheck-host-slots.mjs',
         'heavy-check-slots.mjs',
         'slot-holder-exec.mjs',
+        'liveness-scale.mjs',
         'owned-process.mjs',
         'windows-owned-guard-build.mjs',
         'windows-owned-control-stdin.mjs',
@@ -1722,6 +1776,7 @@ describe('typecheck:scripts refuses a scripts/ tree it does not fully account fo
       'docs:hygiene:repo': 'scripts/repo-docs-hygiene.mjs',
       'docs:index:check': 'scripts/docs-index.mjs',
       'docs:cli-parity:check': 'scripts/cli-doc-parity.mjs',
+      'docs:engines:check': 'scripts/supported-engines-doc-check.mjs',
       'cli-mcp:parity:check': 'scripts/cli-mcp-parity.mjs',
       'docs:metrics:check': 'scripts/generate-metric-reference.mjs',
       'docs:feature-previews:check': 'scripts/feature-preview-docs-check.mjs',

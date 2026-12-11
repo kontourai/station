@@ -83,6 +83,7 @@ export {
   type AgentTemplate,
   type AwsProfilesResult,
   agentMcpPromptsQueryKey,
+  confirmLanListenerNetwork,
   createAgent,
   createAgentDetailed,
   deleteAgent,
@@ -104,6 +105,7 @@ export {
   useAwsProfilesQuery,
   useConfigProvenanceQuery,
   useConfigQuery,
+  useConfirmLanListenerNetworkMutation,
   useConnectAndMaterializeEngineMutation,
   useCreateAgentDetailedMutation,
   useCreateAgentMutation,
@@ -161,6 +163,7 @@ export {
   useRevokeAnswerShareMutation,
 } from './query-domains/answerShares';
 export {
+  useAnswerAutomationStep,
   useAutomationDeliveries,
   useAutomationEpisodes,
   useAutomationRules,
@@ -373,8 +376,10 @@ export {
   useCustomAppearanceMutation,
 } from './query-domains/customAppearanceMutation';
 export {
+  fetchAllowedAddresses,
   fetchPairedDevices,
   pairedDeviceQueries,
+  useAllowedAddressesQuery,
   usePairedDevicesQuery,
 } from './query-domains/devicePairingRequests';
 export {
@@ -531,6 +536,7 @@ export {
   useAddLayoutFromPluginMutation,
   useAddProjectLayoutFromPluginMutation,
   useDismissPluginLifecycleProposalMutation,
+  usePluginAgentEnginesCapability,
   usePluginChangelogQuery,
   usePluginInstallMutation,
   usePluginLifecycleProposalQuery,
@@ -539,6 +545,7 @@ export {
   usePluginProviderToggleMutation,
   usePluginRecoveryMutation,
   usePluginRecoveryPreviewQuery,
+  usePluginRegistryAgentEnginesCapability,
   usePluginRegistryInstallMutation,
   usePluginRegistryPreviewMutation,
   usePluginRemoveMutation,
@@ -1075,6 +1082,7 @@ export {
   ProjectIdentityIncarnationMismatchError,
   type ProjectIdentityReadFailure,
   type ProjectReadQueryConfig,
+  ProviderFormatsUnsupportedError,
   projectChatDefaultsQueryKey,
   projectIdentityReadFailure,
   type ReorderProjectsInput,
@@ -1091,6 +1099,7 @@ export {
   useAvailableProjectLayoutsQuery,
   useBindProjectResourceMutation,
   useCheckModelConnectionMutation,
+  useCheckProviderFormatsMutation,
   useClearAppHomeProfileMutation,
   useConnectionQuery,
   useConnectionsQuery,

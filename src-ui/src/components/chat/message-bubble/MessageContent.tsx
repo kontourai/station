@@ -28,8 +28,9 @@ import {
   ToolCallBatchBoundary,
   usePreloadToolCallBatch,
 } from '../ToolCallBatchBoundary';
-import { type ToolApprovalOutcome, ToolCallDisplay } from '../ToolCallDisplay';
+import type { ToolApprovalOutcome } from '../ToolCallDisplay';
 import { TranscriptAppTools } from '../TranscriptAppTools';
+import { renderTranscriptToolCall } from '../TranscriptToolCall';
 import {
   foldTurnWork,
   isToolCallPart,
@@ -37,6 +38,7 @@ import {
   splitToolCallRuns,
 } from '../tool-call-runs';
 import {
+  type TranscriptChild,
   useTranscriptChildBlocks,
   useTranscriptChildrenForCalls,
 } from '../transcript-child-work';
@@ -47,14 +49,14 @@ import { blockHasVisibleContent } from './visibleContent';
 type MessageContentPart = NonNullable<ChatMessage['contentParts']>[number];
 
 /** Activity runs longer than this collapse to the ToolCallBatch
- * summary + sheet. 1 means a solo call stays inline; a run with reasoning or 2+ calls
- * becomes one line that opens the existing overlay. Shared with
+ * inline summary. 1 means a solo call stays inline; a run with reasoning or 2+ calls
+ * becomes one line that expands in the transcript. Shared with
  * `StreamingMessage` so a run does not change shape when the turn settles.
- * The summary is transcript chrome, not "tool details"; opening the sheet
+ * Opening the group
  * is an explicit disclosure and shows each call even when details are off.
  * A call that still needs a grant is rendered under the summary so Allow
  * Once is not behind a tap and the rest of the run stays collapsed. */
-export const INLINE_RUN_LIMIT = 1;
+const INLINE_RUN_LIMIT = 1;
 
 interface MessageContentProps {
   sessionId?: string;
@@ -92,27 +94,15 @@ interface MessageContentProps {
   ) => Promise<ToolApprovalOutcome>;
 }
 
-function MessageContentComponent({
-  sessionId,
-  callerAccess,
-  contentParts,
-  messageKey = 'message',
-  pagedHistoryRowKey,
-  textContent,
-  chatFontSize,
-  showReasoning,
-  showToolDetails,
-  isStreamingMessage,
+export function useTranscriptParts(
+  parts: MessageContentPart[],
+  appTools: ReadonlySet<string>,
+  showReasoning: boolean,
   foldWork = false,
-  onToolApproval,
-  appTools,
-}: MessageContentProps & { appTools: ReadonlySet<string> }) {
-  const isMobile = useIsMobile();
+) {
   const browserScope = useBrowserActivityScope();
   const anchoredChildren = useTranscriptChildrenForCalls(
-    contentParts?.flatMap((part) =>
-      part.toolCallId ? [part.toolCallId] : [],
-    ) ?? [],
+    parts.flatMap((part) => (part.toolCallId ? [part.toolCallId] : [])),
   );
   // A call that spawned child work is drawn as that child's card, which
   // carries its status; its own row would only repeat the title.
@@ -126,26 +116,93 @@ function MessageContentComponent({
     [anchoredChildren],
   );
   const shouldFold = foldWork && !browserScope;
-  const baseBlocks = useMemo(() => {
-    const parts: MessageContentPart[] = contentParts?.length
-      ? contentParts
-      : textContent
-        ? [{ type: 'text', content: textContent }]
-        : [];
-    return shouldFold
-      ? foldTurnWork(parts, appTools, showReasoning, cardCallIds)
-      : splitToolCallRuns(parts, appTools, showReasoning);
-  }, [
-    contentParts,
-    textContent,
-    shouldFold,
-    cardCallIds,
-    appTools,
-    showReasoning,
-  ]);
+  const baseBlocks = useMemo(
+    () =>
+      shouldFold
+        ? foldTurnWork(parts, appTools, showReasoning, cardCallIds)
+        : splitToolCallRuns(parts, appTools, showReasoning),
+    [parts, shouldFold, cardCallIds, appTools, showReasoning],
+  );
   const blocks = useTranscriptChildBlocks(
     browserScope ? splitBrowserActivityRuns(baseBlocks) : baseBlocks,
   );
+  return { blocks, browserScope, cardCallIds, shouldFold };
+}
+
+export function transcriptTextState(parts: readonly MessageContentPart[]) {
+  return {
+    hasAnswerText: parts.some(
+      (part) => part.type === 'text' && Boolean(part.content?.trim()),
+    ),
+    hasReasoningPart: parts.some(
+      (part) => part.type === 'reasoning' && Boolean(part.content),
+    ),
+  };
+}
+
+export function hasVisibleStreamingParts(
+  blocks: ReturnType<typeof useTranscriptParts>['blocks'],
+  showReasoning: boolean,
+  showTools: boolean,
+) {
+  return blocks.some((block) =>
+    block.type === 'tool-call-run' ||
+    (block.type === 'content-part' && isToolCallPart(block.part))
+      ? showTools ||
+        (showReasoning &&
+          block.type === 'tool-call-run' &&
+          Boolean(block.interludes?.length))
+      : blockHasVisibleContent(block, { showReasoning }),
+  );
+}
+
+type StreamingParts = {
+  renderText: (
+    content: string,
+    index: number,
+    key: string | number,
+    last: boolean,
+  ) => React.ReactNode;
+  renderReasoning?: (
+    content: string,
+    index: number,
+    hasAnswerText: boolean,
+  ) => React.ReactNode;
+};
+
+type PartRenderer = (
+  part: MessageContentPart,
+  index: number,
+  expanded?: boolean,
+) => React.ReactNode;
+
+export function TranscriptParts({
+  transcript,
+  contentParts,
+  messageKey,
+  pagedHistoryRowKey,
+  callerAccess,
+  chatFontSize,
+  showReasoning,
+  isStreamingMessage = false,
+  hasAnswerText,
+  renderToolCall,
+  streaming,
+}: {
+  transcript: ReturnType<typeof useTranscriptParts>;
+  contentParts: MessageContentPart[];
+  messageKey: string;
+  pagedHistoryRowKey?: string;
+  callerAccess?: MessageContentProps['callerAccess'];
+  chatFontSize: number;
+  showReasoning: boolean;
+  isStreamingMessage?: boolean;
+  hasAnswerText: boolean;
+  renderToolCall?: PartRenderer;
+  streaming?: StreamingParts;
+}) {
+  const { blocks, browserScope, cardCallIds, shouldFold } = transcript;
+  const isMobile = useIsMobile();
   const uniqueResultIds = useMemo(() => {
     const unique = new Set<string>();
     if (!pagedHistoryRowKey || shouldFold) return unique;
@@ -162,10 +219,6 @@ function MessageContentComponent({
   usePreloadToolCallBatch(
     blocks.some((block) => block.type === 'tool-call-run'),
   );
-  const currentMessageProjection = useMemo(
-    () => <div>{textContent}</div>,
-    [textContent],
-  );
   // A settled row normally keeps its reasoning in the turn's overflow menu
   // (#2211). When reasoning is all the row has (a pass the reader steered
   // away from before it answered), the row shows it as a collapsed
@@ -173,39 +226,14 @@ function MessageContentComponent({
   const reasoningIsAllThereIs = !blocks.some((block) =>
     blockHasVisibleContent(block, { showReasoning: false }),
   );
-  const hasAnswerText =
-    Boolean(textContent.trim()) ||
-    Boolean(
-      contentParts?.some(
-        (part) => part.type === 'text' && Boolean(part.content?.trim()),
-      ),
-    );
-
-  const approvalsHeld = useContext(ApprovalsHeldContext);
-  const renderToolCall = (part: MessageContentPart, index: number) => (
-    <ToolCallDisplay
-      key={index}
-      toolCall={part as any}
-      sessionId={sessionId}
-      showDetails={showToolDetails}
-      onApprove={
-        // #2316: a card bound to its request by the projection answers from
-        // wherever its row sits — the server verifies the exact prompt
-        // (`expectedRequestEventId`), which is what the last-row gate stood
-        // in for. A part without that binding keeps the last-row gate.
-        !approvalsHeld &&
-        part.needsApproval &&
-        (isStreamingMessage || part.approvalEventId)
-          ? (action) =>
-              onToolApproval?.(part, action) ??
-              Promise.reject(new Error('This chat cannot answer requests.'))
-          : undefined
-      }
-    />
-  );
-
   const renderInterlude = (part: MessageContentPart, index: number) =>
-    part.type === 'reasoning' ? (
+    streaming ? (
+      streaming.renderReasoning?.(
+        part.content ?? '',
+        index,
+        Boolean(renderToolCall) || hasAnswerText,
+      )
+    ) : part.type === 'reasoning' ? (
       <ReasoningSection
         key={`reasoning:${index}`}
         content={part.content ?? ''}
@@ -220,10 +248,7 @@ function MessageContentComponent({
       </LazyMarkdown>
     );
 
-  if (
-    contentParts?.length ||
-    blocks.some((block) => block.type === 'subagent')
-  ) {
+  if (blocks.length) {
     return (
       <>
         {blocks.map((block) => {
@@ -236,6 +261,10 @@ function MessageContentComponent({
               <SubagentTranscriptCard key={block.key} child={block.child} />
             );
           if (block.type === 'tool-call-run') {
+            if (!renderToolCall)
+              return block.interludes?.map(({ part, index }) =>
+                renderInterlude(part, index),
+              );
             if (browserScope && isBrowserActivityRun(block))
               return (
                 <BrowserActivityRun
@@ -245,7 +274,7 @@ function MessageContentComponent({
                 />
               );
             // A solo call stays inline. Calls with reasoning or sibling
-            // calls share one summary line that opens the sheet —
+            // calls share one summary line. The
             // live and settled share this threshold so a run does not
             // change shape when the turn completes.
             // A subagent a call spawned is drawn after the run, outside any
@@ -277,35 +306,25 @@ function MessageContentComponent({
                 subagents,
               ];
             }
-            // Until (or unless) the batch chunk loads, a folded run falls
-            // back to its parts in original order — narration included — so
-            // a load failure never drops the prose the fold moved.
-            const inlineRows = [
-              ...run.calls.map(({ part, index }) => ({
-                index,
-                node: renderToolCall(part, index),
-              })),
-              ...(run.interludes ?? []).map(({ part, index }) => ({
-                index,
-                node: renderInterlude(part, index),
-              })),
-            ]
-              .sort((a, b) => a.index - b.index)
-              .map((row) => row.node);
             return [
               <ToolCallBatchBoundary
                 key={block.key}
                 run={run}
                 renderCall={renderToolCall}
                 renderInterlude={renderInterlude}
-                pending={inlineRows}
               />,
               subagents,
             ];
           }
 
           const { index, part } = block;
-          if (isToolCallPart(part)) return renderToolCall(part, index);
+          if (isToolCallPart(part)) return renderToolCall?.(part, index);
+          if (streaming && part.type === 'reasoning' && part.content)
+            return streaming.renderReasoning?.(
+              part.content,
+              index,
+              hasAnswerText,
+            );
           if (part.type === 'reasoning' && part.content) {
             // #2211: reasoning is the STREAMING row's follow-along surface.
             // Once a row settles, the reasoning record opens from the turn's
@@ -372,6 +391,13 @@ function MessageContentComponent({
                 </LoadFullContent>
               );
             }
+            if (streaming)
+              return streaming.renderText(
+                part.content,
+                index,
+                block.key ?? index,
+                block === blocks.at(-1),
+              );
             // archive#3354: persisted text parts keep their highlighting —
             // they previously rendered plain once the turn settled.
             // Paging prepends parts to this same row. When prose borders a
@@ -416,11 +442,7 @@ function MessageContentComponent({
             );
           }
           if (part.type === 'ui-block' && part.uiBlock) {
-            const identity = uiBlockIdentity(
-              contentParts ?? [],
-              index,
-              messageKey,
-            );
+            const identity = uiBlockIdentity(contentParts, index, messageKey);
             return (
               <UIBlockRenderer
                 key={identity}
@@ -440,6 +462,111 @@ function MessageContentComponent({
           return null;
         })}
       </>
+    );
+  }
+
+  return null;
+}
+
+const noChildToolCalls = new Set<string>();
+
+export function StandaloneTranscriptChild({
+  child,
+  rowId,
+  chatFontSize,
+}: {
+  child: TranscriptChild;
+  rowId: string;
+  chatFontSize: number;
+}) {
+  return (
+    <TranscriptParts
+      transcript={{
+        blocks: [{ type: 'subagent', key: rowId, child }],
+        browserScope: null,
+        cardCallIds: noChildToolCalls,
+        shouldFold: false,
+      }}
+      contentParts={[]}
+      messageKey={rowId}
+      chatFontSize={chatFontSize}
+      showReasoning={false}
+      hasAnswerText={false}
+    />
+  );
+}
+
+function MessageContentComponent({
+  sessionId,
+  callerAccess,
+  contentParts,
+  messageKey = 'message',
+  pagedHistoryRowKey,
+  textContent,
+  chatFontSize,
+  showReasoning,
+  showToolDetails,
+  isStreamingMessage,
+  foldWork = false,
+  onToolApproval,
+  appTools,
+}: MessageContentProps & { appTools: ReadonlySet<string> }) {
+  const parts = useMemo<MessageContentPart[]>(
+    () =>
+      contentParts?.length
+        ? contentParts
+        : textContent
+          ? [{ type: 'text', content: textContent }]
+          : [],
+    [contentParts, textContent],
+  );
+  const transcript = useTranscriptParts(
+    parts,
+    appTools,
+    showReasoning,
+    foldWork,
+  );
+  const currentMessageProjection = useMemo(
+    () => <div>{textContent}</div>,
+    [textContent],
+  );
+  const approvalsHeld = useContext(ApprovalsHeldContext);
+  const renderToolCall: PartRenderer = (part, index, expanded) =>
+    renderTranscriptToolCall(part, index, {
+      sessionId,
+      showDetails: showToolDetails || expanded,
+      // #2316: a durably bound request can be answered from any row. An
+      // unbound request must still be on the live row.
+      onApprove:
+        !approvalsHeld &&
+        part.needsApproval &&
+        (isStreamingMessage || part.approvalEventId)
+          ? (action) =>
+              onToolApproval?.(part, action) ??
+              Promise.reject(new Error('This chat cannot answer requests.'))
+          : undefined,
+    });
+
+  if (
+    contentParts?.length ||
+    transcript.blocks.some((block) => block.type === 'subagent')
+  ) {
+    return (
+      <TranscriptParts
+        transcript={transcript}
+        contentParts={parts}
+        messageKey={messageKey}
+        pagedHistoryRowKey={pagedHistoryRowKey}
+        callerAccess={callerAccess}
+        chatFontSize={chatFontSize}
+        showReasoning={showReasoning}
+        isStreamingMessage={isStreamingMessage}
+        hasAnswerText={
+          Boolean(textContent.trim()) ||
+          transcriptTextState(parts).hasAnswerText
+        }
+        renderToolCall={renderToolCall}
+      />
     );
   }
 

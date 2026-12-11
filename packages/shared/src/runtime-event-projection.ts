@@ -291,6 +291,8 @@ export interface ProjectRuntimeEventsOptions {
    * repeat the text the window already shows.
    */
   partialTurnStartEventIds?: ReadonlySet<string>;
+  /** The caller has reached the oldest turn in a contiguous transcript. */
+  includesFirstTurn?: boolean;
 }
 
 /**
@@ -333,6 +335,36 @@ function completedTurnRecoveryFilter() {
           event.interruptedTurnBoundary))
     );
   };
+}
+
+/**
+ * The part a streamed delta belongs to when another item's text or reasoning
+ * was written in between: engines such as OpenCode stream several assistant
+ * messages at once (one message's reply text beside the next step's
+ * reasoning), so a delta then names an item that is not the tail.
+ *
+ * Returns the index of the earlier `type` part whose id is `itemId`, only when
+ * the run of text/reasoning parts after it was written by OTHER items (an
+ * absent id, or the same id on the other type, proves nothing about
+ * concurrency and keeps the delta in reading order). A tool or any other part
+ * ends the search, so an item resumed across a tool call stays after it.
+ * Returns -1 when the delta should follow the normal tail rule.
+ */
+export function findInterleavedItemPart<P extends { type: string }>(
+  parts: readonly P[],
+  type: 'text' | 'reasoning',
+  itemId: string | undefined,
+  itemIdOf: (part: P) => string | undefined,
+): number {
+  if (!itemId) return -1;
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    const part = parts[index]!;
+    if (part.type !== 'text' && part.type !== 'reasoning') return -1;
+    const id = itemIdOf(part);
+    if (id === undefined) return -1;
+    if (id === itemId) return part.type === type ? index : -1;
+  }
+  return -1;
 }
 
 export function projectRuntimeEventsToMessages(
@@ -419,7 +451,9 @@ function createRuntimeMessageProjection(
   // parallel record) keeps the canonical event stream the only store —
   // the envelope is a projection, exactly like the messages themselves.
   const envelopesByTurn = new Map<string, TurnProvenanceEnvelope>(
-    assembleTurnProvenanceEnvelopes(events).map((envelope) => [
+    assembleTurnProvenanceEnvelopes(events, {
+      includesFirstTurn: options.includesFirstTurn,
+    }).map((envelope) => [
       turnKey(envelope.sessionId, envelope.turnId)!,
       envelope,
     ]),
@@ -476,6 +510,58 @@ function createRuntimeMessageProjection(
     if (request && hasRuntimeEventContentRefs(part.args))
       part.approvalContentEvent = request;
   };
+  // An approval that opened before its tool's own `tool.started` (the order
+  // the Ollama adapter records, and one an adapter may record with the call's
+  // id or item id already named) has no row to carry it yet, so it opens a
+  // record of its own. When the call's row appears, the request is bound to it
+  // and the record is taken back, so the decision is on the call's row, where
+  // a reload reads it.
+  const unboundApprovals = new Map<
+    string,
+    {
+      ev: Extract<CanonicalRuntimeEvent, { method: 'request.opened' }>;
+      part: MessagePart;
+      /** The call the request named before that call started, when it did. */
+      callId?: string;
+    }
+  >();
+  const bindApproval = (
+    target: MessagePart,
+    ev: Extract<CanonicalRuntimeEvent, { method: 'request.opened' }>,
+  ) => {
+    const toolName = ev.payload?.toolName ?? ev.payload?.tool;
+    target.needsApproval = true;
+    target.approvalId = ev.requestId;
+    target.approvalThreadId = ev.threadId;
+    target.approvalEventId = ev.eventId;
+    if (typeof toolName === 'string' && toolName.trim())
+      target.approvalToolName = toolName;
+    else delete target.approvalToolName;
+    target.approvalSessionGrant = toolRequestSessionGrantFromPayload(
+      ev.payload,
+    );
+    target.approvalServerGrant = toolRequestServerGrantFromPayload(ev.payload);
+    const ruleGrant = toolRequestRuleGrantFromPayload(ev.payload);
+    if (ruleGrant) target.approvalRuleGrant = ruleGrant;
+    else delete target.approvalRuleGrant;
+    if (toolRequestAllGrantFromPayload(ev.payload))
+      target.approvalAllGrant = true;
+    else delete target.approvalAllGrant;
+    // docs/design/event-content-spill.md: what a surface must load whole
+    // before it offers Allow.
+    if (!standingUnresolved) {
+      approvalRequestByPart.set(target, ev);
+      if (ev.spilledContent || hasRuntimeEventContentRefs(target.args))
+        target.approvalContentEvent = ev;
+      else delete target.approvalContentEvent;
+    }
+    target.state = 'awaiting-approval';
+    approvalTargets.set(ev.requestId, target);
+    openApprovalParts.set(approvalKey(ev.threadId, ev.requestId), {
+      part: target,
+      subagent: isSubagentApprovalRequest(ev.payload),
+    });
+  };
   const approvalKey = (threadId: string, requestId: string) =>
     `${threadId}\u0000${requestId}`;
   /**
@@ -502,6 +588,11 @@ function createRuntimeMessageProjection(
   let parts: MessagePart[] = [];
   let textBuf = '';
   let reasoningBuf = '';
+  // The item that wrote each open buffer / flushed part, so a delta of an item
+  // streaming beside another can rejoin its own part.
+  let textBufItemId: string | undefined;
+  let reasoningBufItemId: string | undefined;
+  const partItemIds = new WeakMap<object, string>();
   let toolsByCallId = new Map<string, MessagePart>();
   // A result id is globally owner-issued. It distinguishes two terminal
   // results which legitimately reuse a provider's toolCallId.
@@ -716,21 +807,43 @@ function createRuntimeMessageProjection(
   let pendingSpilledText: MessagePart['spilledText'];
   const flushText = () => {
     if (textBuf) {
-      if (!standingUnresolved || parts.length === 0)
-        parts.push({
+      if (!standingUnresolved || parts.length === 0) {
+        const part: MessagePart = {
           type: 'text',
           text: textBuf,
           ...(pendingSpilledText ? { spilledText: pendingSpilledText } : {}),
-        });
+        };
+        if (textBufItemId) partItemIds.set(part, textBufItemId);
+        parts.push(part);
+      }
       textBuf = '';
+      textBufItemId = undefined;
     }
     pendingSpilledText = undefined;
   };
+  const interleavedPartIndex = (
+    type: 'text' | 'reasoning',
+    itemId: string | undefined,
+    otherBuf: string,
+    otherBufItemId: string | undefined,
+  ): number => {
+    // The other kind's open buffer sits after every flushed part: it must be
+    // another item's too, or the delta follows it in reading order.
+    if (!itemId || (otherBuf && (!otherBufItemId || otherBufItemId === itemId)))
+      return -1;
+    return findInterleavedItemPart(parts, type, itemId, (part) =>
+      partItemIds.get(part),
+    );
+  };
   const flushReasoning = () => {
     if (reasoningBuf) {
-      if (!standingUnresolved || parts.length === 0)
-        parts.push({ type: 'reasoning', text: reasoningBuf });
+      if (!standingUnresolved || parts.length === 0) {
+        const part: MessagePart = { type: 'reasoning', text: reasoningBuf };
+        if (reasoningBufItemId) partItemIds.set(part, reasoningBufItemId);
+        parts.push(part);
+      }
       reasoningBuf = '';
+      reasoningBufItemId = undefined;
     }
   };
 
@@ -818,6 +931,8 @@ function createRuntimeMessageProjection(
     parts = [];
     textBuf = '';
     reasoningBuf = '';
+    textBufItemId = undefined;
+    reasoningBufItemId = undefined;
     toolsByCallId = new Map();
     terminalToolsByEventId = new Map();
     approvalTargets = new Map();
@@ -1153,7 +1268,22 @@ function createRuntimeMessageProjection(
       case 'content.text-delta': {
         turnSessionId ??= ev.threadId;
         turnOpen = true;
+        if (!standingUnresolved && !textBuf && ev.delta) {
+          // An item streaming beside another (not after it) rejoins its part.
+          const at = interleavedPartIndex(
+            'text',
+            ev.itemId,
+            reasoningBuf,
+            reasoningBufItemId,
+          );
+          if (at >= 0) {
+            const joined = parts[at]!;
+            joined.text = (joined.text ?? '') + ev.delta;
+            break;
+          }
+        }
         flushReasoning();
+        if (!textBuf) textBufItemId = ev.itemId;
         textBuf = standingUnresolved
           ? textBuf || (ev.delta ? 'x' : '')
           : textBuf + (ev.delta ?? '');
@@ -1162,7 +1292,21 @@ function createRuntimeMessageProjection(
       case 'content.reasoning-delta': {
         turnSessionId ??= ev.threadId;
         turnOpen = true;
+        if (!standingUnresolved && !reasoningBuf && ev.delta) {
+          const at = interleavedPartIndex(
+            'reasoning',
+            ev.itemId,
+            textBuf,
+            textBufItemId,
+          );
+          if (at >= 0) {
+            const joined = parts[at]!;
+            joined.text = (joined.text ?? '') + ev.delta;
+            break;
+          }
+        }
         flushText();
+        if (!reasoningBuf) reasoningBufItemId = ev.itemId;
         reasoningBuf = standingUnresolved
           ? reasoningBuf || (ev.delta ? 'x' : '')
           : reasoningBuf + (ev.delta ?? '');
@@ -1262,6 +1406,31 @@ function createRuntimeMessageProjection(
         toolsByCallId.set(ev.toolCallId, part);
         toolPartThread.set(part, ev.threadId);
         parts.push(part);
+        for (const [key, unbound] of unboundApprovals) {
+          const record = unbound.part.inputRequestRecord;
+          const asked =
+            unbound.ev.payload?.toolName ?? unbound.ev.payload?.tool;
+          // By the call id (a Codex request's item id is its call id) the
+          // request named, when it named one; otherwise by the tool's name.
+          const sameCall =
+            unbound.callId !== undefined
+              ? unbound.callId === ev.toolCallId
+              : asked !== undefined && asked === ev.toolName;
+          if (
+            record?.outcome !== 'pending' ||
+            !openApprovalParts.has(key) ||
+            unbound.ev.threadId !== ev.threadId ||
+            !sameCall
+          )
+            continue;
+          const at = parts.indexOf(unbound.part);
+          if (at === -1) continue;
+          parts.splice(at, 1);
+          openApprovalParts.delete(key);
+          unboundApprovals.delete(key);
+          bindApproval(part, unbound.ev);
+          break;
+        }
         break;
       }
       case 'tool.completed': {
@@ -1298,6 +1467,9 @@ function createRuntimeMessageProjection(
         // `handleToolCompletedEvent` applies the identical rule).
         const policyDenied = ev.policyDenied === true;
         const completed = terminalToolsByEventId.get(ev.eventId);
+        const mcpAppPreview = ev.mcpAppResourceUri
+          ? { version: 1 as const, sessionId: ev.threadId, eventId: ev.eventId }
+          : undefined;
         const namedTurnKey =
           ev.turnId === undefined ? undefined : turnKey(ev.threadId, ev.turnId);
         // station#1558: the carried map is consulted last, so a call still
@@ -1358,6 +1530,8 @@ function createRuntimeMessageProjection(
           existing.output = ev.output;
           if (ev.spilledContent) existing.contentThreadId = ev.threadId;
           if (ev.htmlReply) existing.htmlReply = ev.htmlReply;
+          if (mcpAppPreview) existing.mcpAppPreview = mcpAppPreview;
+          else delete existing.mcpAppPreview;
           const refusal = stationControlRefusalView(ev.stationControlRefusal);
           if (refusal) existing.stationControlRefusal = refusal;
           const artifact = claudeArtifactLinkOfEvent(ev);
@@ -1368,6 +1542,7 @@ function createRuntimeMessageProjection(
           if (ev.outputReceipt?.truncated) existing.outputTruncated = true;
           existing.error = spillableDisplayText(ev.error);
           existing.sourceEventId = ev.eventId;
+          existing.completedAt = ev.createdAt;
           existing.cancelled = isCancelled;
           // A superseded `unresolved` row must not keep Station's own "no
           // result was reported" sentence as the body of a call that now
@@ -1441,6 +1616,7 @@ function createRuntimeMessageProjection(
             type: 'tool-invocation',
             toolCallId: ev.toolCallId,
             sourceEventId: ev.eventId,
+            completedAt: ev.createdAt,
             toolName: ev.toolName,
             ...(ev.toolKind !== undefined ? { toolKind: ev.toolKind } : {}),
             purpose: ev.purpose,
@@ -1448,6 +1624,7 @@ function createRuntimeMessageProjection(
             output: ev.output,
             ...(ev.spilledContent ? { contentThreadId: ev.threadId } : {}),
             ...(ev.htmlReply ? { htmlReply: ev.htmlReply } : {}),
+            ...(mcpAppPreview ? { mcpAppPreview } : {}),
             ...(claudeArtifactLinkOfEvent(ev)
               ? { claudeArtifact: claudeArtifactLinkOfEvent(ev) }
               : {}),
@@ -1540,6 +1717,7 @@ function createRuntimeMessageProjection(
             subagent: isSubagentApprovalRequest(ev.payload),
             ...(ev.blocking === false ? { nonblocking: true as const } : {}),
           });
+          return part;
         };
         // A form is answered with content on its own card, never as a
         // tool's Allow/Deny.
@@ -1555,7 +1733,18 @@ function createRuntimeMessageProjection(
           break;
         }
         const toolName = ev.payload?.toolName ?? ev.payload?.tool;
-        const toolCallId = ev.payload?.toolCallId;
+        // The call an approval is for: the id the adapter reports, or (Codex)
+        // the item id its request names. An item id counts only when a call
+        // with that id has already started, so it never overrides the name
+        // fallback for an adapter whose item ids are not call ids.
+        const itemId = ev.payload?.itemId;
+        const reportedCallId = ev.payload?.toolCallId;
+        const toolCallId =
+          typeof reportedCallId === 'string'
+            ? reportedCallId
+            : typeof itemId === 'string' && toolsByCallId.has(itemId)
+              ? itemId
+              : reportedCallId;
         // #2316: a request id is answerable only by the session that minted
         // it. A conversation window folds every session in its lineage, and a
         // name-only match could bind one session's open request onto another
@@ -1590,39 +1779,7 @@ function createRuntimeMessageProjection(
                   )
               : undefined;
         if (target) {
-          target.needsApproval = true;
-          target.approvalId = ev.requestId;
-          target.approvalThreadId = ev.threadId;
-          target.approvalEventId = ev.eventId;
-          if (typeof toolName === 'string' && toolName.trim())
-            target.approvalToolName = toolName;
-          else delete target.approvalToolName;
-          target.approvalSessionGrant = toolRequestSessionGrantFromPayload(
-            ev.payload,
-          );
-          target.approvalServerGrant = toolRequestServerGrantFromPayload(
-            ev.payload,
-          );
-          const ruleGrant = toolRequestRuleGrantFromPayload(ev.payload);
-          if (ruleGrant) target.approvalRuleGrant = ruleGrant;
-          else delete target.approvalRuleGrant;
-          if (toolRequestAllGrantFromPayload(ev.payload))
-            target.approvalAllGrant = true;
-          else delete target.approvalAllGrant;
-          // docs/design/event-content-spill.md: what a surface must load
-          // whole before it offers Allow.
-          if (!standingUnresolved) {
-            approvalRequestByPart.set(target, ev);
-            if (ev.spilledContent || hasRuntimeEventContentRefs(target.args))
-              target.approvalContentEvent = ev;
-            else delete target.approvalContentEvent;
-          }
-          target.state = 'awaiting-approval';
-          approvalTargets.set(ev.requestId, target);
-          openApprovalParts.set(approvalKey(ev.threadId, ev.requestId), {
-            part: target,
-            subagent: isSubagentApprovalRequest(ev.payload),
-          });
+          bindApproval(target, ev);
         } else if (
           ev.requestType === 'approval' ||
           ev.requestType === 'permission'
@@ -1632,7 +1789,25 @@ function createRuntimeMessageProjection(
           const named = toolRequestDisplayName(
             toolRequestFromPayload(ev.payload).toolName,
           );
-          openRecord('decision', named || 'A tool call', ev.title);
+          const record = openRecord(
+            'decision',
+            named || 'A tool call',
+            ev.title,
+          );
+          // Remembered for the call that has not started yet: by the id the
+          // request names when it names one, else by the tool's name.
+          const early =
+            typeof reportedCallId === 'string'
+              ? reportedCallId
+              : typeof itemId === 'string'
+                ? itemId
+                : undefined;
+          if (early !== undefined || typeof toolName === 'string')
+            unboundApprovals.set(approvalKey(ev.threadId, ev.requestId), {
+              ev,
+              part: record,
+              callId: early,
+            });
         }
         break;
       }

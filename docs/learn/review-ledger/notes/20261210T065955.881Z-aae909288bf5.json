@@ -1,0 +1,15 @@
+{
+  "revision": "aa3ee0348c2ccce1249fac125d8fa73422ddedc4",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the deep-link reference changes for the optional Settings landing. The documented leaf route, highlight behavior and scope model used by the settings architecture still apply.","inputs":["docs/reference/settings-deep-links.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the two new default-off entries in the existing Feature Previews table. The linked operator flow still opens Settings, Advanced, Feature previews to manage choices. The new entries document allowance refresh cost and Station access display.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the two new default-off entries in the existing Feature Previews table. The linked operator flow still opens Settings, Advanced, Feature previews to manage choices. The new entries document allowance refresh cost and Station access display.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the new options function in the engine-account subpath. SDK integration and package guidance still route to the same export map and scoped-query contract.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the new options function in the engine-account subpath. SDK integration and package guidance still route to the same export map and scoped-query contract.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

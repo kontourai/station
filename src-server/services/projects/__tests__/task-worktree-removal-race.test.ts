@@ -14,6 +14,7 @@ import {
   mkdirSync,
   readlinkSync,
   realpathSync,
+  renameSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -84,6 +85,54 @@ async function taskWorktree() {
 }
 
 describe('Task worktree removal races (#4507)', () => {
+  test('Task finalization restores a branch checked out after its checks', async () => {
+    const { parent, repo, metadata } = await taskWorktree();
+    const tip = git(metadata.path, 'rev-parse', 'HEAD').trim();
+    const other = join(parent, 'late-task-checkout');
+    const service = new WorktreeProvisioningService(
+      racingRunner(
+        (args) => args.includes('update-ref') && args.includes('-d'),
+        () => git(repo, 'worktree', 'add', '--force', other, metadata.branch),
+      ),
+    );
+    const result = await service.finalizeForTask({
+      metadata,
+      taskId: 'task-race',
+      terminalState: 'completed',
+    });
+    expect(result).toMatchObject({
+      outcome: 'kept',
+      reason: 'checked-out-elsewhere',
+    });
+    expect(existsSync(metadata.path)).toBe(false);
+    expect(git(other, 'branch', '--show-current').trim()).toBe(metadata.branch);
+    expect(git(other, 'rev-parse', 'HEAD').trim()).toBe(tip);
+    expect(git(other, 'status', '--porcelain').trim()).toBe('');
+  });
+
+  test('Task finalization keeps a branch checked out on an offline drive', async () => {
+    const { parent, repo, metadata } = await taskWorktree();
+    const tip = git(metadata.path, 'rev-parse', 'HEAD').trim();
+    const other = join(parent, 'offline-task-checkout');
+    const unplugged = join(parent, 'unplugged');
+    git(repo, 'worktree', 'add', '--force', other, metadata.branch);
+    renameSync(other, unplugged);
+    const outcome = await new WorktreeProvisioningService().finalizeForTask({
+      metadata,
+      taskId: 'task-race',
+      terminalState: 'completed',
+    });
+    expect(() => git(repo, 'rev-parse', metadata.branch)).not.toThrow();
+    expect(git(repo, 'rev-parse', metadata.branch).trim()).toBe(tip);
+    expect(outcome).toMatchObject({
+      outcome: 'kept',
+      reason: 'checked-out-elsewhere',
+    });
+    expect(existsSync(metadata.path)).toBe(false);
+    renameSync(unplugged, other);
+    expect(git(other, 'status', '--porcelain').trim()).toBe('');
+  });
+
   test('a file written after the checks keeps the worktree', async () => {
     const { metadata } = await taskWorktree();
     const service = new WorktreeProvisioningService(
@@ -152,6 +201,46 @@ describe('Task worktree removal races (#4507)', () => {
     expect(git(repo, 'branch', '--list', metadata.branch).trim()).toBe('');
   });
 
+  test('a ref recreated after deletion has its own kept reason and retains the new tip', async () => {
+    const { repo, metadata } = await taskWorktree();
+    const ref = `refs/heads/${metadata.branch}`;
+    const tree = git(repo, 'rev-parse', 'HEAD^{tree}').trim();
+    const tip = git(
+      repo,
+      'commit-tree',
+      tree,
+      '-p',
+      'HEAD',
+      '-m',
+      'recreated ref tip',
+    ).trim();
+    const real = new SpawnGitCommandRunner();
+    const service = new WorktreeProvisioningService({
+      run: async (args, options) => {
+        const result = await real.run(args, options);
+        if (
+          args.includes('update-ref') &&
+          args.includes('-d') &&
+          args.includes(ref)
+        )
+          git(repo, 'update-ref', ref, tip);
+        return result;
+      },
+    });
+
+    const outcome = await service.finalizeForTask({
+      metadata,
+      taskId: 'task-race',
+      terminalState: 'completed',
+    });
+    expect(outcome).toMatchObject({
+      outcome: 'kept',
+      reason: 'branch-recreated',
+    });
+    expect(git(repo, 'rev-parse', ref).trim()).toBe(tip);
+    expect(existsSync(metadata.path)).toBe(false);
+  });
+
   // #2411 for finalization: `status` and a non-forced `worktree remove` run
   // clean filters, and the repository's config is member-writable. A filter
   // planted after the worktree was made must not run as the operator.
@@ -211,29 +300,6 @@ describe('Task worktree removal races (#4507)', () => {
 
     expect(outcome).toEqual({ outcome: 'removed' });
     expect(git(repo, 'branch', '--list', metadata.branch).trim()).toBe('');
-  });
-
-  test('a branch still present after its deletion is reported kept, never removed', async () => {
-    const { repo, metadata } = await taskWorktree();
-    const real = new SpawnGitCommandRunner();
-    // update-ref says it deleted the branch, and did not.
-    const lying: GitCommandRunner = {
-      run: (args, options) =>
-        args.includes('update-ref')
-          ? Promise.resolve({ stdout: '', stderr: '', code: 0 })
-          : real.run(args, options),
-    };
-
-    const outcome = await new WorktreeProvisioningService(
-      lying,
-    ).finalizeForTask({
-      metadata,
-      taskId: 'task-race',
-      terminalState: 'completed',
-    });
-
-    expect(outcome).toMatchObject({ outcome: 'kept', reason: 'failed' });
-    expect(git(repo, 'branch', '--list', metadata.branch).trim()).not.toBe('');
   });
 
   test('a refused include keeps the worktree and is described as included configuration', async () => {

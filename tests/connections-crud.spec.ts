@@ -229,6 +229,32 @@ async function seedConnectionsRoutes(page: Page) {
       return;
     }
 
+    if (method === 'GET' && path === '/api/outside-agent/clients') {
+      await route.fulfill(
+        json({ resource: `${url.origin}/mcp`, pending: [], grants: [] }),
+      );
+      return;
+    }
+
+    if (method === 'GET' && path === '/api/plugins/visibility') {
+      return route.fulfill(
+        json({
+          success: true,
+          data: {
+            principals: [
+              {
+                id: 'local-operator',
+                display: 'Operator',
+                revoked: false,
+                operator: true,
+                plugins: [],
+              },
+            ],
+          },
+        }),
+      );
+    }
+
     if (path === '/api/system/status') {
       await route.fulfill(
         json({
@@ -857,9 +883,9 @@ test.describe('Connections CRUD', () => {
     );
     // A detected provider is already known, so this entry skips the catalogue
     // and opens at its check with its local endpoint filled in.
-    await expect(page.getByLabel('Address')).toHaveValue(
-      'http://localhost:11434',
-    );
+    await expect(
+      page.getByRole('textbox', { name: 'Address', exact: true }),
+    ).toHaveValue('http://localhost:11434');
     await expect(
       page.getByRole('button', { name: 'Check and add' }),
     ).toBeVisible();
@@ -959,7 +985,9 @@ test.describe('Connections CRUD', () => {
 
     await proxy.click();
     // The new-provider form: an empty address to fill, and the check beside it.
-    await expect(page.getByLabel('Address')).toHaveValue('');
+    await expect(
+      page.getByRole('textbox', { name: 'Address', exact: true }),
+    ).toHaveValue('');
     await expect(
       page.getByRole('button', { name: 'Check and add' }),
     ).toBeVisible();
@@ -1107,7 +1135,11 @@ test.describe('Connections CRUD', () => {
     await page.goto('/customize/engines/new/custom');
     const setup = page.getByRole('region', { name: 'Engine setup' });
     await expect(
-      setup.getByRole('heading', { name: 'Custom engine' }),
+      page.getByRole('heading', {
+        name: 'Custom engine',
+        level: 1,
+        exact: true,
+      }),
     ).toBeVisible();
     await setup.getByLabel('Name').fill('Gemini CLI');
     await setup.getByRole('textbox', { name: 'Command' }).fill('gemini');
@@ -1197,9 +1229,19 @@ test.describe('Connections CRUD', () => {
         exact: true,
       });
       for (const control of [kiro, custom]) {
-        expect(
-          (await control.boundingBox())?.height ?? 0,
-        ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+        await control.scrollIntoViewIfNeeded();
+        const target = await control.evaluate((button) => {
+          const row = button.matches('.page-row__link')
+            ? button.closest('.page-row--linked')!
+            : button;
+          const { x, y, width, height } = row.getBoundingClientRect();
+          const hitsButton = [y + 1, y + height - 1].every((sampleY) =>
+            button.contains(document.elementFromPoint(x + width / 2, sampleY)),
+          );
+          return { height, hitsButton };
+        });
+        expect(target.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+        expect(target.hitsButton).toBe(true);
       }
 
       const overflowsX = (element: HTMLElement) =>
@@ -1376,14 +1418,13 @@ test.describe('Connections CRUD', () => {
     // The counts come from one derivation
     // (`views/connections-hub/connection-section-signals.ts`), so this also
     // pins that nothing was invented in the Customize list: the loaded,
-    // empty engine list reads 0, and Providers carries no number until
-    // providers replace model connections.
+    // empty engine list has no count chip, while the one provider reads 1.
     const customizeList = page.getByRole('navigation', { name: 'Customize' });
     await expect(
-      customizeList.getByRole('link', { name: /^Engines 0\b/ }),
+      customizeList.getByRole('link', { name: 'Engines', exact: true }),
     ).toBeVisible();
     await expect(
-      customizeList.getByRole('link', { name: 'Providers', exact: true }),
+      customizeList.getByRole('link', { name: 'Providers 1', exact: true }),
     ).toBeVisible();
 
     await page.goto('/customize/engines');
@@ -1473,11 +1514,16 @@ test.describe('Connections CRUD', () => {
       .getByRole('region', { name: 'Run your own' })
       .getByRole('button', { name: 'Proxy or gateway', exact: true })
       .click();
-    await page.getByLabel('Address').fill('http://localhost:8317/v1');
-    await page.getByLabel('API key').fill('placeholder-key-not-real');
+    await page
+      .getByRole('textbox', { name: 'Address', exact: true })
+      .fill('http://localhost:8317/v1');
+    await page
+      .getByLabel('Key', { exact: true })
+      .fill('placeholder-key-not-real');
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     const nameField = page.getByRole('textbox', { name: 'Name' });
-    await expect(nameField).toHaveValue('Proxy');
+    await expect(nameField).toHaveValue('');
+    await expect(nameField).toHaveAttribute('placeholder', 'e.g. CLIProxy');
     await nameField.fill('Team Proxy');
     await page
       .getByRole('button', { name: 'Check and add', exact: true })
@@ -1495,14 +1541,41 @@ test.describe('Connections CRUD', () => {
       page.getByRole('button', { name: 'Save', exact: true }),
     ).toBeVisible();
 
+    await page.route(
+      (url) => url.pathname === '/acp/registry/codex/install-terminal',
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill(
+              json({
+                success: true,
+                data: {
+                  name: 'Codex Runtime',
+                  command: 'codex',
+                  allowed: false,
+                  canStop: false,
+                  terminal: null,
+                },
+              }),
+            )
+          : rejectUnexpectedFixtureRequest(route),
+    );
     await page.goto('/customize/engines/codex');
-    await page.getByText('Advanced', { exact: true }).click();
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     // By accessible name: inside the Advanced disclosure the old
     // `.editor-field .editor-input` also matches the read-only Type/Status/
     // Catalog cells.
     const engineName = page.getByRole('textbox', { name: 'Name' });
+    const saveEngine = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        new URL(response.url()).pathname === '/api/connections/codex',
+    );
     await engineName.fill('Codex Runtime Updated');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await engineName.press('Tab');
+    expect((await saveEngine).ok()).toBe(true);
+    await expect(
+      page.getByRole('heading', { name: /^Codex Runtime Updated/, level: 1 }),
+    ).toBeVisible();
     await expect(engineName).toHaveValue('Codex Runtime Updated');
 
     const smoke = page.waitForRequest(
@@ -1571,13 +1644,19 @@ test.describe('Connections CRUD', () => {
     await fillStable(page, '#int-name', 'Browser Tools');
     await fillStable(page, '#int-cmd', 'npx');
     await fillStable(page, '#int-args', '-y @example/browser-tools');
-    await page.locator('.editor-btn--primary').click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
 
     await expect(page.getByText('Saved')).toBeVisible();
     await expect(page.locator('#int-name')).toHaveValue('Browser Tools');
 
-    await page.getByRole('button', { name: 'Delete' }).click();
-    await page.getByRole('button', { name: 'Delete' }).last().click();
+    await page
+      .getByRole('button', { name: 'More tool server actions' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Delete tool server' })
+      .getByRole('button', { name: 'Delete', exact: true })
+      .click();
 
     await expect(page.locator('#int-name')).not.toBeVisible();
   });
@@ -1649,7 +1728,7 @@ test.describe('Connections CRUD', () => {
   // #1180: `connections-tools` is one of the routes where `SplitPaneLayout`'s
   // mobile detail sheet marks `PageFrame`'s route frame `inert`
   // (PageFrame.tsx:155) while it is open. `DeleteIntegrationModal` opens from
-  // "Delete" INSIDE `IntegrationEditorPanel` — the exact detail content
+  // the tool server's action menu inside `IntegrationEditorPanel` — the detail content
   // `SplitPaneLayout` portals into `PageFrame`'s mobile-detail slot once an
   // integration is selected on a phone — so it used to render as a plain
   // sibling of `SplitPaneLayout`, inside the `inert` its own trigger was
@@ -1665,7 +1744,10 @@ test.describe('Connections CRUD', () => {
 
     await page.getByRole('button', { name: /Filesystem Tools/ }).click();
     await page.waitForSelector('#int-name', { timeout: 15_000 });
-    await page.getByRole('button', { name: 'Delete' }).click();
+    await page
+      .getByRole('button', { name: 'More tool server actions' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
 
     const confirm = page.getByRole('alertdialog', {
       name: 'Delete tool server',
@@ -1673,6 +1755,9 @@ test.describe('Connections CRUD', () => {
     await expect(confirm).toBeVisible();
     const cancel = confirm.getByRole('button', { name: 'Cancel', exact: true });
     await expect(cancel).toBeFocused();
+    await confirm.evaluate((panel) =>
+      Promise.all(panel.getAnimations().map((animation) => animation.finished)),
+    );
     const deleteAction = confirm.getByRole('button', {
       name: 'Delete',
       exact: true,
@@ -1729,11 +1814,13 @@ test.describe('Connections CRUD', () => {
     await page.goto('/customize/knowledge');
     // The view renders inside `CustomizeSectionFrame`'s own
     // `PageHeaderScope`, so the frame's header wins: eyebrow `Customize`,
-    // H1 `Knowledge`. Nothing on the page says "Knowledge infrastructure".
+    // H1 `Knowledge`. The page is named Knowledge, never "Knowledge infrastructure".
     await expect(
       page.getByRole('heading', { name: 'Knowledge', level: 1, exact: true }),
     ).toBeVisible();
 
+    // Where the index is stored sits behind Advanced.
+    await page.getByRole('button', { name: /^Advanced/ }).click();
     const dataDirInput = page.locator(
       '.knowledge-view__field input.editor-input',
     );

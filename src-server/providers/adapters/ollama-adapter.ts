@@ -33,6 +33,12 @@ import type {
 import { OllamaLLMProvider } from '../llm/ollama-provider.js';
 import { providerFailure } from '../provider-failure.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
+import {
+  refuseUnboundSteppedTurn,
+  type SteppedModelProvider,
+  type SteppedModelProviderResolver,
+  steppedRefusalCode,
+} from '../stepped-automation.js';
 import { ollamaReportedUsage } from './ai-sdk-reported-usage.js';
 
 const DEFAULT_BASE_URL = DEFAULT_OLLAMA_BASE_URL;
@@ -81,6 +87,16 @@ export class OllamaAdapter implements ProviderAdapterShape {
   >();
   private readonly events = new AsyncEventQueue<CanonicalRuntimeEvent>();
   private readonly llm: OllamaLLMProvider;
+  private steppedModelProvider?: SteppedModelProviderResolver;
+
+  /**
+   * #5869: how this adapter learns the saved provider a stepped run's
+   * Session is bound to. Composed once, by the runtime; a Session that is
+   * not a stepped run's resolves to nothing and is served as before.
+   */
+  configureSteppedModelProvider(resolver: SteppedModelProviderResolver): void {
+    this.steppedModelProvider = resolver;
+  }
 
   constructor(baseUrl?: string, dependencies?: { llm?: OllamaLLMProvider }) {
     const locality = baseUrl === undefined ? 'local' : 'unknown';
@@ -88,6 +104,16 @@ export class OllamaAdapter implements ProviderAdapterShape {
       displayName: 'Ollama',
       description: 'Direct chat with locally running Ollama models.',
       capabilities: ['agent-runtime', 'session-lifecycle'],
+      // #5869: a turn is one model call made with a model, the messages and
+      // an abort signal (`sendTurn` below). No tool, tool server or skill is
+      // read from a start or a turn, so the model is never offered one.
+      // A stepped run's Session answers from the saved provider it is bound
+      // to (`configureSteppedModelProvider`), never from this adapter's own
+      // default server.
+      steppedAutomation: {
+        ground: 'text-only',
+        modelProviderTypes: ['ollama'],
+      },
       durability: STATION_ENGINE_DURABILITY,
       continuity: {
         resume: 'same-session',
@@ -121,8 +147,16 @@ export class OllamaAdapter implements ProviderAdapterShape {
 
   async getPrerequisites(options?: {
     signal?: AbortSignal;
+    threadId?: string;
   }): Promise<Prerequisite[]> {
-    const available = await this.llm.healthCheck(options);
+    // #5869: a stepped run's Session is checked at its saved provider, and
+    // nothing is asked of this adapter's default server for it.
+    const bound = options?.threadId
+      ? await this.steppedModelProvider?.(options.threadId)
+      : undefined;
+    const available = bound
+      ? ((await bound.llm.healthCheck?.(options)) ?? true)
+      : await this.llm.healthCheck(options);
     return [
       {
         id: 'ollama-server',
@@ -168,10 +202,18 @@ export class OllamaAdapter implements ProviderAdapterShape {
   async startSession(
     input: ProviderSessionStartInput,
   ): Promise<ProviderSession> {
-    const model = await this.resolveModelId(input.modelId);
+    // #5869: a stepped run's Session takes its model and its system
+    // message from the run's own binding: the model was resolved against
+    // the saved provider when the run was admitted, and the Agent's
+    // instructions are all of the Agent that reaches the model.
+    const bound = await this.steppedModelProvider?.(input.threadId);
+    const model = bound
+      ? bound.modelId
+      : await this.resolveModelId(input.modelId);
     const now = new Date().toISOString();
-    const systemPrompt =
-      typeof input.modelOptions?.systemPrompt === 'string'
+    const systemPrompt = bound
+      ? bound.systemPrompt
+      : typeof input.modelOptions?.systemPrompt === 'string'
         ? input.modelOptions.systemPrompt
         : undefined;
     const session: OllamaSession = {
@@ -247,11 +289,23 @@ export class OllamaAdapter implements ProviderAdapterShape {
 
     const now = new Date().toISOString();
     const turnId = crypto.randomUUID();
+    // #5869: read once per turn. A failure to read it (the saved provider
+    // was edited, turned off or removed) fails this turn below, as the
+    // turn's own failure; it never falls back to the default server.
+    let bound: SteppedModelProvider | undefined;
+    let boundFailure: unknown;
+    try {
+      bound = await this.steppedModelProvider?.(input.threadId);
+    } catch (error) {
+      boundFailure = error;
+    }
     const requestedModel = input.modelId?.trim();
     const model =
-      requestedModel && requestedModel !== session.model
-        ? await this.resolveModelId(requestedModel)
-        : session.model;
+      bound || boundFailure
+        ? session.model
+        : requestedModel && requestedModel !== session.model
+          ? await this.resolveModelId(requestedModel)
+          : session.model;
     if (!model) {
       throw new Error('Ollama adapter requires a launchable model selector.');
     }
@@ -378,7 +432,11 @@ export class OllamaAdapter implements ProviderAdapterShape {
     // per-chunk identity — that is what `eventId` is for.
     const contentItemId = crypto.randomUUID();
     try {
-      for await (const chunk of this.llm.createStream({
+      if (boundFailure) throw boundFailure;
+      refuseUnboundSteppedTurn(bound);
+      // The one model call of a turn: a model, the messages and a signal.
+      const llm = bound?.llm ?? this.llm;
+      for await (const chunk of llm.createStream({
         model,
         messages,
         signal: controller.signal,
@@ -476,6 +534,7 @@ export class OllamaAdapter implements ProviderAdapterShape {
           // station#4738: provider text is untrusted and is recorded and
           // shown, so known credential shapes are redacted before publishing.
           redactSecrets(errorMessage(err)),
+          steppedRefusalCode(err),
         );
       }
       this.clearCurrentTurn(input.threadId, turnId);
@@ -694,6 +753,8 @@ export class OllamaAdapter implements ProviderAdapterShape {
     turnId: string,
     origin: TurnOrigin,
     message: string,
+    /** #5869: set when a stepped run's guard refused the turn. */
+    refusal: { code?: string } = {},
   ): void {
     if (!this.isCurrentTurn(threadId, turnId)) return;
     const completedAt = new Date().toISOString();
@@ -708,6 +769,7 @@ export class OllamaAdapter implements ProviderAdapterShape {
       ...providerFailure('provider_error'),
       severity: 'error',
       message,
+      ...refusal,
     } satisfies ProviderRuntimeErrorEvent);
     this.updateSession(threadId, { status: 'ready', updatedAt: completedAt });
     this.publish({

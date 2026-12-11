@@ -14,6 +14,7 @@ import { engineChipLabel } from '../badges/EngineChip';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { AgentIcon } from '../icons/AgentIcon';
 import { useChildChatTrail } from './ChildChatNavigationContext';
+import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 
 interface ChatDockActiveIdentityProps {
   session: Pick<ChatSession, 'id' | 'title'> &
@@ -59,7 +60,14 @@ interface ChatDockActiveIdentityProps {
   routeLabel?: string;
   stationName?: string;
   inputOrigin?: OrchestrationInputOrigin;
+  /** #5463: the app that sent this chat (`apps-06` change 4). */
+  sentFromApp?: string;
   reportedStartThreadId?: string;
+  /**
+   * Side chats preview: the chat this side chat was asked from, as the way
+   * back to it (`SideChatBackLink`). Absent for every other chat.
+   */
+  parentChat?: SideChatParentLink;
   onClose: (id: string) => void;
 }
 
@@ -92,9 +100,11 @@ export function ChatDockActiveIdentity({
   originLabel,
   originProvider,
   inputOrigin,
+  sentFromApp,
   reportedStartThreadId,
   acpConnections,
   executionAgent,
+  parentChat,
   onDetails,
   onClose,
 }: ChatDockActiveIdentityProps) {
@@ -224,6 +234,9 @@ export function ChatDockActiveIdentity({
           className="chat-dock__active-identity-context"
           title={contextTitle || undefined}
         >
+          {parentChat && !childTrail && (
+            <SideChatBackLink parent={parentChat} />
+          )}
           {agentName && !originLabel && (
             <strong className="chat-dock__active-identity-agent">
               {agentName}
@@ -243,6 +256,11 @@ export function ChatDockActiveIdentity({
             </span>
           )}
         </span>
+        {sentFromApp && (
+          <span className="chat-dock__active-identity-engine">
+            Sent from {sentFromApp}
+          </span>
+        )}
         {inputOrigin && (
           <span
             className="chat-dock__active-identity-engine"

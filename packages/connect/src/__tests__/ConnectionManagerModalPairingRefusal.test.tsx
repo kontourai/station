@@ -43,17 +43,18 @@ async function renderModal(
   await import('../react/ConnectionManagerModalContent');
   const store = new ConnectionStore({ storage: memoryAdapter() });
   store.add('Desk Station', 'https://station.example.test');
-  return render(
+  const modal = render(
     <ConnectionsProvider store={store}>
       <ConnectionManagerModal
         isOpen
-        onClose={vi.fn()}
+        onClose={() => modal.unmount()}
         checkHealth={vi.fn(async () => true)}
         initialPanel={initialPanel}
         pairingRefusal={pairingRefusal}
       />
     </ConnectionsProvider>,
   );
+  return modal;
 }
 
 afterEach(() => {
@@ -76,11 +77,22 @@ describe('ConnectionManagerModal under a managed pairing refusal', () => {
       fetch.mock.calls.some(([url]) => String(url).includes('/pairing/offers')),
     ).toBe(false);
     // Paired devices stay reachable from it.
-    fireEvent.click(screen.getByRole('button', { name: 'Paired devices' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Devices with access' }),
+    );
     const approve = await screen.findByRole('button', {
       name: 'Connect a device',
     });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('closes a shell-opened pairing refusal when Back is pressed', async () => {
+    await renderModal('pair-host', REFUSAL);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('disables "Connect a device" on the list and says why', async () => {

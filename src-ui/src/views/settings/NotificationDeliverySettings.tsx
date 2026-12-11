@@ -12,7 +12,9 @@ import {
 } from '@kontourai/station-sdk';
 import { Button } from '../../components/Button';
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { HiddenWarnings } from './HiddenWarnings';
 
 const LEVELS: Array<{ value: AgentNotificationLevel; label: string }> = [
   { value: 'all', label: 'All' },
@@ -48,6 +50,16 @@ function browserTimeZone(): string | undefined {
  * that one field; there is no draft state to lose.
  */
 export default function NotificationDeliverySettings() {
+  const { namespace } = useAuthorityPersistence();
+  return (
+    <>
+      <NotificationDeliveryPreferences />
+      {namespace && <HiddenWarnings />}
+    </>
+  );
+}
+
+function NotificationDeliveryPreferences() {
   const preferences = useNotificationPreferencesQuery();
   const update = useUpdateNotificationPreferencesMutation();
   const patch = usePatchNotificationPreferencesMutation();
@@ -66,7 +78,7 @@ export default function NotificationDeliverySettings() {
       'preferences_unreadable';
     return (
       <ErrorState
-        title="Notification delivery settings could not be loaded"
+        title="Couldn't load the notification delivery settings"
         description={describeStationFailure(preferences.error).body}
         action={
           unreadable ? (

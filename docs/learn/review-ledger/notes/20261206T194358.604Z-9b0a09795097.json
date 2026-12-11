@@ -1,0 +1,7 @@
+{
+  "revision": "534a04a927a428b4ab058dee9450614b26cc2831",
+
+  "notes": [
+    {"path":"docs/design/conversation-state.md","note":"Reviewed tenant context snapshots, hydration, owner invalidation and session teardown. Updating the generation for changed authority still protects in-flight publication and does not change the documented conversation policy.","inputs":["src-server/services/orchestration/session-authorization.ts"]}
+  ]
+}

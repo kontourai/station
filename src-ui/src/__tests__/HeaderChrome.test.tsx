@@ -38,6 +38,9 @@ vi.mock('@kontourai/station-sdk', () => ({
 
 let productName = 'Station';
 
+const phone = vi.hoisted(() => ({ value: false }));
+vi.mock('../hooks/useIsMobile', () => ({ useIsMobile: () => phone.value }));
+
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ productName }),
 }));
@@ -56,8 +59,6 @@ vi.mock('../components/header/useHeaderViewModel', () => ({
     closeNotifications: vi.fn(),
     closeOverflow: vi.fn(),
     goHome,
-    handleHelpPrompt: vi.fn(),
-    helpPrompts: [],
     openConnectionModal: vi.fn(),
     openProfile: vi.fn(),
     showHelp: false,
@@ -71,6 +72,7 @@ vi.mock('../components/header/useHeaderViewModel', () => ({
 }));
 
 import { Header } from '../components/header/Header';
+import { MOBILE_NAVIGATION_RETURN_KEY } from '../hooks/sectionFocusIntent';
 
 /**
  * Coverage gap closed: nothing asserted the header's
@@ -78,6 +80,27 @@ import { Header } from '../components/header/Header';
  * order (both logo and wordmark are visible at the mobile breakpoint — two
  * tab stops for one destination).
  */
+describe('the menu button is where the phone drawer launchers return focus', () => {
+  test('on a phone it names itself as the return control; on a desktop it does not', () => {
+    breadcrumb = null;
+    phone.value = true;
+    const { unmount } = render(<Header onNavigate={onNavigate} />);
+    expect(
+      document
+        .querySelector('.app-toolbar__sidebar-toggle')
+        ?.getAttribute('data-return-key'),
+    ).toBe(MOBILE_NAVIGATION_RETURN_KEY);
+    unmount();
+    phone.value = false;
+    render(<Header onNavigate={onNavigate} />);
+    expect(
+      document
+        .querySelector('.app-toolbar__sidebar-toggle')
+        ?.hasAttribute('data-return-key'),
+    ).toBe(false);
+  });
+});
+
 describe('Header chrome accessibility', () => {
   test('exactly one home control: the logo is the labelled link, the wordmark is not a tab stop', () => {
     breadcrumb = null;

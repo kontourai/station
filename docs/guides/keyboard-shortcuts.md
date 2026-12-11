@@ -32,28 +32,54 @@ does not open while another dialog is open, and you can rebind it under
 in the header, which shows the current shortcut. On a phone it is a search
 icon, so a touch device without a keyboard can open the palette too.
 
-With nothing typed, the palette starts with **Suggestions** (such as New chat
-and New Board), then **Recent** (up to five items you ran on this device,
-newest first), then **Places** to go. Every other command follows under its
-usual group. Rows with a shortcut show it.
+With nothing typed, **Go to** lists Home, Automations, Projects, apps, Customize
+and its items, the Station by name, Discover apps and Settings. It uses two
+columns on a wide screen and one on a phone. **Actions** starts with New chat,
+New project, Connect a device and Add a provider. **Chats** follows.
 
-Type to search. Results are grouped into commands, actions (such as opening the
-chat dock, a new Board, the tour, **Troubleshoot an issue** or **Report a problem**), places to go,
-plugins, Settings rows, open chats, Projects, workspace panes, Agents and
-skills. After two characters it also searches chat messages.
-Among close matches, items you use often rank higher; **Reset command history**
-clears that. Choose
-**Search Tasks and messages** at the top to switch to workspace search.
+Type to search a ranked list of places, actions and chats. When an unfiltered
+search has no matches, **Ask Station about …** opens a new chat with your text
+as a draft. Start with `>` for actions only. Typing `>` on its own keeps
+the four common actions at the top. Among close matches, items you use often
+rank higher. **Reset command history** clears that preference on this device.
 
-A command row shows its current shortcut, if it has one, so the palette doubles
-as a way to learn them.
+With the **Chat workspace** Feature Preview enabled, you can search Settings
+pages and controls by title or terms such as `sandbox`. When a chat is open,
+**Change this chat’s permission mode** opens its permission picker if the
+engine supports it. **Review pending approvals** opens Notifications when
+approvals are waiting. **Copy link**, or **⌘C** (**Ctrl+C**) with no text
+selected, copies a link to the current chat or page.
 
-Use the arrow keys to move, Return to run the highlighted item, and Escape or a
-click outside to close; a key legend at the bottom repeats this unless the
-device's main pointer is touch. Running an item usually closes the palette and returns
-focus to where you were, including to the header entry if you opened it there. Some items keep it open, such as
-**Reset command history**, which shows whether the reset worked, and a message
-found on another Station, which explains that it cannot be opened here.
+Enable the **Global find** Feature Preview in Settings → Advanced to include
+chat titles, Tasks and messages in the same ranked list. Type two characters to
+search Task and message content. The **Chats**, **Tasks**, **Messages** and
+**Commands** filters narrow the list. With no query, **Tasks** shows recent
+Tasks. Search from a Project starts there. Use **Project scope** to switch
+Projects or choose **All Projects**.
+
+Choose **Read matched message** to inspect the exact historical text. **Back
+to search** restores the selected result and scroll position. From **Messages**,
+choose **Search connected Stations** to search other Stations. With Global find
+off, choose **Search tasks and messages** in the palette to open workspace search.
+
+Use the arrow keys to move and Enter to open the highlighted item. **⌘Enter**
+(or **Ctrl+Enter**) opens an app beside the page in a dock region. For other
+rows, it works like Enter. Escape or a click outside closes the palette.
+Phones use a bottom sheet with one column and 44px rows. Row shortcuts and the
+keyboard footer appear on wider layouts with a fine pointer.
+
+Running an item usually closes the palette and returns focus to the opener.
+**Reset command history** keeps the palette open to show the result. A message
+from another Station shows where it was found if it cannot open here.
+
+With the [Chat workspace preview](https://github.com/kontourai/station/blob/main/docs/design/chat-composer.md#chat-workspace-preview)
+enabled, **⌘O** on macOS or **Ctrl+O** on Windows and Linux opens the chat
+palette. Use the arrow keys to move and Enter to open the selected chat.
+Ctrl+Enter opens it in the dock. Escape closes the palette.
+
+On the desktop Chats page, **⌥↑** and **⌥↓** move through the displayed chats.
+**⌘J** opens the next chat that needs you and **⌘\** shows or hides the list.
+On Windows and Linux, use Alt for Option and Ctrl for Command.
 
 ## Shortcut list
 
@@ -108,8 +134,9 @@ anything; rebind **Undo last action** in Keyboard shortcuts instead.
 
 The registry orders matching shortcuts by priority, then registry order.
 It checks the registered `when` expression and current input/modal state before
-running a handler. An active modal suppresses global registry shortcuts;
-Escape and chat shortcuts have additional input-ownership rules. A visible
+running a handler. An active modal suppresses global registry shortcuts,
+with the exception of **Quit Station** on Windows and Linux desktop. Escape
+and chat shortcuts have additional input-ownership rules. A visible
 row or saved binding does not bypass those conditions or a browser-reserved key.
 A handler that returns `false` declines the key: it is not prevented, the next
 matching shortcut is tried, and otherwise the browser keeps it. The Coding
@@ -151,7 +178,8 @@ plugin. Only a verified plugin's pane can register shortcuts.
 
 The command palette (⌘K), Settings (⌘,) and the shortcut list (⌘/) are
 reserved, so a user can always get back in control of a misbehaving plugin.
-So are the text-editing chords: ⌘C, ⌘V, ⌘X, ⌘Z, ⇧⌘Z and ⌘A, which are Ctrl
+On Windows and Linux desktop, **Quit Station** (default **Ctrl+Q**) is also
+reserved. So are the text-editing chords: ⌘C, ⌘V, ⌘X, ⌘Z, ⇧⌘Z and ⌘A, which are Ctrl
 off a Mac, and Ctrl+Y.
 Station refuses a plugin chord that equals one of their defaults or their
 current bindings. If you later move a reserved shortcut onto a plugin's chord,

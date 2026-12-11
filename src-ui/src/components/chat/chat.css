@@ -55,7 +55,7 @@
   border-left: 3px solid var(--accent-primary);
   border-radius: 6px;
   background: var(--bg-secondary);
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
 }
 
 .session-summary__header,
@@ -67,7 +67,7 @@
 }
 .session-summary__header span {
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
 }
 .session-summary__stale {
   color: var(--warning-text) !important;
@@ -78,7 +78,7 @@
 }
 .session-summary__attribution {
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   margin: 0 0 8px;
 }
 
@@ -97,7 +97,7 @@
 
 .message__model-badge {
   font-family: var(--font-mono);
-  font-size: 0.64em;
+  font-size: max(var(--st-meta), calc(var(--st-label) / var(--st-font-scale)));
   color: var(--text-muted);
   margin-bottom: 4px;
   font-style: italic;
@@ -177,6 +177,7 @@
   margin-top: var(--k-space-1);
 }
 .message.user .load-full-content {
+  background: transparent;
   color: inherit;
   border-color: currentColor;
 }
@@ -443,7 +444,7 @@
 
 .ui-block__title {
   margin: 0 0 0.35rem;
-  font-size: 0.95rem;
+  font-size: var(--st-heading);
   font-weight: 700;
 }
 
@@ -529,7 +530,7 @@
   padding: 0.85rem 1rem;
   overflow-x: auto;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   line-height: 1.5;
 }
 
@@ -557,7 +558,7 @@
 }
 
 .ui-block__form-field label {
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   color: var(--text-secondary);
 }
 
@@ -581,7 +582,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
 }
 
 .ui-block__form-required {
@@ -590,7 +591,7 @@
 
 .ui-block__form-error {
   margin: 0.6rem 0 0;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--error-text);
 }
 
@@ -672,14 +673,14 @@
 
 /* Narration a folded turn moved into its sheet, between the calls it was
    written between: the transcript's own prose, quieter than the answer. */
-.tool-call-batch-sheet__note {
+.tool-call-batch__note {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
-.tool-call-batch-sheet__note > :first-child {
+.tool-call-batch__note > :first-child {
   margin-top: 0;
 }
-.tool-call-batch-sheet__note > :last-child {
+.tool-call-batch__note > :last-child {
   margin-bottom: 0;
 }
 
@@ -744,7 +745,7 @@
 }
 .message-details__panel {
   width: min(480px, 100%);
-  background: var(--bg-primary);
+  background: var(--st-overlay);
   color: var(--text-primary);
 }
 /* Two classes so the sheet's own padding wins over the shared phone panel
@@ -847,7 +848,7 @@
   gap: 8px;
   padding: 8px 12px;
   min-height: 44px;
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
   color: var(--text-secondary);
 }
 
@@ -1095,4 +1096,7 @@
   display: block;
   padding-inline: var(--k-space-2);
   text-align: end;
+}
+.message__turn-diff {
+  height: min(60vh, 40rem);
 }

@@ -35,6 +35,15 @@ export function resolveWorkspaceIsolationMode(
 
 export type WorktreeCleanupPolicy = 'cleanup' | 'preserve';
 
+export type WorktreeCleanupPreservedReason =
+  | 'submodules'
+  | 'unsafe-config'
+  | 'status-unavailable';
+
+export type WorktreeBranchOperation =
+  | 'rebase-in-progress'
+  | 'bisect-in-progress';
+
 export interface WorktreeIsolationPolicy {
   branchPrefix?: string;
   cleanupOnCompletion?: boolean;
@@ -132,6 +141,8 @@ export interface WorktreeOutputSettlementEvidence {
   pullRequest?: WorktreeOutputPullRequestEvidence;
   /** `discarded`: the worktree had uncommitted or untracked changes. */
   hadUncommittedChanges?: boolean;
+  /** `discarded`: the folder was already absent when Station checked it for this decision. */
+  folderAlreadyMissing?: true;
   /** `discarded`: the request accepted losing those changes. */
   acceptedUncommittedLoss?: boolean;
   /**
@@ -148,6 +159,12 @@ export interface WorktreeOutputSettlementEvidence {
    */
   removedWorktree?: boolean;
   removedBranch?: boolean;
+  /** `discarded`: the request left the folder at the recorded path alone. */
+  leftFolder?: boolean;
+  /** The person who chose to leave the folder, including on a retry. */
+  leftFolderBy?: WorktreeOutputSettlementActor;
+  /** Git still had a record for the path when the folder was left. */
+  registrationLeft?: boolean;
   /**
    * `cleaned-up-without-decision`: what was observed after the cleanup
    * policy ran. It says what is gone, not who removed it; `unknown` when git
@@ -160,9 +177,15 @@ export interface WorktreeOutputSettlementEvidence {
   /**
    * `discarded`: why the branch was kept: it gained a commit after the head
    * was recorded (`moved`), or another checkout has it checked out
-   * (`checked-out-elsewhere`).
+   * (`checked-out-elsewhere`). A detached rebase can still need the branch
+   * (`rebase-in-progress` or `bisect-in-progress`), even if the folder is offline.
    */
-  branchKept?: 'moved' | 'checked-out-elsewhere';
+  branchKept?:
+    | 'moved'
+    | 'recreated'
+    | 'checked-out-elsewhere'
+    | 'rebase-in-progress'
+    | 'bisect-in-progress';
   /** `kept`: the branch the base ref named when it was checked. */
   baseBranch?: string;
   /** `cleaned-up-without-decision`: the Session's terminal state. */
@@ -199,6 +222,16 @@ export type WorktreeOutputSettlementRequest =
       outcome: 'discarded';
       /** Required to discard a worktree with uncommitted or untracked changes. */
       acceptUncommittedLoss?: boolean;
+      /**
+       * The branch head the person was shown (`WorktreeDiscardInspection`).
+       * A branch that has gained a commit since is refused (`branch-moved`),
+       * so a commit made while the confirmation was open is not lost.
+       */
+      expectedHead?: string;
+      /** Discard only the branch when something else occupies the path. */
+      leaveFolder?: true;
+      /** Clear the record only if the folder, Git's record, and branch are absent. */
+      expectedAbsent?: true;
     }
   | { requestKey: string; outcome: 'kept' }
   | {
@@ -210,6 +243,124 @@ export type WorktreeOutputSettlementRequest =
         repository: { owner: string; name: string };
         ref: string;
       };
+    };
+
+/** The worktree a conversation holds, as the Session that owns it recorded it. */
+export interface SessionWorktreeFacts {
+  path: string;
+  branch: string;
+  baseRef: string;
+  createdAt: string;
+}
+
+/** Open chat worktrees and other linked checkouts found for this Project. */
+export interface ProjectWorktreesRead {
+  kept: Array<{
+    conversationId: string;
+    title: string;
+    path: string;
+    branch: string;
+    lastActivityAt: string;
+    turnRunning: boolean;
+    folderState: 'present' | 'missing' | 'unread' | 'not-checked';
+    discardPending: boolean;
+    cleanupPreservedReason?: WorktreeCleanupPreservedReason;
+    canDiscard: boolean;
+  }>;
+  unrecorded: Array<{
+    path: string;
+    branch: string | null;
+    folderName: string;
+    removeCommand: string | null;
+  }>;
+  repositories: Array<{ path: string; truncated: boolean; unread: boolean }>;
+  inventoryLimited: boolean;
+  unrecordedLimited?: boolean;
+}
+
+export const WORKTREE_DISCARD_REFUSAL_DETAIL = 'worktree-discard-refusal';
+
+/**
+ * What discarding a Session's worktree would lose, read now. It records and
+ * removes nothing; a discard is judged again when it is asked for.
+ */
+export type WorktreeDiscardInspection =
+  | {
+      state: 'missing';
+      /** The folder itself is absent, including when Git still lists it. */
+      folderMissing?: true;
+      /** Git still lists the worktree with a lock. */
+      locked?: true;
+      /** The reason Git stored with the lock, for display. */
+      lockReason?: string;
+      /** The folder, its Git record, and the branch are gone. */
+      nothingLeftToDiscard?: true;
+      /** This host can settle the record without changing Git. */
+      canClearRecord?: true;
+      /** The branch head (or pending discard's recorded head); send as `expectedHead`. */
+      head?: string;
+      containsSubmodules?: boolean;
+      blockedDetail?: string;
+      turnRunning?: boolean;
+      branchCheckedOutElsewhere?: boolean;
+      branchOperation?: WorktreeBranchOperation;
+    }
+  /**
+   * A folder is still on disk and Git no longer lists it as this Session's
+   * worktree. A discard is refused until a person deals with that folder.
+   */
+  | { state: 'left-behind'; blockedDetail?: string }
+  /** Git lists the folder, with another branch or a detached checkout. */
+  | {
+      state: 'different-checkout';
+      checkout: 'other-branch' | 'detached';
+      blockedDetail?: string;
+    }
+  | {
+      state: 'folder-not-worktree';
+      head: string | null;
+      commitsNotOnBase: boolean | null;
+      baseBranch: string | null;
+      turnRunning: boolean;
+      branchCheckedOutElsewhere: boolean;
+      leftByDiscard: boolean;
+      pathKind: 'folder' | 'file-or-link';
+      pathListed?: boolean;
+      checkout?: 'other-branch' | 'detached';
+      blockedDetail?: string;
+      branchOperation?: WorktreeBranchOperation;
+    }
+  | { state: 'unreadable'; detail: string }
+  | {
+      state: 'present';
+      /** The branch head; send it back as `expectedHead`. */
+      head: string;
+      uncommittedChanges: boolean;
+      branchOperation?: WorktreeBranchOperation;
+      /** Git lists this worktree with a lock. */
+      locked?: true;
+      /** The reason Git stored with the lock, for display. */
+      lockReason?: string;
+      /**
+       * Paths the repository ignores (build output, local settings). A
+       * discard removes them with the folder and asks for no acceptance.
+       */
+      ignoredFiles: number;
+      /** Git still holds submodule data for this worktree. */
+      containsSubmodules?: boolean;
+      /** Host-authored explanation for a blocked discard. */
+      blockedDetail?: string;
+      /**
+       * `false` when every commit is on the base branch, or the branch has
+       * none of its own. `null` when it has commits and the base names no
+       * branch Station can compare with.
+       */
+      commitsNotOnBase: boolean | null;
+      baseBranch: string | null;
+      /** A discard is refused (`session-running`) while this is true. */
+      turnRunning: boolean;
+      /** A discard is refused (`branch-checked-out-elsewhere`) while this is true. */
+      branchCheckedOutElsewhere: boolean;
     };
 
 /**
@@ -225,10 +376,19 @@ export type WorktreeOutputSettlementRefusal =
   | 'session-running'
   /** Another checkout has the Session's branch checked out. */
   | 'branch-checked-out-elsewhere'
+  /** The recorded path is used by a worktree on another branch or detached. */
+  | 'worktree-other-branch'
+  | 'worktree-detached'
   /** The worktree path is a symlink or not a directory. */
   | 'worktree-path-not-a-directory'
-  /** The worktree path now holds a different repository. */
+  /** The path now holds something other than this chat's worktree. */
   | 'worktree-replaced'
+  /** A branch-only discard found the chat's own worktree at the path. */
+  | 'folder-is-worktree'
+  /** An absent path reappeared before Git removal. */
+  | 'worktree-path-returned'
+  /** A clear-record request found the folder, Git's record, branch, or a pending discard. */
+  | 'discard-not-empty'
   /** The Session's repository is no longer at its recorded path. */
   | 'repository-missing'
   /** `kept` with base `HEAD` while the base checkout's HEAD is detached. */
@@ -243,7 +403,24 @@ export type WorktreeOutputSettlementRefusal =
   | 'worktree-missing'
   | 'unsafe-repository-config'
   | 'uncommitted-changes'
+  | 'worktree-status-unavailable'
+  | 'worktree-has-submodules'
   | 'branch-moved'
+  | WorktreeBranchOperation
+  | 'branch-unreadable'
+  /**
+   * Git did not remove the worktree, and the answer's sentence says which
+   * way: it is locked, Git refused, Git could not finish, or Git was
+   * interrupted by a signal. The discard stays pending.
+   */
+  | 'removal-failed'
+  /**
+   * A discard was asked for a folder that is on disk but has no Git record.
+   * An interrupted removal can leave this behind.
+   * Station deletes no folder Git will not vouch for. A person deletes it,
+   * and a later discard then finishes.
+   */
+  | 'folder-left-behind'
   | 'no-new-commits'
   | 'base-unresolvable'
   | 'base-does-not-contain-head'

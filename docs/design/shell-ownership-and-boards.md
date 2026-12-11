@@ -173,7 +173,13 @@ quiet **New channel**. Opening one navigates to the room's address.
 Clicking a collapsed project opens a popup with its Layouts followed by
 **Open project**. Layout and Board-availability reads are enabled only for visible
 expanded views or an explicitly opened rail popup. Failed Layout reads show
-Retry rather than treating cached data as current. Escape, focus leaving,
+Retry rather than treating cached data as current. The Projects list itself
+follows the same rule: a failed first read is one compact row with Retry (none
+after a refusal retrying cannot change), a failed refresh keeps the held rows
+under a quiet note with Refresh, an offline device says **Offline** instead of
+a failure, and a confirmed empty answer says **Nothing here yet**. The rail
+shows a single mark for the failure, a Retry button only when Retry can help.
+Escape, focus leaving,
 outside pointer input, navigation and changing sidebar presentation dismiss
 the popup. The header's sidebar control toggles the desktop rail or the
 mobile drawer. The header retains breadcrumbs, its Layout picker,
@@ -186,10 +192,9 @@ account control moved to the footer
 a Profile row while the drawer is closed.
 
 **Apps** follows Projects and remains visible when empty. Loading and failed
-reads remain visible, with Retry on failure. It has no `+`: the command
-palette's **New Board** creates a Board and opens it, and focuses its name when
-the rail is expanded; with the rail collapsed it opens the new Board without
-focusing an invisible rename. The `+` this section once carried, the first-name
+reads remain visible, with Retry on failure. It has no `+`: **Discover** is how
+apps are added, and the command palette has no New Board entry. The `+` this
+section once carried, the first-name
 address it gave a Board (#4405) and the collapsed rail's one dashboard button
 with its popup were retired with the old sidebar: the rail now shows each app
 as an icon. See [the quiet sidebar](#quiet-sidebar-first-release).
@@ -200,7 +205,9 @@ Layout inventory as searchable launch tiles, grouped by recorded plugin source,
 and edits metadata through the existing SDK mutations. Named creation opens the
 Board editor. Layout hosting, plugin admission and owner authority stay in their
 existing boundaries. See [the user journey](../user/personal-boards.md#browse-apps).
-Persistent reordering and instance-shared Boards remain in #2997.
+Instance-shared Boards remain in #2997. Behind the Plugin apps preview, a
+person's order is stored per person through `POST /api/me/layouts/reorder`
+(#5463).
 
 The footer places labelled Customize and Settings rows at the bottom, with an
 icon-only Updates control and the account control beside Settings. (It once
@@ -214,9 +221,9 @@ actions on desktop, web and mobile. Its accessible name and tooltip report
 available update details, app download progress and restart readiness, with an
 indicator when attention is needed. Notifications stay in the header.
 
-Open chats and composer drafts no longer form sidebar sections. Their
-conversation and draft state remains in the chat dock and its inbox; the map
-does not duplicate that transient work. The obsolete section-visibility
+By default, open chats and drafts appear in the chat dock and its inbox.
+The [Chat workspace preview](chat-composer.md#chat-workspace-preview) lists
+chats under their projects and keeps drafts in the chat composer. The obsolete section-visibility
 controls are removed from Appearance. Older device settings and preference
 backups retain their stored section values for compatibility.
 
@@ -287,7 +294,7 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
   icon (today's Boards are these Layouts), then **Discover**, which opens
   Apps › Discover and is current anywhere on the Apps page. Empty, it reads
   "Apps you add get their own screen here." The header has no `+`: Discover is
-  how apps are added, and the palette's New Board still creates a Board.
+  how apps are added, and the palette has no New Board entry.
 - **Pinned Customize items** sit under Automations and above Projects, in the
   order the person pinned them. A person pins an item with the Pin on its
   Customize card and takes it back with **Unpin from sidebar** in the item's
@@ -345,8 +352,7 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
 - Its footer reads the Customize items' signals on every page, the reads the
   Customize page makes, because the dot shares that page's derivation.
 - An app row keeps today's Board menu (Rename, Move to project, Open in,
-  Delete), and the palette keeps New Board, until the apps slices replace
-  them.
+  Delete) until the apps slices replace them.
 
 **One sidebar** (slice 1.12, #5412). The quiet sidebar replaced the old panel
 for everyone when the first release's Phase 1 was whole, and the old panel's own

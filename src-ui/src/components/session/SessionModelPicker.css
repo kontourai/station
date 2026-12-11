@@ -8,10 +8,10 @@
   width: min(820px, calc(100vw - 24px));
   max-height: min(620px, calc(100dvh - 32px));
   overflow: hidden;
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-md);
-  background: var(--k-bg);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
   color: var(--k-text);
 }
 
@@ -53,7 +53,7 @@
   color: var(--k-text-muted);
 }
 .session-model-picker__view-switch button[aria-pressed="true"] {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel-raised);
   color: var(--k-text);
 }
@@ -97,7 +97,7 @@
   background: var(--k-panel-raised);
 }
 .session-model-picker__navigation button[aria-pressed="true"] {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
 }
 .session-model-picker__catalog {
   display: flex;
@@ -155,7 +155,7 @@
   font-size: var(--k-text-sm);
 }
 .session-model-picker__filters button[aria-pressed="true"] {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel-raised);
   color: var(--k-text);
 }
@@ -209,7 +209,7 @@
   border-radius: var(--k-radius-sm);
 }
 .session-model-picker__model-row:has([aria-current="true"]) {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel-raised);
 }
 .session-model-picker__models .session-model-picker__model-choice {
@@ -343,7 +343,7 @@
   cursor: pointer;
 }
 .session-model-picker .model-runtime-choices label:has(input:checked) {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel-raised);
 }
 .session-model-picker .model-runtime-choices input {
@@ -471,4 +471,52 @@
 .session-model-picker__footer .session-model-picker__reset {
   width: 100%;
   margin: 0;
+}
+
+.session-model-picker__workspace[data-agent-engine] {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.session-model-picker__workspace[data-agent-engine]
+  .session-model-picker__catalog {
+  flex: none;
+}
+.session-model-picker__workspace[data-agent-engine]
+  .session-model-picker__navigation {
+  flex-direction: row;
+  flex-wrap: wrap;
+  border: 0;
+  background: none;
+  padding: 0 var(--k-space-3) var(--k-space-2);
+}
+.session-model-picker__workspace[data-agent-engine]
+  .session-model-picker__navigation
+  button {
+  display: inline-flex;
+  white-space: nowrap;
+}
+.session-model-picker__workspace[data-agent-engine]
+  .session-model-picker__models {
+  flex: none;
+  height: auto;
+  max-height: 34dvh;
+}
+.session-model-picker__workspace[data-agent-engine]
+  .session-model-picker__settings {
+  flex: none;
+  border-left: 0;
+  border-top: 1px solid var(--k-line);
+}
+.session-model-picker__workspace[data-agent-engine] .model-runtime-choices {
+  display: flex;
+  flex-wrap: wrap;
+}
+.session-model-picker__workspace[data-agent-engine]
+  .model-runtime-choices
+  button {
+  min-height: var(--touch-target-min);
+  border: 0;
+  background: transparent;
+  color: var(--k-action);
 }

@@ -1,6 +1,11 @@
 import { type SemanticTone } from '@kontourai/ui/react';
 import type { ReactNode } from 'react';
-import { releaseVersionLabel } from '../lib/releaseVersionLabel';
+import { useCoarseNow } from '../hooks/useCoarseNow';
+import {
+  releaseVersionLabel,
+  releaseVersionShortLabel,
+} from '../lib/releaseVersionLabel';
+import { absoluteTime, relativeTimeAgo } from '../utils/relativeTime';
 import './StatusSummary.css';
 import { StatusChip } from './StatusChip';
 
@@ -12,6 +17,8 @@ export function StatusSummary({
   current,
   target,
   checkedAt,
+  compact = false,
+  action,
 }: {
   title: ReactNode;
   headingId?: string;
@@ -19,7 +26,25 @@ export function StatusSummary({
   current?: string | null;
   target?: string | null;
   checkedAt?: number | null;
+  /**
+   * One status row (Updates): versions as short prose, the check as a
+   * relative time, and `action` beside the badge.
+   */
+  compact?: boolean;
+  action?: ReactNode;
 }) {
+  if (compact)
+    return (
+      <CompactStatusSummary
+        title={title}
+        headingId={headingId}
+        badge={badge}
+        current={current}
+        target={target}
+        checkedAt={checkedAt}
+        action={action}
+      />
+    );
   const Title = headingId ? 'h3' : 'p';
   const checked = checkedAt && checkedAt > 0 ? new Date(checkedAt) : null;
   const now = new Date();
@@ -77,6 +102,79 @@ export function StatusSummary({
           )}
         </div>
       )}
+    </header>
+  );
+}
+
+function CompactStatusSummary({
+  title,
+  headingId,
+  badge,
+  current,
+  target,
+  checkedAt,
+  action,
+}: {
+  title: ReactNode;
+  headingId?: string;
+  badge?: { label: string; tone: SemanticTone } | null;
+  current?: string | null;
+  target?: string | null;
+  checkedAt?: number | null;
+  action?: ReactNode;
+}) {
+  const now = useCoarseNow();
+  const Title = headingId ? 'h3' : 'p';
+  const transition = !!current && !!target && target !== current;
+  // Two Nightlies of one day share a date; only then does the row need more.
+  const short =
+    transition &&
+    releaseVersionShortLabel(current) === releaseVersionShortLabel(target)
+      ? releaseVersionLabel
+      : releaseVersionShortLabel;
+  const checked = checkedAt && checkedAt > 0 ? checkedAt : null;
+  return (
+    <header className="status-summary status-summary--compact">
+      <div className="status-summary__identity">
+        <Title id={headingId} className="status-summary__title">
+          {title}
+        </Title>
+        {(current || checked) && (
+          <p className="status-summary__meta">
+            {current && (
+              <span
+                title={
+                  transition && target ? `${current} → ${target}` : current
+                }
+              >
+                {short(current)}
+                {transition && target && (
+                  <>
+                    <span aria-hidden="true"> → </span>
+                    <span className="sr-only"> to </span>
+                    {short(target)}
+                  </>
+                )}
+              </span>
+            )}
+            {current && checked && <span aria-hidden="true"> · </span>}
+            {checked && (
+              <time
+                dateTime={new Date(checked).toISOString()}
+                title={absoluteTime(checked)}
+              >
+                Checked {relativeTimeAgo(checked, now)}
+              </time>
+            )}
+          </p>
+        )}
+      </div>
+      {badge && (
+        <span className="status-summary__badge" role="status">
+          <StatusChip tone={badge.tone}>{badge.label}</StatusChip>
+        </span>
+      )}
+      {action && <div className="status-summary__action">{action}</div>}
     </header>
   );
 }

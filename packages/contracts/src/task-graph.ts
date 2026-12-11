@@ -1,5 +1,6 @@
 import type { AutomationTaskProjection } from './automation';
 import type { ClientOrigin } from './client-origin.js';
+import type { HtmlReplyReference } from './html-reply.js';
 import type { EngineId, ProviderSession } from './provider.js';
 import type { TaskPullRequestWatchMode } from './pull-request-watch.js';
 import { isObjectRecord } from './record-guard.js';
@@ -107,10 +108,12 @@ export interface TaskWorktreeView {
   path: string;
   branch: string;
   /**
-   * Set when the Task finished but its worktree was kept: its policy keeps
+   * Set when the Task finished but its worktree or branch was kept: policy keeps
    * it (`policy`), removing it would lose work (`uncommitted`, `unpushed`),
    * a Session in it had a running turn (`session-running`, retried when the
-   * turn ends), the repository's own config names a program git would run
+   * turn ends), another checkout needs its branch (`checked-out-elsewhere`),
+   * its branch was recreated during cleanup (`branch-recreated`),
+   * the repository's own config names a program git would run
    * (`unsafe-config`), or finalization failed (`failed`).
    */
   kept?: {
@@ -118,7 +121,9 @@ export interface TaskWorktreeView {
       | 'policy'
       | 'uncommitted'
       | 'unpushed'
+      | 'branch-recreated'
       | 'session-running'
+      | 'checked-out-elsewhere'
       | 'unsafe-config'
       | 'failed';
     at: string;
@@ -160,14 +165,16 @@ export interface TaskWorkspaceBinding {
   capturedAt?: string;
 }
 
-/** One immutable workspace-file snapshot explicitly promoted from a Task. */
+/** One immutable snapshot explicitly kept in a Task. */
 export interface TaskOutputRecord {
   schemaVersion: 1;
   id: string;
   taskId: string;
   projectId: string;
   title: string;
-  source: { kind: 'workspace-file'; relativePath: string };
+  source:
+    | { kind: 'workspace-file'; relativePath: string }
+    | { kind: 'html-reply'; reference: HtmlReplyReference };
   materialization: {
     kind: 'snapshot';
     fileName: string;

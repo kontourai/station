@@ -3,6 +3,7 @@ import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engi
 import type { AgentMcpPrompt } from '@kontourai/station-contracts/mcp-prompts';
 import { readProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
 import { resolveSkillCommandName } from '@kontourai/station-contracts/skill-command';
+import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import {
   useAgentMcpPromptsQuery,
   useFeaturePreviewsQuery,
@@ -12,6 +13,7 @@ import {
 import { useMemo } from 'react';
 import { useAgents } from '../contexts/AgentsContext';
 import type { ChatUIState } from '../contexts/active-chats-state';
+import { isUsageCommand, usageSlashCommand } from '../slashCommands/usage';
 import type { BindingStatus } from '../utils/execution';
 import {
   modelIdentityLabel,
@@ -84,10 +86,7 @@ export function mcpPromptCommandDescription(prompt: AgentMcpPrompt): string {
 
 export function useSlashCommands(
   agentSlug: string | null,
-  // Only `.model` is read below — accept any object shaped like a slice of
-  // ChatUIState (the selector-narrowed composer state from useChatInput
-  // satisfies this structurally without widening back to the full session).
-  chatState?: Pick<ChatUIState, 'model'> | null,
+  chatState?: Pick<ChatUIState, 'model' | 'executionMode'> | null,
   bindingStatus?: BindingStatus,
   /**
    * The model catalog this chat can select from (#1536 review M5). Without it
@@ -194,7 +193,7 @@ export function useSlashCommands(
         description: 'List the commands available in this chat',
       },
       { cmd: '/new', description: 'Start a new chat' },
-      { cmd: '/stats', description: 'Show conversation statistics' },
+      usageSlashCommand,
       {
         cmd: '/help',
         description: 'List available commands in the transcript',
@@ -292,7 +291,13 @@ export function useSlashCommands(
 
     if (isAcp) {
       return mergeSlashCommandSources(
-        [{ source: 'acp', commands: acpCommands }],
+        [
+          { source: 'builtin', commands: [usageSlashCommand] },
+          {
+            source: 'acp',
+            commands: acpCommands.filter(({ cmd }) => !isUsageCommand(cmd)),
+          },
+        ],
         true,
       );
     }
@@ -333,7 +338,9 @@ export function useSlashCommands(
         source: 'mcp-prompt',
         commands: promptCommands,
         gate: {
-          available: support.mcp,
+          // Station expands an admitted prompt to text before sending a turn.
+          available:
+            support.mcp || chatState?.executionMode === EXECUTION_MODE.STATION,
           reason: `Requires ${CAPABILITY_LABELS.mcp}`,
         },
       },
@@ -349,6 +356,7 @@ export function useSlashCommands(
     mcpPromptListing,
     skills,
     bindingStatus,
+    chatState?.executionMode,
     chatState?.model,
   ]);
 

@@ -12,7 +12,7 @@
 }
 
 .usage-stats-title {
-  font-size: 1.25rem;
+  font-size: var(--st-title);
   font-weight: bold;
   display: flex;
   align-items: center;
@@ -39,18 +39,18 @@
 }
 
 .usage-stat-icon {
-  font-size: 1.5rem;
+  font-size: var(--st-title);
   margin-bottom: 0.25rem;
 }
 
 .usage-stat-label {
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   margin-bottom: 0.25rem;
   color: var(--text-secondary);
 }
 
 .usage-stat-value {
-  font-size: 1.5rem;
+  font-size: var(--st-title);
   font-weight: bold;
 }
 
@@ -68,7 +68,7 @@
 }
 
 .usage-breakdown-section h4 {
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
   font-weight: 600;
   margin-bottom: 0.75rem;
   display: flex;
@@ -114,7 +114,7 @@
 }
 
 .usage-breakdown-name {
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
   font-weight: 500;
   color: var(--text-primary);
   word-break: break-word;
@@ -122,7 +122,7 @@
 }
 
 .usage-breakdown-stats {
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   color: var(--text-secondary);
 }
 
@@ -147,12 +147,12 @@
 }
 
 .usage-stats-error-icon {
-  font-size: 2.5rem;
+  font-size: var(--st-display);
   margin-bottom: 0.5rem;
 }
 
 .usage-stats-error-message {
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
   margin-bottom: 0.5rem;
   color: var(--error-text);
 }
@@ -160,7 +160,7 @@
 .usage-stats-error-button {
   padding: 0.25rem 0.75rem;
   border-radius: 0.25rem;
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
   background-color: var(--accent-primary);
   color: var(--text-on-accent);
   border: none;
@@ -182,15 +182,16 @@
 }
 
 .drill-down-modal {
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
   width: 90%;
   max-width: 700px;
   max-height: 80vh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  box-shadow: var(--st-elev-2);
 }
 
 .drill-down-header {
@@ -203,7 +204,7 @@
 
 .drill-down-header h3 {
   margin: 0;
-  font-size: var(--text-2xl);
+  font-size: var(--st-heading);
   font-weight: 600;
 }
 
@@ -230,7 +231,7 @@
 
 .drill-down-section h4 {
   margin: 0 0 12px 0;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -248,7 +249,7 @@
   padding: 12px;
   background: var(--bg-secondary);
   border-radius: 8px;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
 }
 
 .drill-down-list-name {
@@ -257,14 +258,14 @@
 
 .drill-down-list-stats {
   color: var(--text-secondary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
 .drill-down-details {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
 }
 
 .drill-down-details div {
@@ -374,7 +375,7 @@
 }
 
 .usage-trend__title {
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -411,7 +412,7 @@
 .usage-trend__axis {
   display: flex;
   justify-content: space-between;
-  font-size: 0.6875rem;
+  font-size: var(--st-label);
   color: var(--text-secondary);
 }
 
@@ -422,7 +423,7 @@
 
 .usage-lifetime-divider h4 {
   margin: 0 0 0.25rem;
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
   font-weight: 600;
   color: var(--text-secondary);
 }

@@ -54,6 +54,7 @@ category.
 - [entity-hierarchy.md](entity-hierarchy.md) — Design: Entity Hierarchy & Navigation Restructure
 - [event-content-spill.md](event-content-spill.md) — Event content spill: keep runtime events small, store large values once
 - [event-store-ledger-migration.md](event-store-ledger-migration.md) — EventStore ledger migration order
+- [extensibility-audit.md](extensibility-audit.md) — Station extensibility audit
 - [first-release-agents-skills-tools.md](first-release-agents-skills-tools.md) — First-release design: Agents, Skills and Tools
 - [first-release-apps.md](first-release-apps.md) — First-release design: Apps
 - [first-release-automations-inbox.md](first-release-automations-inbox.md) — First-release design: Automations and inbox
@@ -74,6 +75,7 @@ category.
 - [knowledge-recall-ui.md](knowledge-recall-ui.md) — Knowledge recall UI boundary
 - [live-work-session.md](live-work-session.md) — Live-work session contract
 - [local-bootstrap-token.md](local-bootstrap-token.md) — Local-bootstrap token (archive#1991)
+- [local-host-trust.md](local-host-trust.md) — How the desktop app trusts a local Station
 - [local-model-tool-calling.md](local-model-tool-calling.md) — Local-model (Ollama) tool calling — how to do it best
 - [mcp-subregistry-curation.md](mcp-subregistry-curation.md) — MCP subregistries, Station curation and untrusted content
 - [mcp-ui-host.md](mcp-ui-host.md) — MCP Apps in Station
@@ -85,6 +87,7 @@ category.
 - [notification-delivery.md](notification-delivery.md) — Notification delivery on native shells
 - [offline-outbound-queue.md](offline-outbound-queue.md) — Offline outbound queue scope
 - [operator-device-access.md](operator-device-access.md) — Operator device access from a paired browser (#2894)
+- [opt-in-installation-analytics.md](opt-in-installation-analytics.md) — Opt-in installation analytics
 - [orchestration-decomposition-map.md](orchestration-decomposition-map.md) — The Seam Map — `OrchestrationService`
 - [outside-agent-mcp-r2b-evidence.md](outside-agent-mcp-r2b-evidence.md) — Outside-client passkey consent: R2b evidence
 - [outside-agent-mcp-r3-evidence.md](outside-agent-mcp-r3-evidence.md) — R3 outside-agent OAuth evidence

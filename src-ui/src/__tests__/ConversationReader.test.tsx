@@ -426,7 +426,7 @@ describe('SessionConversationReader source', () => {
   });
 
   test.each([
-    { upgrade: false, title: 'Conversation could not be loaded' },
+    { upgrade: false, title: "Couldn't load this conversation" },
     { upgrade: true, title: 'Update Station to read this conversation' },
   ])(
     'shows $title and retries instead of calling a failed read empty',
@@ -513,7 +513,7 @@ describe('SessionConversationReader source', () => {
     });
     windowState.error = new Error('History temporarily unavailable');
     const view = renderTranscript(true, false, { current: scroll });
-    expect(screen.getByText('Conversation could not be loaded')).toBeTruthy();
+    expect(screen.getByText("Couldn't load this conversation")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     windowState.error = undefined;
     live([
@@ -1208,7 +1208,7 @@ describe('real anchor paging failure and resource bound (#3419)', () => {
         );
         expect(pages).toBe(21);
       } else {
-        await screen.findByText('Conversation could not be loaded');
+        await screen.findByText("Couldn't load this conversation");
         expect(screen.queryByText('Older history unavailable')).toBeNull();
         expect(pages).toBe(2);
       }

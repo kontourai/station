@@ -1,0 +1,7 @@
+{
+  "revision": "80cb28c249178e958980831aa1bdb873bbf09da5",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the new removal hooks section against packages/sdk query-domains/personalLayouts.ts exports, query keys and invalidation, and the public barrel.","inputs":["docs/reference/sdk.md","packages/contracts/src/catalog.ts","packages/sdk/src/index.ts","packages/sdk/src/query-domains/personalLayouts.ts","src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

@@ -15,6 +15,7 @@ export interface ConnectionProblem {
   key: string;
   /** What is wrong, as a clause: "Example API needs an API key". */
   words: string;
+  turnOff?: { kind: 'engine'; id: string };
   /**
    * The fix, labelled as the button on the connection's own page, and where
    * it opens. `check` is set when the fix needs no input: the card runs it.
@@ -41,6 +42,7 @@ const PROBLEM_WORDS: Record<
   'API key required': (name) => `${name} needs an API key`,
   'Credentials required': (name) => `${name} needs credentials`,
   'Not installed': (name) => `${name} isn't installed`,
+  'Program not found': (name) => `${name} can't find its program`,
   'Setup required': (name) => `${name} needs setup`,
   'Check failed': (name) => `${name} failed its last check`,
   'Cannot reach provider': (name, kind) =>
@@ -108,5 +110,8 @@ export function connectionProblem(
       ? words(subject.name, subject.kind)
       : `${subject.name} needs you`,
     fix: problemFix(health, subject),
+    ...(subject.kind === 'engine'
+      ? { turnOff: { kind: 'engine' as const, id: subject.id } }
+      : {}),
   };
 }

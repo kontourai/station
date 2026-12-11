@@ -1,0 +1,9 @@
+{
+  "revision": "395169c187af52005ffd9eefa8efe1ba93241688",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Only the failed-read title changed, from 'Some Stations could not be loaded' to 'Couldn't load some Stations', to match the copy rule. Searched the citing pages for 'could not be loaded', 'Couldn't load' and 'Stations': neither quotes the title, and no claim about the Station Fleet section's behaviour changes.","inputs":["src-ui/src/views/station/StationFleet.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Only the failed-read title changed, from 'Feature previews could not be loaded' to 'Couldn't load feature previews', to match the copy rule. Searched the citing pages for 'could not be loaded', 'Couldn't load' and 'Feature previews': neither quotes the title, and no claim about the Station page or its previews changes.","inputs":["src-ui/src/views/station/StationPage.tsx"]}
+  ]
+}

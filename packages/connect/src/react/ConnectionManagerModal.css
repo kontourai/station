@@ -168,6 +168,22 @@
   padding: var(--k-space-3, 12px);
 }
 
+.station-connect-discovery__causes-title {
+  margin: 0;
+}
+
+.station-connect-discovery__causes {
+  margin: var(--k-space-2, 8px) 0 0;
+  padding-inline-start: var(--k-space-5, 20px);
+}
+
+.station-connect-discovery__fallbacks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2, 8px);
+  margin-top: var(--k-space-3, 12px);
+}
+
 .station-connect-discovery__toolbar,
 .station-connect-discovery__candidate-actions {
   display: flex;

@@ -18,6 +18,7 @@ import {
   type ConversationOpenResolution,
   type ConversationReadState,
   type ConversationReadStateUnavailable,
+  SIDE_CHATS_PREVIEW,
 } from '@kontourai/station-contracts/orchestration';
 import {
   CONVERSATION_IMPORT_DELETED_CODE,
@@ -55,6 +56,8 @@ import {
   publicAgentIdFromRuntimeKey,
   runtimeAgentKey,
 } from '../../services/agents/runtime-agent-identity.js';
+import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { actionOperationActorForRequest } from '../../services/operations/action-operation-authority.js';
 import {
   type ActionOperationTrackingService,
@@ -128,6 +131,7 @@ import {
   createConversationMessageReader,
 } from './conversation-message-reader.js';
 import { conversationOpenCallerAccess } from './conversation-open-caller-access.js';
+import { gateSideChatMarker } from './side-chat-marker-gate.js';
 
 export { CONVERSATION_READ_MAX_SESSIONS } from './conversation-message-reader.js';
 
@@ -147,6 +151,11 @@ const forkConversationSchema = z
     targetProjectSlug: z.string().min(1).optional(),
     /** Replaying a failed request with this key returns the same child. */
     idempotencyKey: z.string().min(1).max(128).optional(),
+    /**
+     * `side-chat` records the fork as a side chat of its source. It is offered
+     * only while the Side chats preview is on; omitted, the fork is ordinary.
+     */
+    relation: z.literal('side-chat').optional(),
   })
   .strict();
 const CONVERSATION_ID_MAX_LENGTH = 256;
@@ -490,11 +499,28 @@ const messageSearchQuerySchema = z.object({
   query: z.string().trim().min(2).max(256),
 });
 
+const fileHistoryCursorSchema = z.object({
+  source: z.literal('store'),
+  id: z.string().min(1),
+  updatedAt: z.string(),
+});
+
+function parseFileHistoryCursor(value: string) {
+  try {
+    return fileHistoryCursorSchema.parse(
+      JSON.parse(Buffer.from(value, 'base64url').toString('utf8')),
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 async function _listPersonalFileConversationItems(
   memoryAdapters: Map<string, FileMemoryAdapter>,
   userId: string,
   limit: number,
   lineage?: Pick<SessionMessageReader, 'successorConversationId'>,
+  page?: { after?: Pick<ConversationListItem, 'id' | 'updatedAt'> },
 ): Promise<{ items: ConversationListItem[]; hasMore: boolean }> {
   const pages = await Promise.all(
     [...memoryAdapters].map(async ([slug, adapter]) => {
@@ -504,23 +530,35 @@ async function _listPersonalFileConversationItems(
       const conversations: Awaited<
         ReturnType<FileMemoryAdapter['queryConversations']>
       > = [];
-      for (let offset = 0; conversations.length <= limit; ) {
-        const batch = await adapter.queryConversations({
+      const isRoot = (conversation: { id: string }) =>
+        lineage?.successorConversationId?.(conversation.id) === undefined;
+      if (page) {
+        const after = page.after;
+        const rows = await adapter.queryConversations({
           userId,
           resourceId: slug,
-          orderBy: 'updated_at',
-          orderDirection: 'DESC',
-          limit: limit + 1,
-          ...(offset > 0 ? { offset } : {}),
         });
-        conversations.push(
-          ...batch.filter(
-            (conversation) =>
-              lineage?.successorConversationId?.(conversation.id) === undefined,
-          ),
+        const eligible = rows.filter(
+          (conversation) =>
+            isRoot(conversation) &&
+            (!after || compareConversationRecency(conversation, after) > 0),
         );
-        if (batch.length <= limit) break;
-        offset += batch.length;
+        eligible.sort(compareConversationRecency);
+        conversations.push(...eligible.slice(0, limit + 1));
+      } else {
+        for (let offset = 0; conversations.length <= limit; ) {
+          const batch = await adapter.queryConversations({
+            userId,
+            resourceId: slug,
+            orderBy: 'updated_at',
+            orderDirection: 'DESC',
+            limit: limit + 1,
+            ...(offset > 0 ? { offset } : {}),
+          });
+          conversations.push(...batch.filter(isRoot));
+          if (batch.length <= limit) break;
+          offset += batch.length;
+        }
       }
       return {
         hasMore: conversations.length > limit,
@@ -575,15 +613,19 @@ async function _listPersonalFileConversationItems(
 }
 
 function compareConversationRecency(
-  left: ConversationListItem,
-  right: ConversationListItem,
+  left: Pick<ConversationListItem, 'id' | 'updatedAt'>,
+  right: Pick<ConversationListItem, 'id' | 'updatedAt'>,
 ): number {
   const leftTime = Date.parse(left.updatedAt);
   const rightTime = Date.parse(right.updatedAt);
   const byUpdatedAt =
     (Number.isNaN(rightTime) ? 0 : rightTime) -
     (Number.isNaN(leftTime) ? 0 : leftTime);
-  return byUpdatedAt || right.id.localeCompare(left.id);
+  return (
+    byUpdatedAt ||
+    right.id.localeCompare(left.id) ||
+    Number(right.id > left.id) - Number(right.id < left.id)
+  );
 }
 
 export function createConversationRoutes(
@@ -617,12 +659,16 @@ export function createConversationRoutes(
     appendConversationForkIfAbsent?(
       event: import('@kontourai/station-contracts/runtime-events').CanonicalRuntimeEvent,
     ): boolean;
-    readConversationForkProvenance(conversationId: string): {
+    readConversationForkProvenance(
+      conversationId: string,
+      options?: { includeSideChats?: boolean },
+    ): {
       forkedFrom?: ConversationForkProvenance;
       forkedTo: ConversationForkProvenance[];
     };
     readConversationForkProvenanceBatch?(
       conversationIds: readonly string[],
+      options?: { includeSideChats?: boolean },
     ): Map<
       string,
       {
@@ -684,6 +730,11 @@ export function createConversationRoutes(
     context: Context,
     expectedUserId?: string,
   ) => boolean,
+  /**
+   * The Side chats preview, read when a fork asks to be a side chat. Absent
+   * (a narrow composition), that request is refused like an off preview.
+   */
+  sideChatsPreview?: FeaturePreviewSelector,
 ) {
   const app = new Hono();
   const sessionSummaries =
@@ -796,6 +847,7 @@ export function createConversationRoutes(
         continuation: 'replay-seed' as const,
         disclosure: FORK_REPLAY_DISCLOSURE,
         idempotent,
+        ...(snapshot.relation ? { relation: snapshot.relation } : {}),
       },
     });
 
@@ -945,6 +997,13 @@ export function createConversationRoutes(
               'Saved fork context is unavailable.',
             );
           guardSavedNativeFork(c, snapshot, authority);
+          // A key that already saved a fork of the other kind names another
+          // request: an ordinary fork is never answered as a side chat.
+          if (snapshot.relation !== proposed.relation)
+            throw new ConversationForkContextError(
+              'The fork key already names another request or a deleted fork. Start the fork again as a new request.',
+              CONVERSATION_FORK_REFUSAL_CODES.idempotencyConflict,
+            );
           if (reference.state === 'ready')
             return { snapshot, idempotent: true };
           const targetAdapter = getAdapter(
@@ -1021,6 +1080,9 @@ export function createConversationRoutes(
               continuation: 'replay-seed',
               contextDigest: snapshot.digest,
               createdAt: snapshot.createdAt,
+              // Last, and only when set: a retry compares this fact with the
+              // stored one field for field, in this order.
+              ...(snapshot.relation ? { relation: snapshot.relation } : {}),
             },
             snapshot.digest,
             authority,
@@ -1103,6 +1165,31 @@ export function createConversationRoutes(
         );
         if (sourceRefused) return sourceRefused;
         const body = getBody(c);
+        const relation =
+          body.relation === 'side-chat' ? ('side-chat' as const) : undefined;
+        // An ordinary fork never reads the preview. A side chat is refused
+        // while it is off, before anything of the source is read or saved.
+        if (
+          relation &&
+          sideChatsPreview?.select({
+            enabled: () => true,
+            disabled: () => false,
+          }) !== true
+        )
+          return c.json(
+            new FeaturePreviewDisabledError(SIDE_CHATS_PREVIEW, 'Side chats')
+              .refusal,
+            404,
+          );
+        // A side chat is a person's own: an agent credential that sends the
+        // marker is refused, while its ordinary forks are not.
+        if (relation && mayUseOwnedConversationRoute?.(c) !== true)
+          return forkRefusal(
+            c,
+            403,
+            CONVERSATION_FORK_REFUSAL_CODES.callerUnresolved,
+            'A side chat is opened by a person, not an agent.',
+          );
         const requestedBranchPoint =
           typeof body.branchPointTurnId === 'string'
             ? body.branchPointTurnId
@@ -1188,6 +1275,11 @@ export function createConversationRoutes(
             if (!saved)
               throw new ConversationForkContextError(
                 'Saved fork context is unavailable.',
+              );
+            if (saved.relation !== relation)
+              throw new ConversationForkContextError(
+                'The fork key already names another request or a deleted fork. Start the fork again as a new request.',
+                CONVERSATION_FORK_REFUSAL_CODES.idempotencyConflict,
               );
             const replayRefused = refuseOutOfScopeTarget(saved.projectSlug);
             if (replayRefused) return replayRefused;
@@ -1312,6 +1404,21 @@ export function createConversationRoutes(
             'Conversation not found',
           );
         }
+        // A side chat is one level: a side chat of a side chat is refused.
+        // Said only now, after the source has been read as this caller, so it
+        // tells a caller nothing the ordinary source read does not.
+        if (
+          relation &&
+          eventStore.readConversationForkProvenance(sourceConversationId, {
+            includeSideChats: true,
+          }).forkedFrom?.relation === 'side-chat'
+        )
+          return forkRefusal(
+            c,
+            409,
+            CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat,
+            'A side chat cannot have a side chat of its own.',
+          );
         const slice = selectForkTranscriptSlice(
           messages,
           requestedBranchPoint,
@@ -1363,6 +1470,16 @@ export function createConversationRoutes(
             ? sourceRecord.metadata.projectSlug
             : undefined);
         const targetProjectSlug = requestedProjectSlug ?? sourceProjectSlug;
+        // A side chat stays in its chat's Project. Said after the source has
+        // been read and authorized as this caller, so it tells nothing the
+        // ordinary source read does not.
+        if (relation && targetProjectSlug !== sourceProjectSlug)
+          return forkRefusal(
+            c,
+            409,
+            CONVERSATION_FORK_REFUSAL_CODES.sideChatOtherProject,
+            'A side chat stays in its chat’s Project.',
+          );
         const ownedTargetProject =
           typeof resolvedTarget === 'object'
             ? resolvedTarget.project
@@ -1439,7 +1556,10 @@ export function createConversationRoutes(
             .slice(0, 24)}`;
           if (
             eventStore
-              .readConversationForkProvenance(sourceConversationId)
+              // A legacy fork is an event of the source: no side chat is one.
+              .readConversationForkProvenance(sourceConversationId, {
+                includeSideChats: false,
+              })
               .forkedTo.some((fork) => fork.targetConversationId === legacyId)
           )
             throw new ConversationForkContextError(
@@ -1472,6 +1592,7 @@ export function createConversationRoutes(
           ...(slice.sourceSessionId
             ? { sourceSessionId: slice.sourceSessionId }
             : {}),
+          ...(relation ? { relation } : {}),
         });
         return await finishSavedFork(
           c,
@@ -1754,7 +1875,7 @@ export function createConversationRoutes(
       const authority = authorityFor(c.req.raw);
       const hosted = isHostedSessionReadAuthority(authority);
       const pageQuery = conversationHistoryPageQuerySchema
-        .extend({ source: z.literal('runtime').optional() })
+        .extend({ source: z.enum(['runtime', 'store']).optional() })
         .safeParse({
           cursor: c.req.query('cursor'),
           limit: c.req.query('limit'),
@@ -1765,6 +1886,51 @@ export function createConversationRoutes(
           { success: false, error: 'Invalid conversation history page' },
           400,
         );
+      }
+      if (pageQuery.data.source === 'store') {
+        if (hosted) {
+          return c.json(
+            { success: false, error: 'File history is personal only' },
+            404,
+          );
+        }
+        const { cursor, limit } = pageQuery.data;
+        const after = cursor ? parseFileHistoryCursor(cursor) : undefined;
+        if (cursor && !after) {
+          return c.json(
+            { success: false, error: 'Invalid file history cursor' },
+            400,
+          );
+        }
+        const runtimeSlug = runtimeAgentKey(slug);
+        const adapter = getAdapter(runtimeSlug);
+        const page = adapter
+          ? await _listPersonalFileConversationItems(
+              new Map([[runtimeSlug, adapter]]),
+              authority.userId,
+              limit,
+              sessionMessageReader,
+              { after },
+            )
+          : { items: [], hasMore: false };
+        const last = page.items.at(-1);
+        const nextCursor =
+          page.hasMore && last
+            ? Buffer.from(
+                JSON.stringify({
+                  source: 'store',
+                  id: last.id,
+                  updatedAt: last.updatedAt,
+                }),
+              ).toString('base64url')
+            : undefined;
+        return c.json({
+          success: true,
+          data: {
+            ...page,
+            ...(nextCursor ? { nextCursor } : {}),
+          },
+        });
       }
       const runtimeOnly = hosted || pageQuery.data.source === 'runtime';
       if (!runtimeOnly && pageQuery.data.cursor) {
@@ -2841,11 +3007,17 @@ export function createConversationRoutes(
 }
 
 interface ConversationForkProvenanceReader {
-  readConversationForkProvenance(conversationId: string): {
+  readConversationForkProvenance(
+    conversationId: string,
+    options?: { includeSideChats?: boolean },
+  ): {
     forkedFrom?: ConversationForkProvenance;
     forkedTo: ConversationForkProvenance[];
   };
-  readConversationForkProvenanceBatch?(conversationIds: readonly string[]): Map<
+  readConversationForkProvenanceBatch?(
+    conversationIds: readonly string[],
+    options?: { includeSideChats?: boolean },
+  ): Map<
     string,
     {
       forkedFrom?: ConversationForkProvenance;
@@ -2887,6 +3059,12 @@ async function readConversationInventoryPage(
   }: ConversationInventoryDeps,
   authority: SessionReadAuthority,
   query: { limit: number; cursor?: string },
+  /**
+   * Whether the page's fork facts include side chats. Absent: the store's own
+   * answer (the gated store applies the preview). The read-marker versions pass
+   * `false`: they use no fork fact, so they never look at side chats.
+   */
+  forkFacts?: { includeSideChats?: boolean },
 ): Promise<{
   items: ConversationListItem[];
   hasMore: boolean;
@@ -2919,11 +3097,12 @@ async function readConversationInventoryPage(
     .slice(0, query.limit);
   const provenanceById = eventStore?.readConversationForkProvenanceBatch?.(
     combined.map((item) => item.id),
+    forkFacts,
   );
   const items = combined.map((item): ConversationListItem => {
     const forkProvenance =
       provenanceById?.get(item.id) ??
-      eventStore?.readConversationForkProvenance(item.id);
+      eventStore?.readConversationForkProvenance(item.id, forkFacts);
     return {
       ...item,
       referenceEligibility: hosted
@@ -3071,9 +3250,13 @@ export function createAgentConversationVersionSource(
       const result = new Map<string, AgentConversationVersion>();
       if (conversationIds.length === 0) return result;
       const authority = deps.authorityFor(request);
-      const page = await readConversationInventoryPage(deps, authority, {
-        limit: 100,
-      });
+      // A version uses no fork fact: ask for none of the side chats'.
+      const page = await readConversationInventoryPage(
+        deps,
+        authority,
+        { limit: 100 },
+        { includeSideChats: false },
+      );
       const wanted = new Set(conversationIds);
       const found: AgentConversationVersionItem[] = page.items.filter((item) =>
         wanted.has(item.id),
@@ -3144,7 +3327,7 @@ export function createGlobalConversationRoutes(
   acknowledgementStore?: ConversationAcknowledgementStore,
   /** See `createConversationRoutes` for the request-scoped authority rule. */
   getSessionReadAuthority?: (request: Request) => SessionReadAuthority,
-  eventStore?: ConversationForkProvenanceReader,
+  forkProvenanceStore?: ConversationForkProvenanceReader,
   /** Remote peers report only their own server-authorized excerpts. */
   searchRemoteMessages?: (
     query: string,
@@ -3204,10 +3387,25 @@ export function createGlobalConversationRoutes(
     string,
     NonNullable<ConversationListItem['observedWorkspace']>
   >,
+  /**
+   * The Side chats preview. Fork provenance carries the side chat marker only
+   * while it is on; absent, or off, these reads do not look at side chats.
+   */
+  sideChatsPreview?: FeaturePreviewSelector,
 ) {
   const app = new Hono();
   const authorityFor =
     getSessionReadAuthority ?? createRequestAuthorityResolver(getUserId);
+  const eventStore = forkProvenanceStore
+    ? gateSideChatMarker(
+        forkProvenanceStore,
+        () =>
+          sideChatsPreview?.select({
+            enabled: () => true,
+            disabled: () => false,
+          }) === true,
+      )
+    : undefined;
 
   const readSavedForkMetadata = async (
     id: string,
@@ -3225,7 +3423,9 @@ export function createGlobalConversationRoutes(
       stored &&
       (stored.id !== saved.id ||
         stored.userId !== saved.userId ||
-        stored.resourceId !== saved.resourceId ||
+        // The record is stored under the Agent's runtime key, as the fork
+        // wrote it: the built-in Agent's differs from its public identity.
+        stored.resourceId !== runtimeAgentKey(saved.resourceId) ||
         stored.metadata?.forkContextDigest !== saved.metadata.forkContextDigest)
     )
       throw new ConversationForkContextError(

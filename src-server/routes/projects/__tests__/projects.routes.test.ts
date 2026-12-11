@@ -444,6 +444,8 @@ describe('Project Routes', () => {
       description: 'Shared workspace',
       workingDirectory,
       defaultProviderId: 'provider-a',
+      defaultApprovalMode: 'auto',
+      defaultApprovalModeSelection: 'last-used',
       position: 0,
       createdAt: '2026-08-01T00:00:00.000Z',
       updatedAt: '2026-08-01T00:00:00.000Z',
@@ -503,6 +505,8 @@ describe('Project Routes', () => {
           layoutCount: 1,
           hasKnowledge: true,
           defaultProviderId: 'provider-a',
+          defaultApprovalMode: 'auto',
+          defaultApprovalModeSelection: 'last-used',
           position: 0,
         },
         {
@@ -1033,21 +1037,32 @@ describe('Project Routes', () => {
         expect(chatDefaults).toHaveBeenCalledWith(
           expect.anything(),
           expect.objectContaining({ slug: 'atlas' }),
-          { mayGrantFullAccess: false },
+          { mayGrantFullAccess: false, includeWorktreeBase: true },
         );
         expect((await app.request('/missing/chat-defaults')).status).toBe(404);
       });
 
       test('GET /:slug/chat-defaults answers an admitted member, not a refused one, and is 501 when not composed', async () => {
         const service = createMockProjectService();
+        const chatDefaults = vi.fn(
+          (
+            _c: unknown,
+            _project: unknown,
+            options: { includeWorktreeBase: boolean },
+          ) =>
+            ({
+              version: 'station.project-chat-defaults/v1',
+              ...(options.includeWorktreeBase
+                ? { worktreeBase: 'no-commits' }
+                : {}),
+            }) as any,
+        );
         const member = createProjectRoutes(
           service as any,
           createMockStorageAdapter() as any,
           '/tmp',
           {
-            chatDefaults: vi.fn(
-              () => ({ version: 'station.project-chat-defaults/v1' }) as any,
-            ),
+            chatDefaults,
             memberProjectAdmission: async () => ({
               scope: { localProjectId: 'id-1' } as any,
               actions: ['view'],
@@ -1061,7 +1076,16 @@ describe('Project Routes', () => {
         });
         // The start applies the Project layer to a member's chat too, so the
         // member reads what will apply.
-        expect((await member.request('/atlas/chat-defaults')).status).toBe(200);
+        const memberAnswer = await member.request('/atlas/chat-defaults');
+        expect(memberAnswer.status).toBe(200);
+        expect((await json(memberAnswer)).data).not.toHaveProperty(
+          'worktreeBase',
+        );
+        expect(chatDefaults).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ slug: 'atlas' }),
+          { mayGrantFullAccess: false, includeWorktreeBase: false },
+        );
         const refusedMember = createProjectRoutes(
           service as any,
           createMockStorageAdapter() as any,

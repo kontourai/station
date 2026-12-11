@@ -35,6 +35,7 @@ import {
   type PreparedStarterScheduledRun,
   SchedulerJobNotFoundError,
 } from './builtin-scheduler.js';
+import type { SchedulerWebhookAdmission } from './scheduler-ledger.js';
 
 export interface SchedulerServiceOptions {
   logger: Logger;
@@ -87,12 +88,16 @@ export class SchedulerService {
     id: string;
     displayName: string;
     capabilities: string[];
+    requestKeyReplayMs?: number;
     formFields?: any[];
   }> {
     return [...this.providers.values()].map((p) => ({
       id: p.id,
       displayName: p.displayName,
       capabilities: [...p.capabilities],
+      ...(p.requestKeyReplayMs === undefined
+        ? {}
+        : { requestKeyReplayMs: p.requestKeyReplayMs }),
       formFields: p.getFormFields?.() ?? [],
     }));
   }
@@ -123,6 +128,10 @@ export class SchedulerService {
   }
 
   // ── Aggregated reads ──
+
+  listBuiltinJobs(): Promise<SchedulerJob[]> {
+    return this.builtin.listJobs();
+  }
 
   async listJobs(): Promise<SchedulerJob[]> {
     // A scheduler provider's durable state is authoritative.  In particular,
@@ -280,9 +289,19 @@ export class SchedulerService {
    */
   async createJob(
     opts: AddJobOpts,
-  ): Promise<{ readonly output: string; readonly name: string }> {
+    options: { initiallyDisabled?: true } = {},
+  ): Promise<{
+    readonly output: string;
+    readonly name: string;
+    readonly replayed?: true;
+  }> {
     const providerId = opts.provider || this.builtin.id;
-    if (providerId === this.builtin.id) return this.builtin.createJob(opts);
+    if (providerId === this.builtin.id)
+      return this.builtin.createJob(opts, options.initiallyDisabled);
+    if (options.initiallyDisabled)
+      throw new Error(
+        'Creating a disabled job requires the built-in scheduler',
+      );
     if (!opts.name) throw new Error('Job name is required');
     return {
       output: await this.getProvider(providerId).addJob(opts),
@@ -311,11 +330,20 @@ export class SchedulerService {
   async runJob(
     target: string,
     job?: SchedulerMutationJob,
+    requestKey?: string,
   ): Promise<SchedulerManualRunReceipt> {
     const p = await this.providerForMutation(target, job);
     return p === this.builtin
-      ? this.builtin.runJob(target, job?.unattendedPrincipal?.jobId)
+      ? this.builtin.runJob(target, job?.unattendedPrincipal?.jobId, requestKey)
       : p.runJob(target);
+  }
+
+  startWebhookEvent(target: string, admission: SchedulerWebhookAdmission) {
+    return this.builtin.startWebhookEvent(target, admission);
+  }
+
+  containsClaimedBuiltinJob(runId: string, jobNamePrefix: string): boolean {
+    return this.builtin.containsClaimedJob(runId, jobNamePrefix);
   }
 
   prepareStarterManualIntent(operationId: string): PreparedStarterScheduledRun {

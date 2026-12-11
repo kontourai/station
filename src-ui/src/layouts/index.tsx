@@ -182,7 +182,7 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
     return (
       <div className="workspace-default">
         <ErrorState
-          title="Extensions could not load"
+          title="Couldn't load extensions"
           description={PLUGIN_INVENTORY_UNAVAILABLE_MESSAGE}
           action={
             <Button onClick={() => void pluginRegistry.reload()}>Retry</Button>
@@ -408,6 +408,8 @@ interface LayoutRendererProps extends AgentLayoutProps {
   trustedPluginLayout?: AgentLayoutComponent;
   /** A host can disable prompt actions even when it supplies a launcher. */
   canLaunchPrompts?: boolean;
+  /** #5463: show the layout's name and icon before its tabs, as an app bar. */
+  showIdentity?: boolean;
 }
 
 export function LayoutRenderer({
@@ -422,6 +424,7 @@ export function LayoutRenderer({
   canLaunchPrompts,
   refreshKey = 0,
   trustedPluginLayout,
+  showIdentity,
   ...props
 }: LayoutRendererProps) {
   // A host that declares it cannot launch does not get to hand one over by
@@ -446,6 +449,14 @@ export function LayoutRenderer({
         {layout && (
           <LayoutHeader
             layoutName={layout.name}
+            identity={
+              showIdentity
+                ? {
+                    name: layout.name,
+                    ...(layout.icon ? { icon: layout.icon } : {}),
+                  }
+                : undefined
+            }
             tabs={layout.tabs?.map((tab) => ({
               id: tab.id,
               label: tab.label,

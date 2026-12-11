@@ -30,6 +30,7 @@ import { ElapsedWait } from './ElapsedWait';
 import { LazyBoundary } from './LazyBoundary';
 import { StartupHandoff } from './StartupHandoff';
 import { StartupScreen } from './StartupScreen';
+import { StatusChipFrame } from './StatusChipFrame';
 import { SkeletonBlock } from './state';
 import './LocalUiSessionGate.css';
 
@@ -38,10 +39,14 @@ const loadGuidedConnect = () =>
     default: module.GuidedConnect,
   }));
 
-const loadUnpairedSampleWorkspace = async () => {
-  const module = await import('./first-run/UnpairedSampleWorkspace');
-  return { default: module.UnpairedSampleWorkspace };
-};
+/** Whether an identity read's address is other than this page's own. */
+function readsAnotherOrigin(apiBase: string): boolean {
+  try {
+    return new URL(apiBase).origin !== window.location.origin;
+  } catch {
+    return false;
+  }
+}
 
 interface LocalUiSessionGateProps {
   apiBase: string;
@@ -49,29 +54,20 @@ interface LocalUiSessionGateProps {
 }
 
 /**
- * The retry the resolution is currently making, in both of the gate's pending
- * treatments (#1639). Not a new surface: the wait already had a sentence and a
- * degraded alert, and this says which attempt they are waiting on.
- *
- * Renders nothing on the first attempt, so an ordinary resolution reads exactly
- * as it did. Only a real retry — a host that answered `unavailable` and is being
- * asked again — puts a sentence on screen.
+ * What the wait chip says: "Waiting · 10s", and after the host answered
+ * `unavailable` and is being asked again (#1639), "Try 2 of 3 · 10s". The
+ * attempt rides on the chip, so the screen keeps one line of words.
  */
-function RetryAttempt({ attempt }: { attempt: number }) {
-  if (attempt <= 1) return null;
-  return (
-    <p>
-      Station&rsquo;s host was not ready. Asking again — attempt {attempt} of{' '}
-      {LOCAL_UI_SESSION_ATTEMPT_LIMIT}.
-    </p>
-  );
+function waitLabel(attempt: number): string {
+  return attempt <= 1
+    ? 'Waiting'
+    : `Try ${attempt} of ${LOCAL_UI_SESSION_ATTEMPT_LIMIT}`;
 }
 
 /**
  * Keeps the protected application tree unmounted until this browser has a
- * device session. The access screen mounts pairing actions and the unpaired
- * sample workspace (#2652 / #1772). Neither path starts query providers,
- * polling, or protected-data retries.
+ * device session. The access screen mounts pairing actions without starting
+ * query providers, polling, or protected-data retries.
  */
 export function LocalUiSessionGate({
   apiBase,
@@ -80,7 +76,30 @@ export function LocalUiSessionGate({
   const [resolution, setResolution] = useState<
     Awaited<ReturnType<typeof resolveLocalUiSession>> | undefined
   >();
-  const { activeConnection } = useConnections();
+  const { activeConnection, captureCredentialEvidence } = useConnections();
+  // A device connected by a bearer of its own is known to its Station by that
+  // bearer alone (an address the operator only added never answers a cookie),
+  // so the gate asks the selected Station who it is with that bearer. It reads
+  // the connection store at each identity attempt, not this render's copy, so
+  // the bearer saved a moment before Open Station is the one the check sends.
+  const captureEvidence = useRef(captureCredentialEvidence);
+  captureEvidence.current = captureCredentialEvidence;
+  // The address the latest identity read went to, which is the saved Station's
+  // when the device has a bearer of its own and the page's bootstrap address
+  // otherwise. Recovery is judged against it: the read that failed is the one
+  // the person needs a way past.
+  const identityReadBase = useRef<string | undefined>(undefined);
+  const identityTarget = useCallback(() => {
+    const evidence = captureEvidence.current();
+    const target =
+      evidence?.credential &&
+      !evidence.brokerRoute &&
+      !evidence.nativeBrokerRoute
+        ? { apiBase: evidence.origin, bearer: evidence.credential }
+        : undefined;
+    identityReadBase.current = target?.apiBase;
+    return target;
+  }, []);
   const relayRoute = activeConnection?.brokerRoute;
   const relayScopeKey =
     relayRoute && activeConnection
@@ -108,8 +127,9 @@ export function LocalUiSessionGate({
     promise: Promise<Awaited<ReturnType<typeof resolveLocalUiSession>>>;
     reason: 'launcher' | 'pairing' | 'recovery';
   } | null>(null);
-  const [sampleOpen, setSampleOpen] = useState(false);
   const [checkingRecovery, setCheckingRecovery] = useState(false);
+  // The person chose to connect with a code from the host-recovery screen.
+  const [pairingRequested, setPairingRequested] = useState(false);
   const resolutionRequest = useRef(0);
   const [accessStartedAt] = useState(Date.now);
   // Deliberately NOT passed as `useDegradedQueryState`'s `resetKey`: the
@@ -128,7 +148,7 @@ export function LocalUiSessionGate({
     let active = true;
     const resolve = () => {
       const current = ++resolutionRequest.current;
-      const pending = resolveLocalUiSession(apiBase);
+      const pending = resolveLocalUiSession(apiBase, identityTarget);
       sessionCheck.current = { promise: pending, reason: 'launcher' };
       setCheckingRecovery(true);
       void pending
@@ -160,7 +180,7 @@ export function LocalUiSessionGate({
       sessionCheck.current = null;
       window.removeEventListener('hashchange', acceptLauncherLink);
     };
-  }, [apiBase]);
+  }, [apiBase, identityTarget]);
 
   useEffect(() => {
     if (
@@ -254,7 +274,7 @@ export function LocalUiSessionGate({
         (reason === 'pairing' && sessionCheck.current.reason !== 'pairing')
       ) {
         const current = ++resolutionRequest.current;
-        const pending = recheckLocalUiSession(apiBase);
+        const pending = recheckLocalUiSession(apiBase, identityTarget);
         sessionCheck.current = { promise: pending, reason };
         setCheckingRecovery(true);
         void pending
@@ -269,7 +289,7 @@ export function LocalUiSessionGate({
           });
       }
     },
-    [apiBase],
+    [apiBase, identityTarget],
   );
 
   const handleSessionEstablished = useCallback(() => {
@@ -338,42 +358,42 @@ export function LocalUiSessionGate({
     // the same contract every other bounded wait in the app uses.
     if (accessCheck === 'degraded') {
       return (
-        <main aria-live="polite">
+        <main aria-live="polite" className="local-ui-session-wait">
           <StartupHandoff recovery />
-          <p role="alert">
-            Station is taking longer than expected to answer this
-            browser&rsquo;s access check.
-          </p>
-          <RetryAttempt attempt={identityAttempt} />
-          <ElapsedWait startedAt={accessStartedAt} />
-          <button type="button" onClick={() => window.location.reload()}>
-            Retry
-          </button>
+          <p role="alert">Station is taking longer than expected.</p>
+          <div className="local-ui-session-wait__actions">
+            <StatusChipFrame tone="neutral">
+              <ElapsedWait
+                startedAt={accessStartedAt}
+                label={waitLabel(identityAttempt)}
+              />
+            </StatusChipFrame>
+            <Button
+              variant="secondary"
+              onClick={() => window.location.reload()}
+            >
+              Retry
+            </Button>
+          </div>
         </main>
       );
     }
     return (
-      <main aria-live="polite">
+      <main aria-live="polite" className="local-ui-session-wait">
         <StartupScreen message="Checking this browser's Station access…" />
-        <RetryAttempt attempt={identityAttempt} />
-        <ElapsedWait startedAt={accessStartedAt} />
+        <StatusChipFrame tone="neutral">
+          <ElapsedWait
+            startedAt={accessStartedAt}
+            label={waitLabel(identityAttempt)}
+          />
+        </StatusChipFrame>
       </main>
     );
   }
-  if (effectiveResolution.kind === 'access-required') {
-    if (sampleOpen) {
-      return (
-        <section aria-label="Station sample workspace">
-          <LazyBoundary
-            load={loadUnpairedSampleWorkspace}
-            componentProps={{ onConnect: () => setSampleOpen(false) }}
-            pending={
-              <SkeletonBlock count={2} label="Opening the sample workspace" />
-            }
-          />
-        </section>
-      );
-    }
+  if (
+    effectiveResolution.kind === 'access-required' ||
+    (effectiveResolution.kind === 'host-unavailable' && pairingRequested)
+  ) {
     return (
       <section aria-label="Station access required">
         <LazyBoundary
@@ -386,7 +406,6 @@ export function LocalUiSessionGate({
                 ? effectiveResolution.message
                 : undefined,
             onSessionEstablished: handleSessionEstablished,
-            onExploreSample: () => setSampleOpen(true),
             onRelayOnboardingChange: setRelayOnboardingOpen,
           }}
           pending={
@@ -413,6 +432,18 @@ export function LocalUiSessionGate({
         <Button onClick={() => recheckSession()} disabled={checkingRecovery}>
           Retry
         </Button>
+        {/* A read that went to another address (discovery pointing straight at
+            one, or the Station this device saved): that Station may refuse a
+            page here the read itself (a credentialed cross-origin read it only
+            answers to its own pages), and a read the browser refuses looks
+            exactly like a Station that is away. The code form needs no
+            credential and no read, so it stays one tap from here, for a
+            replacement address. */}
+        {readsAnotherOrigin(identityReadBase.current ?? apiBase) && (
+          <Button variant="ghost" onClick={() => setPairingRequested(true)}>
+            Connect with a code
+          </Button>
+        )}
       </main>
     );
   }

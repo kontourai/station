@@ -100,12 +100,6 @@
       "evidence": "src-ui/src/__tests__/ShareTargetPickerModal.test.tsx"
     },
     {
-      "path": "src-ui/src/components/chat/ToolCallBatchSheet.tsx",
-      "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/ToolCallBatch.test.tsx opens the batch sheet, asserts every individual call is revealed, and pins the close control as a named button"
-    },
-    {
       "path": "src-ui/src/components/coding-layout/NewTerminalModal.tsx",
       "strategy": "covered",
       "contract": "Dialog",

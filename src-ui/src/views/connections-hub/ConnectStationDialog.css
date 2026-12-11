@@ -49,3 +49,12 @@
   display: grid;
   gap: var(--k-space-3);
 }
+
+.connect-station-peer-retry {
+  justify-self: start;
+}
+
+/* The heading and the first field are two groups: 16px apart, as on the connect screen. */
+.connect-station-device > h3 {
+  margin-bottom: 16px;
+}

@@ -145,13 +145,21 @@ export function RegistryView({
     );
   }, [available, search, selectedSource]);
   const selectedItem = useMemo(() => {
-    if (inspectedSelection?.tab === activeTab) return inspectedSelection.item;
+    if (inspectedSelection?.tab === activeTab) {
+      const { item } = inspectedSelection;
+      if (activeTab !== 'layouts') return item;
+      const id = getRegistryItemId(item);
+      return (
+        availableData?.find((layout) => getRegistryItemId(layout) === id) ??
+        item
+      );
+    }
     if (filtered.length === 0) return null;
     return (
       filtered.find((item) => getRegistryItemId(item) === selectedId) ??
       filtered[0]
     );
-  }, [filtered, selectedId, inspectedSelection, activeTab]);
+  }, [filtered, selectedId, inspectedSelection, activeTab, availableData]);
 
   useEffect(() => {
     if (filtered.length === 0) {
@@ -371,7 +379,7 @@ export function RegistryView({
             onUseLayout: (id) => {
               setSelectedId(id);
               setMessage(
-                'Choose a project, then select Add Layout to apply this ready layout.',
+                'Choose a project, then select Add layout to apply this ready layout.',
               );
             },
             openSkill: (name) =>

@@ -47,6 +47,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { S3Client } from '@aws-sdk/client-s3';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import type { DevicePairingAccessRequestResponse } from '@kontourai/station-contracts/environment-security';
 import type { AccountSharingSettingView } from '@kontourai/station-contracts/local-accounts';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import type { ProjectMembershipScope } from '@kontourai/station-contracts/project-membership';
@@ -100,9 +101,12 @@ import {
   isProjectMemberPluginScaffold,
 } from '../runtime-routes.js';
 
-vi.mock('../runtime-route-support.js', () => {
+vi.mock('../runtime-route-support.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../runtime-route-support.js')>();
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
   return {
+    ...actual,
     configureRuntimeSupportServices: () => ({
       schedulerService: runtimeSupportStub,
       notificationService: runtimeSupportStub,
@@ -653,6 +657,7 @@ describe('project guest administration over the production composition', () => {
           ).id,
           kind: 'account',
         },
+        { matchNumber: pending.matchNumber, mayDeny: true },
       );
       return pairing.exchange({
         offerId: offer.offerId,
@@ -893,6 +898,7 @@ describe('project guest administration over the production composition', () => {
           },
           body: JSON.stringify({
             deviceName: username,
+            showsMatchNumber: true,
             requireAccountBinding: true,
             clientInstanceId,
           }),
@@ -903,13 +909,9 @@ describe('project guest administration over the production composition', () => {
         requested.status,
         `access-request: ${await requested.clone().text()}`,
       ).toBe(202);
-      const access = await readJson<{
-        offerId: string;
-        proof: string;
-        requestId: string;
-        accountCandidate: { subject: string };
-      }>(requested);
-      expect(access.accountCandidate.subject).toBe(
+      const access =
+        await readJson<DevicePairingAccessRequestResponse>(requested);
+      expect(access.accountCandidate?.subject).toBe(
         authenticated.session.subject,
       );
       const approved = await h.request(
@@ -917,7 +919,10 @@ describe('project guest administration over the production composition', () => {
         h.operatorHeaders({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ bindAccountIdentity: true }),
+          body: JSON.stringify({
+            bindAccountIdentity: true,
+            matchNumber: access.matchNumber,
+          }),
         }),
       );
       expect(approved.status, `approve: ${await approved.clone().text()}`).toBe(
@@ -969,6 +974,7 @@ describe('project guest administration over the production composition', () => {
           headers,
           body: JSON.stringify({
             deviceName: 'Replacement browser',
+            showsMatchNumber: true,
             clientInstanceId: sharedId,
             ...(bindAccount ? { requireAccountBinding: true } : {}),
           }),
@@ -979,19 +985,16 @@ describe('project guest administration over the production composition', () => {
         request.status,
         `replacement request: ${await request.clone().text()}`,
       ).toBe(202);
-      const offer = await readJson<{
-        offerId: string;
-        proof: string;
-        requestId: string;
-      }>(request);
+      const offer = await readJson<DevicePairingAccessRequestResponse>(request);
       const approved = await h.request(
         `/api/pairing/requests/${offer.requestId}/confirm`,
         h.operatorHeaders({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(
-            bindAccount ? { bindAccountIdentity: true } : {},
-          ),
+          body: JSON.stringify({
+            matchNumber: offer.matchNumber,
+            ...(bindAccount ? { bindAccountIdentity: true } : {}),
+          }),
         }),
       );
       expect(
@@ -1003,7 +1006,12 @@ describe('project guest administration over the production composition', () => {
         {
           method: 'POST',
           headers,
-          body: JSON.stringify({ ...offer, clientInstanceId: sharedId }),
+          body: JSON.stringify({
+            offerId: offer.offerId,
+            proof: offer.proof,
+            requestId: offer.requestId,
+            clientInstanceId: sharedId,
+          }),
         },
         serveEnv,
       );
@@ -2138,7 +2146,7 @@ describe('project guest administration over the production composition', () => {
     const handle = (
       await readJson<{ data: { requestId: string; state: string } }>(response)
     ).data;
-    expect(handle.state).toBe('started');
+    expect(handle.state, JSON.stringify(handle)).toBe('started');
     expect(handle).not.toHaveProperty('sessionId');
     expect(handle).not.toHaveProperty('executionCorrelationId');
     expect(h.start).toHaveBeenCalledTimes(1);
@@ -2470,9 +2478,14 @@ describe('project guest administration over the production composition', () => {
       deviceName: 'Owner browser',
       requesterPosition: 'unproven',
     });
-    pairing.confirmRequest(operatorRequest.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      operatorRequest.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: operatorRequest.matchNumber, mayDeny: true },
+    );
     const owner = pairing.exchange({
       offerId: operatorOffer.offerId,
       proof: operatorOffer.challenge,
@@ -2527,17 +2540,14 @@ describe('project guest administration over the production composition', () => {
         },
         body: JSON.stringify({
           deviceName: 'Member browser',
+          showsMatchNumber: true,
           scope: 'orchestration:read orchestration:operate terminal:operate',
           requireAccountBinding: true,
         }),
       },
     );
     expect(access.status, await access.clone().text()).toBe(202);
-    const pending = await readJson<{
-      requestId: string;
-      offerId: string;
-      proof: string;
-    }>(access);
+    const pending = await readJson<DevicePairingAccessRequestResponse>(access);
     const requested = await h.request(
       `/api/pairing/requests/${pending.requestId}/account-consent`,
       {
@@ -2592,6 +2602,7 @@ describe('project guest administration over the production composition', () => {
         headers,
         body: JSON.stringify({
           nonce,
+          matchNumber: pending.matchNumber,
           response: authenticator.authenticate(options, {
             origin: 'https://station.example.test:8443',
             counter: 2,
@@ -2682,7 +2693,10 @@ describe('project guest administration over the production composition', () => {
       h.operatorHeaders({
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ bindAccountIdentity: true }),
+        body: JSON.stringify({
+          bindAccountIdentity: true,
+          matchNumber: pending.matchNumber,
+        }),
       }),
     );
     expect(approved.status, await approved.clone().text()).toBe(200);
@@ -2825,7 +2839,10 @@ describe('project guest administration over the production composition', () => {
       h.operatorHeaders({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bindAccountIdentity: true }),
+        body: JSON.stringify({
+          bindAccountIdentity: true,
+          matchNumber: pending.matchNumber,
+        }),
       }),
     );
     expect(approved.status, await approved.clone().text()).toBe(200);
@@ -2876,7 +2893,10 @@ describe('project guest administration over the production composition', () => {
       h.operatorHeaders({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bindAccountIdentity: true }),
+        body: JSON.stringify({
+          bindAccountIdentity: true,
+          matchNumber: pending.matchNumber,
+        }),
       }),
     );
     expect(approved.status, await approved.clone().text()).toBe(200);
@@ -2924,7 +2944,11 @@ describe('project guest administration over the production composition', () => {
     });
     const approved = await h.request(
       `/api/pairing/requests/${pending.requestId}/confirm`,
-      h.operatorHeaders({ method: 'POST' }),
+      h.operatorHeaders({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ matchNumber: pending.matchNumber }),
+      }),
     );
     expect(approved.status, await approved.clone().text()).toBe(200);
 
@@ -2978,7 +3002,10 @@ describe('project guest administration over the production composition', () => {
       h.operatorHeaders({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bindAccountIdentity: true }),
+        body: JSON.stringify({
+          bindAccountIdentity: true,
+          matchNumber: pending.matchNumber,
+        }),
       }),
     );
     expect(approved.status, await approved.clone().text()).toBe(200);
@@ -3027,7 +3054,10 @@ describe('project guest administration over the production composition', () => {
       h.operatorHeaders({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bindAccountIdentity: true }),
+        body: JSON.stringify({
+          bindAccountIdentity: true,
+          matchNumber: pending.matchNumber,
+        }),
       }),
     );
     expect(approved.status, await approved.clone().text()).toBe(200);
@@ -3250,7 +3280,12 @@ describe('project guest administration over the production composition', () => {
       deviceName: 'Home operator',
       requesterPosition: 'off-box',
     });
-    pairing.confirmRequest(pending.requestId, { kind: 'local-grant' });
+    pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const device = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -3340,7 +3375,12 @@ describe('project guest administration over the production composition', () => {
       deviceName: 'Home read only',
       requesterPosition: 'off-box',
     });
-    pairing.confirmRequest(pending.requestId, { kind: 'local-grant' });
+    pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const paired = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -5151,7 +5191,12 @@ describe('project guest administration over the production composition', () => {
       requesterPosition: 'off-box',
       source: 'same-origin',
     });
-    pairing.confirmRequest(pending.requestId, { ...operatorApproval });
+    pairing.confirmRequest(
+      pending.requestId,
+      { ...operatorApproval },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const { credential } = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -5276,7 +5321,12 @@ describe('project guest administration over the production composition', () => {
       requesterPosition: 'unproven',
       source: 'same-origin',
     });
-    pairing.confirmRequest(pending.requestId, { kind: 'ui-bootstrap' });
+    pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const issued = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

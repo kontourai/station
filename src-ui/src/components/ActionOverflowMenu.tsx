@@ -2,7 +2,6 @@ import type React from 'react';
 import {
   Fragment,
   useCallback,
-  useContext,
   useEffect,
   useId,
   useImperativeHandle,
@@ -10,10 +9,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
-import { useMenuFocus } from '../hooks/useMenuFocus';
-import { hostLayerOf, OverlayLayerContext } from './overlay-layer';
+import { AnchoredMenu } from './AnchoredMenu';
+import { Count } from './Count';
+import { CheckGlyph } from './icons/Glyph';
+import {
+  ResponsiveDialogHeader,
+  ResponsiveDialogSurface,
+} from './ResponsiveDialogSurface';
 // The dismiss backdrop's button reset lives with the header's portalled menus,
 // which is the same shape this one is: a full-viewport hit target that must not
 // inherit the global button chrome.
@@ -35,6 +38,15 @@ export interface OverflowAction {
   label: string;
   /** Present for a toggle row; absent for a one-shot command. */
   checked?: boolean;
+  toggle?: boolean;
+  hint?: string;
+  choices?: readonly {
+    key: string;
+    label: string;
+    glyph: React.ReactNode;
+    checked: boolean;
+    onSelect: () => void;
+  }[];
   /**
    * A checked row that is one of a set, where choosing it unchooses the
    * others (a merge method): `menuitemradio` rather than `menuitemcheckbox`.
@@ -43,6 +55,8 @@ export interface OverflowAction {
   exclusive?: boolean;
   /** Draw a separator above this row: the commands after a set of choices. */
   separatorBefore?: boolean;
+  /** Name the run of rows that starts here, in a heading above this row. */
+  heading?: string;
   /** For a row that opens a surface of its own. */
   haspopup?: 'dialog';
   /**
@@ -87,6 +101,7 @@ export interface OverflowAction {
    * on a fine pointer only: a keyboard hint on a touch screen is noise.
    */
   shortcut?: string;
+  ariaKeyShortcuts?: string;
   onSelect: (trigger: HTMLElement) => void;
 }
 
@@ -172,6 +187,9 @@ export function ActionOverflowMenu({
   reserveGlyphColumn = false,
   closeWhen,
   onOpenChange,
+  presentation = 'menu',
+  showIndicators = false,
+  sheetTitle,
 }: {
   actions: readonly OverflowAction[];
   /**
@@ -247,6 +265,9 @@ export function ActionOverflowMenu({
    * `stopPropagation` says.
    */
   onOpenChange?: (open: boolean) => void;
+  presentation?: 'menu' | 'sheet';
+  showIndicators?: boolean;
+  sheetTitle?: string;
 }) {
   const [open, setOpen] = useState(false);
   if (disabled && open) setOpen(false);
@@ -254,12 +275,10 @@ export function ActionOverflowMenu({
   openRef.current = open;
   const coarse = useCoarsePointer();
   const [position, setPosition] = useState<React.CSSProperties>({});
-  /** The menu's z-index when its host outranks the default; see `placeMenu`. */
-  const [layer, setLayer] = useState<number | null>(null);
-  const overlay = useContext(OverlayLayerContext);
   const reasonIdPrefix = useId();
   const ownRef = useRef<HTMLButtonElement | null>(null);
-  const menuRef = useMenuFocus<HTMLDivElement>(open, () => setOpen(false));
+  const sheet = presentation === 'sheet';
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
@@ -278,7 +297,7 @@ export function ActionOverflowMenu({
       menuRef.current?.contains(document.activeElement),
     );
     setOpen(false);
-  }, [closeWhen, menuRef]);
+  }, [closeWhen]);
   // After the close has committed, so the menu's own focus return has run.
   useEffect(() => {
     if (open || !refocusTrigger.current) return;
@@ -293,22 +312,6 @@ export function ActionOverflowMenu({
     },
     [triggerRef],
   );
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      // Marked handled as well as stopped: another capture listener on
-      // `document` (the approval queue's) still runs for this event, and
-      // reads `defaultPrevented` to leave it to the menu, in either order.
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      ownRef.current?.focus();
-    };
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [open]);
 
   /**
    * Put the menu where it fits, from MEASURED geometry.
@@ -329,14 +332,6 @@ export function ActionOverflowMenu({
    * belongs to scrolls away underneath it. If the trigger has scrolled out of
    * the viewport altogether the menu closes: a menu pinned to an edge with
    * nothing visibly attached to it belongs to nothing.
-   *
-   * LAYER, decided here too. The menu's own layer (`--layer-navigation`) is
-   * below a dialog's, so a menu whose trigger is hosted by anything on a
-   * higher layer opened BEHIND its host. It takes the layer just above
-   * whatever hosts the trigger — read from the trigger's real stacking
-   * context (`hostLayerOf`), not from "is there a dialog ancestor": that
-   * missed a popover portalled out of a dialog, and a dialog on the system
-   * layer. Its backdrop stays one step below it, above the host.
    */
   const placeMenu = useCallback(() => {
     const menu = menuRef.current;
@@ -356,19 +351,6 @@ export function ActionOverflowMenu({
       setOpen(false);
       return;
     }
-    const hostLayer = hostLayerOf(trigger, overlay);
-    const ownLayer = Number.parseInt(
-      getComputedStyle(document.documentElement).getPropertyValue(
-        '--layer-navigation',
-      ),
-      10,
-    );
-    // +2: the backdrop takes +1, between the host and the menu.
-    setLayer(
-      Number.isFinite(ownLayer) && hostLayer >= ownLayer - 1
-        ? hostLayer + 2
-        : null,
-    );
     // `scrollHeight` is the content's height even while `max-height` clips it.
     const natural = menu.scrollHeight + (box.height - menu.clientHeight);
     const roomBelow =
@@ -393,10 +375,10 @@ export function ActionOverflowMenu({
     setPosition((current) =>
       JSON.stringify(current) === JSON.stringify(next) ? current : next,
     );
-  }, [menuRef, overlay]);
+  }, []);
 
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || sheet) return;
     placeMenu();
     // One placement per frame however many scroll events arrive in it.
     let frame: number | null = null;
@@ -423,23 +405,13 @@ export function ActionOverflowMenu({
       window.removeEventListener('resize', schedule);
       window.removeEventListener('scroll', onScroll, true);
     };
-  }, [open, placeMenu, menuRef]);
+  }, [open, sheet, placeMenu]);
 
   /**
-   * Close whenever the row count changes the branch that OWNS the menu.
-   *
-   * The two early returns below (no rows, one row rendered inline) unmount the
-   * portal without touching this state, so collapsing the dock with the menu
-   * open — which takes every pane command away and leaves Chat settings alone —
-   * left `open` true behind an inline button. Re-expanding then re-opened a menu
-   * nobody pressed, positioned from a trigger rect measured before the collapse.
-   * `RegionToolbarControls` guards its own branch changes the same way.
-   *
-   * On the count, not on a branch boolean: the count is what both early returns
-   * and the anchor's `roomNeededPx` are derived from, so a future third branch
-   * cannot slip past this.
+   * A row-count change invalidates the menu position and can replace the
+   * overflow trigger with an inline action.
    */
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the row count is this effect's trigger, not a value it reads.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a changed row count invalidates the measured menu height.
   useEffect(() => {
     setOpen(false);
   }, [actions.length]);
@@ -516,9 +488,11 @@ export function ActionOverflowMenu({
       >
         {only.label}
         {badgeCount > 0 && (
-          <span className="chat-dock__more-badge" aria-hidden="true">
-            {badgeCount}
-          </span>
+          <Count
+            value={badgeCount}
+            className="chat-dock__more-badge"
+            aria-hidden
+          />
         )}
       </button>
     );
@@ -536,6 +510,128 @@ export function ActionOverflowMenu({
     .filter(Boolean)
     .join(', ');
   const triggerName = triggerDetail ? `${label} — ${triggerDetail}` : label;
+  const rows = ordered.map((action, index) => {
+    const explained = Boolean(action.disabled && action.disabledReason);
+    const reasonId = `${reasonIdPrefix}${action.key}-reason`;
+    const menuItemRole = action.exclusive
+      ? 'menuitemradio'
+      : 'menuitemcheckbox';
+    const menuItemState =
+      action.checked === undefined
+        ? { role: 'menuitem' }
+        : { role: menuItemRole, 'aria-checked': action.checked };
+    const select = (run: () => void) => {
+      if (explained) return;
+      setOpen(false);
+      run();
+    };
+    return (
+      <Fragment key={action.key}>
+        {index > 0 &&
+          (action.separatorBefore ||
+            (action.tone === 'danger' && index === safe.length)) && (
+            <hr className="action-overflow__separator" />
+          )}
+        {action.heading && (
+          <div className="action-overflow__heading" role="presentation">
+            {action.heading}
+          </div>
+        )}
+        {action.choices ? (
+          <fieldset
+            className="menu-row action-overflow__choices"
+            aria-label={action.label}
+          >
+            <span className="menu-row__glyph" aria-hidden="true">
+              {action.glyph}
+            </span>
+            <span>{action.label}</span>
+            <div className="action-overflow__choice-buttons">
+              {action.choices.map((choice) => (
+                <button
+                  key={choice.key}
+                  type="button"
+                  role="menuitemradio"
+                  aria-label={choice.label}
+                  title={choice.label}
+                  aria-checked={choice.checked}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    select(choice.onSelect);
+                  }}
+                >
+                  {choice.glyph}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        ) : (
+          <button
+            type="button"
+            className={`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}${explained ? ' action-overflow__row--explained' : ''}`}
+            disabled={action.disabled && !explained}
+            aria-disabled={explained || undefined}
+            aria-label={explained ? action.label : undefined}
+            aria-describedby={explained ? reasonId : undefined}
+            {...menuItemState}
+            aria-haspopup={action.haspopup}
+            aria-expanded={
+              action.expanded ?? (action.haspopup ? false : undefined)
+            }
+            aria-keyshortcuts={
+              action.shortcut && !sheet
+                ? (action.ariaKeyShortcuts ?? ariaShortcut(action.shortcut))
+                : undefined
+            }
+            onClick={(event) => {
+              event.stopPropagation();
+              const trigger = ownRef.current;
+              if (trigger) select(() => action.onSelect(trigger));
+            }}
+          >
+            {hasGlyphColumn && (
+              <span className="menu-row__glyph" aria-hidden="true">
+                {action.glyph}
+              </span>
+            )}
+            {explained ? (
+              <span className="action-overflow__row-text">
+                <span>{action.label}</span>
+                <span id={reasonId} className="action-overflow__reason">
+                  {action.disabledReason}
+                </span>
+              </span>
+            ) : (
+              action.label
+            )}
+            {action.hint && (
+              <span className="action-overflow__shortcut" aria-hidden="true">
+                {action.hint}
+              </span>
+            )}
+            {action.shortcut && !coarse && !sheet && (
+              <span className="action-overflow__shortcut" aria-hidden="true">
+                {action.shortcut}
+              </span>
+            )}
+            {showIndicators && action.checked !== undefined && (
+              <span
+                className={
+                  action.toggle
+                    ? 'action-overflow__switch'
+                    : 'action-overflow__check'
+                }
+                data-checked={action.checked}
+                aria-hidden="true"
+              >
+                {!action.toggle && action.checked && <CheckGlyph />}
+              </span>
+            )}
+          </button>
+        )}
+      </Fragment>
+    );
+  });
 
   return (
     <>
@@ -550,7 +646,7 @@ export function ActionOverflowMenu({
         disabled={disabled}
         aria-label={triggerName}
         title={triggerName}
-        aria-haspopup="menu"
+        aria-haspopup={sheet ? 'dialog' : 'menu'}
         aria-expanded={open}
         onClick={(event) => {
           event.stopPropagation();
@@ -561,156 +657,52 @@ export function ActionOverflowMenu({
         {triggerText}
         <span aria-hidden="true">{triggerGlyph ?? '⋯'}</span>
         {badgeCount > 0 ? (
-          <span className="chat-dock__more-badge" aria-hidden="true">
-            {badgeCount}
-          </span>
+          <Count
+            value={badgeCount}
+            className="chat-dock__more-badge"
+            aria-hidden
+          />
         ) : status ? (
           <span className="action-overflow__status-dot" aria-hidden="true" />
         ) : null}
       </button>
-      {open
-        ? createPortal(
-            <>
-              {/* Geometry and layer live in `index.css` beside the menu's own
-                  rule, derived from one token — see `.chat-dock__more-backdrop`.
-                  `tabIndex={-1}`: it is a pointer convenience, and as a tab
-                  stop it sat immediately before the menu in document order, so
-                  Shift+Tab off the first row landed on it and `useMenuFocus`'s
-                  focusout closed the menu. */}
-              <button
-                type="button"
-                tabIndex={-1}
-                className="header-menu__dismiss-backdrop chat-dock__more-backdrop"
-                style={layer === null ? undefined : { zIndex: layer - 1 }}
-                aria-label={`Close ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
-                // Stopped for the same reason every row stops it: the portal
-                // leaves the DOM subtree but not the React tree, so without
-                // this a click-away on a card's menu also clicks the card.
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setOpen(false);
-                }}
-                // No WebView menu over an open one. The menu stays open: on
-                // touch this is usually the platform's own long-press
-                // `contextmenu` for the hold that opened it, landing on this
-                // backdrop, and it reaches the row's gesture (React bubbles
-                // portal events) as a repeat open.
-                onContextMenu={(event) => event.preventDefault()}
-              />
-              {/* The class names are the dock's because the RULES are: a
-                  body-portalled, fixed menu that must outrank the dock is the
-                  same layer problem wherever its trigger sits, and
-                  `menu-primitive.cascade.test.tsx` measures these selectors. */}
-              <div
-                ref={menuRef}
-                className="menu-surface dock-placement-menu chat-dock__more-menu"
-                data-surface="menu"
-                role="menu"
-                aria-label={label}
-                tabIndex={-1}
-                style={{
-                  position: 'fixed',
-                  overflowY: 'auto',
-                  ...position,
-                  ...(layer === null ? {} : { zIndex: layer }),
-                }}
-              >
-                {ordered.map((action, index) => {
-                  // See `OverflowAction.disabledReason`: a row that explains
-                  // itself stays reachable; one that cannot does not.
-                  const explained = Boolean(
-                    action.disabled && action.disabledReason,
-                  );
-                  const reasonId = `${reasonIdPrefix}${action.key}-reason`;
-                  return (
-                    <Fragment key={action.key}>
-                      {((action.tone === 'danger' &&
-                        index === safe.length &&
-                        safe.length > 0) ||
-                        (action.separatorBefore && index > 0)) && (
-                        <hr className="action-overflow__separator" />
-                      )}
-                      <button
-                        type="button"
-                        className={`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}${explained ? ' action-overflow__row--explained' : ''}`}
-                        disabled={action.disabled && !explained}
-                        {...(explained
-                          ? {
-                              'aria-disabled': true,
-                              // The name is the label alone; the reason is
-                              // the description, not a suffix of the name.
-                              'aria-label': action.label,
-                              'aria-describedby': reasonId,
-                            }
-                          : {})}
-                        {...(action.checked === undefined
-                          ? { role: 'menuitem' as const }
-                          : {
-                              role: action.exclusive
-                                ? ('menuitemradio' as const)
-                                : ('menuitemcheckbox' as const),
-                              'aria-checked': action.checked,
-                            })}
-                        {...(action.haspopup
-                          ? { 'aria-haspopup': action.haspopup }
-                          : {})}
-                        {...(action.expanded === undefined && !action.haspopup
-                          ? {}
-                          : { 'aria-expanded': Boolean(action.expanded) })}
-                        {...(action.shortcut
-                          ? {
-                              'aria-keyshortcuts': ariaShortcut(
-                                action.shortcut,
-                              ),
-                            }
-                          : {})}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          // Refused, and the menu stays open on the row that
-                          // says why.
-                          if (explained) return;
-                          const trigger = ownRef.current;
-                          setOpen(false);
-                          if (trigger) action.onSelect(trigger);
-                        }}
-                      >
-                        {hasGlyphColumn && (
-                          <span className="menu-row__glyph" aria-hidden="true">
-                            {action.glyph}
-                          </span>
-                        )}
-                        {explained ? (
-                          <span className="action-overflow__row-text">
-                            <span>{action.label}</span>
-                            <span
-                              id={reasonId}
-                              className="action-overflow__reason"
-                            >
-                              {action.disabledReason}
-                            </span>
-                          </span>
-                        ) : (
-                          action.label
-                        )}
-                        {action.shortcut && !coarse ? (
-                          // Decoration: the row's name is its label, and the
-                          // shortcut is already `aria-keyshortcuts`.
-                          <span
-                            className="action-overflow__shortcut"
-                            aria-hidden="true"
-                          >
-                            {action.shortcut}
-                          </span>
-                        ) : null}
-                      </button>
-                    </Fragment>
-                  );
-                })}
-              </div>
-            </>,
-            document.body,
-          )
-        : null}
+      {open && sheet ? (
+        <ResponsiveDialogSurface
+          layer="popover"
+          ariaLabel={label}
+          onClose={() => setOpen(false)}
+          historyMode="entry"
+          returnFocusTarget={ownRef.current}
+          overlayClassName="composer-popover-overlay composer-popover-overlay--end"
+          panelClassName="composer-popover-panel action-overflow__sheet"
+        >
+          <ResponsiveDialogHeader
+            title={sheetTitle ?? label}
+            closeLabel="Close actions menu"
+            onClose={() => setOpen(false)}
+          />
+          <div
+            className="action-overflow__sheet-rows"
+            role="menu"
+            aria-label={label}
+          >
+            {rows}
+          </div>
+        </ResponsiveDialogSurface>
+      ) : null}
+      <AnchoredMenu
+        open={open && !sheet}
+        anchorRef={ownRef}
+        panelRef={menuRef}
+        className="menu-surface dock-placement-menu chat-dock__more-menu"
+        label={label}
+        style={{ overflowY: 'auto', ...position }}
+        backdropLabel={`Close ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
+        backdropClassName="chat-dock__more-backdrop"
+        onClose={() => setOpen(false)}
+      >
+        {rows}
+      </AnchoredMenu>
     </>
   );
 }

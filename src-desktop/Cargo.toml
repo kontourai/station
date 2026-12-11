@@ -134,7 +134,14 @@ security-framework = "=3.7.0"
 
 [target."cfg(target_os = \"windows\")".dependencies]
 windows-native-keyring-store = "=1.1.0"
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_Threading"] }
+# Browser Preview isolates its external page from the local caption webview.
+tauri = { version = "=2.12.1", features = ["unstable"] }
+windows-sys = { version = "=0.61.2", features = [
+  "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security",
+  "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_LibraryLoader",
+  "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging",
+] }
 
 [target."cfg(target_os = \"linux\")".dependencies]
 zbus-secret-service-keyring-store = { version = "=1.0.1", features = ["crypto-rust"] }

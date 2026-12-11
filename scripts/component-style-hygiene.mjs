@@ -22,9 +22,22 @@ const ROOTS = [
 // component-scoped custom properties are not legacy and stay out.
 export const LEGACY_TOKEN =
   /var\(\s*(--(?:space|text|radius|font|bg|border|accent|color|error|warning|success|shadow|health|status)-[\w-]+)/g;
+// A solid fill, or the foreground on one, that reads the kit's action role
+// directly. A device accent choice is written onto the Station accent role
+// (`--st-accent` and `--st-on-accent`, lib/accent-contrast.ts), not onto the
+// kit token, so such a fill stays kit green under a custom accent.
+const KIT_ACCENT_FILL =
+  /(?:^|[;{\s])(?:background|background-color|fill):\s*(?:var\(\s*--k-action(?:-contrast)?(?![\w-])|color-mix\([^;]*var\(\s*--k-action(?![\w-]))/g;
+// A callout offers at most one action, drawn as a link; a filled primary
+// button or a second control in its `action` is a finding. The shared API is
+// still a free-form node (step 3 changes it), so this refuses new sites.
+const CALLOUT_TAG = /^PageCallout$/;
+const CALLOUT_CONTROL =
+  /^(?:button|Button|ActionControl|NoticeAction|InlineLink|a|Link)$/;
 const STANDARD_ACTION =
   /(?:__action\b|__confirm\b|--(?:primary|secondary|danger)\b)/;
 const ACTION_TAG = /^(?:button|Button|ActionControl|NoticeAction)$/;
+const ALERT_OWNERS = new Set(['packages/sdk/src/components/ErrorState.tsx']);
 // The kit's Badge and StatusBadge are uppercase mono tags with a 128px floor.
 // A state is a StatusChip, a kind or scope a Tag, a number a Count. Panes
 // import published packages only, so the rule covers the shell.
@@ -47,8 +60,15 @@ const REMEDIES = Object.freeze({
     'use StatusChip for a state, Tag for a kind or scope, Count for a number.',
   'retired-button':
     'use primary, secondary, ghost (tone="link" for a link) or danger, at size sm or md.',
+  'kit-accent-fill':
+    'a solid accent fill reads var(--st-accent) (and var(--st-on-accent) for its text), so a custom accent reaches it.',
+  'callout-action':
+    'a callout offers one link action (Button variant="ghost" tone="link"), never a filled primary button or a second control.',
+  'raw-select':
+    'use Select from @kontourai/ui/react (a trigger with .choice-trigger for a menu); a native select has OS chrome.',
   'alert-with-action':
     'use ErrorState with an action (variant="compact" inline). If the action is not a recovery (dismiss, conflict choice, navigation), baseline it with a reason in the PR.',
+  'literal-alert': 'use ErrorState for errors or ReadFailure for failed reads.',
 });
 
 const KIT_MODULE = /^@kontourai\/ui(?:\/|$)/;
@@ -73,6 +93,60 @@ function unwrapExpression(node) {
 
 const OTHER_DECLARATION = Object.freeze({ other: true });
 
+/**
+ * What a destructuring declaration binds `name` to: the member of an object
+ * pattern (`const { Button } = UI`, `const { Button: Action } = UI`) when it is
+ * a plain one, and any other binding (a nested pattern, a rest, an array) is
+ * just some other declaration.
+ */
+function patternBinding(declaration, name) {
+  const pattern = declaration.name;
+  if (ts.isObjectBindingPattern(pattern))
+    for (const element of pattern.elements)
+      if (
+        !element.dotDotDotToken &&
+        ts.isIdentifier(element.name) &&
+        element.name.text === name
+      )
+        return { other: true, binding: element, declaration };
+  return OTHER_DECLARATION;
+}
+
+/** A `var` list: it is not block-scoped, so it belongs to the function. */
+function isVarList(list) {
+  return (list.flags & ts.NodeFlags.BlockScoped) === 0;
+}
+
+/**
+ * The `var` declarations a function (or the file, or a namespace) holds
+ * anywhere in its body, nested blocks and loops included, which is where a
+ * `var` is scoped. A nested function keeps its own.
+ */
+function hoistedVar(root, name) {
+  let found;
+  const walk = (node) => {
+    if (found) return;
+    if (ts.isVariableDeclarationList(node) && isVarList(node)) {
+      for (const declaration of node.declarations) {
+        if (ts.isIdentifier(declaration.name)) {
+          if (declaration.name.text === name) {
+            found = declaration;
+            return;
+          }
+        } else if (boundNames(declaration.name).includes(name)) {
+          found = patternBinding(declaration, name);
+          return;
+        }
+      }
+    }
+    if (node !== root && (ts.isFunctionLike(node) || ts.isClassLike(node)))
+      return;
+    ts.forEachChild(node, walk);
+  };
+  walk(root);
+  return found;
+}
+
 /** The identifiers a binding name (a name or a destructuring pattern) declares. */
 function boundNames(name, out = []) {
   if (ts.isIdentifier(name)) out.push(name.text);
@@ -94,24 +168,39 @@ function declarationIn(scope, name) {
       if (ts.isIdentifier(declaration.name)) {
         if (declaration.name.text === name) return declaration;
       } else if (boundNames(declaration.name).includes(name))
-        return OTHER_DECLARATION;
+        return patternBinding(declaration, name);
     }
     return undefined;
   };
+  // A `var` is the function's, not the block's: a nested block does not
+  // declare it, and the function (or file) that holds it does.
+  const holdsVars =
+    ts.isSourceFile(scope) ||
+    ts.isModuleBlock(scope) ||
+    (ts.isBlock(scope) && ts.isFunctionLike(scope.parent));
   const fromStatements = (statements) => {
     for (const statement of statements) {
       if (ts.isVariableStatement(statement)) {
+        if (isVarList(statement.declarationList) && !holdsVars) continue;
         const found = fromList(statement.declarationList);
         if (found) return found;
       } else if (
-        (ts.isFunctionDeclaration(statement) ||
-          ts.isClassDeclaration(statement)) &&
+        ts.isFunctionDeclaration(statement) &&
+        statement.name?.text === name
+      )
+        return { other: true, component: statement };
+      else if (
+        ts.isClassDeclaration(statement) &&
         statement.name?.text === name
       )
         return OTHER_DECLARATION;
       else if (ts.isImportDeclaration(statement)) {
         const clause = statement.importClause;
-        if (clause?.name?.text === name) return OTHER_DECLARATION;
+        if (clause?.name?.text === name)
+          return {
+            other: true,
+            defaultImportFrom: statement.moduleSpecifier.text,
+          };
         const bindings = clause?.namedBindings;
         if (!bindings) continue;
         if (ts.isNamespaceImport(bindings)) {
@@ -130,19 +219,28 @@ function declarationIn(scope, name) {
     ts.isCaseClause(scope) ||
     ts.isDefaultClause(scope)
   )
-    return fromStatements(scope.statements);
-  if (ts.isFunctionLike(scope))
-    return scope.parameters.some((parameter) =>
-      boundNames(parameter.name).includes(name),
+    return (
+      fromStatements(scope.statements) ??
+      (ts.isSourceFile(scope) || ts.isModuleBlock(scope)
+        ? hoistedVar(scope, name)
+        : undefined)
+    );
+  if (ts.isFunctionLike(scope)) {
+    if (
+      scope.parameters.some((parameter) =>
+        boundNames(parameter.name).includes(name),
+      )
     )
-      ? OTHER_DECLARATION
-      : undefined;
+      return OTHER_DECLARATION;
+    return scope.body ? hoistedVar(scope.body, name) : undefined;
+  }
   if (
     (ts.isForStatement(scope) ||
       ts.isForInStatement(scope) ||
       ts.isForOfStatement(scope)) &&
     scope.initializer &&
-    ts.isVariableDeclarationList(scope.initializer)
+    ts.isVariableDeclarationList(scope.initializer) &&
+    !isVarList(scope.initializer)
   )
     return fromList(scope.initializer);
   if (ts.isCatchClause(scope) && scope.variableDeclaration)
@@ -161,6 +259,12 @@ function declarationIn(scope, name) {
  * matched by its own spelling, as before. Namespace and member names come from
  * the syntax tree, so spacing never matters.
  */
+const NOT_A_COMPONENT = Object.freeze({
+  badge: undefined,
+  button: false,
+  namespace: undefined,
+});
+
 function createResolver() {
   const spelled = (name) => ({
     badge: KIT_STATE_BADGE.test(name) ? name : undefined,
@@ -182,37 +286,92 @@ function createResolver() {
         };
       }
       if (ts.isImportSpecifier(found)) {
+        // The imported symbol and its module say what it is; the local name
+        // does not (`import { Field as Button }` is a Field).
         const imported = (found.propertyName ?? found.name).text;
-        const kit = KIT_MODULE.test(
-          found.parent.parent.parent.moduleSpecifier.text,
-        );
-        const own = spelled(name);
+        const module = found.parent.parent.parent.moduleSpecifier.text;
+        const kit = KIT_MODULE.test(module);
         return {
-          badge: kit && KIT_STATE_BADGE.test(imported) ? imported : own.badge,
-          button: BUTTON_TAG.test(imported) || own.button,
+          badge:
+            kit && KIT_STATE_BADGE.test(imported)
+              ? imported
+              : spelled(name).badge,
+          button: BUTTON_TAG.test(imported) && BUTTON_MODULE.test(module),
           namespace: undefined,
         };
       }
-      if (ts.isVariableDeclaration(found) && found.initializer) {
-        if (seen.has(found)) return spelled(name);
+      if (found.defaultImportFrom !== undefined)
+        // A default import is a Button only when its module owns one.
+        return {
+          badge: undefined,
+          button: BUTTON_MODULE.test(found.defaultImportFrom),
+          namespace: undefined,
+        };
+      if (found.binding) {
+        // `const { Button } = UI`: the member of a namespace, read as `UI.Button`.
+        if (seen.has(found.declaration)) return NOT_A_COMPONENT;
+        seen.add(found.declaration);
+        const source = found.declaration.initializer
+          ? unwrapExpression(found.declaration.initializer)
+          : undefined;
+        const member = found.binding.propertyName ?? found.binding.name;
+        if (source && ts.isIdentifier(source) && ts.isIdentifier(member))
+          return resolveMember(
+            source.text,
+            member.text,
+            found.declaration,
+            seen,
+          );
+        return NOT_A_COMPONENT;
+      }
+      if (found.component) {
+        // A local component is the shared Button when it passes its props on
+        // to one.
+        if (seen.has(found.component)) return NOT_A_COMPONENT;
+        seen.add(found.component);
+        return forwardsButton(found.component, seen)
+          ? { badge: undefined, button: true, namespace: undefined }
+          : NOT_A_COMPONENT;
+      }
+      if (ts.isVariableDeclaration(found)) {
+        if (seen.has(found)) return NOT_A_COMPONENT;
         seen.add(found);
+        if (!found.initializer) return resolveAssigned(found, name, seen);
         const target = unwrapExpression(found.initializer);
+        let initial = NOT_A_COMPONENT;
         if (ts.isIdentifier(target))
-          return resolveName(target.text, found, seen);
-        if (
+          initial = resolveName(target.text, found, seen);
+        else if (
           ts.isPropertyAccessExpression(target) &&
           ts.isIdentifier(target.expression) &&
           ts.isIdentifier(target.name)
         )
-          return resolveMember(
+          initial = resolveMember(
             target.expression.text,
             target.name.text,
             found,
             seen,
           );
+        else if (ts.isArrowFunction(target) || ts.isFunctionExpression(target))
+          initial = forwardsButton(target, seen)
+            ? { badge: undefined, button: true, namespace: undefined }
+            : NOT_A_COMPONENT;
+        // A `let` or `var` can be assigned again: `let Action = Link;
+        // Action = Button;` can hold the shared Button, whatever it started as.
+        if (found.parent.flags & ts.NodeFlags.Const) return initial;
+        const later = resolveAssigned(found, name, seen);
+        return {
+          badge: initial.badge ?? later.badge,
+          button: initial.button || later.button,
+          namespace: undefined,
+        };
       }
-      return spelled(name);
+      // Declared here as something else (a parameter, a destructured binding,
+      // a local function or class, a variable of another kind): it is not the
+      // shared component, whatever it is called.
+      return NOT_A_COMPONENT;
     }
+    // Spelling stands in only for a name the file never declares.
     return spelled(name);
   };
   const resolveMember = (namespace, member, from, seen = new Set()) => {
@@ -223,18 +382,156 @@ function createResolver() {
       namespace: undefined,
     };
   };
+  /**
+   * What `name` is when its declaration has no value (`var Action;`) and the
+   * code assigns it later (`Action = Button`): any value it can hold counts.
+   */
+  const resolveAssigned = (declaration, name, seen) => {
+    const list = declaration.parent;
+    let root = list.parent;
+    if (isVarList(list))
+      while (root.parent && !ts.isFunctionLike(root) && !ts.isSourceFile(root))
+        root = root.parent;
+    else root = root.parent ?? root;
+    const result = { badge: undefined, button: false, namespace: undefined };
+    const walk = (node) => {
+      if (
+        ts.isBinaryExpression(node) &&
+        node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+        ts.isIdentifier(node.left) &&
+        node.left.text === name &&
+        // A write counts for this variable only when it is the binding the
+        // write resolves to: a `let Action` in a nested block or function
+        // takes its own assignments.
+        bindingOf(name, node) === declaration
+      ) {
+        const value = unwrapExpression(node.right);
+        let assigned = NOT_A_COMPONENT;
+        if (ts.isIdentifier(value))
+          assigned = resolveName(value.text, node, seen);
+        else if (
+          ts.isPropertyAccessExpression(value) &&
+          ts.isIdentifier(value.expression) &&
+          ts.isIdentifier(value.name)
+        )
+          assigned = resolveMember(
+            value.expression.text,
+            value.name.text,
+            node,
+            seen,
+          );
+        result.button ||= assigned.button;
+        result.badge ??= assigned.badge;
+      }
+      ts.forEachChild(node, walk);
+    };
+    walk(root);
+    return result;
+  };
+  /** The declaration `name` refers to where `from` is written, if any. */
+  const bindingOf = (name, from) => {
+    for (let scope = from; scope; scope = scope.parent) {
+      const found = declarationIn(scope, name);
+      if (found) return found.declaration ?? found;
+    }
+    return undefined;
+  };
   /** What the tag of a JSX element names, resolved where the element is. */
-  return (opening) => {
+  const resolveOpening = (opening, seen = new Set()) => {
     const tag = opening.tagName;
-    if (ts.isIdentifier(tag)) return resolveName(tag.text, opening);
+    if (ts.isIdentifier(tag)) return resolveName(tag.text, opening, seen);
     if (
       ts.isPropertyAccessExpression(tag) &&
       ts.isIdentifier(tag.expression) &&
       ts.isIdentifier(tag.name)
     )
-      return resolveMember(tag.expression.text, tag.name.text, opening);
+      return resolveMember(tag.expression.text, tag.name.text, opening, seen);
     return { badge: undefined, button: false, namespace: undefined };
   };
+  /**
+   * Whether a component passes its props on to the shared Button: it renders
+   * one with the props it was given spread onto it (`<Button {...props} />`,
+   * or the rest of a destructured parameter).
+   */
+  const forwardsButton = (component, seen) => {
+    const parameter = component.parameters[0]?.name;
+    const passed = new Set();
+    // The names a destructured parameter binds, by the prop they read.
+    const bound = new Map();
+    if (parameter && ts.isIdentifier(parameter)) passed.add(parameter.text);
+    else if (parameter && ts.isObjectBindingPattern(parameter))
+      for (const element of parameter.elements) {
+        if (!ts.isIdentifier(element.name)) continue;
+        if (element.dotDotDotToken) passed.add(element.name.text);
+        else {
+          // The prop a binding reads, by its value: `{ variant }`,
+          // `{ variant: choice }` and `{ "variant": choice }` all read
+          // `variant`. A computed key is not read.
+          const key = element.propertyName;
+          const prop = !key
+            ? element.name.text
+            : ts.isIdentifier(key) ||
+                ts.isStringLiteral(key) ||
+                ts.isNumericLiteral(key)
+              ? key.text
+              : undefined;
+          if (prop !== undefined) bound.set(element.name.text, prop);
+        }
+      }
+    if ((passed.size === 0 && bound.size === 0) || !component.body)
+      return false;
+    // A name passes the component's own props on only where it still means
+    // the parameter: a local of the same name in a nested scope is another
+    // value, and passing it forwards nothing.
+    const isParameter = (name, from) => {
+      for (let scope = from; scope; scope = scope.parent)
+        if (declarationIn(scope, name)) return scope === component;
+      return false;
+    };
+    // `variant={props.variant}` and `variant={variant}` pass the prop on by
+    // name, exactly as a spread would.
+    const passesProp = (attribute) => {
+      if (!ts.isJsxAttribute(attribute) || !attribute.initializer) return false;
+      const expression = ts.isJsxExpression(attribute.initializer)
+        ? attribute.initializer.expression
+        : undefined;
+      const value = expression ? unwrapExpression(expression) : undefined;
+      if (!value) return false;
+      const prop = attribute.name.getText();
+      if (ts.isIdentifier(value))
+        return bound.get(value.text) === prop && isParameter(value.text, value);
+      return (
+        ts.isPropertyAccessExpression(value) &&
+        ts.isIdentifier(value.expression) &&
+        passed.has(value.expression.text) &&
+        isParameter(value.expression.text, value) &&
+        value.name.text === prop
+      );
+    };
+    let forwards = false;
+    const walk = (node) => {
+      if (forwards) return;
+      if (
+        (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+        node.attributes.properties.some(
+          (attribute) =>
+            (ts.isJsxSpreadAttribute(attribute) &&
+              ts.isIdentifier(attribute.expression) &&
+              passed.has(attribute.expression.text) &&
+              isParameter(attribute.expression.text, attribute)) ||
+            passesProp(attribute),
+        ) &&
+        resolveOpening(node, seen).button
+      ) {
+        forwards = true;
+        return;
+      }
+      ts.forEachChild(node, walk);
+    };
+    walk(component.body);
+    return forwards;
+  };
+  return resolveOpening;
 }
 
 /**
@@ -313,6 +610,8 @@ export function inspectComponentStyle(file, source) {
     for (const match of css.matchAll(LEGACY_TOKEN)) {
       findings.push({ kind: 'legacy-token', key: match[1] });
     }
+    for (const _fill of css.matchAll(KIT_ACCENT_FILL))
+      findings.push({ kind: 'kit-accent-fill', key: '--k-action' });
     return findings;
   }
   const ast = ts.createSourceFile(
@@ -353,8 +652,59 @@ export function inspectComponentStyle(file, source) {
       alert.hit = true;
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(ast);
+      if (!ALERT_OWNERS.has(file) && hasLiteralRole(node, ast, /^alert$/)) {
+        findings.push({ kind: 'literal-alert', key: tag });
+      }
       if (tag === 'dialog') {
         findings.push({ kind: 'bespoke-dialog', key: tag });
+      }
+      if (CALLOUT_TAG.test(tag)) {
+        const action = node.attributes.properties.find(
+          (attribute) =>
+            ts.isJsxAttribute(attribute) &&
+            attribute.name.getText(ast) === 'action' &&
+            attribute.initializer,
+        );
+        if (action) {
+          let controls = 0;
+          let primary = false;
+          const count = (child) => {
+            if (
+              ts.isJsxOpeningElement(child) ||
+              ts.isJsxSelfClosingElement(child)
+            ) {
+              if (CALLOUT_CONTROL.test(child.tagName.getText(ast))) {
+                controls += 1;
+                for (const attribute of child.attributes.properties)
+                  if (
+                    ts.isJsxAttribute(attribute) &&
+                    attribute.name.getText(ast) === 'variant' &&
+                    attribute.initializer &&
+                    literalAttributeValues(attribute.initializer).includes(
+                      'primary',
+                    )
+                  )
+                    primary = true;
+              }
+            }
+            ts.forEachChild(child, count);
+          };
+          count(action.initializer);
+          // Counted independently, so an inherited filled primary cannot
+          // absorb a new control: a baselined callout that gains a second
+          // control raises `:extra` and fails, though its `:primary` is the
+          // same one the baseline already holds.
+          if (primary)
+            findings.push({ kind: 'callout-action', key: `${tag}:primary` });
+          for (let extra = 1; extra < controls; extra += 1)
+            findings.push({ kind: 'callout-action', key: `${tag}:extra` });
+        }
+      }
+      // A form choice is a Select; a native element brings the OS chevron and
+      // its own height. Only the lowercase tag is the native element: a
+      // component called Select is the shared owner.
+      if (tag === 'select') {
+        findings.push({ kind: 'raw-select', key: tag });
       }
       const resolved = resolveTag(node);
       const badgeName = resolved.badge;
@@ -475,17 +825,27 @@ if (invokedDirectly(import.meta.url)) {
   );
   if (baseline.version !== 1)
     throw new Error('Unsupported component/style baseline version');
-  const added = compareComponentStyle(
-    componentStyleInventory(),
-    baseline.files,
-  );
+  const current = componentStyleInventory();
+  const added = compareComponentStyle(current, baseline.files);
   for (const finding of added) {
     console.error(
       `${finding.file}: ${finding.key} (+${finding.added}); ${REMEDIES[finding.key.split(':', 1)[0]]}`,
     );
   }
+  console.log(`Component/style hygiene: ${added.length} new finding(s).`);
+  const countAlerts = (files) =>
+    Object.values(files).reduce(
+      (total, counts) =>
+        total +
+        Object.entries(counts).reduce(
+          (count, [key, value]) =>
+            key.startsWith('literal-alert:') ? count + value : count,
+          0,
+        ),
+      0,
+    );
   console.log(
-    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog, state-badge, retired-button or alert-with-action finding(s).`,
+    `Literal alerts outside state owners: ${countAlerts(current)} (baseline ${countAlerts(baseline.files)}).`,
   );
   if (added.length) process.exitCode = 1;
   try {

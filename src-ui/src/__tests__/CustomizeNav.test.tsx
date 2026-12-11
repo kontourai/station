@@ -165,7 +165,7 @@ function attentionItems(): string[] {
   return screen
     .getAllByRole('link')
     .filter((link) => link.textContent?.includes('needs attention'))
-    .map((link) => link.querySelector('.customize-item__label')!.textContent!);
+    .map((link) => link.querySelector('.nav-row__label')!.textContent!);
 }
 
 let client: QueryClient;
@@ -181,7 +181,7 @@ function renderNav(activeId: string | null = null) {
 const providersCount = () =>
   screen
     .getByRole('link', { name: /^Providers/ })
-    .querySelector('.customize-item__count')?.textContent ?? null;
+    .querySelector('.nav-row__count')?.textContent ?? null;
 
 describe('the Customize list', () => {
   beforeEach(() => {
@@ -220,7 +220,7 @@ describe('the Customize list', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => [
-          link.querySelector('.customize-item__label')?.textContent,
+          link.querySelector('.nav-row__label')?.textContent,
           link.getAttribute('href'),
         ]),
     ).toEqual([
@@ -262,7 +262,7 @@ describe('the Customize list', () => {
     const count = (name: string) =>
       screen
         .getByRole('link', { name: new RegExp(`^${name}`) })
-        .querySelector('.customize-item__count')?.textContent ?? null;
+        .querySelector('.nav-row__count')?.textContent ?? null;
     expect(count('Agents')).toBeNull();
     expect(count('Skills')).toBeNull();
   });
@@ -271,7 +271,7 @@ describe('the Customize list', () => {
     const count = (name: string) =>
       screen
         .getByRole('link', { name: new RegExp(`^${name}`) })
-        .querySelector('.customize-item__count')?.textContent ?? null;
+        .querySelector('.nav-row__count')?.textContent ?? null;
     state.enginesLoading = true;
     state.tools = undefined;
     const { unmount } = renderNav();
@@ -310,7 +310,7 @@ describe('the Customize list', () => {
     ];
     state.tools = [{ id: 'station-docs', connected: false }];
     state.knowledge = {
-      vectorDb: { id: 'lancedb-builtin', name: 'Station Built-In' },
+      vectorDb: { id: 'lancedb-builtin', name: 'Station built-in' },
       embedding: { id: 'embed', name: 'Embed' },
       stats: { totalDocuments: 0, totalChunks: 0, projectCount: 0 },
     };
@@ -318,7 +318,7 @@ describe('the Customize list', () => {
     const count = (name: string) =>
       screen
         .getByRole('link', { name: new RegExp(`^${name}`) })
-        .querySelector('.customize-item__count')?.textContent ?? null;
+        .querySelector('.nav-row__count')?.textContent ?? null;
     expect(count('Agents')).toBe('2');
     expect(count('Skills')).toBe('1');
     expect(count('Engines')).toBe('2');
@@ -332,8 +332,8 @@ describe('the Customize list', () => {
     expect(
       screen
         .getByRole('link', { name: /^Agents/ })
-        .querySelector('.customize-item__count')?.className,
-    ).toBe('count-pill count-pill--quiet customize-item__count');
+        .querySelector('.nav-row__count')?.className,
+    ).toBe('count-pill count-pill--quiet nav-row__count');
   });
 
   describe('the Providers count (review findings 1 and 4)', () => {
@@ -566,7 +566,7 @@ describe('the Customize list', () => {
 
   test('knowledge with a store and no embedding model is resting, not attention', () => {
     state.knowledge = {
-      vectorDb: { id: 'lancedb-builtin', name: 'Station Built-In' },
+      vectorDb: { id: 'lancedb-builtin', name: 'Station built-in' },
       embedding: null,
       stats: { totalDocuments: 0, totalChunks: 0, projectCount: 0 },
     };

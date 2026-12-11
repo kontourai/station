@@ -519,6 +519,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Parses each fixture bundle with esbuild, which starts esbuild's service
   // child; the file imports no child_process itself.
   'scripts/__tests__/server-static-imports.test.ts',
+  // Compiles the real composer graph with the browser's device-settings stub.
+  'scripts/__tests__/test-fixture-policy.test.ts',
   // Epic #2323 S3: each draft build forks a disposable process that is
   // killed at its deadline; the test observes that process and a FIFO.
   'src-server/services/plugins/__tests__/plugin-draft-build-process.test.ts',
@@ -544,6 +546,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/routes/knowledge/__tests__/knowledge-source.routes.test.ts',
   // Kills one child with an isolated home to prove erasure cleanup recovery.
   'src-server/knowledge-store/__tests__/memory-erasure-coordinator.test.ts',
+  // Runs real `git init` and `git config` children to give the scanned folder a
+  // checkout whose core.ignorecase it can set; no listener.
+  'src-server/services/knowledge/__tests__/knowledge-scan-utils.test.ts',
   // Actual authenticated search routes include Task/transcript worker owners.
   'src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts',
   // Hono routes composed with the real Task and transcript worker owners.
@@ -838,6 +843,12 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // and its EXIT STATUS are proven, not just its pure decision functions.
   // Bounded single-shot children per case.
   'scripts/__tests__/test-temp-dir-ratchet.test.ts',
+  'scripts/__tests__/architecture-ratchet.test.ts',
+  'scripts/__tests__/source-size-ratchet.test.ts',
+  // Runs `git init` and the repository's Biome once per case in a scratch
+  // repository, so the ledger exclusion is proven against the real config.
+  // Bounded single-shot children per case.
+  'scripts/__tests__/biome-ledger-scope.test.ts',
   // #2176: its real-tree half, split out for the repo-scans job; same
   // `git ls-files`/child-process shape as the file above.
   'scripts/__tests__/test-temp-dir-ratchet.scan.test.ts',
@@ -1066,6 +1077,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // file landed via #3609 without a resource classification, which the
   // manifest gate itself requires for any direct child_process importer.
   'src-server/services/orchestration/__tests__/engine-start-seam.test.ts',
+  // One bounded Node child verifies the worker wakes after a real timer deadline
+  // with no unrelated handles in the event loop.
+  'src-server/services/projects/__tests__/project-worktree-sizes.test.ts',
   // #3163: one bounded `mkfifo` child proves a profile swapped for a FIFO is
   // refused without blocking, like the plugin-build FIFO sibling above.
   'src-server/providers/__tests__/claude-subagent-transcript.test.ts',
@@ -1410,6 +1424,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // throwaway fixture repositories through execFileSync, alongside removal,
   // grant revocation and consent-listener approval over one Station home.
   'src-server/routes/plugins/__tests__/plugin-command-effect-lifecycle.test.ts',
+  // #6085: drives the real legacy Git update route against a throwaway
+  // fixture repository through execFileSync to check the engine an update
+  // gives an Agent it adds.
+  'src-server/routes/plugins/__tests__/plugin-agent-engine-registry-update.routes.test.ts',
   // station#2923: builds and restores real Git fixture repositories through
   // the transitive execGit process helper, not a direct test-file import.
   'src-server/services/checkpoints/__tests__/checkpoint-restore.test.ts',
@@ -1658,6 +1676,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #4771: a real StationRuntime's Session-exit handler removing a real
   // worktree and recording it, spawning real git.
   'src-server/runtime/bootstrap/__tests__/station-runtime-worktree-exit-settlement.test.ts',
+  // #5957: a real StationRuntime behind the real chat route, provisioning
+  // and keeping real worktrees across a Stop and a restart, spawning real git.
+  'src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts',
   // #4771: the settlement route through the production runtime route
   // composition, discarding a real worktree with real git.
   'src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts',
@@ -1755,6 +1776,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Mounted Coding tool navigation and sticky controls own a Chromium instance.
   'src-ui/src/__tests__/coding-mobile-tools.browser.test.tsx',
   'src-ui/src/__tests__/conversation-history-controls.browser.test.tsx',
+  'src-ui/src/__tests__/chat-message-appearance.browser.test.tsx',
   // Mounted local restart notice recovery owns a Chromium instance.
   'src-ui/src/__tests__/local-restart-notice.browser.test.tsx',
   // Owns Chromium to render Project brief, memory, models and usage (#5062).
@@ -1906,6 +1928,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // fix tied on specificity with a rule 90 lines below it and lost on source
   // order while the declaration read correct.
   'src-ui/src/__tests__/menu-primitive.cascade.test.tsx',
+  // Launches a real Chromium and walks src-ui/src for every dialog panel class,
+  // to read each one's computed overlay surface in both themes.
+  'src-ui/src/__tests__/menu-overlay-surface.chromium.test.tsx',
   // #3045: same shape — loads small fixtures and the real ActionRow into one
   // Chromium to prove the rendered action count rejects a row of three and
   // follows the cascade rather than the markup.
@@ -2059,6 +2084,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/__tests__/stdout-log-file-rotation.process.test.ts',
   // Boots the real server entrypoint as a child and stops it with SIGTERM.
   'src-server/__tests__/log-repeat-shutdown-flush.process.test.ts',
+  // #6048: boots the real server entrypoint as a desktop-style sidecar in a
+  // private home, reads its active-local record, and stops it with SIGTERM.
+  'src-server/__tests__/desktop-active-local-record.process.test.ts',
 ]);
 
 export const DOGFOOD_RECONCILE_PREFIX =

@@ -24,6 +24,11 @@ import {
 } from './color-theme-selection';
 import { applyDensity, applyMotion } from './display-preferences';
 import {
+  applyCodeFont,
+  applyInterfaceFont,
+  applyTextSize,
+} from './font-preferences';
+import {
   applyThemeMode,
   resolveThemeMode,
   subscribeSystemThemeMode,
@@ -333,7 +338,12 @@ export function renderWhenColorThemeSettled(
 
 interface SettingsSource {
   getSnapshot(): AppliedSettings &
-    Partial<Pick<DeviceSettings, 'density' | 'motion'>>;
+    Partial<
+      Pick<
+        DeviceSettings,
+        'density' | 'motion' | 'textSize' | 'interfaceFont' | 'codeFont'
+      >
+    >;
   subscribe(listener: () => void): () => void;
   /** Where the snapshot's appearance comes from (the settings store's answer). */
   getAppearanceSource?(): 'account' | 'device' | 'cache';
@@ -359,6 +369,11 @@ export function bindColorThemeToSettings(
     // Density and motion follow the same settings (#4692).
     applyDensity(root, settings.density);
     applyMotion(root, settings.motion);
+    // Text size and the two fonts are device choices (lib/font-preferences.ts);
+    // they are not in the appearance cache, which holds account values.
+    applyTextSize(root, settings.textSize);
+    applyInterfaceFont(root, settings.interfaceFont);
+    applyCodeFont(root, settings.codeFont);
     const from = source.getAppearanceSource?.() ?? 'device';
     if (from !== 'cache') writeAppearanceCache(settings, from);
   };

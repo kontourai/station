@@ -263,6 +263,20 @@ describe('active chat state helpers', () => {
     });
   });
 
+  test('#5463: the app a chat was sent from survives a reload', () => {
+    const [persisted] = serializeActiveChats({
+      'chat:1': {
+        ...createDefaultChatState(),
+        agentSlug: 'enterprise-assistant',
+        conversationId: 'conv-1',
+        sentFromApp: 'Enterprise',
+      },
+    });
+    expect(hydrateActiveChats([persisted])['chat:1']).toMatchObject({
+      sentFromApp: 'Enterprise',
+    });
+  });
+
   test('a peer chat retains its receiver binding and uncertain message without becoming a local conversation', () => {
     const peerChat = {
       environmentId: 'desktop-win',
@@ -502,6 +516,7 @@ describe('active chat state helpers', () => {
       },
       {
         role: 'system',
+        endsWhen: 'dismissed',
         content: 'Something failed',
         action: { label: 'Retry', handler },
       },

@@ -1,0 +1,7 @@
+{
+  "revision": "91cc0880bff3e4b07878cd880fc8c5fe86d8b135",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"#6087: added that POST/PUT /integrations refuse the reserved station-browser id with 400; checked against routes/agents/tools.ts catch blocks and ConfigLoader.saveIntegration. Tool-library and config-loader source deltas change no other api.md claim.","inputs":["docs/reference/api.md","src-server/domain/config-loader.ts","src-server/services/plugins/tool-library-service.ts"]}
+  ]
+}

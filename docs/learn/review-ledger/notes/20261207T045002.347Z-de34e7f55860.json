@@ -1,0 +1,7 @@
+{
+  "revision": "05a75462dbac43669b6755c442967462be60511d",
+
+  "notes": [
+    {"path":"packaging/manifest/README.md","note":"Reviewed the prebuilt installer smoke claims against the four setup-node pin changes. Linux x64 and macOS arm64 still use locally built fixture-signed archives, and the installer PATH and Linux service launcher checks are unchanged. The Windows jobs keep their existing setup and test commands. All 577 focused workflow tests and the full workflow gate passed.","inputs":["packaging/manifest/README.md",".github/workflows/install-smoke.yml"]}
+  ]
+}

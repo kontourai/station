@@ -13,6 +13,10 @@ import {
   useRetryAutomationEpisode,
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
+import {
+  AutomationStepList,
+  WhenAutomationSteps,
+} from '../../components/AutomationStepList';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { errorText } from '../../utils/errorText';
@@ -43,6 +47,11 @@ function errorCode(error: unknown): string | undefined {
   return error && typeof error === 'object' && 'code' in error
     ? String((error as { code: unknown }).code)
     : undefined;
+}
+
+/** A `dispatch-task` rule's steps, when it has any. */
+function ruleSteps(rule: AutomationRule) {
+  return rule.action.kind === 'dispatch-task' ? rule.action.steps : undefined;
 }
 
 function AutomationList<T>({
@@ -98,6 +107,8 @@ const STALLED: Record<AutomationActionsUnavailable['reason'], string> = {
 /** A rule's effective approval posture, in a few words. */
 function rulePosture(rule: AutomationRule): string | undefined {
   if (rule.action.kind !== 'dispatch-task') return undefined;
+  // #5869: a rule in steps runs in text only: there is nothing to approve.
+  if (rule.action.steps) return 'Answers in text, no tools';
   if (rule.action.approvalMode === 'auto') return 'Approves its own tool calls';
   if (rule.action.approvalMode === 'connection-default')
     return "Agent's own approval settings";
@@ -125,6 +136,8 @@ function startFailedNote(
   const agent = rule?.action.agentId ?? '';
   if (episode.startFailure === 'task-not-canceled')
     return 'The Agent did not start, and its Task could not be canceled. Cancel that Task before retrying.';
+  if (episode.startFailure === 'step-wait-limit')
+    return 'Not started: too many of this automation’s runs are waiting for an answer. Answer or end one, then retry.';
   if (episode.retryNeedsRuleChange)
     return episode.startFailure === 'agent-own-approval-required'
       ? `Agent ${agent} uses its own approval settings; set the rule's approval to the Agent's own, or change its Agent.`
@@ -249,12 +262,23 @@ export function AutomationsSection() {
                   <span>
                     {rule.name} · {rule.action.kind}
                     {rulePosture(rule) ? ` · ${rulePosture(rule)}` : ''}
+                    {ruleSteps(rule)
+                      ? ` · ${ruleSteps(rule)?.length} steps`
+                      : ''}
                   </span>
                   <StatusChip
                     tone={rule.mode === 'live' ? 'positive' : 'neutral'}
                   >
                     {rule.mode}
                   </StatusChip>
+                  {ruleSteps(rule) ? (
+                    <WhenAutomationSteps>
+                      <details className="automations__note">
+                        <summary>Steps</summary>
+                        <AutomationStepList steps={ruleSteps(rule) ?? []} />
+                      </details>
+                    </WhenAutomationSteps>
+                  ) : null}
                 </li>
               )}
             />

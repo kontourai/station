@@ -1,0 +1,11 @@
+{
+  "revision": "adf1b008accba4dbc8a73a72aeddb19c38eef675",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Checked every page that cites this query domain against the final file, after a formatting-only commit (one line joined by the formatter): the saved-provider formats mutation reads its answer through the bounded envelope reader, validates it by hand, and rejects a host with no route with ProviderFormatsUnsupportedError. The other hooks are unchanged and no page claim is affected.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked every page that cites this query domain against the final file, after a formatting-only commit (one line joined by the formatter): the saved-provider formats mutation reads its answer through the bounded envelope reader, validates it by hand, and rejects a host with no route with ProviderFormatsUnsupportedError. The other hooks are unchanged and no page claim is affected.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked every page that cites this query domain against the final file, after a formatting-only commit (one line joined by the formatter): the saved-provider formats mutation reads its answer through the bounded envelope reader, validates it by hand, and rejects a host with no route with ProviderFormatsUnsupportedError. The other hooks are unchanged and no page claim is affected.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]}
+  ]
+}

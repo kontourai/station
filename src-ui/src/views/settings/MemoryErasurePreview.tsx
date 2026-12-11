@@ -334,7 +334,7 @@ export function MemoryErasurePreview() {
       )}
       {proposals.isError && !listMissing && (
         <ErrorState
-          title="Couldn’t load proposals"
+          title="Couldn't load proposals"
           action={
             <Button onClick={() => void proposals.refetch()}>Retry</Button>
           }
@@ -413,7 +413,7 @@ export function MemoryErasurePreview() {
       {notice && <p>{notice}</p>}
       {preview.isError && !targetMissing && (
         <ErrorState
-          title="Couldn’t load memory"
+          title="Couldn't load memory"
           action={<Button onClick={() => void preview.refetch()}>Retry</Button>}
         />
       )}

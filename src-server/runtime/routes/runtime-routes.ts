@@ -1,6 +1,9 @@
-import { hostname } from 'node:os';
+import { hostname, networkInterfaces } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
-import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import {
+  type EngineConnectionId,
+  engineConnectionId,
+} from '@kontourai/station-contracts/agent-identity';
 import {
   APPLICATION_SESSION_HEADER,
   APPLICATION_SESSION_NATIVE_HEADER,
@@ -8,11 +11,26 @@ import {
   APPLICATION_SESSION_PROOF_HEADER,
 } from '@kontourai/station-contracts/application-session';
 import type { AutomationConfiguration } from '@kontourai/station-contracts/automation';
+import type {
+  BoardReference,
+  McpAppPreviewReference,
+  RecordedMcpAppPreview,
+} from '@kontourai/station-contracts/board';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import {
+  HTML_REPLY_CHOICES_PREVIEW_ID,
+  type HtmlReplyReference,
+  isHtmlReplyPublication,
+} from '@kontourai/station-contracts/html-reply';
+import {
+  pairingApprovalCopy,
+  pairingUpgradeCopy,
+} from '@kontourai/station-contracts/pairing-copy';
 import { isPersonalTokenScope } from '@kontourai/station-contracts/personal-tokens';
 import { humanPrincipal as deploymentHumanPrincipal } from '@kontourai/station-contracts/principal';
 import { resolveProjectCheckoutStaleThresholds } from '@kontourai/station-contracts/project-checkout-freshness';
 import type { ProjectMembershipScope } from '@kontourai/station-contracts/project-membership';
+import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
 import {
   READ_MARKER_MARK_PATH,
   READ_MARKER_SUMMARY_PATH,
@@ -73,8 +91,10 @@ import { createProjectRoomRoutes } from '../../routes/projects/project-room-rout
 import { createProjectSharedTaskRoutes } from '../../routes/projects/project-shared-tasks.js';
 import { createAccountSharingRoutes } from '../../routes/system/account-sharing-routes.js';
 import { createApplicationSessionRoutes } from '../../routes/system/application-session-routes.js';
+import { createAutopilotGrantRoutes } from '../../routes/system/autopilot-grants.js';
 import { createDelegationGrantRoutes } from '../../routes/system/delegation-grants.js';
 import { createDeploymentAuthenticationRoutes } from '../../routes/system/deployment-authentication-routes.js';
+import { resolveStationName } from '../../routes/system/device-presentation.js';
 import { createLocalAccountAdministrationRoutes } from '../../routes/system/local-account-administration-routes.js';
 import {
   createNativeRelayEnrollmentOperatorRoutes,
@@ -91,6 +111,7 @@ import { createTelemetryIncidentLinkRoutes } from '../../routes/system/telemetry
 import { createToolLibraryRoutes } from '../../routes/tool-library.js';
 import { createTranscriptionRoutes } from '../../routes/transcription.js';
 import { createWalkthroughRoutes } from '../../routes/walkthroughs.js';
+import { AutopilotGrantStore } from '../../security/autopilot-grants.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import {
   isOperatorAtHostNotAgent,
@@ -126,6 +147,7 @@ import {
 } from '../../security/station-control-request-authority.js';
 import { proposingTurnId } from '../../services/automation/automation-proposals.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
+import { bindGitHubNewItemsPreview } from '../../services/automation/github-poll.js';
 import {
   type BrowserProjectAuthorizer,
   createBrowserOperatorAuthorizer,
@@ -223,7 +245,14 @@ import { LiveSurfaceRegistry } from '../../services/live-surface/registry.js';
 import type { MediaToolsAcquisition } from '../../services/media-tools/media-tools-acquisition.js';
 import { LocalMobileDeviceHost } from '../../services/mobile-device/mobile-device-host.js';
 import { sessionOwnerStampFor } from '../../services/orchestration/session-owner-attribution.js';
-import { createProjectChatDefaultsService } from '../../services/projects/project-chat-defaults.js';
+import {
+  SESSION_LOCAL_PROJECT_ID_METADATA_KEY,
+  SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY,
+} from '../../services/orchestration/session-project-identity.js';
+import {
+  createProjectChatDefaultsService,
+  readProjectChatWorktreeBase,
+} from '../../services/projects/project-chat-defaults.js';
 import { createProjectCheckoutFreshnessReader } from '../../services/projects/project-checkout-freshness.js';
 import type {
   ProjectMembershipAuthority,
@@ -356,6 +385,7 @@ import {
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
   DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
+  type DevicePairingExchangeAccess,
   deviceRequestedExtraScopes,
   type FullAccessRevocationReport,
   isDeviceRequestableScope,
@@ -366,6 +396,7 @@ import {
   type PairedDevice,
   type PairingScope,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_API_DOCS_LAUNCH_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_LOCAL_ACCESS_PATH,
@@ -382,7 +413,10 @@ import {
   STATION_PROOF_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
 import type { ConfinementPreflight } from '@kontourai/station-contracts/execution-confinement';
-import type { EnvironmentRef } from '@kontourai/station-contracts/execution-target';
+import {
+  type EnvironmentRef,
+  environmentId,
+} from '@kontourai/station-contracts/execution-target';
 import type { IEmbeddingProvider } from '@kontourai/station-contracts/knowledge-index';
 import {
   MANAGED_POLICY_REMOTE_CLIENTS_CODE,
@@ -444,7 +478,12 @@ import { KnowledgeIndexAdapterRegistry } from '../../knowledge-index/index-adapt
 import { CONVERSATION_STORE_ADAPTER_ID } from '../../knowledge-store/adapters/conversation-store.js';
 import { isLocalKnowledgeSourceRequestCurrent } from '../../knowledge-store/knowledge-source-observation-policy.js';
 import type { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
-import { createMemoryBriefProvider } from '../../knowledge-store/memory-brief-provider.js';
+import {
+  createMemoryBriefProvider,
+  type MemoryBriefProviderDeps,
+  privateMemoryAccess,
+  withMemoryBriefRequest,
+} from '../../knowledge-store/memory-brief-provider.js';
 import { MemoryErasureCoordinator } from '../../knowledge-store/memory-erasure-coordinator.js';
 import { MemoryReviewService } from '../../knowledge-store/memory-review.js';
 import {
@@ -472,7 +511,6 @@ import { createAgentRoutes } from '../../routes/agents/agents.js';
 import {
   agentCatalogReadSeam,
   createEnrichedAgentRoutes,
-  isHonestlyAvailableConnectedAgent,
   runtimeConnectionSummary,
 } from '../../routes/agents/enriched-agents.js';
 import { createInvokeRoutes } from '../../routes/agents/invoke.js';
@@ -529,6 +567,7 @@ import {
   type ExternalSessionHistoryRouteDeps,
 } from '../../routes/external-session-history.js';
 import { createFleetInferenceRoutes } from '../../routes/inference/fleet-inference.js';
+import { createLocalV1GatewayRoutes } from '../../routes/inference/local-v1-gateway.js';
 import { createIntegrationStatusRoutes } from '../../routes/integrations/integration-status-routes.js';
 import {
   createCrossProjectKnowledgeRoutes,
@@ -555,6 +594,7 @@ import { createPersonalLayoutRoutes } from '../../routes/me/personal-layouts.js'
 import { createActionOperationRoutes } from '../../routes/operations/action-operations.js';
 import { createAgentNotificationRoutes } from '../../routes/operations/agent-notifications.js';
 import { createAnalyticsRoutes } from '../../routes/operations/analytics.js';
+import { automationOperatorProof } from '../../routes/operations/automation-operator-proof.js';
 import { createAutomationRoutes } from '../../routes/operations/automations.js';
 import { createFeedbackRoutes } from '../../routes/operations/feedback.js';
 import { createInsightsRoutes } from '../../routes/operations/insights.js';
@@ -592,6 +632,11 @@ import {
   createEventStreamProducer,
 } from '../../routes/orchestration/events.js';
 import { createLiveActivityRoutes } from '../../routes/orchestration/live-activity.js';
+import {
+  createMilestoneFeedPersonRoutes,
+  servesMilestoneFeed,
+} from '../../routes/orchestration/milestone-feed.js';
+import { createOperatorStanding } from '../../routes/orchestration/milestone-feed-authority.js';
 import { createOperatingStateRoutes } from '../../routes/orchestration/operating-state.js';
 import {
   createOrchestrationRoutes,
@@ -614,6 +659,7 @@ import {
   personSessionScope,
 } from '../../routes/orchestration/session-project-activity.js';
 import { createSessionWorkClaimRoutes } from '../../routes/orchestration/session-work-claims.js';
+import { createStandingAgentRoutes } from '../../routes/orchestration/standing-agents.js';
 import { createTaskBriefRoutes } from '../../routes/orchestration/task-brief.js';
 import { createTaskLearningRoutes } from '../../routes/orchestration/task-learning.js';
 import { createTaskMemoryRoutes } from '../../routes/orchestration/task-memory.js';
@@ -660,6 +706,7 @@ import {
 import { createProjectMemoryRoutes } from '../../routes/projects/project-memory-routes.js';
 import { createProjectS3SourceRoutes } from '../../routes/projects/project-s3-source-routes.js';
 import { createProjectWorkingConfigurationRoutes } from '../../routes/projects/project-working-configuration-routes.js';
+import { createProjectWorktreeRoutes } from '../../routes/projects/project-worktree-routes.js';
 import {
   createProjectCatalogueReader,
   createProjectRoutes,
@@ -710,8 +757,15 @@ import { createTelemetryProducerRoutes } from '../../routes/telemetry-producers.
 import { createInboundWebhookRoutes } from '../../routes/webhooks/inbound-webhooks.js';
 import { createWebhookTurnStarter } from '../../routes/webhooks/webhook-turn-starter.js';
 import { launchesCommand } from '../../routes/working-directory-authority.js';
+import {
+  ALLOWED_ADDRESS_LIMIT,
+  type AllowedAddressStore,
+  allowedAddressStoreFor,
+  parseAllowedAddress,
+} from '../../security/allowed-addresses.js';
 import { BoundedAttemptBudget } from '../../security/bounded-attempt-budget.js';
 import { bindFullAccessRefusalIdentity } from '../../security/full-access-refusal.js';
+import { webhookAutomationsAllowedByManagedPolicy } from '../../security/managed-capability-limits.js';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import { NativeDeviceRequestAuthority } from '../../security/native-device-request-authority.js';
 import { isDefinitelyOffBox } from '../../security/off-box-peer.js';
@@ -720,11 +774,7 @@ import {
   PairingFailureLimiter,
   type PairingFailureState,
 } from '../../security/pairing-failure-limiter.js';
-import {
-  grantedPairingScope,
-  type PairingScopeContextStore,
-  refusedOnWebSocket,
-} from '../../security/pairing-route-scopes.js';
+import { refusedOnWebSocket } from '../../security/pairing-route-scopes.js';
 import { runtimeRemoteStationReadAuthority } from '../../security/remote-station-read-authority.js';
 import {
   attestedBrowserVisibleHost,
@@ -749,6 +799,7 @@ import {
 } from '../../security/runtime-request-security.js';
 import {
   createStationOriginPolicy,
+  describeFixedStationOrigins,
   type StationOriginPolicy,
   stationOriginPolicy,
 } from '../../security/station-browser-origins.js';
@@ -796,7 +847,10 @@ import {
 } from '../../services/checkpoints/turn-checkpoint-capture.js';
 import { appHomeActive } from '../../services/connections/connection-env.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
+import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
+import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
+import { createTailscaleRunner } from '../../services/connections/tailscale-serve-exposure.js';
 import type { ConsentChannelService } from '../../services/consent/consent-channel.js';
 import type { DiscordGatewayService } from '../../services/discord/discord-gateway-service.js';
 import { engineHostAuth } from '../../services/engine-host-auth/service.js';
@@ -836,6 +890,7 @@ import {
 import { TrustBundleService } from '../../services/evidence/trust-bundle-service.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
 import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar-service.js';
+import { requireFeaturePreview } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
@@ -859,6 +914,7 @@ import {
 } from '../../services/identity/principal-resolver.js';
 import { FleetInferenceService } from '../../services/inference/fleet-inference-service.js';
 import { FleetServeReceiptLog } from '../../services/inference/fleet-serve-receipt-log.js';
+import { LocalV1Gateway } from '../../services/inference/local-v1-gateway.js';
 import { DiagnosticsService } from '../../services/infra/diagnostics-service.js';
 import { OperatingStateService } from '../../services/infra/operating-state-service.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
@@ -894,12 +950,17 @@ import {
   conversationAcknowledgementKey,
   FileConversationAcknowledgementStore,
   ownerDevicePredicate,
+  PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
 } from '../../services/orchestration/conversation-acknowledgement-store.js';
 import {
   createSenderReopen,
   wireConversationResolutionReopen,
 } from '../../services/orchestration/conversation-resolution-reopen.js';
 import { startConversationRetention } from '../../services/orchestration/conversation-retention-job.js';
+import {
+  createSettleWhenMerged,
+  settleWhenMergedPreviewsOn,
+} from '../../services/orchestration/conversation-settle-when-merged.js';
 import { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
 import {
   type CoordinatorWakeDelivery,
@@ -941,6 +1002,14 @@ import {
   sessionSenderIdentity,
 } from '../../services/orchestration/session-sender-identity.js';
 import { createSessionWorkItemModule } from '../../services/orchestration/session-work-item-module.js';
+import { inspectStandingAgentPeer } from '../../services/orchestration/standing-agent-peer.js';
+import {
+  StandingAgentError,
+  StandingAgentsService,
+  standingAgentRoutineTurnKey,
+  standingAgentSetupMessage,
+} from '../../services/orchestration/standing-agents-service.js';
+import { STATION_FRAMED_TURN_CLIENT_ORIGIN } from '../../services/orchestration/station-turn-handoff.js';
 import {
   createTaskLeadReader,
   TaskQuestionWake,
@@ -962,10 +1031,12 @@ import {
   setMcpUiRenderAllowed,
 } from '../../services/plugins/mcp-ui-permissions.js';
 import { gateMediatedMcpCall } from '../../services/plugins/mediated-untrusted-content-gate.js';
+import type { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
 import { createPluginCommandRequirementResolver } from '../../services/plugins/plugin-command-effect-admission.js';
 import { PluginDraftService } from '../../services/plugins/plugin-draft-service.js';
 import type { PluginInstallationHost } from '../../services/plugins/plugin-installation-service.js';
 import { PluginLifecycleProposalService } from '../../services/plugins/plugin-lifecycle-proposals.js';
+import type { PluginOperationalContributions } from '../../services/plugins/plugin-operational-contributions.js';
 import { PluginVisibilityService } from '../../services/plugins/plugin-visibility-service.js';
 import { createLocalRegistryTrustPolicyAuthority } from '../../services/plugins/registry-trust-policy.js';
 import { sharedUntrustedContentLedger } from '../../services/plugins/untrusted-content-policy.js';
@@ -977,6 +1048,7 @@ import type { FileTreeService } from '../../services/projects/file-tree-service.
 import type { LayoutService } from '../../services/projects/layout-service.js';
 import { ProjectBindingsStore } from '../../services/projects/project-binding-store.js';
 import { ProjectContributionService } from '../../services/projects/project-contribution-service.js';
+import { createProjectKeptWorktreeReader } from '../../services/projects/project-kept-worktrees.js';
 import { localProjectIdFor } from '../../services/projects/project-local-id.js';
 import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
 import { ProjectResourceResolver } from '../../services/projects/project-resource-resolver.js';
@@ -987,6 +1059,7 @@ import {
 } from '../../services/projects/project-s3-sources.js';
 import type { ProjectService } from '../../services/projects/project-service.js';
 import { resolveProjectWorkspacePath } from '../../services/projects/project-workspace-path.js';
+import { createProjectWorktreeSizer } from '../../services/projects/project-worktree-sizes.js';
 import type { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
 import { orchestrationSessionWorkspaceDirectory } from '../../services/projects/session-workspace-directory.js';
 import { createTaskBasisAppReadModule } from '../../services/projects/task-basis-app-read-module.js';
@@ -1041,6 +1114,7 @@ import type {
 import { ServerUpdateCoordinator } from '../../services/server-update/server-update-coordinator.js';
 import { createConversationIntentSummaryEvidenceCatalog } from '../../services/session-summary/conversation-intent-summary-source.js';
 import { ExistingAgentSetupImportModule } from '../../services/setup/existing-agent-setup-import.js';
+import { SetupBundleService } from '../../services/setup-bundle/setup-bundle-service.js';
 import {
   AnswerShareService,
   NO_CHANNEL_LOG_OBSERVER,
@@ -1104,6 +1178,7 @@ import {
   TelemetryConsentRecoveryPendingError,
   type UsageTelemetryService,
 } from '../../services/usage-telemetry-service.js';
+import { InboundWebhookAuthorizationService } from '../../services/webhooks/inbound-webhook-authorization.js';
 import { InboundWebhookConfigurationStore } from '../../services/webhooks/inbound-webhook-store.js';
 import { FlowAgentsWorkItemProvider } from '../../services/work-item-providers/flow-agents-work-item-provider.js';
 import {
@@ -1159,14 +1234,19 @@ import {
   sanitizedTransportError,
 } from '../../utils/outward-error.js';
 import { expandTilde, safeHomeDirectory } from '../../utils/paths.js';
+import { createWorktreeFilesystemBudget } from '../../utils/worktree-fs-budget.js';
 import {
   createRequestDelegationResolver,
   type RequestDelegationSources,
 } from '../agents/request-delegation.js';
-import type { createAutomationActionsRuntime } from '../automation-actions-runtime.js';
+import {
+  bindAutomationStepsPreview,
+  type createAutomationActionsRuntime,
+} from '../automation-actions-runtime.js';
 import {
   accountBoundProjectRouteMayPass,
   installAccountBoundDeviceGate,
+  isAdmittedAccountBoundRequest,
   isTaskRelationshipHttpLeaf,
   isTaskRoomHttpLeaf,
 } from '../bootstrap/account-bound-device-gate.js';
@@ -1243,6 +1323,10 @@ import {
 } from './conversation-start-ports.js';
 import { createFullAccessRefusalIdentity } from './full-access-refusal-identity.js';
 import {
+  configurePairingEndpointCheckRoute,
+  type PairingEndpointCheckOptions,
+} from './pairing-endpoint-check-route.js';
+import {
   composeProjectLifecycle,
   composeScheduledProjectRuns,
 } from './project-lifecycle-composition.js';
@@ -1253,16 +1337,26 @@ import {
 import {
   mayAnswerDelegatedRequest,
   runtimeAttentionRouteOptions,
+  runtimePairingDecisionFor,
 } from './runtime-attention-route-options.js';
 import { composeProjectLibraryDeps } from './runtime-project-library.js';
 import {
   composePullRequestFeedbackRuntime,
+  createFeedbackSessionReaders,
   pullRequestFeedbackTaskBranchPorts,
 } from './runtime-pull-request-feedback.js';
 import {
+  checkStarterAgentReadiness as checkStarterAgentReadinessFor,
   configureRuntimeSupportServices,
   createRuntimeSystemRouteDeps,
+  readExecutionTargetAgent,
 } from './runtime-route-support.js';
+import { createSetupBundleRoutes } from './setup-bundle-routes.js';
+import {
+  configureStationReachabilityRoutes,
+  type StationReachabilityRouteOptions,
+} from './station-reachability-routes.js';
+import { composeSteppedEngine } from './stepped-engine-composition.js';
 import { createTaskBasisMcpInitialRead } from './task-basis-mcp-initial-read.js';
 import {
   createTaskMemberAdmission,
@@ -1276,6 +1370,50 @@ import {
 } from './workspace-pane-host-actions.js';
 
 type HonoApp = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
+
+/**
+ * #6048: what the reachability routes read about this Station. The routes
+ * answer is composed the same way as `GET /api/system/routes`
+ * (`runtime-route-support.ts`), whether or not that read is mounted here.
+ */
+function hostReachabilityRouteOptions(
+  context: ConfigureRuntimeRoutesContext,
+  preview: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector,
+  localClientsOnly: boolean,
+): StationReachabilityRouteOptions {
+  const ingress = publicIngressOriginResolver(context.port);
+  const environmentId = async () =>
+    (await context.environmentSecurityService.getPublicHandshake())
+      .environmentId;
+  const boundAddress = () =>
+    lanDiscoveryFor(context.configLoader).boundAddress();
+  const resolveRoutes = createStationRoutesResolver({
+    publication: () => context.consentChannel?.publication,
+    boundAddress,
+    networkInterfaces,
+    servedOrigins: () =>
+      context.consentChannel?.publication
+        ? Promise.resolve(context.consentChannel.publication.appOrigins)
+        : ingress.resolveOwned(),
+    magicDnsHost: () => ingress.magicDnsHost(),
+    environmentId,
+  });
+  return {
+    preview,
+    localClientsOnly: () => localClientsOnly,
+    apiPort: context.port,
+    routes: async () => (await resolveRoutes()).routes,
+    loopbackOnly: () => {
+      const address = boundAddress()?.address;
+      return (
+        address === undefined || address === '::1' || address.startsWith('127.')
+      );
+    },
+    environmentId,
+    runner: createTailscaleRunner(),
+    invalidate: () => ingress.invalidate(),
+  };
+}
 
 /**
  * The display name of the Station owner acting in person, for routes whose
@@ -1338,7 +1476,13 @@ export interface ConfigureRuntimeRoutesContext {
   bindPullRequestWatchPolicy?: (
     policy: import('../agents/pre-tool-policy.js').PullRequestWatchPolicy,
   ) => void;
-  discordGateway?: Pick<DiscordGatewayService, 'getGatewayStatus'>;
+  discordGateway?: Pick<DiscordGatewayService, 'getGatewayStatus'> &
+    Partial<
+      Pick<
+        DiscordGatewayService,
+        'standingAgentChannels' | 'setStandingAgentAdmission'
+      >
+    >;
   retainProjectRoomRuntime?: (runtime: { close(): Promise<void> }) => void;
   relayInvitationOwner?: RelayInvitationOwner;
   projectMembership?: ProjectMembershipService;
@@ -1362,6 +1506,8 @@ export interface ConfigureRuntimeRoutesContext {
   accountSharing?: () => import('../../routes/system/account-sharing-routes.js').AccountSharingRuntimeState;
   /** #4305: the Feature Preview that offers that route. */
   accountSharingPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** #6048: the Feature Preview behind Connect a device's reachability fix. */
+  hostReachabilityPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   applicationSessions?: ApplicationSessionService;
   nativeRelayEnrollment?: NativeRelayEnrollmentService;
   nativeSurfaceRegistry?: NativeSurfaceRegistry;
@@ -1543,6 +1689,11 @@ export interface ConfigureRuntimeRoutesContext {
   // Origin of the isolated plugin-frame document, if the shared listener runs.
   getPluginFrameOrigin?: () => string | undefined;
   featurePreviews: FeaturePreviewRegistry;
+  pluginBrowserRecovery?: PluginBrowserRecovery;
+  pluginOperationalContributions?: PluginOperationalContributions;
+  localV1GatewayPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  providerFailoverEnabled?: () => boolean;
+  stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
   timers?: NodeJS.Timeout[];
   /** #3628: bound by the runtime, absent on a hosted Station. */
   coordinatorSessionPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
@@ -1555,6 +1706,11 @@ export interface ConfigureRuntimeRoutesContext {
   // `builtinAgentEngineConnectionId` — Voice is deliberately NOT rebound
   // (speech-to-speech, not a chat engine). Threaded to `createConfigRoutes`.
   rebindBuiltinAgents?: () => Promise<void>;
+  /** #5995: the engine a plugin install gives an Agent that names none. */
+  describePluginAgentEngineChoice?: () => Promise<{
+    defaultConnectionId: EngineConnectionId | null;
+    connectionIds: EngineConnectionId[];
+  }>;
 }
 
 interface ConfigureRuntimeRoutesResult {
@@ -1572,6 +1728,7 @@ interface ConfigureRuntimeRoutesResult {
   kitLifecycleReady: Promise<void>;
   projectTaskRoomRuntime?: ProjectTaskRoomRuntime;
   projectRoomRuntime: { close(): Promise<void> };
+  stopWorktreeSizes?: () => void;
   /**
    * Where live-surface producers register (#90). Undefined on hosted or
    * multi-tenant deployments, where the routes are not mounted at all.
@@ -1896,6 +2053,10 @@ export function configureRuntimeRoutes(
     description:
       'Group a Project’s Tasks by what they need next, and choose per Project when Station notifies you. Checks each open pull request’s merge queue on GitHub.',
   });
+  const automationNewItemsPreview = bindGitHubNewItemsPreview(
+    context.featurePreviews,
+    isHostedTenantExecutionRequired(),
+  );
   const connectedClientPresence = new ClientConnectionPresence({
     record: (op) => connectedClientPresenceOps.add(1, { op }),
   });
@@ -1909,6 +2070,7 @@ export function configureRuntimeRoutes(
     focus: focusPresence,
   });
   let projectTaskRoomRuntime: ProjectTaskRoomRuntime | undefined;
+  let keepAnswersInBrief: (() => boolean) | undefined;
   let taskCaptureService: TaskBrowserCapture | undefined;
   const taskCaptureBlobs = createTaskCaptureBlobStoreFactory({
     logger: context.logger,
@@ -2046,9 +2208,16 @@ export function configureRuntimeRoutes(
   let browserProjectAuthorizer: BrowserProjectAuthorizer | undefined;
   // The one browser-origin policy: configured origins, then this Station's
   // own Tailscale Serve origin (attested by the daemon, not the request).
+  // The operator's allowed addresses are pairing-only: the policy hands them
+  // to the code request, the bearer exchange and the address check, and to
+  // nothing that reads `admits` (credentialed CORS, the WebSocket listeners).
+  const allowedAddresses = allowedAddressStoreFor(
+    context.configLoader.getProjectHomeDir(),
+  );
   const originPolicy = stationOriginPolicy({
     port: context.port,
     host: context.host,
+    pairingOnly: () => allowedAddresses.origins(),
   });
   const allowedOrigins = originPolicy.configured;
   // #4519: the managed policy allows no remote clients.
@@ -3018,6 +3187,8 @@ export function configureRuntimeRoutes(
   for (const path of [
     '/api/orchestration/sessions/:threadId/goal',
     '/api/orchestration/sessions/:threadId/worktree-settlement',
+    '/api/projects/:slug/worktrees',
+    '/api/projects/:slug/worktrees/sizes',
     '/integrations/:serverId/ui/:toolName/initial-result',
     '/tool-approval/:approvalId',
     '/api/shares',
@@ -3050,7 +3221,11 @@ export function configureRuntimeRoutes(
   // `/api/board` is classified per method leaf in the pairing-scope table, so
   // an all-method `use` would register unclassified routes. (`/api/attachments`
   // binds below, with the conversation routes.)
-  context.app.on('GET', '/api/board', bindConversationReadAuthority);
+  context.app.on(
+    'GET',
+    ['/api/board', '/api/board/mcp-app-preview'],
+    bindConversationReadAuthority,
+  );
   context.app.on(
     'GET',
     '/api/html-replies/:sessionId/:pageId',
@@ -3352,15 +3527,7 @@ export function configureRuntimeRoutes(
   // the pairing handshake and the ongoing reachability probe. Echo the trusted
   // origin onto every public /.well-known/station/v1 response so these
   // cross-origin discovery/pairing calls actually resolve.
-  const publicOrigins = new Set(allowedOrigins);
-  context.app.use('/.well-known/station/v1/*', async (c, next) => {
-    await next();
-    applyPublicCorsHeaders(c, publicOrigins);
-  });
-  context.app.use('/.well-known/station/v1', async (c, next) => {
-    await next();
-    applyPublicCorsHeaders(c, publicOrigins);
-  });
+  configurePublicDiscoveryCors(context.app, new Set(allowedOrigins));
   // These are the only unauthenticated HTTP routes. Register them before the
   // fail-closed middleware so a future business mount cannot accidentally
   // inherit public access from a broad path prefix.
@@ -3393,7 +3560,9 @@ export function configureRuntimeRoutes(
     context.logger.warn(
       record.event === 'station.pairing.approved'
         ? 'Device pairing approved'
-        : 'Device pairing approval refused',
+        : record.event === 'station.pairing.match_mismatch'
+          ? 'Device pairing number mismatch'
+          : 'Device pairing approval refused',
       { ...record },
     );
   const pairingAuthFailureAudit = (record: PairingAuthFailureAuditRecord) =>
@@ -3406,6 +3575,13 @@ export function configureRuntimeRoutes(
     {
       operatorCli: () =>
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
+      stationName: async () => {
+        const name = resolveStationName(
+          (await context.configLoader.loadAppConfig()).stationName,
+        );
+        // "the host" is the resolver's no-name answer, not a name.
+        return name === 'the host' ? undefined : name;
+      },
       originPolicy,
       localGrant: {
         secretPath: join(
@@ -3848,8 +4024,23 @@ export function configureRuntimeRoutes(
     {
       operatorCli: () =>
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
-      resolvePublicIngressOrigin: publicIngressOriginResolver(context.port)
-        .resolve,
+      resolveOwnedIngressOrigins: publicIngressOriginResolver(context.port)
+        .resolveOwned,
+      endpointCheck: {
+        environmentId: async () =>
+          (await context.environmentSecurityService.getPublicHandshake())
+            .environmentId,
+        runner: createTailscaleRunner(),
+      },
+      ...(context.hostReachabilityPreview
+        ? {
+            reachability: hostReachabilityRouteOptions(
+              context,
+              context.hostReachabilityPreview,
+              localClientsOnly,
+            ),
+          }
+        : {}),
       groups: {
         groupOf: (principalId) =>
           context.environmentSecurityService.groupOf(principalId),
@@ -3869,12 +4060,38 @@ export function configureRuntimeRoutes(
       audit: pairingApprovalAudit,
       auditDeviceAccess: (record) =>
         context.logger.warn('Device access changed', { ...record }),
+      allowedAddresses: {
+        store: allowedAddresses,
+        fixed: () =>
+          describeFixedStationOrigins({
+            port: context.port,
+            host: context.host,
+          }),
+        isStationPage: (origin) => originPolicy.admits(origin),
+      },
+      auditAllowedAddress: (record) =>
+        context.logger.warn('Allowed address changed', { ...record }),
       verifyOperatorCredential: (credential) =>
         context.environmentSecurityService.verifyOperatorCredential(credential),
       isApprovalCurrent: (request) =>
         isRuntimeRequestPrincipalCurrent(
           request,
           context.environmentSecurityService,
+        ),
+      pairingDecisionFor: (request, pending) =>
+        runtimePairingDecisionFor(
+          request,
+          pending,
+          context.environmentSecurityService,
+        ),
+      mayDenyPairingRequest: (request, requestId) =>
+        runtimeRequestPrincipalMayAccessHttpRoute(
+          request,
+          context.environmentSecurityService,
+          {
+            method: 'DELETE',
+            path: `/api/pairing/requests/${encodeURIComponent(requestId)}`,
+          },
         ),
       connectedClientPresence,
       clientPresenceAvailable: hostedTenantRegistry === undefined,
@@ -4430,6 +4647,15 @@ export function configureRuntimeRoutes(
           () => isRequestPrincipalCurrent(request),
         );
       },
+      {
+        preview: context.featurePreviews.bind({
+          id: 'usage-by-agent',
+          label: 'Usage by agent',
+          description:
+            'Group recorded usage on this Station by the Agent that ran each turn.',
+        }),
+        listAgents: () => context.agentService.listAgents(),
+      },
     ),
   );
   context.app.route(
@@ -4654,6 +4880,19 @@ export function configureRuntimeRoutes(
   // routes below, so both read the same selections.
   const packageMcpJournal =
     context.orchestrationEventStore?.createPackageMcpAdmissionJournal();
+  // #5995, #6085: one engine choice for the direct install, the registry
+  // install and update.
+  const pluginAgentEngineChoice = context.describePluginAgentEngineChoice
+    ? {
+        preview: context.featurePreviews.bind({
+          id: 'plugin-agent-engine-choice',
+          label: 'Plugin Agent engine choice',
+          description:
+            "Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses, and lets you pick another first.",
+        }),
+        describe: context.describePluginAgentEngineChoice,
+      }
+    : undefined;
   context.app.route(
     '/api/plugins',
     createPluginRoutes(
@@ -4661,12 +4900,17 @@ export function configureRuntimeRoutes(
       context.logger,
       context.eventBus,
       {
+        browserRecovery: context.pluginBrowserRecovery,
+        operationalContributions: context.pluginOperationalContributions,
         recoveryInventoryPreview: context.featurePreviews.bind({
           id: 'plugin-recovery-inventory',
           label: 'Plugin recovery inventory',
           description:
             'List retained plugin recovery material and manual recovery guidance.',
         }),
+        ...(pluginAgentEngineChoice
+          ? { agentEngineChoice: pluginAgentEngineChoice }
+          : {}),
         onTelemetryRemoval: async (publisher, reason) => {
           return context
             .getUsageTelemetry?.()
@@ -4838,6 +5082,9 @@ export function configureRuntimeRoutes(
             throw new ProjectMembershipRefusal('forbidden');
         },
         visibility: { resolvePrincipal: resolveOrchestrationRequestPrincipal },
+        ...(pluginAgentEngineChoice
+          ? { agentEngineChoice: pluginAgentEngineChoice }
+          : {}),
         // #2067: the layout catalog faces are PROJECTED rather than refused.
         canSeePlugin: (c, pluginId) => canSeePluginForRequest(c, pluginId),
         packageMcpJournal:
@@ -4980,6 +5227,12 @@ export function configureRuntimeRoutes(
   const taskAnswerSupport = isHostedTenantExecutionRequired()
     ? undefined
     : createPersonalTaskAnswerSupportModule(context);
+  const htmlReplyChoicesPreview = context.featurePreviews.bind({
+    id: 'html-reply-choices',
+    label: 'Visual reply actions',
+    description:
+      'Show choices and artifact actions beneath HTML replies and actions beneath MCP App previews.',
+  });
   const { taskOutputs, taskBasis, taskToolResultReferences } =
     createTaskBasisRuntimeComposition({
       homeDir: context.configLoader.getProjectHomeDir(),
@@ -5166,6 +5419,34 @@ export function configureRuntimeRoutes(
         isRequestPrincipalCurrent,
         (id) => context.orchestrationService.delegationGrantChildren(id),
         (id) => context.orchestrationService.delegationGrantPosture(id),
+      ),
+    );
+    const autopilotPreview = context.featurePreviews.bind({
+      id: 'autopilot-mode',
+      label: 'Autopilot mode',
+      description:
+        'Allow bounded prompt-free execution for a chat tree or all your chats across engines.',
+    });
+    const autopilotGrants = new AutopilotGrantStore(
+      context.configLoader.getProjectHomeDir(),
+      context.logger,
+    );
+    context.orchestrationService.setAutopilotGrantResolver((target) =>
+      autopilotPreview
+        ? autopilotPreview.select({
+            enabled: () => autopilotGrants.activeGrantsFor(target),
+            disabled: () => [],
+          })
+        : [],
+    );
+    context.app.route(
+      '/config/autopilot-grants',
+      createAutopilotGrantRoutes(
+        autopilotGrants,
+        autopilotPreview,
+        isRequestPrincipalCurrent,
+        LOCAL_OPERATOR_PRINCIPAL_ID,
+        (id) => context.orchestrationService.autopilotPosture(id),
       ),
     );
   }
@@ -6018,9 +6299,186 @@ export function configureRuntimeRoutes(
   // `/api/tasks/*` prime below runs before the Task routes that serve it.
   if (!isHostedTenantExecutionRequired() && context.orchestrationEventStore)
     context.app.use('/api/tasks', primeRoomRequestPrincipal);
+  function authorizeVisualReplyPreview() {
+    requireFeaturePreview(
+      htmlReplyChoicesPreview,
+      HTML_REPLY_CHOICES_PREVIEW_ID,
+      'Visual reply actions',
+    );
+  }
+  function visualReplyTask(sessionId: string) {
+    const store = runtimeContext.orchestrationEventStore;
+    const tasks = context.taskGraphService;
+    const room = store.readProjectTaskRoomExecutionBinding(sessionId);
+    if (room) {
+      const task = tasks.readTask(room.taskId);
+      return task?.projectId === room.projectId ? task : undefined;
+    }
+    const bound = tasks
+      .readSessionRelations(sessionId)
+      .links.filter(
+        (link) =>
+          link.sourceType === 'task' &&
+          link.targetType === 'session' &&
+          link.targetId === sessionId &&
+          link.relationType === 'spawned_session',
+      )
+      .map((link) => link.sourceId);
+    const conversationId =
+      store.conversationForSession(sessionId)?.conversationId;
+    const workChats = conversationId
+      ? tasks
+          .listTaskWorkChatCandidates()
+          .filter(
+            (chat) =>
+              chat.conversationId === conversationId &&
+              tasks.readTask(chat.task.taskId)?.createdAt ===
+                chat.task.taskCreatedAt,
+          )
+          .map((chat) => chat.task.taskId)
+      : [];
+    const ids = [...new Set([...bound, ...workChats])];
+    return ids.length === 1
+      ? (tasks.readTask(ids[0]!) ?? undefined)
+      : undefined;
+  }
+  function canActOnVisualReply(sessionId: string, request: Request): boolean {
+    return (
+      isRequestPrincipalCurrent(request) &&
+      isOperatorInPersonNotAgent(request) &&
+      context.orchestrationService.canUserReadSession(
+        sessionId,
+        conversationReadAuthorityForRequest(request),
+      )
+    );
+  }
+  function visualReplyActions(sessionId: string, request: Request) {
+    if (!canActOnVisualReply(sessionId, request)) return undefined;
+    const task = visualReplyTask(sessionId);
+    const board: BoardReference = task
+      ? { kind: 'task', id: task.id, projectId: task.projectId }
+      : { kind: 'session', id: sessionId };
+    const mayPost = (path: string) =>
+      runtimeRequestPrincipalMayAccessHttpRoute(
+        request,
+        context.environmentSecurityService,
+        { method: 'POST', path },
+      );
+    return {
+      board: mayPost('/api/board/pin') ? board : undefined,
+      taskId:
+        task &&
+        !isHostedTenantExecutionRequired() &&
+        mayPost(`/api/tasks/${encodeURIComponent(task.id)}/outputs`)
+          ? task.id
+          : undefined,
+    };
+  }
+  function recordedMcpApp(source: McpAppPreviewReference) {
+    const event =
+      runtimeContext.orchestrationEventStore.recordedMcpAppCompletion(
+        source.sessionId,
+        source.eventId,
+      );
+    return event &&
+      context.mcpService.getOpenMCPAppResourceUri(event.toolName) ===
+        event.mcpAppResourceUri
+      ? event
+      : undefined;
+  }
+  function readMcpAppPreview(
+    source: McpAppPreviewReference,
+    request: Request,
+  ): RecordedMcpAppPreview | undefined {
+    if (
+      !isRequestPrincipalCurrent(request) ||
+      !context.orchestrationService.canUserReadSession(
+        source.sessionId,
+        conversationReadAuthorityForRequest(request),
+      )
+    )
+      return undefined;
+    const event = recordedMcpApp(source);
+    if (!event) return undefined;
+    const actions = htmlReplyChoicesPreview.select({
+      enabled: () => visualReplyActions(source.sessionId, request),
+      disabled: () => undefined,
+    });
+    return {
+      reference: source,
+      toolRef: event.toolName,
+      resourceUri: event.mcpAppResourceUri,
+      args: runtimeContext.orchestrationEventStore.recordedMcpAppArguments(
+        event,
+      ),
+      result: event.output,
+      ...(actions ? { actions: { board: actions.board } } : {}),
+    };
+  }
+  function authorizeMcpAppPreviewPin(
+    source: McpAppPreviewReference,
+    board: BoardReference,
+    request: Request,
+  ) {
+    authorizeVisualReplyPreview();
+    if (
+      !canActOnVisualReply(source.sessionId, request) ||
+      !runtimeRequestPrincipalMayAccessHttpRoute(
+        request,
+        context.environmentSecurityService,
+        { method: 'POST', path: '/api/board/pin' },
+      )
+    )
+      return undefined;
+    if (board.kind === 'session') {
+      if (board.id !== source.sessionId) return undefined;
+    } else {
+      const task = visualReplyTask(source.sessionId);
+      if (
+        task?.id !== board.id ||
+        task.projectId !== board.projectId ||
+        !agentOwnerMayUseProject(request, board.projectId, 'edit')
+      )
+        return undefined;
+    }
+    return recordedMcpApp(source)?.toolCallId;
+  }
+  function resolveKeptVisualReply(
+    taskId: string,
+    reference: HtmlReplyReference,
+    request: Request,
+  ) {
+    authorizeVisualReplyPreview();
+    const pages = runtimeContext.orchestrationEventStore.htmlReplyPages();
+    if (
+      isHostedTenantExecutionRequired() ||
+      !canActOnVisualReply(reference.sessionId, request)
+    )
+      return undefined;
+    const task = visualReplyTask(reference.sessionId);
+    if (task?.id !== taskId) return undefined;
+    const page = pages.read(reference);
+    return page
+      ? {
+          page,
+          current: () => {
+            authorizeVisualReplyPreview();
+            const actual = visualReplyTask(reference.sessionId);
+            return (
+              canActOnVisualReply(reference.sessionId, request) &&
+              actual?.id === task.id &&
+              actual.createdAt === task.createdAt &&
+              actual.projectId === task.projectId &&
+              pages.contains(reference)
+            );
+          },
+        }
+      : undefined;
+  }
   context.app.route(
     '/api/tasks',
     createTaskOutputRoutes(taskOutputs, {
+      resolveHtmlReply: resolveKeptVisualReply,
       taskGraph: context.taskGraphService,
       sessionOutputs: context.orchestrationService.sessionOutputs,
       readAuthorityForRequest: conversationReadAuthorityForRequest,
@@ -6484,45 +6942,8 @@ export function configureRuntimeRoutes(
   // Starter Work's TaskGraph adapter is personal-home authority. Hosted
   // requests have no equivalent per-tenant task owner, so do not expose a
   // global home-backed ledger across tenant boundaries.
-  const checkStarterAgentReadiness = async (requestedAgentId?: string) => {
-    const agents = await context.agentService.listAgents();
-    const agentId =
-      requestedAgentId ??
-      agents.map((agent) => agent.slug).find((slug) => slug === 'station') ??
-      agents[0]?.slug;
-    if (!agentId)
-      return {
-        state: 'unavailable' as const,
-        reason:
-          'No ready Agent is available. Choose an Agent before starting Starter Work.',
-      };
-    try {
-      const spec = await context.agentService.getAgent(agentId);
-      const managed = createStationEngineAvailabilityReader(context)(spec);
-      if (managed) return { state: 'unavailable' as const, reason: managed };
-      if (!spec.execution?.agentConnectionId)
-        return { state: 'ready' as const, agentId };
-      const connections = new Map(
-        (await context.connectionService.listRuntimeConnections()).map(
-          (connection) => [
-            connection.id,
-            runtimeConnectionSummary({ ...connection, parseEngineId }),
-          ],
-        ),
-      );
-      return isHonestlyAvailableConnectedAgent(spec, connections)
-        ? { state: 'ready' as const, agentId }
-        : {
-            state: 'deferred' as const,
-            reason: 'The selected Agent engine is still becoming ready.',
-          };
-    } catch {
-      return {
-        state: 'unavailable' as const,
-        reason: 'The selected Agent is unavailable.',
-      };
-    }
-  };
+  const checkStarterAgentReadiness = (requestedAgentId?: string) =>
+    checkStarterAgentReadinessFor(context, requestedAgentId);
   const createPersonalStarterRegistry = !isHostedTenantExecutionRequired()
     ? (
         owners: StarterOwnerAdapter,
@@ -7176,9 +7597,18 @@ export function configureRuntimeRoutes(
         },
       }),
     );
+    const taskAnswerHandoff = context.featurePreviews.bind({
+      id: 'task-answer-handoff',
+      label: 'Task answer handoff',
+      description:
+        'Choose which answers future agents receive in a Task brief.',
+    });
+    keepAnswersInBrief = () =>
+      taskAnswerHandoff.select({ enabled: () => true, disabled: () => false });
     context.app.route(
       '/api/tasks',
       createProjectTaskRoomRoutes(roomRuntime, {
+        keepAnswersInBrief,
         listAgentRequests: async (taskId, request) => {
           const principal = roomRequestPrincipals.get(request);
           const initial =
@@ -7255,6 +7685,18 @@ export function configureRuntimeRoutes(
   // turn-checkpoint-capture.ts). The read-only list route stays available
   // at any flag state; it serves the index truthfully (empty when capture
   // never ran).
+  const parallelWorktreePreview = context.featurePreviews.bind({
+    id: 'parallel-worktree',
+    label: 'Parallel worktree changes',
+    description:
+      'Check active worktrees for overlapping files and review or undo a turn’s workspace changes.',
+  });
+  const requireParallelWorktreePreview = () =>
+    requireFeaturePreview(
+      parallelWorktreePreview,
+      'parallel-worktree',
+      'Parallel worktree changes',
+    );
   const checkpointHome = context.configLoader.getProjectHomeDir();
   const checkpointIndexStore = new CheckpointIndexStore(checkpointHome);
   const checkpointRefStore = new CheckpointRefStore();
@@ -7295,23 +7737,6 @@ export function configureRuntimeRoutes(
     }),
     logger: context.logger,
   });
-  // Deliberately mounted at its own literal family: pairing-route-scopes.ts
-  // records `/api/webhooks` and its HMAC-token leaf separately, so tunnel
-  // exposure cannot turn an unmapped path into an authentication bypass.
-  context.app.route(
-    '/api/webhooks',
-    createInboundWebhookRoutes({
-      homeDir: context.configLoader.getProjectHomeDir(),
-      logger: context.logger,
-      startTurn: stationServerEntry(
-        createWebhookTurnStarter({
-          readAuthorityFor: readAuthorityForExecution,
-          orchestrationService: context.orchestrationService,
-          remoteStations,
-        }),
-      ),
-    }),
-  );
   // Current-host composer staging is intentionally process-local: unfinished
   // uploads expire on restart rather than becoming a durable hidden queue.
   const attachmentStaging = new AttachmentStagingService();
@@ -7401,6 +7826,7 @@ export function configureRuntimeRoutes(
           submissionDigest: input.inputDigest,
           ...(input.inboxPlacement ? { inboxPlacement: true } : {}),
           expectedInboxSessionId: input.expectedInboxSessionId,
+          ...(input.sameSessionOnly ? { sameSessionOnly: true } : {}),
           ...(input.dispatchOrigin
             ? { dispatchOrigin: input.dispatchOrigin }
             : {}),
@@ -7422,6 +7848,139 @@ export function configureRuntimeRoutes(
       throw error;
     }
   }
+
+  const standingAgentsPreview = context.featurePreviews.bind({
+    id: 'standing-agents',
+    label: 'Standing Agents',
+    description:
+      'Set up named agents with home chats, memory notes and routines. Starting a chat or running a routine can use model credits.',
+  });
+  const inboundWebhooks = new InboundWebhookAuthorizationService(
+    context.configLoader.getProjectHomeDir(),
+    undefined,
+    context.logger,
+  );
+  const standingAgents = new StandingAgentsService({
+    homeDir: context.configLoader.getProjectHomeDir(),
+    scheduler: () => threadInbox && projectScheduler,
+    chatHasFullAccess: (conversationId) =>
+      context.orchestrationService.sessionMayUseFullAccess(
+        context.orchestrationService.currentConversationSessionId(
+          conversationId,
+        ),
+      ),
+    enabled: () =>
+      standingAgentsPreview.select({
+        enabled: () => true,
+        disabled: () => false,
+      }),
+    peers: () =>
+      peerCredentialStore.list().map((peer) => ({
+        id: peer.environmentId,
+        name: peer.label ?? peer.environmentId,
+      })),
+    peerStatus: (agent) =>
+      inspectStandingAgentPeer(
+        agent,
+        context.environmentSecurityService.devicePairing.environmentId(),
+        peerCredentialStore,
+        peerReadiness,
+      ),
+    webhookSources: () =>
+      webhookAutomationsAllowedByManagedPolicy()
+        ? inboundWebhooks.routineSources()
+        : [],
+    channels: (conversationId, userId) =>
+      context.discordGateway?.standingAgentChannels?.(conversationId, userId) ??
+      [],
+    ownsHome: (conversationId, userId) =>
+      context.orchestrationService.sessionRecordedOwnerId(
+        context.orchestrationService.currentConversationSessionId(
+          conversationId,
+        ),
+      ) === userId,
+    start: stationServerEntry(async (agent, { userId, recheck }) => {
+      const conversationId = agent.home.conversationId;
+      let forwarder: typeof remoteStations | undefined;
+      if (agent.host.kind === 'peer') {
+        if (
+          agent.host.stationId ===
+          context.environmentSecurityService.devicePairing.environmentId()
+        )
+          throw new StandingAgentError(
+            409,
+            'The saved Station points to this Station.',
+          );
+        const peer = await remoteStations.resolve(agent.host.stationId);
+        if (peer.kind !== 'peer')
+          throw new StandingAgentError(
+            409,
+            'Choose a Station saved as a peer.',
+          );
+        if (!peerCredentialStore.get(agent.host.stationId))
+          throw new StandingAgentError(404, 'Saved Station not found.');
+        forwarder = { resolve: async () => peer };
+      }
+      recheck();
+      const handle = await executeExecutionTargetMessage(
+        {
+          target: {
+            environment:
+              agent.host.kind === 'local'
+                ? { kind: 'current' }
+                : { kind: 'saved', id: environmentId(agent.host.stationId) },
+            agent: agentId(agent.agentSlug),
+          },
+          conversationId,
+          clientTurnId: `standing-agent-setup:${agent.id}`,
+          clientOrigin: STATION_FRAMED_TURN_CLIENT_ORIGIN,
+          ownerAttribution: 'verified-bound',
+          message: standingAgentSetupMessage(agent),
+          startTitle: agent.name,
+          userId,
+          fullAccessGrant: null,
+          setApprovalMode: 'ask',
+          setApprovalModeBasedOn: null,
+          readAuthority: readAuthorityForExecution(userId),
+        },
+        context.orchestrationService,
+        undefined,
+        forwarder,
+      );
+      if (handle.conversationId !== conversationId)
+        throw new StandingAgentError(
+          409,
+          'The Station did not confirm the reserved home chat.',
+        );
+    }),
+  });
+
+  context.discordGateway?.setStandingAgentAdmission?.((...input) =>
+    standingAgents.channelAdmission(...input),
+  );
+  // Deliberately mounted at its own literal family: pairing-route-scopes.ts
+  // records `/api/webhooks` and its HMAC-token leaf separately, so tunnel
+  // exposure cannot turn an unmapped path into an authentication bypass.
+  context.app.route(
+    '/api/webhooks',
+    createInboundWebhookRoutes({
+      homeDir: context.configLoader.getProjectHomeDir(),
+      logger: context.logger,
+      authorization: inboundWebhooks,
+      wakeRoutine: stationServerEntry(async (routineId, tokenId) =>
+        isHostedTenantExecutionRequired()
+          ? undefined
+          : standingAgents.wakeWebhookRoutine(routineId, tokenId),
+      ),
+      startTurn: stationServerEntry(
+        createWebhookTurnStarter({
+          readAuthorityFor: readAuthorityForExecution,
+          orchestrationService: context.orchestrationService,
+          remoteStations,
+        }),
+      ),
+    }),
+  );
 
   /** The fold, ownership and bus ports both durable deliveries read. */
   function conversationDeliveryPorts(eventStore: EventStore) {
@@ -7484,6 +8043,10 @@ export function configureRuntimeRoutes(
   ): ScheduledConversationRuns {
     return new ScheduledConversationRuns({
       submit: (input) => inbox.submit(input),
+      prepareRoutine: (input, key) => ({
+        key: standingAgentRoutineTurnKey(input.jobName, key),
+        prompt: standingAgents.routinePrompt(input.jobName, input.prompt),
+      }),
       conversationExists: (conversationId) =>
         eventStore.conversationSessions(conversationId).length > 0,
       entry: (conversationId, clientTurnId) =>
@@ -7530,6 +8093,11 @@ export function configureRuntimeRoutes(
       },
       store: eventStore.threadInboxStore(),
       placementRefusal: (input) =>
+        standingAgents.placementRefusal(
+          input.conversationId,
+          input.clientTurnId,
+          input.payload.actor.userId,
+        ) ??
         coordinatorPlacement?.placementRefusal({
           conversationId: input.conversationId,
           clientTurnId: input.clientTurnId,
@@ -8047,6 +8615,14 @@ export function configureRuntimeRoutes(
               undefined,
               context.projectService,
             ),
+            // #5869: read at each proposal and each confirmation.
+            newItemsPreview: automationNewItemsPreview,
+            stepsEnabled: () =>
+              bindAutomationStepsPreview(context.featurePreviews).select({
+                enabled: () => true,
+                disabled: () => false,
+              }),
+            steppedEngine: composeSteppedEngine(context).check,
             projectSlugForId: (projectId: string) =>
               context.projectService
                 .listProjects()
@@ -8215,6 +8791,7 @@ export function configureRuntimeRoutes(
     questionWake: () => durableTaskQuestionWake,
     taskRequestMayRead: canonicalTaskSourceMayRead,
     taskBrief: (sessionId) => taskBriefSource.forSession(sessionId),
+    keepAnswersInBrief,
     sessionTaskAccess: (sessionId) =>
       projectTaskRoomRuntime?.sessionTaskContextAccess(sessionId) ??
       Promise.resolve(undefined),
@@ -8429,6 +9006,12 @@ export function configureRuntimeRoutes(
       resolveAgentDispatchActor,
       stationControlDispatchScope,
       isRequestPrincipalCurrent,
+      mayRespondToInputRequest: (request) =>
+        runtimeRequestPrincipalMayAccessHttpRoute(
+          request,
+          context.environmentSecurityService,
+          { method: 'POST', path: '/api/orchestration/commands' },
+        ),
       mayRequestMemoryContinuation: (request, id) =>
         runtimeRequestPrincipalMayAccessHttpRoute(
           request,
@@ -8451,19 +9034,52 @@ export function configureRuntimeRoutes(
           checkpointRefStore,
           threadId,
         ),
-      previewThreadCheckpointRestore: (input) =>
-        checkpointRestoreService.preview(input),
+      workspaceCollisionWarnings: async (threadId, authority) => {
+        requireParallelWorktreePreview();
+        const warnings =
+          await context.orchestrationService.readWorkspaceFileCollisionWarnings(
+            threadId,
+            authority,
+          );
+        requireParallelWorktreePreview();
+        return warnings;
+      },
+      readTurnCheckpointDiff: async (input) => {
+        requireParallelWorktreePreview();
+        const patch = await checkpointRestoreService.readTurnDiff(input);
+        requireParallelWorktreePreview();
+        return patch;
+      },
+      previewThreadCheckpointRestore: async (input) => {
+        if (input.phase === 'undo') requireParallelWorktreePreview();
+        const preview = await checkpointRestoreService.preview(input);
+        if (preview.undoTurn) requireParallelWorktreePreview();
+        return preview;
+      },
       restoreThreadCheckpoint: async (input) => {
-        const workspace = checkpointRestoreService.workspaceForPreview(
+        const { repoRoot, undoTurn } = checkpointRestoreService.restoreBinding(
           input.previewId,
           input.ownerKey,
         );
-        const identity = await resolveWorkspaceIdentity(workspace);
+        if (undoTurn) requireParallelWorktreePreview();
+        const identity = await resolveWorkspaceIdentity(repoRoot);
         if (identity.kind !== 'git')
           throw new Error('workspace_checkpoint_unsupported');
         return context.orchestrationService.runWorkspaceRestore(
           identity.key,
-          () => checkpointRestoreService.restore(input),
+          () => {
+            if (undoTurn) requireParallelWorktreePreview();
+            return checkpointRestoreService.restore({
+              ...input,
+              isAuthorized: () =>
+                input.isAuthorized?.() !== false &&
+                (!undoTurn ||
+                  parallelWorktreePreview.select({
+                    enabled: () => true,
+                    disabled: () => false,
+                  })),
+            });
+          },
         );
       },
       listCheckpointRestoreEvents: (threadId) =>
@@ -8552,6 +9168,23 @@ export function configureRuntimeRoutes(
           return projectDelegationAttemptClaim(undefined, input.attemptId);
         }
         return projectDelegationAttemptClaim(record, input.attemptId);
+      },
+      withPrivateMemoryBrief: (c, send) => {
+        const provider = memoryBriefProvider;
+        if (!isPersonalHost || !provider) return send();
+        let authority: SessionReadAuthority;
+        try {
+          authority = conversationReadAuthorityForContext(c);
+        } catch {
+          return send();
+        }
+        if (authority.mode !== 'personal') return send();
+        const request = c.req.raw;
+        knowledgeReadAuthorities.set(request, authority);
+        return withMemoryBriefRequest(
+          (session) => provider(request, session),
+          send,
+        );
       },
       executeForegroundMessage: stationServerEntry((input) =>
         executeExecutionTargetMessage(
@@ -8846,6 +9479,52 @@ export function configureRuntimeRoutes(
         preview: sessionPersonReadsPreview,
       }),
     );
+    // #5868: the milestone feed, an ordinary read for the Station's operator.
+    // It holds nothing between requests, and a hosted Station neither binds
+    // the preview nor mounts the route (`servesMilestoneFeed`).
+    if (
+      servesMilestoneFeed({
+        hostedTenantRegistry,
+        hostedTenantExecutionRequired: isHostedTenantExecutionRequired(),
+      })
+    )
+      context.app.route(
+        '/api/orchestration/milestones',
+        createMilestoneFeedPersonRoutes({
+          preview: context.featurePreviews.bind({
+            id: 'milestone-feed',
+            label: 'Milestone feed',
+            description:
+              'Lets the Station’s operator read which of their own chats ended a turn or need a person, from the station CLI and the SDK, instead of asking each chat. A read you repeat; ids and times only, from the events still in Station’s live record. Chats attached from outside Station are not in it yet, and a turn that ends again after more than 200 of its own events shows twice. Read-only.',
+          }),
+          operatorId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          resolvePrincipal: resolveOrchestrationRequestPrincipal,
+          operatorStanding: createOperatorStanding(
+            context.environmentSecurityService,
+          ),
+          // A plain lookup of the Project's own record by slug.
+          projectIdForSlug,
+          reads: {
+            eventStore: context.orchestrationEventStore,
+            sessionOwnerId: (sessionId) =>
+              context.orchestrationService.sessionRecordedOwnerId(sessionId),
+            // The Project the Session's own start record names.
+            projectIdOf: (sessionId) => {
+              const start =
+                context.orchestrationService.firstStartedMetadataOfThread(
+                  sessionId,
+                );
+              const id = start?.[SESSION_LOCAL_PROJECT_ID_METADATA_KEY];
+              return start?.[SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY] !==
+                true &&
+                typeof id === 'string' &&
+                id
+                ? id
+                : undefined;
+            },
+          },
+        }),
+      );
     if (sessionTurnWaiter) {
       const personScope = personSessionScope({
         stationControlDispatchScope,
@@ -9134,8 +9813,11 @@ export function configureRuntimeRoutes(
     }
     await next();
   });
+  const warnedMemoryPitfalls = new Map<string, Set<string>>();
   // Assigned where the private memory objects exist, later in this function.
-  let memoryBriefProvider: RuntimeContext['memoryBrief'] | undefined;
+  let memoryBriefProvider:
+    | ReturnType<typeof createMemoryBriefProvider>
+    | undefined;
   context.app.route(
     '/api/agents',
     createChatRoutes({
@@ -9143,6 +9825,59 @@ export function configureRuntimeRoutes(
       fileConversationOwnerId: (request) => {
         const authority = knowledgeReadAuthorities.get(request);
         return authority?.mode === 'personal' ? authority.userId : undefined;
+      },
+      memoryPitfall: async (request, sessionId, action) => {
+        if (!memoryEnabled()) return false;
+        const owner =
+          context.orchestrationService.sessionRecordedOwnerId(sessionId);
+        const project =
+          context.orchestrationEventStore?.readConversationProjectSlug(
+            sessionId,
+          );
+        if (
+          !owner ||
+          !project ||
+          context.orchestrationService.sessionDispatchFacts(sessionId)
+            .delegatedChild
+        )
+          return false;
+        const access = privateMemoryAccess(memoryAccessDeps, request, owner);
+        if (!access) return false;
+        const matches = await access.read((scope, root, assertCurrent) =>
+          memoryReview.matchingPitfallIds(
+            scope,
+            root,
+            assertCurrent,
+            project,
+            action,
+          ),
+        );
+        if (
+          !matches?.length ||
+          !access.isCurrent() ||
+          context.orchestrationService.sessionRecordedOwnerId(sessionId) !==
+            owner ||
+          context.orchestrationEventStore?.readConversationProjectSlug(
+            sessionId,
+          ) !== project ||
+          context.orchestrationService.sessionDispatchFacts(sessionId)
+            .delegatedChild
+        )
+          return false;
+        let warned = warnedMemoryPitfalls.get(sessionId);
+        if (!warned) {
+          warned = new Set();
+          warnedMemoryPitfalls.set(sessionId, warned);
+          if (warnedMemoryPitfalls.size > 5000) {
+            const oldest = warnedMemoryPitfalls.keys().next().value;
+            if (oldest !== undefined) warnedMemoryPitfalls.delete(oldest);
+          }
+        }
+        if (warned.size >= 64) return false;
+        const pitfallId = matches[0];
+        if (!pitfallId || warned.has(pitfallId)) return false;
+        warned.add(pitfallId);
+        return true;
       },
       memoryBrief: (request, session) =>
         memoryBriefProvider
@@ -10711,18 +11446,7 @@ export function configureRuntimeRoutes(
             environmentName: hostname(),
           };
         },
-        getAgent: async (_access, id) => {
-          const spec = await context.agentService.getAgent(id);
-          const unavailable = spec.execution?.agentConnectionId
-            ? null
-            : createStationEngineAvailabilityReader(context)(spec);
-          return {
-            ...spec,
-            ...(unavailable
-              ? { available: false, unavailableReason: unavailable }
-              : {}),
-          };
-        },
+        getAgent: (_access, id) => readExecutionTargetAgent(context, id),
         getConnection: async (_access, id) => {
           const connection = await context.connectionService.getConnection(id);
           if (!connection) throw new ProjectMembershipRefusal('unavailable');
@@ -10968,6 +11692,14 @@ export function configureRuntimeRoutes(
   );
   const personalLayoutResolver =
     buildProjectResolutionRouteDeps(context).resolver;
+  // #6000: adding an installed plugin's pane as a person's own app, and
+  // #5462 its layout.
+  const paneAppsPreview = context.featurePreviews.bind({
+    id: 'pane-apps',
+    label: 'Plugin apps',
+    description:
+      'Add a plugin screen that needs no project to your apps in the sidebar.',
+  });
   context.app.route(
     '/api/me',
     createPersonalLayoutRoutes(ownedLayoutStore(context.storageAdapter), {
@@ -11034,6 +11766,27 @@ export function configureRuntimeRoutes(
       // plugin this person cannot see answer with the same causeless
       // placeholder instead of "not installed or registered".
       canSeePlugin: canSeePluginForRequest,
+      listPluginPanes: () =>
+        layoutCatalog.listPluginWorkspacePaneContributions(),
+      paneAppsEnabled: () =>
+        paneAppsPreview.select({ enabled: () => true, disabled: () => false }),
+      // #5462: an installed, enabled plugin layout, for adding it as an app.
+      resolvePluginLayout: (plugin, layoutSlug) => {
+        const item = layoutCatalog
+          .listLayouts()
+          .find(
+            (candidate) =>
+              candidate.source === 'plugin' &&
+              candidate.plugin === plugin &&
+              (layoutSlug === undefined || candidate.slug === layoutSlug),
+          );
+        if (!item) return undefined;
+        try {
+          return layoutCatalog.resolveForApply(item.id);
+        } catch {
+          return undefined;
+        }
+      },
     }),
   );
   // #3276: `GET /api/projects` and `/api/boot`'s `projects` section answer
@@ -11302,6 +12055,10 @@ export function configureRuntimeRoutes(
           { success: false, error: 'Terminal access refused' },
           403,
         );
+      conversationRequestAuthorities.set(
+        request,
+        conversationReadAuthorityForContext(c),
+      );
       const ticket = terminalTickets.mint(request, terminalIdentity(request));
       return ticket
         ? c.json({ success: true, data: ticket })
@@ -11449,12 +12206,19 @@ export function configureRuntimeRoutes(
         },
         // The caller's id is the one a chat start records under
         // (`resolveActorPrincipal` reads this same resolver).
-        chatDefaults: (c, project, options) =>
-          projectChatDefaults.view(
+        chatDefaults: async (c, project, options) => {
+          const view = projectChatDefaults.view(
             project,
             resolveOrchestrationRequestPrincipal(c).id,
             options,
-          ),
+          );
+          if (!options.includeWorktreeBase) return view;
+          const worktreeBase = await readProjectChatWorktreeBase(
+            project,
+            await context.orchestrationService.resolveStationDefaultWorkspaceIsolation?.(),
+          );
+          return worktreeBase ? { ...view, worktreeBase } : view;
+        },
         identityMutationCurrent: (request, choosingDirectory) => {
           return (
             isRequestPrincipalCurrent(request) &&
@@ -11600,11 +12364,21 @@ export function configureRuntimeRoutes(
       connectionService: context.connectionService,
     }),
   );
+  // The same definition the registry's constructor offers, bound here for the
+  // two routes that save an engine's program. Only choosing a program is the
+  // preview's; their command-authority checks apply whether it is on or off.
+  const engineLaunchSettingsPreview = context.featurePreviews.bind({
+    id: 'engine-launch-settings',
+    label: 'Engine program and environment',
+    description:
+      'On the engine page, choose the program an engine starts and, for Claude Code and Codex, add write-only environment variables. Changing either needs permission to run commands.',
+  });
   context.app.route(
     '/api/connections',
     createConnectionRoutes(context.connectionService, {
       applyConfigurationMutation: context.applyAgentConfigurationMutation,
       requestCurrent: isRequestPrincipalCurrent,
+      engineLaunchPreview: engineLaunchSettingsPreview,
     }),
   );
   context.app.route(
@@ -11764,6 +12538,105 @@ export function configureRuntimeRoutes(
         error: error instanceof Error ? error.message : String(error),
       }),
   });
+  // #5105: a chat of the Station operator's is settled at the moment the
+  // pull request poller first records one of its linked pull requests as
+  // merged, if every one of them is then recorded merged
+  // (`conversation-settle-when-merged.ts`). The preview is the opt-in:
+  // there is no setting. It makes no read of its own and owns no timer.
+  // Not registered on a hosted Station, where it would do nothing.
+  if (hostedTenantRegistry === undefined)
+    context.featurePreviews.bind({
+      id: 'settle-when-done',
+      label: 'Settle when merged',
+      description:
+        'Settles a chat of the Station operator’s when the last of its linked pull requests is seen to merge. Only pull requests Station already checks for that chat’s agent feedback, and only a merge Station saw happen. Self-hosted Stations only. Needs Open and Settled inbox.',
+    });
+  /**
+   * Both previews on, on a self-hosted Station: one read of the preview
+   * file for both answers, made at every use. Throws when it cannot be read.
+   */
+  const settleWhenMergedEnabled = () =>
+    hostedTenantRegistry === undefined &&
+    settleWhenMergedPreviewsOn(context.featurePreviews);
+  const settleSessionReaders = context.orchestrationEventStore
+    ? createFeedbackSessionReaders({
+        eventStore: context.orchestrationEventStore,
+        orchestration: context.orchestrationService,
+        inbox: threadInbox ?? { mustQueue: () => false },
+      })
+    : undefined;
+  /** A chat's id and every Session of it. */
+  const settleLineage = (conversationId: string) => [
+    ...new Set([
+      conversationId,
+      ...(
+        context.orchestrationEventStore?.conversationSessions(conversationId) ??
+        []
+      ).map((linked) => linked.sessionId),
+    ]),
+  ];
+  /** The chat's linked pull requests now, by the poller's key. */
+  const settleLinks = (conversationId: string) => {
+    // A list that cannot be read is not an empty one.
+    if (!pullRequestFeedback)
+      throw new Error('Linked pull requests could not be read');
+    return [
+      ...new Set(
+        pullRequestFeedback
+          .linkedPullRequests(conversationId)
+          .map(pullRequestFeedbackKey),
+      ),
+    ];
+  };
+  const settleWhenMerged = createSettleWhenMerged({
+    enabled: settleWhenMergedEnabled,
+    person: PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
+    store: conversationWorkStateStore,
+    // The poller names a chat by the id its claim carries, which may be a
+    // Session's: the settled record is kept under the conversation's.
+    conversationOf: (id) => conversationIdForResolution(id) ?? id,
+    links: settleLinks,
+    recordedMerged: (prKey) =>
+      pullRequestFeedback?.recordedMerged(prKey) === true,
+    // Recorded ownership, not who may read it: every Session of the chat
+    // that names an owner names the operator, and at least one does. A chat
+    // another member started is never settled here, though the operator
+    // can read it.
+    ownedByOperator: (conversationId) => {
+      const owners = settleLineage(conversationId)
+        .map((id) => context.orchestrationService.sessionRecordedOwnerId(id))
+        .filter((owner): owner is string => owner !== undefined);
+      return (
+        owners.length > 0 &&
+        owners.every((owner) => owner === LOCAL_OPERATOR_PRINCIPAL_ID)
+      );
+    },
+    busy: (conversationId) => {
+      const events = context.orchestrationEventStore;
+      // State that cannot be read is not "nothing going on".
+      if (!events || !settleSessionReaders) return true;
+      const lineage = settleLineage(conversationId);
+      return (
+        // A turn running, or a message queued for the chat.
+        lineage.some((id) => context.orchestrationService.hasActiveTurn(id)) ||
+        threadInbox?.mustQueue(conversationId) === true ||
+        // An approval or a question still open.
+        lineage.some((id) => events.listUnresolvedRequestEvents(id).length) ||
+        // Delegated children and other work the chat still owns.
+        lineage.some(
+          (id) =>
+            context.orchestrationService.readFinishedAlertHold(id).length > 0,
+        ) ||
+        // The Session's own state: running, waiting on the person, or
+        // stopped on a turn that failed.
+        ['busy', 'awaiting'].includes(
+          settleSessionReaders.session(conversationId).state,
+        ) ||
+        settleSessionReaders.lastTurnFailed(conversationId)
+      );
+    },
+    logger: context.logger,
+  });
   context.app.route(
     '/api/conversation-pull-requests',
     createConversationPullRequestLinkRoutes(
@@ -11863,6 +12736,10 @@ export function configureRuntimeRoutes(
     featurePreviews: context.featurePreviews,
     eventStore: context.orchestrationEventStore,
     inbox: threadInbox,
+    // #5105: the poller calls this after a poll's deliveries, and only
+    // when that poll saw a pull request merge. The previews are read then,
+    // once, inside `evaluate`; never during a read.
+    onMerged: (reports) => settleWhenMerged.evaluate(reports),
     orchestration: context.orchestrationService,
     eventBus: context.eventBus,
     logger: context.logger,
@@ -12083,6 +12960,99 @@ export function configureRuntimeRoutes(
       readAuthorityForRequest: conversationReadAuthorityForRequest,
     }),
   );
+  const reviewWorkspaceDirectory = join(
+    context.configLoader.getProjectHomeDir(),
+    '.review-evidence-workspaces',
+  );
+  const projectWorktreeSettlements = context.worktreeOutputSettlements?.();
+  let stopWorktreeSizes: (() => void) | undefined;
+  if (context.orchestrationEventStore && projectWorktreeSettlements) {
+    const filesystemBudget = createWorktreeFilesystemBudget();
+    const sessionId = (conversationId: string) =>
+      context.orchestrationService.currentConversationSessionId(conversationId);
+    const worktreeSizes = createProjectWorktreeSizer(filesystemBudget, (id) =>
+      context.orchestrationService.hasActiveTurn(sessionId(id)),
+    );
+    const keptWorktreeSizesPreview = context.featurePreviews.bind({
+      id: 'kept-worktree-sizes',
+      label: 'Kept worktree sizes',
+      description:
+        'Show how much disk each kept chat worktree uses. Station reads each folder to measure it.',
+    });
+    const unsubscribePreview = context.featurePreviews.subscribe(
+      (id, enabled) => {
+        if (id === 'kept-worktree-sizes' && !enabled) worktreeSizes.clear();
+      },
+    );
+    const unsubscribeTurns = context.eventBus.subscribe((frame) => {
+      if (frame.event !== SERVER_EVENTS.ORCHESTRATION_EVENT) return;
+      const event = frame.data?.event as
+        | { method?: unknown; threadId?: unknown }
+        | undefined;
+      if (
+        event?.method === 'turn.started' &&
+        typeof event.threadId === 'string'
+      ) {
+        worktreeSizes.cancelActiveTurn(event.threadId, sessionId);
+      }
+    });
+    stopWorktreeSizes = () => {
+      unsubscribePreview();
+      unsubscribeTurns();
+      worktreeSizes.stop();
+    };
+    context.orchestrationEventStore.onClosing(stopWorktreeSizes);
+    context.app.route(
+      '/api/projects',
+      createProjectWorktreeRoutes({
+        project: (slug) => {
+          try {
+            const project = context.storageAdapter.getProject(slug);
+            const repositoryDirectory = project.workingDirectory
+              ? resolve(expandTilde(project.workingDirectory))
+              : undefined;
+            return {
+              id: project.id,
+              slug,
+              repositoryDirectory,
+            };
+          } catch {
+            return undefined;
+          }
+        },
+        authority: conversationReadAuthorityForRequest,
+        current: isRequestPrincipalCurrent,
+        canReachDiscard: (request) => !isAdmittedAccountBoundRequest(request),
+        sizesPreview: keptWorktreeSizesPreview,
+        worktreeSizes,
+        canReadUnrecorded: (request) =>
+          isPersonalHost &&
+          conversationReadAuthorityForRequest(request).mode === 'personal' &&
+          principalHasOwnerAuthority(
+            getRuntimeAuthenticatedRequestPrincipal(request),
+          ),
+        readWorktrees: createProjectKeptWorktreeReader({
+          filesystemBudget,
+          orchestrationService: context.orchestrationService,
+          eventStore: context.orchestrationEventStore,
+          settlements: projectWorktreeSettlements,
+          otherProjectDirectories: (projectId) =>
+            context.storageAdapter
+              .listProjects()
+              .flatMap(({ id, workingDirectory }) =>
+                id !== projectId && workingDirectory
+                  ? [resolve(expandTilde(workingDirectory))]
+                  : [],
+              ),
+          stationDirectories: [
+            process.cwd(),
+            context.configLoader.getProjectHomeDir(),
+          ],
+          reviewWorkspaceDirectory,
+        }),
+      }),
+    );
+  }
   context.app.get('/api/projects/:slug/conversations', () => {
     // The legacy file-memory inventory has no authoritative Project binding.
     // Project admission alone cannot make those records safe to return.
@@ -12229,10 +13199,7 @@ export function configureRuntimeRoutes(
   const reviewEvidence = new ReviewEvidenceModule({
     source: new GitReviewWorkspaceSource(
       { workspace: resolveWorkspacePath },
-      join(
-        context.configLoader.getProjectHomeDir(),
-        '.review-evidence-workspaces',
-      ),
+      reviewWorkspaceDirectory,
     ),
     executor: new OrchestrationReviewExecutor({
       orchestration: context.orchestrationService,
@@ -12446,14 +13413,14 @@ export function configureRuntimeRoutes(
         reportError: (error) =>
           reviewObserver.diagnostic({ operation: 'task.route', error }),
         authorize: async (c, taskId, execute) => {
-          if (!projectTaskRoomRuntime || !isRequestPrincipalCurrent(c.req.raw))
-            return undefined;
+          const room = projectTaskRoomRuntime;
+          if (!room || !isRequestPrincipalCurrent(c.req.raw)) return undefined;
           const principal = resolveOrchestrationRequestPrincipal(
             c as Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
           );
           if (isDeploymentAccountPrincipalId(principal.id)) return undefined;
           assertTaskCodeReviewEnabled();
-          const access = await projectTaskRoomRuntime.personTaskReviewAccess({
+          const access = await room.personTaskReviewAccess({
             taskId,
             request: c.req.raw,
           });
@@ -12525,7 +13492,85 @@ export function configureRuntimeRoutes(
           };
           assertCurrent();
           if (execute) assertMayExecute();
-          return { task, project, owner, assertCurrent, assertMayExecute };
+          return {
+            task,
+            project,
+            owner,
+            assertCurrent,
+            assertMayExecute,
+            readWriters: async (path) => {
+              const service = context.orchestrationService;
+              const authority = conversationReadAuthorityForContext(
+                c as Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
+              );
+              const sessions = new Map<string, string>();
+              for (const id of service.findActiveWorkspaceWriters(
+                path,
+                new Set(),
+              )) {
+                if (!service.canUserReadSession(id, authority)) continue;
+                const conversationId =
+                  context.orchestrationEventStore?.conversationForSession(id)
+                    ?.conversationId ?? id;
+                if (
+                  !sessions.has(conversationId) &&
+                  service.canUserReadConversation(conversationId, authority)
+                )
+                  sessions.set(conversationId, id);
+                if (sessions.size === 5) break;
+              }
+              const writers = await Promise.all(
+                [...sessions].map(async ([conversationId, id]) => {
+                  const detail = await service.readSession(id, authority, {
+                    eventMethods: [],
+                  });
+                  return { conversationId, session: detail?.session };
+                }),
+              );
+              assertCurrent();
+              return writers.flatMap(({ conversationId, session }) => {
+                if (
+                  !session ||
+                  !service.canUserReadSession(session.threadId, authority) ||
+                  !service.canUserReadConversation(conversationId, authority)
+                )
+                  return [];
+                const binding =
+                  context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(
+                    session.threadId,
+                  );
+                const bound =
+                  binding &&
+                  canonicalTaskSourceMayRead(c.req.raw, binding.taskId)
+                    ? context.taskGraphService.readTaskView(binding.taskId)
+                    : undefined;
+                const taskTitle =
+                  bound && bound.projectId === binding?.projectId
+                    ? bound.title
+                    : undefined;
+                return [
+                  {
+                    conversationId,
+                    title:
+                      taskTitle ||
+                      session.displayTitle ||
+                      session.assignedAgentSlug ||
+                      session.threadId,
+                  },
+                ];
+              });
+            },
+            readRequirements: async () => {
+              const [plan, memory] = await Promise.all([
+                room.readPlanForReview(taskId, c.req.raw),
+                room.readTaskMemory({ taskId, request: c.req.raw }),
+              ]);
+              assertCurrent();
+              return plan.kind === 'available' && memory.kind === 'available'
+                ? { plan: plan.text, records: memory.records }
+                : undefined;
+            },
+          };
         },
       }),
     );
@@ -12754,11 +13799,17 @@ export function configureRuntimeRoutes(
   const memoryReview = new MemoryReviewService({
     manager: memoryRootManager,
     home: context.configLoader.getProjectHomeDir(),
+    workspaceForProject: (slug) => {
+      try {
+        const cwd = context.storageAdapter.getProject(slug).workingDirectory;
+        return cwd ? resolve(expandTilde(cwd)) : undefined;
+      } catch {
+        return undefined;
+      }
+    },
   });
-  // The chat seam asks for the signed-in person's brief on a new session's first turn.
-  memoryBriefProvider = createMemoryBriefProvider({
+  const memoryAccessDeps: Omit<MemoryBriefProviderDeps, 'review'> = {
     manager: memoryRootManager,
-    review: memoryReview,
     enabled: memoryEnabled,
     authority: (request) => knowledgeReadAuthorities.get(request),
     isRequestCurrent: (request) =>
@@ -12769,6 +13820,10 @@ export function configureRuntimeRoutes(
     mayReadRoot: (request, root) => mayUseKnowledgeRoot(request, root, 'view'),
     guardReadResponse: (request, roots, response) =>
       guardKnowledgeReadResponse(request, roots, response),
+  };
+  memoryBriefProvider = createMemoryBriefProvider({
+    ...memoryAccessDeps,
+    review: memoryReview,
   });
   const memoryRootPreviewGuard = async (
     c: import('hono').Context,
@@ -13323,6 +14378,7 @@ export function configureRuntimeRoutes(
     '/api/coding',
     createCodingRoutes(context.fileTreeService, {
       resolveProjectFolder: resolveWorkspacePath,
+      memberCaller: memberCallerForRequest,
       visibility: { resolvePrincipal: resolveOrchestrationRequestPrincipal },
     }),
   );
@@ -13426,6 +14482,12 @@ export function configureRuntimeRoutes(
             },
           }));
       },
+      {
+        enabled: () => context.providerFailoverEnabled?.() === true,
+        listConnections: () =>
+          context.providerService.listProviderConnections(),
+      },
+      engineLaunchSettingsPreview,
     ),
   );
   context.app.route(
@@ -13550,6 +14612,19 @@ export function configureRuntimeRoutes(
       },
     }),
   );
+  if (isPersonalHost && context.localV1GatewayPreview) {
+    context.app.route(
+      '/v1',
+      createLocalV1GatewayRoutes(
+        context.localV1GatewayPreview,
+        new LocalV1Gateway(
+          context.providerService,
+          () => context.configLoader.loadAppConfig(),
+          context.monitoringEmitter,
+        ),
+      ),
+    );
+  }
   context.app.route(
     '',
     createOtlpReceiverRoutes(
@@ -13607,6 +14682,14 @@ export function configureRuntimeRoutes(
   );
   if (nativeForkStoredReadMount?.kind === 'unavailable')
     context.logger.warn('Native fork stored-read mount unavailable');
+  // #5865: a fork that asks to be a side chat selects this at the fork route.
+  // An ordinary fork never reads it.
+  const sideChatsPreview = context.featurePreviews.bind({
+    id: 'side-chats',
+    label: 'Side chats',
+    description:
+      'Open a side chat from a chat. It is an empty fork that opens in place of the first, listed under it, and re-reads that chat on its first message.',
+  });
   context.app.route(
     '/agents',
     createConversationRoutes(
@@ -13665,6 +14748,7 @@ export function configureRuntimeRoutes(
         context.environmentSecurityService.identifyDevice(credential),
       ),
       isCurrentConversationPerson,
+      sideChatsPreview,
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from
@@ -13677,8 +14761,10 @@ export function configureRuntimeRoutes(
     '/api/html-replies',
     createHtmlReplyRoutes({
       pages: runtimeContext.orchestrationEventStore.htmlReplyPages(),
+      choicesPreview: htmlReplyChoicesPreview,
+      actions: visualReplyActions,
       capturePublisher: (sessionId) =>
-        context.orchestrationService.captureAcpHtmlReplyPublisher(sessionId),
+        context.orchestrationService.captureHtmlReplyPublisher(sessionId),
       frameOrigin: clientReachableFrameOrigin(context.getMcpUiFrameOrigin),
       isInternalRequest: isStationInternalRequest,
       resolveCaller: (request) =>
@@ -13766,6 +14852,15 @@ export function configureRuntimeRoutes(
       canReadSession: (id, authority) =>
         context.orchestrationService.canUserReadSession(id, authority),
       current: isRequestPrincipalCurrent,
+      // #5105: which chats the Station settled because their work merged.
+      // A preview file that cannot be read names none.
+      autoSettled: () => {
+        try {
+          return settleWhenMergedEnabled();
+        } catch {
+          return false;
+        }
+      },
     }),
   );
   // #3075: one server-kept read marker per (person, conversation) for agent
@@ -13946,6 +15041,7 @@ export function configureRuntimeRoutes(
           }),
         );
       },
+      sideChatsPreview,
     ),
   );
   // `rename_session`'s own leaf (never the person's `PATCH`, which stamps
@@ -14019,9 +15115,11 @@ export function configureRuntimeRoutes(
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
     projectOverviewPreview,
+    automationNewItemsPreview,
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),
+    jobRefusal: (job) => standingAgents.routineRefusal(job),
     ...(scheduledProjectRuns ? { projectRuns: scheduledProjectRuns } : {}),
     projectHold: projectLifecycle.projectHold,
     // #2064 (D4): the same aggregate `/api/survey-flow-reviews` serves, over
@@ -14100,13 +15198,35 @@ export function configureRuntimeRoutes(
       // into `createOrchestrationBoardAuthorization` (own file, own
       // wiring-smoke test) rather than an inline object literal here — see
       // that file's doc comment for why.
-      createOrchestrationBoardAuthorization({
-        orchestrationService: context.orchestrationService,
-        taskGraphService: context.taskGraphService,
-        readAuthorityForRequest: conversationReadAuthorityForRequest,
-        mayUseTaskBoard: (projectId, request, action) =>
-          agentOwnerMayUseProject(request, projectId, action),
-      }),
+      {
+        ...createOrchestrationBoardAuthorization({
+          orchestrationService: context.orchestrationService,
+          taskGraphService: context.taskGraphService,
+          readAuthorityForRequest: conversationReadAuthorityForRequest,
+          mayUseTaskBoard: (projectId, request, action) =>
+            agentOwnerMayUseProject(request, projectId, action),
+        }),
+        readMcpAppPreview,
+        authorizeMcpAppPreviewPin,
+        resolveHtmlReplyPin: (page, board, request) => {
+          authorizeVisualReplyPreview();
+          if (!canActOnVisualReply(page.sessionId, request)) return undefined;
+          if (board.kind === 'session') {
+            if (board.id !== page.sessionId) return undefined;
+          } else {
+            const task = visualReplyTask(page.sessionId);
+            if (task?.id !== board.id || task.projectId !== board.projectId)
+              return undefined;
+          }
+          const store = runtimeContext.orchestrationEventStore;
+          if (!store.htmlReplyPages().contains(page)) return undefined;
+          const event = store.storedLiveEvent(page.sessionId, page.pageId);
+          return event?.method === 'tool.completed' &&
+            isHtmlReplyPublication(event)
+            ? { publicationToolCallId: event.toolCallId }
+            : {};
+        },
+      },
     ),
   );
   if (createPersonalStarterRegistry) {
@@ -14389,6 +15509,17 @@ export function configureRuntimeRoutes(
     }),
   );
   context.app.route(
+    '/api/orchestration/standing-agents',
+    createStandingAgentRoutes({
+      preview: standingAgentsPreview,
+      service: isHostedTenantExecutionRequired() ? undefined : standingAgents,
+      person: (c) =>
+        isCurrentConversationPerson(c) ? agentSchedule.person(c) : undefined,
+      operator: isOperatorInPersonNotAgent,
+      logger: context.logger,
+    }),
+  );
+  context.app.route(
     '/scheduler',
     createSchedulerRoutes(schedulerService, context.logger, {
       // Mode only: the scheduler is hidden when hosted, whoever asks.
@@ -14416,22 +15547,40 @@ export function configureRuntimeRoutes(
   // One operator proof for every Automation and isolated-repair mutation: a
   // person acting in person (never an agent session or Station Control),
   // still current, with operator membership; never in hosted mode.
-  const automationOperator = async (request: Request) => {
-    const assertCurrent = async () => {
-      if (
-        isHostedTenantExecutionRequired() ||
-        !isOperatorInPersonNotAgent(request) ||
-        !isRuntimeRequestPrincipalCurrent(
-          request,
-          context.environmentSecurityService,
-        )
-      )
-        throw new Error('Operator access required');
-      await projectMembershipAuthority(request).operator();
-    };
-    await assertCurrent();
-    return { id: getCachedUser().alias, assertCurrent };
-  };
+  const automationOperator = automationOperatorProof({
+    hosted: isHostedTenantExecutionRequired,
+    principalCurrent: (request) =>
+      isRuntimeRequestPrincipalCurrent(
+        request,
+        context.environmentSecurityService,
+      ),
+    membershipOperator: (request) =>
+      projectMembershipAuthority(request).operator(),
+    operatorId: () => getCachedUser().alias,
+  });
+  if (!isHostedTenantExecutionRequired()) {
+    const setupBundles = new SetupBundleService({
+      featurePreviews: context.featurePreviews,
+      projects: context.projectService,
+      layouts: context.storageAdapter,
+      agents: context.agentService,
+      applyAgentConfigurationMutation: context.applyAgentConfigurationMutation,
+      skills: context.skillService,
+      scheduler: schedulerService,
+      homeDir: context.configLoader.getProjectHomeDir(),
+      logger: context.logger,
+      dedicatedSchedulesAvailable: scheduledConversationRuns !== undefined,
+    });
+    context.app.route(
+      '/api/setup-bundles',
+      createSetupBundleRoutes({
+        service: setupBundles,
+        operator: automationOperator,
+        jobOwner: agentSchedule.jobOwner,
+        logger: context.logger,
+      }),
+    );
+  }
   context.app.route(
     '/automations',
     createAutomationRoutes(
@@ -14466,6 +15615,14 @@ export function configureRuntimeRoutes(
                   );
               },
               actionsUnavailable: () => automationActions?.unavailable(),
+              stepsPreview: bindAutomationStepsPreview(context.featurePreviews),
+              newItemsPreview: automationNewItemsPreview,
+              steppedEngine: composeSteppedEngine(context).check,
+              // No action runtime (no event store): steps are unavailable.
+              answerStep: async (input) =>
+                (await automationActions?.answerStep(input)) ?? {
+                  kind: 'preview-disabled' as const,
+                },
               retryEpisode: (ruleId: string, episodeId: string) =>
                 retryAutomationEpisode({
                   ledger: automationLedger.get(),
@@ -14786,6 +15943,7 @@ export function configureRuntimeRoutes(
     kitLifecycleReady,
     projectTaskRoomRuntime,
     projectRoomRuntime,
+    stopWorktreeSizes,
     liveSurfaceRegistry,
     taskRecordings,
     browserService,
@@ -15005,6 +16163,7 @@ function consumePairingAttempt(
   peer: string,
   bucket:
     | 'access-request'
+    | 'address-status'
     | 'local-grant'
     | 'ui-bootstrap-mint'
     | 'request'
@@ -15089,9 +16248,12 @@ async function readPairingOfferJson(
   }
 }
 
-function pairingErrorStatus(error: unknown): 400 | 403 | 404 | 409 | 410 | 429 {
+function pairingErrorStatus(
+  error: unknown,
+): 400 | 403 | 404 | 409 | 410 | 429 | 503 {
   if (!(error instanceof DevicePairingError)) return 400;
   if (error.code === 'offer_capacity_reached') return 429;
+  if (error.code === 'match_number_unavailable') return 503;
   // 403, not 401: the caller may well have presented nothing, but the fix is
   // not "authenticate this same request" — an approval this request is not
   // permitted to make has to happen somewhere else (the host CLI, or a session
@@ -15111,6 +16273,8 @@ function pairingErrorStatus(error: unknown): 400 | 403 | 404 | 409 | 410 | 429 {
   if (error.code === 'offer_expired') return 410;
   if (
     error.code === 'offer_unavailable' ||
+    error.code === 'match_number_mismatch' ||
+    error.code === 'request_decided' ||
     error.code === 'request_not_confirmed' ||
     error.code === 'device_active' ||
     // station#3816: a conflict, not a bad request — the caller's edit was
@@ -15124,8 +16288,36 @@ function pairingErrorStatus(error: unknown): 400 | 403 | 404 | 409 | 410 | 429 {
   return 400;
 }
 
+const PAIRING_MATCH_UPDATE_REQUIRED = {
+  error: 'update_required',
+  message: pairingUpgradeCopy.update_required,
+} as const;
+
+const MATCH_NUMBER_ON_PASSKEY_PAGE = {
+  error: 'match_number_on_passkey_page',
+} as const;
+
 function pairingErrorCode(error: unknown): string {
   return error instanceof DevicePairingError ? error.code : 'invalid_request';
+}
+
+/**
+ * Echoes a configured origin onto every public `/.well-known/station/v1`
+ * response, after its handler ran. The address check is the one exception: it
+ * answers every page, never carries credentials, and sets its own headers, so
+ * nothing here may touch it.
+ */
+export function configurePublicDiscoveryCors(
+  app: HonoApp,
+  allowedOrigins: ReadonlySet<string>,
+): void {
+  const echo = async (c: Context, next: () => Promise<void>) => {
+    await next();
+    if (c.req.path === PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH) return;
+    applyPublicCorsHeaders(c, allowedOrigins);
+  };
+  app.use('/.well-known/station/v1/*', echo);
+  app.use('/.well-known/station/v1', echo);
 }
 
 function applyPublicCorsHeaders(
@@ -15307,10 +16499,13 @@ export function configureDevicePairingPublicRoutes(
      * that tells a person what to run there. `station` when omitted.
      */
     operatorCli?: () => string;
+    /** The name this Station goes by, told to a device that has just connected. */
+    stationName?: () => Promise<string | undefined>;
     /** Shorthand for a configured-only origin policy; ignored with `originPolicy`. */
     allowedOrigins?: readonly string[];
     /** The runtime gate's own origin policy (`stationOriginPolicy`). */
-    originPolicy?: Pick<StationOriginPolicy, 'admits'>;
+    originPolicy?: Pick<StationOriginPolicy, 'admits'> &
+      Partial<Pick<StationOriginPolicy, 'admitsForPairing'>>;
     /**
      * Same-user local self-authorization (station#1715). Present in every
      * production boot; omitted only by tests/harnesses that do not exercise
@@ -15495,6 +16690,16 @@ export function configureDevicePairingPublicRoutes(
       return c.json({ error: 'invalid_request' }, 400);
     if (!timingSafeSecretEqual(body.secret, localGrantSecret))
       return c.json({ error: 'local_grant_forbidden' }, 403);
+    if (body.action === 'approve') {
+      return c.json(
+        {
+          error: 'review_in_station',
+          message:
+            'Review this request in Station › Devices with access. Approving there needs the number the device shows.',
+        },
+        400,
+      );
+    }
     try {
       if (body.action === 'list') {
         try {
@@ -15506,9 +16711,7 @@ export function configureDevicePairingPublicRoutes(
       }
       const requestId = body.requestId as string;
       let result: DevicePairingRequest;
-      if (body.action === 'approve') {
-        result = pairing.confirmRequest(requestId, { kind: 'local-grant' });
-      } else if (pairing.isRelayEnrollmentRequest(requestId)) {
+      if (pairing.isRelayEnrollmentRequest(requestId)) {
         if (!options.relayEnrollment)
           return c.json({ error: 'person_binding_unavailable' }, 409);
         const request = pairing
@@ -15522,10 +16725,7 @@ export function configureDevicePairingPublicRoutes(
         result = pairing.denyRequest(requestId);
       }
       options.audit?.({
-        event:
-          body.action === 'approve'
-            ? 'station.pairing.approved'
-            : 'station.pairing.refused',
+        event: 'station.pairing.refused',
         approver: 'local-grant',
         source: result.source,
         timestamp: Date.now(),
@@ -15601,41 +16801,18 @@ export function configureDevicePairingPublicRoutes(
       return c.json({ error: 'local_grant_forbidden' }, 403);
     }
     try {
-      const offer = pairing.createOffer({
+      const { replacement, ...result } = pairing.mintDeviceSession({
         endpoint: new URL(c.req.url).origin,
-        // Exchanged below with home possession (#4519).
-        homePossession: true,
-      });
-      const request = pairing.requestPairing({
-        offerId: offer.offerId,
-        proof: offer.challenge,
         deviceName: body.deviceName,
         clientInstanceId: body.clientInstanceId as string | undefined,
-        source: 'same-origin',
-        // Not 'off-box': this request never left the machine. `local-grant`
-        // approval below does not consult this value at all (see
-        // `PairingApproval`'s doc) — it is recorded honestly rather than
-        // spoofed to fit the unauthenticated-approval path.
-        requesterPosition: 'unproven',
+        locality: 'home-possession',
+        mintKind: 'local-grant',
       });
-      const approval: PairingApproval = { kind: 'local-grant' };
-      pairing.confirmRequest(request.requestId, approval);
       options.audit?.({
         event: 'station.pairing.approved',
         approver: 'local-grant',
-        source: request.source,
+        source: 'same-origin',
         timestamp: Date.now(),
-      });
-      const { replacement, ...result } = pairing.exchange({
-        offerId: offer.offerId,
-        proof: offer.challenge,
-        requestId: request.requestId,
-        clientInstanceId: body.clientInstanceId as string | undefined,
-        locality: 'home-possession',
-        // The one mint path that proves the caller read the owner-only
-        // per-boot secret FILE — the discriminator the native consent
-        // broker requires (station#3677 PR 3).
-        mintKind: 'local-grant',
       });
       deviceSessionExchanges.add(1, { outcome: 'issued', replacement });
       return c.json(result, 200);
@@ -15787,46 +16964,13 @@ export function configureDevicePairingPublicRoutes(
     // phone and a desktop could not both stay signed in. A browser that
     // already holds a session took the branch above and keeps its device.
     const uiBootstrapClientInstanceId = randomUUID();
-    let bootstrapOfferId: string | undefined;
     try {
-      const offer = pairing.createOffer({
+      const { replacement, ...result } = pairing.mintDeviceSession({
         endpoint: new URL(c.req.url).origin,
-        // Exchanged below with home possession only for a caller on this
-        // machine; any other is refused under the #4519 limit.
-        ...(isSameMachineBrowserCaller(c) ? { homePossession: true } : {}),
-      });
-      bootstrapOfferId = offer.offerId;
-      const request = pairing.requestPairing({
-        offerId: offer.offerId,
-        proof: offer.challenge,
         deviceName: browserName,
         clientInstanceId: uiBootstrapClientInstanceId,
-        source: 'same-origin',
-        requesterPosition: 'unproven',
-      });
-      pairing.confirmRequest(request.requestId, { kind: 'ui-bootstrap' });
-      const { replacement, ...result } = pairing.exchange({
-        offerId: offer.offerId,
-        proof: offer.challenge,
-        requestId: request.requestId,
-        clientInstanceId: uiBootstrapClientInstanceId,
-        // Bind locality at mint. The launcher token was printed on this
-        // machine's terminal and `isSameMachineBrowserCaller` proves the
-        // browser presenting it is on this machine too — whether it reached
-        // the server socket directly or through Station's own UI proxy, which
-        // is what the printed `http://127.0.0.1:<uiPort>/#…` URL does
-        // (station#3876). A phone through that same proxy, a Serve hop, and
-        // an unattested header all still mint a session that is not the local
-        // operator.
         ...(isSameMachineBrowserCaller(c)
-          ? {
-              locality: 'home-possession',
-              // Same possession proof, DIFFERENT custody: this credential is
-              // handed to browser JS on the host, so it must never satisfy
-              // the native broker's local-grant requirement (station#3677
-              // PR 3 — same-origin plugin code runs where this token lives).
-              mintKind: 'ui-bootstrap',
-            }
+          ? { locality: 'home-possession', mintKind: 'ui-bootstrap' }
           : {}),
       });
       // Keep a valid capability retryable when the exchange refuses (for
@@ -15838,7 +16982,7 @@ export function configureDevicePairingPublicRoutes(
       options.audit?.({
         event: 'station.pairing.approved',
         approver: 'ui-bootstrap',
-        source: request.source,
+        source: 'same-origin',
         timestamp: Date.now(),
       });
       deviceSessionExchanges.add(1, { outcome: 'issued', replacement });
@@ -15864,15 +17008,50 @@ export function configureDevicePairingPublicRoutes(
         delivery: DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
       });
     } catch (error) {
-      // A refused exchange leaves a confirmed bootstrap request behind. It is
-      // never useful without the launcher-owned offer, so cancel it before
-      // returning: repeated quota retries must not consume offer capacity.
-      if (bootstrapOfferId) pairing.discardOffer(bootstrapOfferId);
       return c.json(
         { error: pairingErrorCode(error) },
         pairingErrorStatus(error),
       );
     }
+  });
+  // Whether this Station takes a code from the asking page's address, so a
+  // device can say so before it spends one. The gates would answer an unlisted
+  // page with a 403 its browser hides, so this route is exempt from them
+  // (`runtime-http.ts`, which is also its one CORS owner: the asking Origin
+  // echoed, never credentials, for every origin alike). It is built to leak
+  // nothing: one fixed answer, `{ accepts: boolean }`, with no name and no
+  // list; a peer-keyed budget runs before any origin is looked at; no
+  // credential is read. It asks the pairing half of the origin policy, which
+  // is the one a code request and a bearer exchange apply, so "accepted"
+  // means a code from that page would not be refused for its address. (An
+  // access request also applies the browser's fetch-site rule; see the note
+  // on `isTrustedBrowserPairingOrigin`.)
+  app.get(PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH, async (c) => {
+    c.header('Cache-Control', 'no-store');
+    if (
+      !consumePairingAttempt(
+        attemptBudget,
+        pairingRateLimitSource(c),
+        'address-status',
+        60,
+        60_000,
+        options.now?.(),
+      )
+    ) {
+      return c.json({ error: 'rate_limited' }, 429);
+    }
+    if (new URL(c.req.url).search) {
+      return c.json({ error: 'invalid_request' }, 400);
+    }
+    const origin = c.req.header('origin');
+    if (!origin) return c.json({ accepts: false });
+    const policy =
+      options.originPolicy ??
+      createStationOriginPolicy({ configured: options.allowedOrigins ?? [] });
+    const accepts = await (policy.admitsForPairing ?? policy.admits)(
+      origin,
+    ).catch(() => false);
+    return c.json({ accepts });
   });
   app.post(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH, async (c) => {
     if (new URL(c.req.url).search) {
@@ -15930,6 +17109,8 @@ export function configureDevicePairingPublicRoutes(
       });
       return c.json({ error: 'invalid_request' }, 400);
     }
+    if (body.showsMatchNumber !== true)
+      return c.json(PAIRING_MATCH_UPDATE_REQUIRED, 400);
     const account = options.accountAuthentication?.current(c.req.raw);
     if (
       body.requireAccountBinding === true &&
@@ -16037,7 +17218,7 @@ export function configureDevicePairingPublicRoutes(
         source: requestSource,
         outcome: 'requested',
       });
-      // The requester shows the operator what to run to approve it.
+      c.header('Cache-Control', 'no-store');
       return c.json(
         { ...result, operatorCli: options.operatorCli?.() ?? 'station' },
         202,
@@ -16117,32 +17298,36 @@ export function configureDevicePairingPublicRoutes(
       return c.json({ error: 'invalid_request' }, 400);
     }
     try {
-      const request = pairing.requestPairing({
-        deviceName: body.deviceName,
-        offerId: body.offerId,
-        proof: body.proof,
-        clientInstanceId: body.clientInstanceId as string | undefined,
-        source: 'pairing-code',
-        requesterPosition: pairingRequesterPosition(c),
-        ...(() => {
-          const account = options.accountAuthentication?.current(c.req.raw);
-          return account?.kind === 'authenticated'
-            ? {
-                accountCandidate: {
-                  issuer: options.accountAuthentication!.describe().issuer,
-                  subject: account.session.subject,
-                  displayName: account.session.displayName,
-                },
-                accountCandidateSessionId: account.session.sessionId,
-              }
-            : {};
-        })(),
-      });
+      const request = pairing.requestPairing(
+        {
+          deviceName: body.deviceName,
+          offerId: body.offerId,
+          proof: body.proof,
+          clientInstanceId: body.clientInstanceId as string | undefined,
+          source: 'pairing-code',
+          requesterPosition: pairingRequesterPosition(c),
+          ...(() => {
+            const account = options.accountAuthentication?.current(c.req.raw);
+            return account?.kind === 'authenticated'
+              ? {
+                  accountCandidate: {
+                    issuer: options.accountAuthentication!.describe().issuer,
+                    subject: account.session.subject,
+                    displayName: account.session.displayName,
+                  },
+                  accountCandidateSessionId: account.session.sessionId,
+                }
+              : {};
+          })(),
+        },
+        body.showsMatchNumber === true,
+      );
       devicePairingRequests.add(1, {
         source: request.source,
         outcome: 'requested',
       });
       failureLimiter.finalize(admission.admission, 'success');
+      if (request.status === 'pending') c.header('Cache-Control', 'no-store');
       return c.json(request, 202);
     } catch (error) {
       if (isPairingAuthenticationFailure(error)) {
@@ -16160,6 +17345,11 @@ export function configureDevicePairingPublicRoutes(
       } else {
         failureLimiter.finalize(admission.admission, 'pending');
       }
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'update_required'
+      )
+        return c.json(PAIRING_MATCH_UPDATE_REQUIRED, 400);
       return c.json(
         { error: pairingErrorCode(error) },
         pairingErrorStatus(error),
@@ -16302,7 +17492,22 @@ export function configureDevicePairingPublicRoutes(
         replacement,
       });
       failureLimiter.finalize(admission.admission, 'success');
-      if (!browserCookieDelivery) return c.json(result);
+      // The device's own receipt: what it may use now, which is the grant
+      // capped by its person's group, and whether it acts as an owner device.
+      // A device must not have to guess either from the scope it was given.
+      const effectiveScope = pairing.effectiveScopeOfDevice(result.device.id);
+      const stationName = await options.stationName?.().catch(() => undefined);
+      const access: DevicePairingExchangeAccess | undefined = effectiveScope
+        ? {
+            effectiveScope,
+            ownerStanding: pairing.credentialHasOwnerStanding(
+              result.credential,
+            ),
+            ...(stationName ? { stationName } : {}),
+          }
+        : undefined;
+      if (!browserCookieDelivery)
+        return c.json(access ? { ...result, access } : result);
 
       const origin = new URL(c.req.header('origin')!);
       setCookie(
@@ -16324,6 +17529,7 @@ export function configureDevicePairingPublicRoutes(
         environmentId: result.environmentId,
         device: result.device,
         delivery: DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
+        ...(access ? { access } : {}),
       });
     } catch (error) {
       if (isPairingAuthenticationFailure(error)) {
@@ -16347,6 +17553,12 @@ export function configureDevicePairingPublicRoutes(
           reason: pairingErrorCode(error),
         });
       }
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'request_denied' &&
+        error.reason
+      )
+        return c.json({ error: 'request_denied', reason: error.reason }, 403);
       return c.json(
         { error: pairingErrorCode(error) },
         pairingErrorStatus(error),
@@ -16364,14 +17576,47 @@ async function isTrustedBrowserPairingOrigin(
   request: Request,
   options: {
     allowedOrigins?: readonly string[];
-    originPolicy?: Pick<StationOriginPolicy, 'admits'>;
+    originPolicy?: Pick<StationOriginPolicy, 'admits'> &
+      Partial<Pick<StationOriginPolicy, 'admitsForPairing'>>;
   },
 ): Promise<boolean> {
+  const admission = await pairingOriginAdmission(request, options);
+  if (admission === null) return false;
+  if (admission === 'native-shell') return true;
+  const fetchSite = request.headers.get('sec-fetch-site');
+  // A native shell reaching a REMOTE Station is inherently cross-site: its page
+  // origin is the packaged app's own (tauri.localhost), never the Station's. It
+  // therefore always sent sec-fetch-site: cross-site and was always refused,
+  // which made "Request access" impossible from the desktop and mobile apps —
+  // the one flow that exists precisely for pairing to a remote host.
+  //
+  // The guard's security property is that a browser cannot forge `Origin`, so a
+  // hostile site cannot pose as an allow-listed one. That still holds here: no
+  // web page can present a tauri.localhost origin. Relaxing sec-fetch-site for
+  // exactly those origins restores the native flow without letting any site in,
+  // and the operator still approves every request out of band.
+  return fetchSite === null || fetchSite === 'same-origin';
+}
+
+/**
+ * How the asking page's address is admitted, or null when it is not. This is
+ * the address half of the pairing trust decision: the code-pairing requests
+ * stop here (the runtime's origin gate), while the access request also applies
+ * the browser's fetch-site rule on top.
+ */
+async function pairingOriginAdmission(
+  request: Request,
+  options: {
+    allowedOrigins?: readonly string[];
+    originPolicy?: Pick<StationOriginPolicy, 'admits'> &
+      Partial<Pick<StationOriginPolicy, 'admitsForPairing'>>;
+  },
+): Promise<'native-shell' | 'admitted' | null> {
   const policy =
     options.originPolicy ??
     createStationOriginPolicy({ configured: options.allowedOrigins ?? [] });
   const origin = request.headers.get('origin');
-  if (!origin) return false;
+  if (!origin) return null;
   // A native shell reaching a REMOTE Station is inherently cross-site and its
   // origin is the packaged app's own (tauri.localhost), so it satisfies neither
   // the allow-list nor the same-origin check below. It was therefore always
@@ -16382,7 +17627,7 @@ async function isTrustedBrowserPairingOrigin(
   // hostile site cannot pose as an allow-listed one. That still holds: no web
   // page can present a tauri origin. Only the packaged app can, and the
   // operator still approves every request out of band.
-  if (isStationNativeShellOrigin(origin)) return true;
+  if (isStationNativeShellOrigin(origin)) return 'native-shell';
   // Trust the origin when it's explicitly allow-listed, OR when it equals the
   // address the requester actually reached us at (the request's own host
   // authority). The latter lets a direct-IP client — a CLI, or a browser/native
@@ -16401,21 +17646,20 @@ async function isTrustedBrowserPairingOrigin(
   // is plain HTTP and can never equal the HTTPS origin a caller addressed; the
   // origin policy's owned-Serve-origin answer is the equivalent proof.
   if (origin !== requestOrigin && !(await policy.admits(origin))) {
-    return false;
+    return null;
   }
-  const fetchSite = request.headers.get('sec-fetch-site');
-  // A native shell reaching a REMOTE Station is inherently cross-site: its page
-  // origin is the packaged app's own (tauri.localhost), never the Station's. It
-  // therefore always sent sec-fetch-site: cross-site and was always refused,
-  // which made "Request access" impossible from the desktop and mobile apps —
-  // the one flow that exists precisely for pairing to a remote host.
-  //
-  // The guard's security property is that a browser cannot forge `Origin`, so a
-  // hostile site cannot pose as an allow-listed one. That still holds here: no
-  // web page can present a tauri.localhost origin. Relaxing sec-fetch-site for
-  // exactly those origins restores the native flow without letting any site in,
-  // and the operator still approves every request out of band.
-  return fetchSite === null || fetchSite === 'same-origin';
+  // An address the operator only added is bearer-only, even when it is the
+  // very address this request reached: such a page is not one of Station's
+  // own, so it is never handed a cookie, never asked for an access request and
+  // never given a launcher session. Its pairing is by bearer delivery.
+  if (
+    policy.admitsForPairing &&
+    !(await policy.admits(origin).catch(() => false)) &&
+    (await policy.admitsForPairing(origin).catch(() => false))
+  ) {
+    return null;
+  }
+  return 'admitted';
 }
 
 /**
@@ -16430,7 +17674,10 @@ export interface PairingApprovalAuditRecord {
    * name for approvals must not also be handed every refusal (station#1490
    * delta review L2).
    */
-  readonly event: 'station.pairing.approved' | 'station.pairing.refused';
+  readonly event:
+    | 'station.pairing.approved'
+    | 'station.pairing.refused'
+    | 'station.pairing.match_mismatch';
   readonly approver: PairingApproval['kind'];
   readonly source: DevicePairingRequest['source'];
   readonly timestamp: number;
@@ -16466,6 +17713,14 @@ function isPairingAuthenticationFailure(error: unknown): boolean {
   );
 }
 
+/** An allowed-address change. It names no address: only what happened, and who. */
+export interface AllowedAddressAuditRecord {
+  readonly event: 'station.allowed_address.changed';
+  readonly action: 'add' | 'remove';
+  readonly actor: 'operator-credential' | 'operator-passkey';
+  readonly timestamp: number;
+}
+
 export interface DeviceAccessAuditRecord {
   readonly event: 'station.device_access.changed';
   readonly action: 'scope' | 'revoke' | 'remove' | 'rename';
@@ -16490,8 +17745,25 @@ export function configureDevicePairingHostRoutes(
      * #3557: Station groups for people. Omitted, the people routes answer
      * 404 (a harness that does not exercise them).
      */
-    /** Daemon-validated HTTPS Serve origins for this Station, never client headers. */
-    resolvePublicIngressOrigin?: () => Promise<readonly string[] | undefined>;
+    /**
+     * Daemon-validated HTTPS Serve origins this Station owns, never client
+     * headers: what the endpoint suggestions offer and the allowed-address
+     * list reports as Station's own. A shared Serve origin is neither, so an
+     * operator can still allow it explicitly (#6048).
+     */
+    resolveOwnedIngressOrigins?: () => Promise<readonly string[] | undefined>;
+    /**
+     * #6048: why a phone cannot reach this Station, and making it reachable
+     * on the operator's tailnet. Omitted (a hosted runtime, a harness), the
+     * reachability routes answer 404.
+     */
+    reachability?: StationReachabilityRouteOptions;
+    /**
+     * #6048: checking that a typed address answers as this Station before a
+     * pairing code carries it. Omitted (a harness), the check answers 404 and
+     * Connect a device makes the code unchecked, as before.
+     */
+    endpointCheck?: PairingEndpointCheckOptions;
     groups?: {
       groupOf(principalId: string): StationGroup;
       assignments(): StationGroupAssignment[];
@@ -16505,6 +17777,11 @@ export function configureDevicePairingHostRoutes(
     audit?: (record: PairingApprovalAuditRecord) => void;
     verifyOperatorCredential?: (credential: string) => boolean;
     isApprovalCurrent?: (request: Request) => boolean;
+    pairingDecisionFor?: (
+      request: Request,
+      pending: Parameters<typeof runtimePairingDecisionFor>[1],
+    ) => ReturnType<typeof runtimePairingDecisionFor>;
+    mayDenyPairingRequest?: (request: Request, requestId: string) => boolean;
     connectedClientPresence?: ClientConnectionPresence;
     /** Hosted tenants cannot safely share this process-local aggregate. */
     clientPresenceAvailable?: boolean;
@@ -16540,9 +17817,36 @@ export function configureDevicePairingHostRoutes(
     operatorPasskeys?: OperatorPasskeyEnrollmentService;
     operatorSessions?: OperatorSessionService;
     consentChannel?: ConsentChannelService;
+    /**
+     * The addresses this Station lists as its own and as set at start-up, and
+     * the store of the ones the operator adds. Omitted, the allowed-address
+     * routes answer 404 (a harness that does not exercise them).
+     */
+    allowedAddresses?: {
+      store: AllowedAddressStore;
+      fixed: () => { own: string[]; startup: string[] };
+      /**
+       * Whether a browser Origin is one of Station's own pages (the origin
+       * policy's `admits`, which never includes an added address). A change
+       * that rides on the operator's session cookie must come from one.
+       */
+      isStationPage: (origin: string) => Promise<boolean>;
+    };
+    auditAllowedAddress?: (record: AllowedAddressAuditRecord) => void;
   },
 ): void {
   const audit = options.audit;
+  const recordMismatch =
+    (approver: PairingApproval['kind']) =>
+    (source: DevicePairingRequest['source']) => {
+      devicePairingRequests.add(1, { source, outcome: 'mismatch', approver });
+      audit?.({
+        event: 'station.pairing.match_mismatch',
+        approver,
+        source,
+        timestamp: Date.now(),
+      });
+    };
   // A refused approval names the command that approves it on this host.
   const approvalRequiresOperator = (c: Context) =>
     c.json(
@@ -16742,11 +18046,13 @@ export function configureDevicePairingHostRoutes(
       passkeyId: string,
       sessionId: string,
       assertCurrent: () => void,
+      matchNumber?: string,
     ) => Promise<ConsentEffect | ConsentSecretEffect>,
     forbiddenPasskeyId?: string,
     items: readonly { label: string; detail: string }[] = [],
     warning?: string,
     details?: readonly { label: string; detail: string }[],
+    matchNumberDeviceName?: string,
   ) => {
     const session = operatorSession(c.req.raw);
     const channel = options.consentChannel;
@@ -16765,44 +18071,54 @@ export function configureDevicePairingHostRoutes(
       tenantId: channel.tenantId,
       target,
       ceremony: 'webauthn',
+      ...(matchNumberDeviceName ? { entry: 'match-number' as const } : {}),
       operatorSessionId: session.sessionId,
       rateKey: session.sessionId,
       requester: { kind: 'operator-session', id: session.sessionId },
       description: {
-        title: 'Review access change',
+        title: matchNumberDeviceName ? summary : 'Review access change',
         summary,
+        ...(matchNumberDeviceName ? { matchNumberDeviceName } : {}),
         items,
         ...(details ? { details } : {}),
         ...(warning ? { warning } : {}),
-        approveLabel: 'Confirm with passkey',
+        approveLabel: matchNumberDeviceName
+          ? 'Approve'
+          : 'Confirm with passkey',
         denyLabel: 'Cancel',
       },
       revalidateTarget: async () => {
         assertSessionCurrent();
         return currentTarget();
       },
-      commitApproval: async (passkeyId) => {
-        // Recheck synchronously at the mutation seam, after the store's await.
-        assertSessionCurrent();
-        if (!passkeyId || currentTarget()?.fingerprint !== target.fingerprint)
+      commitApproval: async (passkeyId, matchNumber) => {
+        const assertTargetCurrent = () => {
+          assertSessionCurrent();
+          const liveTarget = currentTarget();
+          if (liveTarget?.fingerprint !== target.fingerprint)
+            throw new ConsentCommitRefusedError(
+              'This changed since you asked. Nothing was applied; open a new request.',
+              false,
+              matchNumberDeviceName && !liveTarget
+                ? 'not_pending'
+                : 'target_changed',
+            );
+        };
+        assertTargetCurrent();
+        if (!passkeyId)
           throw new ConsentCommitRefusedError(
-            'This changed since you asked. Nothing was applied; open a new request.',
-            false,
-            'target_changed',
+            'A fresh passkey assertion is required.',
           );
         if (passkeyId === forbiddenPasskeyId)
           throw new ConsentCommitRefusedError(
             'Use a different passkey to revoke this one.',
           );
-        return commit(passkeyId, session.sessionId, () => {
-          assertSessionCurrent();
-          if (currentTarget()?.fingerprint !== target.fingerprint)
-            throw new ConsentCommitRefusedError(
-              'This changed since you asked. Nothing was applied; open a new request.',
-              false,
-              'target_changed',
-            );
-        });
+        return commit(
+          passkeyId,
+          session.sessionId,
+          assertTargetCurrent,
+          matchNumber,
+        );
       },
     });
     if (!created.ok) return c.json({ error: created.reason }, 429);
@@ -17120,7 +18436,7 @@ export function configureDevicePairingHostRoutes(
     if (!current()) return c.json({ error: 'unauthorized' }, 401);
     let endpoints: readonly string[] | undefined;
     try {
-      endpoints = await options.resolvePublicIngressOrigin?.();
+      endpoints = await options.resolveOwnedIngressOrigins?.();
     } catch {
       endpoints = undefined;
     }
@@ -17129,6 +18445,54 @@ export function configureDevicePairingHostRoutes(
       endpoints: endpoints?.slice(0, 8) ?? [],
       source: 'tailscale-serve',
     });
+  });
+  configureStationReachabilityRoutes(app, {
+    reachability: options.reachability,
+    isPrincipalCurrent: (request) => {
+      try {
+        return isRequestPrincipalCurrent(request) === true;
+      } catch {
+        return false;
+      }
+    },
+    // The operator on this computer: the host's operator credential, or a
+    // Device minted here by home possession (the desktop app's own grant, or
+    // a browser opened from a `station open` link on this machine) holding
+    // device-access management. A paired phone or another computer, even an
+    // owner device, is refused: this changes the host's own Tailscale
+    // configuration. Agents never may.
+    mayChangeReachability: (c) => {
+      const request = c.req.raw;
+      if (options.isApprovalCurrent?.(request) !== true) return false;
+      if (isAgentOriginatedRequest(request)) return false;
+      if (currentOperator(c, request)) return true;
+      const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+      if (principal?.authority !== 'device-credential') return false;
+      try {
+        // `access:manage` is already required at ingress for every
+        // `/api/pairing` leaf and rechecked by `isApprovalCurrent` above.
+        return (
+          pairing.credentialLocality(principal.credential) === 'home-possession'
+        );
+      } catch {
+        return false;
+      }
+    },
+    approvalRequiresOperator,
+  });
+  configurePairingEndpointCheckRoute(app, {
+    options: options.endpointCheck,
+    isPrincipalCurrent: (request) => {
+      try {
+        return isRequestPrincipalCurrent(request) === true;
+      } catch {
+        return false;
+      }
+    },
+    // The offer route's own rule: whoever may make the code may check the
+    // address it will carry.
+    mayCreateOffer: (request) => options.isApprovalCurrent?.(request) === true,
+    approvalRequiresOperator,
   });
   app.post('/api/pairing/offers', async (c) => {
     const body = await readPairingOfferJson(c.req.raw);
@@ -17195,20 +18559,88 @@ export function configureDevicePairingHostRoutes(
       );
     }
   });
+  const approveWithPasskey = (
+    requestId: string,
+    passkeyId: string,
+    sessionId: string,
+    scope: string,
+    matchNumber: string | undefined,
+    binding?: { principalId: string; kind: 'account' },
+  ) => {
+    if (!options.operatorSessions?.isStepUpPasskeyCurrent(passkeyId))
+      throw new ConsentCommitRefusedError(
+        'Your operator session ended; sign in again.',
+        false,
+        'session_ended',
+      );
+    try {
+      return pairing.confirmRequest(
+        requestId,
+        { kind: 'operator-passkey', passkeyId, sessionId },
+        binding,
+        {
+          scope,
+          matchNumber,
+          mayDeny: true,
+          onMismatch: recordMismatch('operator-passkey'),
+        },
+      );
+    } catch (error) {
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'match_number_mismatch'
+      )
+        throw new ConsentCommitRefusedError(
+          pairingApprovalCopy.mismatchTitle,
+          false,
+          error.code,
+        );
+      if (
+        error instanceof DevicePairingError &&
+        (error.code === 'request_decided' || error.code === 'request_not_found')
+      )
+        throw new ConsentCommitRefusedError(
+          pairingApprovalCopy.decided,
+          false,
+          'not_pending',
+        );
+      throw error;
+    }
+  };
   app.get('/api/pairing/requests', async (c) => {
     try {
       await options.relayEnrollment?.cleanupExpired();
     } catch {
       return c.json({ error: 'pairing_unavailable' }, 503);
     }
-    return c.json({ requests: pairing.listRequests() });
+    return c.json({
+      requests: pairing.listRequests().map((request) => {
+        if (
+          request.status !== 'pending' ||
+          pairing.isRelayEnrollmentRequest(request.requestId)
+        )
+          return request;
+        const decision = options.pairingDecisionFor?.(c.req.raw, {
+          kind: request.kind ?? 'device',
+          scope: request.scope,
+          requireAccountBinding: request.requireAccountBinding,
+        });
+        return decision?.numberEntry
+          ? { ...request, numberEntry: decision.numberEntry }
+          : request;
+      }),
+    });
   });
   app.post('/api/pairing/requests/:requestId/account-consent', async (c) => {
     if (isAgentOriginatedRequest(c.req.raw))
       return c.json({ error: 'authentication_required' }, 403);
-    const body = await readPairingOfferJson(c.req.raw, new Set(['']));
-    if (!body || Object.keys(body).length !== 0)
-      return c.json({ error: 'invalid_request' }, 400);
+    const body = await readPairingOfferJson(
+      c.req.raw,
+      new Set(['', 'matchNumber']),
+    );
+    if (!body) return c.json({ error: 'invalid_request' }, 400);
+    if (Object.hasOwn(body, 'matchNumber'))
+      return c.json(MATCH_NUMBER_ON_PASSKEY_PAGE, 400);
     const requestId = c.req.param('requestId');
     const accountAuthentication = options.accountAuthentication;
     const snapshot = (): ConsentTargetSnapshot | null => {
@@ -17252,7 +18684,7 @@ export function configureDevicePairingHostRoutes(
       target,
       `Approve access for “${request.deviceName}” and link it to this account.`,
       snapshot,
-      async (_passkeyId, _sessionId, assertCurrent) => {
+      async (passkeyId, sessionId, assertCurrent, matchNumber) => {
         const verified = await accountAuthentication.verifySessionReference(
           account.sessionId,
           new AbortController().signal,
@@ -17270,11 +18702,13 @@ export function configureDevicePairingHostRoutes(
             'target_changed',
           );
         }
-        const confirmation = pairing.confirmRequest(
+        const confirmation = approveWithPasskey(
           requestId,
-          { kind: 'presented-credential' },
+          passkeyId,
+          sessionId,
+          PAIRING_SCOPE_ORCHESTRATION_READ,
+          matchNumber,
           { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'account' },
-          { scope: PAIRING_SCOPE_ORCHESTRATION_READ },
         );
         return { ...confirmation, personBindingApproved: true };
       },
@@ -17293,15 +18727,28 @@ export function configureDevicePairingHostRoutes(
         { label: 'Account provider', detail: account.candidate.issuer },
         { label: 'Account ID', detail: account.candidate.subject },
       ],
+      request.deviceName,
     );
   });
   app.post('/api/pairing/requests/:requestId/confirm', async (c) => {
     const requestId = c.req.param('requestId');
+    const actor = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
+    if (
+      isAgentOriginatedRequest(c.req.raw) ||
+      (actor?.kind === 'internal' && actor.credential !== 'internal-token') ||
+      actor?.deviceKind === 'delegation'
+    )
+      return approvalRequiresOperator(c);
     if (operatorSession(c.req.raw)) {
       const body =
         c.req.raw.body === null
           ? {}
-          : await readPairingOfferJson(c.req.raw, new Set(['', 'scope']));
+          : await readPairingOfferJson(
+              c.req.raw,
+              new Set(['', 'scope', 'matchNumber', 'matchNumber,scope']),
+            );
+      if (body && Object.hasOwn(body, 'matchNumber'))
+        return c.json(MATCH_NUMBER_ON_PASSKEY_PAGE, 400);
       if (
         !body ||
         Object.keys(body).some((key) => key !== 'scope') ||
@@ -17339,7 +18786,7 @@ export function configureDevicePairingHostRoutes(
       return stepUp(
         c,
         targetFor(pending),
-        `Approve pairing for “${pending.deviceName}”.`,
+        `Approve access for “${pending.deviceName}”.`,
         () => {
           const current = pairing
             .listRequests()
@@ -17349,14 +18796,15 @@ export function configureDevicePairingHostRoutes(
             );
           return current ? targetFor(current) : null;
         },
-        async (_passkeyId, _sessionId, assertCurrent) => {
+        async (passkeyId, sessionId, assertCurrent, matchNumber) => {
           assertCurrent();
           return {
-            ...pairing.confirmRequest(
+            ...approveWithPasskey(
               requestId,
-              { kind: 'presented-credential' },
-              undefined,
-              { scope },
+              passkeyId,
+              sessionId,
+              scope,
+              matchNumber,
             ),
           };
         },
@@ -17372,21 +18820,16 @@ export function configureDevicePairingHostRoutes(
         deviceRequestedExtraScopes(scope).length
           ? 'This device can run commands or skip approval prompts.'
           : undefined,
+        undefined,
+        pending.deviceName,
       );
     }
-    // station#1490: the ONLY caller-identity signal this handler has. The
-    // granted-scope var is published by `runtime-http.ts` exclusively on the
-    // branch where a presented credential was verified AND satisfied the
-    // route's tier. Absence therefore means the request passed only through
-    // Station's exact internal-token attestation; it is never a bare
-    // loopback/SSH request, which runtime authentication rejects first.
-    // `DevicePairingService.confirmRequest` retains the downstream
-    // classification for this internal path.
     const approval: PairingApproval =
-      grantedPairingScope(c as unknown as PairingScopeContextStore) ===
-      undefined
-        ? { kind: 'unauthenticated' }
+      actor?.kind === 'internal'
+        ? { kind: 'unauthenticated', stationAttested: true }
         : { kind: 'presented-credential' };
+    if (!actor || options.isApprovalCurrent?.(c.req.raw) !== true)
+      return approvalRequiresOperator(c);
     try {
       // Existing bodyless approvals remain device-only. Identity binding is an
       // explicit operator action, never inferred from requester provenance.
@@ -17400,6 +18843,7 @@ export function configureDevicePairingHostRoutes(
       // What the approver keeps of the requested scope (the approval
       // surfaces' Limit access list); omitted keeps all of it.
       let grantedScope: string | undefined;
+      let matchNumber: unknown;
       if (c.req.raw.body !== null) {
         const body = await readPairingOfferJson(
           c.req.raw,
@@ -17409,6 +18853,13 @@ export function configureDevicePairingHostRoutes(
             'bindAccountIdentity',
             'scope',
             'bindVerifiedIdentity,scope',
+            'bindAccountIdentity,scope',
+            'matchNumber',
+            'matchNumber,scope',
+            'bindVerifiedIdentity,matchNumber',
+            'bindVerifiedIdentity,matchNumber,scope',
+            'bindAccountIdentity,matchNumber',
+            'bindAccountIdentity,matchNumber,scope',
           ]),
         );
         if (
@@ -17417,7 +18868,8 @@ export function configureDevicePairingHostRoutes(
             (key) =>
               key !== 'bindVerifiedIdentity' &&
               key !== 'bindAccountIdentity' &&
-              key !== 'scope',
+              key !== 'scope' &&
+              key !== 'matchNumber',
           ) ||
           (body.scope !== undefined && typeof body.scope !== 'string') ||
           (body.bindVerifiedIdentity !== undefined &&
@@ -17434,6 +18886,7 @@ export function configureDevicePairingHostRoutes(
         if (options.isApprovalCurrent?.(c.req.raw) !== true) {
           return approvalRequiresOperator(c);
         }
+        matchNumber = body.matchNumber;
         if (typeof body.scope === 'string') grantedScope = body.scope;
         if (body.bindVerifiedIdentity === true) {
           const actor = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
@@ -17591,12 +19044,13 @@ export function configureDevicePairingHostRoutes(
       }
       const request =
         relayConfirmation ??
-        pairing.confirmRequest(
-          requestId,
-          approval,
-          bindingApproval,
-          grantedScope === undefined ? undefined : { scope: grantedScope },
-        );
+        pairing.confirmRequest(requestId, approval, bindingApproval, {
+          scope: grantedScope,
+          matchNumber,
+          mayDeny:
+            options.mayDenyPairingRequest?.(c.req.raw, requestId) === true,
+          onMismatch: recordMismatch(approval.kind),
+        });
       devicePairingRequests.add(1, {
         source: request.source,
         outcome: 'approved',
@@ -17653,6 +19107,27 @@ export function configureDevicePairingHostRoutes(
         error.code === 'approval_requires_operator'
       )
         return approvalRequiresOperator(c);
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'match_number_required'
+      ) {
+        return c.json(
+          {
+            error: error.code,
+            message: pairingUpgradeCopy.match_number_required,
+          },
+          400,
+        );
+      }
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'match_number_invalid'
+      ) {
+        return c.json(
+          { error: error.code, message: pairingApprovalCopy.incomplete },
+          400,
+        );
+      }
       return c.json(
         { error: pairingErrorCode(error) },
         pairingErrorStatus(error),
@@ -18405,6 +19880,184 @@ export function configureDevicePairingHostRoutes(
         pairingErrorStatus(error),
       );
     }
+  });
+
+  // Allowed addresses: the web addresses whose pages may pair a device with
+  // this Station using a code. The list widens who may ask to pair (never who
+  // may call the API), so only the operator may change it: the host's operator credential, or an operator
+  // passkey session, which confirms an addition with the passkey. A device
+  // with device administration may read the list but never change it.
+  const allowedAddresses = options.allowedAddresses;
+  const auditAllowedAddress = (
+    action: AllowedAddressAuditRecord['action'],
+    actor: AllowedAddressAuditRecord['actor'],
+  ): void => {
+    try {
+      options.auditAllowedAddress?.({
+        event: 'station.allowed_address.changed',
+        action,
+        actor,
+        timestamp: Date.now(),
+      });
+    } catch {
+      // A dropped observation cannot undo a committed change.
+    }
+  };
+  const allowedAddressBody = async (request: Request) => {
+    const body = await readPairingOfferJson(request, new Set(['origin']));
+    return body ? parseAllowedAddress(body.origin) : null;
+  };
+  // The operator's session cookie rides on every request a browser sends, so a
+  // change made with it must name one of Station's own pages as its Origin: a
+  // page on any other address cannot add or remove, whatever else admits it.
+  const fromStationPage = async (request: Request): Promise<boolean> => {
+    const origin = request.headers.get('origin');
+    return (
+      origin !== null &&
+      (await allowedAddresses!.isStationPage(origin).catch(() => false))
+    );
+  };
+  const fixedAllowedAddresses = async () => {
+    const fixed = allowedAddresses!.fixed();
+    const served = await options.resolveOwnedIngressOrigins?.().catch(() => []);
+    return {
+      own: [...new Set([...fixed.own, ...(served ?? [])])],
+      startup: fixed.startup,
+    };
+  };
+  // What adding and removing share before they differ: who is asking, that a
+  // session's request comes from one of Station's own pages, the address named
+  // and the addresses Station keeps fixed. A refusal is returned as the answer.
+  const allowedAddressChange = async (c: Context) => {
+    const request = c.req.raw;
+    const session = operatorSession(request);
+    const operator = currentOperator(c, request);
+    if (!operator && !session)
+      return { refusal: operatorRequired(c, 'operator_session_required') };
+    if (session && !(await fromStationPage(request)))
+      return { refusal: c.json({ error: 'origin_forbidden' }, 403) };
+    const origin = await allowedAddressBody(request);
+    if (!origin) return { refusal: c.json({ error: 'invalid_address' }, 400) };
+    return {
+      origin,
+      operator,
+      session,
+      fixed: await fixedAllowedAddresses(),
+    };
+  };
+  app.get('/api/pairing/allowed-addresses', async (c) => {
+    if (!allowedAddresses) return c.json({ error: 'not_found' }, 404);
+    const request = c.req.raw;
+    if (
+      !currentOperator(c, request) &&
+      !currentDeviceAccessApproval(c, request) &&
+      !operatorSession(request)
+    )
+      return c.json({ error: 'authentication_required' }, 401);
+    const fixed = await fixedAllowedAddresses();
+    c.header('Cache-Control', 'no-store');
+    return c.json({
+      addresses: [
+        ...fixed.own.map((origin) => ({ origin, kind: 'own' as const })),
+        ...fixed.startup.map((origin) => ({
+          origin,
+          kind: 'startup' as const,
+        })),
+        // An added address that is also one of Station's own is listed once,
+        // under the more specific label.
+        ...allowedAddresses.store
+          .list()
+          .filter(
+            (entry) => ![...fixed.own, ...fixed.startup].includes(entry.origin),
+          )
+          .map((entry) => ({
+            origin: entry.origin,
+            kind: 'added' as const,
+            addedAt: entry.addedAt,
+          })),
+      ],
+      limit: ALLOWED_ADDRESS_LIMIT,
+      // Whether this caller may add or remove, so the page offers only what
+      // would go through.
+      viewerCanChange:
+        currentOperator(c, request) || !!operatorSession(request),
+    });
+  });
+  app.post('/api/pairing/allowed-addresses', async (c) => {
+    if (!allowedAddresses) return c.json({ error: 'not_found' }, 404);
+    const change = await allowedAddressChange(c);
+    if ('refusal' in change) return change.refusal;
+    const { origin, session, fixed } = change;
+    if (
+      [...fixed.own, ...fixed.startup].includes(origin) ||
+      allowedAddresses.store.origins().includes(origin)
+    )
+      return c.json({ error: 'address_exists' }, 409);
+    if (allowedAddresses.store.list().length >= ALLOWED_ADDRESS_LIMIT)
+      return c.json({ error: 'address_limit_reached' }, 409);
+    const apply = (actor: AllowedAddressAuditRecord['actor']) => {
+      const result = allowedAddresses.store.add(origin, Date.now());
+      if (result.status !== 'added')
+        throw new ConsentCommitRefusedError(
+          result.status === 'exists'
+            ? 'That address is already allowed.'
+            : 'This Station already keeps as many allowed addresses as it allows.',
+          false,
+          'target_changed',
+        );
+      auditAllowedAddress('add', actor);
+      return {
+        status: 'added',
+        origin: result.address.origin,
+        addedAt: result.address.addedAt,
+      };
+    };
+    if (session) {
+      const targetFor = (): ConsentTargetSnapshot => ({
+        kind: 'allowed-address-change',
+        subject: origin,
+        fingerprint: JSON.stringify({ op: 'add', origin }),
+      });
+      return stepUp(
+        c,
+        targetFor(),
+        `Allow pages on ${origin} to connect with a code.`,
+        () =>
+          allowedAddresses.store.origins().includes(origin) ||
+          allowedAddresses.store.list().length >= ALLOWED_ADDRESS_LIMIT
+            ? null
+            : targetFor(),
+        (_passkeyId, _sessionId, assertCurrent) => {
+          assertCurrent();
+          return Promise.resolve(apply('operator-passkey'));
+        },
+        undefined,
+        [{ label: 'Address', detail: origin }],
+        "Pages on this address can connect a device to this Station with a code from this Station. That device can then use this Station from there, with the access it was given. Voice isn't available there.",
+      );
+    }
+    try {
+      return c.json(apply('operator-credential'), 201);
+    } catch {
+      return c.json({ error: 'address_exists' }, 409);
+    }
+  });
+  // A POST, not a DELETE with a body: a body on DELETE does not survive every
+  // proxy a Station sits behind.
+  app.post('/api/pairing/allowed-addresses/remove', async (c) => {
+    if (!allowedAddresses) return c.json({ error: 'not_found' }, 404);
+    const change = await allowedAddressChange(c);
+    if ('refusal' in change) return change.refusal;
+    const { origin, operator, fixed } = change;
+    if ([...fixed.own, ...fixed.startup].includes(origin))
+      return c.json({ error: 'address_fixed' }, 409);
+    if (!allowedAddresses.store.remove(origin))
+      return c.json({ error: 'address_not_found' }, 404);
+    auditAllowedAddress(
+      'remove',
+      operator ? 'operator-credential' : 'operator-passkey',
+    );
+    return c.json({ status: 'removed', origin });
   });
 }
 

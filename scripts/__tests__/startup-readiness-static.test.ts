@@ -352,15 +352,18 @@ describe('desktop startup readiness static boundary', () => {
   it('registers every startup-readiness command the native adapter invokes', () => {
     const lib = read('src-desktop/src/lib.rs');
     const adapter = read('src-ui/src/platform/native/tauri.ts');
-    const handlerStart = lib.indexOf(
-      '#[cfg(not(mobile))]\n    let builder = builder.invoke_handler(tauri::generate_handler![',
+    const handler =
+      /let desktop_invoke_handler\b[^=]*=\s*tauri::generate_handler!\[([\s\S]*?)\];/.exec(
+        lib,
+      )?.[1];
+    expect(handler).toBeDefined();
+    expect(lib).toMatch(
+      /builder\.invoke_handler\(move \|invoke:[^\n]*\{[\s\S]*?desktop_invoke_handler\(invoke\)\s*\}\);/,
     );
-    expect(handlerStart).toBeGreaterThanOrEqual(0);
-    const handler = lib.slice(handlerStart, lib.indexOf(']);', handlerStart));
     // Only a whole entry line counts: a commented-out entry does not, and an
     // entry gated by a `#[cfg(...)]` attribute line is not unconditionally
     // registered.
-    const handlerLines = handler.split('\n');
+    const handlerLines = (handler ?? '').split('\n');
     const registered = new Set(
       handlerLines.flatMap((line, index) => {
         const entry = /^\s*(?:[a-z_]+::)*([a-z_]+),?\s*$/.exec(line);

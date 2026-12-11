@@ -1,0 +1,7 @@
+{
+  "revision": "89bf2db56fa3f6ba40b49b3e39504d811808e5fe",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Checked the Task Overview and dispatch descriptions against the existing workspace. The new field is an explanation after worktree finalization.","inputs":["docs/reference/station-docs.md","packages/contracts/src/task-graph.ts"]}
+  ]
+}

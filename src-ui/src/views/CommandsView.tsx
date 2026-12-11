@@ -4,6 +4,7 @@ import { Button } from '../components/Button';
 import { newChatFallbackAgent } from '../components/modals/new-chat-modal-utils';
 import { useNewChatDefaultChoices } from '../components/NewChatDefaultChooser';
 import { PageRow } from '../components/PageRow';
+import { Tag } from '../components/Tag';
 import { activeChatsStore } from '../contexts/ActiveChatsContext';
 import { useAgents } from '../contexts/AgentsContext';
 import { useModels } from '../contexts/ModelsContext';
@@ -17,7 +18,7 @@ import './page-layout.css';
 
 /** What each row IS, by where it came from. */
 const SOURCE_LABEL = {
-  builtin: 'Builtin',
+  builtin: 'Built in',
   skill: 'Skill',
   custom: 'Authored',
   acp: 'Engine',
@@ -134,9 +135,7 @@ export function CommandsView() {
               description={command.description}
               status={
                 <div className="commands-view__status">
-                  <span className="commands-view__source">
-                    {SOURCE_LABEL[command.source ?? 'builtin']}
-                  </span>
+                  <Tag>{SOURCE_LABEL[command.source ?? 'builtin']}</Tag>
                   <span
                     className={
                       usable

@@ -22,7 +22,8 @@
  * records a value nor inherits one.
  */
 import { renameSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { realpath } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import {
@@ -35,12 +36,22 @@ import {
   resolveProjectChatApprovalDefault,
 } from '@kontourai/station-contracts/project-chat-defaults';
 import {
+  resolveWorkspaceIsolationMode,
+  type WorkspaceIsolationMode,
+} from '@kontourai/station-contracts/workspace-isolation';
+import {
   mutateJsonFileWithGuardedRead,
   readJsonFile,
   readTextFileBounded,
 } from '@kontourai/station-shared/json-file-storage';
+import { withinDeadline } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
+import { expandTilde } from '../../utils/paths.js';
+import {
+  readProjectRepository,
+  repositoryHasHeadCommit,
+} from './git-read-repository.js';
 
 const logger = createLogger({ name: 'project-chat-defaults' });
 
@@ -51,6 +62,89 @@ const LABEL = 'Project chat last-used record';
 const MAX_ENTRIES = 256;
 /** One per Agent, newest first. */
 const MAX_MODELS_PER_ENTRY = 16;
+const WORKTREE_BASE_TIMEOUT_MS = 1_500;
+const WORKTREE_BASE_GIT_TIMEOUT_MS = 750;
+const WORKTREE_BASE_READ_TIMEOUT_MS = 2_000;
+const WORKTREE_BASE_TTL_MS = 1_000;
+const MAX_WORKTREE_BASE_ANSWERS = 256;
+
+type WorktreeBase = NonNullable<ProjectChatDefaultsView['worktreeBase']>;
+const worktreeBaseReads = new Map<string, Promise<WorktreeBase>>();
+const worktreeBaseAnswers = new Map<
+  string,
+  { value: WorktreeBase; expiresAt: number }
+>();
+
+async function checkWorktreeBase(
+  folder: string,
+  signal: AbortSignal,
+): Promise<WorktreeBase> {
+  const root = await realpath(folder);
+  signal.throwIfAborted();
+  const cached = worktreeBaseAnswers.get(root);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  worktreeBaseAnswers.delete(root);
+  const pending = worktreeBaseReads.get(root);
+  if (pending) return pending;
+
+  // A caller can stop waiting without cancelling the shared read.
+  const readDeadline = AbortSignal.timeout(WORKTREE_BASE_READ_TIMEOUT_MS);
+  const read = readProjectRepository(
+    root,
+    root,
+    {
+      index: false,
+      signal: readDeadline,
+      timeoutMs: WORKTREE_BASE_GIT_TIMEOUT_MS,
+    },
+    (repo) => repositoryHasHeadCommit(repo, WORKTREE_BASE_GIT_TIMEOUT_MS),
+  )
+    .then<WorktreeBase>((result) => {
+      if (readDeadline.aborted) return 'unchecked';
+      let value: WorktreeBase = 'unchecked';
+      if (result.ok) value = result.value ? 'commit' : 'no-commits';
+      worktreeBaseAnswers.set(root, {
+        value,
+        expiresAt: Date.now() + WORKTREE_BASE_TTL_MS,
+      });
+      if (worktreeBaseAnswers.size > MAX_WORKTREE_BASE_ANSWERS) {
+        const oldest = worktreeBaseAnswers.keys().next().value;
+        if (oldest !== undefined) worktreeBaseAnswers.delete(oldest);
+      }
+      return value;
+    })
+    .finally(() => worktreeBaseReads.delete(root));
+  worktreeBaseReads.set(root, read);
+  return read;
+}
+
+export async function readProjectChatWorktreeBase(
+  project: ProjectConfig,
+  stationDefault: WorkspaceIsolationMode | undefined,
+): Promise<ProjectChatDefaultsView['worktreeBase']> {
+  if (
+    resolveWorkspaceIsolationMode(
+      project.defaultWorkspaceIsolation,
+      stationDefault,
+    ) !== 'worktree'
+  )
+    return undefined;
+  const folder = expandTilde(project.workingDirectory?.trim() ?? '');
+  if (!folder) return 'unchecked';
+  const controller = new AbortController();
+  try {
+    return await withinDeadline(
+      checkWorktreeBase(resolve(folder), controller.signal),
+      WORKTREE_BASE_TIMEOUT_MS,
+      () => {
+        controller.abort();
+        return 'unchecked' as const;
+      },
+    );
+  } catch {
+    return 'unchecked';
+  }
+}
 
 export interface LastUsedEntry {
   projectId: string;
@@ -193,9 +287,7 @@ export function fitDocument(document: LastUsedDocument): LastUsedDocument {
 }
 
 /**
- * Whether a session start is a person's own interactive chat in a Project:
- * the only kind that records a last-used value and the only kind that
- * inherits one.
+ * Whether a session start is a person's own interactive chat.
  *
  * - `personChatStart` is set only by the `/chat` route, from the request
  *   ({@link isPersonChatRequest}), and carried by the foreground seam
@@ -206,7 +298,7 @@ export function fitDocument(document: LastUsedDocument): LastUsedDocument {
  * - Not a resume: a continuation's child session re-runs what its
  *   conversation already chose.
  */
-export function isPersonChatStart(
+export function isInteractivePersonStart(
   input: { metadata?: Record<string, unknown>; resumeCursor?: unknown },
   context: {
     userId?: string;
@@ -222,8 +314,19 @@ export function isPersonChatStart(
     context.ownerAttribution === undefined &&
     input.resumeCursor === undefined &&
     input.metadata?.delegation === undefined &&
-    nonEmpty(input.metadata?.projectSlug) &&
     nonEmpty(context.userId)
+  );
+}
+
+/** Only interactive starts in a Project can record or inherit last-used values. */
+export function isPersonChatStart(
+  input: Parameters<typeof isInteractivePersonStart>[0],
+  context: Parameters<typeof isInteractivePersonStart>[1],
+  internal: Parameters<typeof isInteractivePersonStart>[2],
+): boolean {
+  return (
+    nonEmpty(input.metadata?.projectSlug) &&
+    isInteractivePersonStart(input, context, internal)
   );
 }
 

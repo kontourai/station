@@ -1,0 +1,9 @@
+{
+  "revision": "9e7007edd669dd4af9e52b5ab810ebcc8a1c6c3b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the merged Agent and model panel against the shared agent-scoped picker, runtime settings, and the selected engine catalog. Opening Model closes setup and uses its visible composer trigger for position and return focus, including when Details opens the picker directly. The Agent handoff and Queue and Steer use the existing controls.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the merged Agent and model panel against the shared agent-scoped picker, runtime settings, and the selected engine catalog. Opening Model closes setup and uses its visible composer trigger for position and return focus, including when Details opens the picker directly. The Agent handoff and Queue and Steer use the existing controls.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

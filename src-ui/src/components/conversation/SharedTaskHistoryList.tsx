@@ -5,6 +5,7 @@ import { Button } from '../Button';
 import { RoomAvatar } from '../room/RoomAvatar';
 import { RoomMessageText } from '../room/RoomMessageText';
 import { Empty, ErrorState, SkeletonList } from '../state';
+import { Tag } from '../Tag';
 import './SharedTaskHistoryList.css';
 
 type HistoryPage = ProjectSharedTaskHistory | ProjectTaskRoomBrowserHistory;
@@ -89,9 +90,7 @@ export function SharedTaskHistoryRecord({
           {!grouped && (
             <>
               <strong>{authorLabel}</strong>
-              {record.actor.kind === 'agent' && (
-                <span className="task-room-agent-badge">Agent</span>
-              )}
+              {record.actor.kind === 'agent' && <Tag>Agent</Tag>}
             </>
           )}
           {header}
@@ -186,7 +185,7 @@ export function SharedTaskHistoryList<T extends HistoryRecord>({
       variant="compact"
       title={
         records.length
-          ? 'Couldn’t load more history.'
+          ? "Couldn't load more history."
           : 'Shared history is unavailable.'
       }
       action={<Button onClick={onRetry}>Retry</Button>}

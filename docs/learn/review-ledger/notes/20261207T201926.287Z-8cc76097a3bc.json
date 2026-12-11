@@ -1,0 +1,7 @@
+{
+  "revision": "4797c2c4251cb0fdbaf2efd2298b7e4f0a479e7f",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Documented the autopilot-mode personal-Station Feature Preview row accurately reflecting workspace confinement, bounded expiry, revocation, and hard security boundaries.","inputs":["docs/user/settings.md"]}
+  ]
+}

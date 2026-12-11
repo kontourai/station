@@ -8,6 +8,7 @@ import {
 } from '../ResponsiveDialogSurface';
 import { ChatDockMobileConnection } from './ChatDockMobileConnection';
 import type { ChatDockMobileOverflowActions } from './ChatDockMobileHeader';
+import { SideChatBackMenuRow } from './SideChatBackLink';
 
 function ConversationStatsItem({
   stats,
@@ -27,10 +28,10 @@ function ConversationStatsItem({
       aria-haspopup="dialog"
       // Named explicitly, like Clear project scope: an inline hint's text
       // joins the label's with no separator in the computed name.
-      aria-label={share ? `Conversation stats — ${share}` : undefined}
+      aria-label={share ? `Usage — ${share}` : undefined}
       onClick={onSelect}
     >
-      Conversation stats
+      Usage
       {share && (
         <span className="composer-actions-menu__item-hint" aria-hidden="true">
           {share}
@@ -90,6 +91,9 @@ export function ChatDockMobileOverflowSheet({
         role="menu"
         aria-label="Chat actions"
       >
+        {overflow.sideChatParent && (
+          <SideChatBackMenuRow parent={overflow.sideChatParent} run={run} />
+        )}
         {onNewChat && (
           <button
             type="button"
@@ -160,7 +164,7 @@ export function ChatDockMobileOverflowSheet({
             aria-checked={Boolean(action.checked)}
             className="composer-actions-menu__item"
             onClick={(event) => {
-              const trigger = event.currentTarget;
+              const trigger = returnFocusTarget ?? event.currentTarget;
               run(() => action.onSelect(trigger));
             }}
           >

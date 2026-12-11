@@ -65,7 +65,7 @@ function shortcutRefusal(
   const phase = conversationOpenPhase(chat);
   if (phase === 'busy' && isTurnInFlight(chat)) return undefined;
   return phase === 'resolving'
-    ? 'This chat is still opening. Try again in a moment.'
+    ? 'This chat is still opening.'
     : "This chat can't take messages right now.";
 }
 

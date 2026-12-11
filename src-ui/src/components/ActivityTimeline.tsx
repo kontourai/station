@@ -1,9 +1,15 @@
 import { MS_PER_DAY } from '@kontourai/station-contracts/time';
+import type { DailyStats } from '@kontourai/station-contracts/usage-stats';
 import { useActivityUsageQuery } from '@kontourai/station-sdk';
 import { useState } from 'react';
+import {
+  formatUsdBreakdown,
+  useShowEstimatedCosts,
+} from '../lib/cost-formatting';
 import './ActivityTimeline.css';
 import { describeReadFailure, ErrorState, SkeletonBlock } from './state';
 import { describeDailyHistoryGap } from './usage-stats/period';
+import { legacyCostEstimate } from './usage-stats/utils';
 
 // Series rungs are theme tokens, not literals (#2140). These were the dark
 // chart palette written into `style={}`, which the theme cannot reach, so the
@@ -27,6 +33,7 @@ function shortAgent(a: string) {
 }
 
 export function ActivityTimeline() {
+  const showEstimates = useShowEstimatedCosts();
   const [fromDate, setFromDate] = useState(() =>
     fmt(new Date(Date.now() - 13 * MS_PER_DAY)),
   );
@@ -50,7 +57,7 @@ export function ActivityTimeline() {
   if (isError) {
     return (
       <ErrorState
-        title="Could not load activity"
+        title="Couldn't load activity"
         description={describeReadFailure(error)}
         action={
           <button type="button" onClick={() => refetch()}>
@@ -71,11 +78,20 @@ export function ActivityTimeline() {
   }
 
   const agentSet = new Set<string>();
-  for (const day of Object.values(data.byDate) as Array<{
-    byAgent: Record<string, number>;
-  }>) {
+  let reportedCost: number | undefined;
+  let estimatedCost: number | undefined;
+  for (const day of Object.values(data.byDate) as DailyStats[]) {
     for (const a of Object.keys(day.byAgent)) agentSet.add(a);
+    if (day.reportedCostUsd !== undefined)
+      reportedCost = (reportedCost ?? 0) + day.reportedCostUsd;
+    const estimate = day.estimatedCostUsd ?? legacyCostEstimate(day);
+    if (estimate !== undefined) estimatedCost = (estimatedCost ?? 0) + estimate;
   }
+  const totalCost = formatUsdBreakdown(
+    reportedCost,
+    estimatedCost,
+    showEstimates,
+  );
   const agents = Array.from(agentSet);
   const agentColorMap: Record<string, string> = {};
   agents.forEach((a, i) => {
@@ -86,7 +102,16 @@ export function ActivityTimeline() {
     1,
     ...dates.map((d) => data.byDate[d]?.messages || 0),
   );
-  const hoverDay = hoverDate ? data.byDate[hoverDate] : null;
+  const hoverDay: DailyStats | undefined = hoverDate
+    ? data.byDate[hoverDate]
+    : undefined;
+  const hoverCost =
+    hoverDay &&
+    formatUsdBreakdown(
+      hoverDay.reportedCostUsd,
+      hoverDay.estimatedCostUsd ?? legacyCostEstimate(hoverDay),
+      showEstimates,
+    );
   const historyGap = describeDailyHistoryGap(
     data.lifetime?.engineUsageCoverage,
     data.snapshot,
@@ -147,9 +172,9 @@ export function ActivityTimeline() {
             <span>
               Avg/Day: <strong>{(rs?.avgPerDay ?? 0).toFixed(1)} msgs</strong>
             </span>
-            {(rs?.totalCost ?? 0) > 0 && (
+            {totalCost && (
               <span>
-                Cost: <strong>${rs.totalCost.toFixed(2)}</strong>
+                Cost: <strong>{totalCost}</strong>
               </span>
             )}
           </div>
@@ -169,8 +194,7 @@ export function ActivityTimeline() {
               })}
             </div>
             <div className="timeline-tooltip-stats">
-              ({hoverDay.messages} messages · ${(hoverDay.cost ?? 0).toFixed(2)}
-              )
+              ({hoverDay.messages} messages{hoverCost && ` · ${hoverCost}`})
             </div>
             {Object.entries(hoverDay.byAgent)
               .sort(([, a], [, b]) => (b as number) - (a as number))

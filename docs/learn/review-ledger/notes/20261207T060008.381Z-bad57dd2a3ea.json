@@ -1,0 +1,101 @@
+{
+  "revision": "538e45643d1df619cd3906da6f0cea8d584376ad",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the saved environment and ACP Launch fields against the projection, Settings write, setup form and engine launch. The guide describes names or configured status, value replacement, and retention across an edit.","inputs":["docs/guides/connections.md","packages/contracts/src/tool.ts","src-server/services/connections/connection-env.ts","src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx","src-ui/src/components/acp-connections/useACPConnectionSetupOwner.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked native connection list, detail, inventory and Settings responses, as well as ACP connection reads and writes. The documented configured markers and update semantics match the route handlers.","inputs":["docs/reference/api.md","packages/contracts/src/connection.ts","packages/contracts/src/tool.ts","src-server/routes/connections/connections.ts","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked config reads through Station and through the local file fallback. Both render the engine environment names without the values. The connection and ACP commands print the corresponding Station projections.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the ACP SDK query and update payloads. The read model exposes the configured markers and an omitted arguments edit preserves the saved arguments.","inputs":["docs/reference/sdk.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the connection route scopes, account-device allowlist and Settings and Control projections. The documented redaction applies to remote representations and logs. The engine launcher and local home keep the saved values.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the pure engine environment projection against the connection API. It emits the configured names and drops raw values from the response.","inputs":["packages/contracts/src/connection.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the ACP routes against the module map. They continue to own launch configuration and connection state. The shared response view exposes configured markers for saved arguments.","inputs":["src-server/routes/connections/acp.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the ACP setup stage claims and the editor. The same launch setup remains available and existing arguments appear as configured, with actions to clear or replace them.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the ACP setup stage claims and the editor. The same launch setup remains available and existing arguments appear as configured, with actions to clear or replace them.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the ACP setup stage claims and the editor. The same launch setup remains available and existing arguments appear as configured, with actions to clear or replace them.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the ACP setup stage claims and the editor. The same launch setup remains available and existing arguments appear as configured, with actions to clear or replace them.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the automation design citation. The threat-model update concerns engine connection response values; the cited automation admission and authority requirements still apply.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the integrating and Terminal design citations against the API edit. The change describes engine connection and Settings projections. The terminal and integration request and authentication paths are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the integrating and Terminal design citations against the API edit. The change describes engine connection and Settings projections. The terminal and integration request and authentication paths are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/architecture.md","note":"Checked cited connection and tool shapes. The configured environment marker is on the agent connection config projection. Connection identity, engine selection and tool routing use the same fields.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked cited connection and tool shapes. The configured environment marker is on the agent connection config projection. Connection identity, engine selection and tool routing use the same fields.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked cited connection and tool shapes. The configured environment marker is on the agent connection config projection. Connection identity, engine selection and tool routing use the same fields.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked cited connection and tool shapes. The configured environment marker is on the agent connection config projection. Connection identity, engine selection and tool routing use the same fields.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked cited connection and tool shapes. The configured environment marker is on the agent connection config projection. Connection identity, engine selection and tool routing use the same fields.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked cited connection and tool shapes. The configured environment marker is on the agent connection config projection. Connection identity, engine selection and tool routing use the same fields.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked cited connection and tool shapes. The configured environment marker is on the agent connection config projection. Connection identity, engine selection and tool routing use the same fields.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"README.md","note":"Checked the CLI citation across setup, integration and triage documentation. The reference change concerns saved engine environment presentation in config reads. Command invocation, targeting and triage behavior still match.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the CLI citation across setup, integration and triage documentation. The reference change concerns saved engine environment presentation in config reads. Command invocation, targeting and triage behavior still match.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the CLI citation across setup, integration and triage documentation. The reference change concerns saved engine environment presentation in config reads. Command invocation, targeting and triage behavior still match.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the CLI citation across setup, integration and triage documentation. The reference change concerns saved engine environment presentation in config reads. Command invocation, targeting and triage behavior still match.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the CLI citation across setup, integration and triage documentation. The reference change concerns saved engine environment presentation in config reads. Command invocation, targeting and triage behavior still match.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked SDK ownership and caller guidance against the ACP query and update contract change. Existing client setup and package boundaries still apply.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked SDK ownership and caller guidance against the ACP query and update contract change. Existing client setup and package boundaries still apply.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/endpoints.md","note":"Checked the endpoint reference against the Settings schema addition. Its route and methods are unchanged. The response schema now describes the configured names.","inputs":["src-server/openapi/spec.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked machine relationship claims against the connection guide update. The guide adds redacted representations and secret-retention behavior; the documented access scopes still match.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked native connection route ownership and the API reference. The handlers return names in place of environment values, and a save restores selected values inside the configuration mutation.","inputs":["src-server/routes/connections/connections.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked native connection route ownership and the API reference. The handlers return names in place of environment values, and a save restores selected values inside the configuration mutation.","inputs":["src-server/routes/connections/connections.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the launch and setup citations. The runtime still sanitizes and applies stored variables at spawn. The new projection exposes their names and the write path preserves selected values within the saved launch target.","inputs":["src-server/services/connections/connection-env.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the launch and setup citations. The runtime still sanitizes and applies stored variables at spawn. The new projection exposes their names and the write path preserves selected values within the saved launch target.","inputs":["src-server/services/connections/connection-env.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the launch and setup citations. The runtime still sanitizes and applies stored variables at spawn. The new projection exposes their names and the write path preserves selected values within the saved launch target.","inputs":["src-server/services/connections/connection-env.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the launch and setup citations. The runtime still sanitizes and applies stored variables at spawn. The new projection exposes their names and the write path preserves selected values within the saved launch target.","inputs":["src-server/services/connections/connection-env.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the Settings design against the live and offline CLI reads. The new projection runs before printing local settings; the source selection and settings write routes still work as described.","inputs":["packages/cli/src/commands/config.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the Settings and access citations against the changed projection and storage mutator. The response and update log omit engine environment values. Log-level transactions, telemetry writes and scope admission are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the Settings and access citations against the changed projection and storage mutator. The response and update log omit engine environment values. Log-level transactions, telemetry writes and scope admission are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Settings and access citations against the changed projection and storage mutator. The response and update log omit engine environment values. Log-level transactions, telemetry writes and scope admission are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Settings and access citations against the changed projection and storage mutator. The response and update log omit engine environment values. Log-level transactions, telemetry writes and scope admission are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the Settings and access citations against the changed projection and storage mutator. The response and update log omit engine environment values. Log-level transactions, telemetry writes and scope admission are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Settings and access citations against the changed projection and storage mutator. The response and update log omit engine environment values. Log-level transactions, telemetry writes and scope admission are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the Settings and access citations against the changed projection and storage mutator. The response and update log omit engine environment values. Log-level transactions, telemetry writes and scope admission are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Checked the telemetry citations. The added test exercises engine environment redaction and persistence; it leaves the cited telemetry test behavior unchanged.","inputs":["src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the telemetry citations. The added test exercises engine environment redaction and persistence; it leaves the cited telemetry test behavior unchanged.","inputs":["src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the proxy selection and engine sign-in description. Hidden custom environment names are recognized as configured and the existing route selectors still replace custom overrides when chosen.","inputs":["src-ui/src/views/engines/EngineRunsThrough.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked setup and repair behavior against the owner hook. Reading an ACP record initializes configured status, and an omitted arguments edit leaves the stored arguments intact.","inputs":["src-ui/src/components/acp-connections/useACPConnectionSetupOwner.ts"]}
+  ]
+}

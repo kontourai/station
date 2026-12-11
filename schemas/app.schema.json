@@ -289,6 +289,11 @@
       "default": false,
       "description": "Publish the bound API listener to nearby private LAN devices through DNS-SD. Disabled by default; discovery never grants access."
     },
+    "lanListenerEnabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "With the lan-listener Feature Preview, add plain-HTTP API listeners on this computer's private IPv4 addresses beside a loopback-only listener. Disabled by default; changing it requires the Station operator, and a managed policy without remote clients refuses it."
+    },
     "stationName": {
       "type": "string",
       "minLength": 1,
@@ -339,6 +344,21 @@
     "registryUrl": {
       "type": "string",
       "description": "Source URL for the agents/skills/plugins registry catalog."
+    },
+    "modelConnectionFallbacks": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": { "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$" },
+      "additionalProperties": {
+        "type": "array",
+        "maxItems": 8,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+        }
+      },
+      "description": "Operator-configured list of fallback Model Connection IDs for each primary connection. Station tries them in order when the Provider failover preview is enabled."
     },
     "defaultLLMProvider": {
       "type": "string",

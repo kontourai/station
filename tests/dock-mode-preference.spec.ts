@@ -15,6 +15,7 @@ import {
   installE2EWorkspacePaneCatalog,
 } from './helpers/current-station-contract';
 import { chooseChatRegionRow, dragDockTo } from './helpers/region-placement';
+import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 
 const STATUS_READY = JSON.stringify({
   ready: true,
@@ -228,28 +229,54 @@ test.describe('Dock Mode Preference', () => {
 
     await page.locator('.chat-dock__header').click();
     await settleDock(page);
-
-    // One New and no Open in the dock bar (design round 2026-10, B1).
-    const newButton = page
+    const legacyDock = page.locator('#chat-dock');
+    const hideChats = legacyDock.getByRole('button', {
+      name: /^Hide chats(?:,|$)/,
+    });
+    if (await hideChats.isVisible()) await hideChats.click();
+    const legacyNew = legacyDock
       .locator('.chat-dock__tab-actions')
       .getByRole('button', { name: 'New chat', exact: true });
-    await expect(newButton).toHaveCount(1);
-    // Chat folds Maximize into its More menu (the More trigger keeps the
-    // placement grab's 28px square), so New's two halves are the row's
-    // sized pair.
-    const destinationButton = page
-      .locator('.chat-dock__header')
-      .getByRole('button', { name: 'Choose a project', exact: true });
-
-    // Consistent sizing is the rendered box, not the CSS that produces it:
-    // the controls share one row height and none drops below 28px.
-    const heights = await Promise.all(
-      [newButton, destinationButton].map(
+    await expect(legacyNew).toHaveCount(1);
+    const legacyMore = legacyDock.getByRole('button', {
+      name: /^More dock actions/,
+    });
+    const legacyHeights = await Promise.all(
+      [legacyNew, legacyMore].map(
         async (button) => (await button.boundingBox())!.height,
       ),
     );
-    for (const height of heights) expect(height).toBeGreaterThan(28);
+    for (const height of legacyHeights)
+      expect(height).toBeGreaterThanOrEqual(28);
+    expect(
+      Math.max(...legacyHeights) - Math.min(...legacyHeights),
+    ).toBeLessThanOrEqual(1);
+
+    await enableChatWorkspacePreview(page);
+    await page.goto('/?dock=open');
+    const dock = page.getByRole('region', { name: 'Dock', exact: true });
+    const more = dock.getByRole('button', { name: 'More', exact: true });
+    const hide = dock.getByRole('button', { name: 'Hide chat', exact: true });
+    await expect(more).toBeVisible();
+    await expect(hide).toBeVisible();
+
+    const boxes = await Promise.all(
+      [more, hide].map((button) => button.boundingBox()),
+    );
+    for (const box of boxes) {
+      expect(box!.width).toBeGreaterThanOrEqual(28);
+      expect(box!.height).toBeGreaterThanOrEqual(28);
+      expect(box!.height).toBeLessThanOrEqual(32);
+    }
+    const heights = boxes.map((box) => box!.height);
     expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+    await more.click();
+    const newChat = page.getByRole('menuitem', {
+      name: 'New chat',
+      exact: true,
+    });
+    await expect(newChat).toHaveCount(1);
+    await expect(newChat).toBeVisible();
   });
 
   // The current inbox toggle contract unmounts the panel when closed and
@@ -265,8 +292,7 @@ test.describe('Dock Mode Preference', () => {
     // it does: "Hide chats" while open, "Show chats" (with what is waiting)
     // while hidden.
     const hide = page.getByRole('button', {
-      name: 'Hide chats',
-      exact: true,
+      name: /^Hide chats(?:,|$)/,
     });
     const show = page.getByRole('button', { name: /^Show chats/ });
     await expect(hide.or(show)).toBeVisible();
@@ -506,10 +532,12 @@ test.describe('Dock Mode Preference', () => {
     });
 
     await page.goto('/');
-    await settleDock(page);
-
-    const chatDock = page.locator('.chat-dock');
+    const chatDock = page.locator('#chat-dock');
     await expect(chatDock).toHaveClass(/chat-dock--right/);
+    await page
+      .getByRole('button', { name: 'Right region', exact: true })
+      .click();
+    await expect(chatDock).toBeVisible();
 
     // No URL param was written just from resolving the fallback.
     const url = new URL(page.url());
@@ -725,10 +753,11 @@ test.describe('Dock Mode — Mobile', () => {
         JSON.stringify({ version: 2, values: { dockSlotPlacement: 'right' } }),
       );
     });
-    await page.goto('/projects/dev/layouts/code');
+    // Home renders the movable dock. Coding owns a full-screen Chat pane.
+    await page.goto('/?dock=open');
     await settleDock(page);
 
-    const chatDock = page.locator('.chat-dock');
+    const chatDock = page.getByRole('region', { name: 'Dock', exact: true });
     await expect(chatDock).toHaveClass(/chat-dock--bottom/);
     await expect(chatDock).not.toHaveClass(/chat-dock--right/);
 

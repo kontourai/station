@@ -1,5 +1,10 @@
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { errors, expect, type Locator, type Page } from '@playwright/test';
-import type { AuthenticatedE2ERequest } from './authenticated-request';
+import {
+  type AuthenticatedE2ERequest,
+  test as authenticatedTest,
+} from './authenticated-request';
 
 /**
  * Shared seeding and locators for the redone Agents surfaces
@@ -206,6 +211,70 @@ export async function readyAgentConnections(
   );
 }
 
+const acpFixtureRoot = new URL(
+  '../../src-server/providers/__tests__/fixtures/',
+  import.meta.url,
+);
+
+/** Register a process through Station so readiness comes from its real ACP handshake. */
+export const testWithReadyEngine = authenticatedTest.extend<{
+  readyEngine: AgentConnectionRecord;
+  readyEngineArguments: string[];
+}>({
+  readyEngineArguments: [[], { option: true }],
+  readyEngine: [
+    async ({ authenticatedRequest, readyEngineArguments }, use) => {
+      const suffix = randomUUID();
+      const id = `e2e-agent-engine-${suffix}`;
+      const name = `E2E fixture engine ${suffix.slice(0, 8)}`;
+      try {
+        const created = await authenticatedRequest.post('/acp/connections', {
+          data: {
+            id,
+            name,
+            command: process.execPath,
+            args: [
+              fileURLToPath(new URL('fake-acp-agent.mjs', acpFixtureRoot)),
+              '--engine-profile',
+              fileURLToPath(
+                new URL('acp-engine-profiles/kiro.json', acpFixtureRoot),
+              ),
+              ...readyEngineArguments,
+            ],
+          },
+        });
+        expect(
+          created.status(),
+          'fixture engine registered through Station',
+        ).toBe(200);
+        await expect
+          .poll(
+            async () =>
+              (await readyAgentConnections(authenticatedRequest)).find(
+                (engine) => engine.id === id,
+              )?.name,
+            { timeout: 20_000 },
+          )
+          .toBe(name);
+        await use({ id, name });
+      } finally {
+        const removed = await authenticatedRequest.delete(
+          `/acp/connections/${id}`,
+        );
+        expect([200, 404], 'fixture engine released').toContain(
+          removed.status(),
+        );
+        const agent = await authenticatedRequest.delete(`/agents/${id}`);
+        expect([202, 404], 'fixture engine Agent released').toContain(
+          agent.status(),
+        );
+        await waitForAgentRemoved(authenticatedRequest, id);
+      }
+    },
+    { timeout: 60_000 },
+  ],
+});
+
 /** The rail row for `name`, as one `.split-pane__item-row` (row + trailing). */
 export function agentRow(page: Page, name: string): Locator {
   return page
@@ -266,15 +335,18 @@ export async function ensureChatDockOpen(page: Page): Promise<void> {
   const expand = page.getByRole('button', {
     name: /^(?:Expand chat(?: dock)?|Full screen chat|Show Chat)$/,
   });
-  const collapse = page.getByRole('button', {
-    name: /^(?:Collapse chat(?: dock)?|Hide Chat|Restore chat size)$/,
-  });
+  const openControl = page
+    .getByRole('button', {
+      name: /^(?:Collapse chat(?: dock)?|Hide Chat|Restore chat size)$/,
+    })
+    .filter({ visible: true })
+    .first();
   // One button whose name flips with the dock's state. The product can open
   // the dock itself (a chat start) after `expand` resolves and before the
   // click lands; the click then hits "Hide Chat" and closes it (#4175). So the
   // state is read again after every click instead of from one look.
   await expect(async () => {
-    if (!(await collapse.isVisible()) && (await expand.isVisible())) {
+    if (!(await openControl.isVisible()) && (await expand.isVisible())) {
       try {
         await expand.click({ timeout: 2_000 });
       } catch (error) {
@@ -282,7 +354,7 @@ export async function ensureChatDockOpen(page: Page): Promise<void> {
         if (!(error instanceof errors.TimeoutError)) throw error;
       }
     }
-    await expect(collapse).toBeVisible({ timeout: 1_000 });
+    await expect(openControl).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
 }
 

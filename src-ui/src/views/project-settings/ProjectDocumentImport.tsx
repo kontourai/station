@@ -2,6 +2,7 @@ import {
   KNOWLEDGE_DOCUMENT_BATCH_MAX_BYTES,
   KNOWLEDGE_DOCUMENT_BATCH_MAX_FILES,
   KNOWLEDGE_DOCUMENT_MAX_BYTES,
+  type KnowledgeDocumentImportReceipt,
   type KnowledgeStoreRoot,
 } from '@kontourai/station-contracts/knowledge-store';
 import {
@@ -17,6 +18,7 @@ import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { SkeletonBlock } from '../../components/state';
+import { OutcomeChip } from '../../components/WriteOutcome';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import {
   readDocumentImportRecovery,
@@ -56,6 +58,60 @@ function retainedPointers(
   }
   return pointers;
 }
+/**
+ * The state of a saved import as one chip, in Station's words, never the raw
+ * phase: Not finished and Partly imported offer Continue, Couldn't confirm and
+ * Can't reach store offer Check.
+ */
+function ImportChip({
+  phase,
+  onCheck,
+  onContinue,
+}: {
+  phase: KnowledgeDocumentImportReceipt['phase'] | 'unknown';
+  onCheck?: () => void;
+  onContinue?: () => void;
+}) {
+  switch (phase) {
+    case 'imported':
+      return <OutcomeChip tone="positive" chip="Imported" />;
+    case 'pending':
+      return (
+        <OutcomeChip
+          tone="caution"
+          chip="Not finished"
+          action={onContinue && { label: 'Continue', onClick: onContinue }}
+        />
+      );
+    case 'partial':
+      return (
+        <OutcomeChip
+          tone="caution"
+          chip="Partly imported"
+          action={onContinue && { label: 'Continue', onClick: onContinue }}
+        />
+      );
+    case 'unavailable':
+      return (
+        <OutcomeChip
+          tone="negative"
+          chip="Can't reach store"
+          action={onCheck && { label: 'Check', onClick: onCheck }}
+        />
+      );
+    default:
+      // Uncertain, or a receipt that could not be read: Station does not know.
+      return (
+        <OutcomeChip
+          tone="caution"
+          chip="Couldn't confirm"
+          hover="Station couldn't confirm whether it was imported."
+          action={onCheck && { label: 'Check', onClick: onCheck }}
+        />
+      );
+  }
+}
+
 interface Preview {
   filename: string;
   sha256: string;
@@ -69,12 +125,18 @@ export function ProjectDocumentImport({
   roots,
   authority,
   canManage,
+  permissionPending = false,
   sourcesAvailable = true,
 }: {
   projectId: string;
   roots: KnowledgeStoreRoot[];
   authority: ApiRequestScope & { draftRecoveryKey?: string };
   canManage: boolean;
+  /**
+   * The permission has not been read yet (or is being read again). That is a
+   * wait, not a refusal: the refusal is said only once it is confirmed.
+   */
+  permissionPending?: boolean;
   sourcesAvailable?: boolean;
 }) {
   const [saved, setSaved] = useState<Pointer | undefined>(() => {
@@ -299,10 +361,9 @@ export function ProjectDocumentImport({
               ))}
             </select>
           </label>
-          <p>
-            Saved import: <code>{saved.requestId}</code>
-          </p>
-          {!canManage ? (
+          {permissionPending && !canManage ? (
+            <SkeletonBlock count={1} label="Checking permission" />
+          ) : !canManage ? (
             <p>
               Current operator permission is required to check or continue this
               import.
@@ -312,17 +373,37 @@ export function ProjectDocumentImport({
               {receipt.isPending || receipt.isPlaceholderData ? (
                 <SkeletonBlock count={1} label="Checking saved import" />
               ) : receipt.isError ? (
-                <p role="alert">
-                  {userFacingErrorMessage(receipt.error)} No documents are
-                  resent automatically.
-                </p>
+                <ImportChip
+                  phase="unknown"
+                  onCheck={() => void receipt.refetch()}
+                />
               ) : (
                 <>
-                  <p>Import status: {currentReceipt?.phase}</p>
-                  <ul>
+                  <ImportChip
+                    phase={currentReceipt?.phase ?? 'unknown'}
+                    onCheck={
+                      busy || receipt.isFetching
+                        ? undefined
+                        : () => void receipt.refetch()
+                    }
+                    onContinue={
+                      busy || !savedRoot || receipt.isFetching
+                        ? undefined
+                        : () => void continueImport(false)
+                    }
+                  />
+                  <ul className="project-sources__import-files">
                     {currentReceipt?.documents.map((file) => (
                       <li key={file.recordId}>
-                        {file.filename}: {file.phase}
+                        {file.filename}
+                        {/* Said only when it differs from the import's own
+                            chip above: a file never repeats it. */}
+                        {file.phase !== currentReceipt.phase && (
+                          <>
+                            {' '}
+                            <ImportChip phase={file.phase} />
+                          </>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -330,30 +411,6 @@ export function ProjectDocumentImport({
               )}
               <ActionRow
                 overflowLabel="More saved import actions"
-                primary={
-                  <Button
-                    disabled={busy || receipt.isFetching}
-                    onClick={() => void receipt.refetch()}
-                  >
-                    Check saved import
-                  </Button>
-                }
-                secondary={
-                  currentReceipt &&
-                  ['pending', 'partial'].includes(currentReceipt.phase) ? (
-                    <Button
-                      disabled={
-                        busy ||
-                        !savedRoot ||
-                        receipt.isError ||
-                        receipt.isFetching
-                      }
-                      onClick={() => void continueImport(false)}
-                    >
-                      Continue saved import
-                    </Button>
-                  ) : undefined
-                }
                 overflow={[
                   ...(currentReceipt?.documents.some(
                     (file) => file.phase === 'uncertain',
@@ -381,7 +438,9 @@ export function ProjectDocumentImport({
               />
             </>
           )}
-          {!savedRoot && (
+          {/* Said only once the sources have been read: a registration not found
+              in a list still being read is not an unavailable one. */}
+          {!savedRoot && sourcesAvailable && !permissionPending && (
             <p>
               The original source registration is unavailable. Reconnecting a
               store does not transfer this import.

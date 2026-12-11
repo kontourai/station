@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ZodTypeAny as ZodV3TypeAny } from 'zod/v3';
+import { type ZodTypeAny as ZodV3TypeAny, z as zV3 } from 'zod/v3';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import {
   agentCreateSchema,
@@ -58,6 +58,54 @@ const agentCatalogResponseSchema = z.object({
   success: z.literal(true),
   data: z.array(enrichedAgentSchema),
 });
+const appConfigResponseSchema = zV3
+  .object({
+    success: zV3.literal(true),
+    data: zV3
+      .object({
+        agentConnections: zV3
+          .record(
+            zV3
+              .object({
+                config: zV3
+                  .object({
+                    envConfigured: zV3.array(zV3.string()).optional(),
+                    binaryPath: zV3.string().optional(),
+                  })
+                  .passthrough()
+                  .optional(),
+              })
+              .passthrough(),
+          )
+          .optional(),
+      })
+      .passthrough(),
+  })
+  .passthrough();
+
+const engineInventoryResponseSchema = zV3
+  .object({
+    success: zV3.literal(true),
+    data: zV3.array(
+      zV3
+        .object({
+          config: zV3
+            .object({
+              envConfigured: zV3.array(zV3.string()).optional(),
+              binaryPath: zV3.string().optional(),
+            })
+            .passthrough(),
+          addedBy: zV3
+            .literal('station')
+            .optional()
+            .describe(
+              'Absent for an explicit Add or an older Station that did not record who added it.',
+            ),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
 
 const FIRST_PASS_PATHS: Record<
   string,
@@ -66,14 +114,19 @@ const FIRST_PASS_PATHS: Record<
   '/config/app': {
     get: {
       operationId: 'getAppConfig',
+      responseBodySchema: appConfigResponseSchema,
       summary: 'Get application configuration',
       tags: ['config'],
     },
     put: {
       operationId: 'updateAppConfig',
       requestBodySchema: appConfigUpdateSchema,
+      responseBodySchema: appConfigResponseSchema,
       summary: 'Update application configuration',
       tags: ['config'],
+      responses: {
+        403: 'The setting is locked by managed policy or the caller lacks engine sign-in or command authority.',
+      },
     },
   },
   '/agents': {
@@ -88,6 +141,14 @@ const FIRST_PASS_PATHS: Record<
       requestBodySchema: agentCreateSchema,
       summary: 'Create an agent',
       tags: ['agents'],
+    },
+  },
+  '/api/connections/agents': {
+    get: {
+      operationId: 'listEngineConnections',
+      responseBodySchema: engineInventoryResponseSchema,
+      summary: 'List added engine connections',
+      tags: ['connections'],
     },
   },
   '/agents/{slug}': {
@@ -566,9 +627,11 @@ function pathParameters(path: string): PathParameter[] {
 
 function collectSchemas() {
   const entries = {
+    AppConfigResponse: appConfigResponseSchema,
     AppConfigUpdate: appConfigUpdateSchema,
     AgentCreate: agentCreateSchema,
     AgentCatalogResponse: agentCatalogResponseSchema,
+    EngineInventoryResponse: engineInventoryResponseSchema,
     AgentUpdate: agentUpdateSchema,
     Integration: integrationSchema,
     IntegrationUpdate: integrationUpdateSchema,
@@ -599,9 +662,11 @@ function collectSchemas() {
 
 function schemaRef(schema: unknown) {
   const lookup = new Map<unknown, string>([
+    [appConfigResponseSchema, 'AppConfigResponse'],
     [appConfigUpdateSchema, 'AppConfigUpdate'],
     [agentCreateSchema, 'AgentCreate'],
     [agentCatalogResponseSchema, 'AgentCatalogResponse'],
+    [engineInventoryResponseSchema, 'EngineInventoryResponse'],
     [agentUpdateSchema, 'AgentUpdate'],
     [integrationSchema, 'Integration'],
     [integrationUpdateSchema, 'IntegrationUpdate'],

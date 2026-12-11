@@ -1,0 +1,7 @@
+{
+  "revision": "3b96837b97e476ba4326a77cc891469d4fff389d",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the same-dock resize journey. Keyboard resizing opens the wide Chats column, changes its width and restores the open compact list when narrowing. Moving Chat to the right first tests placement separately.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

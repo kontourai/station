@@ -25,8 +25,48 @@ row can carry a flag: **Last 2 runs didn't work**, or **Paused itself after 5
 runs that didn't work** when Station turned it off. "Didn't work" covers runs
 that failed and runs whose outcome Station cannot tell. Open **⋯** on a row
 for **Run now**, **Pause** or **Resume**, **Edit**, **Duplicate** and
-**Delete**; if one of them fails, the page says so. Select the name, or a run
-in **Next 7 days**, to open the automation's own page.
+**Delete**; if one of them fails, the page says so. Automations that share a
+name each show **Created** and the date, so you can tell them apart. Select
+the name, or a run in **Next 7 days**, to open the automation's own page.
+
+[Standing Agent routines](settings.md#feature-previews) also show their
+runs here. Manage, pause, or run them from the home chat inspector. Routines
+with a signed webhook trigger have no next scheduled time.
+
+If a refresh fails, the rows stay, and one note below **All automations** says
+how old they are: **From 4:52 PM · Refresh**, or **Offline · from 4:52 PM**
+with no action while the device is offline. If the first read fails with
+nothing to show, **All automations** holds one **Couldn't load automations**
+row with **Retry**.
+
+## When Station can't tell whether it worked
+
+A save, a delete or a run whose answer never came may still have happened, so
+Station checks before it says anything. While it reads, the chip says
+**Checking…**. If the automation, the run or the setting is there, it reads
+**Saved**, **Deleted** or **Ran**. If the read finds nothing, or cannot be
+done, the chip reads **Couldn't confirm** with **Check**: a read that shows no
+sign of the change does not prove it did not happen, so Station does not say
+**Not saved**. **Check** reads again, and it never sends the change a second
+time unless Station has said it will recognise a repeat. It says **Not saved**,
+with **Retry**, only when Station tells it plainly that it refused the change.
+
+A **New automation** whose answer never came carries one key for every try.
+When Station recognises keys, **Check** sends the same request again and
+Station returns the first automation instead of making a second. A name that is
+already used reads **Name taken** with **Use {name} 2**, which fills in the next
+free name. A refused Name keeps its red outline while it has focus.
+
+**Run now** works the same way: each press has its own key, and where Station
+recognises keys, **Check** asks again for that same run and shows how it ended.
+Station remembers a press for seven days. If the automation was deleted and
+another made with the same name, **Check** is refused and says **Not run**; it
+never runs the new one.
+Where it does not, **Check** only reads the run list, and **Run now** stays off
+until it is settled, so a second paid run cannot follow a first. A run that
+started and ended in failure reads **Ran · didn't work** with **See run**,
+which opens that run. It does not ask you to try again, because another press
+would start another run.
 
 ## An automation's page
 
@@ -72,14 +112,27 @@ the list; otherwise it says nothing about the scheduler.
 A job whose stored record needs repair appears separately for the Station
 operator, with a job ID for recovery. Healthy automations remain available.
 
-## Name and one-time runs
+## Creating an automation
+
+The form asks what the agent should do, which agent does it, where results
+go, when it repeats, and last, its name. Until it can be created, the footer
+says what is still missing, such as "Add instructions".
+
+**Repeats** is one choice:
+
+- **On days** runs on the weekdays you pick, at one time of day.
+- **Every** runs at a fixed interval, hourly unless you change it.
+- **Once** runs one time, at 9:00 AM tomorrow unless you pick another time.
+  **Remove it after it runs** starts unticked, so the automation stays in the
+  list with its run.
+- **Custom** takes a cron expression. An automation whose schedule the day
+  picker cannot show opens here, unchanged.
+
+The summary under the schedule reads it back with its time zone, and lists
+the next three runs.
 
 Give an automation a name in plain words, such as "Daily briefing". You can
 rename it later in **Edit**; its runs and history stay with it.
-
-**One time** runs an automation once, at 9:00 AM tomorrow unless you pick
-another time. **Remove it after it runs** starts unticked, so the automation
-stays in the list with its run.
 
 ## Where an automation runs
 
@@ -178,9 +231,11 @@ read each card before confirming. The fix is tracked in
 An automation's name in the list is a link to its page, where the **Runs**
 card holds its history. With the keyboard, focus the name and press Enter. While
 Station reads the history, the card shows a loading indicator. If the read
-fails, it says **Run history unavailable**, above any runs it already has;
-choose **Retry**. This retries the history read in place; it does not run the automation again. **Hasn’t run yet**
-means the read succeeded but found no runs.
+fails with no runs to show, it says **Couldn't load run history**; choose
+**Retry**. Runs it already has stay in place under a note, **From 4:52 PM ·
+Refresh**, or **Offline · from 4:52 PM** with no action while the device is
+offline. This retries the history read in place; it does not run the automation
+again. **Hasn’t run yet** means the read succeeded but found no runs.
 
 ## Failures, missed runs and turning off
 
@@ -238,13 +293,30 @@ overnight"): the agent proposes an automation for you to approve.
   shows that it needs one, and its runs have no Station tools until someone
   re-creates it.
 - Start notifications are not sent; the old `notifyStart` setting is ignored.
-- GitHub event triggers are not part of Automations yet
-  ([#3439](https://github.com/kontourai/station/issues/3439)).
+- GitHub automation rules currently trigger on completed workflow runs
+  through the GitHub automation feature previews.
 
 See [the decision record](https://github.com/kontourai/station/blob/main/docs/decisions/automations-unify-schedules.md) for
 the rules behind this behaviour.
 
 ## Keep a recurring GitHub workflow in one Task
+
+A condition on `run.head_branch` matches only runs from the source
+repository. GitHub gives the fork owner control of the fork's branch name,
+so fork runs omit that field. Use `run.cross_repository` with the string
+`"false"` to match runs known to come from the source repository, or
+`run.head_repository_id` to match a known head repository ID. The base
+`repository` condition ignores ASCII letter case. A source entered as
+`Owner/Repo` now picks up runs from `owner/repo` too. A matching live rule
+can start a Task when the action preview is on and the source grants it.
+For isolated repairs, use GitHub's exact spelling in the source, the repair
+profiles and the Project's Git origin.
+
+If you key episodes on `run.head_branch` and your rule still matches fork
+runs, each matching fork run attempt gets its own episode and can start an
+action within the rule's rate limit. The recovery matcher cannot close
+those episodes. A fork run named `main` cannot close the source repository's
+`main` episode either.
 
 With the **GitHub automation Tasks** feature preview enabled, a Station
 operator can choose a standing Task for a GitHub workflow rule. Pick an
@@ -270,3 +342,104 @@ For triage rules where a green run is the completion criterion, also set
 agent completes, provided there is no newer episode, open Task question,
 review thread, or declared or kept pull request. Use manual
 completion when the rule also owns remediation or review.
+
+## Run a GitHub rule in steps and answer between them
+
+With the **Automation steps** feature preview enabled (and **GitHub
+automation Tasks**), a GitHub rule can run in up to four steps and wait for
+your answer between them.
+
+A rule in steps needs an Agent that runs on Station's own engine with a
+model from an Ollama or Amazon Bedrock provider (**Customize → Providers**).
+For that rule the Agent answers in text and cannot use tools: it can draft,
+summarise and ask you something, and it cannot change files or run commands.
+
+What reaches the model is the Agent's instructions, its model, and the Task
+brief Station writes for every dispatched Task. Its tools, tool servers,
+skills, memory and access to the Project's files do not. The
+same Agent keeps all of them everywhere else: in a chat, on a schedule, and
+in a rule without steps.
+
+An Agent on any other engine (Claude Code, Codex and the rest), or one whose
+model comes from another kind of provider, cannot run a rule in steps yet.
+For an engine that can act, Station cannot yet show that a later step is
+allowed nothing the first step was not, after a wait that may last days.
+Those engines will be added one at a time.
+
+A step has its own instructions. Every step but the last also has a question
+and up to four choices; each choice either continues to the next step or
+stops. Add `steps` to the rule's `action` in the rule file and create or
+update it with `station automation rule-create` or `rule-update`:
+
+```json
+"steps": [
+  {
+    "id": "look",
+    "instructions": "Find the cause and report it. Change nothing.",
+    "ask": {
+      "question": "Open a pull request with the fix?",
+      "choices": [
+        { "id": "yes", "label": "Open it", "next": "continue" },
+        { "id": "no", "label": "Leave it", "next": "stop" }
+      ]
+    }
+  },
+  { "id": "act", "instructions": "Open a pull request with the fix." }
+]
+```
+
+The rule's turn budget (`budget.maxTurns`) must be at least the number of
+steps. An agent can also propose a rule with steps; its card shows them.
+
+When a step ends, the Task shows in **Needs you** with the question. Open
+the Task and choose an answer under **Plan → Open questions** or
+**Details → Started by automation**. The Station operator answers, in
+person. `station automation answer-step <run-id> <wait-id> <choice-id>`
+does the same; the run id, the question's wait id and the choice ids are
+`automation.steps` in the Task's API read.
+
+- Station checks the Agent when you save the rule, when a run starts and
+  before each later step. A rule whose Agent does not qualify is refused,
+  and the refusal says what a rule in steps needs.
+- A run stays on the provider it started on. If that provider is edited,
+  turned off or removed while the run waits, or the Agent is given another
+  provider, the run stops: no turn is sent and no prompt leaves Station. To
+  check, Station may read the model list of the provider the Agent has now.
+- A rule in steps states no approval mode (`approvalMode`): its steps never
+  ask for approval. A rule that states one is refused when you save it.
+- All steps run in the same Task and chat, under the rule's one budget.
+  Waiting for your answer does not use the time budget.
+- Write each step's instructions so they stand on their own. If Station
+  restarts while a run waits, the model is sent only the next step's
+  instructions, not what it wrote in the step before. The chat still shows
+  you the earlier steps.
+- Only your answer starts the next step. The agent cannot answer for you.
+- A run waits at one question for at most 7 days, counted from when the
+  question appeared. If you answer **continue** while every automation slot
+  is busy, the step starts when one is free, and the 7 days keep counting.
+- Sending your own message in the Task's chat while it waits stops the run:
+  the chat is yours from then on.
+- If the chat's Session ended or was replaced while it waited, the next step
+  is not sent and the run stops. Station does not send a step to any other
+  Session.
+- One rule can have 5 runs in steps open at once, and the Station 20. A run
+  past that does not start; **Settings → Automations** says so on its
+  episode, and you can retry it after answering or ending one.
+- The Task keeps each answer: what was chosen, by whom and when.
+- Changing the rule's steps, turning the rule off, or turning the preview
+  off stops a run that is waiting. Changing only its instructions or budget
+  does not.
+- Finished steps are not run again after a restart.
+
+When a run in steps stops early, its Task shows in **Needs you**, and after
+a failure its chat is marked **Blocked**. The Task does not show the reason
+yet: Station keeps it with the run. It is one of these:
+
+| Reason | What it means | What to do |
+| --- | --- | --- |
+| `step_engine_unsupported` | The rule's Agent cannot run steps: it is not on Station's own engine with a model from an Ollama or Amazon Bedrock provider, Station could not tell, or the provider the run started on was edited, turned off or removed. | Give the Agent such a model and retry the episode, or remove the steps. |
+| `step_wait_ceiling` | Nobody answered within 7 days, or the next step could not start in that time. | Retry the episode if the work is still wanted. |
+| `step_session_ended` | The Task's chat moved to another Session or its Session ended. | Start the work again. |
+| `step_budget_exhausted` | The rule's turn, token or time budget was used up before the next step. | Raise the budget in the rule. |
+| `step_mandate_damaged` | The steps stored with the run are not the steps the rule states. | Retry the episode; if it repeats, check the Station's data folder. |
+| `step-wait-limit` | Too many runs in steps are open (5 for a rule, 20 for the Station). | Answer or end one, then retry. |

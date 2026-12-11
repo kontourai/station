@@ -4,6 +4,7 @@ import type {
   AutomationEvent,
   AutomationRule,
 } from '@kontourai/station-contracts/automation';
+import { normalizeGitHubIssue } from '@kontourai/telltale';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
@@ -16,7 +17,11 @@ import {
   createAutomationLedger,
 } from '../automation-ledger.js';
 import { AutomationPolicyUnavailableError } from '../automation-store.js';
-import { normalizeGitHubWorkflowRun } from '../github-workflow-run.js';
+import {
+  githubAutomationEvent,
+  normalizeGitHubWorkflowRun,
+} from '../github-workflow-run.js';
+import { githubIssue, ISSUE_RULE } from './fixtures/github-created-fixture.js';
 import {
   QUALIFICATION_RULE,
   workflowRun,
@@ -73,7 +78,7 @@ describe('automationMatcherMatches', () => {
     ).toBe(false);
   });
 
-  test('is exact: no prefix, case folding or empty where', () => {
+  test('a branch condition requires exact case and a complete value', () => {
     const base = red();
     const where = (value: string) => ({
       type: 'github.workflow_run.completed' as const,
@@ -87,6 +92,21 @@ describe('automationMatcherMatches', () => {
         { type: 'github.workflow_run.completed', where: {} },
         base,
       ),
+    ).toBe(false);
+  });
+
+  test('a repository condition folds only ASCII case and requires the whole repository name', () => {
+    const base = red();
+    const matchesRepository = (repository: string) =>
+      automationMatcherMatches(
+        { type: base.type, where: { repository } },
+        base,
+      );
+    expect(matchesRepository('KONTOURAI/STATION')).toBe(true);
+    expect(matchesRepository('other/station')).toBe(false);
+    expect(matchesRepository('kontourai/stat')).toBe(false);
+    expect(
+      matchesRepository(`${String.fromCodePoint(0x212a)}ontourai/station`),
     ).toBe(false);
   });
 
@@ -719,4 +739,92 @@ describe('recordAutomationEvent per-rule mode (#4509)', () => {
     );
     expect(ledger.listEpisodes()[0]?.state).toBe('closed');
   });
+});
+
+test('an opened issue creates one intent per matching rule across repeated deliveries; only the repository ignores letter case', () => {
+  const ledger = createAutomationLedger({
+    directory: makeTempDir('item-intake-'),
+  });
+  try {
+    const source = {
+      id: ISSUE_RULE.sourceId,
+      kind: 'github-poll' as const,
+      name: 'Station',
+      repository: 'kontourai/station',
+      enabled: true,
+      grants: [
+        {
+          projectId: 'station',
+          agentId: 'repairer',
+          actions: ['dispatch-task' as const],
+        },
+      ],
+    };
+    const observation = normalizeGitHubIssue(githubIssue(11, RED_AT), {
+      repository: source.repository,
+      receivedAt: NOW,
+    });
+    if (observation.kind !== 'event') throw new Error(observation.reason);
+    const issue = githubAutomationEvent('github.issue.opened', observation, {
+      source,
+      receivedAt: NOW,
+      occurredAt: observation.createdAtMs,
+    });
+    const rules = [
+      ISSUE_RULE,
+      {
+        ...ISSUE_RULE,
+        id: 'second',
+        match: {
+          ...ISSUE_RULE.match,
+          where: { ...ISSUE_RULE.match.where, repository: 'kontourai/station' },
+        },
+      },
+      {
+        ...ISSUE_RULE,
+        id: 'different-case',
+        match: {
+          ...ISSUE_RULE.match,
+          where: { ...ISSUE_RULE.match.where, repository: 'KONTOURAI/STATION' },
+        },
+      },
+      {
+        ...ISSUE_RULE,
+        id: 'association-case',
+        match: {
+          ...ISSUE_RULE.match,
+          where: { 'issue.author_association': 'contributor' },
+        },
+      },
+    ];
+    const intake = (transportId: string) =>
+      recordAutomationEvent({
+        ledger,
+        rules,
+        source,
+        event: issue,
+        transportId,
+        now: NOW,
+      });
+    expect(intake(issue.semanticKey)).toMatchObject({
+      outcome: 'matched',
+      matchedRuleIds: [ISSUE_RULE.id, 'second', 'different-case'],
+    });
+    expect(intake('repeated-item')).toMatchObject({
+      outcome: 'duplicate',
+      duplicateLayer: 'semantic',
+    });
+    const intents = ledger.listActionIntents();
+    expect(intents.map(({ ruleId }) => ruleId).sort()).toEqual(
+      [ISSUE_RULE.id, 'second', 'different-case'].sort(),
+    );
+    expect(new Set(intents.map(({ intentId }) => intentId)).size).toBe(3);
+    expect(intents.map(({ episodeId }) => episodeId)).toEqual([
+      'issue:910011:opened',
+      'issue:910011:opened',
+      'issue:910011:opened',
+    ]);
+  } finally {
+    ledger.close();
+  }
 });

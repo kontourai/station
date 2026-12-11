@@ -16,7 +16,10 @@ import {
   InboxContextLine,
   type InboxContextPart,
 } from '../notifications/inboxContext';
-import { attentionKindMark } from '../notifications/inboxPresentation';
+import {
+  attentionKindMark,
+  withEngineMark,
+} from '../notifications/inboxPresentation';
 import { NoticeAction } from '../notifications/NoticeAction';
 import { NotificationHistoryRow } from '../notifications/NotificationHistoryRow';
 import type { RowMenuItem } from '../notifications/RowMenu';
@@ -71,9 +74,11 @@ export function AttentionHistoryItem({
     item.kind === 'approval' ? item.requestReference : undefined;
   // archive#1914: a failed session has no notification to delete; its
   // dismissal acknowledges this version of the failure. The host holds that
-  // write behind an Undo, the same one the Notifications page offers.
+  // write behind an Undo, the same one the Notifications page offers. It is
+  // housekeeping, so it lives in the ⋯ menu and, on a phone, the swipe
+  // shortcut (the row's `dismiss` slot); the footer keeps the next step.
   const markDone: RowMenuItem = {
-    id: 'done',
+    id: 'dismiss',
     label: ACKNOWLEDGE_ATTENTION_ACTION.label,
     onSelect: () => onMarkDone(item),
   };
@@ -88,7 +93,9 @@ export function AttentionHistoryItem({
           },
           ...menuItems,
         ]
-      : [...menuItems];
+      : item.kind === 'session-failed'
+        ? [...menuItems, markDone]
+        : [...menuItems];
   // Same rule as the live card's `OpenFlowConsoleLink`.
   const { flow } = useDeveloperFeatures();
   const opensFlowConsole = isFlowGateKind(item.kind);
@@ -122,15 +129,35 @@ export function AttentionHistoryItem({
       {recoveryAction.label}
     </a>
   );
+  // A failed row's one footer action is its next step: the cause's own
+  // recovery when the failure names one, otherwise the session itself.
+  const failedNextStep =
+    item.kind === 'session-failed'
+      ? (recovery ??
+        (href ? (
+          <a
+            className="notification-history__action"
+            href={href}
+            onClick={(event) => follow(event, href)}
+          >
+            Open session
+          </a>
+        ) : undefined))
+      : undefined;
+  const kindMark = attentionKindMark(item.kind);
   return (
     <NotificationHistoryRow
       items={rowItems}
       onManagementStart={onManagementStart}
       title={title}
       label={attentionKindLabel(item.kind)}
-      mark={attentionKindMark(item.kind)}
+      mark={
+        item.kind === 'session-failed'
+          ? withEngineMark(kindMark, item.engine)
+          : kindMark
+      }
       updatedAt={item.updatedAt}
-      primaryAction={item.kind === 'session-failed' ? markDone : undefined}
+      openAction={failedNextStep}
     >
       {item.kind === 'session-failed' ? (
         <>
@@ -176,7 +203,6 @@ export function AttentionHistoryItem({
       ) : (
         <div className="notification-history__footer-row">
           <div className="notification-history__actions">
-            {recovery}
             {item.kind === 'needs_input' &&
               item.inputReference &&
               !isPeerHostedAttentionItem(item) &&

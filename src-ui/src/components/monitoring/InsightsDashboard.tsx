@@ -10,6 +10,8 @@ import {
   useInsightsQuery,
 } from '@kontourai/station-sdk';
 import { useId, useState } from 'react';
+import { Button } from '../Button';
+import { TOOL_CALL_OUTCOME_WORDS } from '../chat/tool-call-labels';
 import {
   CheckGlyph,
   CloseGlyph,
@@ -21,7 +23,7 @@ import {
   TimeGlyph,
 } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
-import { Empty, ErrorState, SkeletonBlock } from '../state';
+import { Empty, ErrorState, FilteredEmpty, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 import './InsightsDashboard.css';
 import {
@@ -160,11 +162,7 @@ function UsageTab() {
     return (
       <ErrorState
         title="Could not refresh insights"
-        action={
-          <button type="button" onClick={() => void refetch()}>
-            Retry
-          </button>
-        }
+        action={<Button onClick={() => void refetch()}>Retry</Button>}
       />
     );
   if (!data) return <SkeletonBlock count={3} label="Loading insights" />;
@@ -236,7 +234,12 @@ function UsageTab() {
           // station#1558: separate from both. These calls WERE reported on —
           // the report is that the session ended before any result arrived.
           ...(data.totalUnresolved
-            ? [{ label: 'No result reported', value: data.totalUnresolved }]
+            ? [
+                {
+                  label: TOOL_CALL_OUTCOME_WORDS.noResult,
+                  value: data.totalUnresolved,
+                },
+              ]
             : []),
         ].map((s) => (
           <div key={s.label} className="insights-stat-cell">
@@ -433,11 +436,21 @@ function FeedbackTab() {
         </div>
 
         {filtered.length === 0 ? (
-          <div className="insights-empty feedback-empty">
-            {ratings.length === 0
-              ? 'No ratings yet. Rate agent messages to start building your feedback profile.'
-              : 'No ratings match this filter.'}
-          </div>
+          ratings.length === 0 ? (
+            <Empty
+              variant="compact"
+              label="Nothing here yet"
+              description="Rate agent messages to start building your feedback profile."
+            />
+          ) : (
+            <FilteredEmpty
+              query=""
+              title="Nothing matches this filter"
+              description="Show every rating again."
+              clearLabel="Show all"
+              onClear={() => setFilter('all')}
+            />
+          )
         ) : (
           <div className="feedback-grid">
             {filtered.map((r) => (
@@ -532,10 +545,11 @@ function FeedbackTab() {
         )}
 
         {!summary ? (
-          <div className="insights-empty feedback-empty">
-            No analysis yet. Rate some messages, then click Analyze or wait for
-            the automatic 10-minute cycle.
-          </div>
+          <Empty
+            variant="compact"
+            label="Nothing here yet"
+            description="Rate some messages, then click Analyze or wait for the automatic 10-minute cycle."
+          />
         ) : (
           <>
             <div className="feedback-behavior-section">

@@ -287,6 +287,7 @@ function deriveSession(
     skillExperienceActive: chatState.skillExperienceActive,
     skillExperienceMode: chatState.skillExperienceMode,
     taskShaping: chatState.taskShaping,
+    sentFromApp: chatState.sentFromApp,
     conversationOpenState: chatState.conversationOpenState,
     conversationOpenPending: chatState.conversationOpenPending,
     conversationOpenFailed: chatState.conversationOpenFailed,

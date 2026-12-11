@@ -267,6 +267,19 @@ export const RETIRED_USER_TERMS = Object.freeze([
     use: 'what Station found, on Home',
     pattern: /\bchoose your ai\b/i,
   },
+  // Knowledge is one status page (first-release-customize.md, customize-14):
+  // Customize calls it Knowledge and Settings calls the person's own part Your
+  // knowledge, so neither place may send a reader to the old names.
+  {
+    term: 'Knowledge infrastructure',
+    use: 'Knowledge',
+    pattern: /\bknowledge infrastructure\b/i,
+  },
+  {
+    term: 'My knowledge store',
+    use: 'Your knowledge',
+    pattern: /\bmy knowledge store\b/i,
+  },
   // Retired by the first-release design (docs/design/first-release.md, "Words
   // that change"; epic #5386). Each stays pending until the slice that
   // removes its last uses lands and deletes the flag. Only distinctive
@@ -289,14 +302,39 @@ export const RETIRED_USER_TERMS = Object.freeze([
     pattern: /\bconnect through\b/i,
     pending: true,
   },
-  // The label for connecting a device is "Connect a device"; the dialog step
-  // is "Connect a phone or computer". This also retires the two spellings the
+  // The label for connecting a device is "Connect a device", on every entry
+  // point and on the dialog it opens. This also retires the two spellings the
   // Station menu and the paired-devices list used to carry.
   {
     term: 'Pair a device',
     use: 'Connect a device',
     pattern:
       /\b(?:pair (?:a |this |another |your )?(?:device|phone)s?|connect another device|approve another device)\b/i,
+  },
+  // One word per pairing action (#6048, `PAIRING_LABELS` in
+  // packages/contracts/src/pairing-copy.ts): the dialog title and the two
+  // ways a phone uses a code. "Paired devices", the list's old name, is not
+  // listed: "paired devices" stays ordinary prose for devices that were
+  // paired, which this case-insensitive mechanism cannot tell apart.
+  {
+    term: 'Connect a phone or computer',
+    use: 'Connect a device',
+    pattern: /\bconnect a phone or computer\b/i,
+  },
+  {
+    term: 'Scan pairing QR code',
+    use: 'Scan a QR code',
+    pattern: /\bscan (?:pairing qr )?code\b/i,
+  },
+  {
+    term: 'Enter manually',
+    use: 'Enter a pairing code',
+    pattern: /\benter manually\b/i,
+  },
+  {
+    term: 'square code',
+    use: 'QR code',
+    pattern: /\bsquare codes?\b/i,
   },
   // Projects area (first-release-projects.md).
   {

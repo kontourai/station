@@ -103,6 +103,38 @@ describe('dock shortcut guard', () => {
     expect(shouldIgnoreShortcut(escapeShortcut, bodyEvent)).toBe(false);
     input.remove();
   });
+  test('dock buttons suspend route Escape but leave dock shortcuts available', () => {
+    const dock = document.createElement('section');
+    dock.id = 'chat-dock';
+    const button = document.createElement('button');
+    dock.append(button);
+    document.body.append(dock);
+    const event = new KeyboardEvent('keydown', { key: 'Escape' });
+    Object.defineProperty(event, 'target', { value: button });
+    try {
+      expect(
+        shouldIgnoreShortcut(
+          { ...shortcut('app.escapeUp'), key: 'Escape' },
+          event,
+        ),
+      ).toBe(true);
+      expect(
+        shouldIgnoreShortcut(
+          { ...shortcut('view.escape'), key: 'Escape' },
+          event,
+        ),
+      ).toBe(true);
+      expect(
+        shouldIgnoreShortcut(
+          { ...shortcut('dock.cancel'), key: 'Escape' },
+          event,
+        ),
+      ).toBe(false);
+    } finally {
+      dock.remove();
+    }
+  });
+
   test('suspends dock shortcuts from editable and modal origins', () => {
     const input = document.createElement('input');
     document.body.append(input);
@@ -131,6 +163,45 @@ describe('dock shortcut guard', () => {
     expect(shouldIgnoreShortcut(shortcut('dock.toggle'), bodyEvent)).toBe(
       false,
     );
+  });
+
+  test('allows Open chat from the composer only with the workspace preview', () => {
+    const workspace = document.createElement('div');
+    const composer = document.createElement('div');
+    composer.dataset.surface = 'composer';
+    const draft = document.createElement('textarea');
+    const otherField = document.createElement('input');
+    composer.append(draft);
+    workspace.append(composer, otherField);
+    document.body.append(workspace);
+    const openChat = { ...shortcut('dock.openConversation'), key: 'o' };
+    const commandFrom = (target: HTMLElement, key = 'o') => {
+      const event = new KeyboardEvent('keydown', { key });
+      Object.defineProperty(event, 'target', { value: target });
+      return event;
+    };
+
+    try {
+      expect(shouldIgnoreShortcut(openChat, commandFrom(draft))).toBe(true);
+      workspace.dataset.chatWorkspace = 'true';
+      expect(shouldIgnoreShortcut(openChat, commandFrom(draft))).toBe(false);
+      expect(shouldIgnoreShortcut(openChat, commandFrom(otherField))).toBe(
+        true,
+      );
+      expect(
+        shouldIgnoreShortcut(
+          { ...openChat, key: 'c' },
+          commandFrom(draft, 'c'),
+        ),
+      ).toBe(true);
+
+      const modal = document.createElement('div');
+      modal.setAttribute('aria-modal', 'true');
+      workspace.append(modal);
+      expect(shouldIgnoreShortcut(openChat, commandFrom(draft))).toBe(true);
+    } finally {
+      workspace.remove();
+    }
   });
 
   test('blocks the launcher while a modal is open, then allows it from editable active chat', () => {

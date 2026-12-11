@@ -12,6 +12,7 @@ import type { AttentionRequestReference } from '@kontourai/station-contracts/att
 import type { ChatAttachmentInput } from '@kontourai/station-contracts/chat-attachment';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ConversationContextBoundaryProjection } from '@kontourai/station-contracts/conversation-context-boundary';
+import type { CoordinatorForegroundTurnContext } from '@kontourai/station-contracts/coordinator';
 import type {
   ExecutionResolutionReceipt,
   ExecutionTarget,
@@ -59,6 +60,7 @@ import { createLogger } from '../../utils/logger.js';
 import { canonicalPath } from '../../utils/path-containment.js';
 import type { InitialConversationForkContext } from '../orchestration/conversation-fork-context.js';
 import type { ConversationContextSeedPin } from '../orchestration/conversation-handoff-module.js';
+import { ConversationSameSessionRequiredError } from '../orchestration/conversation-same-session.js';
 import { markCreateRequestStarting } from '../orchestration/create-request-claims.js';
 import {
   assertInheritedDelegationToolBinding,
@@ -132,6 +134,30 @@ export async function provisionProjectWorktree(
 }
 
 /**
+ * A conversation's worktree holds work in progress, committed or not, and the
+ * conversation's next message runs in it. A Session exit is not a decision
+ * about that work (#5957): the worktree and its branch stay until a person
+ * discards them, unless the start's own policy says in so many words to
+ * remove them. This covers every conversation a person can open again (a
+ * chat, a scheduled chat, one an agent or a channel started). An ephemeral
+ * start is hidden and never continued, so the caller leaves its policy alone;
+ * a Task or a delegation states its own policy where it provisions.
+ */
+function keptAtSessionExit(
+  workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>,
+): Extract<ResolvedWorkspaceTarget, { kind: 'project' }> {
+  const policy = workspace.workspaceIsolation.policy;
+  if (policy?.cleanupOnCompletion !== undefined) return workspace;
+  return {
+    ...workspace,
+    workspaceIsolation: {
+      ...workspace.workspaceIsolation,
+      policy: { ...policy, cleanupOnCompletion: false },
+    },
+  };
+}
+
+/**
  * Server-only facts about a foreground send, set by Station's own callers
  * (the conversation inbox), never read from a request body.
  */
@@ -139,11 +165,18 @@ export interface ForegroundMessageContext {
   submissionDigest?: string;
   inboxPlacement?: true;
   expectedInboxSessionId?: string;
+  /**
+   * #5869: the turn runs in the conversation's current Session as itself,
+   * or not at all. A continuation that would start a Session (a reserved
+   * child, a handoff's, a successor) is refused before anything starts.
+   */
+  sameSessionOnly?: true;
   /** #4512: forwarded to `sendTurn` and stamped on `turn.started`. */
   dispatchOrigin?: TurnDispatchOrigin;
 }
 
-export interface ForegroundMessageInput {
+export interface ForegroundMessageInput
+  extends CoordinatorForegroundTurnContext {
   skillExperience?: SkillExperienceStartInputV1;
   expectedInputRequest?: AttentionRequestReference;
   target: ExecutionTarget;
@@ -498,6 +531,7 @@ export interface ExecutionTargetExecutionDependencies
       clientOrigin?: ClientOrigin;
       principal?: PrincipalRef;
       submissionDigest?: string | null;
+      clientObservation?: ForegroundMessageInput['clientObservation'];
       mcpPromptOrigin?: import('@kontourai/station-contracts/mcp-prompts').VerifiedMcpPromptOrigin;
       dispatchOrigin?: TurnDispatchOrigin;
       /**
@@ -616,6 +650,7 @@ export interface ExecutionTargetExecutionDependencies
       connectionId?: string;
       modelOverride?: string;
       expectedInboxSessionId?: string;
+      sameSessionOnly?: true;
     },
   ) => Promise<{
     sessionId: string;
@@ -784,6 +819,7 @@ export async function executeForegroundMessage(
       'expectedInputRequest',
       'skillExperience',
       'mcpPromptOrigin',
+      'clientObservation',
     ]);
   }
   const message = input.message.trim();
@@ -836,6 +872,23 @@ export async function executeForegroundMessage(
     throw new Error('The conversation changed while this message was waiting.');
   if (!input.handoffIntent?.stagedHandoff)
     resolved = keepConversationProvider(resolved, binding);
+  // #5869: a turn bound to its own Session (`sameSessionOnly`, a stepped
+  // automation's) runs on the engine that Session started on. The Agent
+  // resolves to Station's own engine; its stepped runs start on the adapter
+  // that answers from its saved model provider, and stay there. Only an
+  // adapter that declares it serves such runs is kept, and only for an
+  // Agent bound to no engine connection. Whether the engine still
+  // qualifies is the run's own check, before this and at the handoff.
+  if (
+    context?.sameSessionOnly &&
+    binding?.provider &&
+    binding.provider !== resolved.provider &&
+    resolved.engine.kind === 'station' &&
+    !binding.connectionId &&
+    deps.getProviderAdapter(binding.provider)?.metadata.steppedAutomation
+      ?.modelProviderTypes
+  )
+    resolved = { ...resolved, provider: binding.provider };
   const initialContext = binding
     ? undefined
     : await deps.readInitialConversationContext(resolved.access, {
@@ -1264,6 +1317,7 @@ export async function executeForegroundMessage(
           {
             provider: resolved.provider,
             expectedInboxSessionId: context?.expectedInboxSessionId,
+            ...(context?.sameSessionOnly ? { sameSessionOnly: true } : {}),
             ...(resolved.engine.kind === 'connection'
               ? { connectionId: resolved.engine.connectionId }
               : {}),
@@ -1279,6 +1333,11 @@ export async function executeForegroundMessage(
             transcriptSeed: initialContext.seed.text,
           }
         : undefined;
+  // #5869: whatever chose it (the resolver refuses before reserving; a
+  // staged handoff or a first-context start is caught here), a turn bound
+  // to its own Session never starts one. Nothing has been launched yet.
+  if (context?.sameSessionOnly && continuation?.startRequired)
+    throw new ConversationSameSessionRequiredError();
   const sessionId = continuation?.sessionId ?? conversationId;
   if (binding && !continuation?.startRequired) {
     const retained = deps.readSessionStartMetadata?.(
@@ -1469,7 +1528,7 @@ export async function executeForegroundMessage(
       if (needsWorktree) {
         try {
           worktree = await provisionProjectWorktree(
-            workspace,
+            input.ephemeral ? workspace : keptAtSessionExit(workspace),
             sessionId,
             resolved.provider,
             deps,
@@ -1803,6 +1862,7 @@ export async function executeForegroundMessage(
       input.principal ||
       input.mcpPromptOrigin ||
       input.personAuthored ||
+      input.clientObservation ||
       submissionDigest ||
       context?.inboxPlacement ||
       context?.dispatchOrigin ||
@@ -1825,6 +1885,9 @@ export async function executeForegroundMessage(
             ? { mcpPromptOrigin: input.mcpPromptOrigin }
             : {}),
           ...(input.personAuthored ? { personAuthored: true as const } : {}),
+          ...(input.clientObservation
+            ? { clientObservation: input.clientObservation }
+            : {}),
         }
       : undefined,
   );

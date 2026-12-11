@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 function json(body: unknown, status = 200) {
   return {
@@ -145,6 +146,7 @@ async function seedRoutes(page: Page) {
 
     await route.fulfill(json({ success: true, data: [] }));
   });
+  await mockShellRecoveryStatus(page);
 }
 
 test.describe('Command palette', () => {
@@ -172,10 +174,12 @@ test.describe('Command palette', () => {
     const input = page.getByRole('combobox', { name: 'Search commands' });
     await expect(input).toBeVisible();
 
-    // Default list shows navigation entries.
-    await expect(
-      page.getByRole('option', { name: /Monitoring/ }),
-    ).toBeVisible();
+    // The empty palette is Go to and the common Actions; the rest of the
+    // index, Monitoring among it, appears as you type.
+    await expect(page.getByRole('option', { name: /^Home/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /Monitoring/ })).toHaveCount(
+      0,
+    );
 
     // Typing filters to the Monitoring nav command.
     await input.fill('monitoring');
@@ -183,6 +187,9 @@ test.describe('Command palette', () => {
       page.getByRole('option', { name: /Monitoring/ }),
     ).toBeVisible();
     await expect(page.getByRole('option', { name: /^Agents/ })).toHaveCount(0);
+    await expect(
+      dialog.getByRole('option', { name: /^Ask Station/ }),
+    ).toHaveCount(0);
 
     // Enter runs the highlighted command → navigates.
     await input.press('Enter');
@@ -217,17 +224,19 @@ test.describe('Command palette', () => {
     );
   });
 
-  test('Esc closes the palette and filters agents from the registry', async ({
-    page,
-  }) => {
+  test('Esc closes the palette after finding an agent', async ({ page }) => {
     await page.goto('/');
 
     await openPalette(page);
-    const input = page.getByRole('combobox', { name: 'Search commands' });
-    await expect(input).toBeVisible();
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    const input = palette.getByRole('combobox', {
+      name: 'Search commands, projects and chats',
+      exact: true,
+    });
+    await expect(input).toBeFocused();
 
-    // Seeded agent appears in results when searched.
     await input.fill('helper');
+    await expect(input).toHaveValue('helper');
     await expect(
       page.getByRole('option', { name: /Helper Bot/ }),
     ).toBeVisible();
@@ -247,9 +256,9 @@ test.describe('Command palette', () => {
 
     // Record the longer of two literal prefix matches. A small history boost
     // may reorder this tier, but it cannot escape it into a fuzzy result.
-    await input.fill('activity');
-    await page.getByRole('option', { name: /^Activity/ }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await input.fill('automations');
+    await page.getByRole('option', { name: /^Automations/ }).click();
+    await expect(page).toHaveURL(/\/automations$/);
 
     await page.reload();
     await openPalette(page);
@@ -263,11 +272,18 @@ test.describe('Command palette', () => {
         options
           .map((option) => option.textContent ?? '')
           .filter(
-            (text) => text.startsWith('Agents') || text.startsWith('Activity'),
+            (text) =>
+              text.startsWith('Agents') || text.startsWith('Automations'),
           ),
       );
-    expect(preferredOrder.indexOf('ActivityNavigation')).toBeLessThan(
-      preferredOrder.indexOf('AgentsNavigation'),
+    const at = (texts: string[], prefix: string) =>
+      texts.findIndex((text) => text.startsWith(prefix));
+    // Both rows are there, so the ordering below compares two real positions
+    // and not a missing row's -1.
+    expect(at(preferredOrder, 'Automations')).toBeGreaterThanOrEqual(0);
+    expect(at(preferredOrder, 'Agents')).toBeGreaterThanOrEqual(0);
+    expect(at(preferredOrder, 'Automations')).toBeLessThan(
+      at(preferredOrder, 'Agents'),
     );
 
     await reloadedInput.fill('reset command history');
@@ -283,11 +299,14 @@ test.describe('Command palette', () => {
         options
           .map((option) => option.textContent ?? '')
           .filter(
-            (text) => text.startsWith('Agents') || text.startsWith('Activity'),
+            (text) =>
+              text.startsWith('Agents') || text.startsWith('Automations'),
           ),
       );
-    expect(resetOrder.indexOf('AgentsNavigation')).toBeLessThan(
-      resetOrder.indexOf('ActivityNavigation'),
+    expect(at(resetOrder, 'Agents')).toBeGreaterThanOrEqual(0);
+    expect(at(resetOrder, 'Automations')).toBeGreaterThanOrEqual(0);
+    expect(at(resetOrder, 'Agents')).toBeLessThan(
+      at(resetOrder, 'Automations'),
     );
   });
 });
@@ -300,8 +319,8 @@ async function expectGuidedEmptyState(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Command palette' });
   await expect(dialog).toBeVisible();
   const sections = dialog.locator('.command-palette__group-label');
-  await expect(sections.nth(0)).toHaveText('Suggestions');
-  await expect(dialog.getByText('Places', { exact: true })).toBeVisible();
+  await expect(sections.nth(0)).toHaveText('Go to');
+  await expect(dialog.getByText('Actions', { exact: true })).toBeVisible();
 }
 
 test.describe('Command palette entry — touch', () => {
@@ -366,12 +385,39 @@ test.describe('Command palette entry — desktop', () => {
 
     await expect(
       page.getByRole('list', { name: 'Palette keys' }),
-    ).toContainText('Esc');
+    ).toContainText('Open beside');
 
     await input.press('Escape');
     await expect(
       page.getByRole('dialog', { name: 'Command palette' }),
     ).toHaveCount(0);
     await expect(entry).toBeFocused();
+  });
+
+  test('a row with a chord is as tall as a row without one', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Search or jump to…' })
+      .click();
+    await expectGuidedEmptyState(page);
+
+    const heightOf = async (name: RegExp) => {
+      const row = page.getByRole('option', { name }).first();
+      await expect(row).toBeVisible();
+      const box = await row.boundingBox();
+      return box?.height ?? 0;
+    };
+    const plain = await heightOf(/^Home/);
+    expect(plain).toBeGreaterThan(0);
+    // Settings, New chat and New project each carry a chord.
+    for (const name of [/^Settings/, /^New chat/, /^New project/]) {
+      await expect(
+        page.getByRole('option', { name }).first().locator('kbd'),
+      ).toHaveCount(1);
+      expect(await heightOf(name)).toBe(plain);
+    }
   });
 });

@@ -1,0 +1,7 @@
+{
+  "revision": "c94ec2a7961cc4174c4a09783151c5c76ce6d0f8",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Re-ran the advisory scanner after merging main through b20b9c8dcc. The refreshed snapshot captures the upstream file growth. The testing guide still describes how advisory updates and the later enforcement flip work.","inputs":["scripts/source-size-baseline.json"]}
+  ]
+}

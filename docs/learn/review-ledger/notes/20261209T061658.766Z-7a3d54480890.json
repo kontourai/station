@@ -1,0 +1,9 @@
+{
+  "revision": "36d7a0fad397005adf298b7b4431d2898aaa78a3",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Added one process-heavy test entry; the manifest's groups, worker caps and classification rule that testing.md and scripts/AGENTS.md describe are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Added one process-heavy test entry; the manifest's groups, worker caps and classification rule that testing.md and scripts/AGENTS.md describe are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

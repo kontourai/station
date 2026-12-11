@@ -9,10 +9,23 @@
  * covered here against the real `ProjectSidebar` composition (mirrors
  * `ProjectSidebarReturnFocus.test.tsx`'s mock shape).
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { openChatsStore } from '../contexts/open-chats-store';
 
 // `RegionModelProvider` wraps the whole application, so `useShowSurface`
@@ -77,10 +90,20 @@ const {
   projects,
   sessions,
   boards,
-  boardCreateSpy,
   platformProfile,
   branding,
+  projectsRead,
 } = vi.hoisted(() => ({
+  /** The Projects list read: a test makes it fail, to see what the sidebar says. */
+  projectsRead: {
+    error: null as Error | null,
+    errorUpdatedAt: 0,
+    dataUpdatedAt: 0,
+    held: false,
+    /** A confirmed answer that listed no projects. */
+    confirmedEmpty: false,
+    refetch: vi.fn(async () => undefined),
+  },
   chats: {} as Record<string, unknown>,
   agents: [] as Array<{ slug: string; name: string }>,
   navigate: vi.fn(),
@@ -90,7 +113,6 @@ const {
   sessions: [] as Array<Record<string, unknown>>,
   boards: [] as Array<{ slug: string; name: string }>,
   /** Shared, so a test can observe the section acting while it renders nothing. */
-  boardCreateSpy: vi.fn(),
   platformProfile: {
     isTauri: false,
     productName: undefined as string | undefined,
@@ -101,6 +123,18 @@ const {
 
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects, isLoading: false }),
+  useProjectsRead: () => ({
+    data: projectsRead.confirmedEmpty
+      ? []
+      : projectsRead.held
+        ? projects
+        : undefined,
+    error: projectsRead.error,
+    errorUpdatedAt: projectsRead.errorUpdatedAt,
+    dataUpdatedAt: projectsRead.dataUpdatedAt,
+    fetchStatus: 'idle',
+    refetch: projectsRead.refetch,
+  }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => agents,
@@ -224,7 +258,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   // instance of the hazard recorded three times above, and the first whose
   // symptom was not a red test — the section is mounted through a
   // LazyBoundary, so a missing export threw inside the lazy chunk and the
-  // boundary rendered its "Unable to load this part of Station." alert INSIDE
+  // boundary rendered its "Couldn't load this part of Station." alert INSIDE
   // the panel while every assertion here still passed. `rendersTheBoardsSection`
   // below is what makes this block load-bearing rather than decorative.
   // The quiet chunk's footer reads the Customize items' signals for its dot.
@@ -238,21 +272,29 @@ vi.mock('@kontourai/station-sdk', () => ({
   useACPConnectionRegistryQuery: () => ({ data: [] }),
   usePersonalLayoutsQuery: () => ({ data: boards }),
   useCreatePersonalLayoutMutation: () => ({
-    mutate: boardCreateSpy,
+    mutate: vi.fn(),
     isPending: false,
   }),
   useUpdatePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   useDeletePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   usePromotePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
+  usePersonalAppOrderCapability: () => ({ data: undefined }),
+  useReorderPersonalLayoutsMutation: () => ({ mutate: () => {} }),
+  usePluginsQuery: () => ({ data: [] }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
 }));
 
 import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
-import { requestNewBoard } from '../components/project-sidebar/new-board-events';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
+import {
+  forgetOpener,
+  MOBILE_NAVIGATION_RETURN_KEY,
+  peekOpener,
+} from '../hooks/sectionFocusIntent';
 import { useGitLocationByThreadId } from '../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../hooks/useProjectAccents';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -273,13 +315,27 @@ const appearanceHook = (id: string) =>
 // LazyBoundary catches it, and the panel renders its error alert where the
 // section belongs (#2084/#2095). Retries are off so a failing fetch settles in
 // one tick instead of holding the test open.
-function renderSidebar(ui: ReactElement) {
+function renderSidebar(ui: ReactElement, preview = false) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <KeyboardShortcutsProvider>{ui}</KeyboardShortcutsProvider>
+      <KeyboardShortcutsProvider>
+        {preview ? (
+          <ChatWorkspacePreviewContext.Provider
+            value={resolveChatWorkspaceGeometry(
+              window.innerWidth,
+              DEFAULT_DEVICE_REGION_ARRANGEMENT,
+              { projectSidebarWidth: null, projectSidebarCollapsed: false },
+            )}
+          >
+            {ui}
+          </ChatWorkspacePreviewContext.Provider>
+        ) : (
+          ui
+        )}
+      </KeyboardShortcutsProvider>
     </QueryClientProvider>,
   );
 }
@@ -293,7 +349,12 @@ function resetState() {
   sessions.length = 0;
   boards.length = 0;
   featurePreviews.length = 0;
-  boardCreateSpy.mockClear();
+  projectsRead.error = null;
+  projectsRead.errorUpdatedAt = 0;
+  projectsRead.dataUpdatedAt = 0;
+  projectsRead.held = false;
+  projectsRead.confirmedEmpty = false;
+  projectsRead.refetch.mockClear();
   navigate.mockClear();
   setProject.mockClear();
   setLayout.mockClear();
@@ -433,6 +494,198 @@ describe('ProjectSidebar WORK list labeling (station#1300)', () => {
   );
 });
 
+describe('ProjectSidebar Projects read failure (SH-09)', () => {
+  // The held-note label depends on the day it is read: the fixture's answer
+  // arrived on Dec 5, 2026, so the clock stands on that day.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 5, 18, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const outage = new TypeError('Failed to fetch');
+
+  test('a failed list is one compact row with Retry, never an empty-looking section', () => {
+    resetState();
+    projectsRead.error = outage;
+    projectsRead.errorUpdatedAt = 1;
+    renderSidebar(<ProjectSidebar />);
+
+    const row = screen
+      .getByText("Couldn't load projects")
+      .closest('[role="alert"]');
+    expect(row).not.toBeNull();
+    fireEvent.click(
+      within(row as HTMLElement).getByRole('button', { name: 'Retry' }),
+    );
+    expect(projectsRead.refetch).toHaveBeenCalledOnce();
+  });
+
+  test('rows already held stay, marked with when they arrived and a Refresh', () => {
+    resetState();
+    projects.push({ id: 'p1', slug: 'acme', name: 'Acme web' });
+    projectsRead.held = true;
+    projectsRead.error = outage;
+    projectsRead.errorUpdatedAt = 2;
+    projectsRead.dataUpdatedAt = new Date(2026, 11, 5, 16, 52).getTime();
+    renderSidebar(<ProjectSidebar />);
+
+    expect(screen.getByText('Acme web')).toBeTruthy();
+    expect(screen.queryByText("Couldn't load projects")).toBeNull();
+    const note = screen
+      .getByText(/^From 4:52/)
+      .closest('[role="status"]') as HTMLElement;
+    expect(note.textContent).toContain('From 4:52');
+    fireEvent.click(within(note).getByRole('button', { name: 'Refresh' }));
+    expect(projectsRead.refetch).toHaveBeenCalledOnce();
+  });
+
+  test('held rows from an earlier day name the day: "From Dec 5, 4:52 PM"', () => {
+    resetState();
+    vi.setSystemTime(new Date(2026, 11, 6, 9, 0));
+    projects.push({ id: 'p1', slug: 'acme', name: 'Acme web' });
+    projectsRead.held = true;
+    projectsRead.error = outage;
+    projectsRead.errorUpdatedAt = 2;
+    projectsRead.dataUpdatedAt = new Date(2026, 11, 5, 16, 52).getTime();
+    renderSidebar(<ProjectSidebar />);
+    expect(screen.getByText('From Dec 5, 4:52 PM')).toBeTruthy();
+  });
+
+  // Retry is offered only when describeStationFailure says it can help: a
+  // refusal that needs a sign-in is shown, with no button, in every form.
+  const refusal = Object.assign(new Error('Forbidden'), {
+    status: 403,
+    stationEnvelope: true,
+  });
+
+  test('a refusal shows no Retry in the expanded sidebar', () => {
+    resetState();
+    projectsRead.error = refusal;
+    projectsRead.errorUpdatedAt = 1;
+    renderSidebar(<ProjectSidebar />);
+    expect(screen.getByText("Couldn't load projects")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+  });
+
+  test('a refusal shows no Retry in the collapsed rail either, only the mark', () => {
+    resetState();
+    deviceSettingsStore.set('projectSidebarCollapsed', true);
+    projectsRead.error = refusal;
+    projectsRead.errorUpdatedAt = 1;
+    renderSidebar(<ProjectSidebar />);
+    expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+    expect(
+      screen.getByRole('img', { name: "Couldn't load projects" }),
+    ).toBeTruthy();
+  });
+
+  test('the rail keeps its Retry for a failure Retry can fix', () => {
+    resetState();
+    deviceSettingsStore.set('projectSidebarCollapsed', true);
+    projectsRead.error = outage;
+    projectsRead.errorUpdatedAt = 1;
+    renderSidebar(<ProjectSidebar />);
+    fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+    expect(projectsRead.refetch).toHaveBeenCalledOnce();
+  });
+
+  test('held rows under a refusal keep their age and offer no Refresh', () => {
+    resetState();
+    projects.push({ id: 'p1', slug: 'acme', name: 'Acme web' });
+    projectsRead.held = true;
+    projectsRead.error = refusal;
+    projectsRead.errorUpdatedAt = 2;
+    projectsRead.dataUpdatedAt = new Date(2026, 11, 5, 16, 52).getTime();
+    renderSidebar(<ProjectSidebar />);
+    expect(screen.getByText(/^From 4:52/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
+  test('a confirmed zero-Projects answer is one shared empty row', () => {
+    resetState();
+    projectsRead.confirmedEmpty = true;
+    renderSidebar(<ProjectSidebar />);
+    expect(
+      document.querySelector('.sidebar__body .empty')?.textContent,
+    ).toContain('Nothing here yet');
+  });
+
+  test('the sidebar rows ask the family for the glyph mark, not a local override', () => {
+    resetState();
+    projectsRead.confirmedEmpty = true;
+    renderSidebar(<ProjectSidebar />);
+    const empty = document.querySelector('.sidebar__body .empty');
+    expect(empty?.classList.contains('empty--glyph')).toBe(true);
+    // An empty row in a glyph list has no mark of its own.
+    expect(empty?.querySelector('.empty__icon')).toBeNull();
+    cleanup();
+
+    resetState();
+    projectsRead.error = outage;
+    projectsRead.errorUpdatedAt = 1;
+    renderSidebar(<ProjectSidebar />);
+    expect(
+      document
+        .querySelector('.sidebar__body .error-state .empty')
+        ?.classList.contains('empty--glyph'),
+    ).toBe(true);
+    // The leading-slot rule lives in the family: the sidebar's own stylesheet
+    // names no `.error-state` or `.empty` selector.
+    const css = readFileSync(
+      resolve(
+        import.meta.dirname,
+        '../components/project-sidebar/ProjectSidebar.css',
+      ),
+      'utf8',
+    );
+    expect(css).not.toMatch(/\.error-state|\.empty(?![\w-])/);
+  });
+
+  test('a read that has not answered is not an empty row', () => {
+    resetState();
+    renderSidebar(<ProjectSidebar />);
+    expect(document.querySelector('.sidebar__body .empty')).toBeNull();
+  });
+
+  describe('offline with nothing held', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    test('Projects shows one Offline note: no blank section, no skeleton, no action', () => {
+      resetState();
+      vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+      renderSidebar(<ProjectSidebar />);
+      const note = screen.getByText('Offline').closest('[role="status"]');
+      expect(note).not.toBeNull();
+      expect(within(note as HTMLElement).queryByRole('button')).toBeNull();
+      expect(document.querySelector('.skeleton-list')).toBeNull();
+    });
+
+    test('and asks again when the connection returns', async () => {
+      resetState();
+      const online = vi.spyOn(window.navigator, 'onLine', 'get');
+      online.mockReturnValue(false);
+      renderSidebar(<ProjectSidebar />);
+      expect(projectsRead.refetch).not.toHaveBeenCalled();
+      online.mockReturnValue(true);
+      act(() => onlineManager.setOnline(false));
+      act(() => onlineManager.setOnline(true));
+      expect(projectsRead.refetch).toHaveBeenCalled();
+    });
+  });
+
+  test('a list that loaded says nothing about a failure', () => {
+    resetState();
+    projects.push({ id: 'p1', slug: 'acme', name: 'Acme web' });
+    renderSidebar(<ProjectSidebar />);
+
+    expect(screen.queryByText("Couldn't load projects")).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+});
+
 describe('ProjectSidebar Boards section mounts (#2062)', () => {
   test("renders the section rather than the lazy boundary's error alert", async () => {
     resetState();
@@ -444,20 +697,6 @@ describe('ProjectSidebar Boards section mounts (#2062)', () => {
     // Named separately from the positive assertion: a future change that
     // renders the section AND an alert somewhere else in the panel is still a
     // broken panel, and the positive check alone would not say so.
-    expect(document.querySelector('.lazy-boundary__error')).toBeNull();
-  });
-
-  test('answers the palette’s New Board through the mounted section, which has no plus of its own', async () => {
-    resetState();
-    renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('button', { name: 'Discover' });
-    expect(screen.queryByRole('button', { name: 'New Board' })).toBeNull();
-    act(() => requestNewBoard());
-    expect(boardCreateSpy).toHaveBeenCalledWith({
-      slug: 'untitled-board',
-      name: 'Untitled Board',
-    });
-    expect(screen.getByText('Apps')).toBeTruthy();
     expect(document.querySelector('.lazy-boundary__error')).toBeNull();
   });
 });
@@ -500,7 +739,7 @@ describe('ProjectSidebar panel order (#2059)', () => {
       // aria-hidden `⌂` and the nav rows with an aria-hidden icon.
     ).map((button) =>
       (
-        button.querySelector('.sidebar__project-name, .sidebar__nav-label') ??
+        button.querySelector('.sidebar__project-name, .nav-row__label') ??
         button
       ).textContent?.trim(),
     );
@@ -844,10 +1083,30 @@ describe('ProjectSidebar New Project affordance (station#1300)', () => {
 
   test('clicking it navigates to /projects/new, same as before', () => {
     resetState();
+    forgetOpener();
     renderSidebar(<ProjectSidebar />);
 
     fireEvent.click(screen.getByRole('button', { name: 'New Project' }));
     expect(navigate).toHaveBeenCalledWith('/projects/new');
+    // A desktop sidebar keeps its own "+", which the dialog returns focus to.
+    expect(peekOpener()).toBeNull();
+  });
+
+  test('on a phone it names the menu button as where focus comes back to, since the drawer closes', () => {
+    resetState();
+    presentation.isMobile = true;
+    try {
+      renderSidebar(<ProjectSidebar />);
+      // The drawer is closed (hidden) until the menu button opens it.
+      fireEvent.click(
+        screen.getByRole('button', { name: 'New Project', hidden: true }),
+      );
+      expect(navigate).toHaveBeenCalledWith('/projects/new');
+      expect(peekOpener()).toBe(MOBILE_NAVIGATION_RETURN_KEY);
+    } finally {
+      presentation.isMobile = false;
+      forgetOpener();
+    }
   });
 });
 
@@ -1001,3 +1260,65 @@ test('an open project popup is retired when the rail becomes a closed mobile dra
     vi.unstubAllGlobals();
   }
 });
+
+describe('ProjectSidebar resize edge', () => {
+  const sidebar = () =>
+    screen.getByRole('navigation', { name: 'Primary navigation' });
+
+  test('an expanded desktop sidebar has a named separator, and a key press saves the width on this device', () => {
+    resetState();
+    renderSidebar(<ProjectSidebar />, true);
+    const edge = screen.getByRole('separator', { name: 'Resize sidebar' });
+    expect(edge.getAttribute('aria-valuenow')).toBe('216');
+    expect(edge.getAttribute('aria-valuemin')).toBe('180');
+
+    fireEvent.keyDown(edge, { key: 'ArrowRight' });
+
+    expect(deviceSettingsStore.get('projectSidebarWidth')).toBe(232);
+    expect(sidebar().style.getPropertyValue('--sidebar-width')).toBe('232px');
+  });
+
+  test('a saved width is the sidebar’s width on the next visit, and double-click clears it to the default', () => {
+    resetState();
+    deviceSettingsStore.set('projectSidebarWidth', 300);
+    renderSidebar(<ProjectSidebar />, true);
+    expect(sidebar().style.getPropertyValue('--sidebar-width')).toBe('300px');
+
+    fireEvent.doubleClick(
+      screen.getByRole('separator', { name: 'Resize sidebar' }),
+    );
+
+    expect(deviceSettingsStore.get('projectSidebarWidth')).toBeNull();
+    expect(sidebar().style.getPropertyValue('--sidebar-width')).toBe('');
+  });
+
+  test('the collapsed rail keeps its fixed width and has no edge, whatever width was saved', () => {
+    resetState();
+    deviceSettingsStore.set('projectSidebarWidth', 300);
+    deviceSettingsStore.set('projectSidebarCollapsed', true);
+    renderSidebar(<ProjectSidebar />, true);
+
+    expect(
+      screen.queryByRole('separator', { name: 'Resize sidebar' }),
+    ).toBeNull();
+    expect(sidebar().style.getPropertyValue('--sidebar-width')).toBe('');
+    expect(sidebar().className).toContain('sidebar--collapsed');
+  });
+
+  test('the phone’s drawer has no edge', () => {
+    resetState();
+    presentation.isMobile = true;
+    try {
+      renderSidebar(<ProjectSidebar />, true);
+      expect(
+        screen.queryByRole('separator', { name: 'Resize sidebar' }),
+      ).toBeNull();
+    } finally {
+      presentation.isMobile = false;
+    }
+  });
+});
+
+import { resolveChatWorkspaceGeometry } from '../app-shell/ChatWorkspaceGeometrySource';
+import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
+import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';

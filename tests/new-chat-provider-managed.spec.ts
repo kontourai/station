@@ -1,9 +1,10 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type Request, test } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { MODEL_PICKER_NAME } from './helpers/model-picker';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
+import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { installVisualViewportFixture } from './helpers/visual-viewport';
 
@@ -643,8 +644,13 @@ test('new chat preserves context, search, keyboard, pointer, and close interacti
   agents = await openAgentList(page);
   const rows = agents.locator('.new-chat-modal__agent');
   expect(await rows.count()).toBeGreaterThanOrEqual(2);
+  const listSearch = agents.getByRole('textbox', { name: 'Search agents' });
+  await listSearch.fill('Station');
+  await expect(
+    agents.getByRole('button', { name: 'Station', exact: true }),
+  ).toBeVisible();
+  await listSearch.clear();
   await expect(rows.nth(0)).toHaveClass(/new-chat-modal__agent--selected/);
-  const listSearch = agents.getByPlaceholder('Search agents…');
   await listSearch.press('ArrowDown');
   await expect(rows.nth(1)).toHaveClass(/new-chat-modal__agent--selected/);
   await expect(rows.nth(0)).not.toHaveClass(/new-chat-modal__agent--selected/);
@@ -687,6 +693,85 @@ test('new chat preserves context, search, keyboard, pointer, and close interacti
     .press('Escape');
   await expect(page.locator('.new-chat-modal')).toHaveCount(0);
 });
+
+for (const preview of [false, true]) {
+  test(`a project dock seeds New chat on direct load and after Back with Chat workspace ${preview ? 'on' : 'off'}`, async ({
+    page,
+  }) => {
+    await seedRoutes(page);
+    if (preview) await enableChatWorkspacePreview(page);
+    const otherProject = {
+      ...PROJECTS[0],
+      id: 'p2',
+      slug: 'other-project',
+      name: 'Other Project',
+    };
+    await page.route('**/api/projects', (route) =>
+      route.fulfill({
+        json: { success: true, data: [...PROJECTS, otherProject] },
+      }),
+    );
+    await page.route('**/api/projects/other-project', (route) =>
+      route.fulfill({
+        json: { success: true, data: otherProject },
+      }),
+    );
+    await page.goto('/projects/my-project?dock=open');
+    const dock = page.locator('#chat-dock');
+    const more = dock.getByRole('button', { name: 'More', exact: true });
+    if (preview) await expect(more).toBeVisible();
+    const dockToggle = page.getByRole('button', {
+      name: 'Bottom region',
+      exact: true,
+    });
+    await expect(startComposer(page)).toBeVisible();
+    const projectChip = startComposer(page).getByRole('button', {
+      name: /^Project: /,
+    });
+    await expect(projectChip).toHaveAccessibleName('Project: My Project');
+    await chooseProject(page, /^No project/);
+    await expect(projectChip).toHaveAccessibleName('Project: No project');
+    await startComposer(page)
+      .getByRole('textbox', { name: 'What would you like done?' })
+      .press('Escape');
+    await expect(startComposer(page)).toHaveCount(0);
+    if ((await dockToggle.getAttribute('aria-pressed')) === 'true') {
+      await dockToggle.click();
+    }
+    await expect(page).not.toHaveURL(/dock=open/);
+    await page
+      .getByRole('button', { name: 'Other Project', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/projects\/other-project/);
+    const readDockProject = () =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('station-device-settings-v1') ?? '{}')
+            .values?.chatDockProjectSlug,
+      );
+    await expect.poll(readDockProject).toBe('other-project');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/projects\/my-project/);
+    await expect.poll(readDockProject).toBe('my-project');
+    await expect(startComposer(page)).toHaveCount(0);
+    if (preview) {
+      await more.click();
+      await page
+        .getByRole('menuitem', { name: 'New chat', exact: true })
+        .click();
+    } else {
+      // Opening the empty dock first would create a resting draft.
+      await page.keyboard.press('ControlOrMeta+t');
+    }
+    await expect(projectChip).toHaveAccessibleName('Project: My Project');
+    await chooseProject(page, /^No project/);
+    await expect(projectChip).toHaveAccessibleName('Project: No project');
+    await startComposer(page)
+      .getByRole('textbox', { name: 'What would you like done?' })
+      .press('Escape');
+    await expect(startComposer(page)).toHaveCount(0);
+  });
+}
 
 test('new chat selected and hovered rows meet contrast in light and dark themes', async ({
   page,
@@ -1023,6 +1108,9 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
   await page.goto('/?dock=open');
   await openNewChatForViewport(page);
   await selectNoWorkspace(page);
+  await startComposer(page)
+    .getByRole('textbox', { name: 'What would you like done?' })
+    .fill('Plan the change');
   const agents = await openAgentList(page);
   await agents.getByPlaceholder('Search agents…').fill('OpenCode');
   await expect(agents).not.toContainText('Live catalog');
@@ -1042,40 +1130,64 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
   await expect(rowModel).not.toContainText('runtime');
   await rowModel.click();
   const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
-  await picker.getByRole('button', { name: /^GPT-5.5/ }).click();
-  // Choosing the Model closes the picker; nothing is left to dismiss.
-  await expect(picker).toBeHidden();
-  const chip = await runSetupControl(startComposer(page), (panel) =>
-    panel.getByRole('button', { name: /^Agent: / }),
+  const isModelPreferenceWrite = (request: Request) =>
+    request.method() === 'PATCH' &&
+    new URL(request.url()).pathname === '/api/me/preferences' &&
+    Object.hasOwn(request.postDataJSON(), 'modelPickerPreferences');
+  let releaseModelPreference!: () => void;
+  const preferenceGate = new Promise<void>((resolve) => {
+    releaseModelPreference = resolve;
+  });
+  let savingModelPreference = false;
+  await page.route('**/api/me/preferences', async (route) => {
+    if (isModelPreferenceWrite(route.request())) {
+      savingModelPreference = true;
+      await preferenceGate;
+    }
+    await route.fallback();
+  });
+  const savedModelPreference = page.waitForResponse((response) =>
+    isModelPreferenceWrite(response.request()),
   );
-  await expect(chip).toHaveAccessibleName('Agent: OpenCode · GPT-5.5');
+  try {
+    await picker.getByRole('button', { name: /^GPT-5.5/ }).click();
+    // Choosing the Model closes the picker; nothing is left to dismiss.
+    await expect(picker).toBeHidden();
+    const chip = await runSetupControl(startComposer(page), (panel) =>
+      panel.getByRole('button', { name: /^Agent: / }),
+    );
+    await expect(chip).toHaveAccessibleName('Agent: OpenCode · GPT-5.5');
 
-  // Start carries the chosen model to the engine.
-  const sent: Record<string, unknown>[] = [];
-  await page.route('**/api/orchestration/chat{,/background}', (route) => {
-    sent.push(route.request().postDataJSON() as Record<string, unknown>);
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(
-        foregroundMessageReceiptEnvelope({
-          conversationId: 'opencode-conversation',
-          agent: 'agent:opencode',
-        }),
-      ),
+    // Start carries the chosen model to the engine.
+    const sent: Record<string, unknown>[] = [];
+    await page.route('**/api/orchestration/chat{,/background}', (route) => {
+      sent.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          foregroundMessageReceiptEnvelope({
+            conversationId: 'opencode-conversation',
+            agent: 'agent:opencode',
+          }),
+        ),
+      });
     });
-  });
-  await closeRunSetup(page);
-  await startComposer(page)
-    .getByRole('textbox', { name: 'What would you like done?' })
-    .fill('Plan the change');
-  await startComposer(page)
-    .getByRole('button', { name: 'Start', exact: true })
-    .click();
-  await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({
-    target: { model: { override: 'opencode/gpt-5.5' } },
-  });
+    await closeRunSetup(page);
+    await expect.poll(() => savingModelPreference).toBe(true);
+    await startComposer(page)
+      .getByRole('button', { name: 'Start', exact: true })
+      .click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({
+      target: { model: { override: 'opencode/gpt-5.5' } },
+    });
+  } finally {
+    releaseModelPreference();
+  }
+  const savedPreferences = await savedModelPreference;
+  expect(savedPreferences.ok()).toBe(true);
+  expect(await savedPreferences.json()).toMatchObject({ success: true });
 
   // In the started chat the model is named and honestly not changeable:
   // the engine cannot switch it inside a conversation.
@@ -1086,7 +1198,7 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
   await expect(activeModel).toHaveAttribute('aria-disabled', 'true');
   await expect(activeModel).toHaveAttribute(
     'aria-label',
-    /cannot change it in an existing conversation/,
+    /Choose a model.*when starting a new chat with this engine/,
   );
   await expect(activeModel).not.toContainText('runtime');
   expect(
@@ -1252,14 +1364,11 @@ test('new chat shows Station when the Station Agent matches the capability set',
   await openNewChatForViewport(page);
 
   await expect(startComposer(page)).toBeVisible({ timeout: 3000 });
-  // DESIGN §5: the picker groups by the Agents list's two bands
-  // (`components/agent-provenance.ts:29-30`), not by engine name.
-  // `engineDefault: true` puts Station in the engine band. A row that can
-  // start shows no readiness badge, and an engine label that only repeats the
-  // name is left out, so the row's accessible name is the name alone.
   const dialog = await openAgentList(page);
-  await expect(dialog.getByText('AI apps')).toBeVisible();
-  await expect(dialog.getByText('Your agents')).toHaveCount(0);
+  await expect(dialog.locator('.new-chat-modal__group-label')).toHaveText([
+    'Station',
+  ]);
+  await expect(dialog.getByText('My agents', { exact: true })).toHaveCount(0);
   await expect(
     dialog.getByRole('button', { name: 'Station', exact: true }),
   ).toBeVisible();

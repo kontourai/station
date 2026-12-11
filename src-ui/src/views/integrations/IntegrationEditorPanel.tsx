@@ -1,4 +1,6 @@
 import type { IntegrationViewModel } from '@kontourai/station-sdk';
+import { ActionRow } from '../../components/ActionRow';
+import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
 import { LockGlyph } from '../../components/icons/Glyph';
 import { IntegrationGlyph } from '../../components/icons/IntegrationGlyph';
@@ -160,43 +162,47 @@ export function IntegrationEditorPanel({
             : undefined
         }
       >
-        {!isNew && (
-          <button
-            type="button"
-            className="editor-btn"
-            onClick={onReconnect}
-            disabled={reconnectPending}
-          >
-            {reconnectPending ? 'Reconnecting…' : 'Reconnect'}
-          </button>
-        )}
-        {!isNew && onToggleEnabled && (
-          <button
-            type="button"
-            className="editor-btn"
-            onClick={onToggleEnabled}
-            disabled={lifecyclePending}
-          >
-            {editForm.enabled === false ? 'Enable' : 'Disable'}
-          </button>
-        )}
-        {!isNew && !isRuntimeManaged && (
-          <button
-            type="button"
-            className="editor-btn editor-btn--danger"
-            onClick={onDelete}
-          >
-            Delete
-          </button>
-        )}
-        <button
-          type="button"
-          className="editor-btn editor-btn--primary"
-          onClick={onSave}
-          disabled={savePending || !editForm.id || locked}
-        >
-          {savePending ? 'Saving…' : isNew ? 'Create' : 'Save'}
-        </button>
+        <ActionRow
+          overflowLabel="More tool server actions"
+          secondary={
+            !isNew ? (
+              <Button onClick={onReconnect} disabled={reconnectPending}>
+                {reconnectPending ? 'Reconnecting…' : 'Reconnect'}
+              </Button>
+            ) : undefined
+          }
+          primary={
+            <Button
+              variant="primary"
+              onClick={onSave}
+              disabled={savePending || !editForm.id || locked}
+            >
+              {savePending ? 'Saving…' : isNew ? 'Create' : 'Save'}
+            </Button>
+          }
+          overflow={[
+            ...(!isNew && onToggleEnabled
+              ? [
+                  {
+                    key: 'toggle-enabled',
+                    label: editForm.enabled === false ? 'Enable' : 'Disable',
+                    disabled: lifecyclePending,
+                    onSelect: () => onToggleEnabled(),
+                  },
+                ]
+              : []),
+            ...(!isNew && !isRuntimeManaged
+              ? [
+                  {
+                    key: 'delete',
+                    label: 'Delete',
+                    tone: 'danger' as const,
+                    onSelect: () => onDelete(),
+                  },
+                ]
+              : []),
+          ]}
+        />
       </DetailHeader>
 
       <div
@@ -396,7 +402,7 @@ export function IntegrationEditorPanel({
             </div>
             <div className="editor-field">
               <label className="editor-label" htmlFor="int-name">
-                Display Name
+                Display name
               </label>
               <input
                 id="int-name"
@@ -516,9 +522,7 @@ export function IntegrationEditorPanel({
                     );
                   })}
                 </div>
-                <button
-                  type="button"
-                  className="editor-btn editor-btn--primary"
+                <Button
                   disabled={
                     toolsApplyPending ||
                     JSON.stringify(pendingDisabledTools ?? []) ===
@@ -527,7 +531,7 @@ export function IntegrationEditorPanel({
                   onClick={onApplyTools}
                 >
                   Apply tool changes
-                </button>
+                </Button>
               </div>
             )}
 
