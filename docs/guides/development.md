@@ -1291,7 +1291,8 @@ because a job log shows an annotation's message but not its file or title. Local
 Ordinary pull requests use focused local evidence, normal push hooks, and required hosted checks.
 Follow the [local feedback rule](testing.md#what-counts-as-tested).
 GitHub's merge queue verifies the synthesized latest-main candidate.
-Do not run `npm run full:regression` locally merely because `main` moved.
+Do not run `npm run full:regression`
+locally merely because `main` moved.
 
 ### Cold Home first paint
 
