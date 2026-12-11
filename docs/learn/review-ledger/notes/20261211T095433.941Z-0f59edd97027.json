@@ -1,0 +1,7 @@
+{
+  "revision": "f3e3ee8c6f7a71c88454a1c0eb055140ab4d71ee",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the typed Station fixture against the actual pre-tool hook. Named, wildcard and qualified MCP rules must match without an elicitation fallback. The reserved-server cases also use the attended callback that recognizes original built-in names.","inputs":["src-server/providers/__tests__/tool-policy-delivery-tripwire.test.ts"]}
+  ]
+}

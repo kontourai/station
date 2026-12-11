@@ -78,6 +78,7 @@ import {
   deliverSessionMessage,
   parseSessionDeliveryDecision,
   type SessionDeliveryBranch,
+  type SessionMessageDelivery,
   type SessionMessageDeliveryPorts,
   type SessionStartResult,
   type SessionSteerResult,
@@ -544,7 +545,12 @@ function parsePrincipal(value: unknown): PrincipalRef | undefined {
   }
 }
 
-/** The durable records; every transition is one conditional UPDATE. */
+export type ConfirmedDelegationDelivery = Extract<
+  SessionMessageDelivery,
+  { outcome: 'started' | 'steered' }
+>;
+
+/** The durable delivery records and their conditional state transitions. */
 export function createSqliteDelegationResultStore(
   db: TransactionalSqliteDatabase,
   now: () => number = () => Date.now(),
@@ -1294,12 +1300,21 @@ export function createSqliteDelegationResultStore(
          WHERE child_conversation_id = ? AND transition_key = ? AND state = 'claimed'`,
       ).run(decision, now(), ...rowKey(row));
     },
-    delivered(row: DelegationResultRow, result: unknown): void {
-      db.prepare(
-        `UPDATE delegation_result_deliveries
+    delivered(
+      row: DelegationResultRow,
+      result: ConfirmedDelegationDelivery,
+    ): boolean {
+      return (
+        changes(
+          db
+            .prepare(
+              `UPDATE delegation_result_deliveries
          SET state = 'delivered', result_json = ?, updated_at = ?
          WHERE child_conversation_id = ? AND transition_key = ? AND state = 'claimed'`,
-      ).run(JSON.stringify(result), now(), ...rowKey(row));
+            )
+            .run(JSON.stringify(result), now(), ...rowKey(row)),
+        ) > 0
+      );
     },
     /** A final state for a row that will not be sent (or not again). */
     settle(
@@ -1663,6 +1678,13 @@ export interface DelegationResultDeliveryPorts {
     readonly text: string;
     readonly clientInputId: string;
   }): Promise<SessionSteerResult>;
+  /** Publish a local result and commit the receipt before publishing it live. */
+  recordOutgoing?(
+    row: DelegationResultRow,
+    delivery: ConfirmedDelegationDelivery,
+    recipientAnchor: boolean,
+    markDelivered: () => boolean,
+  ): boolean;
   /** Called after each canonical event is persisted; returns the unsubscribe. */
   subscribe(
     listener: (event: { threadId: string; method: string }) => void,
@@ -3081,7 +3103,8 @@ export class DelegationResultDelivery {
     } else if (row.state !== 'claimed') return;
     // An attempt that may have landed pins every later one to its branch and
     // Session; otherwise a claimed row re-drives its own recorded decision.
-    pinned = parseSessionDeliveryDecision(row.unconfirmed ?? row.decision);
+    const savedDecision = row.unconfirmed ?? row.decision;
+    pinned = parseSessionDeliveryDecision(savedDecision);
     const current = this.ports.currentSessionId(owner.parentConversationId);
     // Turn deduplication is per Session: an unconfirmed start re-driven into
     // a successor Session would start a second turn.
@@ -3110,8 +3133,15 @@ export class DelegationResultDelivery {
       row.transition === 'pull_request' || owner.remoteEnvironmentId
         ? undefined
         : this.ports.senderIdentity?.(row.childSessionId);
+    // A pre-upgrade receipt may already own an input with the legacy key.
+    const recipientAnchor = Boolean(
+      identity && this.ports.recordOutgoing && !savedDecision,
+    );
     const recorded: ClientOriginSender = {
       ...sender,
+      ...(recipientAnchor
+        ? { requestKey: `delegation-result:${row.deliveryId}` }
+        : {}),
       ...(identity?.title ? { title: identity.title } : {}),
       ...(!sender.agent && identity?.agent ? { agent: identity.agent } : {}),
       ...(identity ? { engine: identity.engine } : {}),
@@ -3206,7 +3236,13 @@ export class DelegationResultDelivery {
     switch (delivery.outcome) {
       case 'started':
       case 'steered':
-        store.delivered(row, delivery);
+        if (
+          !identity ||
+          !this.ports.recordOutgoing?.(row, delivery, recipientAnchor, () =>
+            store.delivered(row, delivery),
+          )
+        )
+          store.delivered(row, delivery);
         this.clearRetry(row);
         return;
       case 'session_busy':

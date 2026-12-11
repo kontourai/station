@@ -1,0 +1,11 @@
+{
+  "revision": "9a0fe3817e345de73368840052d55703f3686090",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Connections guide changes against its cited setup and Station handoff sections. The new Providers focus behavior is local navigation and does not alter machine relationships, invitation identity, or delegated authority.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the updated custody UI explanation against the command reference. The same at-rest parent condition, exact confirmation value, owner recheck, parent removal and continued availability of child history apply.","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read Start Your First Task and its Starter Work reference. New Task still opens the normal composer with the selected Project and only creates a Task after proposal acceptance. The warm dock reveal and distinct cold request feedback belong to draft opening.","inputs":["docs/user/getting-started.md","docs/guides/starter-work.md"]}
+  ]
+}

@@ -23,7 +23,7 @@
       "title-case": 1
     },
     "src-ui/src/components/CommandPalette.tsx": {
-      "title-case": 2
+      "title-case": 1
     },
     "src-ui/src/components/ComposerChoice.tsx": {
       "emoji": 1
@@ -516,7 +516,7 @@
       "title-case": 8
     },
     "src-ui/src/components/search/WorkspaceSearchPalette.tsx": {
-      "title-case": 3
+      "title-case": 2
     },
     "src-ui/src/components/session-detail/MutableSessionDetail.tsx": {
       "title-case": 2
@@ -625,9 +625,6 @@
     "src-ui/src/hooks/useActiveChatSessionMessaging.ts": {
       "jargon:authority": 3,
       "em-dash": 4,
-      "title-case": 1
-    },
-    "src-ui/src/hooks/useAgentModelLabel.ts": {
       "title-case": 1
     },
     "src-ui/src/hooks/useContextCompaction.ts": {
@@ -1329,13 +1326,7 @@
     "src-ui/src/views/settings/PairingSection.tsx": {
       "title-case": 1
     },
-    "src-ui/src/views/settings/PermissionExceptions.tsx": {
-      "title-case": 1
-    },
     "src-ui/src/views/settings/PermissionsPreview.tsx": {
-      "title-case": 2
-    },
-    "src-ui/src/views/settings/PermissionsSettings.tsx": {
       "title-case": 1
     },
     "src-ui/src/views/settings/PersonalTokens.tsx": {
@@ -1345,7 +1336,7 @@
       "title-case": 1
     },
     "src-ui/src/views/settings/SettingsOverview.tsx": {
-      "title-case": 1
+      "title-case": 2
     },
     "src-ui/src/views/settings/StationRoutesSection.tsx": {
       "title-case": 1

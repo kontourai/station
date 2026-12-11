@@ -195,6 +195,8 @@ const expectedDependencies = new Map(
       'privileged-renderer',
     'src-ui/src/components/coding-layout/DiffCommentThread.tsx': 'git-review',
     'src-ui/src/components/coding-layout/DiffPanel.css': 'presentation',
+    'src-ui/src/components/coding-layout/turn-comment-gutter.css':
+      'presentation',
     'src-ui/src/components/coding-layout/DiffPanel.tsx': 'git-review',
     // The Diff toolbar's four glyphs, kept out of the entry's shared Glyph
     // module: drawn pixels, nothing decided.

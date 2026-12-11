@@ -1,5 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  enableChatWorkspacePreview,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 
 function json(body: unknown, status = 200) {
   return {
@@ -158,6 +161,7 @@ test.describe('Command palette', () => {
     page,
   }) => {
     await seedDeveloperTools(page);
+    await enableChatWorkspacePreview(page);
     await page.goto('/');
 
     // Palette is not mounted until opened.

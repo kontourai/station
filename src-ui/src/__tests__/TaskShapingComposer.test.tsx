@@ -97,6 +97,7 @@ vi.mock('../app-shell/chat-placement', () => ({
   showChatPageOrDock: (open: () => void) => open(),
 }));
 beforeEach(() => {
+  toastStore.dismissAll();
   host.launch.mockReset();
   host.send.mockReset();
   host.navigate.mockReset();
@@ -121,6 +122,10 @@ test.each(['alpha', undefined])(
     window.addEventListener('station:open-new-chat', listener);
     render(<TaskShapingHost />);
     act(() => requestTaskShaping({ projectSlug }));
+    expect(host.setDockState).toHaveBeenCalledExactlyOnceWith(true, true);
+    expect(host.setDockState.mock.invocationCallOrder[0]).toBeLessThan(
+      listener.mock.invocationCallOrder[0]!,
+    );
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener.mock.calls[0][0]).toMatchObject({
       detail: {
@@ -134,25 +139,36 @@ test.each(['alpha', undefined])(
   },
 );
 
-test('New Task waits for a cold Chat dock to take the Project draft', async () => {
-  render(<TaskShapingHost />);
-  act(() => {
-    requestTaskShaping({ projectSlug: 'alpha' });
-    requestTaskShaping({ projectSlug: 'alpha' });
-  });
-  expect(host.setDockState).toHaveBeenCalledExactlyOnceWith(true, true);
-
-  const takeDraft = vi.fn((event: Event) => event.preventDefault());
-  window.addEventListener(OPEN_NEW_CHAT_EVENT, takeDraft);
-  try {
-    await waitFor(() => expect(takeDraft).toHaveBeenCalledTimes(1));
-    expect(takeDraft.mock.calls[0][0]).toMatchObject({
-      detail: { taskShaping: true, selection: { context: 'alpha' } },
+test.each([
+  ['another Project', { projectSlug: 'beta' }],
+  ['a source turn', { source: { sessionId: 'another-session' } }],
+] as const)(
+  'a cold Chat dock keeps its draft and gives feedback for %s',
+  async (_, distinctRequest) => {
+    render(<TaskShapingHost />);
+    act(() => {
+      requestTaskShaping({ projectSlug: 'alpha' });
+      requestTaskShaping({ projectSlug: 'alpha' });
+      expect(toastStore.getSnapshot()).toHaveLength(0);
+      requestTaskShaping(distinctRequest);
     });
-  } finally {
-    window.removeEventListener(OPEN_NEW_CHAT_EVENT, takeDraft);
-  }
-});
+    expect(host.setDockState).toHaveBeenCalledExactlyOnceWith(true, true);
+    expect(toastStore.getSnapshot().map(({ message }) => message)).toEqual([
+      'Open Chat, then choose New Task again.',
+    ]);
+
+    const takeDraft = vi.fn((event: Event) => event.preventDefault());
+    window.addEventListener(OPEN_NEW_CHAT_EVENT, takeDraft);
+    try {
+      await waitFor(() => expect(takeDraft).toHaveBeenCalledTimes(1));
+      expect(takeDraft.mock.calls[0][0]).toMatchObject({
+        detail: { taskShaping: true, selection: { context: 'alpha' } },
+      });
+    } finally {
+      window.removeEventListener(OPEN_NEW_CHAT_EVENT, takeDraft);
+    }
+  },
+);
 
 test('New Task does not deliver a cold draft after leaving its Project', async () => {
   render(<TaskShapingHost />);

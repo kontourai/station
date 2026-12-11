@@ -1,0 +1,21 @@
+{
+  "revision": "a175d1ab7de4e1a47cc0cbf67fd80c9c61671316",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the coverage matrix against the exact accessible name emitted by the mock Station default-Agent journey.","inputs":["tests/default-agent-workflow.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Home provider and model journeys after checking their exact selection names in the live browser fixture.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the Home provider and model journeys after checking their exact selection names in the live browser fixture.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the mobile and desktop geometry assertions against the named model control used by the same reply fixtures.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the capture path after distinguishing the identically titled setup and picker dialogs by their respective close controls.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the capture path after distinguishing the identically titled setup and picker dialogs by their respective close controls.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the capture path after distinguishing the identically titled setup and picker dialogs by their respective close controls.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the capture path after distinguishing the identically titled setup and picker dialogs by their respective close controls.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

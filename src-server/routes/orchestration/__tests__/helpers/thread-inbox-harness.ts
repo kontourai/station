@@ -281,6 +281,9 @@ export function createInboxHarness() {
   function station(
     options: {
       inbox?: boolean;
+      turnPatchComments?: Parameters<
+        typeof createOrchestrationRoutes
+      >[1]['turnPatchComments'];
       continueThroughExecutor?: true;
       stagedAttachments?: true;
       /** Busy sends with files are held, as on a host with `followUpAttachments`. */
@@ -655,12 +658,29 @@ export function createInboxHarness() {
     /** Set to make the recorder refuse with this code, as a continuation can. */
     const continueRefusal: { code?: string } = {};
     const app = new Hono();
+    if (options.turnPatchComments) {
+      app.use('*', async (c, next) => {
+        setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+          kind: 'credential',
+          credential: 'inbox-operator',
+          authority: 'operator-credential',
+          source: 'bearer',
+        });
+        await next();
+      });
+    }
     app.route(
       '/api/orchestration',
       createOrchestrationRoutes(service, {
         eventBus: bus,
         logger: { debug: vi.fn() },
         getUserId: () => caller,
+        ...(options.turnPatchComments
+          ? {
+              turnPatchComments: options.turnPatchComments,
+              isRequestPrincipalCurrent: () => true,
+            }
+          : {}),
         ...(options.queuedFiles
           ? {
               storeQueuedAttachment: (bytes: Buffer) =>
@@ -745,7 +765,10 @@ export function createInboxHarness() {
     ) =>
       app.request('/api/orchestration/chat', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          'x-station-client-origin': '1;web',
+        },
         body: JSON.stringify({
           message,
           conversationId: CONVERSATION,

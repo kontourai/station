@@ -190,6 +190,7 @@ function isPersonRequest(request: Request): boolean {
 
 import { TurnIdempotencySettledError } from '@kontourai/monument';
 import { ClientTurnInputConflictError } from '../../providers/adapter-shape.js';
+import type { TurnPatchComments } from '../../services/checkpoints/turn-patch-comments.js';
 import {
   AnswerAssessmentConflictError,
   AnswerAssessmentModule,
@@ -300,7 +301,9 @@ import {
 import {
   type DelegatedTaskInterruptResult,
   matchFollowUpTargetBinding,
+  PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE,
   PeerDelegationAttemptDuplicateError,
+  PeerDelegationAttemptIndeterminateError,
 } from '../../tools/station-control-delegation.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
 import { assertBoundedJsonResponse } from '../chat/bounded-response.js';
@@ -2690,6 +2693,14 @@ export function createOrchestrationRoutes(
      */
     listThreadCheckpoints?: (threadId: string) => Promise<unknown[]>;
     workspaceCollisionWarnings?: OrchestrationService['readWorkspaceFileCollisionWarnings'];
+    turnPatchComments?: {
+      store: TurnPatchComments;
+      readPatch(input: {
+        threadId: string;
+        turnId: string;
+      }): Promise<{ patch: string; revision: string }>;
+      requirePreview(): void;
+    };
     readTurnCheckpointDiff?: (input: {
       threadId: string;
       turnId: string;
@@ -3272,7 +3283,7 @@ export function createOrchestrationRoutes(
     let releaseDeliveryReceipt: (() => void) | undefined;
     // #3568: set once this send may wait in its conversation's inbox; a
     // busy refusal from the dispatch below then queues it instead.
-    let queueOnBusyRefusal: (() => Response | undefined) | undefined;
+    let queueOnBusyRefusal: (() => Promise<Response | undefined>) | undefined;
     let inspectBusySettlement: (() => unknown) | undefined;
     const settledRefusal = (error: unknown) =>
       error instanceof TurnIdempotencySettledError
@@ -3633,6 +3644,35 @@ export function createOrchestrationRoutes(
             ownerAttribution !== undefined,
           );
       };
+      const markPatchCommentsSent = async (
+        threadId: string,
+        clientTurnId: string,
+      ) => {
+        if (
+          !foregroundRequest.personAuthored ||
+          resolvedTarget.environment.kind !== 'current' ||
+          !deps.turnPatchComments ||
+          !body.message.includes('Patch comment ')
+        )
+          return;
+        try {
+          if (!mayReviewTurnPatch(c, threadId)) return;
+          deps.turnPatchComments.requirePreview();
+          const tenantId = getTenantRequestContext(c.req.raw)?.tenantId ?? null;
+          await deps.turnPatchComments.store.markSent(
+            { tenantId, threadId },
+            userId,
+            body.message,
+            clientTurnId,
+          );
+        } catch (error) {
+          if (error instanceof FeaturePreviewDisabledError) return;
+          deps.logger.warn?.('Could not update sent patch comments', {
+            threadId,
+            error: errorMessage(error),
+          });
+        }
+      };
       const inputDigest = foregroundTurnSubmissionDigest(foregroundRequest);
       if (body.conversationId && body.clientTurnId) {
         const conversationId = body.conversationId;
@@ -3688,7 +3728,7 @@ export function createOrchestrationRoutes(
         );
         if (delivery === null)
           throw new Error('The requested conversation is unavailable.');
-        queueOnBusyRefusal = () => {
+        queueOnBusyRefusal = async () => {
           // Files wait in the blob store, not in the entry. A stage the live
           // attempt already bound keeps that binding; it is accepted only
           // once the entry is queued and released otherwise, so a resend of
@@ -3763,6 +3803,11 @@ export function createOrchestrationRoutes(
               });
             }
           }
+          const reviewSessionId =
+            followUpBinding.expectedInboxSessionId ??
+            orchestrationService.currentConversationSessionId(
+              followUp.conversationId,
+            );
           let submitted: ReturnType<ThreadInboxDelivery['submit']> | undefined;
           try {
             submitted = inbox.submit({
@@ -3794,14 +3839,17 @@ export function createOrchestrationRoutes(
           } finally {
             settleStage(submitted?.outcome === 'queued');
           }
-          if (submitted.outcome === 'queued') reopenForSender();
+          if (submitted.outcome === 'queued') {
+            reopenForSender();
+            await markPatchCommentsSent(reviewSessionId, followUp.clientTurnId);
+          }
           return queuedFollowUpResponse(c, submitted, followUp);
         };
         if (
           (!stagedAttachments?.length || delivery.outcome === 'not-received') &&
           inbox.mustQueue(followUp.conversationId)
         ) {
-          const held = queueOnBusyRefusal();
+          const held = await queueOnBusyRefusal();
           if (held) return held;
           // Placement would refuse this sender: the live send answers it.
           queueOnBusyRefusal = undefined;
@@ -3849,6 +3897,12 @@ export function createOrchestrationRoutes(
           stagedBinding,
         );
       }
+      if (
+        body.conversationId &&
+        body.clientTurnId &&
+        data.conversationId === body.conversationId
+      )
+        await markPatchCommentsSent(data.sessionId, body.clientTurnId);
       // archive#1897 logging slice 3: bind conversationId/agentSlug/userId
       // on the handle THIS dispatch actually resolved (never the request
       // body's optional `conversationId`, which is absent for a brand-new
@@ -3925,7 +3979,7 @@ export function createOrchestrationRoutes(
         }
         if (queueOnBusyRefusal) {
           try {
-            const held = queueOnBusyRefusal();
+            const held = await queueOnBusyRefusal();
             if (held) return held;
           } catch (queueError) {
             const closed = settledRefusal(queueError);
@@ -5692,6 +5746,22 @@ export function createOrchestrationRoutes(
           409,
         );
       }
+      if (error instanceof PeerDelegationAttemptIndeterminateError) {
+        return c.json(
+          {
+            success: false,
+            error: PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE,
+            code: error.code,
+            outcome: 'indeterminate',
+            retryable: false,
+            details: {
+              attemptId: error.attemptId,
+              environmentId: error.environmentId,
+            },
+          },
+          409,
+        );
+      }
       if (error instanceof PeerDelegationAttemptDuplicateError) {
         // #485: the receiver's duplicate outcome relayed verbatim — same
         // closed code, same attempt reference (and the exact initial turn
@@ -7068,6 +7138,23 @@ export function createOrchestrationRoutes(
   // anything beyond the thread's own refs. Session read authority gates the
   // thread id exactly as the flow-run route above does, so checkpoint
   // metadata cannot be enumerated cross-user by guessing thread ids.
+  const mayReviewTurnPatch = (
+    c: PrincipalResolutionContext,
+    threadId: string,
+  ) => {
+    const identity = mutationIdentity(c);
+    return (
+      deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
+      orchestrationService.canUserMutateSession(
+        threadId,
+        identity.userId,
+        identity.tenant,
+      ) &&
+      orchestrationService.canUserReadSession(threadId, readAuthorityFor(c))
+    );
+  };
+  const missingTurnPatchSession = (c: Context) =>
+    c.json({ success: false, error: 'Session not found' }, 404);
   app.get('/sessions/:threadId/checkpoints', async (c) => {
     if (!deps.listThreadCheckpoints) {
       return c.json(
@@ -7101,6 +7188,20 @@ export function createOrchestrationRoutes(
       if (!diffTurn || diffTurn.length > 512)
         return c.json({ success: false, error: 'Invalid turn' }, 400);
       try {
+        if (c.req.query('review') === '1' && deps.turnPatchComments) {
+          c.header('Cache-Control', 'private, no-store');
+          const { store, readPatch, requirePreview } = deps.turnPatchComments;
+          const observed = await readPatch({ threadId, turnId: diffTurn });
+          if (!mayReviewTurnPatch(c, threadId))
+            return missingTurnPatchSession(c);
+          requirePreview();
+          const tenantId = getTenantRequestContext(c.req.raw)?.tenantId ?? null;
+          const comments = store.list(
+            { tenantId, threadId, turnId: diffTurn },
+            observed.revision,
+          );
+          return c.json({ success: true, data: { ...observed, comments } });
+        }
         const patch = await deps.readTurnCheckpointDiff({
           threadId,
           turnId: diffTurn,
@@ -7127,6 +7228,54 @@ export function createOrchestrationRoutes(
       success: true,
       data: await deps.listThreadCheckpoints(threadId),
     });
+  });
+
+  app.post('/sessions/:threadId/checkpoints/:turnId/comments', async (c) => {
+    const threadId = param(c, 'threadId');
+    const turnId = param(c, 'turnId');
+    const review = deps.turnPatchComments;
+    if (!review || !mayReviewTurnPatch(c, threadId))
+      return missingTurnPatchSession(c);
+    const parsed = z
+      .object({
+        revision: z.string().regex(/^[a-f0-9]{64}$/),
+        filePath: z.string().min(1).max(4096),
+        side: z.enum(['additions', 'deletions']),
+        lineNumber: z.number().int().positive(),
+        body: z.string().trim().min(1).max(2000),
+      })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success || !turnId || turnId.length > 512)
+      return c.json({ success: false, error: 'Invalid patch comment' }, 400);
+    try {
+      const observed = await review.readPatch({ threadId, turnId });
+      const authorId = mutationIdentity(c).userId;
+      const tenantId = getTenantRequestContext(c.req.raw)?.tenantId ?? null;
+      const comment = await review.store.create(
+        { tenantId, threadId, turnId },
+        observed,
+        parsed.data,
+        authorId,
+        () => {
+          review.requirePreview();
+          return mayReviewTurnPatch(c, threadId);
+        },
+      );
+      if (!mayReviewTurnPatch(c, threadId)) return missingTurnPatchSession(c);
+      if (!comment)
+        return c.json(
+          { success: false, error: 'Patch line is unavailable' },
+          409,
+        );
+      return c.json({ success: true, data: comment }, 201);
+    } catch (error) {
+      if (error instanceof FeaturePreviewDisabledError)
+        return c.json(error.refusal, 404);
+      return c.json(
+        { success: false, error: 'Patch comment is unavailable' },
+        409,
+      );
+    }
   });
 
   app.post(

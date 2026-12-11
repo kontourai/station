@@ -1,0 +1,17 @@
+{
+  "revision": "23189a7592dd1a3840ab90be8f105b29bb31793b",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Rechecked the Provider detail after keeping the routing entry unchanged. The existing published detail header makes the Providers breadcrumb available, and the preceding Providers history entry identifies when the breadcrumb should take focus. The Add flow and the recorded Connections captures still use their existing controls.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Rechecked the Provider detail after keeping the routing entry unchanged. The existing published detail header makes the Providers breadcrumb available, and the preceding Providers history entry identifies when the breadcrumb should take focus. The Add flow and the recorded Connections captures still use their existing controls.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Rechecked the Provider detail after keeping the routing entry unchanged. The existing published detail header makes the Providers breadcrumb available, and the preceding Providers history entry identifies when the breadcrumb should take focus. The Add flow and the recorded Connections captures still use their existing controls.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Rechecked the Provider detail after keeping the routing entry unchanged. The existing published detail header makes the Providers breadcrumb available, and the preceding Providers history entry identifies when the breadcrumb should take focus. The Add flow and the recorded Connections captures still use their existing controls.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Rechecked the Provider detail after keeping the routing entry unchanged. The existing published detail header makes the Providers breadcrumb available, and the preceding Providers history entry identifies when the breadcrumb should take focus. The Add flow and the recorded Connections captures still use their existing controls.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Rechecked the mounted overview handoff. The exact anchor is typed as a link and receives focus only after the prior page-frame breadcrumb has left, without taking focus from a different active control.","inputs":["src-ui/src/views/providers/ProvidersPage.tsx"]}
+  ]
+}

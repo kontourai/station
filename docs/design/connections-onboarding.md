@@ -66,7 +66,7 @@ that never blocks starting work (`first-run-01` change 6). It does not lead
 into engine or personalization questions. There is no setup run to open afterwards: Home lists what Station
 found (section 4.1), and About you is an optional section in Settings.
 
-New chat opens the start composer (Run setup, Project and Start) as a draft
+New chat opens the start composer (Agent & model, Project and Start) as a draft
 in the chat dock. A setup card appears when no Agent can respond (or the
 Agent picked in the menu cannot). Under each Agent's **Details** it shows the
 server's reason, server-supplied prerequisites and links

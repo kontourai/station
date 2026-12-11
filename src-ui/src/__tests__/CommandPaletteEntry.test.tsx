@@ -36,6 +36,22 @@ import {
   type PaletteCommand,
 } from '../components/command-palette-utils';
 
+const startup = vi.hoisted(() => ({
+  active: false,
+  onHandoff: undefined as (() => void) | undefined,
+}));
+
+vi.mock('../lib/startup-presentation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/startup-presentation')>()),
+  initialStartupIsActive: () => startup.active,
+  afterInitialStartup: (callback: () => void) => {
+    startup.onHandoff = callback;
+    return () => {
+      startup.onHandoff = undefined;
+    };
+  },
+}));
+
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useHostRequestAuthorityScope: () => ({
@@ -219,6 +235,7 @@ const highlighted = () =>
 
 beforeEach(() => {
   isMobileMock = false;
+  startup.active = false;
 });
 
 afterEach(() => {
@@ -230,6 +247,23 @@ afterEach(() => {
 });
 
 describe('CommandPaletteEntry (#4694)', () => {
+  test('focuses search when startup releases an already opened palette', async () => {
+    startup.active = true;
+    await renderShell();
+    const pill = screen.getByRole('button', { name: /^Search or jump to…/ });
+    fireEvent.click(pill);
+    const search = within(
+      screen.getByRole('dialog', { name: 'Command palette' }),
+    ).getByRole('combobox');
+
+    // JSDOM cannot give the native launch dialog exclusive browser focus.
+    search.blur();
+    expect(document.activeElement).not.toBe(search);
+    startup.active = false;
+    act(() => startup.onHandoff?.());
+    expect(document.activeElement).toBe(search);
+  });
+
   test('the pill opens a keyboard-contained palette and Escape returns focus to it', async () => {
     await renderShell();
     const pill = screen.getByRole('button', { name: /^Search or jump to…/ });
@@ -242,7 +276,7 @@ describe('CommandPaletteEntry (#4694)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Command palette' });
     const search = within(dialog).getByRole('combobox');
     const first = within(dialog).getByRole('button', {
-      name: 'Search Tasks and messages',
+      name: 'Search tasks and messages',
     });
     expect(document.activeElement).toBe(search);
 
@@ -338,9 +372,7 @@ describe('CommandPalette empty query (navigation-22)', () => {
       expect(sectionLabels()).toContain('Go to');
       expect(
         screen.getByRole('button', {
-          name: chatWorkspace
-            ? 'Search tasks and messages'
-            : 'Search Tasks and messages',
+          name: 'Search tasks and messages',
         }),
       ).toBeTruthy();
 

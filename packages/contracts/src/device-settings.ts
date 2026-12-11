@@ -449,6 +449,9 @@ export interface DeviceSettings {
   /** Allow expanding tool calls to view arguments/results. */
   chatShowToolDetails: boolean;
   showEstimatedCosts: boolean;
+  replySignature: Partial<
+    Record<'model' | 'cost' | 'duration' | 'tokens' | 'time', boolean>
+  >;
   /**
    * Chat message font size in px. `null` means "follow the Station-configured
    * default" (`AppConfig.defaultChatFontSize`) — a number is stored only once
@@ -1236,6 +1239,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: true,
   }),
   defineDeviceSetting({
+    key: 'replySignature',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Reply signature',
+    help: 'Choose reply fields.',
+    description: 'Choose reply fields.',
+    defaultValue: {},
+  }),
+  defineDeviceSetting({
     key: 'chatReturnBehavior',
     scope: 'device',
     descriptor: { kind: 'enum', values: ['auto', 'send', 'newline'] },
@@ -1579,6 +1591,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'chatShowReasoning',
   'chatShowToolDetails',
   'showEstimatedCosts',
+  'replySignature',
   'chatFontSize',
   'chatAnswerWidth',
   'chatReturnBehavior',

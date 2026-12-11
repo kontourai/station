@@ -12,6 +12,7 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { LazyMarkdown } from '../chat/LazyMarkdown';
 import { LoadFullContent } from '../chat/LoadFullContent';
+import { StatusChip } from '../StatusChip';
 import { Empty } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 
@@ -280,15 +281,11 @@ function downloadFile(filename: string, mimeType: string, contents: string) {
   URL.revokeObjectURL(anchor.href);
 }
 
-function StepStatusBadge({ status }: { status: WorkflowPlanStepStatus }) {
-  return (
-    <span
-      className={`workflow-plan-panel__step-badge workflow-plan-panel__step-badge--${status}`}
-    >
-      {stepStatusLabel(status)}
-    </span>
-  );
-}
+const STEP_TONES = {
+  completed: 'positive',
+  in_progress: 'active',
+  pending: 'neutral',
+} as const;
 
 type WorkflowPlanRuntimeState = {
   status?: string | null;
@@ -587,7 +584,12 @@ function WorkflowPlanPanelView({
                       className={`workflow-plan-panel__step workflow-plan-panel__step--${step.status}`}
                     >
                       <div className="workflow-plan-panel__step-row">
-                        <StepStatusBadge status={step.status} />
+                        <StatusChip
+                          tone={STEP_TONES[step.status]}
+                          running={step.status === 'in_progress'}
+                        >
+                          {stepStatusLabel(step.status)}
+                        </StatusChip>
                         <span className="workflow-plan-panel__step-label">
                           {renderInlineMarkdown(step.label)}
                         </span>

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
@@ -127,23 +127,49 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
     'export const V = () => <button title="Agent & model" />;',
   );
   writeFileSync(join(cwd, 'src-ui/src/views/New.tsx'), 'export {};');
-  mkdirSync(join(cwd, 'src-ui/src/hooks'));
-  writeFileSync(
-    join(cwd, 'src-ui/src/hooks/useAgentModelLabel.ts'),
-    'export const ENGINE_MODEL_LABEL = "Engine & model";\nexport const CURRENT_AGENT_LABEL = "Current agent";',
-  );
   expect(run().status).toBe(0);
-  writeFileSync(
-    view,
-    'export const V = () => <button title="Engine & model" />;',
-  );
-  for (const args of [[], ['--update', '--allow-growth']]) {
-    const retired = run(...args);
+
+  const hook = 'src-ui/src/hooks/useAgentModelLabel.ts';
+  mkdirSync(join(cwd, 'src-ui/src/hooks'));
+  for (const [file, source, phrase, replacement] of [
+    [
+      hook,
+      'export const CURRENT_AGENT_LABEL = "Current Agent";',
+      'Current Agent',
+      'Agent & model',
+    ],
+    [
+      'src-ui/src/views/Sync.tsx',
+      'export const V = () => <button title="Engine & model" />;',
+      'Engine & model',
+      'Agent & model',
+    ],
+    [
+      'src-ui/src/views/Sync.test.tsx',
+      'const label = "Run setup";',
+      'Run setup',
+      'Run settings',
+    ],
+  ]) {
+    const target = join(cwd, file);
+    writeFileSync(target, source);
+    const retired = run('--update', '--allow-growth');
     expect(retired.status, retired.stdout).toBe(1);
     expect(retired.stderr).toContain(
-      'src-ui/src/views/Sync.tsx: retired agent and model copy "Engine & model"',
+      `${file}: retired agent and model copy "${phrase}". Use "${replacement}".`,
     );
+    writeFileSync(target, 'export {};');
   }
+  const deleted = 'src-ui/src/views/Deleted.tsx';
+  writeFileSync(join(cwd, deleted), 'const label = "Current Agent";');
+  expect(
+    spawnSyncBounded('git', ['add', deleted], { cwd, env, windowsHide: true })
+      .status,
+  ).toBe(0);
+  unlinkSync(join(cwd, deleted));
+  writeFileSync(view, '// Falls back to the current agent.\nexport {};');
+  const afterDeletion = run();
+  expect(afterDeletion.status, afterDeletion.stderr).toBe(0);
 }, 60_000);
 
 test('the CLI ratchets title case in JSX and labels while accepting sentence case and product names', () => {

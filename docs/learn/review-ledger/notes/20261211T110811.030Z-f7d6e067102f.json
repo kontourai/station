@@ -1,0 +1,49 @@
+{
+  "revision": "0df6ec5fe672c1195c8e108bfb309b142aa19afc",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked both preview rows against the server gates and the live turn patch. Comments are saved on the owning Station and can be attached to an outgoing chat message.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the preview and workflow references after the Settings rows added saved turn patch comments. Registration and enablement behavior are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the preview and workflow references after the Settings rows added saved turn patch comments. Registration and enablement behavior are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the delivery, request-authority, composer and SDK claims against the send adapter. The existing accepted foreground and inbox branches refresh the turn-patch query for the receiving Session under its current Station authority. Transport, queue and SDK contracts are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the delivery, request-authority, composer and SDK claims against the send adapter. The existing accepted foreground and inbox branches refresh the turn-patch query for the receiving Session under its current Station authority. Transport, queue and SDK contracts are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Reviewed the delivery, request-authority, composer and SDK claims against the send adapter. The existing accepted foreground and inbox branches refresh the turn-patch query for the receiving Session under its current Station authority. Transport, queue and SDK contracts are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the delivery, request-authority, composer and SDK claims against the send adapter. The existing accepted foreground and inbox branches refresh the turn-patch query for the receiving Session under its current Station authority. Transport, queue and SDK contracts are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reviewed the delivery, request-authority, composer and SDK claims against the send adapter. The existing accepted foreground and inbox branches refresh the turn-patch query for the receiving Session under its current Station authority. Transport, queue and SDK contracts are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the delivery, request-authority, composer and SDK claims against the send adapter. The existing accepted foreground and inbox branches refresh the turn-patch query for the receiving Session under its current Station authority. Transport, queue and SDK contracts are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Reviewed the delivery, request-authority, composer and SDK claims against the send adapter. The existing accepted foreground and inbox branches refresh the turn-patch query for the receiving Session under its current Station authority. Transport, queue and SDK contracts are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the delivery, request-authority, composer and SDK claims against the send adapter. The existing accepted foreground and inbox branches refresh the turn-patch query for the receiving Session under its current Station authority. Transport, queue and SDK contracts are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the delivery, request-authority, composer and SDK claims against the send adapter. The existing accepted foreground and inbox branches refresh the turn-patch query for the receiving Session under its current Station authority. Transport, queue and SDK contracts are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the delivery, request-authority, composer and SDK claims against the send adapter. The existing accepted foreground and inbox branches refresh the turn-patch query for the receiving Session under its current Station authority. Transport, queue and SDK contracts are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the delivery, request-authority, composer and SDK claims against the send adapter. The existing accepted foreground and inbox branches refresh the turn-patch query for the receiving Session under its current Station authority. Transport, queue and SDK contracts are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the delivery, request-authority, composer and SDK claims against the send adapter. The existing accepted foreground and inbox branches refresh the turn-patch query for the receiving Session under its current Station authority. Transport, queue and SDK contracts are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Reviewed the delivery, request-authority, composer and SDK claims against the send adapter. The existing accepted foreground and inbox branches refresh the turn-patch query for the receiving Session under its current Station authority. Transport, queue and SDK contracts are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked compact transcript rendering against the existing reply signature and changed-file card. Verified at 390 CSS pixels that tapping Open turn patch opens the mobile Changes sheet.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked compact transcript rendering against the existing reply signature and changed-file card. Verified at 390 CSS pixels that tapping Open turn patch opens the mobile Changes sheet.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked compact transcript rendering against the existing reply signature and changed-file card. Verified at 390 CSS pixels that tapping Open turn patch opens the mobile Changes sheet.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Validated the turn review line picker and inert project gutter in the focused DiffPanel tests. The picker uses observed hunk positions and the existing renderer.","inputs":["src-ui/src/components/coding-layout/DiffPanel.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed attached and sent states against draft quote ownership and the post-acceptance refresh. The comment remains removable until Station accepts it with the outgoing message.","inputs":["src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the sent receipt against the complete formatted comment block and owner binding. A partial block or a refused send leaves the stored comment unsent.","inputs":["src-server/services/checkpoints/turn-patch-comments.ts"]}
+  ]
+}

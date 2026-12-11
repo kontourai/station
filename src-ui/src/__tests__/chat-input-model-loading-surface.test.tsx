@@ -124,32 +124,6 @@ function renderChatInputArea(overrides: Record<string, unknown> = {}) {
 }
 
 describe('model popover Suspense fallback (station#1825 item 2)', () => {
-  test('uses the eager skeleton only while an empty catalog is genuinely loading', () => {
-    renderChatInputArea({
-      availableModels: [],
-      modelsLoading: true,
-      modelQuery: '',
-    });
-    expect(screen.getByLabelText('Loading models')).toBeTruthy();
-  });
-
-  test('uses the eager unavailable state for a settled empty offline catalog', async () => {
-    renderChatInputArea({
-      availableModels: [],
-      modelsLoading: false,
-      modelsStale: true,
-      modelQuery: '',
-    });
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          'Models unavailable while this Station is unreachable',
-        ),
-      ).toBeTruthy(),
-    );
-    expect(screen.queryByLabelText('Loading models')).toBeNull();
-  });
-
   test('the first-open loading state renders with its own surface, not bare text over the page', () => {
     renderChatInputArea({ modelQuery: '' });
 
@@ -185,5 +159,32 @@ describe('model popover Suspense fallback (station#1825 item 2)', () => {
     // the one time it matters.
     const lazyCss = readSource('components/session/SessionModelPicker.css');
     expect(lazyCss).not.toMatch(/\.session-model-picker__loading\s*\{/);
+  });
+
+  test('keeps an empty catalog in its loading state until the read settles', async () => {
+    await vi.dynamicImportSettled();
+    renderChatInputArea({
+      availableModels: [],
+      modelsLoading: true,
+      modelQuery: '',
+    });
+    expect(screen.getByLabelText('Loading models')).toBeTruthy();
+  });
+
+  test('shows the unavailable state for a settled empty offline catalog', async () => {
+    renderChatInputArea({
+      availableModels: [],
+      modelsLoading: false,
+      modelsStale: true,
+      modelQuery: '',
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          'Models unavailable while this Station is unreachable',
+        ),
+      ).toBeTruthy(),
+    );
+    expect(screen.queryByLabelText('Loading models')).toBeNull();
   });
 });

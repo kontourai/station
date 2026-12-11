@@ -65,6 +65,7 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
     uppercase: 'text-transform: uppercase',
     'letter-spacing': 'letter-spacing: var(--st-label-tracking)',
     'font-size-small-em': 'font-size: 0.64em',
+    'font-size-scaled-down': 'font-size: calc(var(--st-label) * 0.8)',
   };
   const detailFile = 'src-ui/src/views/Details.css';
   const detailSheet = join(cwd, detailFile);
@@ -195,14 +196,22 @@ test('chip roots can retire but cannot trade places or be recorded with --update
   writeFileSync(
     sheet,
     `@media (width > 30rem) {
-      .layout { & > :is(.foo-pill, .foo-badge--pending, .foo-chip__label) { display: flex; } }
+      .layout { & > :is(.foo-pill, .foo-badge--pending, .foo-chip__label, .foo__pill, .foo__badge--pending, .foo__chip__label, .badge) { display: flex; } }
     }`,
   );
   for (const args of [[], ['--update']]) {
     const seeded = run(...args);
     expect(seeded.error).toBeUndefined();
     expect(seeded.status, seeded.stdout).toBe(1);
-    for (const root of ['foo-pill', 'foo-badge', 'foo-chip'])
+    for (const root of [
+      'foo-pill',
+      'foo-badge',
+      'foo-chip',
+      'foo__pill',
+      'foo__badge',
+      'foo__chip',
+      'badge',
+    ])
       expect(seeded.stderr).toContain(`${file}: new chip CSS root .${root}`);
     expect(JSON.parse(readFileSync(chipBaseline, 'utf8'))).toEqual(inherited);
   }
@@ -219,6 +228,64 @@ test('chip roots can retire but cannot trade places or be recorded with --update
   expect(reintroduced.stderr).toContain(`${file}: new chip CSS root .old-pill`);
 }, 60_000);
 
+test('the CSS gate rejects sub-floor or unproven font math through aliases and tokens', () => {
+  const { cwd, baseline, sheet, run } = cssFixture();
+  const file = 'src-ui/src/views/Card.css';
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  writeFileSync(
+    join(cwd, 'src-ui/src/tokens.css'),
+    ':root { --text-floor: 11px; --small-space: 8px; --unsafe-face: calc(var(--text-floor) * 0.8); }',
+  );
+  const safe =
+    '.card { font-size: max(var(--text-floor), min(var(--small-space), var(--text-floor))); }';
+  writeFileSync(sheet, safe);
+  expect(run().status).toBe(0);
+  for (const css of [
+    '--face-font: calc(var(--text-floor) * 0.8); font-size: var(--face-font)',
+    'font-size: var(--unsafe-face)',
+    'font-size: calc(var(--text-floor) - var(--small-space))',
+    'font-size: calc(var(--text-floor) * var(--shrink))',
+    'font-size: min(var(--text-floor), var(--small-space))',
+  ]) {
+    writeFileSync(sheet, `.card { ${css}; }`);
+    const finding = run();
+    expect(finding.error).toBeUndefined();
+    expect(finding.status, finding.stderr).toBe(1);
+    expect(finding.stderr).toContain(`${file}: font-size-scaled-down (+1)`);
+  }
+  writeFileSync(sheet, safe);
+  expect(run().status).toBe(0);
+}, 60_000);
+
+test('the chip gate scans package stylesheets and catches suffixed and camelCase roots', () => {
+  const { cwd, baseline, sheet, run } = cssFixture();
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  const wrapper = '.card__chips, .card__badges, .cardChips { display: flex; }';
+  writeFileSync(sheet, wrapper);
+  writeFileSync(
+    join(cwd, 'src-ui/src/views/Card.tsx'),
+    '<div className="card__chips"><StatusChip>Ready</StatusChip><Tag>Local</Tag></div>',
+  );
+  expect(run().status).toBe(0);
+  for (const [file, root] of [
+    ['packages/sdk/src/components/Probe.css', 'foo-pill-sm'],
+    ['packages/connect/src/react/Probe.css', 'fooChip'],
+    ['src-ui/src/views/Card.css', 'profile-badge-primary'],
+    ['src-ui/src/views/Card.css', 'pill-button'],
+    ['src-ui/src/views/Card.css', 'Badge'],
+  ]) {
+    const target = join(cwd, file);
+    mkdirSync(resolve(target, '..'), { recursive: true });
+    writeFileSync(target, `.${root} { display: flex; }`);
+    const seeded = run();
+    expect(seeded.error).toBeUndefined();
+    expect(seeded.status, seeded.stderr).toBe(1);
+    expect(seeded.stderr).toContain(`${file}: new chip CSS root .${root}`);
+    writeFileSync(target, wrapper);
+  }
+  expect(run().status).toBe(0);
+}, 60_000);
+
 test('only the live-list label rule with the label token may add an uppercase transform', () => {
   const { cwd, baseline, sheet, run } = cssFixture();
   writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
@@ -231,7 +298,7 @@ test('only the live-list label rule with the label token may add an uppercase tr
 
   writeFileSync(
     sheet,
-    '.st-list-label, .toolbar { font-size: var(--st-label); text-transform: uppercase; } .st-list-label { text-transform: uppercase; } .badge { font-size: var(--st-label); text-transform: uppercase; }',
+    '.st-list-label, .toolbar { font-size: var(--st-label); text-transform: uppercase; } .st-list-label { text-transform: uppercase; } .eyebrow { font-size: var(--st-label); text-transform: uppercase; }',
   );
   writeFileSync(
     join(cwd, 'src-ui/src/views/List.tsx'),

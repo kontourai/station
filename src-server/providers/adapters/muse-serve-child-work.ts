@@ -56,6 +56,8 @@ import { isRecord } from '../../utils/is-record.js';
  *   `subagent` item without `workflowRunId` (a native spawn, which this
  *   build's default agent offered no tool for in the captures) is mapped on
  *   its own from the same fields, its terminal from the item's `status`.
+ *   Neither the workflow terminal nor the subagent item exposes the child's
+ *   model stop reason, so this adapter cannot identify output-limit stops.
  * - A `toolCall` still running when its turn completes is a background task
  *   (`task/list` lists it `executionMode: background`; nothing else on the
  *   item says so). Its row closes as a call that returned, and the task is
