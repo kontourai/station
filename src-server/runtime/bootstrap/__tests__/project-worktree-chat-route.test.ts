@@ -408,15 +408,15 @@ describe('Project worktrees through the chat route', () => {
           }),
         );
         expect(response.status, await response.clone().text()).toBe(200);
-        return (await response.json()).data;
+        return response.json();
       }
 
-      expect(await readDefaults()).not.toHaveProperty('workspaceChoice');
+      expect(await readDefaults()).not.toHaveProperty('data.workspaceChoice');
       await runtime['featurePreviews'].setEnabled(
         'start-workspace-choice',
         true,
       );
-      expect(await readDefaults()).toHaveProperty('workspaceChoice', {
+      expect(await readDefaults()).toHaveProperty('data.workspaceChoice', {
         defaultMode: 'shared',
         locked: false,
         worktreeBase,
