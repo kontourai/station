@@ -8,6 +8,7 @@ import type {
 } from '@kontourai/station-sdk';
 import { type ReactNode, useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
+import { AUTOMATION_TASK_SUCCESSOR_REASON } from '../../components/automationNewItems';
 import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
@@ -181,6 +182,7 @@ export function LocalTaskDetail({
   onDispatch,
   onCloseDetails,
   dispatchError,
+  automationNewItems = false,
 }: {
   task: TaskRecord;
   slug: string;
@@ -195,6 +197,8 @@ export function LocalTaskDetail({
   onCloseDetails?: () => void;
   /** Why the last Dispatch of this Task was refused, shown with the Task. */
   dispatchError?: ReactNode;
+  /** #5869: whether the new item triggers preview is on. */
+  automationNewItems?: boolean;
 }) {
   const { navigate } = useNavigation();
   const dispatchReasonId = useId();
@@ -205,10 +209,13 @@ export function LocalTaskDetail({
     pending: dispatchPending,
   });
   const claimedByOther = claim?.state === 'claimed-by-other';
+  // #5869: a Task an automation rule started is not dispatched again.
+  const automationStarted =
+    automationNewItems && task.createdBy === 'automation-rule';
   // One description, from the block that was chosen: the element it names is
   // the one rendered below, so two elements can never share the id.
   const reasonId =
-    block === 'no-agent' || block === 'claimed-by-other'
+    automationStarted || block === 'no-agent' || block === 'claimed-by-other'
       ? dispatchReasonId
       : undefined;
   return (
@@ -230,7 +237,7 @@ export function LocalTaskDetail({
           primary={
             <Button
               aria-describedby={reasonId}
-              disabled={block !== null}
+              disabled={block !== null || automationStarted}
               onClick={onDispatch}
             >
               Dispatch
@@ -259,12 +266,25 @@ export function LocalTaskDetail({
         <div
           className="task-detail__reason"
           data-testid="task-claim-badge"
-          id={block === 'claimed-by-other' ? dispatchReasonId : undefined}
+          id={
+            !automationStarted && block === 'claimed-by-other'
+              ? dispatchReasonId
+              : undefined
+          }
         >
           <StatusChip tone="caution">{claimedLabel(claimActor)}</StatusChip>
         </div>
       )}
-      {block === 'no-agent' && (
+      {automationStarted ? (
+        <div
+          className="task-detail__reason"
+          role="status"
+          id={dispatchReasonId}
+        >
+          {AUTOMATION_TASK_SUCCESSOR_REASON}
+        </div>
+      ) : null}
+      {!automationStarted && block === 'no-agent' && (
         <div
           className="task-detail__reason"
           role="status"

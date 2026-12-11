@@ -10,6 +10,7 @@ import {
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { forgetSettledRequests } from '../../../hooks/orchestration/heldDuringCatchUp';
 import type { PendingApprovalRequest } from '../../../hooks/orchestration/pendingRequestRows';
+import { AutomationChatHeldContext } from '../../automationNewItems';
 import { REVEAL_APPROVAL_EVENT } from '../../status/approvalReveal';
 import { ApprovalSheetProvider } from '../ApprovalSheetProvider';
 import { ToolCallDisplay } from '../ToolCallDisplay';
@@ -623,5 +624,40 @@ describe('the conversation approval sheet', () => {
         .getByRole('button', { name: 'Deny' })
         .hasAttribute('disabled'),
     ).toBe(false);
+  });
+});
+
+// #5869: on a phone, a chat an automation rule started says so
+// inside the sheet where its approvals are answered, once.
+describe('the approval sheet in a held chat', () => {
+  const renderSheet = (held: boolean, ids: string[]) =>
+    render(
+      <AutomationChatHeldContext.Provider value={held}>
+        <ApprovalSheetProvider
+          requests={ids.map(request)}
+          onApprove={vi.fn(async () => 'answered' as const)}
+        >
+          <span>Conversation</span>
+        </ApprovalSheetProvider>
+      </AutomationChatHeldContext.Provider>,
+    );
+
+  test.each([
+    ['one request', ['held-single']],
+    ['several requests', ['held-first', 'held-second']],
+  ])('with %s, the sheet shows the marker once', async (_label, ids) => {
+    renderSheet(true, ids);
+    const sheet = await screen.findByRole('dialog');
+    const markers = within(sheet).getAllByTestId('automation-chat-marker');
+    expect(markers).toHaveLength(1);
+    expect(markers[0]?.textContent).toBe(
+      'Automation chatAn automation rule started this chat, so its work stays here. Keep working in this chat.',
+    );
+  });
+
+  test('a chat that is not held shows none in the sheet', async () => {
+    renderSheet(false, ['plain-first', 'plain-second']);
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).queryByTestId('automation-chat-marker')).toBeNull();
   });
 });

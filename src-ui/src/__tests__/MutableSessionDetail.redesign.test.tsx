@@ -5,6 +5,7 @@ import { PreviewProvider } from '../contexts/PreviewContext';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -35,12 +36,22 @@ const runProbes = vi.hoisted(() => ({
 const agents = vi.hoisted(() => ({
   list: [{ slug: 'reviewer', name: 'Code Reviewer' }] as unknown[],
 }));
+// #5869: what the chat's Station says about its Session, read to withhold a
+// new Task built from a held chat.
+const station = vi.hoisted(() => ({
+  hold: { ruleStarted: false, held: false },
+  reads: [] as string[],
+}));
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
   interruptTurn: (apiBase: string, input: { threadId: string }) =>
     interruptOrchestrationTurn({ ...input, apiBase }),
+  readSessionAutomationHold: async (_apiBase: string, threadId: string) => {
+    station.reads.push(threadId);
+    return station.hold;
+  },
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
@@ -143,7 +154,7 @@ import {
   resetSequencedLiveEventsForTests,
 } from '../hooks/orchestration/sequencedLiveEvents';
 
-const THREAD = 'station:thread-redesign';
+const THREAD = 'task-thread-redesign-1';
 
 function baseSession(overrides: Record<string, unknown> = {}) {
   return {
@@ -216,12 +227,53 @@ beforeEach(() => {
   resetSequencedLiveEventsForTests();
   attention.items = [];
   receipts.data = [];
+  station.hold = { ruleStarted: false, held: false };
+  station.reads = [];
   interruptOrchestrationTurn.mockClear();
   acknowledge.mockClear();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe('a Task an automation rule started (#5869)', () => {
+  const moreMenuLabels = () => {
+    const header = screen
+      .getByTestId('session-detail')
+      .querySelector('.sessions-detail__header') as HTMLElement;
+    fireEvent.click(
+      within(header).getByRole('button', { name: 'More session actions' }),
+    );
+    return within(screen.getByRole('menu', { name: 'More session actions' }))
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent);
+  };
+  const openRecord = async () => {
+    await renderDetail(baseSession(), [
+      ev({ method: 'turn.started', turnId: 't1', prompt: 'Review #7' }),
+    ]);
+    await waitFor(() => expect(station.reads).toContain(THREAD));
+    // Let the read's answer reach the menu.
+    await act(async () => {});
+  };
+
+  test('a held chat offers no new Task built from it', async () => {
+    station.hold = { ruleStarted: true, held: true };
+    await openRecord();
+    expect(moreMenuLabels()).toEqual(['Copy session ID']);
+  });
+
+  test('a rule-started chat with no mark still offers it', async () => {
+    station.hold = { ruleStarted: true, held: false };
+    await openRecord();
+    expect(moreMenuLabels()).toEqual(['New Task from this', 'Copy session ID']);
+  });
+
+  test('any other chat still offers it', async () => {
+    await openRecord();
+    expect(moreMenuLabels()).toEqual(['New Task from this', 'Copy session ID']);
+  });
 });
 
 describe('composer', () => {

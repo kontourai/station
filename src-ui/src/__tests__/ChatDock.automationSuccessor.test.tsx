@@ -1,0 +1,423 @@
+/** @vitest-environment jsdom */
+
+/**
+ * #5869: a chat of a Task an automation rule started offers nothing that
+ * continues its work in another conversation: no other Agent, context reset
+ * or engine change, and the dock names why. While the rule's mark stands the
+ * chat's content also stays in it: no fork, edit and resend, new chat from a
+ * message, new Task, Save to Project, Add to Task or share link. Both facts
+ * come from one read of the chat's own Session, whatever the new item
+ * triggers preview says, never from the Task list.
+ *
+ * The REAL pane and the REAL boundary-dialog hook run; only the content area
+ * is replaced so the props and the held flag it receives are observable, and
+ * the view model is fixed to one active conversation.
+ */
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
+import { DockShell } from '../components/chat-dock/DockShell';
+import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
+import { NavigationProvider } from '../contexts/NavigationContext';
+import { navigationStore } from '../contexts/navigation-store';
+import type { ChatSession } from '../types';
+
+type AreaProps = {
+  onExecutionModelSelect?: unknown;
+  onOpenAgentHandoff?: unknown;
+  onForkFromTurn?: unknown;
+  onResendFromMessage?: unknown;
+  secondaryActions?: {
+    handoffDisabled?: boolean;
+    handoffDisabledReason?: string;
+  };
+};
+const contentArea = vi.hoisted(() => ({
+  props: null as null | AreaProps,
+  held: undefined as boolean | undefined,
+}));
+const previews = vi.hoisted(() => ({ ids: [] as string[] }));
+const viewSession = vi.hoisted(() => ({ current: null as unknown }));
+const hold = vi.hoisted(() => ({
+  current: { ruleStarted: false, held: false },
+  reads: [] as string[],
+}));
+
+vi.mock('../components/chat-dock/ChatDockContentArea', async () => {
+  const { useAutomationChatHeld } = await import(
+    '../components/automationNewItems'
+  );
+  return {
+    ChatDockContentArea: (props: AreaProps) => {
+      contentArea.props = props;
+      contentArea.held = useAutomationChatHeld();
+      return <div data-testid="content-area" />;
+    },
+  };
+});
+vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
+  readSessionAutomationHold: async (_apiBase: string, sessionId: string) => {
+    hold.reads.push(sessionId);
+    return hold.current;
+  },
+}));
+
+vi.mock('@kontourai/station-connect', () => ({
+  useConnections: () => ({
+    activeConnection: { id: 'test', name: 'Test Station' },
+    captureCredentialEvidence: () => undefined,
+  }),
+}));
+vi.mock('../components/chat-dock/ConversationBoundaryDialogs', () => ({
+  ConversationBoundaryDialogs: () => null,
+}));
+vi.mock('../contexts/useShowSurface', () => ({
+  useShowSurface: () => vi.fn(),
+}));
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'http://test.local' }),
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://test.local',
+    authorityKey: 'host-authority',
+    isCurrent: () => true,
+  }),
+}));
+vi.mock('../contexts/AgentsContext', () => ({
+  useAgents: () => [],
+  useAgentsLoaded: () => true,
+}));
+vi.mock('../contexts/ConfigContext', () => ({
+  useConfig: () => ({ defaultChatFontSize: 14, defaultModel: undefined }),
+  CONFIG_DEFAULTS: { defaultChatFontSize: 14 },
+}));
+vi.mock('../contexts/ModelsContext', () => ({
+  useModelsCatalog: () => ({
+    models: [],
+    isLiveConfirmed: true,
+    modelsLoading: false,
+  }),
+}));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useProjects: () => ({ projects: [] }),
+  useScopedProjectsQuery: () => ({ data: [], isSuccess: true }),
+  useScopedProjectQuery: () => ({ data: undefined, isSuccess: true }),
+  useScopedProjectChatDefaultsQuery: () => ({
+    data: undefined,
+    isFetching: false,
+    isPending: false,
+  }),
+  useProject: () => undefined,
+}));
+vi.mock('../contexts/ToastContext', () => ({
+  useToast: () => ({ showToast: vi.fn() }),
+}));
+vi.mock('../contexts/ActiveChatsContext', () => ({
+  activeChatsStore: {
+    getState: () => ({}),
+    getSnapshot: () => ({}),
+    subscribe: () => () => {},
+  },
+  useActiveChatActions: () => ({
+    initChat: vi.fn(),
+    removeChat: vi.fn(),
+    updateChat: vi.fn(),
+    addEphemeralMessage: vi.fn(),
+    clearEphemeralMessages: vi.fn(),
+  }),
+}));
+vi.mock('../contexts/open-chats-store', () => ({
+  openChatsStore: {
+    getState: () => ({}),
+    subscribe: () => () => {},
+    registerNavigation: () => () => {},
+  },
+  useOpenChats: () => [],
+  useOpenChatInbox: () => ({
+    items: [],
+    currentSessionIdByConversation: new Map(),
+  }),
+}));
+vi.mock('../hooks/useActiveChatSessions', () => ({
+  useRehydrateSessions: () => () => {},
+  useCancelMessage: () => vi.fn(),
+}));
+vi.mock('../hooks/useActiveProject', () => ({
+  useActiveProject: () => ({ projectSlug: undefined }),
+}));
+vi.mock('../hooks/useBackgroundTasks', () => ({
+  useChatBackgroundTasksLimited: () => false,
+  useChatBackgroundTasksRunningCount: () => 0,
+}));
+vi.mock('../hooks/useChatDockActions', () => ({
+  useChatDockActions: () => ({}),
+}));
+vi.mock('../hooks/useChatInput', () => ({
+  useChatInput: () => ({
+    input: '',
+    attachments: [],
+    textareaRef: { current: null },
+    currentModel: undefined,
+    canModelSelect: false,
+    modelQuery: null,
+    commandQuery: null,
+    slashCommands: [],
+    handleInputChange: vi.fn(),
+    handleSend: vi.fn(async () => {}),
+    handleCancel: vi.fn(),
+    handleClearInput: vi.fn(),
+    handleAddAttachments: vi.fn(),
+    handleRemoveAttachment: vi.fn(),
+    handleClearAttachments: vi.fn(),
+    handleModelSelect: vi.fn(),
+    handleModelReset: vi.fn(),
+    handleModelClose: vi.fn(),
+    handleModelOpen: vi.fn(),
+    handleModelRuntimeOptionChange: vi.fn(),
+    handleApprovalModeChange: vi.fn(),
+    handleCommandSelect: vi.fn(async () => {}),
+    handleCommandClose: vi.fn(),
+    handleHistoryUp: vi.fn(),
+    handleHistoryDown: vi.fn(),
+    updateFromInput: vi.fn(),
+    closeAll: vi.fn(),
+    setAttachmentError: vi.fn(),
+    selectAttachmentFiles: vi.fn(async () => {}),
+  }),
+}));
+// The real snapshot lazily imports the outbound queue, which can land after
+// a short test tears its environment down. No queued turns is the case here.
+vi.mock('../hooks/useOutboundQueueSnapshot', () => ({
+  useOutboundQueueSnapshot: () => ({ status: 'ready', turns: [] }),
+}));
+vi.mock('../hooks/useDerivedSessions', () => ({
+  useDerivedSessions: () => [],
+}));
+vi.mock('../hooks/useExitTransition', () => ({
+  useExitTransition: (open: boolean) => ({ mounted: open, exiting: false }),
+}));
+vi.mock('../hooks/orchestration/ensureOrchestrationEventStream', () => ({
+  ensureOrchestrationEventStream: () => {},
+}));
+vi.mock('../components/chat-dock/useChatDockViewModel', () => ({
+  useChatDockViewModel: () => ({
+    activeSession: viewSession.current,
+    activeChatAgent: undefined,
+    activeChatModelLabel: undefined,
+    activeSessionForHook: viewSession.current,
+    gitStatus: undefined,
+    sessionProjectName: undefined,
+    sessionDisplayCwd: undefined,
+    sessionCodingLayout: undefined,
+    dockProjectSlug: undefined,
+    mobileProjectName: undefined,
+    availableModels: [],
+    modelSupportsAttachments: false,
+    fileAttachmentsSupported: false,
+  }),
+}));
+vi.mock('../components/chat-dock/useChatDockActiveChatSync', () => ({
+  useChatDockActiveChatSync: () => ({ pendingChat: null }),
+}));
+vi.mock('../components/chat/ShareIntakeController', () => ({
+  ShareIntakeController: () => null,
+}));
+vi.mock('../workspace-panes/RegionPaneHost', () => ({
+  RegionPaneHost: () => null,
+}));
+vi.mock('@kontourai/station-sdk', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@kontourai/station-sdk')>();
+  return {
+    ...actual,
+    telemetry: { track: () => {} },
+    useAcknowledgeConversationMutation: () => ({ mutate: () => {} }),
+    useEngineConnectionsQuery: () => ({ data: [] }),
+    useFeaturePreviewsQuery: () => ({
+      data: previews.ids.map((id) => ({ id, enabled: true })),
+    }),
+    // The inbox reads the Tasks list; it holds no Task here, so the hold
+    // can only come from the chat's own read.
+    useTasksQuery: () => ({
+      data: [],
+      isPending: false,
+      isError: false,
+      refetch: () => {},
+    }),
+    useConversationInventoryQuery: () => ({ data: [] }),
+    useGenerateSessionSummaryMutation: () => ({ mutate: () => {} }),
+    useInvalidateQuery: () => () => {},
+    useOrchestrationSessionsQuery: () => ({
+      data: [],
+      status: 'success',
+      refetch: () => {},
+    }),
+  };
+});
+
+function session(): ChatSession {
+  return {
+    id: 'chat-auto',
+    agentSlug: 'station',
+    agentName: 'Station',
+    conversationId: 'conversation-auto',
+    currentSessionId: 'task-auto-1',
+    status: 'idle',
+    messages: [],
+    input: '',
+    inputHistory: [],
+    attachments: [],
+    queuedMessages: [],
+    title: 'Triage',
+    source: 'manual',
+    createdAt: 1,
+    updatedAt: 1,
+  } as unknown as ChatSession;
+}
+
+async function renderPane(): Promise<AreaProps> {
+  viewSession.current = session();
+  contentArea.props = null;
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <KeyboardShortcutsProvider>
+        <NavigationProvider>
+          <DockShell>
+            {(shellChrome) => (
+              <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
+            )}
+          </DockShell>
+        </NavigationProvider>
+      </KeyboardShortcutsProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByTestId('content-area');
+  const props = (contentArea as { props: null | AreaProps }).props;
+  if (!props) throw new Error('The content area never rendered.');
+  return props;
+}
+
+const REASON =
+  'An automation started this Task, so its work stays in this chat.';
+
+/** The dock's More menu, opened as a person would, by its labels. */
+async function moreMenuLabels(): Promise<string[]> {
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'More dock actions' }),
+  );
+  return (await screen.findAllByRole('menuitem')).map(
+    (item) => item.textContent ?? '',
+  );
+}
+
+beforeEach(() => {
+  previews.ids = ['github-automation-new-items', 'continue-in-project'];
+  hold.current = { ruleStarted: false, held: false };
+  hold.reads = [];
+  contentArea.held = undefined;
+  window.localStorage.clear();
+  window.history.replaceState({}, '', '/?dock=open');
+  navigationStore.navigate('/', { dock: 'open', maximize: null });
+});
+
+afterEach(() => {
+  viewSession.current = null;
+  cleanup();
+  window.localStorage.clear();
+  window.history.replaceState({}, '', '/');
+  navigationStore.navigate('/', { dock: null, maximize: null });
+});
+
+/** Renders the pane and waits until the chat's own Session has been read. */
+async function renderAfterHoldRead(): Promise<AreaProps> {
+  await renderPane();
+  await waitFor(() => expect(hold.reads).toContain('task-auto-1'));
+  await waitFor(() => expect(contentArea.held).toBe(hold.current.held));
+  return contentArea.props!;
+}
+
+const PREVIEW_STATES = [
+  ['on', ['github-automation-new-items', 'continue-in-project']],
+  ['off', ['continue-in-project']],
+] as const;
+
+describe('a chat of a Task an automation started', () => {
+  test.each(PREVIEW_STATES)(
+    'with the preview %s, a held chat offers nothing that continues or copies it, and says why',
+    async (_label, ids) => {
+      previews.ids = [...ids];
+      hold.current = { ruleStarted: true, held: true };
+      await renderAfterHoldRead();
+      await waitFor(() =>
+        expect(contentArea.props?.onForkFromTurn).toBeUndefined(),
+      );
+      const props = contentArea.props!;
+      expect(props.secondaryActions?.handoffDisabled).toBe(true);
+      expect(props.secondaryActions?.handoffDisabledReason).toBe(REASON);
+      expect(props.onOpenAgentHandoff).toBeUndefined();
+      expect(props.onResendFromMessage).toBeUndefined();
+      // The message actions (Add to Task, Share, New chat from this message)
+      // read the held flag the pane hands down.
+      expect(contentArea.held).toBe(true);
+      const labels = await moreMenuLabels();
+      expect(labels.some((label) => label.includes('New Task from this'))).toBe(
+        false,
+      );
+      expect(labels.some((label) => label.includes('Save to Project'))).toBe(
+        false,
+      );
+    },
+  );
+
+  test('a rule-started chat with no mark keeps its own work but may still be copied', async () => {
+    hold.current = { ruleStarted: true, held: false };
+    await renderAfterHoldRead();
+    await waitFor(() =>
+      expect(contentArea.props?.secondaryActions?.handoffDisabledReason).toBe(
+        REASON,
+      ),
+    );
+    const props = contentArea.props!;
+    expect(props.onOpenAgentHandoff).toBeUndefined();
+    expect(typeof props.onForkFromTurn).toBe('function');
+    expect(typeof props.onResendFromMessage).toBe('function');
+    expect(contentArea.held).toBe(false);
+    expect(
+      (await moreMenuLabels()).some((label) =>
+        label.includes('New Task from this'),
+      ),
+    ).toBe(true);
+  });
+
+  test.each(PREVIEW_STATES)(
+    'with the preview %s, any other chat keeps every action',
+    async (_label, ids) => {
+      previews.ids = [...ids];
+      const props = await renderAfterHoldRead();
+      expect(props.secondaryActions?.handoffDisabledReason).not.toBe(REASON);
+      expect(typeof props.onOpenAgentHandoff).toBe('function');
+      expect(typeof props.onForkFromTurn).toBe('function');
+      expect(typeof props.onResendFromMessage).toBe('function');
+      expect(contentArea.held).toBe(false);
+      const labels = await moreMenuLabels();
+      expect(labels.some((label) => label.includes('New Task from this'))).toBe(
+        true,
+      );
+      expect(labels.some((label) => label.includes('Save to Project'))).toBe(
+        true,
+      );
+    },
+  );
+});

@@ -1,0 +1,9 @@
+{
+  "revision": "6adf891c6501765f70426703c0911c60a3e0725f",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked after the stream reasons gained rate_limited and forbidden, a stream record gained retryAt, the operator surface gained reset-stream, and the grant, armed-stream and outside-author helpers became contract exports.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked after the stream reasons gained rate_limited and forbidden, a stream record gained retryAt, the operator surface gained reset-stream, and the grant, armed-stream and outside-author helpers became contract exports.","inputs":["packages/contracts/src/automation.ts"]}
+  ]
+}

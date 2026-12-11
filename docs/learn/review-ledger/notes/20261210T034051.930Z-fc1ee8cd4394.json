@@ -1,0 +1,13 @@
+{
+  "revision": "4cdb03360c543c7a229b8e0fb14fea6552e01557",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked after the outside-author helpers moved to the contracts module; the runtime's untrusted marking and approval checks are unchanged.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked after the outside-author helpers moved to the contracts module; the runtime's untrusted marking and approval checks are unchanged.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked after the outside-author helpers moved to the contracts module; the runtime's untrusted marking and approval checks are unchanged.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked after the outside-author helpers moved to the contracts module; the runtime's untrusted marking and approval checks are unchanged.","inputs":["src-server/runtime/automation-actions-runtime.ts"]}
+  ]
+}

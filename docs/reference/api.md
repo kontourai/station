@@ -1163,6 +1163,50 @@ assistant turn in the same Project (or a conversation without a Project), parses
 same source returns the existing Task; acceptance leaves `sessionId` and `agentId` unset. The user-sourced link records `shapingTurnId`, and `proposalBriefSaved: true` only after successful seeding. Changing its destination Project is
 refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Seeding uses the room runtime's human edit-plan/batch authority. A transient seed failure returns 503 with a recovery message after the Task and Session link have persisted; retrying the same source reuses that Task and seeds only an empty document. Concurrent accepts that commit the matching brief both succeed. A successful response is returned after seeding. This is recoverable creation across the graph and document stores, not a cross-store transaction.
 
+### A chat an automation rule started
+
+A chat started by an automation rule is held: it cannot be copied, and
+another chat's Agent cannot read it. The rule's approval and budget apply to
+that one conversation, so its content stays in it. Station refuses these for
+a held chat, whatever the Feature Preview state:
+
+- `shapingSource` naming the chat, a Task reference to it on any Task but the
+  rule's own, and a share link for one of its answers. Each answers 403
+  `{ success: false, code: "automation_chat_held", error }`, with `error`
+  set to `AUTOMATION_CHAT_HELD_MESSAGE`. A caller who cannot read the chat
+  gets the route's own answer instead.
+- `POST /api/environments/peers/:id/conversation-handoffs` for the chat. It
+  answers the same 403 once the caller's read of the chat is confirmed. It
+  sends nothing to the peer.
+- A Station Control caller from another conversation reading the chat or
+  sending it work. These answer 403 `automation_chat_held` with
+  `AUTOMATION_CHAT_HELD_READ_MESSAGE`, after the caller's ordinary read is
+  admitted:
+  - `GET /api/conversations/:id/read`;
+  - `GET /agents/:slug/conversations/:id/messages`;
+  - `GET /api/orchestration/session-activity/:sessionId/digest`;
+  - `POST /api/search/read-message`;
+  - `GET /api/orchestration/sessions/:threadId`, its `event-page` and its
+    `event-window`;
+  - `GET /api/orchestration/sessions/:threadId/turns/:turnId/basis`;
+  - `GET /api/orchestration/sessions/:threadId/turns/:turnId/assessment/target`;
+  - `POST /api/orchestration/session-control/send`;
+  - `POST /api/orchestration/chat` naming the chat's `conversationId`;
+  - `POST /api/orchestration/chat/:conversationId/continue`.
+- In that caller's searches, `GET /api/conversations/work/search` and
+  `POST /api/search` leave the chat's rows out, so no snippet of it is
+  returned.
+
+The chat's own Agent, a person in the app and Station itself are not refused.
+A request from an Agent with no caller identity is refused, because it cannot
+show the chat is its own.
+
+`GET /api/orchestration/sessions/:threadId/automation-hold` returns
+`{ ruleStarted, held }` for a Session the caller can read. Otherwise it
+returns 404.
+`ruleStarted` says an automation rule started the Session's Task; `held` says
+the copies above are refused. Both are true for every chat a rule started.
+
 ## A Task's worktree
 
 `GET /api/tasks/:taskId` answers the opened Task. When its Project isolates
@@ -3448,7 +3492,11 @@ anything is read or saved, and an agent credential that sends it is refused 403
 for every caller. A source that is itself a side chat is refused 409
 `conversation_fork_side_chat_of_side_chat`, after the source has been read as the
 caller; a conversation with 50 side chats refuses the next 409
-`conversation_fork_side_chat_limit`. Fork provenance carries the marker on the
+`conversation_fork_side_chat_limit`. A held source, one an automation rule
+started, is refused 403
+`conversation_fork_automation_held` after the source has been read as the
+caller. That covers a fork, a side chat and an edit and resend alike, whatever
+the preview state. Fork provenance carries the marker on the
 conversation list rows and in the conversation point read, and only while the
 preview is on; `read_conversation` and every other read return an ordinary
 fork's provenance and never the marker. With the preview off those two reads do
@@ -7538,7 +7586,14 @@ reports last-poll time, cursor and coverage/failure outcome; `partial` means the
 GitHub page omitted additional runs and did not advance the cursor. Each
 stream's `nextDueAt` is worked out when the record is read, from the last look
 and the source's current interval, so a changed interval shows at once; a
-stopped stream has none. A delivery
+stopped stream has none. A new item stream's `rate_limited` reason carries
+`retryAt` when GitHub named a reset time, and its `nextDueAt` is not before
+it, at most one hour after the look; `forbidden` is any other 403, and
+`not_found` a 404. `credential_unresolved` (published with `lastOutcome:
+"unauthorized"`) means Station could not resolve the source's credential and
+sent nothing, while `unauthorized` means GitHub refused the credential. The
+workflow-run stream reports `not_found` and `credential_unresolved` the same
+way. A delivery
 whose action is held by a limit reads `suppressed` with that reason. `outcome`
 is one of `AUTOMATION_DELIVERY_OUTCOMES`; `stopped` means a person stopped
 the turn the delivery started, while the wall budget, an engine failure, a
@@ -7569,6 +7624,7 @@ method. Every mutation also requires the operator in person (the same proof as
 | `DELETE /automations/rules/:target` | A `dispatch-task` rule. |
 | `GET /automations/episodes?limit=<1-200>` | `{episodes, actionsUnavailable?}`: unclosed episodes, newest first, without their internal key (an open one whose start failed before its Agent carries `startFailed`, and `startFailure` when the Agent cannot take the rule's approval mode); `actionsUnavailable` (`{reason, since}`) while no automation Task can start. |
 | `POST /automations/episodes/:ruleId:episodeId/retry` | One more attempt for an exhausted episode, or an open one marked `startFailed`; `{ruleId, episodeId, retry}`. |
+| `POST /automations/sources/:target/streams/:stream/reset` | Starts a stopped new item stream (`issue` or `pull_request`, last reason `invalid_cursor` or `repository_changed`) again from now: its next look takes a new baseline, so items opened while it was stopped never start runs. Needs the `github-automation-new-items` preview; 400 for another stream, 404 `automation_not_found` for an unknown or non-poll source, 409 `automation_stream_not_stopped` for a stream that has not stopped. |
 | `POST /automations/runs/:runId/answer` | `{waitId, choiceId}`: a person's choice at a stepped run's open question, naming that question's wait (`automation-steps` preview); `{runId, waitId, stepIndex, choiceId, next}`. |
 
 Everything except disable and delete also needs the

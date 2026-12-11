@@ -1,0 +1,7 @@
+{
+  "revision": "6adf891c6501765f70426703c0911c60a3e0725f",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked after tests were added for an automation Task's disabled Dispatch with its reason and its board card offering Open Task; the preview flags stub also carries listed previews.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]}
+  ]
+}

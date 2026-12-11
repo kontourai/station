@@ -35,6 +35,7 @@
  * `{success:false,error}` body's `error` text is preserved instead of being
  * replaced with a generic status message.
  */
+import type { AutomationChatHold } from '@kontourai/station-contracts/automation';
 import type {
   ChildWorkInstructionPage,
   ChildWorkTranscriptPage,
@@ -227,6 +228,28 @@ export async function readSessionWorkspaceCollisions(
   return unwrapOrchestrationResponse<
     Required<Pick<OrchestrationSessionSummary, 'workspaceFileCollisions'>>
   >(response);
+}
+
+/**
+ * `GET /api/orchestration/sessions/:threadId/automation-hold` (#5869):
+ * whether an automation rule started this chat's Task (`ruleStarted`), and
+ * whether the chat's content stays in it (`held`). A held chat is not
+ * forked, opened as a side chat, resent from an edit, turned into a new chat
+ * or Task, added to another Task, saved to a Project, or shared by link: the
+ * rule's approval and budget apply to that one conversation. A host from
+ * before this read answers 404; read that as "neither".
+ */
+export async function readSessionAutomationHold(
+  apiBase: string,
+  threadId: string,
+  request: ClientRequestOptions,
+): Promise<AutomationChatHold> {
+  const response = await getJson(
+    `${apiBase}/api/orchestration/sessions/${encodeURIComponent(threadId)}/automation-hold`,
+    request,
+  );
+  if (response.status === 404) return { ruleStarted: false, held: false };
+  return unwrapOrchestrationResponse<AutomationChatHold>(response);
 }
 
 /**

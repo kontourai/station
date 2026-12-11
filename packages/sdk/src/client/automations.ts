@@ -18,6 +18,7 @@ import type {
   AutomationSourceList,
   AutomationSourceProjection,
   AutomationStepAnswerResult,
+  GitHubNewItemResource,
 } from '@kontourai/station-contracts/automation';
 import { envelopeError } from './api-error-message';
 import { type ClientRequestOptions, getJson, mutateJson } from './http';
@@ -260,6 +261,28 @@ export async function retryAutomationEpisode(
   return unwrapAutomationResponse<AutomationEpisodeRetry>(
     await mutateJson(
       `${apiBase}/automations/episodes/${segment(`${episode.ruleId}:${episode.episodeId}`)}/retry`,
+      'POST',
+      opts,
+      {},
+    ),
+  );
+}
+
+/**
+ * `POST /automations/sources/:id/streams/:stream/reset` (#5869): start a
+ * stopped new item stream (`invalid_cursor`, `repository_changed`) again
+ * from now. Its next look takes a new baseline, so items opened while it
+ * was stopped never start runs. The operator in person only; a stream that
+ * has not stopped is refused (409 `automation_stream_not_stopped`).
+ */
+export async function resetAutomationPollStream(
+  apiBase: string,
+  stream: Readonly<{ sourceId: string; stream: GitHubNewItemResource }>,
+  opts?: ClientRequestOptions,
+): Promise<void> {
+  await unwrapAutomationResponse<unknown>(
+    await mutateJson(
+      `${apiBase}/automations/sources/${segment(stream.sourceId)}/streams/${segment(stream.stream)}/reset`,
       'POST',
       opts,
       {},

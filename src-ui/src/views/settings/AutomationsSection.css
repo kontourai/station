@@ -36,3 +36,30 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
+
+/* #5869: a source's streams, one row each, under the source. */
+.automations__streams {
+  display: grid;
+  flex-basis: 100%;
+  gap: var(--k-space-1);
+  margin: 0;
+  padding: 0 0 0 var(--k-space-3);
+  list-style: none;
+  border-inline-start: var(--k-border-thin) solid var(--k-line);
+}
+
+.automations__stream {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-height: 44px;
+}
+
+.automations__stream-name {
+  min-width: 9rem;
+}
+
+.automations__stream-detail {
+  flex-basis: 100%;
+}

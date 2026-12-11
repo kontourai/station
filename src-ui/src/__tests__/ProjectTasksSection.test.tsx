@@ -6,6 +6,7 @@ import { StationHttpError } from '@kontourai/station-sdk/client';
 import { onlineManager } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -39,9 +40,13 @@ const {
   useOrchestrationSessionActivityQuery: vi.fn(),
 }));
 let showPullRequestRollup = false;
+const enabledPreviews = { ids: [] as string[] };
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
-    new Set(showPullRequestRollup ? ['pull-request-agent-feedback'] : []),
+    new Set([
+      ...(showPullRequestRollup ? ['pull-request-agent-feedback'] : []),
+      ...enabledPreviews.ids,
+    ]),
 }));
 const invalidateQueries = vi.fn();
 const setQueryData = vi.fn();
@@ -1639,6 +1644,64 @@ describe('ProjectTasksSection', () => {
     await waitFor(() =>
       expect(screen.getAllByText('Not started').length).toBeGreaterThan(0),
     );
+  });
+
+  /** #5869: a Task an automation rule started is not started again here. */
+  describe('a Task an automation started, with the new item triggers preview', () => {
+    const REASON =
+      'An automation started this Task, so its work stays in this chat.';
+    beforeEach(() => {
+      tasks[0] = { ...tasks[0], createdBy: 'automation-rule' };
+    });
+    afterEach(() => {
+      enabledPreviews.ids = [];
+    });
+
+    test('Dispatch is disabled with the reason and starts nothing', () => {
+      enabledPreviews.ids = ['github-automation-new-items'];
+      render(<ProjectTasksSection slug="project-alpha" />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details for Existing task' }),
+      );
+      const button = screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Dispatch',
+      });
+      expect(button.disabled).toBe(true);
+      const reason = screen.getByRole('status');
+      expect(reason.textContent).toBe(REASON);
+      expect(button.getAttribute('aria-describedby')).toBe(reason.id);
+      fireEvent.click(button);
+      expect(dispatchTask).not.toHaveBeenCalled();
+    });
+
+    test('its board card opens the Task instead of offering Start', () => {
+      enabledPreviews.ids = ['github-automation-new-items'];
+      render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
+      expect(
+        screen.queryByRole('button', { name: 'Start Existing task' }),
+      ).toBeNull();
+      const idle = screen.getByRole('region', { name: /^Idle/ });
+      fireEvent.click(within(idle).getByRole('button', { name: /^Open Task/ }));
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/tasks/task-1');
+      expect(dispatchTask).not.toHaveBeenCalled();
+    });
+
+    test('with the preview off, Dispatch and Start are as before', () => {
+      render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
+      expect(
+        screen.getByRole('button', { name: 'Start Existing task' }),
+      ).toBeTruthy();
+      cleanup();
+      render(<ProjectTasksSection slug="project-alpha" />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details for Existing task' }),
+      );
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Dispatch' })
+          .disabled,
+      ).toBe(false);
+      expect(screen.queryByText(REASON)).toBeNull();
+    });
   });
 
   // Roadmap archive#584, part of epic archive#580, S4: dispatch-as-claim UI.

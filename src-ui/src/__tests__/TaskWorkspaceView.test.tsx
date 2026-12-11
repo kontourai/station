@@ -144,6 +144,7 @@ const pluginsResult: {
   data: Array<{ enabled?: boolean; manifest?: { capabilities?: string[] } }>;
 } = { data: [] };
 const bindStarterWork = vi.hoisted(() => vi.fn());
+const chatHold = vi.hoisted(() => ({ held: false, reads: [] as string[] }));
 const answerAutomationStep = vi.hoisted(() => vi.fn());
 const roomCommand = vi.hoisted(() =>
   vi.fn(async () => ({
@@ -158,6 +159,7 @@ const starterQueryClient = vi.hoisted(() => ({
   invalidateQueries: vi.fn(async () => {}),
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  resolveApiBase: async (apiBase?: string) => apiBase ?? '',
   useFeaturePreviewsQuery: () => ({ data: featurePreviews }),
   // #5066: the Task's pull request watch panel; this host does not serve it.
   usePullRequestFeedbackCapability: () => ({ data: false }),
@@ -281,6 +283,11 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
   downloadTaskOutputContent: (...args: unknown[]) =>
     downloadOutputContent(...args),
+  // #5869: what the Task chat's Station says about its mark.
+  readSessionAutomationHold: async (_apiBase: string, sessionId: string) => {
+    chatHold.reads.push(sessionId);
+    return { ruleStarted: chatHold.held, held: chatHold.held };
+  },
 }));
 vi.mock('@kontourai/station-sdk/task-outputs', () => ({
   downloadTaskOutputContent: (...args: unknown[]) =>
@@ -631,6 +638,8 @@ function bindDownloadedVersion(bytes: Uint8Array) {
 
 describe('TaskWorkspaceView', () => {
   beforeEach(() => {
+    chatHold.held = false;
+    chatHold.reads = [];
     featurePreviews = [];
     flowPreview = false;
     taskReviewView = undefined;
@@ -1353,6 +1362,119 @@ describe('TaskWorkspaceView', () => {
     expect(
       screen.queryByRole('region', { name: 'Needs your answer' }),
     ).toBeNull();
+  });
+
+  /** #5869: a Task a new pull request rule started. */
+  const pullRequestTask = (association: string) =>
+    graph({
+      createdBy: 'automation-rule',
+      automation: {
+        state: 'running',
+        amendments: [],
+        mandate: {
+          ruleId: 'rule-2',
+          ruleName: 'Review PRs',
+          sourceId: 'source-1',
+          episodeId: 'pull_request:900',
+          policyFingerprint: 'b'.repeat(64),
+          capturedAt: '2026-11-06T00:00:00.000Z',
+          event: {
+            type: 'github.pull_request.opened',
+            semanticKey: 'pull_request:900:opened',
+            occurredAt: '2026-11-06T00:00:00.000Z',
+            fields: {
+              repository: 'kontourai/station',
+              'pull_request.id': '900',
+              'pull_request.number': '17',
+              'pull_request.html_url':
+                'https://github.com/kontourai/station/pull/17',
+              'pull_request.author_association': association,
+              'pull_request.created_at': '2026-11-06T00:00:00.000Z',
+              'pull_request.draft': 'false',
+              'pull_request.head_sha': 'c'.repeat(40),
+              'pull_request.cross_repository': 'true',
+            },
+          },
+          action: {
+            kind: 'dispatch-task',
+            projectId: 'project-alpha',
+            agentId: 'agent-alpha',
+            instructions: 'Review the pull request.',
+            budget: { maxTurns: 2, maxTokens: 1000, maxWallRuntimeMs: 60000 },
+          },
+        },
+      },
+    });
+  const detail = (block: HTMLElement, label: string) =>
+    within(block).getByText(label, { selector: 'dt' }).nextElementSibling
+      ?.textContent;
+
+  test('a new pull request Task shows its number, link, author, draft and fork, and its chat’s mark (#5869)', async () => {
+    featurePreviews = [{ id: 'github-automation-new-items', enabled: true }];
+    chatHold.held = true;
+    queryResult.data = pullRequestTask('FIRST_TIME_CONTRIBUTOR');
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    expect(detail(block, 'Repository')).toBe('kontourai/station');
+    expect(detail(block, 'Pull request')).toBe('#17');
+    expect(
+      within(block).getByRole('link', {
+        name: 'https://github.com/kontourai/station/pull/17',
+      }),
+    ).toBeTruthy();
+    expect(detail(block, 'Author')).toBe('First-time contributor (outside)');
+    expect(detail(block, 'Draft')).toBe('No');
+    expect(detail(block, 'From a fork')).toBe('Yes');
+    // No workflow run rows on an item Task.
+    expect(
+      within(block).queryByText('Workflow', { selector: 'dt' }),
+    ).toBeNull();
+    const marker = await within(block).findByTestId('automation-chat-marker');
+    expect(within(marker).getByText('Automation chat')).toBeTruthy();
+    expect(marker.textContent).toContain('Keep working in this chat.');
+    expect(marker.textContent).not.toContain('approve');
+    // A rule that states no approval mode asks, as the runtime reads it.
+    expect(detail(block, 'Approval')).toBe('Asks before acting');
+  });
+
+  test('a Task whose chat Station says is not held carries no marker, whoever opened the item (#5869)', async () => {
+    featurePreviews = [{ id: 'github-automation-new-items', enabled: true }];
+    queryResult.data = pullRequestTask('NONE');
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    expect(detail(block, 'Author')).toBe('No association (outside)');
+    await waitFor(() => expect(chatHold.reads.length).toBeGreaterThan(0));
+    await act(async () => {});
+    expect(within(block).queryByTestId('automation-chat-marker')).toBeNull();
+  });
+
+  test('a Task whose chat is held shows the marker with the preview off too (#5869)', async () => {
+    featurePreviews = [];
+    chatHold.held = true;
+    queryResult.data = pullRequestTask('MEMBER');
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    expect(
+      await within(block).findByTestId('automation-chat-marker'),
+    ).toBeTruthy();
+  });
+
+  test('with the new item preview off, an item Task shows none of its item rows or marker (#5869)', () => {
+    featurePreviews = [];
+    queryResult.data = pullRequestTask('NONE');
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    expect(within(block).queryByTestId('automation-chat-marker')).toBeNull();
+    expect(
+      within(block).queryByText('Pull request', { selector: 'dt' }),
+    ).toBeNull();
+    expect(within(block).queryByText('Author', { selector: 'dt' })).toBeNull();
+    // The Approval row keeps its words from before the preview.
+    expect(detail(block, 'Approval')).toBe('Agent default');
+    // What main shows: the workflow run rows.
+    expect(
+      within(block).getByText('Run link', { selector: 'dt' }),
+    ).toBeTruthy();
   });
 
   test('a Task no automation started shows no mandate block', () => {

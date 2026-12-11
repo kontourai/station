@@ -40,6 +40,8 @@ import { useRevealOnce } from '../../hooks/useRevealOnce';
 import { formatBytes } from '../../utils/formatBytes';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { attentionWord } from '../../views/home/work-status';
+import { AutomationChatMarker } from '../AutomationChatMarker';
+import { useAutomationChatHeld } from '../automationNewItems';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import {
@@ -912,6 +914,9 @@ function ToolApprovalControls({
         }
       : undefined;
   const check = approvalSheet ? () => approvalSheet.check(request) : undefined;
+  // #5869: a held chat's approval says so where it is answered.
+  const automationChatHeld = useAutomationChatHeld();
+  const marker = <AutomationChatMarker held={automationChatHeld} />;
   if (approvalSheet?.insideSheet)
     return (
       <ToolApprovalSheet
@@ -924,17 +929,23 @@ function ToolApprovalControls({
         grouped
       />
     );
-  return isMobile ? (
-    <ToolApprovalSheet
-      {...props}
-      reference={reference}
-      onCheck={check}
-      summary={summary}
-      details={details}
-      openGrouped={() => approvalSheet?.show(request) ?? false}
-    />
-  ) : (
-    <ToolApprovalButtons {...props} reference={reference} onCheck={check} />
+  return (
+    <>
+      {marker}
+      {isMobile ? (
+        <ToolApprovalSheet
+          {...props}
+          reference={reference}
+          onCheck={check}
+          summary={summary}
+          details={details}
+          marker={marker}
+          openGrouped={() => approvalSheet?.show(request) ?? false}
+        />
+      ) : (
+        <ToolApprovalButtons {...props} reference={reference} onCheck={check} />
+      )}
+    </>
   );
 }
 
@@ -952,11 +963,14 @@ function ToolApprovalSheet({
   details,
   openGrouped,
   grouped = false,
+  marker,
 }: ToolApprovalControlProps & {
   summary: ReactNode;
   details: ReactNode;
   openGrouped: () => boolean;
   grouped?: boolean;
+  /** #5869: shown inside the sheet too, where a phone answers it. */
+  marker?: ReactNode;
 }) {
   const {
     phase,
@@ -1023,6 +1037,7 @@ function ToolApprovalSheet({
           returnFocusTarget={sheet.triggerRef.current}
           actions={actions}
         >
+          {marker}
           {details ?? <p className="request-sheet__status">{summary}</p>}
           <ApprovalContentStatus gate={contentGate} />
           {status}

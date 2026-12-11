@@ -1732,6 +1732,152 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     ).toEqual([expect.objectContaining({ match: input.match })]);
   });
 
+  test('an item rule proposal must say whose items may start it, takes no episode, and its card says when outside authors can', async () => {
+    const { sessionId, sourceId } = await confirmedSource();
+    facts.newItemsEnabled = true;
+    const item = (where: Record<string, unknown>, extra = {}) =>
+      rule(
+        { sourceId },
+        { match: { type: 'github.issue.opened', where }, ...extra },
+      );
+
+    const unnamed = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item({ repository: 'kontourai/station' }),
+    );
+    expect(unnamed.status).toBeGreaterThanOrEqual(400);
+    expect(unnamed.body.code).toBe('automation_proposal_invalid');
+    // The refusal names the field to add and what other values mean.
+    expect(unnamed.body.error).toContain(
+      'match.where["issue.author_association"]',
+    );
+    expect(unnamed.body.error).toContain('["OWNER","MEMBER","COLLABORATOR"]');
+    expect(unnamed.body.error).toContain('ask before every tool call');
+
+    const episodic = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item(
+        { 'issue.author_association': 'OWNER' },
+        {
+          episode: { keyFields: ['issue.number'], maxAttempts: 1 },
+        },
+      ),
+    );
+    expect(episodic.body.code).toBe('automation_proposal_invalid');
+    expect(episodic.body.error).toContain('takes no episode');
+
+    const members = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item({ 'issue.author_association': ['OWNER', 'MEMBER'] }),
+    );
+    expect(members.status).toBe(200);
+    const memberCard = (await stored(sessionId, members.body.data.id))
+      .description;
+    expect(memberCard.title).toBe(
+      'Open a Task when a matching issue is opened',
+    );
+    expect(memberCard.watches).toMatch(/^New issues in acme\/widgets, /);
+    expect(memberCard.authority).not.toContain('outside the repository');
+    expect(memberCard).not.toHaveProperty('outsideAuthors');
+
+    const anyone = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item({ 'issue.author_association': ['OWNER', 'NONE'] }),
+    );
+    expect(anyone.status).toBe(200);
+    const proposal = await stored(sessionId, anyone.body.data.id);
+    expect(proposal.description.authority).toContain(
+      'Asks before acting (approval mode ask)',
+    );
+    // Its own warning, with the associations in words, not inside the
+    // authority sentence a rule in steps replaces.
+    expect(proposal.description.outsideAuthors).toBe(
+      'People outside the repository can start this, up to its limit of 2 runs an hour: people with no tie to the repository. The Agent will read what they wrote, in a chat that cannot be copied or read by another chat’s Agent.',
+    );
+    expect(proposal.description.authority).not.toContain(
+      'outside the repository',
+    );
+    // Proposed rules never state a mode, so they run as ask.
+    expect(proposal.rule.action.approvalMode).toBeUndefined();
+
+    // A rule in steps that outside authors can start keeps the warning: it
+    // is not part of the authority sentence its steps replace.
+    facts.stepsEnabled = true;
+    const stepped = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item(
+        {
+          'issue.author_association': ['CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR'],
+        },
+        { name: 'Outside issues in steps', action: action({ steps: STEPS }) },
+      ),
+    );
+    expect(stepped.status, JSON.stringify(stepped.body)).toBe(200);
+    expect(stepped.body.data.description.authoritySteps).toBeDefined();
+    expect(stepped.body.data.description.outsideAuthors).toBe(
+      'People outside the repository can start this, up to its limit of 2 runs an hour: past contributors and first-time contributors. The Agent will read what they wrote, in a chat that cannot be copied or read by another chat’s Agent.',
+    );
+
+    // A value GitHub does not define is named as an unknown association,
+    // never echoed back; one that is not a string is refused outright.
+    facts.stepsEnabled = false;
+    const notString = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item(
+        { 'issue.author_association': ['OWNER', 7] },
+        { name: 'A number as an association' },
+      ),
+    );
+    expect(notString.status).toBe(400);
+    expect(notString.body.code).toBe('automation_proposal_invalid');
+    // A fresh chat, since this one already has as many proposals waiting as
+    // a chat may.
+    const fresh = await confirmedSource();
+    const unknown = await agent(
+      'bound',
+      fresh.sessionId,
+      'POST',
+      RULES,
+      rule(
+        { sourceId: fresh.sourceId },
+        {
+          name: 'Unknown associations',
+          match: {
+            type: 'github.issue.opened',
+            where: {
+              'issue.author_association': ['OWNER', 'SUPERUSER<b>', 'NOBODY?'],
+            },
+          },
+        },
+      ),
+    );
+    expect(unknown.status, JSON.stringify(unknown.body)).toBe(200);
+    const card = (await stored(fresh.sessionId, unknown.body.data.id))
+      .description;
+    expect(card.outsideAuthors).toBe(
+      'People outside the repository can start this, up to its limit of 2 runs an hour: Unknown association. The Agent will read what they wrote, in a chat that cannot be copied or read by another chat’s Agent.',
+    );
+    expect(JSON.stringify(card)).not.toContain('SUPERUSER');
+  });
+
   test('with the preview off, steps are refused exactly as an unknown action field is, and the same rule without them is proposed', async () => {
     const { sessionId, sourceId } = await confirmedSource();
     const stepped = await agent(

@@ -13,6 +13,7 @@ import {
 import type { StagedAttachmentReference } from '@kontourai/station-contracts/attachment-staging';
 import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
 import { ATTENTION_REQUEST_ID_MAX_CHARS } from '@kontourai/station-contracts/attention';
+import type { AutomationChatHold } from '@kontourai/station-contracts/automation';
 import {
   CHAT_ATTACHMENT_MAX_COMMAND_JSON_BYTES,
   CHAT_ATTACHMENT_MAX_COUNT,
@@ -164,6 +165,7 @@ import {
   stationControlRequestAuthority,
   stationControlRequestCurrent,
 } from '../../security/station-control-request-authority.js';
+import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   type CliSessionGroupDispatchAdmission,
@@ -303,6 +305,10 @@ import {
   PeerDelegationAttemptDuplicateError,
 } from '../../tools/station-control-delegation.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
+import {
+  automationChatHeldFromRequest,
+  automationChatHeldReadRefusal,
+} from '../automation-chat-held-refusal.js';
 import { assertBoundedJsonResponse } from '../chat/bounded-response.js';
 import {
   errorMessage,
@@ -2690,6 +2696,14 @@ export function createOrchestrationRoutes(
      */
     listThreadCheckpoints?: (threadId: string) => Promise<unknown[]>;
     workspaceCollisionWarnings?: OrchestrationService['readWorkspaceFileCollisionWarnings'];
+    /**
+     * #5869: whether a Session's chat belongs to a Task an automation rule
+     * started, and whether its content stays in it.
+     */
+    automationChatHold?: Pick<
+      AutomationChatHoldReader,
+      'forSession' | 'forConversation' | 'heldFrom'
+    >;
     readTurnCheckpointDiff?: (input: {
       threadId: string;
       turnId: string;
@@ -2780,6 +2794,21 @@ export function createOrchestrationRoutes(
       resolveActorPrincipal(deps, c).userId,
       getTenantRequestContext(c.req.raw),
       deps.hostedTenantRegistry,
+    );
+  /**
+   * #5869: another chat's Agent reads no held chat's events. Refused only
+   * when the caller can read the Session, so a caller who cannot gets the
+   * route's own answer and learns nothing about the hold.
+   */
+  const heldSessionRead = (c: Context) =>
+    automationChatHeldFromRequest(
+      deps.automationChatHold,
+      c.req.raw,
+      param(c, 'threadId'),
+    ) &&
+    orchestrationService.canUserReadSession(
+      param(c, 'threadId'),
+      readAuthorityFor(c),
     );
   const readClientObservation = (
     c: Context,
@@ -3407,6 +3436,20 @@ export function createOrchestrationRoutes(
           }),
       );
       if ('refused' in scoped) return scoped.refused;
+      // #5869: another chat's Agent sends a held chat no work, once its scope
+      // admitted the follow-up; its own Agent and a person still may.
+      if (
+        [conversation.conversationId, conversation.inputReplyThreadId].some(
+          (id) =>
+            id !== undefined &&
+            automationChatHeldFromRequest(
+              deps.automationChatHold,
+              c.req.raw,
+              id,
+            ),
+        )
+      )
+        return automationChatHeldReadRefusal(c);
       const projectDefault =
         !target.environment && projectSlug
           ? deps.projectDefaultEnvironment?.(projectSlug)
@@ -4900,6 +4943,15 @@ export function createOrchestrationRoutes(
           }),
         );
         if (scopeRefused) return scopeRefused;
+        // #5869: as on `/chat`, another chat's Agent continues no held chat.
+        if (
+          automationChatHeldFromRequest(
+            deps.automationChatHold,
+            c.req.raw,
+            conversationId,
+          )
+        )
+          return automationChatHeldReadRefusal(c);
         const { principal, userId, ownerAttribution, fullAccessGrant } =
           resolveDispatchActor(deps, c);
         const clientObservation = namesAnotherStation(environment)
@@ -7421,6 +7473,7 @@ export function createOrchestrationRoutes(
   });
 
   app.get('/sessions/:threadId/event-page', async (c) => {
+    if (heldSessionRead(c)) return automationChatHeldReadRefusal(c);
     const parsed = sessionEventPageQuerySchema.safeParse({
       afterSequence: c.req.query('afterSequence'),
       limit: c.req.query('limit'),
@@ -7445,6 +7498,7 @@ export function createOrchestrationRoutes(
   });
 
   app.get('/sessions/:threadId/event-window', async (c) => {
+    if (heldSessionRead(c)) return automationChatHeldReadRefusal(c);
     const parsed = sessionEventWindowQuerySchema.safeParse({
       cursor: c.req.query('cursor'),
       direction: c.req.query('direction'),
@@ -8349,6 +8403,16 @@ export function createOrchestrationRoutes(
       deps.isRequestPrincipalCurrent?.(c.req.raw) !== true
     )
       return c.json({ success: false, error: 'Assessment not found' }, 404);
+    // #5869: the answer to assess is the held chat's own content; said only
+    // after the owner-scoped read, so it tells a caller nothing more.
+    if (
+      automationChatHeldFromRequest(
+        deps.automationChatHold,
+        c.req.raw,
+        param(c, 'threadId'),
+      )
+    )
+      return automationChatHeldReadRefusal(c);
     try {
       return c.json({
         success: true,
@@ -8372,6 +8436,8 @@ export function createOrchestrationRoutes(
     const current = () =>
       deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
       orchestrationService.canUserReadSession(sessionId, authority);
+    // #5869: a held chat's basis is its own content.
+    if (heldSessionRead(c)) return automationChatHeldReadRefusal(c);
     const outcome = deps.exactAnswerBasis
       ? await deps.exactAnswerBasis.read({
           sessionId,
@@ -8463,6 +8529,20 @@ export function createOrchestrationRoutes(
     });
   });
 
+  // #5869: one narrow read, so a chat's menus offer only what the server
+  // will do for it; the same facts decide the server's refusals.
+  app.get('/sessions/:threadId/automation-hold', (c) => {
+    const threadId = param(c, 'threadId');
+    if (!orchestrationService.canUserReadSession(threadId, readAuthorityFor(c)))
+      return c.json({ success: false, error: 'Session not found' }, 404);
+    const hold = deps.automationChatHold?.forSession(threadId);
+    const data: AutomationChatHold = {
+      ruleStarted: hold?.ruleStarted ?? false,
+      held: hold?.held ?? false,
+    };
+    return c.json({ success: true, data });
+  });
+
   app.get('/sessions/:threadId', async (c) => {
     const view = c.req.query('view');
     if (view === 'workspace-collisions-v1') {
@@ -8484,6 +8564,8 @@ export function createOrchestrationRoutes(
         throw error;
       }
     }
+    // #5869: the window and the full detail carry the chat's turns.
+    if (heldSessionRead(c)) return automationChatHeldReadRefusal(c);
     if (view !== undefined) {
       if (view !== 'window-v1')
         return c.json(

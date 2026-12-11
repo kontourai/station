@@ -1,9 +1,11 @@
-import type {
-  AutomationActionsUnavailable,
-  AutomationDeliveryRecord,
-  AutomationEpisodeRecord,
-  AutomationRule,
-  AutomationSourceProjection,
+import {
+  type AutomationActionsUnavailable,
+  type AutomationDeliveryRecord,
+  type AutomationEpisodeRecord,
+  type AutomationPollRecord,
+  type AutomationRule,
+  type AutomationSourceProjection,
+  admitsOutsideGitHubAuthors,
 } from '@kontourai/station-contracts/automation';
 import {
   useAutomationDeliveries,
@@ -12,16 +14,29 @@ import {
   useAutomationSources,
   useRetryAutomationEpisode,
 } from '@kontourai/station-sdk';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import {
   AutomationStepList,
   WhenAutomationSteps,
 } from '../../components/AutomationStepList';
+import { useAutomationNewItemsEnabled } from '../../components/automationNewItems';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { errorText } from '../../utils/errorText';
 import './AutomationsSection.css';
 import { StatusChip } from '../../components/StatusChip';
+import {
+  AUTOMATION_STREAM_REFRESH_MS,
+  AutomationStreamRows,
+  sourceHealth,
+  sourceIsOn,
+  streamStates,
+} from './AutomationStreams';
+import {
+  AUTOMATION_TRIGGER_LABELS,
+  automationApprovalWords,
+  deliveryReasonWords,
+} from './automationReasons';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
 
@@ -103,17 +118,6 @@ const STALLED: Record<AutomationActionsUnavailable['reason'], string> = {
   unavailable:
     'Automation Tasks are paused: Station could not check their rules. Pending runs start once it can.',
 };
-
-/** A rule's effective approval posture, in a few words. */
-function rulePosture(rule: AutomationRule): string | undefined {
-  if (rule.action.kind !== 'dispatch-task') return undefined;
-  // #5869: a rule in steps runs in text only: there is nothing to approve.
-  if (rule.action.steps) return 'Answers in text, no tools';
-  if (rule.action.approvalMode === 'auto') return 'Approves its own tool calls';
-  if (rule.action.approvalMode === 'connection-default')
-    return "Agent's own approval settings";
-  return 'Asks before acting';
-}
 
 /** Whether a Retry sent now could start the Agent. */
 function retryCanStart(
@@ -205,12 +209,54 @@ function EpisodeRow({
   );
 }
 
+/**
+ * #5869: a source row's streams and health, with the new item triggers
+ * preview on. Health counts only the streams armed now. A source that is
+ * off looks at nothing, so its row's own status says all there is.
+ */
+function SourceStreams({
+  source,
+  rules,
+  polls,
+}: {
+  source: AutomationSourceProjection;
+  rules: readonly AutomationRule[];
+  polls: readonly AutomationPollRecord[] | undefined;
+}) {
+  if (source.kind !== 'github-poll' || !sourceIsOn(source)) return null;
+  const states = streamStates(
+    source,
+    rules,
+    polls?.find((poll) => poll.sourceId === source.id),
+  );
+  const health = sourceHealth(states);
+  return (
+    <>
+      {health ? (
+        <StatusChip tone={health.tone}>{health.label}</StatusChip>
+      ) : null}
+      <AutomationStreamRows source={source} states={states} />
+    </>
+  );
+}
+
 export function AutomationsSection() {
+  const newItems = useAutomationNewItemsEnabled();
   const sources = useAutomationSources();
   const rules = useAutomationRules();
   const episodes = useAutomationEpisodes();
   const deliveries = useAutomationDeliveries();
   const reads = [sources, rules, episodes, deliveries];
+  // #5869: the stream rows report what the poller did since; read it again
+  // while this section is on screen and the page is visible.
+  const refetchDeliveries = deliveries.refetch;
+  useEffect(() => {
+    if (!newItems) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refetchDeliveries();
+    }, AUTOMATION_STREAM_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [newItems, refetchDeliveries]);
   const previewOff = reads.some(
     (read) => read.isError && errorCode(read.error) === PREVIEW_DISABLED,
   );
@@ -248,6 +294,13 @@ export function AutomationsSection() {
                         ? 'enabled'
                         : 'disabled'}
                   </StatusChip>
+                  {newItems ? (
+                    <SourceStreams
+                      source={source}
+                      rules={rules.data?.rules ?? []}
+                      polls={deliveries.data?.polls}
+                    />
+                  ) : null}
                 </li>
               )}
             />
@@ -260,8 +313,14 @@ export function AutomationsSection() {
               render={(rule) => (
                 <li key={rule.id} className="automations__item">
                   <span>
-                    {rule.name} · {rule.action.kind}
-                    {rulePosture(rule) ? ` · ${rulePosture(rule)}` : ''}
+                    {rule.name} ·{' '}
+                    {newItems
+                      ? `${AUTOMATION_TRIGGER_LABELS[rule.match.type]} · `
+                      : ''}
+                    {rule.action.kind}
+                    {automationApprovalWords(rule.action)
+                      ? ` · ${automationApprovalWords(rule.action)}`
+                      : ''}
                     {ruleSteps(rule)
                       ? ` · ${ruleSteps(rule)?.length} steps`
                       : ''}
@@ -271,6 +330,13 @@ export function AutomationsSection() {
                   >
                     {rule.mode}
                   </StatusChip>
+                  {newItems &&
+                  admitsOutsideGitHubAuthors(
+                    rule.match.type,
+                    rule.match.where,
+                  ) ? (
+                    <StatusChip tone="caution">Outside authors</StatusChip>
+                  ) : null}
                   {ruleSteps(rule) ? (
                     <WhenAutomationSteps>
                       <details className="automations__note">
@@ -327,7 +393,7 @@ export function AutomationsSection() {
                     }
                   >
                     {delivery.reason
-                      ? `${delivery.outcome} · ${delivery.reason}`
+                      ? `${delivery.outcome} · ${newItems ? deliveryReasonWords(delivery.reason) : delivery.reason}`
                       : delivery.outcome === 'stopped'
                         ? 'stopped by a person'
                         : delivery.outcome}

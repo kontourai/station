@@ -188,6 +188,68 @@ export function isGitHubNewItemEventType(
   return typeof value === 'string' && hasOwnKey(GITHUB_NEW_ITEM_EVENTS, value);
 }
 
+/**
+ * The GitHub author associations of people inside the repository. Any other
+ * value (`CONTRIBUTOR`, `FIRST_TIME_CONTRIBUTOR`, `FIRST_TIMER`, `NONE`,
+ * `MANNEQUIN`) is an outside author.
+ */
+export const GITHUB_TRUSTED_AUTHOR_ASSOCIATIONS: readonly string[] = [
+  'OWNER',
+  'MEMBER',
+  'COLLABORATOR',
+];
+
+/** Whether an item's author association names someone outside the repository. */
+export function isOutsideGitHubAuthor(association: unknown): boolean {
+  return (
+    typeof association !== 'string' ||
+    !GITHUB_TRUSTED_AUTHOR_ASSOCIATIONS.includes(association)
+  );
+}
+
+/**
+ * Whether a new item rule's conditions admit an outside author: a run of
+ * such a rule asks before every tool call. False for a workflow-run rule.
+ */
+export function admitsOutsideGitHubAuthors(
+  type: unknown,
+  where: Readonly<Record<string, unknown>>,
+): boolean {
+  if (!isGitHubNewItemEventType(type)) return false;
+  const associations = where[GITHUB_NEW_ITEM_EVENTS[type].associationField];
+  return (Array.isArray(associations) ? associations : [associations]).some(
+    isOutsideGitHubAuthor,
+  );
+}
+
+/**
+ * #5869: what Station knows about a chat an automation rule started. A rule's
+ * approval and budget apply to the one conversation it started, so that
+ * conversation is held: nothing copies it into another chat, Task or share
+ * link, and no other chat's Agent reads it or sends it work.
+ */
+export interface AutomationChatHold {
+  /** The chat belongs to a Task an automation rule started. */
+  ruleStarted: boolean;
+  /**
+   * Its content may not be copied into another chat, Task or share link.
+   * True for every chat a rule started; clients read this field for the
+   * hold, so the rule for it can change in one place.
+   */
+  held: boolean;
+}
+
+/** The refusal code of a request that would copy a held chat elsewhere. */
+export const AUTOMATION_CHAT_HELD_CODE = 'automation_chat_held' as const;
+
+/** The refusal's sentence, the same on every route that gives it. */
+export const AUTOMATION_CHAT_HELD_MESSAGE =
+  'An automation rule started this chat, and its approval applies only here, so it can’t be copied.';
+
+/** The same refusal, given to another chat's Agent that asked to read it or send it work. */
+export const AUTOMATION_CHAT_HELD_READ_MESSAGE =
+  'An automation rule started that chat, and its approval applies only there, so another chat’s Agent can’t read it or send it work.';
+
 /** The fields an event of this new item type must carry. */
 export function githubNewItemRequiredFields(
   type: GitHubNewItemEventType,
@@ -883,19 +945,85 @@ export const AUTOMATION_POLL_STREAMS: readonly AutomationPollStream[] = [
   ...Object.values(GITHUB_NEW_ITEM_EVENTS).map(({ resource }) => resource),
 ];
 
+/** The stream an event type is polled from. */
+function automationPollStreamOf(
+  type: AutomationEventType,
+): AutomationPollStream {
+  return isGitHubNewItemEventType(type)
+    ? GITHUB_NEW_ITEM_EVENTS[type].resource
+    : 'workflow_run';
+}
+
 /**
- * Why a stream's last look was not `ok`: `unauthorized` and `unavailable`,
- * a request failed; `incomplete`, the look ended before the newest (more
+ * Whether a source authorizes a rule's action right now. A disabled or
+ * revoked source grants nothing. Every dispatch path must ask this, never
+ * the stored grant list directly.
+ */
+export function sourceGrantsRuleAction(
+  source: AutomationSource | AutomationSourceProjection,
+  rule: AutomationRule,
+): boolean {
+  if (!source.enabled || source.revokedAt !== undefined) return false;
+  const action = rule.action;
+  return (source.grants ?? []).some(
+    (grant) =>
+      grant.projectId === action.projectId &&
+      grant.agentId === action.agentId &&
+      grant.actions.includes(action.kind),
+  );
+}
+
+/**
+ * The streams a `github-poll` source looks at now: each stream with a rule
+ * that is not off and that the source grants, the new item streams only
+ * while their preview is on. A stream outside this list keeps its last
+ * record but is not looked at, so its record says nothing of the source's
+ * health. Empty for a source that is not `github-poll`.
+ */
+export function armedAutomationPollStreams(
+  source: AutomationSource | AutomationSourceProjection,
+  rules: readonly AutomationRule[],
+  newItemsEnabled: boolean,
+): AutomationPollStream[] {
+  if (source.kind !== 'github-poll') return [];
+  return AUTOMATION_POLL_STREAMS.filter(
+    (stream) =>
+      (stream === 'workflow_run' || newItemsEnabled) &&
+      rules.some(
+        (rule) =>
+          rule.sourceId === source.id &&
+          rule.mode !== 'off' &&
+          automationPollStreamOf(rule.match.type) === stream &&
+          sourceGrantsRuleAction(source, rule),
+      ),
+  );
+}
+
+/**
+ * Why a stream's last look was not `ok`: `unavailable`, a request failed; `incomplete`, the look ended before the newest (more
  * runs than one page, or the request allowance ran out); `not_yet`, an item
  * is dated after Station's clock and waits for it; `clock_behind`, an item
  * was dated so far after Station's clock that it was refused and passed,
  * so this Station's clock is probably behind;
  * `invalid_cursor` and `repository_changed`, the stream has stopped until a
- * person turns its rules off and on again.
+ * person starts it again from now (or turns its rules off and on again);
+ * `rate_limited` and `forbidden` (new item streams), GitHub answered 403 or
+ * 429: `rate_limited` when the answer said the request allowance was used up
+ * (`x-ratelimit-remaining: 0`, a `retry-after` header, or a 403 whose message
+ * names a rate limit), otherwise `forbidden`, which usually means the
+ * credential cannot read the repository's issues or pull requests;
+ * `not_found`, GitHub answered 404: the repository does not exist, or the
+ * credential cannot see it; `unauthorized`, GitHub refused the credential,
+ * and `credential_unresolved`, the source's credential binding could not be
+ * resolved, so no request was sent.
  */
 export const AUTOMATION_POLL_STREAM_REASONS = [
   'unauthorized',
+  'credential_unresolved',
+  'not_found',
   'unavailable',
+  'rate_limited',
+  'forbidden',
   'incomplete',
   'not_yet',
   'clock_behind',
@@ -927,6 +1055,12 @@ export interface AutomationPollStreamRecord {
    * Absent when unknown.
    */
   behind?: number;
+  /**
+   * With `reason: 'rate_limited'`: when GitHub said the allowance returns
+   * (`x-ratelimit-reset`, or `retry-after` from the answer). Absent when the
+   * answer gave neither.
+   */
+  retryAt?: string;
 }
 
 export interface AutomationPollRecord {
@@ -1162,6 +1296,7 @@ export const AUTOMATION_OPERATOR_OPERATIONS = [
   'episodes',
   'retry-episode',
   'answer-step',
+  'reset-stream',
 ] as const;
 
 export type AutomationOperatorOperation =
@@ -1264,6 +1399,12 @@ export const AUTOMATION_OPERATOR_SURFACE: Readonly<
     method: 'POST',
     path: '/automations/runs/:target/answer',
   },
+  'reset-stream': {
+    cli: 'stream-reset',
+    mcp: null,
+    method: 'POST',
+    path: '/automations/sources/:target/streams/:stream/reset',
+  },
 };
 
 /**
@@ -1353,6 +1494,13 @@ export type AutomationProposalDescription = Readonly<{
   /** What confirming with `enable: true` would do instead. */
   ifEnabled: string;
   untrusted?: string;
+  /**
+   * #5869: for a new item rule whose conditions admit people outside the
+   * repository, who can start it, in words, and that the Agent reads what
+   * they wrote in a chat that stays its own. A surface shows it as a
+   * warning, whatever else the card shows.
+   */
+  outsideAuthors?: string;
 }>;
 
 type AutomationProposalBase = Readonly<{

@@ -113,8 +113,31 @@ item and records a partial look, and a later poll delivers it and everything
 numbered after it. An item dated further ahead is refused as `clock_behind`
 and passed, and the stream's record says `clock_behind`: if this Station's
 clock runs persistently behind, every new item would be lost that way, so the
-record names the clock as the cause. Repository replacement or an invalid cursor stalls that stream until its rules
-are turned off and on again. The source's poll record lists each stream's last
+record names the clock as the cause. Repository replacement or an invalid cursor stops that stream until its rules
+are turned off and on again, or the operator starts it again from now
+(`POST /automations/sources/:target/streams/:stream/reset`, `station
+automation stream-reset`, or **Start again from now** in Settings). That
+deletes only a stopped stream's record, so the next look takes a new baseline
+and items opened while it was stopped never start runs; any other stream is
+refused with `automation_stream_not_stopped`. A 403 or 429 from GitHub in a
+new item listing is recorded as `rate_limited` when the answer says the
+allowance is used up (`x-ratelimit-remaining: 0`, `retry-after`, a 429, or a
+403 whose message names a rate limit or GitHub's older abuse detection), with
+`retryAt` from `x-ratelimit-reset` or `retry-after`, and the stream does not
+look again before it. Only whole seconds count: an empty or malformed header
+is no answer. `retryAt` is at most one hour after the look. Any other 403 is
+`forbidden`, usually a credential that cannot read issues or pull requests.
+GitHub documents some secondary limits only by their message, so a changed
+message would read as `forbidden`. A 404 is `not_found`: GitHub answers it
+both for a missing repository and for one the credential cannot see. The
+reason is read from GitHub's latest failed answer in the look, so a refusal
+a later request got past (Telltale reads a 404 for one numbered item as an
+absent item and goes on) does not stand for a look that then failed on
+something else. A look that sends no request
+because the source's credential binding could not be resolved records
+`credential_unresolved`, published as `unauthorized`; GitHub refusing the
+credential stays `unauthorized`. Workflow-run looks record `not_found` and
+`credential_unresolved` the same way. The source's poll record lists each stream's last
 look (workflow runs, issues, pull requests) with a typed reason when it was not
 complete, when it is next due, and, for an incomplete new item stream, how
 many numbers were still to be classified. Its overall outcome is the most
@@ -159,7 +182,51 @@ cannot take the next turn) has its own thread id, and the mark does not follow
 it. No turn runs there: a step never continues in a successor, and a successor
 inherits the Task's binding, so every turn sent to it, a person's included,
 finds no intent for that Session and is refused. A person who wants to go on
-starts new work instead.
+starts new work instead. The rule's approval and budget apply to that one
+conversation. So the chat surfaces withhold what would continue the Task's
+work in another conversation. That is another Agent, a context reset, an
+engine change, and the Task's Dispatch and board Start.
+
+A chat started by an automation rule is held: it cannot be copied, and
+another chat's Agent cannot read it, so its content stays in that
+conversation. This holds for every chat a rule started, whoever the rule
+admits. It is deliberately strict while the new item triggers are a preview;
+there is no way yet for the person to release a chat. Station decides it from
+the conversation's own record: its Session's Task binding and that Task's
+`createdBy`. If the Task is deleted, the rule's own record of the start keeps
+the chat held. Station refuses each copy itself, whatever the preview state
+and whatever the client:
+
+- The conversation fork route answers 403 `conversation_fork_automation_held`
+  once the caller's read of the source is confirmed. That covers edit and
+  resend and side chats.
+- Task shaping from the chat answers 403 `automation_chat_held`. So do adding
+  a reference to it to another Task, and minting a share link for it. A
+  reference to the rule's own Task is allowed.
+- A handoff to another Station answers the same, after the caller's read.
+
+**New chat from this message** and **Save to Project** are withheld only in
+the client. The first sends nothing that names the source conversation. The
+second creates a Task from what the person typed, then links it back to the
+chat, and that link is refused.
+
+Another conversation's Agent does not read a held chat. Each route that
+returns a conversation's content to a Station Control caller asks
+`heldFrom(target, caller)` once the caller's ordinary read is admitted. When
+the target is held and is not the caller's own conversation, it answers 403
+`automation_chat_held`. Searches leave the held chat's rows out. A row
+without a snippet would still tell the caller what the chat contains, because
+it matched. A caller-less Agent request cannot show the
+chat is its own, so it is refused too. A person in the app and Station's own
+server code are never refused.
+
+`GET /api/orchestration/sessions/:threadId/automation-hold` returns
+`{ ruleStarted, held }` for a Session the caller can read. The chat menus,
+message actions and Details follow it. Only a Task's dispatched Session can
+be one a rule started. So the client asks only for a Session whose id has a
+Task's shape (`isTaskSessionIdShape`), or for the chat the Task view shows.
+The Settings source row counts only the streams armed now, never the
+source-wide outcome.
 
 Before running an older Station, delete every new issue and pull request rule
 while both GitHub automation Tasks and this preview are still on, and let

@@ -5694,6 +5694,14 @@ options)` from `@kontourai/station-sdk/client` reads the overlapping paths and
 other Session IDs visible to the current request. Both reads require the
 same preview.
 
+`readSessionAutomationHold(apiBase, threadId, request)` from
+`@kontourai/station-sdk/client` reads `{ ruleStarted, held }` for a Session the
+caller can read: whether an automation rule started its Task, and whether the
+chat is held in place. A held chat cannot be forked, opened as a side chat, or
+turned into a new chat or Task, because the rule's approval and budget apply
+to that one conversation; offer none of those actions for it. A host from
+before this read answers 404, which the client returns as neither.
+
 ## Feedback analysis
 
 Use `useFeedbackRatingsQuery`, `useFeedbackGuidelinesQuery`, and
@@ -7882,8 +7890,11 @@ mutation hook and refreshes the Automation lists and Task reads), `listAutomatio
 `disableAutomationSource`, `deleteAutomationSource`, `listAutomationRules`,
 `createAutomationRule`, `updateAutomationRule(apiBase, id, { ...rule,
 expectedFingerprint })`, `enableAutomationRule(apiBase, id,
-expectedFingerprint)`, `disableAutomationRule` and `deleteAutomationRule`.
-Each accepts `ClientRequestOptions`. A rule's `action.projectId` and a grant's
+expectedFingerprint)`, `disableAutomationRule`, `deleteAutomationRule` and
+`resetAutomationPollStream(apiBase, { sourceId, stream })` (#5869: starts a
+stopped `issue` or `pull_request` stream again from now;
+`useResetAutomationPollStream()` is its mutation hook and refreshes the
+Automation lists). Each accepts `ClientRequestOptions`. A rule's `action.projectId` and a grant's
 `projectId` may be a Project's id or slug; the returned rule carries the id.
 
 `listAutomationDeliveries` returns `AutomationDeliveryPage` with `deliveries`

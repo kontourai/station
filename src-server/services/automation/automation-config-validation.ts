@@ -21,9 +21,11 @@ import {
   type AutomationEventType,
   type AutomationRule,
   type AutomationSource,
+  admitsOutsideGitHubAuthors,
   GITHUB_NEW_ITEM_EVENTS,
   isAutomationEventType,
   isGitHubNewItemEventType,
+  sourceGrantsRuleAction,
 } from '@kontourai/station-contracts/automation';
 import { isRecord } from '../../utils/is-record.js';
 
@@ -119,24 +121,6 @@ function unknownKeys(
   for (const key of Object.keys(value)) {
     if (!allowed.includes(key)) problems.push(`${where}: unknown field ${key}`);
   }
-}
-
-const TRUSTED_GITHUB_ASSOCIATIONS = new Set([
-  'OWNER',
-  'MEMBER',
-  'COLLABORATOR',
-]);
-
-export function admitsOutsideGitHubAuthors(
-  type: unknown,
-  where: Readonly<Record<string, unknown>>,
-): boolean {
-  if (!isGitHubNewItemEventType(type)) return false;
-  const associations = where[GITHUB_NEW_ITEM_EVENTS[type].associationField];
-  return (Array.isArray(associations) ? associations : [associations]).some(
-    (value) =>
-      typeof value !== 'string' || !TRUSTED_GITHUB_ASSOCIATIONS.has(value),
-  );
 }
 
 function fieldsFor(type: AutomationEventType): readonly string[] {
@@ -518,34 +502,20 @@ function validateAction(
 }
 
 /**
- * The two-keys rule: the rule's own action must also be granted by its
+ * Whether a source's stored grants name a rule's action, enabled or not: the
+ * two-keys rule, where the rule's own action must also be granted by its
  * source, by a grant naming the same Project and Agent. This structural check
  * ignores revocation so that revoking a source never invalidates the stored
  * file; {@link sourceGrantsRuleAction} is the run-time answer.
  */
 function grantsAction(source: AutomationSource, rule: AutomationRule): boolean {
-  const grants = source.grants ?? [];
-  const action = rule.action;
-  return grants.some(
-    (grant) =>
-      grant.projectId === action.projectId &&
-      grant.agentId === action.agentId &&
-      grant.actions.includes(action.kind),
+  return sourceGrantsRuleAction(
+    { ...source, enabled: true, revokedAt: undefined },
+    rule,
   );
 }
 
-/**
- * Whether a source authorizes a rule's action right now. A disabled or
- * revoked source grants nothing. Every dispatch path must ask this, never
- * the stored grant list directly.
- */
-export function sourceGrantsRuleAction(
-  source: AutomationSource,
-  rule: AutomationRule,
-): boolean {
-  if (!source.enabled || source.revokedAt !== undefined) return false;
-  return grantsAction(source, rule);
-}
+export { sourceGrantsRuleAction };
 
 function validateRule(
   value: unknown,

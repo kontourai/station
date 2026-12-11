@@ -1,0 +1,9 @@
+{
+  "revision": "4cdb03360c543c7a229b8e0fb14fea6552e01557",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked after the automation command gained stream-reset <source-id> <issue|pull_request>, calling the SDK client. Other automation actions are unchanged.","inputs":["packages/cli/src/commands/surfaces.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked after the automation command gained stream-reset <source-id> <issue|pull_request>, calling the SDK client. Other automation actions are unchanged.","inputs":["packages/cli/src/commands/surfaces.ts"]}
+  ]
+}

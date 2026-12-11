@@ -5,6 +5,7 @@
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
+import { AutomationChatHeldContext } from '../components/automationNewItems';
 import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
 import {
   DiscardGlyph,
@@ -547,6 +548,40 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
     expect(onApprove).toHaveBeenCalledWith('once');
   });
+
+  // #5869: a chat an automation rule started says so where
+  // its approval is answered.
+  test.each([
+    [true, 1],
+    [false, 0],
+  ])(
+    'in a chat whose held flag is %s, the approval shows %i automation chat note',
+    (held, count) => {
+      render(
+        <AutomationChatHeldContext.Provider value={held}>
+          <ToolCallDisplay
+            toolCall={{
+              type: 'tool-invocation',
+              toolCallId: 't1',
+              toolName: 'protected_write',
+              args: { path: 'approved.txt' },
+              needsApproval: true,
+              state: 'awaiting-approval',
+              approvalId: 'a1',
+            }}
+            onApprove={vi.fn()}
+          />
+        </AutomationChatHeldContext.Provider>,
+      );
+      expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+      const markers = screen.queryAllByTestId('automation-chat-marker');
+      expect(markers).toHaveLength(count);
+      if (count)
+        expect(markers[0]?.textContent).toBe(
+          'Automation chatAn automation rule started this chat, so its work stays here. Keep working in this chat.',
+        );
+    },
+  );
 });
 
 test('disabling tool details preserves the compact running row without a payload disclosure', () => {

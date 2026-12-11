@@ -541,6 +541,13 @@ function AutomationProposalCard({
           {untrusted}
         </p>
       ) : null}
+      {/* #5869: who outside the repository can start the rule, whether or
+          not it runs in steps. */}
+      {description.outsideAuthors ? (
+        <p className="agent-schedule-card__untrusted" role="note">
+          {description.outsideAuthors}
+        </p>
+      ) : null}
       <dl className="agent-schedule-card__facts">
         <dt>What</dt>
         <dd>{description.title}</dd>

@@ -1,0 +1,11 @@
+{
+  "revision": "6adf891c6501765f70426703c0911c60a3e0725f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked after new item listings tell a rate limit (rate_limited, with retryAt) from a missing permission (forbidden), a rate-limited stream waits until retryAt, armed streams come from the shared contract helper, and its refusal helper is private.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked after new item listings tell a rate limit (rate_limited, with retryAt) from a missing permission (forbidden), a rate-limited stream waits until retryAt, armed streams come from the shared contract helper, and its refusal helper is private.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked after new item listings tell a rate limit (rate_limited, with retryAt) from a missing permission (forbidden), a rate-limited stream waits until retryAt, armed streams come from the shared contract helper, and its refusal helper is private.","inputs":["src-server/services/automation/github-poll.ts"]}
+  ]
+}

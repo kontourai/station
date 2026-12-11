@@ -34,6 +34,8 @@ const REFUSAL_COPY: Readonly<Record<string, string>> = {
     'This chat has as many side chats as it can hold. Start a new chat instead.',
   [CONVERSATION_FORK_REFUSAL_CODES.sideChatOtherProject]:
     'A side chat stays in its chat’s Project. Fork the chat to take it elsewhere.',
+  [CONVERSATION_FORK_REFUSAL_CODES.automationHeld]:
+    'An automation rule started this chat, and its approval applies only here, so it can’t be copied.',
   [CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE]:
     'The current agent is still working. Wait for it to finish, then try again.',
   [CONVERSATION_HANDOFF_REFUSAL_CODES.idempotencyConflict]:

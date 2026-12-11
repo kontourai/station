@@ -820,6 +820,7 @@ import {
   UnattendedGrantStore,
 } from '../../services/agents/unattended-grant-store.js';
 import { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
+import { createAutomationChatHold } from '../../services/automation/automation-chat-hold.js';
 import {
   projectAutomationEpisode,
   readAutomationTaskProjection,
@@ -2022,6 +2023,29 @@ export function configureRuntimeRoutes(
     | Pick<TaskFollowUpWake, 'placementRefusal'>
     | undefined;
   let pullRequestFeedback: ReturnType<typeof composePullRequestFeedbackRuntime>;
+  // #5869: one reader for every route that would copy a chat elsewhere or
+  // give it to another chat's Agent, and for the narrow read that keeps the
+  // chat's menus to what it allows. Composed first, so every route sees it.
+  const automationEventStore = context.orchestrationEventStore;
+  const automationChatHold = automationEventStore
+    ? createAutomationChatHold({
+        conversationForSession: (sessionId) =>
+          automationEventStore.conversationForSession(sessionId),
+        conversationSessions: (conversationId) =>
+          automationEventStore.conversationSessions(conversationId),
+        readProjectTaskRoomExecutionBinding: (sessionId) =>
+          automationEventStore.readProjectTaskRoomExecutionBinding(sessionId),
+        readTask: (taskId) => context.taskGraphService.readTask(taskId),
+        // Read per request: the Automation ledger is composed further down.
+        startedByRule: (taskId, sessionIds) => {
+          const ledger = automationLedger.getExisting();
+          return sessionIds.some(
+            (sessionId) =>
+              ledger?.intentForTask(taskId, sessionId) !== undefined,
+          );
+        },
+      })
+    : undefined;
   // Shared by the operator grant routes and diagnostics admission.
   const unattendedGrantStore = new UnattendedGrantStore(
     context.configLoader.getProjectHomeDir(),
@@ -6059,6 +6083,7 @@ export function configureRuntimeRoutes(
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       isRequestPrincipalCurrent,
       projects: context.projectService,
+      ...(automationChatHold ? { automationChatHold } : {}),
     }),
   );
   const sessionInventoryAppRead = createSessionInventoryAppReadModule({
@@ -6570,6 +6595,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/tasks',
     createTaskRoutes(context.taskGraphService, {
+      automationChatHold,
       // #5064: reopening on the Project Overview is part of its preview.
       overviewPreview: projectOverviewPreview,
       // Read per request: pull request feedback is composed after these
@@ -8906,6 +8932,7 @@ export function configureRuntimeRoutes(
           checkpointRefStore,
           threadId,
         ),
+      automationChatHold,
       workspaceCollisionWarnings: async (threadId, authority) => {
         requireParallelWorktreePreview();
         const warnings =
@@ -9280,6 +9307,7 @@ export function configureRuntimeRoutes(
         resolvePrincipal: resolveOrchestrationRequestPrincipal,
         resolveAgentDispatchActor,
         hostedTenantRegistry,
+        ...(automationChatHold ? { automationChatHold } : {}),
         continueForegroundMessage: stationServerEntry((input) =>
           continueExecutionTargetMessage(
             {
@@ -9312,6 +9340,7 @@ export function configureRuntimeRoutes(
         resolvePrincipal: resolveOrchestrationRequestPrincipal,
         hostedTenantRegistry,
         workClaims,
+        ...(automationChatHold ? { automationChatHold } : {}),
       }),
     );
     context.app.route(
@@ -12810,6 +12839,7 @@ export function configureRuntimeRoutes(
             conversationId,
             conversationReadAuthorityForContext(c),
           ),
+        ...(automationChatHold ? { automationChatHold } : {}),
       },
     }),
   );
@@ -12830,6 +12860,7 @@ export function configureRuntimeRoutes(
     '/api/shares',
     createAnswerShareRoutes(answerShareService, {
       readAuthorityForRequest: conversationReadAuthorityForRequest,
+      automationChatHold,
     }),
   );
   const reviewWorkspaceDirectory = join(
@@ -14561,6 +14592,7 @@ export function configureRuntimeRoutes(
       ),
       isCurrentConversationPerson,
       sideChatsPreview,
+      automationChatHold,
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from
@@ -14879,6 +14911,7 @@ export function configureRuntimeRoutes(
         .find((device) => device.id === deviceId)?.kind,
     authorityFor: conversationReadAuthorityForRequest,
     scope: stationControlDispatchScope,
+    ...(automationChatHold ? { automationChatHold } : {}),
     logger: context.logger,
   });
   context.app.route(
@@ -15397,6 +15430,8 @@ export function configureRuntimeRoutes(
       {
         listDeliveries: (limit) => automationLedger.get().listDeliveries(limit),
         listPolls: () => automationLedger.get().listPolls(),
+        resetStoppedPollStream: (stream) =>
+          automationLedger.get().resetStoppedCreatedPoll(stream),
         preview: automationPreview,
         readAuthorityForRequest,
         ...(isHostedTenantExecutionRequired()
