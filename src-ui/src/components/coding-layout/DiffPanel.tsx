@@ -809,8 +809,8 @@ export function ObservedDiffPanel({
           : LIBRARY_FILE_COUNTS_HIDDEN,
         onLineNumberClick: turnReview
           ? (line, context) => {
-              if (!('side' in line)) return;
-              const { side, lineNumber } = line;
+              if (line.type !== 'diff-line') return;
+              const { annotationSide: side, lineNumber } = line;
               const filePath = fileOf(context.item);
               if (
                 !turnCommentsByFile
