@@ -278,7 +278,7 @@ test('an Inbox alert from a saved Station reads only after the verified origin i
   let active = other;
   readerBase = other.url;
   const view = renderHook(() => useTurnNotificationReads());
-  await vi.dynamicImportSettled();
+  expect(markNotificationRead).not.toHaveBeenCalled();
   const deps = {
     connections: () => [sending, other],
     active: () => active,
@@ -304,6 +304,7 @@ test('an Inbox alert from a saved Station reads only after the verified origin i
       deps,
     ),
   ).resolves.toBe('switched');
+  await vi.dynamicImportSettled();
   expect(markNotificationRead).toHaveBeenCalledExactlyOnceWith({
     id: 'n-report',
     clientSessionId: expect.any(String),
