@@ -302,3 +302,19 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.turn-patch-comment-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-2);
+  padding-inline-start: var(--k-space-2);
+}
+
+.turn-patch-comment-marker {
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-surface);
+  color: var(--k-text);
+  min-inline-size: var(--k-space-6);
+  cursor: pointer;
+}

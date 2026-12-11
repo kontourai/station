@@ -1,3 +1,7 @@
+import type {
+  TurnPatchComment,
+  TurnPatchCommentAnchor,
+} from '@kontourai/station-contracts/diff-comment';
 import type { PullRequestReviewComment } from '@kontourai/station-contracts/pull-request-provider';
 import {
   type DiffComment,
@@ -72,6 +76,7 @@ interface DiffCommentAnnotation {
   composing: boolean;
   /** Read-only comments the forge anchored to this line. */
   provider?: PullRequestReviewComment[];
+  turnComments?: TurnPatchComment[];
 }
 
 /** A forge's inline comments on one diff line, read-only. */
@@ -332,6 +337,7 @@ export function ObservedDiffPanel({
   observationKey,
   projectSlug,
   providerComments,
+  turnReview,
 }: {
   diff: string;
   loading?: boolean;
@@ -345,6 +351,15 @@ export function ObservedDiffPanel({
    * comments with a line are placed; the caller lists the rest.
    */
   providerComments?: readonly PullRequestReviewComment[];
+  turnReview?: {
+    comments: readonly TurnPatchComment[];
+    renderLine: (
+      anchor: TurnPatchCommentAnchor,
+      comments: readonly TurnPatchComment[],
+      open: boolean,
+      onToggle: () => void,
+    ) => ReactNode;
+  };
 }) {
   const performanceSurfaceRef = useRef<HTMLDivElement | null>(null);
 
@@ -510,6 +525,17 @@ export function ObservedDiffPanel({
     return byFile;
   }, [providerComments]);
 
+  const turnCommentsByFile = useMemo(() => {
+    const byFile = new Map<string, Map<string, TurnPatchComment[]>>();
+    for (const comment of turnReview?.comments ?? []) {
+      const lines = byFile.get(comment.filePath) ?? new Map();
+      const key = sideLineKey(comment.side, comment.lineNumber);
+      lines.set(key, [...(lines.get(key) ?? []), comment]);
+      byFile.set(comment.filePath, lines);
+    }
+    return byFile;
+  }, [turnReview?.comments]);
+
   // @pierre/diffs' controlled CodeView only refreshes an item's internal
   // record — including re-invoking renderHeaderPrefix/renderHeaderMetadata —
   // when `item.version` changes (components/CodeView.js's `syncItemRecord`:
@@ -529,10 +555,12 @@ export function ObservedDiffPanel({
       const filePath = fileDiff.name;
       const lineComments = commentsByFile.get(filePath);
       const forgeComments = providerByFile.get(filePath);
+      const turnComments = turnCommentsByFile.get(filePath);
       // Annotate every line that has comments, plus the active composer line.
       const keys = new Set<string>([
         ...(lineComments ? lineComments.keys() : []),
         ...(forgeComments ? forgeComments.keys() : []),
+        ...(turnComments ? turnComments.keys() : []),
       ]);
       if (composer && composer.filePath === filePath) {
         keys.add(sideLineKey(composer.side, composer.lineNumber));
@@ -548,6 +576,7 @@ export function ObservedDiffPanel({
           lineNumber,
           metadata: {
             comments: lineComments?.get(key) ?? [],
+            turnComments: turnComments?.get(key),
             ...(forgeComments?.has(key)
               ? { provider: forgeComments.get(key) }
               : {}),
@@ -576,6 +605,7 @@ export function ObservedDiffPanel({
     files,
     commentsByFile,
     providerByFile,
+    turnCommentsByFile,
     composer,
     collapseOverrides,
     fileCounts,
@@ -591,6 +621,22 @@ export function ObservedDiffPanel({
     const filePath = fileOf(item);
     const meta = annotation.metadata;
     if (!meta) return null;
+    if (turnReview)
+      return turnReview.renderLine(
+        { filePath, side: annotation.side, lineNumber: annotation.lineNumber },
+        meta.turnComments ?? [],
+        meta.composing,
+        () =>
+          setComposer(
+            meta.composing
+              ? null
+              : {
+                  filePath,
+                  side: annotation.side,
+                  lineNumber: annotation.lineNumber,
+                },
+          ),
+      );
     if (!commentsEnabled)
       return meta.provider ? (
         <ProviderCommentThread comments={meta.provider} />
@@ -729,11 +775,13 @@ export function ObservedDiffPanel({
       disableWorkerPool
       items={items}
       renderAnnotation={
-        commentsEnabled || providerByFile.size > 0
+        commentsEnabled || turnReview || providerByFile.size > 0
           ? renderAnnotation
           : undefined
       }
-      renderGutterUtility={commentsEnabled ? renderGutterUtility : undefined}
+      renderGutterUtility={
+        commentsEnabled || turnReview ? renderGutterUtility : undefined
+      }
       renderHeaderPrefix={renderHeaderPrefix}
       renderHeaderMetadata={renderHeaderMetadata}
       options={{

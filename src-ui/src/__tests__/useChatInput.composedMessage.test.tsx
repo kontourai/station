@@ -140,4 +140,29 @@ describe('sendComposedMessage', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(sentKey()).toBeUndefined();
   });
+
+  test.each([false, true])(
+    'sends only the patch comments still attached when removal is %s',
+    async (remove) => {
+      chatDraftsStore.consumeQuotes(CHAT, chatDraftsStore.getQuotes(CHAT));
+      const excerpt =
+        'Patch comment on "a.txt", after line 2\n\n> Keep this check.';
+      chatDraftsStore.addQuote(CHAT, {
+        version: 1,
+        kind: 'patch-comment',
+        origin: 'http://station.test',
+        label: 'a.txt:2',
+        excerpt,
+      });
+      if (remove) chatDraftsStore.removeQuote(CHAT, 0);
+      const { result } = renderChatInput();
+      await act(async () => {
+        await result.current.handleSend('hello', []);
+      });
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0]).toContain(
+        remove ? 'hello' : `hello\n\n${excerpt}`,
+      );
+    },
+  );
 });
