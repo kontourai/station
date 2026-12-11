@@ -196,25 +196,43 @@ test('the CLI ratchets title case in JSX and labels while accepting sentence cas
     });
   writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
   write(
-    'const title = "Chat settings"; const view = <p>Connect to Claude Code or GitHub. Open Station.</p>;',
+    'const title = "Chat settings"; const view = <p>Connect to Claude Code or GitHub. Open Task. Choose a Project. Do Not Track. Chat inventory. Viewer and Contributor. Admin and Owner. Wi-Fi. Live Activities. Visual Studio. Google Drive. Press Enter to send. Press Esc to close. Shift+Return adds a line. Ctrl/Cmd+Return sends.</p>;',
   );
+  const packages = ['basis-pane', 'board-pane', 'connect', 'sdk'];
+  for (const name of packages) {
+    mkdirSync(join(cwd, 'packages', name, 'src'), { recursive: true });
+    writeFileSync(
+      join(cwd, 'packages', name, 'src/View.tsx'),
+      '<button>Chat Settings</button>',
+    );
+  }
+  const packageGrowth = run();
+  expect(packageGrowth.status, packageGrowth.stderr).toBe(1);
+  for (const name of packages) {
+    expect(packageGrowth.stderr).toContain(
+      `packages/${name}/src/View.tsx: title-case (+1)`,
+    );
+    unlinkSync(join(cwd, 'packages', name, 'src/View.tsx'));
+  }
   const clean = run();
   expect(clean.status, clean.stderr).toBe(0);
 
   write(
-    'const title = "Chat Settings"; const view = <p>Open Project Settings</p>;',
+    'const title = "Chat Settings"; const view = <><p>Open Project Settings</p><p>macOS Settings</p><p>Claude Code Settings</p></>;',
   );
   const growth = run('--update');
   expect(growth.status, growth.stderr).toBe(1);
-  expect(growth.stderr).toContain(`${file}: title-case (+2)`);
+  expect(growth.stderr).toContain(`${file}: title-case (+4)`);
   const blocked = run();
   expect(blocked.status, blocked.stderr).toBe(1);
   expect(blocked.stderr).toContain('"Chat Settings"');
   expect(blocked.stderr).toContain('"Open Project Settings"');
+  expect(blocked.stderr).toContain('"macOS Settings"');
+  expect(blocked.stderr).toContain('"Claude Code Settings"');
 
   writeFileSync(
     baseline,
-    JSON.stringify({ version: 1, files: { [file]: { 'title-case': 2 } } }),
+    JSON.stringify({ version: 1, files: { [file]: { 'title-case': 4 } } }),
   );
   expect(run().status).toBe(0);
   write(

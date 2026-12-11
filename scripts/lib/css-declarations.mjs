@@ -11,9 +11,12 @@ export function cssDeclarations(
   const blank = (text) => text.replace(/[^\r\n]/g, ' ');
   const css = source
     .replace(/\/\*[\s\S]*?\*\//g, positions ? blank : ' ')
-    .replace(
-      /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g,
-      positions ? blank : '""',
+    .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, (quoted) =>
+      positions
+        ? blank(quoted)
+        : rules && /^["'](?:smcp|c2sc)["']$/.test(quoted)
+          ? quoted
+          : '""',
     );
   const declarations = [];
   const stack = [];

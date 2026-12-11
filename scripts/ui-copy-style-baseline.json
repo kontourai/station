@@ -1,8 +1,113 @@
 {
   "version": 1,
   "files": {
-    "src-ui/src/app-shell/ProjectLayoutRenderer.tsx": {
+    "packages/basis-pane/src/StationBasisPane.tsx": {
+      "title-case": 1
+    },
+    "packages/basis-pane/src/task-basis-collection-view.ts": {
+      "title-case": 1
+    },
+    "packages/basis-pane/src/task-basis-mcp-app.browser.ts": {
       "title-case": 2
+    },
+    "packages/board-pane/src/workspace-board-pane.ts": {
+      "title-case": 1
+    },
+    "packages/connect/src/core/connectionIndicator.ts": {
+      "title-case": 2
+    },
+    "packages/connect/src/core/deviceAccessLevels.ts": {
+      "title-case": 2
+    },
+    "packages/connect/src/core/environmentProfiles.ts": {
+      "title-case": 1
+    },
+    "packages/connect/src/react/ConnectionManagerDiscoverPanel.tsx": {
+      "title-case": 1
+    },
+    "packages/connect/src/react/ConnectionManagerModalContent.tsx": {
+      "title-case": 1
+    },
+    "packages/connect/src/react/DevicePairingPanel.tsx": {
+      "title-case": 19
+    },
+    "packages/connect/src/react/FullAccessRevocationNotice.tsx": {
+      "title-case": 1
+    },
+    "packages/connect/src/react/RequestedAccess.tsx": {
+      "title-case": 1
+    },
+    "packages/connect/src/react/StationReachabilityFix.tsx": {
+      "title-case": 5
+    },
+    "packages/connect/src/react/connection-manager-modal-utils.ts": {
+      "title-case": 2
+    },
+    "packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx": {
+      "title-case": 1
+    },
+    "packages/connect/src/react/connection-manager-modal/DeviceScopeEditor.tsx": {
+      "title-case": 1
+    },
+    "packages/connect/src/react/connection-manager-modal/OpenStationForm.tsx": {
+      "title-case": 1
+    },
+    "packages/connect/src/react/pairingCompletion.ts": {
+      "title-case": 1
+    },
+    "packages/sdk/src/app-config.ts": {
+      "title-case": 3
+    },
+    "packages/sdk/src/client/automations.ts": {
+      "title-case": 1
+    },
+    "packages/sdk/src/client/learning-review.ts": {
+      "title-case": 2
+    },
+    "packages/sdk/src/client/milestone-feed.ts": {
+      "title-case": 1
+    },
+    "packages/sdk/src/client/native-device-proof.ts": {
+      "title-case": 3
+    },
+    "packages/sdk/src/client/private-insights.ts": {
+      "title-case": 1
+    },
+    "packages/sdk/src/client/project-room-agents.ts": {
+      "title-case": 5
+    },
+    "packages/sdk/src/client/session-goals.ts": {
+      "title-case": 2
+    },
+    "packages/sdk/src/components/AuthStatusBadge.tsx": {
+      "title-case": 2
+    },
+    "packages/sdk/src/components/Loading.tsx": {
+      "title-case": 1
+    },
+    "packages/sdk/src/query-domains/catalog.ts": {
+      "title-case": 1
+    },
+    "packages/sdk/src/query-domains/chatRuntimeDevice.ts": {
+      "title-case": 2
+    },
+    "packages/sdk/src/query-domains/flowRuns.ts": {
+      "title-case": 3
+    },
+    "packages/sdk/src/query-domains/projectRoomAgents.ts": {
+      "title-case": 1
+    },
+    "packages/sdk/src/query-domains/taskGraph.ts": {
+      "title-case": 1
+    },
+    "packages/sdk/src/query-domains/taskReview.ts": {
+      "title-case": 6
+    },
+    "packages/sdk/src/standing-agent-inventory.ts": {
+      "title-case": 1
+    },
+    "packages/sdk/src/terminal-view/font.ts": {
+      "title-case": 1
     },
     "src-ui/src/app-shell/RegionShells.tsx": {
       "title-case": 1
@@ -14,15 +119,12 @@
       "title-case": 2
     },
     "src-ui/src/app-shell/destination-registry.ts": {
-      "title-case": 3
+      "title-case": 2
     },
     "src-ui/src/components/ActivityTimeline.tsx": {
       "title-case": 1
     },
     "src-ui/src/components/BundledServiceBanner.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/components/CommandPalette.tsx": {
       "title-case": 1
     },
     "src-ui/src/components/ComposerChoice.tsx": {
@@ -53,12 +155,9 @@
       "em-dash": 1
     },
     "src-ui/src/components/UsageSharingChoices.tsx": {
-      "title-case": 3
+      "title-case": 1
     },
     "src-ui/src/components/UsageSharingPrompt.tsx": {
-      "title-case": 3
-    },
-    "src-ui/src/components/UsageTelemetryDisclosure.tsx": {
       "title-case": 1
     },
     "src-ui/src/components/acp-connections/ACPConnectionDetailModal.tsx": {
@@ -72,15 +171,11 @@
       "title-case": 1
     },
     "src-ui/src/components/action-operations/ActionOperationsSection.tsx": {
-      "em-dash": 2,
-      "title-case": 2
+      "title-case": 1,
+      "em-dash": 2
     },
     "src-ui/src/components/attention/AttentionCard.tsx": {
-      "jargon:authority": 1,
-      "title-case": 2
-    },
-    "src-ui/src/components/attention/PluginProposalAttentionActions.tsx": {
-      "title-case": 1
+      "jargon:authority": 1
     },
     "src-ui/src/components/attention/RequestInspectionDialog.tsx": {
       "jargon:receipt": 1
@@ -90,7 +185,7 @@
     },
     "src-ui/src/components/chat-dock/ChatDock.tsx": {
       "em-dash": 1,
-      "title-case": 11
+      "title-case": 4
     },
     "src-ui/src/components/chat-dock/ChatDockBody.tsx": {
       "title-case": 2
@@ -108,23 +203,16 @@
       "title-case": 1
     },
     "src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx": {
-      "em-dash": 1,
-      "title-case": 1
+      "em-dash": 1
     },
     "src-ui/src/components/chat-dock/ChatWorkspaceHeader.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/chat-dock/ComposerActionsMenu.tsx": {
-      "title-case": 1
-    },
     "src-ui/src/components/chat-dock/ContinueInProjectDialog.tsx": {
-      "title-case": 9
+      "title-case": 2
     },
     "src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx": {
       "title-case": 1
-    },
-    "src-ui/src/components/chat-dock/DelegationLauncher.tsx": {
-      "title-case": 11
     },
     "src-ui/src/components/chat-dock/DockStartComposer.tsx": {
       "title-case": 1
@@ -139,25 +227,16 @@
       "title-case": 1
     },
     "src-ui/src/components/chat-dock/SessionContextCard.tsx": {
-      "em-dash": 1,
-      "title-case": 1
-    },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.tsx": {
-      "title-case": 3
+      "title-case": 1,
+      "em-dash": 1
     },
     "src-ui/src/components/chat-dock/backgroundTaskRows.tsx": {
       "em-dash": 1
-    },
-    "src-ui/src/components/chat-dock/chatHeaderActions.ts": {
-      "title-case": 2
     },
     "src-ui/src/components/chat-dock/conversationHandoffUiState.ts": {
       "title-case": 1
     },
     "src-ui/src/components/chat-dock/conversationOpenController.ts": {
-      "title-case": 2
-    },
-    "src-ui/src/components/chat-dock/severalModelStart.ts": {
       "title-case": 1
     },
     "src-ui/src/components/chat-dock/useStagedAgentChange.ts": {
@@ -167,23 +246,17 @@
       "title-case": 1
     },
     "src-ui/src/components/chat-start/StartMenus.tsx": {
-      "title-case": 2
-    },
-    "src-ui/src/components/chat-start/StartPickerMenus.tsx": {
       "title-case": 1
     },
     "src-ui/src/components/chat/ApprovalSheetProvider.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/chat/AttachAnswerToTaskButton.tsx": {
-      "title-case": 6
-    },
     "src-ui/src/components/chat/BackgroundTaskNoticeCard.tsx": {
       "em-dash": 2
     },
     "src-ui/src/components/chat/ChatInputArea.tsx": {
-      "em-dash": 5,
-      "title-case": 4
+      "title-case": 4,
+      "em-dash": 5
     },
     "src-ui/src/components/chat/CheckpointRestoreButton.tsx": {
       "jargon:authority": 1
@@ -201,13 +274,7 @@
       "load-variant": 1
     },
     "src-ui/src/components/chat/DeferredTaskShapingHost.tsx": {
-      "title-case": 3
-    },
-    "src-ui/src/components/chat/FullAccessRefusalCard.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/components/chat/HtmlReplyActions.tsx": {
-      "title-case": 6
+      "title-case": 2
     },
     "src-ui/src/components/chat/MessageBubble.tsx": {
       "title-case": 1
@@ -216,8 +283,7 @@
       "em-dash": 1
     },
     "src-ui/src/components/chat/SessionSummaryCard.tsx": {
-      "em-dash": 4,
-      "title-case": 1
+      "em-dash": 4
     },
     "src-ui/src/components/chat/ShareAnswerPairingPrompt.tsx": {
       "title-case": 1
@@ -226,25 +292,13 @@
       "title-case": 1
     },
     "src-ui/src/components/chat/TaskPicker.tsx": {
-      "title-case": 10
-    },
-    "src-ui/src/components/chat/TaskProposalCard.tsx": {
       "title-case": 4
     },
-    "src-ui/src/components/chat/TaskShapingComposer.tsx": {
+    "src-ui/src/components/chat/TaskProposalCard.tsx": {
       "title-case": 1
     },
     "src-ui/src/components/chat/ToolCallDisplay.tsx": {
       "title-case": 1
-    },
-    "src-ui/src/components/chat/TranscriptAppTools.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/components/chat/TranscriptMCPApp.tsx": {
-      "title-case": 2
-    },
-    "src-ui/src/components/chat/TurnActionsMenu.tsx": {
-      "title-case": 3
     },
     "src-ui/src/components/chat/TurnProvenanceCard.tsx": {
       "jargon:receipt": 1
@@ -280,23 +334,16 @@
     "src-ui/src/components/coding-layout/PullRequestReviewPanel.tsx": {
       "em-dash": 2
     },
-    "src-ui/src/components/coding-layout/PullRequestsPanel.tsx": {
-      "title-case": 2
-    },
     "src-ui/src/components/coding-layout/TerminalPanel.tsx": {
-      "ascii-ellipsis": 2,
-      "title-case": 1
-    },
-    "src-ui/src/components/conversation-stats/ChatUsageContext.tsx": {
-      "title-case": 2
+      "title-case": 1,
+      "ascii-ellipsis": 2
     },
     "src-ui/src/components/conversation-stats/ContextCompactionControl.tsx": {
       "jargon:receipt": 1,
-      "jargon:canonical": 1,
-      "title-case": 1
+      "jargon:canonical": 1
     },
     "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx": {
-      "title-case": 10
+      "title-case": 9
     },
     "src-ui/src/components/conversation-stats/utils.ts": {
       "title-case": 4
@@ -308,9 +355,6 @@
       "title-case": 5
     },
     "src-ui/src/components/conversation/LegacyConversationRecovery.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/components/conversation/SharedTaskHistoryList.tsx": {
       "title-case": 1
     },
     "src-ui/src/components/engine-install/EngineInstallTerminal.tsx": {
@@ -335,7 +379,7 @@
     "src-ui/src/components/flow/FlowRunConsole.tsx": {
       "jargon:authority": 1,
       "em-dash": 1,
-      "title-case": 4
+      "title-case": 2
     },
     "src-ui/src/components/flow/WorkflowPlanPanel.tsx": {
       "em-dash": 1
@@ -346,34 +390,25 @@
     "src-ui/src/components/home/EngineChoice.tsx": {
       "title-case": 2
     },
-    "src-ui/src/components/home/HomeActionSection.tsx": {
-      "title-case": 1
-    },
     "src-ui/src/components/home/HomeRecentWorkSection.tsx": {
       "em-dash": 2
     },
     "src-ui/src/components/home/HomeStartComposer.tsx": {
-      "title-case": 2
+      "title-case": 1
     },
     "src-ui/src/components/host-action/HostAction.tsx": {
       "em-dash": 1
-    },
-    "src-ui/src/components/mcp-ui/MCPToolUIFrame.tsx": {
-      "title-case": 5
     },
     "src-ui/src/components/modals/FolderBrowserModal.tsx": {
       "title-case": 2
     },
     "src-ui/src/components/modals/NewChatModal.tsx": {
+      "title-case": 8,
       "em-dash": 2,
-      "load-variant": 1,
-      "title-case": 13
+      "load-variant": 1
     },
     "src-ui/src/components/modals/NewProjectFolderSource.tsx": {
       "title-case": 1
-    },
-    "src-ui/src/components/modals/NewProjectFormFields.tsx": {
-      "title-case": 2
     },
     "src-ui/src/components/modals/NewProjectRepositorySource.tsx": {
       "title-case": 1
@@ -403,13 +438,13 @@
       "jargon:receipt": 3
     },
     "src-ui/src/components/monitoring/InsightsDashboard.tsx": {
-      "em-dash": 1,
-      "title-case": 5
+      "title-case": 5,
+      "em-dash": 1
     },
     "src-ui/src/components/monitoring/PersonalInsights.tsx": {
       "jargon:receipt": 9,
-      "jargon:enrolled": 2,
-      "title-case": 1
+      "title-case": 1,
+      "jargon:enrolled": 2
     },
     "src-ui/src/components/monitoring/event-entry/EventEntryHeader.tsx": {
       "ascii-ellipsis": 2,
@@ -430,40 +465,18 @@
     "src-ui/src/components/onboardingGateUtils.ts": {
       "title-case": 5
     },
-    "src-ui/src/components/people/InviteFlow.tsx": {
-      "title-case": 2
-    },
-    "src-ui/src/components/plugin-command-registry.ts": {
-      "title-case": 3
-    },
     "src-ui/src/components/plugins/framePaneHost.tsx": {
       "em-dash": 2
     },
-    "src-ui/src/components/profile/MyAccessPanel.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/components/profile/StationPeoplePanel.tsx": {
-      "jargon:binding": 1
-    },
     "src-ui/src/components/project-conversations/ProjectConversationList.tsx": {
-      "title-case": 4
-    },
-    "src-ui/src/components/project-sidebar/ProjectSidebar.tsx": {
-      "title-case": 2
-    },
-    "src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx": {
-      "title-case": 2
+      "title-case": 1
     },
     "src-ui/src/components/readiness/ReadinessPanel.tsx": {
-      "em-dash": 1,
-      "title-case": 1
+      "em-dash": 1
     },
     "src-ui/src/components/registry/KitCatalog.tsx": {
-      "jargon:projection": 1,
-      "title-case": 5
-    },
-    "src-ui/src/components/registry/PluginRegistryGate.tsx": {
-      "title-case": 1
+      "title-case": 5,
+      "jargon:projection": 1
     },
     "src-ui/src/components/registry/ProjectLayoutCatalog.tsx": {
       "title-case": 1
@@ -496,12 +509,9 @@
     "src-ui/src/components/scheduler/AgentPicker.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/scheduler/JobDetail.tsx": {
-      "title-case": 1
-    },
     "src-ui/src/components/scheduler/JobFormModal.tsx": {
-      "jargon:binding": 2,
-      "title-case": 2
+      "title-case": 2,
+      "jargon:binding": 2
     },
     "src-ui/src/components/scheduler/SchedulerJobDialogHost.tsx": {
       "title-case": 2
@@ -513,13 +523,10 @@
       "jargon:authority": 1
     },
     "src-ui/src/components/search/GlobalFind.tsx": {
-      "title-case": 8
-    },
-    "src-ui/src/components/search/WorkspaceSearchPalette.tsx": {
-      "title-case": 2
+      "title-case": 5
     },
     "src-ui/src/components/session-detail/MutableSessionDetail.tsx": {
-      "title-case": 2
+      "title-case": 1
     },
     "src-ui/src/components/session-detail/OwnedWorkCleanup.tsx": {
       "jargon:custody": 1
@@ -529,9 +536,6 @@
     },
     "src-ui/src/components/session/SessionConversationItem.tsx": {
       "em-dash": 1
-    },
-    "src-ui/src/components/setup/CodexPromptImportDialog.tsx": {
-      "title-case": 3
     },
     "src-ui/src/components/skill-experiences/RichExperiencePane.tsx": {
       "jargon:canonical": 1
@@ -560,6 +564,9 @@
     "src-ui/src/components/trust/TrustPanel.tsx": {
       "em-dash": 1
     },
+    "src-ui/src/components/updates/DesktopAppUpdateRow.tsx": {
+      "title-case": 2
+    },
     "src-ui/src/components/updates/SavedStationUpdates.tsx": {
       "title-case": 1
     },
@@ -570,7 +577,7 @@
       "title-case": 2
     },
     "src-ui/src/components/usage-stats/UsageDrillDownModal.tsx": {
-      "title-case": 4
+      "title-case": 3
     },
     "src-ui/src/components/usage-stats/UsageRollupPanel.tsx": {
       "jargon:receipt": 7
@@ -597,9 +604,6 @@
     "src-ui/src/core/permission-vocabulary.ts": {
       "title-case": 3
     },
-    "src-ui/src/float-over-chat/FloatOverChatHost.tsx": {
-      "title-case": 3
-    },
     "src-ui/src/hooks/orchestration/childWorkHandlers.ts": {
       "em-dash": 2
     },
@@ -607,7 +611,7 @@
       "em-dash": 1
     },
     "src-ui/src/hooks/orchestration/queueDrain.ts": {
-      "title-case": 2
+      "title-case": 1
     },
     "src-ui/src/hooks/orchestration/replay/observe.ts": {
       "jargon:binding": 1
@@ -619,17 +623,14 @@
     "src-ui/src/hooks/orchestration/useSessionEventWindow.ts": {
       "title-case": 1
     },
-    "src-ui/src/hooks/startContext.ts": {
-      "title-case": 1
-    },
     "src-ui/src/hooks/useActiveChatSessionMessaging.ts": {
       "jargon:authority": 3,
-      "em-dash": 4,
-      "title-case": 1
+      "title-case": 1,
+      "em-dash": 4
     },
     "src-ui/src/hooks/useContextCompaction.ts": {
-      "jargon:authority": 1,
-      "title-case": 1
+      "title-case": 1,
+      "jargon:authority": 1
     },
     "src-ui/src/hooks/useDerivedSessions.ts": {
       "title-case": 1
@@ -645,8 +646,8 @@
       "title-case": 3
     },
     "src-ui/src/hooks/useServerEventsListener.ts": {
-      "em-dash": 1,
-      "title-case": 1
+      "title-case": 1,
+      "em-dash": 1
     },
     "src-ui/src/hooks/useTelemetryNotice.ts": {
       "jargon:receipt": 1
@@ -658,14 +659,14 @@
       "title-case": 1
     },
     "src-ui/src/lib/attached-session-continuation-store.ts": {
-      "title-case": 5
+      "title-case": 4
     },
     "src-ui/src/lib/browserRelayApplicationAuthority.ts": {
       "jargon:authority": 19,
       "jargon:canonical": 1,
+      "title-case": 2,
       "jargon:enrolled": 5,
-      "jargon:receipt": 1,
-      "title-case": 2
+      "jargon:receipt": 1
     },
     "src-ui/src/lib/browserRelayEnrollmentController.ts": {
       "jargon:authority": 2,
@@ -679,9 +680,6 @@
     },
     "src-ui/src/lib/color-theme-catalog.ts": {
       "title-case": 4
-    },
-    "src-ui/src/lib/composerReturnKey.ts": {
-      "title-case": 1
     },
     "src-ui/src/lib/font-preferences.ts": {
       "title-case": 4
@@ -711,14 +709,14 @@
       "jargon:receipt": 1
     },
     "src-ui/src/performance/WorkBoardPerformanceInstrumentation.tsx": {
-      "jargon:receipt": 1,
-      "title-case": 3
+      "title-case": 3,
+      "jargon:receipt": 1
     },
     "src-ui/src/performance/interactive-workspace-performance-bridge.ts": {
       "jargon:receipt": 22,
+      "title-case": 4,
       "jargon:projection": 2,
-      "jargon:authority": 2,
-      "title-case": 5
+      "jargon:authority": 2
     },
     "src-ui/src/platform/PlatformProfileContext.tsx": {
       "title-case": 1
@@ -753,12 +751,12 @@
       "title-case": 2
     },
     "src-ui/src/providers/voice/NovaVoiceSessionAdapter.ts": {
-      "title-case": 1
+      "title-case": 2
     },
     "src-ui/src/slashCommands/builtins.ts": {
       "retry-filler": 1,
-      "jargon:binding": 1,
-      "title-case": 3
+      "title-case": 2,
+      "jargon:binding": 1
     },
     "src-ui/src/slashCommands/dispatch.ts": {
       "em-dash": 2,
@@ -771,17 +769,20 @@
       "retry-filler": 1
     },
     "src-ui/src/storyboards/ComponentCatalog.tsx": {
-      "title-case": 4
+      "title-case": 2
     },
     "src-ui/src/storyboards/DialogStory.tsx": {
-      "title-case": 3
-    },
-    "src-ui/src/utils/approvalMode.ts": {
-      "em-dash": 1,
       "title-case": 1
     },
+    "src-ui/src/storyboards/InboxStoryboard.tsx": {
+      "title-case": 1
+    },
+    "src-ui/src/utils/approvalMode.ts": {
+      "title-case": 1,
+      "em-dash": 1
+    },
     "src-ui/src/utils/chatErrorTranslation.ts": {
-      "title-case": 5
+      "title-case": 3
     },
     "src-ui/src/utils/child-work-display.ts": {
       "em-dash": 1
@@ -804,9 +805,6 @@
     "src-ui/src/utils/stationFailure.ts": {
       "retry-filler": 1
     },
-    "src-ui/src/views/AgentConnectionView.tsx": {
-      "slug": 1
-    },
     "src-ui/src/views/ConsoleBoardView.tsx": {
       "title-case": 3
     },
@@ -817,8 +815,8 @@
       "jargon:canonical": 1
     },
     "src-ui/src/views/EngineAccountOverview.tsx": {
-      "jargon:receipt": 2,
-      "title-case": 3
+      "title-case": 3,
+      "jargon:receipt": 2
     },
     "src-ui/src/views/EngineAddFlow.tsx": {
       "title-case": 2
@@ -828,10 +826,6 @@
     },
     "src-ui/src/views/IntegrationsView.tsx": {
       "em-dash": 2
-    },
-    "src-ui/src/views/KnowledgeConnectionView.tsx": {
-      "em-dash": 1,
-      "title-case": 1
     },
     "src-ui/src/views/MonitoringLogControls.tsx": {
       "ascii-ellipsis": 1
@@ -846,7 +840,7 @@
       "ascii-ellipsis": 1
     },
     "src-ui/src/views/ProjectPage.tsx": {
-      "title-case": 4
+      "title-case": 1
     },
     "src-ui/src/views/ProjectSettingsView.tsx": {
       "title-case": 4
@@ -859,29 +853,25 @@
     },
     "src-ui/src/views/SettingsView.tsx": {
       "em-dash": 2,
-      "load-variant": 1,
-      "title-case": 8
+      "title-case": 7,
+      "load-variant": 1
     },
     "src-ui/src/views/SkillsView.tsx": {
       "em-dash": 2
     },
     "src-ui/src/views/TaskWorkspaceView.tsx": {
       "jargon:binding": 1,
-      "jargon:receipt": 2,
-      "title-case": 11
-    },
-    "src-ui/src/views/account/AccountEntryView.tsx": {
-      "title-case": 1
+      "title-case": 5,
+      "jargon:receipt": 2
     },
     "src-ui/src/views/account/GuestDeviceOnboarding.tsx": {
-      "title-case": 9
-    },
-    "src-ui/src/views/account/GuestProjectAccessView.tsx": {
-      "slug": 1,
       "title-case": 3
     },
+    "src-ui/src/views/account/GuestProjectAccessView.tsx": {
+      "slug": 1
+    },
     "src-ui/src/views/account/GuestSharedTaskView.tsx": {
-      "title-case": 6
+      "title-case": 4
     },
     "src-ui/src/views/agent-editor/AgentEditorCommandsTab.tsx": {
       "title-case": 1
@@ -890,29 +880,25 @@
       "title-case": 1
     },
     "src-ui/src/views/agent-editor/AgentEditorModelSection.tsx": {
-      "title-case": 2
+      "title-case": 1
     },
     "src-ui/src/views/agent-editor/AgentEditorWorkflows.tsx": {
       "title-case": 1
     },
     "src-ui/src/views/agent-editor/AgentToolLibrary.tsx": {
-      "title-case": 3
+      "title-case": 2
     },
     "src-ui/src/views/agent-editor/AgentsViewEditorPane.tsx": {
-      "em-dash": 1,
-      "title-case": 3
+      "em-dash": 1
     },
     "src-ui/src/views/apps/AppDetailsDialog.tsx": {
       "title-case": 2
     },
     "src-ui/src/views/apps/AppsLibrary.tsx": {
-      "title-case": 8
+      "title-case": 7
     },
     "src-ui/src/views/connections-hub/AddMachineModal.tsx": {
       "title-case": 1
-    },
-    "src-ui/src/views/connections-hub/BrowserRelayEnrollmentDialog.tsx": {
-      "title-case": 2
     },
     "src-ui/src/views/connections-hub/BrowserRelayRoutes.tsx": {
       "title-case": 1
@@ -929,25 +915,24 @@
       "title-case": 2
     },
     "src-ui/src/views/connections-hub/NativeRelayEnrollmentWizard.tsx": {
-      "jargon:binding": 1,
-      "title-case": 11
+      "title-case": 10,
+      "jargon:binding": 1
     },
     "src-ui/src/views/connections-hub/OutsideClientsSection.tsx": {
       "title-case": 1
     },
     "src-ui/src/views/connections-hub/RelayOperatorPanel.tsx": {
-      "em-dash": 1,
-      "title-case": 2
+      "em-dash": 1
     },
     "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx": {
-      "jargon:enrolled": 2,
-      "title-case": 1
+      "title-case": 1,
+      "jargon:enrolled": 2
     },
     "src-ui/src/views/connections-hub/RelayRouteProfileDialog.tsx": {
       "jargon:enrolled": 2
     },
     "src-ui/src/views/connections-hub/RelayRouteProfiles.tsx": {
-      "title-case": 3
+      "title-case": 2
     },
     "src-ui/src/views/connections-hub/SshComputerCreatorDialog.tsx": {
       "em-dash": 2
@@ -965,13 +950,13 @@
       "title-case": 2
     },
     "src-ui/src/views/engines/engine-proxy-format.ts": {
-      "title-case": 1
+      "title-case": 2
     },
     "src-ui/src/views/engines/engine-rows.ts": {
       "title-case": 2
     },
     "src-ui/src/views/home/HomeRolePane.tsx": {
-      "title-case": 2
+      "title-case": 1
     },
     "src-ui/src/views/home/blocks/activity-bars.tsx": {
       "em-dash": 1
@@ -980,8 +965,8 @@
       "em-dash": 1
     },
     "src-ui/src/views/integrations/IntegrationEditorPanel.tsx": {
-      "em-dash": 1,
-      "title-case": 6
+      "title-case": 6,
+      "em-dash": 1
     },
     "src-ui/src/views/integrations/SecretBindingsSection.tsx": {
       "jargon:binding": 11
@@ -996,8 +981,7 @@
       "jargon:canonical": 1
     },
     "src-ui/src/views/learning-review/LearningReviewPanel.tsx": {
-      "jargon:receipt": 3,
-      "title-case": 3
+      "jargon:receipt": 3
     },
     "src-ui/src/views/learning-review/LearningSourceDialog.tsx": {
       "title-case": 1
@@ -1015,16 +999,10 @@
       "ascii-ellipsis": 1
     },
     "src-ui/src/views/native-relay/NativeRelayMemberShell.tsx": {
-      "title-case": 13
+      "title-case": 7
     },
     "src-ui/src/views/personal-board/BoardEditor.tsx": {
       "title-case": 1
-    },
-    "src-ui/src/views/personal-board/BoardSectionEditor.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/views/personal-board/BoardSetup.tsx": {
-      "title-case": 2
     },
     "src-ui/src/views/personal-board/BoardToolbar.tsx": {
       "title-case": 5
@@ -1036,8 +1014,8 @@
       "title-case": 2
     },
     "src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx": {
-      "load-variant": 1,
-      "title-case": 10
+      "title-case": 10,
+      "load-variant": 1
     },
     "src-ui/src/views/plugin-management/InstallPluginModal.tsx": {
       "title-case": 1
@@ -1047,7 +1025,7 @@
       "title-case": 1
     },
     "src-ui/src/views/plugin-management/NewPluginModal.tsx": {
-      "title-case": 3
+      "title-case": 2
     },
     "src-ui/src/views/plugin-management/PluginEmptyState.tsx": {
       "title-case": 1
@@ -1057,7 +1035,7 @@
       "title-case": 1
     },
     "src-ui/src/views/plugin-management/PluginTemplateFieldset.tsx": {
-      "title-case": 3
+      "title-case": 1
     },
     "src-ui/src/views/plugin-management/StartPluginModal.tsx": {
       "title-case": 2
@@ -1068,19 +1046,12 @@
     "src-ui/src/views/plugin-management/plugin-authoring-primer.ts": {
       "title-case": 1
     },
-    "src-ui/src/views/plugin-management/plugin-scaffold-client.ts": {
-      "title-case": 1
-    },
     "src-ui/src/views/plugin-management/usePluginManagementViewModel.ts": {
       "em-dash": 1,
       "ascii-ellipsis": 1,
-      "jargon:reconcile": 1,
-      "title-case": 3
+      "jargon:reconcile": 1
     },
     "src-ui/src/views/plugin-management/view-utils.ts": {
-      "title-case": 1
-    },
-    "src-ui/src/views/project-page/MemberProjectPage.tsx": {
       "title-case": 1
     },
     "src-ui/src/views/project-page/ProjectConversationsSection.tsx": {
@@ -1098,97 +1069,53 @@
     },
     "src-ui/src/views/project-page/ProjectKnowledgeStores.tsx": {
       "load-variant": 2,
-      "title-case": 2
+      "title-case": 1
     },
     "src-ui/src/views/project-page/ProjectKnowledgeViewerModal.tsx": {
       "load-variant": 1
     },
     "src-ui/src/views/project-page/ProjectLibrarySection.tsx": {
-      "title-case": 8
+      "title-case": 1
     },
     "src-ui/src/views/project-page/ProjectOverviewSection.tsx": {
       "title-case": 2
     },
-    "src-ui/src/views/project-page/ProjectPageHeader.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/views/project-page/ProjectPluginStartCallout.tsx": {
-      "title-case": 1
-    },
     "src-ui/src/views/project-page/ProjectRoom.tsx": {
-      "jargon:authority": 1,
-      "title-case": 18
-    },
-    "src-ui/src/views/project-page/ProjectRoomChannels.tsx": {
-      "title-case": 2
+      "title-case": 15,
+      "jargon:authority": 1
     },
     "src-ui/src/views/project-page/ProjectRoomCoordinator.tsx": {
-      "title-case": 5
-    },
-    "src-ui/src/views/project-page/ProjectSearch.tsx": {
-      "title-case": 2
+      "title-case": 3
     },
     "src-ui/src/views/project-page/ProjectTaskDetail.tsx": {
-      "title-case": 5
+      "title-case": 1
     },
     "src-ui/src/views/project-page/ProjectTaskSharingControl.tsx": {
-      "jargon:authority": 1,
-      "title-case": 3
+      "jargon:authority": 1
     },
     "src-ui/src/views/project-page/ProjectTasksSection.tsx": {
-      "em-dash": 1,
-      "title-case": 11
-    },
-    "src-ui/src/views/project-page/ProjectWebMcp.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/views/project-page/SetupRecommendationsCard.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/views/project-page/TaskPullRequestRollup.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/views/project-settings/AccessPanelView.tsx": {
-      "title-case": 3
-    },
-    "src-ui/src/views/project-settings/AccessSection.tsx": {
-      "title-case": 3
-    },
-    "src-ui/src/views/project-settings/AgentFeedbackDefaultsSection.tsx": {
-      "title-case": 1
+      "title-case": 5,
+      "em-dash": 1
     },
     "src-ui/src/views/project-settings/BriefSection.tsx": {
       "title-case": 1
     },
     "src-ui/src/views/project-settings/KnowledgeSection.tsx": {
-      "load-variant": 1,
-      "title-case": 2
+      "title-case": 2,
+      "load-variant": 1
     },
     "src-ui/src/views/project-settings/MemorySection.tsx": {
       "title-case": 2
     },
     "src-ui/src/views/project-settings/OverviewNotificationsSection.tsx": {
-      "title-case": 2
-    },
-    "src-ui/src/views/project-settings/ProjectAgentsPanel.tsx": {
-      "title-case": 3
+      "title-case": 1
     },
     "src-ui/src/views/project-settings/ProjectDocumentImport.tsx": {
-      "title-case": 2
-    },
-    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx": {
       "title-case": 1
     },
     "src-ui/src/views/project-settings/ProjectKnowledgeSources.tsx": {
       "jargon:legacy": 2,
-      "jargon:durable": 1,
-      "title-case": 1
-    },
-    "src-ui/src/views/project-settings/ProjectLifecycleSection.tsx": {
-      "title-case": 4
-    },
-    "src-ui/src/views/project-settings/ProjectModelsSection.tsx": {
-      "title-case": 2
+      "jargon:durable": 1
     },
     "src-ui/src/views/project-settings/ProjectOperatorSetup.tsx": {
       "slug": 1
@@ -1201,40 +1128,28 @@
     },
     "src-ui/src/views/project-settings/ProjectRepositoryAttachment.tsx": {
       "jargon:binding": 1,
-      "title-case": 2
+      "title-case": 1
     },
     "src-ui/src/views/project-settings/ProjectRepositorySources.tsx": {
       "title-case": 1
     },
-    "src-ui/src/views/project-settings/ProjectSchedulesSection.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/views/project-settings/ProjectUsageSection.tsx": {
-      "title-case": 2
-    },
     "src-ui/src/views/project-settings/PullRequestWatchSection.tsx": {
-      "title-case": 4
+      "title-case": 1
     },
     "src-ui/src/views/project-settings/ResourcesSection.tsx": {
       "em-dash": 2,
       "jargon:binding": 1,
       "title-case": 1
     },
-    "src-ui/src/views/project-settings/RoomCoordinatorSection.tsx": {
-      "title-case": 1
-    },
     "src-ui/src/views/project-settings/ToolsSection.tsx": {
-      "title-case": 7
-    },
-    "src-ui/src/views/project-settings/projectAccessErrorText.ts": {
-      "title-case": 1
+      "title-case": 4
     },
     "src-ui/src/views/provider-settings/ProviderConnectionForm.tsx": {
       "em-dash": 3
     },
     "src-ui/src/views/provider-settings/providerCatalog.tsx": {
-      "em-dash": 5,
-      "title-case": 3
+      "title-case": 3,
+      "em-dash": 5
     },
     "src-ui/src/views/providers/AddProviderPage.tsx": {
       "title-case": 1
@@ -1265,21 +1180,18 @@
     "src-ui/src/views/schedule/AutomationPage.tsx": {
       "title-case": 1
     },
-    "src-ui/src/views/schedule/useAutomationActions.ts": {
-      "title-case": 2
-    },
     "src-ui/src/views/schedule/utils.ts": {
       "title-case": 3
     },
     "src-ui/src/views/settings/AccountPreferencesSection.tsx": {
-      "load-variant": 1,
-      "title-case": 1
+      "title-case": 1,
+      "load-variant": 1
     },
     "src-ui/src/views/settings/AccountSharingSection.tsx": {
-      "title-case": 3
+      "title-case": 2
     },
     "src-ui/src/views/settings/AgentActivitySetting.tsx": {
-      "title-case": 5
+      "title-case": 3
     },
     "src-ui/src/views/settings/AgentDefaultsSection.tsx": {
       "title-case": 3
@@ -1291,9 +1203,6 @@
       "title-case": 4
     },
     "src-ui/src/views/settings/AutopilotGrantSettings.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/views/settings/BrowserDevicesSection.tsx": {
       "title-case": 1
     },
     "src-ui/src/views/settings/ConnectedServerUpdates.tsx": {
@@ -1314,7 +1223,7 @@
       "title-case": 1
     },
     "src-ui/src/views/settings/LocalAccountsSection.tsx": {
-      "title-case": 2
+      "title-case": 1
     },
     "src-ui/src/views/settings/OfflineReadingSection.tsx": {
       "jargon:authority": 1,
@@ -1336,7 +1245,7 @@
       "title-case": 1
     },
     "src-ui/src/views/settings/SettingsOverview.tsx": {
-      "title-case": 2
+      "title-case": 1
     },
     "src-ui/src/views/settings/StationRoutesSection.tsx": {
       "title-case": 1
@@ -1351,7 +1260,8 @@
       "title-case": 1
     },
     "src-ui/src/views/settings/TelemetryTierSettings.tsx": {
-      "em-dash": 3
+      "em-dash": 3,
+      "title-case": 1
     },
     "src-ui/src/views/settings/VoiceFeaturesSection.tsx": {
       "slug": 2,
@@ -1361,9 +1271,9 @@
       "retry-filler": 1
     },
     "src-ui/src/views/settings/settings-catalog.ts": {
+      "title-case": 9,
       "jargon:binding": 3,
-      "slug": 1,
-      "title-case": 10
+      "slug": 1
     },
     "src-ui/src/views/settings/settings-overview-areas.ts": {
       "title-case": 1
@@ -1380,67 +1290,47 @@
     "src-ui/src/views/standing-agents/useStandingAgents.ts": {
       "title-case": 1
     },
-    "src-ui/src/views/station/NearbyDiscovery.tsx": {
-      "title-case": 3
-    },
     "src-ui/src/views/station/StationDevices.tsx": {
       "load-variant": 1,
       "title-case": 1
     },
     "src-ui/src/views/station/StationFleet.tsx": {
-      "title-case": 5
+      "title-case": 4
     },
     "src-ui/src/views/station/StationOtherStations.tsx": {
-      "load-variant": 1,
-      "title-case": 3
+      "title-case": 3,
+      "load-variant": 1
     },
     "src-ui/src/views/station/StationOverview.tsx": {
       "title-case": 3
     },
     "src-ui/src/views/station/StationPage.tsx": {
-      "title-case": 3
+      "title-case": 4
     },
     "src-ui/src/views/station/station-sections.ts": {
       "title-case": 1
     },
     "src-ui/src/views/task-experiences.ts": {
-      "title-case": 9
+      "title-case": 6
     },
     "src-ui/src/views/task-workspace/TaskCapabilityPath.tsx": {
       "jargon:receipt": 2,
-      "title-case": 8
+      "title-case": 1
     },
     "src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx": {
-      "jargon:receipt": 1,
-      "title-case": 3
-    },
-    "src-ui/src/views/task-workspace/TaskLearningPanel.tsx": {
-      "title-case": 7
-    },
-    "src-ui/src/views/task-workspace/TaskMemoryPanel.tsx": {
-      "title-case": 3
+      "title-case": 1
     },
     "src-ui/src/views/task-workspace/TaskOutputsSection.tsx": {
-      "title-case": 2
+      "title-case": 1
     },
     "src-ui/src/views/task-workspace/TaskOverviewTimeline.tsx": {
       "title-case": 5
-    },
-    "src-ui/src/views/task-workspace/TaskPullRequestWatchPanel.tsx": {
-      "title-case": 2
-    },
-    "src-ui/src/views/task-workspace/TaskRoomPage.tsx": {
-      "title-case": 2
     },
     "src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx": {
       "title-case": 1
     },
     "src-ui/src/views/task-workspace/TaskTurnReferenceView.tsx": {
-      "jargon:legacy": 1,
-      "title-case": 2
-    },
-    "src-ui/src/views/task-workspace/TaskWriteBackSection.tsx": {
-      "title-case": 1
+      "jargon:legacy": 1
     },
     "src-ui/src/views/task-workspace/review/ReviewCommentsRail.tsx": {
       "title-case": 1
@@ -1449,38 +1339,16 @@
       "title-case": 1
     },
     "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx": {
-      "title-case": 12
-    },
-    "src-ui/src/workspace-panes/BasisAnswerTaskPicker.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/workspace-panes/BasisMcpWorkspacePane.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/workspace-panes/BasisPaneFallbackContent.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/workspace-panes/BasisPaneLauncher.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/workspace-panes/BasisTaskPicker.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/workspace-panes/BasisWorkspacePane.tsx": {
-      "title-case": 1
+      "title-case": 10
     },
     "src-ui/src/workspace-panes/BrowserPreviewPaneLauncher.tsx": {
       "title-case": 1
     },
-    "src-ui/src/workspace-panes/ConnectedSessionInventory.tsx": {
-      "title-case": 2
-    },
     "src-ui/src/workspace-panes/ConnectedStationBasisPane.tsx": {
-      "jargon:authority": 1,
-      "title-case": 3
+      "jargon:authority": 1
     },
     "src-ui/src/workspace-panes/DeviceWorkspacePane.tsx": {
-      "title-case": 5
+      "title-case": 3
     },
     "src-ui/src/workspace-panes/FilePreviewPane.tsx": {
       "title-case": 4
@@ -1489,10 +1357,10 @@
       "title-case": 1
     },
     "src-ui/src/workspace-panes/KeepAnswerInTask.tsx": {
-      "title-case": 3
+      "title-case": 1
     },
     "src-ui/src/workspace-panes/LayoutWorkspacePane.tsx": {
-      "title-case": 4
+      "title-case": 1
     },
     "src-ui/src/workspace-panes/PluginDraftPreviewPane.tsx": {
       "title-case": 1
@@ -1506,29 +1374,20 @@
     "src-ui/src/workspace-panes/SessionInventoryItemDetails.tsx": {
       "title-case": 1
     },
-    "src-ui/src/workspace-panes/SessionOutputInspector.tsx": {
+    "src-ui/src/workspace-panes/SpatialBoardControls.tsx": {
       "title-case": 2
     },
-    "src-ui/src/workspace-panes/SpatialBoardControls.tsx": {
-      "title-case": 5
-    },
     "src-ui/src/workspace-panes/SpatialBoardWorkspacePane.tsx": {
-      "title-case": 6
-    },
-    "src-ui/src/workspace-panes/TaskRoomComposer.tsx": {
-      "title-case": 3
-    },
-    "src-ui/src/workspace-panes/TaskRoomEditorPane.tsx": {
-      "title-case": 1
+      "title-case": 5
     },
     "src-ui/src/workspace-panes/WorkspacePaneFailure.tsx": {
       "em-dash": 1
     },
     "src-ui/src/workspace-panes/WorkspacePaneHostActions.tsx": {
-      "title-case": 5
+      "title-case": 4
     },
     "src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx": {
-      "title-case": 6
+      "title-case": 1
     },
     "src-ui/src/workspace-panes/agents/ChildWorkRow.tsx": {
       "em-dash": 1
@@ -1540,7 +1399,7 @@
       "title-case": 22
     },
     "src-ui/src/workspace-panes/browser-pane/BrowserRecording.tsx": {
-      "title-case": 2
+      "title-case": 1
     },
     "src-ui/src/workspace-panes/browser-pane/BrowserTabs.tsx": {
       "title-case": 3
@@ -1552,25 +1411,13 @@
       "title-case": 1
     },
     "src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx": {
-      "title-case": 11
-    },
-    "src-ui/src/workspace-panes/device/DeviceRecordingPicker.tsx": {
-      "title-case": 2
-    },
-    "src-ui/src/workspace-panes/device/DeviceReproductionPicker.tsx": {
-      "title-case": 1
+      "title-case": 9
     },
     "src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx": {
-      "slug": 1,
-      "title-case": 8
-    },
-    "src-ui/src/workspace-panes/device/DeviceShares.tsx": {
-      "title-case": 2
+      "title-case": 8,
+      "slug": 1
     },
     "src-ui/src/workspace-panes/device/DeviceToolsDrawer.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/workspace-panes/device/deviceToolsApi.ts": {
       "title-case": 1
     },
     "src-ui/src/workspace-panes/deviceOutcome.ts": {
@@ -1580,10 +1427,7 @@
       "title-case": 2
     },
     "src-ui/src/workspace-panes/workspacePaneAvailabilityPresentation.ts": {
-      "title-case": 6
-    },
-    "src-ui/src/workspace-panes/workspacePaneHostStorage.ts": {
-      "title-case": 1
+      "title-case": 2
     }
   }
 }
