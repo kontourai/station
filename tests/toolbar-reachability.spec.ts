@@ -828,7 +828,9 @@ for (const width of TOOLBAR_WIDTHS) {
             await connection.hover();
             await page.mouse.down();
             try {
-              await expect(page.getByRole('tooltip')).toHaveText(STATION_NAME);
+              const hint = page.getByRole('tooltip');
+              await expect(hint).toHaveText(STATION_NAME);
+              await expect(hint).toBeInViewport({ ratio: 1 });
             } finally {
               await page.mouse.up();
             }

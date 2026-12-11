@@ -120,8 +120,8 @@
     "escape": 0
   },
   "components/header/HeaderActions.tsx": {
-    "portals": 2,
-    "escape": 1
+    "portals": 1,
+    "escape": 0
   },
   "components/header/HelpMenuSurface.tsx": {
     "portals": 1,
