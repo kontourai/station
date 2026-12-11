@@ -217,20 +217,21 @@ test('projects five lanes from sessions, durable Tasks and SSH environments', as
           repository: 'kontourai/alpha',
         },
       ],
-      running: expect.arrayContaining([
+      running: [
+        {
+          id: 'remote:build:thread-remote',
+          station: { id: 'build', label: 'Build host' },
+        },
+      ],
+      idle: [
+        { id: 'idle', status: 'Idle' },
         {
           id: 'task',
-          lane: 'running',
-          status: 'Running',
+          status: 'Task · In progress',
           title: 'Durable Task',
           repository: 'kontourai/alpha',
         },
-        expect.objectContaining({
-          id: 'remote:build:thread-remote',
-          station: { id: 'build', label: 'Build host' },
-        }),
-      ]),
-      idle: [{ id: 'idle', status: 'Idle' }],
+      ],
       snoozed: [{ id: 'snoozed' }],
       settled: expect.arrayContaining([
         expect.objectContaining({ id: 'done', status: 'Done' }),
@@ -241,10 +242,7 @@ test('projects five lanes from sessions, durable Tasks and SSH environments', as
   });
   if (!('lanes' in result.current)) throw new Error('Missing inventory');
   expect(result.current.lanes.settled).toHaveLength(3);
-  expect(result.current.lanes.running).toHaveLength(2);
-  const remote = result.current.lanes.running.find(({ id }) =>
-    id.startsWith('remote:'),
-  );
+  const [remote] = result.current.lanes.running;
   expect(remote).not.toHaveProperty('repository');
   const [member] = result.current.lanes.idle;
   for (const field of ['repository', 'diffStat', 'station'])
@@ -273,7 +271,7 @@ test('applies personal settlement only when the authority matches', async () => 
       state: 'current',
       settlementAvailable: true,
       lanes: {
-        idle: [],
+        idle: [{ id: 'task' }],
         settled: expect.arrayContaining([
           expect.objectContaining({ id: 'idle' }),
           expect.objectContaining({ id: 'done' }),
@@ -296,7 +294,10 @@ test('applies personal settlement only when the authority matches', async () => 
   expect(result.current).toMatchObject({
     state: 'current',
     settlementAvailable: false,
-    lanes: { idle: [{ id: 'idle' }], settled: [{ id: 'done' }] },
+    lanes: {
+      idle: [{ id: 'idle' }, { id: 'task' }],
+      settled: [{ id: 'done' }],
+    },
   });
 });
 
@@ -331,7 +332,7 @@ test('drops refused remote rows and keeps local work visible', async () => {
   await waitFor(() =>
     expect(result.current).toMatchObject({
       state: 'last-known',
-      lanes: { idle: [{ id: 'idle' }], running: [{ id: 'task' }] },
+      lanes: { idle: [{ id: 'idle' }, { id: 'task' }], running: [] },
     }),
   );
 });
@@ -360,11 +361,13 @@ test.each([routes.tasks, routes.remote])(
         state: 'last-known',
         observedAt: older,
         lanes: {
-          idle: [{ id: 'idle', status: 'Last known: Idle' }],
-          running: expect.arrayContaining([
-            expect.objectContaining({ id: 'task' }),
-            expect.objectContaining({ id: 'remote:build:thread-remote' }),
-          ]),
+          idle: [
+            { id: 'idle', status: 'Last known: Idle' },
+            { id: 'task', status: 'Last known: Task · In progress' },
+          ],
+          running: [
+            { id: 'remote:build:thread-remote', status: 'Last known: Running' },
+          ],
         },
       }),
     );

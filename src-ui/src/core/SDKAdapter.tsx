@@ -14,6 +14,7 @@ import {
   useProjectLayoutsQuery,
   useSDK,
   useNavigation as useSDKNavigation,
+  useStationReadScope,
 } from '@kontourai/station-sdk';
 import {
   getPluginHeaders,
@@ -356,8 +357,11 @@ export function SDKAdapter({
     ],
   );
 
+  const readScope = useStationReadScope();
   const Provider =
-    boundPluginName || layout?.plugin ? PluginSDKProvider : SDKProvider;
+    readScope && (boundPluginName || layout?.plugin)
+      ? PluginSDKProvider
+      : SDKProvider;
   return (
     <Provider value={sdkValue}>
       {children}
