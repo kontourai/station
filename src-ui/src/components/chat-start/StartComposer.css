@@ -423,7 +423,8 @@
   outline: 2px solid var(--k-focus);
   outline-offset: 2px;
 }
-.start-composer__actions > .start-composer__tools:has(.start-composer__workspace) {
+.start-composer__actions
+  > .start-composer__tools:has(.start-composer__workspace) {
   flex-shrink: 1;
   min-width: 0;
 }
