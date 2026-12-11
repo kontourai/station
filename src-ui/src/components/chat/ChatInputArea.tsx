@@ -824,6 +824,7 @@ export function ChatInputArea({
   // On a phone an engine switch opens the handoff picker, which replaces Run
   // setup rather than stacking over it (as choosing another Agent does).
   const runSetupClose = useRef<(() => void) | null>(null);
+  const runSetupTrigger = useRef<HTMLButtonElement>(null);
   const modelReturnDraft = useRef<HTMLTextAreaElement | null>(null);
   const restoreModelDraft = () => {
     modelReturnDraft.current?.focus({ preventScroll: true });
@@ -836,8 +837,7 @@ export function ChatInputArea({
   const selectModel = (model: SelectableModel) => {
     const switchesEngine = model.executionAgentId !== currentExecutionAgentId;
     if (!chatWorkspace || switchesEngine) {
-      if (switchesEngine && (isMobile || chatWorkspace))
-        runSetupClose.current?.();
+      if (switchesEngine && isMobile) runSetupClose.current?.();
       restoreModelDraft();
       onModelSelect?.(model);
     } else {
@@ -1556,6 +1556,7 @@ export function ChatInputArea({
       event.preventDefault();
   };
 
+  const modelPickerAnchor = chatWorkspace ? runSetupTrigger : modelButtonRef;
   const modelPicker = !childReply && modelPickerOpen && (
     <ResponsiveDialogSurface
       layer="popover"
@@ -1563,8 +1564,8 @@ export function ChatInputArea({
       ariaLabelledBy={modelPickerTitleId}
       onClose={closeModel}
       historyMode="entry"
-      returnFocusTarget={modelReturnDraft.current ?? modelButtonRef.current}
-      anchorRef={modelButtonRef}
+      returnFocusTarget={modelReturnDraft.current ?? modelPickerAnchor.current}
+      anchorRef={modelPickerAnchor}
       overlayClassName="composer-popover-overlay composer-popover-overlay--start"
       panelClassName={`composer-popover-panel chat-input__model-popover-panel${chatWorkspace ? ' chat-model-popover' : ''}`}
     >
@@ -1677,7 +1678,7 @@ export function ChatInputArea({
       onMouseDown={keepDraftFocus}
       onPointerDown={keepDraftFocus}
     >
-      {!chatWorkspace && modelPicker}
+      {modelPicker}
 
       {/* Destination notices and conversation status stay above the draft. */}
       <div className="chat-input__meta">
@@ -2365,6 +2366,7 @@ export function ChatInputArea({
           <div className="composer-choices chat-input__settings">
             <ComposerRunControl
               closeHandle={runSetupClose}
+              triggerRef={runSetupTrigger}
               textareaRef={textareaRef}
               label={agentModelLabel}
               effort={effortLabel}
@@ -2489,6 +2491,7 @@ export function ChatInputArea({
               )}
               <ComposerChoice
                 ref={modelButtonRef}
+                closesRunSetup={chatWorkspace}
                 icon={
                   effectiveModelInfo ? (
                     <ModelIcon model={effectiveModelInfo} />
@@ -2632,7 +2635,6 @@ export function ChatInputArea({
                   />
                 )
               )}
-              {chatWorkspace && modelPicker}
             </ComposerRunControl>
           </div>
           {/* On a phone Send and the mode picker take no room until there is

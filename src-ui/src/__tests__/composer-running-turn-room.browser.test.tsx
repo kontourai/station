@@ -271,27 +271,6 @@ test.each([
       expect((await send.boundingBox())?.y, JSON.stringify(buttons)).toBe(
         (await setup.boundingBox())?.y,
       );
-      if (workspace) {
-        const model = row.getByRole('button', {
-          name: /with extended context/,
-        });
-        const stop = row.getByRole('button', { name: /^Stop/ });
-        expect((await model.boundingBox())?.y).toBe(
-          (await setup.boundingBox())?.y,
-        );
-        expect((await stop.boundingBox())?.y).toBe(
-          (await setup.boundingBox())?.y,
-        );
-        expect(
-          await model
-            .locator('.composer-choice__value')
-            .evaluate(
-              (label) =>
-                label.scrollWidth > label.clientWidth &&
-                getComputedStyle(label).textOverflow === 'ellipsis',
-            ),
-        ).toBe(true);
-      }
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

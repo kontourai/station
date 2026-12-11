@@ -283,10 +283,8 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
           );
           expect(overflow, scenario).toBeLessThanOrEqual(1);
           if (width === 390) {
-            const value = row.locator(
-              '.chat-input__model-btn--workspace .composer-choice__value',
-            );
-            expect(await value.textContent()).toBe('Opus 5.5 · High');
+            const value = row.locator('.composer-run-control__model');
+            expect(await value.textContent()).toBe('Opus 5.5');
             expect(
               await value.evaluate(
                 (node) => node.scrollWidth - node.clientWidth,
@@ -314,7 +312,7 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
 
     await setup.click();
     const dialog = page.getByRole('dialog', {
-      name: 'Chat settings',
+      name: 'Agent & model',
       exact: true,
     });
     await dialog.getByLabel(/Engine differs from Agent default/).click();
