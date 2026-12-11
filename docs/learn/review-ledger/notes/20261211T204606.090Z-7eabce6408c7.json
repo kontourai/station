@@ -1,0 +1,15 @@
+{
+  "revision": "25d6ab3f88ebbc4d77fb9f2c4e28b72d61bc3173",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the shared conversation owner after moving the live reconnect fallback into the composer status area. The mounted pill retains priority, the terminal repair action still opens Connections, replay keeps its recorded status row, and connection authority, fetching, transcript and composer ownership remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared conversation owner after moving the live reconnect fallback into the composer status area. The mounted pill retains priority, the terminal repair action still opens Connections, replay keeps its recorded status row, and connection authority, fetching, transcript and composer ownership remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the shared conversation owner after moving the live reconnect fallback into the composer status area. The mounted pill retains priority, the terminal repair action still opens Connections, replay keeps its recorded status row, and connection authority, fetching, transcript and composer ownership remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the shared conversation owner after moving the live reconnect fallback into the composer status area. The mounted pill retains priority, the terminal repair action still opens Connections, replay keeps its recorded status row, and connection authority, fetching, transcript and composer ownership remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the shared conversation owner after moving the live reconnect fallback into the composer status area. The mounted pill retains priority, the terminal repair action still opens Connections, replay keeps its recorded status row, and connection authority, fetching, transcript and composer ownership remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}
