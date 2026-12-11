@@ -270,6 +270,7 @@ export default function TurnActionsMenu({
       {view === 'customize' && (
         <LazyBoundary
           load={loadReplySignatureCustomization}
+          pending={null}
           componentProps={{
             onClose: closeDialog,
             returnFocusTarget: triggerRef.current ?? undefined,

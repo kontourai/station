@@ -1753,6 +1753,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               {chatWorkspace && customizeReplySignature && (
                 <LazyBoundary
                   load={loadReplySignatureCustomization}
+                  pending={null}
                   componentProps={{
                     onClose: () => setCustomizeReplySignature(false),
                   }}
