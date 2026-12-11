@@ -162,7 +162,7 @@ test('request and background pills fit desktop and phone in both themes', async 
           await page.evaluate(() => document.fonts.ready);
           expect(
             await page.getByText('Needs you', { exact: true }).count(),
-          ).toBe(4);
+          ).toBe(10);
           expect(
             await page
               .getByText('2 background tasks running', { exact: true })

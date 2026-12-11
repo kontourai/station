@@ -209,9 +209,9 @@ function renderWithProviders(
   );
 }
 
-/** The status line as drawn, without screen-reader-only text. */
 const STATUS_COPY = { selector: '[data-testid="inbox-row-status"] *' };
 
+/** The status line as drawn, without screen-reader-only text. */
 function statusTextIn(root: HTMLElement): string {
   const clone = within(root)
     .getByTestId('inbox-row-status')
