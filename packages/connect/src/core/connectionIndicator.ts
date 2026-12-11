@@ -125,11 +125,7 @@ export function connectionIndicatorState(input: {
     : input.status;
 }
 
-/**
- * The state in words, for composing a control's name. Module-local: nothing
- * outside this file needs the phrase without the composition around it, and
- * an unused barrel export is eager weight in the entry chunk.
- */
+/** The short state phrase used in Station controls. */
 export function connectionIndicatorStateLabel(
   state: ConnectionIndicatorState,
 ): string {
