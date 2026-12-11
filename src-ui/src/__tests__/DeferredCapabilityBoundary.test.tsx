@@ -36,7 +36,8 @@ const connection = vi.hoisted(() => ({
   status: 'connected' as 'connected' | 'connecting' | 'error',
 }));
 
-vi.mock('@kontourai/station-connect', () => ({
+vi.mock('@kontourai/station-connect', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
   useConnectionStatus: () => ({ status: connection.status }),
   useConnections: () => ({
     apiBase: 'https://station.test',

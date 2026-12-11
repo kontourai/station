@@ -2,10 +2,10 @@
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
-import { HiddenWarningsPreviewContext } from '../../../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import { HiddenWarnings } from '../../../views/settings/HiddenWarnings';
-import { HideableHeldReadNote } from '../../notifications/HideableHeldReadNote';
+import { HideableHeldReadNote } from '../HideableHeldReadNote';
+import { HiddenWarningsPreviewContext } from '../hidden-warnings';
 
 afterEach(() => {
   cleanup();
