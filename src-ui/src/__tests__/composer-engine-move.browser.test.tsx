@@ -309,8 +309,7 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
       exact: true,
     });
     await dialog
-      .getByRole('button', {
-        name: 'Engine details. Engine differs from Agent default',
+      .getByLabel('Engine details. Engine differs from Agent default', {
         exact: true,
       })
       .click();
