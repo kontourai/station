@@ -59,6 +59,7 @@ import {
   registerProvider,
 } from './layoutProviders';
 import { PluginWorkLanesHostContext } from './PluginWorkLanesHost';
+import { createPluginWorkLanesStore } from './pluginWorkLanesBinding';
 import { useSDKShortcutsHost } from './sdkShortcutsHost';
 
 const EMPTY_LAYOUTS: never[] = [];
@@ -344,14 +345,13 @@ export function SDKAdapter({
     ],
   );
 
-  const workLanesStore = useContext(PluginWorkLanesHostContext);
+  const bindWorkLanes = useContext(PluginWorkLanesHostContext);
+  const workLanesStore =
+    boundPluginName || layout?.plugin
+      ? bindWorkLanes?.(createPluginWorkLanesStore)
+      : undefined;
   return (
-    <SDKProvider
-      value={sdkValue}
-      workLanesStore={
-        boundPluginName || layout?.plugin ? workLanesStore : undefined
-      }
-    >
+    <SDKProvider value={sdkValue} workLanesStore={workLanesStore}>
       {children}
       {confirmChrome}
       {promptChrome}
