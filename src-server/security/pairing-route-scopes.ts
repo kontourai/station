@@ -6070,6 +6070,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // only the operator credential, so a paired device that reaches it with
     // the family read scope is refused there; the scope is the floor.
     { method: 'GET', path: '/api/plugins/recovery-backups' },
+    // The catalog handler also requires the operator as a person.
+    { method: 'GET', path: '/api/plugins/operational-contributions' },
     // The plugin family scope admits the request. The recovery handler checks
     // the caller and reserves changes to browser admission for the operator.
     { method: 'GET', path: '/api/plugins/safe-mode' },

@@ -216,9 +216,8 @@ async function mounted(source: string, fullToolbar = false) {
     () =>
       document.querySelectorAll('.chat-input__settings > .composer-run-control')
         .length === 1 &&
-      document.querySelectorAll(
-        '.composer-run-panel__choices .composer-choice, .chat-input__settings > .chat-input__model-btn--workspace',
-      ).length >= 4,
+      document.querySelectorAll('.composer-run-panel__choices .composer-choice')
+        .length >= 4,
   );
   return fixture;
 }
@@ -236,14 +235,14 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
     const row = page.locator('.chat-controls-row');
     const message = page.getByRole('textbox', { name: 'Message' });
     const setup = row.getByRole('button', {
-      name: /^Chat settings.*Default differs/,
+      name: /Default differs/,
     });
     const send = row.getByRole('button', { name: 'Send', exact: true });
     await row.getByRole('button', { name: 'Attach files' }).waitFor();
     await row.getByRole('button', { name: 'Speak message' }).waitFor();
     await row.getByRole('button', { name: 'Composer actions' }).waitFor();
     await row.getByRole('button', { name: 'More draft options' }).waitFor();
-    await row.getByRole('button', { name: /^Agent & model:/ }).waitFor();
+    expect(await row.locator('.chat-input__settings > button').count()).toBe(1);
 
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 844 });
@@ -283,18 +282,9 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
             ' / ',
           );
           expect(overflow, scenario).toBeLessThanOrEqual(1);
-          if (width === 390) {
-            const value = row.locator(
-              '.chat-input__model-btn--workspace .composer-choice__value',
-            );
-            expect(await value.textContent()).toBe('Opus 5.5 · High');
-            expect(
-              await value.evaluate(
-                (node) => node.scrollWidth - node.clientWidth,
-              ),
-              scenario,
-            ).toBeLessThanOrEqual(1);
-          }
+          expect(await setup.getAttribute('aria-label'), scenario).toMatch(
+            /Opus 5\.5.*High/,
+          );
           for (const [index, button] of buttons.entries()) {
             expect(button.left, scenario).toBeGreaterThanOrEqual(left - 1);
             expect(button.right, scenario).toBeLessThanOrEqual(right + 1);
@@ -309,16 +299,13 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
               expect(overlaps, scenario).toBe(false);
             }
           }
-          expect(await setup.getByText('Default differs').isVisible()).toBe(
-            false,
-          );
         }
       }
     }
 
     await setup.click();
     const dialog = page.getByRole('dialog', {
-      name: 'Chat settings',
+      name: 'Agent & model',
       exact: true,
     });
     await dialog.getByLabel(/Engine differs from Agent default/).click();

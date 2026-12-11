@@ -606,7 +606,8 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   const list = await screen.findByRole('complementary', { name: 'Chats' });
   const workspace = list.closest('.chat-dock__workspace');
   expect(workspace?.contains(screen.getByTestId('reader'))).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: /^Details/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
   const details = await screen.findByRole('tab', { name: 'Details' });
   expect(details.getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('button', { name: 'Changes: 1 file' })).toBeTruthy();
@@ -699,11 +700,10 @@ test.each([false, true])(
       expect(
         screen.queryByRole('button', { name: 'Chat settings' }),
       ).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'More' }));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Chats' }));
-      expect(
-        await screen.findByRole('dialog', { name: 'Open chat' }),
-      ).toBeTruthy();
+      const chats = screen.getByRole('button', { name: /^Show chats\b/ });
+      expect(chats.getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(chats);
+      expect(chats.getAttribute('aria-expanded')).toBe('true');
     } else {
       expect(
         await screen.findByRole('button', {

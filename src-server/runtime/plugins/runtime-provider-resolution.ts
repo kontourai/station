@@ -523,15 +523,21 @@ function classifyManagedProviderConnection(
             reason: `Configured LLM provider connection '${binding.connectionId}' is unavailable.`,
           };
     }
-    case 'invalid':
+    case 'invalid': {
+      const connection = providerConnections.find(
+        (candidate) => candidate.id === binding.declaredConnectionId,
+      );
       return {
         kind: 'invalid',
         declaredConnectionId: binding.declaredConnectionId,
         reason:
-          binding.source === 'explicit'
-            ? `Configured LLM provider connection '${binding.declaredConnectionId}' is unavailable.`
-            : `Default LLM provider connection '${binding.declaredConnectionId}' is unavailable.`,
+          connection?.capabilities.length === 0
+            ? `Provider '${connection.name || connection.id}' has not reported its capabilities.`
+            : binding.source === 'explicit'
+              ? `Configured LLM provider connection '${binding.declaredConnectionId}' is unavailable.`
+              : `Default LLM provider connection '${binding.declaredConnectionId}' is unavailable.`,
       };
+    }
     case 'none':
       return {
         kind: 'none',

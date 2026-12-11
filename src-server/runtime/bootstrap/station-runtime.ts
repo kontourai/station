@@ -17,6 +17,8 @@ import { OpenCodeSessionSource } from '../../providers/sessions/opencode-session
 import { createConversationMessageReader } from '../../routes/chat/conversation-message-reader.js';
 import { agentTerminalsFor } from '../../services/acp/acp-session-terminals.js';
 import { engineSignIn } from '../../services/acp/engine-sign-in.js';
+import type { ChatAppCore } from '../../services/chat-apps/chat-app-core.js';
+import type { HostConfiguredChatChannelAdapter } from '../../services/chat-apps/chat-channel-adapter-registry.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { lanListenersFor } from '../../services/connections/lan-listener.js';
 import { NativeSurfaceRegistry } from '../../services/connections/native-surface-registry.js';
@@ -61,8 +63,10 @@ import {
   pluginActivationCompositionPermit,
   preparePluginActivationComposition,
 } from '../../services/plugins/plugin-activation-composition.js';
+import { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
 import { createLocalPluginInstallationHost } from '../../services/plugins/plugin-installation-local.js';
 import type { PluginInstallationHost } from '../../services/plugins/plugin-installation-service.js';
+import { PluginOperationalContributions } from '../../services/plugins/plugin-operational-contributions.js';
 import {
   createLocalRegistryTrustPolicyAuthority,
   type RegistryTrustPolicyAuthority,
@@ -665,6 +669,8 @@ export interface StationRuntimeOptions {
   authentication?: DeploymentAuthenticationConfiguration;
   localAccounts?: LocalAccountConfiguration;
   pluginInstallationHost?: PluginInstallationHost;
+  /** Trusted host registrations. Package manifests cannot load a transport. */
+  chatChannelAdapters?: readonly HostConfiguredChatChannelAdapter[];
   projectHomeDir?: string;
   port?: number;
   host?: string;
@@ -753,6 +759,9 @@ export class StationRuntime {
   /** One persistent grant store shared by default and persisted managed agents. */
   private readonly unattendedGrantStore: UnattendedGrantStore;
   private readonly discordGatewayService: DiscordGatewayService;
+  readonly chatApps: ChatAppCore;
+  private readonly pluginBrowserRecovery: PluginBrowserRecovery;
+  private readonly pluginOperationalContributions: PluginOperationalContributions;
   private readonly resolveUnattendedGrant: NonNullable<
     AgentHooksDeps['resolveUnattendedGrant']
   >;
@@ -2305,6 +2314,25 @@ export class StationRuntime {
           logger: this.logger,
           projectHomeDir,
         });
+      this.pluginBrowserRecovery = new PluginBrowserRecovery(
+        projectHomeDir,
+        process.env.STATION_SHELL_SAFE_MODE === '1',
+      );
+      this.pluginOperationalContributions = new PluginOperationalContributions({
+        homeDir: projectHomeDir,
+        journal:
+          this.orchestrationEventStore.createPackageMcpAdmissionJournal(),
+        recovery: this.pluginBrowserRecovery,
+        preview: this.featurePreviews.bind({
+          id: 'plugin-operational-contributions',
+          label: 'Plugin operational contributions',
+          description:
+            'Discover consented Automation triggers and Standing Agent templates, and enable consented Chat-App transports supplied by this host.',
+        }),
+      });
+      this.chatApps = this.pluginOperationalContributions.createChatAppCore(
+        options.chatChannelAdapters,
+      );
       this.unattendedGrantStore = new UnattendedGrantStore(projectHomeDir);
       // #2377 slice C2b: a bound Discord conversation on a saved Environment
       // forwards through the remote seam, as the routes do. Built once, here;
@@ -2322,6 +2350,7 @@ export class StationRuntime {
       this.discordGatewayService = new DiscordGatewayService({
         homeDir: projectHomeDir,
         logger: this.logger,
+        chatApps: this.chatApps,
         // #4519: Discord commands come from off this machine.
         ...(this.managedPolicy &&
         !managedPolicyAllowsRemoteClients(this.managedPolicy.summary)
@@ -6192,6 +6221,8 @@ export class StationRuntime {
       getMcpUiFrameOrigin: () => this.mcpUiFrameServer?.origin,
       getPluginFrameOrigin: () => this.mcpUiFrameServer?.origin,
       featurePreviews: this.featurePreviews,
+      pluginBrowserRecovery: this.pluginBrowserRecovery,
+      pluginOperationalContributions: this.pluginOperationalContributions,
       localV1GatewayPreview: this.localV1GatewayPreview,
       providerFailoverEnabled: this.providerFailoverEnabled,
       stationAgentPromptPolicy: this.stationAgentPromptPolicy,

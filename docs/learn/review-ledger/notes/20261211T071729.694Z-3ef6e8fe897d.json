@@ -1,0 +1,17 @@
+{
+  "revision": "19e78beb3b8bc2751cb540b1b335c51a025266f8",
+
+  "notes": [
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the shared event-stream recovery owner and citing contracts. A reader or partial-text buffer failure during interruption is logged while the SDK retains control of its existing transient retry and authorization-stop policy. The stream owner, routing, cursor, replay and connection boundaries remain as documented.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the shared event-stream recovery owner and citing contracts. A reader or partial-text buffer failure during interruption is logged while the SDK retains control of its existing transient retry and authorization-stop policy. The stream owner, routing, cursor, replay and connection boundaries remain as documented.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared event-stream recovery owner and citing contracts. A reader or partial-text buffer failure during interruption is logged while the SDK retains control of its existing transient retry and authorization-stop policy. The stream owner, routing, cursor, replay and connection boundaries remain as documented.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the shared event-stream recovery owner and citing contracts. A reader or partial-text buffer failure during interruption is logged while the SDK retains control of its existing transient retry and authorization-stop policy. The stream owner, routing, cursor, replay and connection boundaries remain as documented.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the shared event-stream recovery owner and citing contracts. A reader or partial-text buffer failure during interruption is logged while the SDK retains control of its existing transient retry and authorization-stop policy. The stream owner, routing, cursor, replay and connection boundaries remain as documented.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the shared event-stream recovery owner and citing contracts. A reader or partial-text buffer failure during interruption is logged while the SDK retains control of its existing transient retry and authorization-stop policy. The stream owner, routing, cursor, replay and connection boundaries remain as documented.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]}
+  ]
+}

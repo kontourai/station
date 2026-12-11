@@ -1,5 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  enableChatWorkspacePreview,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 
 function json(body: unknown, status = 200) {
   return {
@@ -158,6 +161,7 @@ test.describe('Command palette', () => {
     page,
   }) => {
     await seedDeveloperTools(page);
+    await enableChatWorkspacePreview(page);
     await page.goto('/');
 
     // Palette is not mounted until opened.
@@ -228,11 +232,15 @@ test.describe('Command palette', () => {
     await page.goto('/');
 
     await openPalette(page);
-    const input = page.getByRole('combobox', { name: 'Search commands' });
-    await expect(input).toBeVisible();
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    const input = palette.getByRole('combobox', {
+      name: 'Search commands, projects and chats',
+      exact: true,
+    });
+    await expect(input).toBeFocused();
 
-    // Seeded agent appears in results when searched.
     await input.fill('helper');
+    await expect(input).toHaveValue('helper');
     await expect(
       page.getByRole('option', { name: /Helper Bot/ }),
     ).toBeVisible();

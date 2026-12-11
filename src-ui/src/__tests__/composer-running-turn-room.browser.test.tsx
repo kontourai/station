@@ -174,7 +174,7 @@ test('the desktop split button puts Send after a wider mode control', async () =
   expect(desktop.overflows).toBe(false);
 });
 
-test('Autopilot, Agent & model and Chat settings remain reachable in a busy phone composer', async () => {
+test('Autopilot and Agent & model remain reachable in a busy phone composer', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(
     runningTurn('A follow-up', 390, true),
     [deviceSettingsStub, composerControls({ autopilot: true })],
@@ -187,8 +187,7 @@ test('Autopilot, Agent & model and Chat settings remain reachable in a busy phon
     const row = page.locator('.chat-controls-row');
     const buttons = [
       row.getByRole('button', { name: 'Autopilot off' }),
-      row.getByRole('button', { name: /^Agent & model/ }),
-      row.getByRole('button', { name: 'Chat settings' }),
+      row.getByTestId('run-setup-trigger'),
     ];
     for (const button of buttons) {
       const box = (await button.boundingBox())!;
@@ -238,9 +237,7 @@ test.each([
       });
       const row = page.locator('.chat-controls-row');
       const setup = row.getByRole('button', {
-        name: workspace
-          ? /^Chat settings.*Default differs/
-          : /with extended context/,
+        name: /with extended context/,
       });
       const send = row.locator('.chat-input__send-btn');
       await row.getByRole('button', { name: 'Attach files' }).waitFor();
@@ -274,27 +271,6 @@ test.each([
       expect((await send.boundingBox())?.y, JSON.stringify(buttons)).toBe(
         (await setup.boundingBox())?.y,
       );
-      if (workspace) {
-        const model = row.getByRole('button', {
-          name: /with extended context/,
-        });
-        const stop = row.getByRole('button', { name: /^Stop/ });
-        expect((await model.boundingBox())?.y).toBe(
-          (await setup.boundingBox())?.y,
-        );
-        expect((await stop.boundingBox())?.y).toBe(
-          (await setup.boundingBox())?.y,
-        );
-        expect(
-          await model
-            .locator('.composer-choice__value')
-            .evaluate(
-              (label) =>
-                label.scrollWidth > label.clientWidth &&
-                getComputedStyle(label).textOverflow === 'ellipsis',
-            ),
-        ).toBe(true);
-      }
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

@@ -1,0 +1,13 @@
+{
+  "revision": "454bc085fcc0622f9c293358c79bac493ec55d59",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rechecked the keyboard and toolbar entry during the native initial launch overlay. The search field receives focus after the startup dialog relinquishes it, while ordinary openings and both palette destinations keep their existing shortcut, route and command behavior.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Rechecked the keyboard and toolbar entry during the native initial launch overlay. The search field receives focus after the startup dialog relinquishes it, while ordinary openings and both palette destinations keep their existing shortcut, route and command behavior.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Rechecked the keyboard and toolbar entry during the native initial launch overlay. The search field receives focus after the startup dialog relinquishes it, while ordinary openings and both palette destinations keep their existing shortcut, route and command behavior.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Rechecked the keyboard and toolbar entry during the native initial launch overlay. The search field receives focus after the startup dialog relinquishes it, while ordinary openings and both palette destinations keep their existing shortcut, route and command behavior.","inputs":["src-ui/src/components/CommandPalette.tsx"]}
+  ]
+}

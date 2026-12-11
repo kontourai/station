@@ -1,0 +1,7 @@
+{
+  "revision": "1e8ae42d62605b9a5903e3d18577a60f316c9804",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Traced the Inbox and Chat entry point through RequiredSlotHost and RequiredSlotRenderRecovery after the preview merge. The same built-in renderer, retry boundary and close callback still own failure handling while the preview changes the inner header and list layout.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

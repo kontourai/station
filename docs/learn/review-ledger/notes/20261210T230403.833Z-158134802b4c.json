@@ -1,0 +1,17 @@
+{
+  "revision": "bf1f7459870ce78e2dcee8e20ae1ea380e44c078",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Compared the active permission example with the runtime consent tier and Standing Agent catalog behavior. The preview and grant rules described in the guide still apply.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Matched the complete plugin-authoring permission list against the contract tiers, including the active Standing Agent template permission. Regenerated the shipped topic from this Markdown. The permission covers template discovery.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"README.md","note":"The guide's active permission table now names the Standing Agent template permission alongside its existing operational contribution explanation. The installation and authoring entry points cited by this document are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The guide's active permission table now names the Standing Agent template permission alongside its existing operational contribution explanation. The installation and authoring entry points cited by this document are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The guide's active permission table now names the Standing Agent template permission alongside its existing operational contribution explanation. The installation and authoring entry points cited by this document are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The guide's active permission table now names the Standing Agent template permission alongside its existing operational contribution explanation. The installation and authoring entry points cited by this document are unchanged.","inputs":["docs/guides/plugins.md"]}
+  ]
+}

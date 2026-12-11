@@ -76,6 +76,8 @@ export interface ResponsiveDialogSurfaceProps {
   /** Respect focus a child already took while mounting. */
   preserveInitialFocus?: boolean;
   returnFocusTarget?: HTMLElement | null;
+  /** Set false when the caller restores or hands off focus on close. */
+  restoreFocusOnClose?: boolean;
   /** A compact composer popover can leave an already focused draft active. */
   preserveComposerFocus?: boolean;
   composerTextareaRef?: RefObject<HTMLTextAreaElement | null>;
@@ -243,6 +245,7 @@ function ResponsiveDialogFrame({
   initialFocusPolicy = 'panel',
   preserveInitialFocus = false,
   returnFocusTarget,
+  restoreFocusOnClose = true,
   preserveComposerFocus = false,
   composerTextareaRef,
   dismissible = true,
@@ -493,7 +496,7 @@ function ResponsiveDialogFrame({
   // (archive#1206, #1245). The panel node is read at mount, not in the cleanup:
   // React nulls refs as it tears the tree down.
   useEffect(() => {
-    if (!open) return;
+    if (!open || !restoreFocusOnClose) return;
     // StrictMode replays effect cleanup while the dialog remains mounted.
     // Cancel that provisional restore before it can pull focus out of the
     // live dialog. A real unmount still schedules the normal return path.
@@ -503,7 +506,7 @@ function ResponsiveDialogFrame({
     return () => {
       restoreFrame.current = restoreReturnFocus(returnFocusRef.current, panel);
     };
-  }, [open]);
+  }, [open, restoreFocusOnClose]);
 
   // A control that is disabled or removed while it holds focus (a primary
   // button that goes off while its write is pending) strands focus on `body`,

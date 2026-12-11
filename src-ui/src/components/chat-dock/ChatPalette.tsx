@@ -1,4 +1,10 @@
-import { type KeyboardEvent, useId, useLayoutEffect, useState } from 'react';
+import {
+  type KeyboardEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useOptionalKeyboardShortcuts } from '../../contexts/KeyboardShortcutsContext';
 import { useAnchoredPopover } from '../../hooks/useAnchoredPopover';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
@@ -66,6 +72,7 @@ export function ChatPalette({
   const coarsePointer = useCoarsePointer();
   const isMac = useOptionalKeyboardShortcuts()?.isMac;
   const listId = useId();
+  const searchRef = useRef<HTMLInputElement>(null);
   const [selectedId, setSelectedId] = useState<string>();
   const actions: PaletteAction[] = [
     {
@@ -129,13 +136,14 @@ export function ChatPalette({
         onKeyDown={onKeyDown}
         bounds={bounds}
         coarsePointer={coarsePointer}
+        searchRef={searchRef}
+        restoreFocusOnClose={false}
       >
         <div className="command-palette__input-row">
           <div className="command-palette__search-field">
             <SearchGlyph className="command-palette__search-icon" />
             <input
-              // biome-ignore lint/a11y/noAutofocus: the user opened the chat search.
-              autoFocus
+              ref={searchRef}
               className="command-palette__input"
               type="text"
               role="combobox"
