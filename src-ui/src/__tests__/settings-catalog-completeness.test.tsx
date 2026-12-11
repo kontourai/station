@@ -931,34 +931,6 @@ describe('settings catalog completeness', () => {
     expect(setDeviceSetting).toHaveBeenCalledWith('showEstimatedCosts', false);
   });
 
-  test('the Chat settings page opens reply signature customization with the preview enabled', async () => {
-    window.history.replaceState(
-      {},
-      '',
-      '/settings?view=chat&highlight=reply-signature',
-    );
-    const regular = await renderSettings();
-    expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
-    regular.unmount();
-
-    await renderSettings(true);
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }));
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Reply signature',
-    });
-    expect(
-      within(dialog).getByRole('switch', { name: 'Duration' }),
-    ).toBeTruthy();
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Close reply signature' }),
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Reply signature' }),
-      ).toBeNull(),
-    );
-  });
-
   test.each([true, false])(
     'a Member can explore permission settings but cannot edit them with Overview %s',
     async (overviewEnabled) => {
@@ -4650,5 +4622,32 @@ describe('settings catalog completeness', () => {
       expect(row.querySelector('button')).not.toBe(document.activeElement);
       unmount();
     }
+  });
+  test('the Chat settings page opens reply signature customization with the preview enabled', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/settings?view=chat&highlight=reply-signature',
+    );
+    const regular = await renderSettings();
+    expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
+    regular.unmount();
+
+    await renderSettings(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Reply signature',
+    });
+    expect(
+      within(dialog).getByRole('switch', { name: 'Duration' }),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Close reply signature' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Reply signature' }),
+      ).toBeNull(),
+    );
   });
 });
