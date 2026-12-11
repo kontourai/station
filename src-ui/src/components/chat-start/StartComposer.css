@@ -389,24 +389,24 @@
   align-items: center;
   gap: var(--k-space-2);
 }
-.start-composer__workspace {
+.control.start-composer__workspace {
   height: 28px;
   min-height: 28px;
   min-width: 0;
   border: 1px solid var(--k-line);
   border-radius: var(--st-radius-pill);
-  padding-inline: var(--k-space-2);
+  padding-inline: var(--k-space-2) var(--k-space-7);
   background-color: transparent;
   color: var(--k-text-muted);
   font: inherit;
   font-size: var(--k-text-sm);
   white-space: nowrap;
 }
-.start-composer__workspace:not(:disabled):hover {
+.control.start-composer__workspace:not(:disabled):hover {
   background-color: var(--k-panel);
   color: var(--k-text);
 }
-.start-composer__workspace:focus-visible {
+.control.start-composer__workspace:focus-visible {
   outline: 2px solid var(--k-focus);
   outline-offset: 2px;
 }

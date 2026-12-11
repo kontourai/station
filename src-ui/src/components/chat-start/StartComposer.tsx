@@ -2,6 +2,7 @@ import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import type { ProjectChatApprovalDefault } from '@kontourai/station-contracts/project-chat-defaults';
 import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { STTState } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import {
   type ReactNode,
   type RefObject,
@@ -782,7 +783,7 @@ export function StartComposer({
                 )}
               {firstRun && projectControl}
               {workspace && (
-                <select
+                <Select
                   className="start-composer__workspace"
                   aria-label="Workspace"
                   aria-describedby={
@@ -809,7 +810,7 @@ export function StartComposer({
                   >
                     New worktree
                   </option>
-                </select>
+                </Select>
               )}
             </span>
             {!startBlockedReason && (
