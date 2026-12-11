@@ -39,7 +39,7 @@ amounts are marked **est.** Reported amounts keep their original currency or uni
 Settled replies show the model, cost and duration when the engine supplies them.
 With the Chat workspace preview enabled, choose **Customize** from a reply’s
 **More answer actions** menu or from **Settings → Chat → Reply signature**.
-Turn model, cost, duration, tokens and time of day on or off for this device.
+Turn model, cost, duration, tokens and settle time on or off for this device.
 
 **Skill shortcuts** shows the saved bindings for command skills. Open a context
 that makes a skill available to edit its binding. Bindings for unavailable

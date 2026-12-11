@@ -830,6 +830,11 @@ function MessageBubbleComponent({
   // The row's identity facts. The phone sheet states them first, above its
   // actions; the desktop bubble keeps its original order (controls, then
   // identity) so nothing there moves.
+  const showReplySignature =
+    isAssistant &&
+    !sender &&
+    !rowIsLiveTurn &&
+    !(isStreamingMessage && activeSession.isThinking);
   const metadataIdentity = (
     <>
       {isAssistant && (
@@ -928,11 +933,7 @@ function MessageBubbleComponent({
     ) : null;
   // The answer's per-turn rows: the desktop footer's ⋯ menu, or on a phone
   // rows of the answer sheet itself, below its summary (#4404 A40).
-  const showReplySignature =
-    isAssistant &&
-    !sender &&
-    !rowIsLiveTurn &&
-    !(isStreamingMessage && activeSession.isThinking);
+  const showSignatureActions = chatWorkspace && showReplySignature;
   const turnActions = (
     <>
       {((msg.turnId &&
@@ -941,7 +942,7 @@ function MessageBubbleComponent({
         (!isLastMessage || !activeSession.isThinking)) ||
         (!chatWorkspace &&
           ((turnForkSource && onForkFromTurn) || regenerate)) ||
-        showReplySignature ||
+        showSignatureActions ||
         msg.provenance !== undefined ||
         reasoningContent !== undefined) && (
         <LazyBoundary
@@ -961,13 +962,13 @@ function MessageBubbleComponent({
                   }
                 : undefined,
             forkSource:
-              !isMobile || showReplySignature ? turnForkSource : undefined,
+              !isMobile || showSignatureActions ? turnForkSource : undefined,
             onForkFromTurn:
-              !isMobile || showReplySignature ? onForkFromTurn : undefined,
+              !isMobile || showSignatureActions ? onForkFromTurn : undefined,
             onRegenerate: regenerate,
-            customizeSignature: chatWorkspace && showReplySignature,
+            customizeSignature: showSignatureActions,
             provenance:
-              showReplySignature || msg.provenance !== undefined
+              showSignatureActions || msg.provenance !== undefined
                 ? {
                     envelope: msg.provenance,
                     statedInRow: {
@@ -1185,13 +1186,15 @@ function MessageBubbleComponent({
   const replySignature = showReplySignature && (
     <ReplySignature
       model={
-        answerModel
-          ? answerModel.slot === 'requested'
-            ? `Requested ${answerModel.value}`
-            : answerModel.value
-          : modelIdentity.source === 'metadata-absent' && msg.model
-            ? modelIdentityLabel(msg.model)
-            : undefined
+        !chatWorkspace && !isMobile
+          ? undefined
+          : answerModel
+            ? answerModel.slot === 'requested'
+              ? `Requested ${answerModel.value}`
+              : answerModel.value
+            : modelIdentity.source === 'metadata-absent' && msg.model
+              ? modelIdentityLabel(msg.model)
+              : undefined
       }
       envelope={envelope}
       customizable={chatWorkspace}

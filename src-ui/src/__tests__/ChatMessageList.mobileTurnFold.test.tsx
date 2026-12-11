@@ -411,17 +411,26 @@ describe('transcript: one work row per settled turn', () => {
   });
 
   test.each([
-    ['estimate', undefined, undefined, '$0.24 est.'],
+    ['estimate', undefined, undefined, '$0.24 est.', true],
+    [
+      'estimate with the preview off',
+      undefined,
+      undefined,
+      '$0.24 est.',
+      false,
+    ],
     [
       'reported cost',
       { amount: 0.12, unit: 'USD', scope: 'turn' },
       undefined,
       '$0.12',
+      true,
     ],
-    ['cumulative cost from complete history', undefined, 0.12, '$0.12'],
+    ['cumulative cost from complete history', undefined, 0.12, '$0.12', true],
   ])(
     'shows the reply signature only on settlement, with its %s',
-    async (_source, reportedCost, reportedCostUsd, expectedCost) => {
+    async (source, reportedCost, reportedCostUsd, expectedCost, previewEnabled) => {
+      if (!previewEnabled) mobile.current = false;
       const turnId = 'signature';
       const provider = 'claude';
       const model = 'claude-opus-4-5';
@@ -461,7 +470,7 @@ describe('transcript: one work row per settled turn', () => {
       ];
       const tree = (live: boolean) => (
         <ChatWorkspacePreviewContext.Provider
-          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: previewEnabled }}
         >
           <ActiveChatsProvider>
             <TranscriptHarness
@@ -500,10 +509,18 @@ describe('transcript: one work row per settled turn', () => {
       const signature = await screen.findByRole('group', {
         name: 'Reply signature',
       });
-      expect(within(signature).getByText('Opus 4.5')).toBeTruthy();
+      expect(Boolean(within(signature).queryByText('Opus 4.5'))).toBe(
+        previewEnabled,
+      );
+      expect(screen.getAllByText('Opus 4.5')).toHaveLength(1);
+      expect(within(signature).getByText('Duration:')).toBeTruthy();
       expect(within(signature).queryByText('1,500 tokens')).toBeNull();
       expect(within(signature).queryByRole('time')).toBeNull();
       expect(within(signature).getByText(expectedCost)).toBeTruthy();
+      if (expectedCost.endsWith(' est.'))
+        expect(
+          within(signature).getByTitle(/Estimated at API prices/),
+        ).toBeTruthy();
       try {
         act(() => setShowEstimatedCosts(false));
         expect(Boolean(within(signature).queryByText(expectedCost))).toBe(
@@ -521,7 +538,12 @@ describe('transcript: one work row per settled turn', () => {
         await screen.findByRole('menuitem', { name: 'Answer details' }),
       ).toBeTruthy();
 
-      if (_source === 'estimate') {
+      if (!previewEnabled)
+        expect(
+          screen.queryByRole('menuitem', { name: 'Customize' }),
+        ).toBeNull();
+
+      if (source === 'estimate') {
         fireEvent.click(screen.getByRole('menuitem', { name: 'Customize' }));
         const dialog = await screen.findByRole('dialog', {
           name: 'Reply signature',
@@ -532,7 +554,7 @@ describe('transcript: one work row per settled turn', () => {
             ['Cost', expectedCost],
             ['Duration', '1m 52s'],
             ['Tokens', '1,500 tokens'],
-            ['Time of day', undefined],
+            ['Settled at', undefined],
           ] as const) {
             const toggle = within(dialog).getByRole('switch', { name: label });
             const chip = () =>
@@ -545,6 +567,13 @@ describe('transcript: one work row per settled turn', () => {
             fireEvent.click(toggle);
             expect(Boolean(chip())).toBe(wasVisible);
           }
+          for (const label of ['Model', 'Cost', 'Duration'])
+            fireEvent.click(
+              within(dialog).getByRole('switch', { name: label }),
+            );
+          expect(
+            screen.queryByRole('group', { name: 'Reply signature' }),
+          ).toBeNull();
         } finally {
           act(() => deviceSettingsStore.reset('replySignature'));
         }
@@ -574,8 +603,7 @@ describe('transcript: one work row per settled turn', () => {
       </ChatWorkspacePreviewContext.Provider>,
     );
     await screen.findByText('Ready for review.');
-    const signature = screen.getByRole('group', { name: 'Reply signature' });
-    expect(signature.textContent).toBe('');
+    expect(screen.queryByRole('group', { name: 'Reply signature' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
     expect(
       await screen.findByRole('button', { name: 'More answer actions' }),

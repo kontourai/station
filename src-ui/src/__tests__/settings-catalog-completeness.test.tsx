@@ -29,6 +29,10 @@ import {
 } from '@testing-library/react';
 import { type ComponentProps, Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { installStationConnectionAuthorityCapture } from '../connections/station-connection-authority';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
@@ -787,7 +791,7 @@ describe('settings catalog completeness', () => {
     };
   });
 
-  async function renderSettings() {
+  async function renderSettings(chatWorkspaceEnabled = false) {
     const { SettingsView } = await import('../views/SettingsView');
     const client = new QueryClient();
     // A fresh element every time: React bails out of re-rendering when handed
@@ -805,7 +809,14 @@ describe('settings catalog completeness', () => {
           <Suspense
             fallback={<div role="status" aria-label="Loading Settings page" />}
           >
-            <SettingsView onBack={vi.fn()} />
+            <ChatWorkspacePreviewContext.Provider
+              value={{
+                ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+                enabled: chatWorkspaceEnabled,
+              }}
+            >
+              <SettingsView onBack={vi.fn()} />
+            </ChatWorkspacePreviewContext.Provider>
           </Suspense>
         </AuthorityPersistenceContext.Provider>
       </QueryClientProvider>
@@ -918,6 +929,30 @@ describe('settings catalog completeness', () => {
     expect(showCosts.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(showCosts);
     expect(setDeviceSetting).toHaveBeenCalledWith('showEstimatedCosts', false);
+  });
+
+  test('the Chat settings page opens reply signature customization with the preview enabled', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/settings?view=chat&highlight=reply-signature',
+    );
+    const regular = await renderSettings();
+    expect(
+      screen.queryByRole('button', { name: 'Customize', exact: true }),
+    ).toBeNull();
+    regular.unmount();
+
+    await renderSettings(true);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Customize', exact: true }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Reply signature',
+    });
+    expect(
+      within(dialog).getByRole('switch', { name: 'Duration' }),
+    ).toBeTruthy();
   });
 
   test.each([true, false])(

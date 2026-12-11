@@ -1,7 +1,9 @@
 import type { TurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
 import { formatMeasuredTokens } from '@kontourai/station-shared/usage-measurement';
-import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
-import { formatCostBuckets } from '../../lib/cost-formatting';
+import {
+  formatCostBuckets,
+  useShowEstimatedCosts,
+} from '../../lib/cost-formatting';
 import { absoluteTime, formatDuration } from '../../utils/relativeTime';
 import {
   CalendarGlyph,
@@ -10,7 +12,10 @@ import {
   MoneyGlyph,
   TimeGlyph,
 } from '../icons/Glyph';
-import { DEFAULT_REPLY_SIGNATURE } from './reply-signature-fields';
+import {
+  DEFAULT_REPLY_SIGNATURE,
+  useReplySignature,
+} from './reply-signature-fields';
 
 export function ReplySignature({
   model,
@@ -21,7 +26,8 @@ export function ReplySignature({
   envelope: TurnProvenanceEnvelope | undefined;
   customizable: boolean;
 }) {
-  const { replySignature, showEstimatedCosts } = useDeviceSettings();
+  const replySignature = useReplySignature();
+  const showEstimatedCosts = useShowEstimatedCosts();
   const fields = customizable
     ? { ...DEFAULT_REPLY_SIGNATURE, ...replySignature }
     : DEFAULT_REPLY_SIGNATURE;
@@ -46,25 +52,44 @@ export function ReplySignature({
   const settledAt =
     fields.time && envelope ? Date.parse(envelope.observedAt) : NaN;
   const duration = fields.duration ? metrics?.durationMs : undefined;
+  const time = absoluteTime(settledAt);
+  const modelName = fields.model ? model : undefined;
+  if (
+    !modelName &&
+    !cost &&
+    duration === undefined &&
+    tokens === undefined &&
+    !time
+  )
+    return null;
 
   return (
     <fieldset className="message-action-bar__meta" aria-label="Reply signature">
-      {fields.model && model && (
+      {modelName && (
         <span>
           <EngineGlyph />
-          {model}
+          <span className="sr-only">Model: </span>
+          <span>{modelName}</span>
         </span>
       )}
       {cost && (
-        <span>
+        <span
+          title={
+            cost.includes(' est.')
+              ? 'Estimated at API prices. Subscription billing may differ.'
+              : undefined
+          }
+        >
           <MoneyGlyph />
-          {cost}
+          <span className="sr-only">Cost: </span>
+          <span>{cost}</span>
         </span>
       )}
       {duration !== undefined && (
         <span>
           <TimeGlyph />
-          {formatDuration(duration)}
+          <span className="sr-only">Duration: </span>
+          <span>{formatDuration(duration)}</span>
         </span>
       )}
       {tokens !== undefined && (
@@ -73,10 +98,11 @@ export function ReplySignature({
           {formatMeasuredTokens(tokens)} tokens
         </span>
       )}
-      {envelope && Number.isFinite(settledAt) && (
+      {envelope && time && (
         <time dateTime={envelope.observedAt}>
           <CalendarGlyph />
-          {absoluteTime(settledAt)}
+          <span className="sr-only">Settled at: </span>
+          <span>{time}</span>
         </time>
       )}
     </fieldset>
