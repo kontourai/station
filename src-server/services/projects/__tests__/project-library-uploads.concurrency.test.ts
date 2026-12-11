@@ -49,7 +49,7 @@ test('Library delete refuses a different file identity and keeps the checked byt
       use(
         {
           ...opened,
-          stat: (name) =>
+          stat: async (name) =>
             name === 'note.txt' ? independentIdentity : opened.stat(name),
         },
         identity,

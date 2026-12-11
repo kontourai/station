@@ -201,13 +201,18 @@ export default function ProjectKnowledgeSources({
             canManage &&
             capabilities.data?.canAttachLegacy && (
               <div>
-                <h3>Libraries waiting to be attached</h3>
+                <h3 className="project-sources__subheading">
+                  Libraries waiting to be attached
+                </h3>
                 <ul className="project-sources__list">
                   {attachableLibraries.map((root) => (
                     <li key={root.id}>
                       <div>
                         <strong>{root.displayName}</strong>
-                        <code>{root.storeRoot}</code>
+                        <details className="project-sources__diagnostics">
+                          <summary>Library details</summary>
+                          <code>{root.storeRoot}</code>
+                        </details>
                       </div>
                       <Button
                         disabled={busy}
@@ -279,7 +284,7 @@ export default function ProjectKnowledgeSources({
                     }}
                   />
                 </label>
-                <ResponsiveSurfaceActions>
+                <ResponsiveSurfaceActions className="project-sources__actions">
                   <Button
                     disabled={
                       busy ||

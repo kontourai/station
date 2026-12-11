@@ -81,6 +81,10 @@
 .project-settings__rules-offer {
   margin-top: var(--k-space-3);
 }
+.project-settings__rules-offer .project-settings__rules-dismiss {
+  min-height: 44px;
+  min-width: 44px;
+}
 
 .project-settings__brief-label {
   font-size: var(--k-text-sm);

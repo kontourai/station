@@ -23,6 +23,11 @@
 .project-sources__list code {
   overflow-wrap: anywhere;
 }
+.project-sources__subheading {
+  margin: 0;
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
+}
 /* The import's files are rows, not a bulleted list: the name, then its chip on
    the same centre line (it wraps under the name on a phone). */
 .project-sources__import-files {

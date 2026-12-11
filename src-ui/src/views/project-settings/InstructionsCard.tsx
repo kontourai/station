@@ -180,6 +180,7 @@ export function InstructionsCard({
             </Button>
             <Button
               variant="ghost"
+              className="project-settings__rules-dismiss"
               disabled={copying}
               onClick={() => setField('rulesDismissed', true)}
             >

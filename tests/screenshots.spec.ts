@@ -6647,6 +6647,15 @@ async function showGalleryKnowledgeLibraries(
     await libraries.evaluate((section) =>
       section.scrollIntoView({ block: 'center' }),
     );
+    const checkBox = await libraries
+      .getByRole('button', { name: 'Check library' })
+      .boundingBox();
+    const connectBox = await libraries
+      .getByRole('button', { name: 'Connect library' })
+      .boundingBox();
+    expect(
+      checkBox && connectBox && connectBox.x - checkBox.x - checkBox.width,
+    ).toBeGreaterThan(0);
     if (mobile) {
       const box = await ready.boundingBox();
       expect(box && box.y + box.height).toBeLessThan(MOBILE.height - 60);
@@ -6669,7 +6678,14 @@ async function showGalleryKnowledgeLibraries(
     await expect(
       libraries.getByRole('button', { name: 'Disconnect' }),
     ).toHaveCount(0);
-    await heading.scrollIntoViewIfNeeded();
+    await libraries.getByText('Library details', { exact: true }).click();
+    await expect(
+      libraries.getByText('Format: Station file library'),
+    ).toBeVisible();
+    await expect(libraries.locator('code')).toHaveCount(0);
+    await libraries.evaluate((section) =>
+      section.scrollIntoView({ block: 'center' }),
+    );
     return;
   }
   const attach = state === 'knowledge-libraries-attach';
@@ -7928,12 +7944,19 @@ function projectCoordinationScreens(): Screen[] {
               await expect(
                 body.getByRole('button', { name: 'Copy them here' }),
               ).toBeVisible();
-              await expect(
-                body.getByRole('button', { name: 'Dismiss', exact: true }),
-              ).toBeVisible();
+              const dismiss = body.getByRole('button', {
+                name: 'Dismiss',
+                exact: true,
+              });
+              await expect(dismiss).toBeVisible();
               await notice.evaluate((element) =>
                 element.scrollIntoView({ block: 'center' }),
               );
+              if (size === 'mobile') {
+                const box = await dismiss.boundingBox();
+                expect(box?.height).toBeGreaterThanOrEqual(44);
+                expect(box?.width).toBeGreaterThanOrEqual(44);
+              }
             } else if (section === 'partial-save') {
               await body
                 .getByRole('switch', { name: 'Watch Task pull requests' })

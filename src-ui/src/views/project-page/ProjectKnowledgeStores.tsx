@@ -129,7 +129,7 @@ function ScopedProjectKnowledgeStores({
     return (
       <p>
         Project identity is unavailable. Reload the Project before reading its
-        stores.
+        libraries.
       </p>
     );
   return (
@@ -137,11 +137,11 @@ function ScopedProjectKnowledgeStores({
       <PageRow
         label={
           <>
-            Knowledge stores{' '}
-            <InfoTip label="Project Knowledge stores">
-              Registered stores are detected automatically. Project agents can
-              use the Knowledge tools to read records when needed. Agent
-              restrictions and store permissions still apply.
+            Browse knowledge libraries{' '}
+            <InfoTip label="Project knowledge libraries">
+              Browse records in libraries connected to this Project. Project
+              agents can read records with the Knowledge tools when their
+              permissions allow it.
             </InfoTip>
           </>
         }
@@ -165,20 +165,19 @@ function ScopedProjectKnowledgeStores({
               }
               disabled={create.isPending}
             >
-              {create.isPending ? 'Creating…' : 'Create store'}
+              {create.isPending ? 'Creating…' : 'Create library'}
             </Button>
           ) : undefined
         }
       />
       {capabilities.isPlaceholderData && (
-        <SkeletonBlock count={1} label="Checking store permissions" />
+        <SkeletonBlock count={1} label="Checking library permissions" />
       )}
       {roots.isLoading ? (
         <Skeleton variant="line" />
       ) : roots.isError ? (
         <ErrorState
-          title="Could not load stores"
-          description={errorText(roots.error)}
+          title="Couldn't load libraries"
           action={<Button onClick={() => void roots.refetch()}>Retry</Button>}
         />
       ) : (
@@ -190,12 +189,7 @@ function ScopedProjectKnowledgeStores({
           />
         ))
       )}
-      {create.isError && (
-        <ErrorState
-          title="Could not create store"
-          description={errorText(create.error)}
-        />
-      )}
+      {create.isError && <ErrorState title="Couldn't create library" />}
     </div>
   );
 }

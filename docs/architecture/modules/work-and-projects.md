@@ -92,11 +92,14 @@ and kept outputs from [TaskOutputModule](../../../src-server/services/projects/t
 nothing on a hosted Station. The station-control side reads the Project
 recorded on a verified Session owned by the operator.
 
-Upload replacement and removal use an opened parent directory so the operation
-and its rollback stay with the directory whose identity was checked. The
-Library restores the original name when it can do so without replacing a file.
-If the upload path changes during the write, the route returns a Library path
-refusal.
+Upload staging, publication and removal use the checked, opened parent
+directory. This keeps cleanup with the file even if the directory moves during
+the operation. The Library restores the original name when it can do so without
+replacing a file. Its first mutation after startup and later periodic mutations
+sweep the affected Project's Library for abandoned staging files and quarantines.
+Recovery preserves quarantined bytes under a visible recovered name when the
+original name is unavailable. A path change during the operation returns a
+Library path refusal.
 
 ## Project working configuration
 
