@@ -1263,6 +1263,7 @@ createRoot(document.getElementById('phone-modal-fixture')).render(<DockFixture /
           '-e',
           `
           import { readFileSync } from 'node:fs';
+          import { resolve } from 'node:path';
           import { build } from 'esbuild';
           const built = await build({
             stdin: { contents: readFileSync(0, 'utf8'), resolveDir: process.cwd(), loader: 'tsx' },
@@ -1270,6 +1271,14 @@ createRoot(document.getElementById('phone-modal-fixture')).render(<DockFixture /
             jsx: 'automatic',
             define: { 'process.env.NODE_ENV': '"production"' },
             loader: { '.css': 'empty' },
+            plugins: [{
+              name: 'station-connect-source',
+              setup(build) {
+                build.onResolve({ filter: /^@kontourai\\/station-connect$/ }, () => ({
+                  path: resolve('packages/connect/src/index.ts'),
+                }));
+              },
+            }],
             write: false,
             platform: 'browser',
           });
