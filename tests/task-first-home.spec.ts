@@ -1202,7 +1202,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: 'Agent & model: Station Agent Codex Bedrock · Prod Shared model (session override)',
+          name: 'Agent & model: Station Agent Station Bedrock · Prod Shared model (agent default)',
           exact: true,
         }),
       ),
@@ -1210,7 +1210,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await (
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: 'Agent & model: Station Agent Codex Bedrock · Prod Shared model (session override)',
+          name: 'Agent & model: Station Agent Station Bedrock · Prod Shared model (agent default)',
           exact: true,
         }),
       )
