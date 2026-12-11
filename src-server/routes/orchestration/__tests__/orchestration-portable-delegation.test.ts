@@ -1264,12 +1264,14 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
         expect(body).toMatchObject({
           success: false,
           code: 'delegation_attempt_indeterminate',
+          error: expect.stringContaining('Check the original attempt'),
           outcome: 'indeterminate',
           retryable: false,
           details: { attemptId: 'portable-attempt-1', environmentId: PEER_ENV },
         });
-        expect(body.error).toContain('Check the original attempt');
-        expect(body.error).not.toContain('private peer transport error');
+        expect(body).not.toMatchObject({
+          error: expect.stringContaining('private peer transport error'),
+        });
       },
     );
 
