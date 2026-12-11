@@ -1,0 +1,9 @@
+{
+  "revision": "9be933eea03c4d5abb27f00d1fb260ddb53e793d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed both warm dock entry points, duplicate clicks and distinct cold requests. The mounted test checks that the first draft claims its Project and that the retry notice is exposed for a second request.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed both warm dock entry points, duplicate clicks and distinct cold requests. The mounted test checks that the first draft claims its Project and that the retry notice is exposed for a second request.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]}
+  ]
+}

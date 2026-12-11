@@ -1,0 +1,25 @@
+{
+  "revision": "33cb89f2b6288be78f4fba543bb7ae966961b30f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the CommandPalette panel and the Chat palette caller. The Chat palette delegates return focus to its owner, which restores the opener on dismissal or lets the selected chat focus its composer.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/components/chat-dock/ChatPalette.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Search chats, Ctrl or Command+O, activation and Escape in the Chat palette caller. The owner restores the trigger on dismissal and allows a selected chat to focus its composer when the conversation becomes writable.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatPalette.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the tray shortcut's command palette destination and the generic palette panel. The tray command retains its existing keyboard and focus behavior.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked palette shortcut and overlay calls. The main command palette still uses the default focus cleanup, and the Chat workspace palette owns its existing Escape return and selected-chat handoff.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the dialog's dismissal stack, Tab handling, return-focus fallback and new opt-out. The Chat palette supplies dismissal and activation handling through its own owner, while the wrapper restores focus by default.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the shared dialog's panel styling, focus classes and host layer inputs. The added option affects focus at teardown and does not change theme or dialog styling.","inputs":["docs/guides/theming.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the responsive dialog reference against the new optional focus cleanup switch. Dismissal, sizing, and the surface's existing data ownership were preserved.","inputs":["docs/patterns/backend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked that the dialog continues to supply anchor geometry and focus trapping. The Chat palette explicitly owns return focus because it distinguishes dismissal from successful activation.","inputs":["docs/patterns/frontend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the command palette and SDK shortcut entry points. The new prop belongs to the UI's shared palette panel and preserves the existing default behavior for SDK-triggered actions.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the ResponsiveDialogSurface contract against the Chat palette focus change. The shared surface retains geometry and keyboard traversal, and the Chat caller already owns the focus destinations for dismissal and successful selection.","inputs":["src-ui/AGENTS.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}

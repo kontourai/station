@@ -15,7 +15,10 @@ import {
 import type React from 'react';
 import { createRef, useState } from 'react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
-import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { ChatInputArea } from '../components/chat/ChatInputArea';
 import {
   mentionToken,
@@ -274,6 +277,7 @@ describe('ChatInputArea', () => {
     render(
       <PreviewComposer agentLabel={agentLabel} onModelSelect={onModelSelect} />,
     );
+    fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(
       screen.getByRole('button', { name: /^Agent & model:.*Fast/ }),
     );
@@ -1329,20 +1333,30 @@ describe('ChatInputArea', () => {
     expect(props.onCancel).toHaveBeenCalled();
   });
 
-  test('the Send mode toggle selects native steer and keyboard submission follows that choice', () => {
-    const onQueueFollowUp = vi.fn(async () => {});
-    const onSend = vi.fn(async () => {});
-    renderChatInputArea({
-      turnInFlight: true,
-      busyFollowUp: 'steer',
-      onQueueFollowUp,
-      onSend,
-    });
-    fireEvent.click(screen.getByRole('button', { name: /^Send mode:/ }));
-    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
-    expect(onSend).toHaveBeenCalledOnce();
-    expect(onQueueFollowUp).not.toHaveBeenCalled();
-  });
+  test.each([false, true])(
+    'the Send mode toggle steers with Chat workspace enabled: %s',
+    (enabled) => {
+      const onQueueFollowUp = vi.fn(async () => {});
+      const onSend = vi.fn(async () => {});
+      const props = chatInputAreaProps({
+        turnInFlight: true,
+        busyFollowUp: 'steer',
+        onQueueFollowUp,
+        onSend,
+      });
+      render(
+        <ChatWorkspacePreviewContext.Provider
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled }}
+        >
+          <ChatInputArea {...props} />
+        </ChatWorkspacePreviewContext.Provider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Send mode: Queue' }));
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+      expect(onSend).toHaveBeenCalledExactlyOnceWith('steer');
+      expect(onQueueFollowUp).not.toHaveBeenCalled();
+    },
+  );
 
   test.each([
     { input: '', visible: false },

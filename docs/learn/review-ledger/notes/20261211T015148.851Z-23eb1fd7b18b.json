@@ -1,0 +1,7 @@
+{
+  "revision": "1e8ae42d62605b9a5903e3d18577a60f316c9804",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the ChatDock caller of RequiredSlotHost and the session Coding layout lookup after integrating the preview. The built-in Inbox and Chat renderer still runs inside RequiredSlotRenderRecovery, and the Coding route still uses the layout returned by useChatDockViewModel. The new list widths and header controls are inside that built-in renderer.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

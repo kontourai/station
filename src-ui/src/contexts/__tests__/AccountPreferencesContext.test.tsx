@@ -570,6 +570,53 @@ test('rapid favorite actions compose while the first save is pending', async () 
   view.unmount();
 });
 
+test('show all after a hide acknowledgement saves before the view receives the new revision', async () => {
+  const empty = { favorites: [], recents: [], hidden: [], order: [] };
+  fixture.get.mockResolvedValueOnce({
+    schemaVersion: 1,
+    values: { modelPickerPreferences: empty },
+    revision: 'initial',
+  });
+  const qc = client();
+  let revision = 'initial';
+  fixture.patch.mockImplementation(async (_base, patch, options) => {
+    const sent = (options as { headers?: Record<string, string> }).headers;
+    if (sent?.['If-Match'] !== revision) throw new StationHttpError(409);
+    const values = patch as AccountPreferencesView['values'];
+    revision = values.modelPickerPreferences?.hidden.length
+      ? 'hidden'
+      : 'shown';
+    return { schemaVersion: 1, values, revision };
+  });
+  const view = render(tree(qc));
+  await screen.findByRole('button', { name: 'Choose light' });
+
+  // The query cache hears the acknowledgement before React binds it to the
+  // picker. An action in that gap still uses the visible optimistic state.
+  const unsubscribe = qc.getQueryCache().subscribe((event) => {
+    if (
+      event.type !== 'updated' ||
+      event.action.type !== 'success' ||
+      (event.query.state.data as AccountPreferencesView | undefined)
+        ?.revision !== 'hidden'
+    )
+      return;
+    unsubscribe();
+    updateModelPickerPreferences((value) => ({ ...value, hidden: [] }));
+  });
+  act(() => {
+    updateModelPickerPreferences((value) => ({ ...value, hidden: ['model'] }));
+  });
+  try {
+    await waitFor(() => expect(revision).toBe('shown'));
+    expect(readModelPickerPreferences().hidden).toEqual([]);
+    expect(fixture.patch).toHaveBeenCalledTimes(2);
+  } finally {
+    unsubscribe();
+    view.unmount();
+  }
+});
+
 test('a cached mount re-reads saved preferences even when the app default disables refetchOnMount', async () => {
   const qc = client();
   qc.setDefaultOptions({ queries: { retry: false, refetchOnMount: false } });
