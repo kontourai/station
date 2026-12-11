@@ -10,7 +10,8 @@
   border-radius: 50%;
   background: color-mix(in oklab, var(--room-avatar-ink) 22%, var(--k-panel));
   color: var(--k-text);
-  font: 600 max(var(--k-text-xs), var(--st-chip-label-min)) / 1 var(--k-font-ui);
+  font:
+    600 max(var(--k-text-xs), var(--st-chip-label-min)) / 1 var(--k-font-ui);
   letter-spacing: var(--k-tracking-wide);
   user-select: none;
 }
