@@ -1,0 +1,7 @@
+{
+  "revision": "7196c47f50b54d48c4964093db148fa933714a90",
+
+  "notes": [
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"The shared Empty component replaces a local empty state in Knowledge libraries. The displayed Working configuration form uses none of the changed selectors.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/views/project-settings/ProjectSourcesSection.css"]}
+  ]
+}
