@@ -747,12 +747,16 @@ for (const width of [1440, 390]) {
           updates.getByRole('button', { name: 'Send again' }),
         ).toBeVisible();
         await updates.getByRole('button', { name: 'More actions' }).click();
+        const menu = page.getByRole('menu', {
+          name: 'More actions',
+          exact: true,
+        });
         for (const name of [
           'Open chat',
           'Open pull request',
           'Turn off agent feedback',
         ]) {
-          await expect(updates.getByRole('menuitem', { name })).toBeVisible();
+          await expect(menu.getByRole('menuitem', { name })).toBeVisible();
         }
         await capture(page, testInfo, `inbox-feedback-${width}-${theme}`);
       });
@@ -1453,6 +1457,7 @@ test('Inbox and bell offer one scoped Send again for a paused pull request write
     });
   });
   await page.goto('/inbox');
+  const menu = page.getByRole('menu', { name: 'More actions', exact: true });
   for (const surface of ['.notifications-page', '.notification-history']) {
     if (surface === '.notification-history')
       await page.getByRole('button', { name: 'Inbox', exact: true }).click();
@@ -1470,12 +1475,13 @@ test('Inbox and bell offer one scoped Send again for a paused pull request write
     );
     await writer.getByRole('button', { name: 'More actions' }).click();
     await expect(
-      writer.getByRole('menuitem', { name: 'Turn off agent feedback' }),
+      menu.getByRole('menuitem', { name: 'Turn off agent feedback' }),
     ).toBeVisible();
     await expect(
-      writer.getByRole('menuitem', { name: 'Open pull request' }),
+      menu.getByRole('menuitem', { name: 'Open pull request' }),
     ).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
     await expect(
       reader.getByRole('link', { name: 'Open chat' }),
     ).toHaveAttribute('href', '/?chat=reader-chat');
@@ -1483,10 +1489,12 @@ test('Inbox and bell offer one scoped Send again for a paused pull request write
       reader.getByRole('button', { name: 'Send again' }),
     ).toHaveCount(0);
     await reader.getByRole('button', { name: 'More actions' }).click();
+    await expect(menu).toBeVisible();
     await expect(
-      reader.getByRole('menuitem', { name: 'Turn off agent feedback' }),
+      menu.getByRole('menuitem', { name: 'Turn off agent feedback' }),
     ).toHaveCount(0);
     await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
     await sendAgain.click();
     await expect
       .poll(() => sent.length)
