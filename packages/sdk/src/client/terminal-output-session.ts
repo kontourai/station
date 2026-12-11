@@ -538,7 +538,8 @@ export class TerminalOutputSession {
     if (typeof data !== 'string' || data.length > 65536)
       throw new TerminalOutputError('protocol');
     const message = control.parse(JSON.parse(data));
-    if (message.type === 'authenticated') return this.acceptServerHello(connection);
+    if (message.type === 'authenticated')
+      return this.acceptServerHello(connection);
     if (message.type === 'attached') return this.attached(connection, message);
     if (message.type === 'error')
       throw new TerminalOutputError('terminal-refused');
