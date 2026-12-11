@@ -912,13 +912,16 @@ describe('interruption and snooze preferences', () => {
       }),
     );
     const before = await readFile(path, 'utf8');
-    const current = await readValues(await f.call({ theme: 'dark' }));
-    expect(current.theme).toBe('dark');
+    const current = await readValues(await f.call());
     expect(current.interruptions).toMatchObject({ mention: 'bell' });
     expect(Object.keys(current.interruptions as object)).toHaveLength(32);
     expect(current.interruptions).not.toHaveProperty('future-choice');
     expect(current.interruptions).not.toHaveProperty('approval');
     expect(current).not.toHaveProperty('snoozeShortcuts');
+    expect(await readValues(await f.call({ theme: 'dark' }))).toEqual({
+      ...current,
+      theme: 'dark',
+    });
     expect(await readFile(path, 'utf8')).toBe(before);
     const updated = await readValues(
       await f.call({ interruptions: { mention: 'popup' } }),

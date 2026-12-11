@@ -273,7 +273,6 @@ export function AppearancePage() {
         (descriptor) => descriptor.id === id && descriptor.appearance,
       );
       if (!target?.appearance) return;
-      const focusOwner = document.activeElement;
       const { radioName } = target.appearance;
       frame = requestAnimationFrame(() => {
         const root = page.current;
@@ -287,12 +286,7 @@ export function AppearancePage() {
           '.page-section__title',
         );
         const active = document.activeElement;
-        if (
-          heading &&
-          (active === document.body ||
-            active === section ||
-            (active === focusOwner && !root.contains(active)))
-        ) {
+        if (heading && (active === document.body || active === section)) {
           heading.tabIndex = -1;
           heading.focus({ preventScroll: true });
         }
