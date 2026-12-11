@@ -4,6 +4,7 @@ import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { Dialog } from '../Dialog';
 import { PageRow } from '../PageRow';
 import { Toggle } from '../Toggle';
+import { DEFAULT_REPLY_SIGNATURE } from './reply-signature-fields';
 
 const fields = [
   ['model', 'Model'],
@@ -37,7 +38,7 @@ export default function ReplySignatureCustomization({
           control={
             <Toggle
               label={label}
-              checked={replySignature[field]}
+              checked={replySignature[field] ?? DEFAULT_REPLY_SIGNATURE[field]}
               onChange={(checked) =>
                 deviceSettingsStore.update('replySignature', (current) => ({
                   ...current,

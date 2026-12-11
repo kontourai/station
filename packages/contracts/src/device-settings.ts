@@ -372,14 +372,6 @@ export const MOTION_PREFERENCES = [
   'reduce',
 ] as const satisfies readonly MotionPreference[];
 
-export const DEFAULT_REPLY_SIGNATURE = {
-  model: true,
-  cost: true,
-  duration: true,
-  tokens: false,
-  time: false,
-};
-
 export interface DeviceSettings {
   theme: ThemePreference;
   accentColor: string | null;
@@ -457,7 +449,9 @@ export interface DeviceSettings {
   /** Allow expanding tool calls to view arguments/results. */
   chatShowToolDetails: boolean;
   showEstimatedCosts: boolean;
-  replySignature: typeof DEFAULT_REPLY_SIGNATURE;
+  replySignature: Partial<
+    Record<'model' | 'cost' | 'duration' | 'tokens' | 'time', boolean>
+  >;
   /**
    * Chat message font size in px. `null` means "follow the Station-configured
    * default" (`AppConfig.defaultChatFontSize`) — a number is stored only once
@@ -1249,9 +1243,9 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'device',
     descriptor: { kind: 'composite' },
     label: 'Reply signature',
-    help: 'Fields shown in the reply signature.',
-    description: 'Reply signature',
-    defaultValue: DEFAULT_REPLY_SIGNATURE,
+    help: 'Choose reply fields.',
+    description: 'Choose reply fields.',
+    defaultValue: {},
   }),
   defineDeviceSetting({
     key: 'chatReturnBehavior',

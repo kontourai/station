@@ -720,7 +720,7 @@
     {
       "id": "reply-signature",
       "label": "Reply signature",
-      "help": "Fields shown in the reply signature.",
+      "help": "Choose reply fields.",
       "scope": "device",
       "section": "chat",
       "route": "/settings?view=chat&highlight=reply-signature",

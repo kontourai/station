@@ -1,4 +1,3 @@
-import { DEFAULT_REPLY_SIGNATURE } from '@kontourai/station-contracts/device-settings';
 import type { TurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
 import { formatMeasuredTokens } from '@kontourai/station-shared/usage-measurement';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
@@ -11,6 +10,7 @@ import {
   MoneyGlyph,
   TimeGlyph,
 } from '../icons/Glyph';
+import { DEFAULT_REPLY_SIGNATURE } from './reply-signature-fields';
 
 export function ReplySignature({
   model,
@@ -22,7 +22,9 @@ export function ReplySignature({
   customizable: boolean;
 }) {
   const { replySignature, showEstimatedCosts } = useDeviceSettings();
-  const fields = customizable ? replySignature : DEFAULT_REPLY_SIGNATURE;
+  const fields = customizable
+    ? { ...DEFAULT_REPLY_SIGNATURE, ...replySignature }
+    : DEFAULT_REPLY_SIGNATURE;
   const usage =
     fields.tokens && envelope?.usage.state === 'observed'
       ? envelope.usage.value
