@@ -740,6 +740,10 @@ export class FileStorageAdapter implements IStorageAdapter {
         maxBytes: 2 * 1024 * 1024,
         label: 'provider config',
       }),
+    ).map((provider) =>
+      provider.capabilities == null
+        ? { ...provider, capabilities: [] }
+        : provider,
     );
   }
 
