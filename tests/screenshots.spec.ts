@@ -5643,9 +5643,7 @@ function channelNavigationScreens(): Screen[] {
                 const project = sidebar.getByRole('button', {
                   name: /^Onboarding revamp views/,
                 });
-                await expect(project).toHaveAccessibleName(
-                  /Needs you: 1/,
-                );
+                await expect(project).toHaveAccessibleName(/Needs you: 1/);
                 await project.click();
                 const views = page.getByRole('dialog', {
                   name: 'Onboarding revamp views',
@@ -5662,9 +5660,7 @@ function channelNavigationScreens(): Screen[] {
                 const project = sidebar.getByRole('button', {
                   name: /^Onboarding revamp/,
                 });
-                await expect(project).toHaveAccessibleName(
-                  /Needs you: 1/,
-                );
+                await expect(project).toHaveAccessibleName(/Needs you: 1/);
                 await expect(
                   project.locator('[title="Needs you: 1"]'),
                 ).toBeVisible();
