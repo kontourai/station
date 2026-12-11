@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionBannerSource } from '../components/notifications/ConnectionBannerSource';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { StationDetailsHost } from '../components/notifications/StationConditions';
 import { openStationDetails } from '../components/notifications/stationDetailsEvents';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
@@ -178,10 +179,17 @@ describe('ConnectionBannerSource → Station details — version drift', () => {
   );
 
   it.each([
+    'mixed-content',
+    'invalid-endpoint',
     'identity-mismatch',
+    'access-method-mismatch',
+    'authentication-failed',
+    'access-scope-refused',
+    'relay-authority-unavailable',
+    'access-check-unavailable',
+    'client-protocol-unsupported',
     'origin-not-allowed',
     'unexpected-response',
-    'mixed-content',
   ] as const)(
     'banners %s on the first probe, because it needs a decision',
     async (reason) => {
@@ -195,11 +203,14 @@ describe('ConnectionBannerSource → Station details — version drift', () => {
         url: 'https://station.example.test',
       };
 
-      renderChrome();
+      renderWarningChrome();
 
       await waitFor(() =>
         expect(screen.queryByText('No additional Station notices.')).toBeNull(),
       );
+      expect(
+        screen.queryByRole('button', { name: 'Hide until it changes' }),
+      ).toBeNull();
     },
   );
 
@@ -421,7 +432,7 @@ describe('ConnectionBannerSource → Station details — version drift', () => {
   it('renders the version-mismatch banner, with no retry affordance', async () => {
     connectionStatus.reason = 'unsupported-capability-version';
 
-    renderChrome();
+    renderWarningChrome();
 
     await waitFor(() =>
       expect(
@@ -433,6 +444,9 @@ describe('ConnectionBannerSource → Station details — version drift', () => {
         screen.getByRole('dialog', { name: 'Station details' }).textContent,
       ).toMatch(/Upgrade Station on the host machine/),
     );
+    expect(
+      screen.queryByRole('button', { name: 'Hide until it changes' }),
+    ).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try now' })).toBeNull();
     expect(
       screen.queryByText(/isn't the one this device paired with/),
@@ -989,45 +1003,55 @@ it('removes an existing lost toast when a decision takes ownership', () => {
   expect(toastStore.getSnapshot()).toHaveLength(0);
 });
 
-it('hides a degraded connection condition until the observed reason changes', async () => {
+function renderWarningChrome() {
   const client = new QueryClient();
-  client.setQueryDefaults(['feature-previews', 'default'], {
-    staleTime: Infinity,
-  });
-  client.setQueryData(
-    ['feature-previews', 'default'],
-    [{ id: 'hidden-warnings', enabled: true }],
-  );
-  connectionStatus.reason = 'access-check-unavailable';
-  const ui = () => (
+  const view = render(
     <QueryClientProvider client={client}>
       <AuthorityPersistenceContext.Provider
         value={{
           status: 'verified',
-          namespace: 'degraded-connection-test',
+          namespace: 'connection-warning-test',
           observation: null,
         }}
       >
-        <ConnectionBannerSource />
-        <StationDetailsHost />
-        <HiddenWarnings />
+        <HiddenWarningsPreviewContext.Provider value>
+          <ConnectionBannerSource />
+          <StationDetailsHost />
+          <HiddenWarnings />
+        </HiddenWarningsPreviewContext.Provider>
       </AuthorityPersistenceContext.Provider>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
-  const { rerender } = render(ui());
   act(openStationDetails);
+  return view;
+}
+
+it('hides one live-update disruption across catch-up and shows the next disruption', async () => {
+  const endpoint = 'https://station.example.test';
+  connectionStatus.status = 'connected';
+  const outageStarted = Date.now() - 5_000;
+  setStreamConnectionState(endpoint, 'interrupted', outageStarted);
+  renderWarningChrome();
+
   const hide = { name: 'Hide until it changes' };
+  const showAgain = { name: /Show again:.*live updates interrupted/ };
   fireEvent.click(await screen.findByRole('button', hide));
   expect(screen.queryByRole('button', hide)).toBeNull();
-  expect(
-    screen.getByRole('button', { name: /Show again:.*connection warning/ }),
-  ).toBeTruthy();
+  expect(screen.getByRole('button', showAgain)).toBeTruthy();
 
-  connectionStatus.reason = 'unexpected-response';
-  rerender(ui());
+  act(() => {
+    setStreamConnectionState(endpoint, 'receiving', outageStarted + 1_000);
+  });
+  expect(screen.queryByRole('button', hide)).toBeNull();
+  expect(screen.getByRole('button', showAgain)).toBeTruthy();
+
+  act(() => {
+    setStreamConnectionState(endpoint, 'caught-up', outageStarted + 2_000);
+  });
+  expect(screen.queryByRole('button', showAgain)).toBeNull();
+
+  act(() => {
+    setStreamConnectionState(endpoint, 'interrupted', outageStarted + 2_400);
+  });
   expect(await screen.findByRole('button', hide)).toBeTruthy();
-  expect(
-    screen.queryByRole('button', { name: /Show again:.*connection warning/ }),
-  ).toBeNull();
-  client.clear();
 });

@@ -84,6 +84,7 @@ export const BANNER_PRIORITY = {
 export const BANNER_IDS = {
   homeRecovery: 'chrome:home-recovery',
   offline: 'chrome:connection:offline',
+  liveUpdates: 'chrome:connection:live-updates',
   compat: 'chrome:connection:compat',
   credential: 'chrome:onboarding:credential',
   deviceConnection: 'chrome:onboarding:device-connection',
