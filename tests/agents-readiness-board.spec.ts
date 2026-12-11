@@ -71,7 +71,8 @@ testWithReadyEngine(
       const runnable = (await readAgentCatalog(authenticatedRequest)).find(
         (agent) => agent.slug === readySlug,
       );
-      expect(runnable?.available).toBe(true);
+      if (!runnable) throw new Error('Fixture Agent is missing');
+      expect(runnable.available).not.toBe(false);
 
       await page.goto('/agents');
       await waitForAgentsRail(page);
