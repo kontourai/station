@@ -6703,7 +6703,8 @@ for (const width of [320, 390, 1280]) {
       );
       const model = await runSetupControl(activeComposer, (panel) =>
         panel.getByRole('button', {
-          name: /^Agent & model: Claude Selected Test Model/,
+          name: 'Agent & model: Claude Claude Selected Test Model (agent default)',
+          exact: true,
         }),
       );
       await expect(agent.locator('.chat-input__agent-name')).toHaveText(
@@ -6715,7 +6716,7 @@ for (const width of [320, 390, 1280]) {
       );
       await expect(model).toHaveAttribute(
         'title',
-        /^Agent & model: Claude Selected Test Model/,
+        'Agent & model: Claude Claude Selected Test Model (agent default)',
       );
       const bounds = (await page
         .getByRole('dialog', {

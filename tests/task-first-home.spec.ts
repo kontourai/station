@@ -1158,7 +1158,8 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: /Agent & model:.* Bedrock · Prod — Shared model/,
+          name: 'Agent & model: Station Agent Station Bedrock · Prod Shared model (session override)',
+          exact: true,
         }),
       ),
     ).toBeVisible();
@@ -1178,7 +1179,8 @@ test.describe('Task-first Home (#332, mocked)', () => {
       page.locator('.chat-dock'),
       (panel) =>
         panel.getByRole('button', {
-          name: /Agent & model:.* Codex · Work — Shared model/,
+          name: 'Agent & model: Station Agent Codex Codex · Work Shared model (agent default)',
+          exact: true,
         }),
     );
     await modelButton.click();
@@ -1199,14 +1201,16 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: /Agent & model:.* Bedrock · Prod — Shared model/,
+          name: 'Agent & model: Station Agent Codex Bedrock · Prod Shared model (session override)',
+          exact: true,
         }),
       ),
     ).toBeFocused();
     await (
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: /Agent & model:.* Bedrock · Prod — Shared model/,
+          name: 'Agent & model: Station Agent Codex Bedrock · Prod Shared model (session override)',
+          exact: true,
         }),
       )
     ).click();
@@ -1216,7 +1220,8 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: /Agent & model:.* Codex · Work — Shared model/,
+          name: 'Agent & model: Station Agent Codex Codex · Work Shared model (agent default)',
+          exact: true,
         }),
       ),
     ).toBeVisible();
@@ -2211,7 +2216,8 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await completeStartedTurn(page, prompt);
       const modelButton = await runSetupControl(page, (panel) =>
         panel.getByRole('button', {
-          name: /Agent & model:.* Codex · Work — Shared model/,
+          name: 'Agent & model: Station Agent Codex Codex · Work Shared model (agent default)',
+          exact: true,
         }),
       );
       await modelButton.focus();

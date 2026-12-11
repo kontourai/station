@@ -83,6 +83,7 @@ import {
   installKeyboardEmulation,
 } from './helpers/keyboard-emulation';
 import { memberProjectChannelScreens } from './helpers/member-project-channel-gallery';
+import { modelPicker } from './helpers/model-picker';
 import { openChooserFromToggle } from './helpers/region-placement';
 import {
   GALLERY_DESIGN_ROOM_ID,
@@ -9816,7 +9817,7 @@ const SCREENS: Screen[] = [
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.getByRole('button', { name: /^Agent & model:/ }),
+              page.locator('.start-composer__chip--model'),
             ).toBeVisible();
           },
         ),
@@ -9851,19 +9852,16 @@ const SCREENS: Screen[] = [
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.getByRole('button', { name: /^Agent & model:/ }),
+              page.locator('.start-composer__chip--model'),
             ).toBeVisible();
             await page
               .getByRole('dialog', {
                 name: 'Agent & model',
                 exact: true,
               })
-              .getByRole('button', { name: /^Agent & model:/ })
+              .locator('.start-composer__chip--model')
               .click();
-            const picker = page.getByRole('dialog', {
-              name: 'Agent & model',
-              exact: true,
-            });
+            const picker = modelPicker(page);
             await expect(picker).toBeVisible();
             await picker.evaluate(async (panel) => {
               await Promise.allSettled(

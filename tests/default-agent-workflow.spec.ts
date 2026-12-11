@@ -521,7 +521,8 @@ async function openDefaultAgentSession(
   await expect(
     await runSetupControl(page, (panel) =>
       panel.getByRole('button', {
-        name: /^Agent & model: Station Llama3\.2 .* (?:Station|Ollama) — Llama3\.2 \(agent default\)(?: |$)/,
+        name: 'Agent & model: Station Station Ollama Llama3.2 (agent default) Unavailable: You can’t change the model for this chat',
+        exact: true,
       }),
     ),
   ).toBeVisible({ timeout: 10_000 });

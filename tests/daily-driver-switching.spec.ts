@@ -19,7 +19,7 @@ import {
 } from './helpers/daily-driver-shell';
 import { foregroundMessageReceipt } from './helpers/execution-receipt';
 import { test } from './helpers/fixture-audit';
-import { modelPicker } from './helpers/model-picker';
+import { composerModelTrigger, modelPicker } from './helpers/model-picker';
 import { waitForMockOrchestrationSse } from './helpers/orchestration';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 
@@ -153,9 +153,7 @@ async function expectCardReportsModel(
 
 /** Picks a model through the composer's real picker. */
 async function selectComposerModel(page: Page, optionName: RegExp) {
-  const modelButton = await runSetupControl(page, (panel) =>
-    panel.getByRole('button', { name: /^Agent & model:/ }),
-  );
+  const modelButton = await composerModelTrigger(page.locator('.chat-dock'));
   await expect(modelButton).toBeEnabled({ timeout: 10_000 });
   await modelButton.click();
   const picker = modelPicker(page);
@@ -253,9 +251,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     // The composer names the switched model, so the switch is visible session
     // state rather than a silent per-turn side effect.
     await expect(
-      await runSetupControl(page, (panel) =>
-        panel.getByRole('button', { name: /^Agent & model:/ }),
-      ),
+      await composerModelTrigger(page.locator('.chat-dock')),
       'the composer must name the model the next turn will ask for',
     ).toHaveAccessibleName(
       /^Agent & model:.*Claude Haiku Mid Switch.*session override/i,
@@ -1132,11 +1128,9 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(confirm).toContainText('approvals given in this chat');
     await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
 
-    const modelTrigger = page.getByRole('button', {
-      name: /^Agent & model:.*Claude/,
-    });
+    const modelTrigger = await composerModelTrigger(page.locator('.chat-dock'));
     await modelTrigger.click();
-    const picker = page.getByRole('dialog', { name: 'Agent & model' });
+    const picker = modelPicker(page);
     const otherEngine = picker.getByRole('region', { name: 'Switches agent' });
     const crossEngineModel = otherEngine.getByRole('button', {
       name: /GPT-5 Codex/,
