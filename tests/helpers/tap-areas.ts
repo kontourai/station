@@ -201,17 +201,25 @@ export async function measureTapAreas(
       const after = getComputedStyle(element, '::after');
       if (after.content !== 'none' && after.position === 'absolute') {
         const host = element.getBoundingClientRect();
-        const left =
-          host.left + element.clientLeft + Number.parseFloat(after.left);
-        const top = host.top + element.clientTop + Number.parseFloat(after.top);
-        reach.push(
-          tested({
-            left,
-            right: left + Number.parseFloat(after.width),
-            top,
-            bottom: top + Number.parseFloat(after.height),
-          }),
+        const transform = new DOMMatrixReadOnly(
+          after.transform === 'none' ? undefined : after.transform,
         );
+        const left =
+          host.left +
+          element.clientLeft +
+          Number.parseFloat(after.left) +
+          transform.e;
+        const top =
+          host.top +
+          element.clientTop +
+          Number.parseFloat(after.top) +
+          transform.f;
+        reach.push({
+          left,
+          right: left + Number.parseFloat(after.width),
+          top,
+          bottom: top + Number.parseFloat(after.height),
+        });
       }
 
       // Every pixel centre inside a box, plus a point just inside each of its
@@ -277,7 +285,8 @@ export async function measureTapAreas(
       for (const { box, radii } of painted)
         for (const [x, y] of pointsOf(box))
           if (inShape(x, y, box, radii)) check(x, y);
-      for (const box of reach) for (const [x, y] of pointsOf(box)) check(x, y);
+      for (const box of reach)
+        for (const [x, y] of pointsOf(tested(box))) check(x, y);
 
       const exact = [...element.getClientRects()].map((r) => ({
         left: r.left,
@@ -285,18 +294,7 @@ export async function measureTapAreas(
         top: r.top,
         bottom: r.bottom,
       }));
-      if (reach.length > 0) {
-        const host = element.getBoundingClientRect();
-        const left =
-          host.left + element.clientLeft + Number.parseFloat(after.left);
-        const top = host.top + element.clientTop + Number.parseFloat(after.top);
-        exact.push({
-          left,
-          right: left + Number.parseFloat(after.width),
-          top,
-          bottom: top + Number.parseFloat(after.height),
-        });
-      }
+      exact.push(...reach);
       // Size and overlap are measured on the exact boxes; only the hit points
       // follow Chromium's snapped ones.
       const region = {

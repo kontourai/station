@@ -913,6 +913,7 @@ export function ProjectTasksSection({
             {taskReadFailed ? (
               <ErrorState
                 variant="compact"
+                mark="glyph"
                 title="Couldn't load tasks"
                 description={describeReadFailure(tasksError)}
                 retrying={tasksFetching}

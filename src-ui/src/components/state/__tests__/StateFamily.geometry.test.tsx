@@ -8,17 +8,20 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
+import {
+  measureTapAreas,
+  tapAreaProblems,
+} from '../../../../../tests/helpers/tap-areas';
 import { Button } from '../../Button';
 import { WarningGlyph } from '../../icons/Glyph';
 import { ErrorState } from '../ErrorState';
+import { FilteredEmpty } from '../FilteredEmpty';
 import { HeldReadNote, ReadFailure } from '../ReadFailure';
 
 /**
  * What jsdom cannot compute, measured in Chromium with the real stylesheets:
  *
- * - On a phone the family's one action (Retry, in a list row and in the
- *   dock) and the held note's Refresh are 44px targets; on a desktop they
- *   keep the compact control.
+ * - Retry, Refresh and Show all have a 44px hit area at both widths.
  * - The sidebar's glyph mark is one rule in the family: the leading mark is
  *   `--st-icon` wide with no badge fill, in the danger ink.
  * - Both forms of the rail's failed-Projects mark (the button that retries
@@ -68,6 +71,13 @@ function markup() {
       <div data-case="held">
         <HeldReadNote since={0} failed onRefresh={() => {}} />
       </div>
+      <div data-case="filtered">
+        <FilteredEmpty
+          query="archive"
+          clearLabel="Show all"
+          onClear={() => {}}
+        />
+      </div>
       <div data-case="rail-button">
         <Button
           variant="ghost"
@@ -114,41 +124,40 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
 
   async function open(width: number) {
     const html = markup();
-    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    const page = await browser.newPage({
+      viewport: { width, height: width === 390 ? 844 : 900 },
+      hasTouch: width === 390,
+    });
     await page.setContent(
-      `<!doctype html><style>${css}</style><div style="padding:8px">${html}</div>`,
+      `<!doctype html><style>${css}</style><div style="padding:24px">${html}</div>`,
     );
     return page;
   }
 
-  test('on a 390px phone Retry (row and dock) and the held Refresh are 44px targets', async () => {
-    const page = await open(390);
-    try {
-      const heights: Record<string, number> = {};
-      for (const [name, scope, label] of [
-        ['sidebar Retry', 'sidebar', 'Retry'],
-        ['dock Retry', 'dock', 'Retry'],
-        ['held Refresh', 'held', 'Refresh'],
-      ] as const) {
-        const box = await page
-          .locator(`[data-case="${scope}"]`)
-          .getByRole('button', { name: label, exact: true })
-          .boundingBox();
-        heights[name] = Math.round(box?.height ?? 0);
+  test.each([1440, 390])(
+    'state actions are reachable across a 44px hit area at %ipx',
+    async (width) => {
+      const page = await open(width);
+      try {
+        for (const [scope, name] of [
+          ['sidebar', 'Retry'],
+          ['dock', 'Retry'],
+          ['held', 'Refresh'],
+          ['filtered', 'Show all'],
+          ['sidebar-tasks', 'Retry'],
+        ] as const) {
+          const taps = await measureTapAreas(
+            page,
+            `[data-case="${scope}"] button`,
+          );
+          expect(taps.targets.map((target) => target.name)).toEqual([name]);
+          expect(tapAreaProblems(taps), scope).toEqual([]);
+        }
+      } finally {
+        await page.close();
       }
-      expect(
-        Object.fromEntries(
-          Object.entries(heights).map(([k, v]) => [k, v >= 44]),
-        ),
-      ).toEqual({
-        'sidebar Retry': true,
-        'dock Retry': true,
-        'held Refresh': true,
-      });
-    } finally {
-      await page.close();
-    }
-  });
+    },
+  );
 
   test('on a desktop the same controls are exactly the small control height', async () => {
     const page = await open(1440);

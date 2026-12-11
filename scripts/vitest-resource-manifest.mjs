@@ -1762,6 +1762,12 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // launches a real Chromium via `@playwright/test` to measure real cascade-
   // resolved layout at phone viewports.
   'src-ui/src/components/notifications/__tests__/NotificationContainer.touch-target.test.tsx',
+  // Real Chromium measures compact action hit areas and neighbouring controls.
+  'src-ui/src/__tests__/CustomizeLanding.needs-you.test.tsx',
+  'src-ui/src/__tests__/lazy-boundary-row.chromium.test.tsx',
+  'src-ui/src/__tests__/ProjectTasksSection.test.tsx',
+  'src-ui/src/__tests__/tap-areas.chromium.test.tsx',
+  'src-ui/src/views/project-page/__tests__/ProjectTaskDetail.close.browser.test.tsx',
   // Owns Chromium to measure the chat dock's failed-session banner inset at a
   // phone viewport, in both stylesheet injection orders.
   'src-ui/src/components/chat-dock/__tests__/ChatDockFailureStack.geometry.test.tsx',

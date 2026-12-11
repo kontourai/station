@@ -2,6 +2,10 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../../../tests/helpers/css-cascade-fixture';
+import {
+  measureTapAreas,
+  tapAreaProblems,
+} from '../../../../../tests/helpers/tap-areas';
 import { scrollBrowserFixture } from '../../../__tests__/scroll-browser-fixture';
 
 /**
@@ -37,7 +41,6 @@ const fixture = `
   const task = {
     id: 't1', projectId: 'p1', title: 'Draft the release notes', description: '', priority: 'normal',
     status: 'todo', createdBy: 'user', createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-01T00:00:00.000Z',
-    agentId: 'agent-one',
   };
   createRoot(document.getElementById('root')).render(
     <div className="project-page__task-detail" style={{maxWidth: 520, padding: 16}}>
@@ -92,3 +95,30 @@ test('Close details measures 30 by 30 on a computer', async () => {
   expect(size.height).toBe(30);
   expect(size.token).toMatch(/^max\(30px,\s*0px\)$/);
 }, 60_000);
+
+test.each([1440, 390])(
+  'Choose agent has a reachable 44px hit area at %ipx',
+  async (width) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      fixture,
+      [plugin],
+      { hasTouch: width === 390 },
+    );
+    try {
+      await page.addStyleTag({
+        content: resolveCssImports(resolve('src-ui/src/index.css')),
+      });
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.getByRole('button', { name: 'Choose agent' }).waitFor();
+      const taps = await measureTapAreas(page, '.task-detail__reason button');
+      expect(taps.targets.map((target) => target.name)).toEqual([
+        'Choose agent',
+      ]);
+      expect(tapAreaProblems(taps)).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  60_000,
+);

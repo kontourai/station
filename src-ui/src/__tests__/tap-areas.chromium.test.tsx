@@ -62,6 +62,21 @@ describe.skipIf(!chromiumAvailable)(
   'the tap-area measurement, against known layouts (rounded cut-outs and an edge band of at most 0.55px excepted)',
   () => {
     describe('clean layouts pass', () => {
+      test('a translated pseudo-element centres a 44px target on a compact button', async () => {
+        const measured = await measure(`
+          <style>.compact::after { content:""; position:absolute; left:50%; top:50%;
+            width:44px; height:44px; transform:translate(-50%,-50%); }</style>
+          <button class="box compact" style="left:60px;top:60px;width:30px;height:26px">Go</button>
+        `);
+        expect(measured.targets[0]?.region).toEqual({
+          left: 53,
+          right: 97,
+          top: 51,
+          bottom: 95,
+        });
+        expect(tapAreaProblems(measured)).toEqual([]);
+      });
+
       test('two separate 44px buttons', async () => {
         expect(
           await problemsFor(

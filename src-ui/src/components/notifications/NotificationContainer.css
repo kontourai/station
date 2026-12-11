@@ -343,9 +343,6 @@
 
 .toast-card .toast-card__action--link {
   padding-inline: 0;
-}
-
-.toast-card--error .toast-card__action--link {
   min-inline-size: 44px;
   min-block-size: 44px;
   justify-content: flex-start;

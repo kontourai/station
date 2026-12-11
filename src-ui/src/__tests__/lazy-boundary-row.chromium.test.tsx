@@ -9,6 +9,10 @@ import {
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
 import {
+  measureTapAreas,
+  tapAreaProblems,
+} from '../../../tests/helpers/tap-areas';
+import {
   LazyBoundary,
   LazyBoundaryPlacementProvider,
 } from '../components/LazyBoundary';
@@ -70,13 +74,23 @@ describe.skipIf(!chromiumAvailable)('a failed sidebar chunk row', () => {
   });
 
   async function measure(width: number, html: string) {
+    const phone = width === 280;
     const page = await browser.newPage({
-      viewport: { width: 600, height: 400 },
+      viewport: phone
+        ? { width: 390, height: 844 }
+        : { width: 1440, height: 900 },
+      hasTouch: phone,
     });
     try {
       await page.setContent(
         `<!doctype html><style>${css}</style><style>*{animation:none!important;transition:none!important}</style><div id="host" style="width:${width}px;padding:0 8px;box-sizing:border-box">${html}</div>`,
       );
+      const targets = await measureTapAreas(
+        page,
+        '.lazy-boundary__row .empty__action button',
+      );
+      expect(targets.targets).toHaveLength(2);
+      expect(tapAreaProblems(targets)).toEqual([]);
       return await page.evaluate(() => {
         const row = document.querySelector(
           '.lazy-boundary__row',

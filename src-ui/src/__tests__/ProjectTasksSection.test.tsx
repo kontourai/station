@@ -2,7 +2,9 @@
  * @vitest-environment jsdom
  */
 
+import { resolve } from 'node:path';
 import { StationHttpError } from '@kontourai/station-sdk/client';
+import { chromium } from '@playwright/test';
 import { onlineManager } from '@tanstack/react-query';
 import {
   act,
@@ -14,6 +16,14 @@ import {
 } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  chromiumIsInstalled,
+  resolveCssImports,
+} from '../../../tests/helpers/css-cascade-fixture';
+import {
+  measureTapAreas,
+  tapAreaProblems,
+} from '../../../tests/helpers/tap-areas';
 
 const {
   navigate,
@@ -1859,6 +1869,68 @@ describe('ProjectTasksSection error state (Review H1)', () => {
     expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('No tasks yet.')).toBeNull();
   });
+
+  test
+    .skipIf(!chromiumIsInstalled(resolve(import.meta.dirname, '../../..')))
+    .each([1440, 390])(
+    'the Tasks read failure stacks a text-aligned 44px Retry at %ipx',
+    async (width) => {
+      useTasksQuery.mockImplementation(() => ({
+        data: [],
+        error: new Error('tasks read failed'),
+        refetch: refetchTasks,
+      }));
+      const { container } = render(
+        <ProjectTasksSection slug="project-alpha" />,
+      );
+      const css = [
+        '../index.css',
+        '../components/state/state-family.css',
+        '../views/ProjectPage.css',
+        '../views/project-page/ProjectTasksSection.css',
+        '../../../packages/sdk/src/components/ActionControl.css',
+        '../../../packages/sdk/src/components/ErrorState.css',
+      ]
+        .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+        .join('\n');
+      const browser = await chromium.launch();
+      try {
+        const page = await browser.newPage({
+          viewport: { width, height: width === 390 ? 844 : 900 },
+          hasTouch: width === 390,
+        });
+        await page.setContent(
+          `<!doctype html><style>${css}</style>${container.innerHTML}`,
+        );
+        const alert = page
+          .getByRole('alert')
+          .filter({ hasText: "Couldn't load tasks" });
+        const label = await alert
+          .getByText("Couldn't load tasks", { exact: true })
+          .boundingBox();
+        const retry = await alert
+          .getByRole('button', { name: 'Retry' })
+          .evaluate((button) => {
+            const text = document.createRange();
+            text.selectNodeContents(button);
+            const box = text.getBoundingClientRect();
+            return { left: box.left, top: box.top };
+          });
+        expect(label).not.toBeNull();
+        expect(Math.abs(retry.left - label!.x)).toBeLessThan(0.5);
+        expect(retry.top).toBeGreaterThanOrEqual(label!.y + label!.height);
+        const taps = await measureTapAreas(
+          page,
+          '[role="alert"] .empty__action button',
+        );
+        expect(taps.targets.map((target) => target.name)).toEqual(['Retry']);
+        expect(tapAreaProblems(taps)).toEqual([]);
+      } finally {
+        await browser.close();
+      }
+    },
+    60_000,
+  );
 
   test('a settled-empty read offers creating a Task without an error state', () => {
     useTasksQuery.mockImplementation(() => ({

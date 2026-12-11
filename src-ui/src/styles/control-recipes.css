@@ -1,6 +1,25 @@
 /* A compact control keeps its geometry while its hit area reaches 44px. */
+:is(
+    .empty__action,
+    .held-read-note,
+    .page-callout__action,
+    .task-detail__reason,
+    .notification-container__overflow
+  )
+  .button--link {
+  position: relative;
+}
+
 .action-row > :is(button, a)::after,
 .write-outcome > button::after,
+:is(
+    .empty__action,
+    .held-read-note,
+    .page-callout__action,
+    .task-detail__reason,
+    .notification-container__overflow
+  )
+  .button--link::after,
 .action-overflow__trigger::after,
 .task-notice__details > summary::after,
 .unconfirmed-discard__button::after,

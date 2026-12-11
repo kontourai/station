@@ -63,6 +63,10 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
+import {
+  measureTapAreas,
+  tapAreaProblems,
+} from '../../../../../tests/helpers/tap-areas';
 import { MIN_TOUCH_TARGET_PX } from '../../../../../tests/helpers/touch-target';
 import { NotificationContainer } from '../NotificationContainer';
 
@@ -217,6 +221,32 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
     afterAll(async () => {
       await browser?.close();
     });
+
+    test.each([1440, 390])(
+      'toast links and View all have 44px hit areas at %ipx',
+      async (width) => {
+        const page = await browser.newPage({
+          viewport: { width, height: width === 390 ? 844 : 900 },
+          hasTouch: width === 390,
+          reducedMotion: 'reduce',
+        });
+        try {
+          await page.setContent(buildFixtureHtml());
+          const taps = await measureTapAreas(
+            page,
+            '.toast-card__action--link, .notification-container__overflow .button--link',
+          );
+          expect(taps.targets.map((target) => target.name)).toEqual([
+            '1 more notification · View all',
+            'Retry',
+            'Open chat',
+          ]);
+          expect(tapAreaProblems(taps, MIN_TOUCH_TARGET_PX)).toEqual([]);
+        } finally {
+          await page.close();
+        }
+      },
+    );
 
     for (const viewport of VIEWPORTS) {
       // Named for what this fixture renders, not for the component: the

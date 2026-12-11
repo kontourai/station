@@ -148,6 +148,11 @@
   border-inline-width: 0;
 }
 
+.empty--glyph > .empty__action .button--link {
+  min-inline-size: 44px;
+  justify-content: flex-start;
+}
+
 .empty.empty--compact.empty--glyph:not(:has(> .empty__icon)) {
   padding-inline: var(--k-space-2);
 }

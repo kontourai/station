@@ -1692,39 +1692,53 @@ describe.skipIf(!chromiumAvailable)(
       }
     }, 120_000);
 
-    test('in the bare callout, the callout link Open Engines and the Providers card link Add a provider are each tappable at 44px with every tested point reaching them (rounded cut-outs not checked, an edge strip of up to 0.55px not seen)', async () => {
-      freshStation();
-      state.engines = [];
-      state.agents = [];
-      const css = [
-        '../index.css',
-        '../components/PageCallout.css',
-        '../views/customize/customize.css',
-      ]
-        .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
-        .join('\n');
-      assertNoImportsSurvive(css);
-      const { container } = render(<CustomizeLanding />);
-      const markup = container.innerHTML;
-      const browser = await chromium.launch();
-      try {
-        const context = await browser.newContext({
-          viewport: { width: 390, height: 844 },
-          hasTouch: true,
-        });
-        const page = await context.newPage();
-        // A phone has overlay scrollbars: without them the page is 390px wide, as it is there.
-        await page.setContent(
-          `<style>${css}html{scrollbar-width:none}html::-webkit-scrollbar{display:none}</style>${markup}`,
-        );
-        const taps = await measureTapAreas(page, LANDING_ACTIONS);
-        const names = taps.targets.map((target) => target.name);
-        expect(names).toContain('Add a provider');
-        expect(names).toContain('Open Engines');
-        expect(tapAreaProblems(taps)).toEqual([]);
-      } finally {
-        await browser.close();
-      }
-    }, 120_000);
+    test.each([1440, 390])(
+      'the Open Engines callout link is tappable across 44px at %ipx',
+      async (width) => {
+        freshStation();
+        state.engines = [];
+        state.agents = [];
+        const css = [
+          '../index.css',
+          '../components/PageCallout.css',
+          '../views/customize/customize.css',
+        ]
+          .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+          .join('\n');
+        assertNoImportsSurvive(css);
+        const { container } = render(<CustomizeLanding />);
+        const markup = container.innerHTML;
+        const browser = await chromium.launch();
+        try {
+          const context = await browser.newContext({
+            viewport: { width, height: width === 390 ? 844 : 900 },
+            hasTouch: width === 390,
+          });
+          const page = await context.newPage();
+          // A phone has overlay scrollbars: without them the page is 390px wide, as it is there.
+          await page.setContent(
+            `<style>${css}html{scrollbar-width:none}html::-webkit-scrollbar{display:none}</style>${markup}`,
+          );
+          const taps = await measureTapAreas(
+            page,
+            '.page-callout__action button',
+          );
+          expect(taps.targets.map((target) => target.name)).toEqual([
+            'Open Engines',
+          ]);
+          expect(tapAreaProblems(taps)).toEqual([]);
+          if (width === 390) {
+            const card = await measureTapAreas(page, LANDING_ACTIONS);
+            expect(card.targets.map((target) => target.name)).toContain(
+              'Add a provider',
+            );
+            expect(tapAreaProblems(card)).toEqual([]);
+          }
+        } finally {
+          await browser.close();
+        }
+      },
+      120_000,
+    );
   },
 );
