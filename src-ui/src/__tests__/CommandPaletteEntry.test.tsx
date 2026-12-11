@@ -36,6 +36,22 @@ import {
   type PaletteCommand,
 } from '../components/command-palette-utils';
 
+const startup = vi.hoisted(() => ({
+  active: false,
+  onHandoff: undefined as (() => void) | undefined,
+}));
+
+vi.mock('../lib/startup-presentation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/startup-presentation')>()),
+  initialStartupIsActive: () => startup.active,
+  afterInitialStartup: (callback: () => void) => {
+    startup.onHandoff = callback;
+    return () => {
+      startup.onHandoff = undefined;
+    };
+  },
+}));
+
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useHostRequestAuthorityScope: () => ({
@@ -219,6 +235,7 @@ const highlighted = () =>
 
 beforeEach(() => {
   isMobileMock = false;
+  startup.active = false;
 });
 
 afterEach(() => {
@@ -230,6 +247,23 @@ afterEach(() => {
 });
 
 describe('CommandPaletteEntry (#4694)', () => {
+  test('focuses search when startup releases an already opened palette', async () => {
+    startup.active = true;
+    await renderShell();
+    const pill = screen.getByRole('button', { name: /^Search or jump to…/ });
+    fireEvent.click(pill);
+    const search = within(
+      screen.getByRole('dialog', { name: 'Command palette' }),
+    ).getByRole('combobox');
+
+    // JSDOM cannot give the native launch dialog exclusive browser focus.
+    search.blur();
+    expect(document.activeElement).not.toBe(search);
+    startup.active = false;
+    act(() => startup.onHandoff?.());
+    expect(document.activeElement).toBe(search);
+  });
+
   test('the pill opens a keyboard-contained palette and Escape returns focus to it', async () => {
     await renderShell();
     const pill = screen.getByRole('button', { name: /^Search or jump to…/ });
