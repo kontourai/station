@@ -10,6 +10,7 @@ test('StreamingMessage leaves part-type dispatch to the shared transcript render
       'utf8',
     ),
     ts.ScriptTarget.Latest,
+    true,
   );
   const discriminantReads: string[] = [];
   function visit(node: ts.Node) {
