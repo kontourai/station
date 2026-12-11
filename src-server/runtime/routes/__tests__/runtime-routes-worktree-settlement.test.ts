@@ -2108,6 +2108,13 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       body: 'Preserve the original wording.',
       authorId: 'untrusted-author',
     };
+    await previews.setEnabled('chat-workspace', false);
+    expect(await call(OPERATE, 'POST', comments, input)).toMatchObject({
+      status: 404,
+      json: { code: 'feature_preview_disabled', previewId: 'chat-workspace' },
+    });
+    expect(existsSync(join(homeDir, 'turn-patch-comments'))).toBe(false);
+    await previews.setEnabled('chat-workspace', true);
     expect(
       await call(OPERATE, 'POST', comments, { ...input, lineNumber: 2 }),
     ).toMatchObject({ status: 409 });

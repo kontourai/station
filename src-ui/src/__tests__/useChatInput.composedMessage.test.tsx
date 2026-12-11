@@ -8,7 +8,13 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -54,6 +60,7 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
   useCancelMessage: () => vi.fn(),
 }));
 
+import { SourceQuoteDrafts } from '../components/chat/SourceQuoteDrafts';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { useChatInput } from '../hooks/useChatInput';
@@ -154,7 +161,18 @@ describe('sendComposedMessage', () => {
         label: 'a.txt:2',
         excerpt,
       });
-      if (remove) chatDraftsStore.removeQuote(CHAT, 0);
+      if (remove) {
+        render(
+          <SourceQuoteDrafts
+            quotes={chatDraftsStore.getQuotes(CHAT)}
+            origin="http://station.test"
+            onRemove={(index) => chatDraftsStore.removeQuote(CHAT, index)}
+          />,
+        );
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Remove patch comment 1' }),
+        );
+      }
       const { result } = renderChatInput();
       await act(async () => {
         await result.current.handleSend('hello', []);

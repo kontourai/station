@@ -22,6 +22,7 @@ import {
   CodeView,
   type CodeViewAnnotationArgs,
   type CodeViewDiffItem,
+  type CodeViewHandle,
   type CodeViewItem,
 } from '@pierre/diffs/react';
 import {
@@ -372,6 +373,19 @@ export function ObservedDiffPanel({
   const createComment = useCreateDiffCommentMutation(projectSlug ?? '');
   const deleteComment = useDeleteDiffCommentMutation(projectSlug ?? '');
   const [composer, setComposer] = useState<ActiveComposer | null>(null);
+  const codeViewRef =
+    useRef<CodeViewHandle<DiffCommentAnnotation, undefined>>(null);
+  const pendingLineScroll = useRef<{
+    id: string;
+    side: DiffCommentSide;
+    lineNumber: number;
+  } | null>(null);
+  useEffect(() => {
+    const line = pendingLineScroll.current;
+    if (!line || !composer) return;
+    pendingLineScroll.current = null;
+    codeViewRef.current?.scrollTo({ ...line, type: 'line', align: 'center' });
+  }, [composer]);
 
   // Light/dark still matters to @pierre/diffs: it sets the diff's
   // color-scheme, which picks the strength of its added/removed tints.
@@ -770,6 +784,7 @@ export function ObservedDiffPanel({
 
   const codeView = (
     <CodeView<DiffCommentAnnotation>
+      ref={codeViewRef}
       // Remount on a light/dark flip so the new color-scheme is applied; the
       // token colours themselves are variables and need no re-tokenizing.
       key={theme}
@@ -790,7 +805,7 @@ export function ObservedDiffPanel({
         themeType: theme,
         diffStyle,
         lineDiffType: 'none',
-        enableGutterUtility: Boolean(commentsEnabled || turnReview),
+        enableGutterUtility: Boolean(turnReview),
         overflow: wrap ? 'wrap' : 'scroll',
         unsafeCSS: turnReview
           ? LIBRARY_FILE_COUNTS_HIDDEN + turnCommentGutter
@@ -906,6 +921,59 @@ export function ObservedDiffPanel({
             {renderTools('bar')}
           </div>
         )
+      )}
+      {turnReview && hasDiff && (
+        <details className="diff-panel__comment-picker">
+          <summary>Comment on a line</summary>
+          <select
+            aria-label="Patch line"
+            value=""
+            onChange={(event) => {
+              const [fileIndex, side, line] =
+                event.currentTarget.value.split(':');
+              const file = files[Number(fileIndex)];
+              if (!file || (side !== 'additions' && side !== 'deletions'))
+                return;
+              const id = diffItemId(file, Number(fileIndex));
+              const lineNumber = Number(line);
+              pendingLineScroll.current = { id, side, lineNumber };
+              setComposer({ filePath: file.name, side, lineNumber });
+              setCollapseOverrides((current) =>
+                new Map(current).set(id, false),
+              );
+            }}
+          >
+            <option value="" disabled>
+              Choose a line
+            </option>
+            {files.map((file, index) => (
+              <optgroup key={diffItemId(file, index)} label={file.name}>
+                {file.hunks.flatMap((hunk) =>
+                  (['additions', 'deletions'] as const).flatMap((side) => {
+                    const start =
+                      side === 'additions'
+                        ? hunk.additionStart
+                        : hunk.deletionStart;
+                    const count =
+                      side === 'additions'
+                        ? hunk.additionCount
+                        : hunk.deletionCount;
+                    return Array.from({ length: count }, (_, offset) => {
+                      const line = start + offset;
+                      const key = `${index}:${side}:${line}`;
+                      return (
+                        <option key={key} value={key}>
+                          {side === 'additions' ? 'After' : 'Before'} line{' '}
+                          {line}
+                        </option>
+                      );
+                    });
+                  }),
+                )}
+              </optgroup>
+            ))}
+          </select>
+        </details>
       )}
       <div className="diff-panel__body">
         {loading && <SkeletonBlock count={2} label="Loading diff" />}

@@ -10,7 +10,7 @@ import {
   readTurnPatchReview,
 } from '@kontourai/station-sdk/client/checkpoint-restore';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -70,6 +70,25 @@ export function ChatInspectorTurnPatch({
     onSuccess: () => void query.refetch(),
   });
 
+  const chatKey = activeChatsStore.getChatKeyForExecutionSession(
+    sessionId,
+    station,
+  );
+  const hasAttached = (comment: TurnPatchComment) => {
+    const excerpt = turnPatchCommentContext(comment);
+    return (
+      !!chatKey &&
+      chatDraftsStore
+        .getQuotes(chatKey)
+        .some(
+          (quote) =>
+            'kind' in quote &&
+            quote.kind === 'patch-comment' &&
+            quote.origin === apiBase &&
+            quote.excerpt === excerpt,
+        )
+    );
+  };
   const attach = (comment: TurnPatchComment) => {
     if (!canReview()) throw new Error('Open this chat to attach the comment.');
     const key = activeChatsStore.getChatKeyForExecutionSession(
@@ -78,17 +97,7 @@ export function ChatInspectorTurnPatch({
     );
     if (!key) throw new Error('Open this chat to attach the comment.');
     const excerpt = turnPatchCommentContext(comment);
-    if (
-      chatDraftsStore
-        .getQuotes(key)
-        .some(
-          (quote) =>
-            'kind' in quote &&
-            quote.kind === 'patch-comment' &&
-            quote.excerpt === excerpt,
-        )
-    )
-      return;
+    if (hasAttached(comment)) return;
     chatDraftsStore.addQuote(key, {
       version: 1,
       kind: 'patch-comment',
@@ -120,6 +129,7 @@ export function ChatInspectorTurnPatch({
                   open={open}
                   onToggle={onToggle}
                   onAttach={attach}
+                  hasAttached={hasAttached}
                   onAdd={(body) =>
                     create.mutateAsync({
                       ...anchor,
@@ -142,13 +152,18 @@ function PatchCommentLine({
   onToggle,
   onAdd,
   onAttach,
+  hasAttached,
 }: {
   comments: readonly TurnPatchComment[];
   open: boolean;
   onToggle: () => void;
   onAdd: (body: string) => Promise<TurnPatchComment>;
   onAttach: (comment: TurnPatchComment) => void;
+  hasAttached: (comment: TurnPatchComment) => boolean;
 }) {
+  const attached = useSyncExternalStore(chatDraftsStore.subscribe, () =>
+    comments.map((comment) => (hasAttached(comment) ? '1' : '0')).join(''),
+  );
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -160,7 +175,7 @@ function PatchCommentLine({
         aria-expanded={open}
         aria-label={
           comments.length
-            ? `Show ${comments.length} line comments`
+            ? `Show ${comments.length} line ${comments.length === 1 ? 'comment' : 'comments'}`
             : 'Add patch comment'
         }
         onClick={onToggle}
@@ -169,12 +184,14 @@ function PatchCommentLine({
       </button>
       {open && (
         <div className="diff-comment-thread">
-          {comments.map((comment) => (
+          {comments.map((comment, index) => (
             <div className="diff-comment" key={comment.id}>
               <div className="diff-comment__body">{comment.body}</div>
               <div className="diff-comment__meta">
                 {comment.sentWith ? (
                   <span>Sent</span>
+                ) : attached[index] === '1' ? (
+                  <span>Attached</span>
                 ) : (
                   <button
                     type="button"
@@ -213,6 +230,7 @@ function PatchCommentLine({
           >
             <textarea
               aria-label="Comment"
+              placeholder="Write a comment"
               className="diff-comment-composer__input"
               value={body}
               maxLength={2000}
@@ -227,7 +245,7 @@ function PatchCommentLine({
               Comment and attach
             </button>
           </form>
-          {error && <p>{error}</p>}
+          {error && <p role="alert">{error}</p>}
         </div>
       )}
     </div>

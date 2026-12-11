@@ -81,7 +81,9 @@ export class TurnPatchComments {
         if (
           comment.sentWith ||
           comment.authorId !== authorId ||
-          !message.includes(turnPatchCommentContext(comment))
+          !`\n\n${message}\n\n`.includes(
+            `\n\n${turnPatchCommentContext(comment)}\n\n`,
+          )
         )
           return comment;
         changed = true;

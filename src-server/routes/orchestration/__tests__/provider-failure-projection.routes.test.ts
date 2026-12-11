@@ -1,11 +1,20 @@
+import { join } from 'node:path';
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { turnPatchCommentContext } from '@kontourai/station-contracts/diff-comment';
+import { environmentId } from '@kontourai/station-contracts/execution-target';
+import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ProviderSessionStartingError } from '../../../providers/adapter-shape.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { TurnPatchComments } from '../../../services/checkpoints/turn-patch-comments.js';
 import { AdoptionEngineNotReadyError } from '../../../services/orchestration/attached-session-adoption.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
+import { EventStore } from '../../../services/orchestration/event-store.js';
 import {
   OrchestrationCommandDispatchError,
   OrchestrationService,
@@ -13,8 +22,10 @@ import {
 import { createOrchestrationRoutes } from '../orchestration.js';
 
 const services: OrchestrationService[] = [];
+const eventStores: EventStore[] = [];
 afterEach(async () => {
   await Promise.all(services.splice(0).map((service) => service.shutdown()));
+  await Promise.all(eventStores.splice(0).map((store) => store.close()));
   vi.restoreAllMocks();
 });
 
@@ -246,6 +257,145 @@ describe('failure classification HTTP projections', () => {
       expect(JSON.stringify(envelope)).not.toContain('PRIVATE_PROVIDER_DETAIL');
       if (name === 'receipt')
         expect(envelope).toMatchObject({ session: knownSession });
+    },
+  );
+});
+
+const makeTempDir = trackTempDirs();
+
+describe('foreground patch comment delivery', () => {
+  it.each(['accepted', 'refused', 'removed', 'partial'] as const)(
+    'records sentWith only after acceptance of an intact comment block (%s)',
+    async (outcome) => {
+      const home = makeTempDir('patch-comment-send-');
+      const eventStore = new EventStore(join(home, 'orchestration.sqlite'));
+      eventStores.push(eventStore);
+      const eventBus = new EventBus();
+      const service = new OrchestrationService({
+        adapterRegistry: createGateTestRegistry(new GateTestAdapter()),
+        eventBus,
+        eventStore,
+        logger: { debug: vi.fn(), warn: vi.fn() },
+      });
+      services.push(service);
+      const [, path, body] = routes[0];
+      const owner = 'patch-review-owner';
+      service.seedSessionRecord({
+        threadId: body.conversationId,
+        provider: 'claude',
+        ownerUserId: owner,
+      });
+      expect(
+        service.canUserMutateSession(body.conversationId, owner, undefined),
+      ).toBe(true);
+      const scope = {
+        tenantId: null,
+        threadId: body.conversationId,
+        turnId: 'reviewed-turn',
+      };
+      const observation = {
+        patch:
+          'diff --git a/readme.md b/readme.md\n--- a/readme.md\n+++ b/readme.md\n@@ -1 +1 @@\n-old\n+new\n',
+        revision: 'a'.repeat(64),
+      };
+      const store = new TurnPatchComments(home);
+      const comment = await store.create(
+        scope,
+        observation,
+        {
+          revision: observation.revision,
+          filePath: 'readme.md',
+          side: 'additions',
+          lineNumber: 1,
+          body: 'Review the new wording.',
+        },
+        owner,
+        () => true,
+      );
+      if (!comment) throw new Error('Patch comment fixture was not stored');
+      const readComment = () => store.list(scope, observation.revision)[0];
+      const dispatched = Promise.withResolvers<void>();
+      const settle = Promise.withResolvers<void>();
+      const app = new Hono();
+      app.use('*', async (c, next) => {
+        setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+          kind: 'credential',
+          authority: 'operator-credential',
+          credential: 'operator-credential',
+          source: 'bearer',
+        });
+        await next();
+      });
+      app.route(
+        '/',
+        createOrchestrationRoutes(service, {
+          eventBus,
+          logger: { debug: vi.fn() },
+          getUserId: () => owner,
+          isRequestPrincipalCurrent: () => true,
+          turnPatchComments: {
+            store,
+            readPatch: async () => observation,
+            requirePreview: () => {},
+          },
+          executeForegroundMessage: async (request) => {
+            expect(request.personAuthored).toBe(true);
+            dispatched.resolve();
+            await settle.promise;
+            if (outcome === 'refused') throw new ProviderSessionStartingError();
+            return {
+              conversationId: body.conversationId,
+              sessionId: body.conversationId,
+              providerTurnId: 'accepted-turn',
+              target: { kind: 'agent', id: agentId('codex') },
+              resolution: {
+                schemaVersion: 'station.execution-resolution/v1',
+                resolvedAt: '2026-12-11T00:00:00.000Z',
+                environmentId: environmentId('station-test'),
+                agentId: agentId('codex'),
+                engine: { kind: 'station' },
+                provider: 'claude',
+                modelLaunchPlan: {
+                  kind: 'engine-selected',
+                  evidence: 'adapter-declared',
+                },
+              },
+            };
+          },
+        }),
+      );
+      const context = turnPatchCommentContext(comment);
+      const message =
+        outcome === 'removed'
+          ? 'Send without context.'
+          : `Please review.\n\n${context}${outcome === 'partial' ? ' Extra text.' : ''}`;
+      const response = app.request(path, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-station-client-origin': '1;web',
+        },
+        body: JSON.stringify({ ...body, message }),
+      });
+      try {
+        expect(
+          await Promise.race([
+            dispatched.promise.then(() => 'dispatched'),
+            response.then(
+              async (early) => `HTTP ${early.status}: ${await early.text()}`,
+            ),
+          ]),
+        ).toBe('dispatched');
+        expect(readComment()).toEqual(comment);
+      } finally {
+        settle.resolve();
+      }
+      expect((await response).status).toBe(outcome === 'refused' ? 400 : 200);
+      expect(readComment()).toEqual(
+        outcome === 'accepted'
+          ? { ...comment, sentWith: body.clientTurnId }
+          : comment,
+      );
     },
   );
 });
