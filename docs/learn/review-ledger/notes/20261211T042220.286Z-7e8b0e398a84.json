@@ -1,0 +1,33 @@
+{
+  "revision": "494dd2d559acfcfbf63d4bd934929596dd4d28e1",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Traced attached Claude notices from their source and durable cursor through the history window and shared transcript projection. Recorded empty turn reuse and marker rendering for pre-#6120 stored imports.","inputs":["docs/reference/session-api.md","src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the imported Claude usage boundary. A consecutive notice can reuse an empty provider turn, and a new turn still flushes accumulated usage. The source tests cover turn attribution and totals.","inputs":["docs/guides/monitoring.md","src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the Claude marker placement exception for consecutive notices that precede provider output and the legacy stored prompt projection. The canonical marker table still owns the label.","inputs":["docs/architecture/modules/background-services.md"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the attached Claude source and follower boundary, the durable cursor, ancestry, and per-turn usage. Consecutive notices share an empty provider turn, and the next active turn still flushes accumulated usage. Discovery, source access, adoption and supported provider coverage are unaffected. Focused source tests include a serialized cursor and assistant completion.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the attached Claude source and follower boundary, the durable cursor, ancestry, and per-turn usage. Consecutive notices share an empty provider turn, and the next active turn still flushes accumulated usage. Discovery, source access, adoption and supported provider coverage are unaffected. Focused source tests include a serialized cursor and assistant completion.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the attached Claude source and follower boundary, the durable cursor, ancestry, and per-turn usage. Consecutive notices share an empty provider turn, and the next active turn still flushes accumulated usage. Discovery, source access, adoption and supported provider coverage are unaffected. Focused source tests include a serialized cursor and assistant completion.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the attached Claude source and follower boundary, the durable cursor, ancestry, and per-turn usage. Consecutive notices share an empty provider turn, and the next active turn still flushes accumulated usage. Discovery, source access, adoption and supported provider coverage are unaffected. Focused source tests include a serialized cursor and assistant completion.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the attached Claude source and follower boundary, the durable cursor, ancestry, and per-turn usage. Consecutive notices share an empty provider turn, and the next active turn still flushes accumulated usage. Discovery, source access, adoption and supported provider coverage are unaffected. Focused source tests include a serialized cursor and assistant completion.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the authorized stored-history window through the shared transcript projection and renderer. Legacy Claude notices use an existing marker label and keep the reply on its provider turn. Tool policy delivery, request cards and MCP App preview and pin authority keep their documented behavior. A real SQLite replay fixture proves the stored marker and reply rows.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the authorized stored-history window through the shared transcript projection and renderer. Legacy Claude notices use an existing marker label and keep the reply on its provider turn. Tool policy delivery, request cards and MCP App preview and pin authority keep their documented behavior. A real SQLite replay fixture proves the stored marker and reply rows.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the marker binding table and its consumers. Existing Claude task marker types and labels are unchanged, and the shared classifier infers only which existing type applies to a notice.","inputs":["packages/shared/src/extension-transcript-markers.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the attached-Claude marker and provider turn text added to this guide. ADR 0010 retains its historical status and its pointer to the current Session API.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the imported Claude usage paragraph. Consecutive notices reuse a provider turn with no content, and the next new turn remains the usage flush boundary. This corrects the guide without altering the abstraction review.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped Docs bundle and inspected the changed ExtensionNotificationBindings topic. Its Claude task marker explanation follows the canonical architecture source, while tool delivery and Docs MCP behavior retain their existing contract.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

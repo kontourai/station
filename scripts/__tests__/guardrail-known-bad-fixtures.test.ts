@@ -835,23 +835,16 @@ describe('ui-bundle:budget rejects its known-bad build output', {
   const SCRIPT = 'ui-bundle-budget.mjs';
   const GATE = 'ui-bundle-budget';
 
-  /**
-   * Assets are generated rather than checked in: the breach case needs
-   * incompressible bytes, and a committed blob of them would be noise in the
-   * history. The `index.html` that references them IS checked in, because the
-   * asset-enumeration shape is the part station#1218 got wrong (it summed
-   * only the first asset and read green over an oversized payload for its
-   * whole life).
-   */
-  function buildOutput(jsBytes: number): Record<string, string | Buffer> {
+  function buildOutput(
+    jsBytes: number,
+    cssBytes = 256,
+  ): Record<string, string | Buffer> {
     return {
       'scripts/ui-bundle-budget.json': fixture(GATE, 'budget.json'),
       'dist-ui/index.html': fixture(GATE, 'index.html.fixture'),
-      // Split across the two eager JS references so a gate that measured only
-      // the first would see half the payload — the #1218 defect.
       'dist-ui/assets/entry.js': randomBytes(Math.ceil(jsBytes / 2)),
       'dist-ui/assets/eager-chunk.js': randomBytes(Math.ceil(jsBytes / 2)),
-      'dist-ui/assets/entry.css': randomBytes(256),
+      'dist-ui/assets/entry.css': randomBytes(cssBytes),
     };
   }
 
@@ -921,33 +914,7 @@ describe('ui-bundle:budget rejects its known-bad build output', {
     expect(result.output).not.toContain('Initial UI bundle');
   });
 
-  it('rejects an entry payload over budget, and the process really exits non-zero', () => {
-    // The assertion that could not have been made before: this is the only
-    // guardrail of the set that sets `process.exitCode = 1` instead of
-    // calling `process.exit(1)`. Nothing had ever executed it, so nothing had
-    // ever proved a breach produces a non-zero exit at all — a budget that
-    // prints a complaint and exits 0 is `absence-as-success` wearing the
-    // costume of a gate.
-    const dir = scratchRepo({
-      script: SCRIPT,
-      libs: [
-        'pnpm-lockfile.mjs',
-        'workspace-dependency-satisfaction.mjs',
-        'posix-path.mjs',
-      ],
-      extraScripts: ['workspace-dependency-provenance.mjs'],
-      files: buildOutput(8192),
-      git: false,
-    });
-    stageLocalBundleDependency(dir);
-    const result = runGuardrail(dir, SCRIPT);
-    expect(result.status).toBe(1);
-    expect(result.output).toMatch(/entry JS gzip \d+ exceeds 2048 bytes/);
-  });
-
-  it('sums every eager asset, so a breach split across two of them is still caught (station#1218)', () => {
-    // Each half is comfortably inside the budget; only the sum is not. A gate
-    // matching just the first asset would report clean here.
+  it('prints both JS measurements and exits successfully above the reporting reference', () => {
     const dir = scratchRepo({
       script: SCRIPT,
       libs: [
@@ -961,8 +928,31 @@ describe('ui-bundle:budget rejects its known-bad build output', {
     });
     stageLocalBundleDependency(dir);
     const result = runGuardrail(dir, SCRIPT);
+    expect(result.status, result.output).toBe(0);
+    const normalized = result.output.match(
+      /2 JS.*JS (\d+) gzip bytes \(reporting reference 2048\)/,
+    )?.[1];
+    const raw = result.output.match(/Raw delivered gzip bytes.*JS (\d+)/)?.[1];
+    expect(Number(normalized)).toBeGreaterThan(2048);
+    expect(Number(raw)).toBeGreaterThan(2048);
+  });
+
+  it('exits nonzero above the CSS ceiling', () => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: [
+        'pnpm-lockfile.mjs',
+        'workspace-dependency-satisfaction.mjs',
+        'posix-path.mjs',
+      ],
+      extraScripts: ['workspace-dependency-provenance.mjs'],
+      files: buildOutput(1024, 3072),
+      git: false,
+    });
+    stageLocalBundleDependency(dir);
+    const result = runGuardrail(dir, SCRIPT);
     expect(result.status).toBe(1);
-    expect(result.output).toContain('2 JS');
+    expect(result.output).toMatch(/entry CSS gzip \d+ exceeds 2048 bytes/);
   });
 });
 

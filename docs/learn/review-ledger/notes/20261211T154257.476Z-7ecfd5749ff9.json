@@ -1,0 +1,25 @@
+{
+  "revision": "3093c69d6af732103e0179190bc1830ad8f6baa0",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Traced managed device requests through the idle hub refresh. The next device request picks up an installed ffmpeg or changed SDK or Java location after sessions close. The Device setup consent and agent denial remain intact, verified through focused wizard, route and service tests.","inputs":["src-server/services/devices/toolchain/device-toolchain-service.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Traced managed device requests through the idle hub refresh. The next device request picks up an installed ffmpeg or changed SDK or Java location after sessions close. The Device setup consent and agent denial remain intact, verified through focused wizard, route and service tests.","inputs":["src-server/services/devices/toolchain/device-toolchain-service.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Traced managed device requests through the idle hub refresh. The next device request picks up an installed ffmpeg or changed SDK or Java location after sessions close. The Device setup consent and agent denial remain intact, verified through focused wizard, route and service tests.","inputs":["src-server/services/devices/toolchain/device-toolchain-service.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Traced managed device requests through the idle hub refresh. The next device request picks up an installed ffmpeg or changed SDK or Java location after sessions close. The Device setup consent and agent denial remain intact, verified through focused wizard, route and service tests.","inputs":["src-server/services/devices/toolchain/device-toolchain-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced managed device requests through the idle hub refresh. The next device request picks up an installed ffmpeg or changed SDK or Java location after sessions close. The Device setup consent and agent denial remain intact, verified through focused wizard, route and service tests.","inputs":["src-server/services/devices/toolchain/device-toolchain-service.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Traced managed device requests through the idle hub refresh. The next device request picks up an installed ffmpeg or changed SDK or Java location after sessions close. The Device setup consent and agent denial remain intact, verified through focused wizard, route and service tests.","inputs":["src-server/services/devices/toolchain/device-toolchain-service.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Traced managed device requests through the idle hub refresh. The next device request picks up an installed ffmpeg or changed SDK or Java location after sessions close. The Device setup consent and agent denial remain intact, verified through focused wizard, route and service tests.","inputs":["src-server/services/devices/toolchain/device-toolchain-service.ts"]},
+
+    {"path":"docs/glossary.md","note":"Traced managed device requests through the idle hub refresh. The next device request picks up an installed ffmpeg or changed SDK or Java location after sessions close. The Device setup consent and agent denial remain intact, verified through focused wizard, route and service tests.","inputs":["src-server/services/devices/toolchain/device-toolchain-service.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Traced managed device requests through the idle hub refresh. The next device request picks up an installed ffmpeg or changed SDK or Java location after sessions close. The Device setup consent and agent denial remain intact, verified through focused wizard, route and service tests.","inputs":["src-server/services/devices/toolchain/device-toolchain-service.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Traced managed device requests through the idle hub refresh. The next device request picks up an installed ffmpeg or changed SDK or Java location after sessions close. The Device setup consent and agent denial remain intact, verified through focused wizard, route and service tests.","inputs":["src-server/services/devices/toolchain/device-toolchain-service.ts"]}
+  ]
+}

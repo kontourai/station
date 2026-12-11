@@ -51,6 +51,35 @@ of a forwarded portable create, the sender returns HTTP 409 with code
 The peer may have started the Task. Check the original attempt through its
 executing receiver. The sender does not resend the request.
 
+## Recover a paired delegation after restart
+
+The default-off **Remote delegation recovery** Feature Preview applies to portable
+creates from a verified Station Control caller to a paired Station when the
+caller leaves the attempt ID to Station. Manually keyed and prepared creates
+use the existing explicit attempt protocol. The sender
+records the request key, parent conversation, intent digest, selected Environment,
+and a fingerprint of the peer connection before forwarding. It mints an
+attempt ID for this record. A repeat of the same request key uses the
+original record without sending a second create. Changed intent or destination
+requires a separate operator decision. A storage refusal starts no remote work.
+
+A confirmed reply can arm result delivery to the recorded parent. After a lost
+reply or restart, the sender looks up the original attempt using the same peer
+credential and address. Only an accepted claim with its initial turn can restore
+that watch. Recovery waits for the recorded calling Task to have a current
+Session that can receive the result. A missing, preparing, unreachable, or
+unresolved claim remains subject to read-only recovery for up to seven days.
+The sender retains request keys beyond that window to prevent replay. The sender
+and receiver each hold up to 1,024 records and refuse new tracked work at
+capacity. Turning the preview off stops new tracking. Existing records still
+reconcile within their original scope.
+
+The sender requires both `delegationAttemptClaims` and
+`delegationAttemptSettlement` in the runner's handshake before sending a
+preview-managed request. Personal Stations advertise turn-specific results.
+An ordinary Task read can show a later turn. A
+recovered result watch stays open until it has the original accepted turn.
+
 ## Lookup
 
 `GET /api/orchestration/delegations/attempts/:attemptId`, served by the
