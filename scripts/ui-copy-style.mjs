@@ -57,7 +57,7 @@
  *   node scripts/ui-copy-style.mjs            # check
  *   node scripts/ui-copy-style.mjs --update   # rewrite the baseline
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript-api';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
@@ -316,8 +316,7 @@ function main() {
 }
 
 function hasRetiredAgentModelCopy(root = process.cwd()) {
-  const retired =
-    /\b(?:Engine\s+(?:&|&amp;)\s+model|Run\s+setup|Current\s+Agent)\b/i;
+  const retired = /\b(?:Engine (?:&|&amp;) model|Run setup|Current Agent)\b/;
   const files = execFileSyncBounded(
     'git',
     ['ls-files', '-co', '--exclude-standard', '-z', '--', 'src-ui'],
@@ -326,7 +325,9 @@ function hasRetiredAgentModelCopy(root = process.cwd()) {
   let found = false;
   for (const file of new Set(files)) {
     if (!/\.(?:[cm]?[jt]sx?|css|html|json|md|svg)$/.test(file)) continue;
-    const match = readFileSync(resolve(root, file), 'utf8').match(retired)?.[0];
+    const path = resolve(root, file);
+    if (!existsSync(path)) continue;
+    const match = readFileSync(path, 'utf8').match(retired)?.[0];
     if (!match) continue;
     console.error(
       `${file}: retired agent and model copy "${match}". Use "Agent & model" for the picker.`,

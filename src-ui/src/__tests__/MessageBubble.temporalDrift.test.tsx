@@ -6,7 +6,7 @@
  * just the pure `resolveTurnEngine` unit (see message-bubble-utils.test.ts).
  * Before the fix, a PERSISTED assistant row derived its engine chip from
  * `agents.find(...).slug` — the agent's CURRENT live binding — so simply
- * having a resolvable Agent was enough to paint an engine chip on
+ * having a resolvable current agent was enough to paint an engine chip on
  * every historical row, even though nothing about that specific turn was
  * ever recorded. This mounts a real resolvable agent (which
  * `agentEngineDescriptor` would happily resolve to "Station") and asserts
@@ -99,7 +99,7 @@ describe('MessageBubble temporal-drift regression (station#1424 M1)', () => {
     // MessageAttribution.test.tsx for that boundary)...
     expect(screen.getByText('Dev Agent')).toBeTruthy();
     //.but no "Station" engine chip — `agentEngineDescriptor` would have
-    // resolved one from the latest Agent config, proving this row is NOT
+    // resolved one from the current agent config, proving this row is NOT
     // reading that live source for its engine chip. This is deliberately
     // NOT a blanket "no.engine-chip ever" assertion (archive#1424
     //): a correct archive#1410 turn-envelope implementation is

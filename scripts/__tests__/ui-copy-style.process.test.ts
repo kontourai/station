@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
@@ -157,5 +157,14 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
     );
     writeFileSync(target, 'export {};');
   }
-  expect(run().status).toBe(0);
+  const deleted = 'src-ui/src/views/Deleted.tsx';
+  writeFileSync(join(cwd, deleted), 'const label = "Current Agent";');
+  expect(
+    spawnSyncBounded('git', ['add', deleted], { cwd, env, windowsHide: true })
+      .status,
+  ).toBe(0);
+  unlinkSync(join(cwd, deleted));
+  writeFileSync(view, '// Falls back to the current agent.\nexport {};');
+  const afterDeletion = run();
+  expect(afterDeletion.status, afterDeletion.stderr).toBe(0);
 }, 60_000);

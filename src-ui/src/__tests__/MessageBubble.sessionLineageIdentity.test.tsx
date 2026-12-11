@@ -227,7 +227,7 @@ describe('MessageBubble session-lineage identity (station#4240)', () => {
     );
   });
 
-  test('renders a deleted historical Agent honestly without borrowing the active Agent’s icon', () => {
+  test('renders a deleted historical Agent honestly without borrowing the current Agent icon', () => {
     const message = row('deleted-codex', 'Restored answer');
     render(
       <MessageBubble
