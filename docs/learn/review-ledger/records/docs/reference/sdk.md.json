@@ -920,7 +920,11 @@
 
     "packages/sdk/src/standing-agent-inventory.ts",
 
-    "src-ui/src/views/home/usePluginWorkLanes.ts"
+    "src-ui/src/views/home/usePluginWorkLanes.ts",
+
+    "src-ui/src/core/PluginWorkLanesHost.tsx",
+
+    "src-ui/src/core/pluginWorkLanesBinding.tsx"
   ],
 
   "checks": [

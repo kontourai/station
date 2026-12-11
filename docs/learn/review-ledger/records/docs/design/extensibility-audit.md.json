@@ -18,7 +18,11 @@
 
     "src-server/services/layouts/layout-presentation-declaration.ts",
 
-    "examples/ops-cockpit/README.md"
+    "examples/ops-cockpit/README.md",
+
+    "src-ui/src/core/PluginWorkLanesHost.tsx",
+
+    "src-ui/src/core/pluginWorkLanesBinding.tsx"
   ],
 
   "checks": [
