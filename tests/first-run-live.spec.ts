@@ -564,7 +564,9 @@ test('phone first run recovers from no provider to a real streamed reply', async
       .getByRole('region', { name: 'Run your own' })
       .getByRole('button', { name: 'Ollama', exact: true })
       .click();
-    await page.getByLabel('Address').fill(ollama.origin);
+    await page
+      .getByRole('textbox', { name: 'Address', exact: true })
+      .fill(ollama.origin);
     await page.getByRole('button', { name: 'Advanced' }).click();
     await page.getByLabel('Name').fill('First Run Ollama');
     await page.getByRole('button', { name: 'Check and add' }).click();

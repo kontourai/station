@@ -77,7 +77,9 @@ test('fresh Station completes real Work', async ({
       .getByRole('region', { name: 'Run your own' })
       .getByRole('button', { name: 'Ollama', exact: true })
       .click();
-    await page.getByLabel('Address').fill(ollama.origin);
+    await page
+      .getByRole('textbox', { name: 'Address', exact: true })
+      .fill(ollama.origin);
     await page.getByRole('button', { name: 'Advanced' }).click();
     await page.getByLabel('Name').fill('Clean Install Ollama');
     await page.getByRole('button', { name: 'Check and add' }).click();
