@@ -578,7 +578,17 @@ for (const [width, theme, escalated] of [
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.emulateMedia({ colorScheme: theme });
       await expect.poll(() => backend.current().state).toBe('found');
+      const inspection = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          response.request().method() === 'GET' &&
+          url.pathname ===
+            '/api/orchestration/sessions/browser-request-session/requests/browser-request' &&
+          url.searchParams.get('eventId') === 'browser-opened-a'
+        );
+      });
       await page.goto('/notifications');
+      expect((await inspection).ok()).toBe(true);
       const approval = page.getByRole('button', {
         name: 'Approve once',
         exact: true,

@@ -3149,10 +3149,12 @@ POST /api/me/layouts/:layoutSlug/promote
 { "projectSlug": "project-slug" }
 ```
 
-The body names only the destination Project. This is a move: it preserves the
-Board's ID, slug, and creation time, publishes under the Project owner, then
-deletes the personal record. A missing Project returns 404, and a different
-layout already occupying that slug returns 409.
+The body names only the destination Project. The move keeps the Board's name,
+ID, and creation time. It uses the existing slug if available, or the first
+available numbered suffix, starting at `-2`. The response contains the
+published Project Layout and its actual slug. The personal record is deleted
+after publication. A missing Project returns 404. A concurrent change that
+prevents publication returns 409 and keeps the personal Board.
 
 Before publication, the service uses the same
 [layout admission](../../src-server/routes/projects/project-layout-admission.ts)
@@ -3166,10 +3168,11 @@ before destination authorization.
 
 Create-then-delete preserves the record if the process stops between writes,
 but can temporarily leave both copies. Repeating promotion recognizes the
-matching ID and equivalent admitted content at the destination before finishing
-the personal deletion. If either copy was edited, promotion returns 409 and
-retains both. A pending dashboard proposal also returns 409 until applied or
-dismissed. This recovery is not a transaction spanning both stores.
+matching ID and equivalent admitted content at the destination, including at
+an alternate slug, before finishing the personal deletion. If either copy was
+edited, promotion returns 409 and retains both. A pending dashboard proposal
+also returns 409 until applied or dismissed. This recovery is not a transaction
+spanning both stores.
 
 ### Custom appearance
 
@@ -6227,6 +6230,18 @@ identifies the exact installed content and grants nothing. A pending or
 unavailable installation omits both fields. When the manifest's command
 declarations failed validation, `commands` is empty and
 `commandsRejected: { reason }` says why; the plugin itself still loads.
+
+### Discover Plugin Operational Contributions
+
+`GET /api/plugins/operational-contributions` requires the Station operator
+acting as a person. A successful response has `success: true` and the
+`PluginOperationalContributionCatalog` fields `automationTriggers` and
+`standingAgentTemplates`. Each row identifies its owning `pluginId` and
+local declaration `id`. The route sends `Cache-Control: no-store` and checks
+current installation, validation, and digest-bound grants on each request.
+Grant data that cannot be read returns 503. With the preview off, the route
+returns 404 with `code: "feature_preview_disabled"`. Discovery carries no
+execution authority. See [operational source declarations](../guides/plugins.md#operational-source-declarations).
 
 ### Plugin Command Effects
 

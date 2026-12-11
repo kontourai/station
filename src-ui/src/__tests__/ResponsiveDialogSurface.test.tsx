@@ -450,41 +450,53 @@ describe('ResponsiveDialogSurface', () => {
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
-  test('restores the trigger after the dialog unmounts', async () => {
-    setMobileViewport(false);
+  test.each([
+    { restoreFocusOnClose: undefined, destination: 'trigger' },
+    { restoreFocusOnClose: false, destination: 'caller' },
+  ])(
+    'leaves focus to the $destination after the dialog unmounts',
+    async ({ restoreFocusOnClose, destination }) => {
+      setMobileViewport(false);
 
-    function Harness() {
-      const [open, setOpen] = useState(false);
-      const inputRef = useRef<HTMLInputElement>(null);
-      return (
-        <>
-          <button type="button" onClick={() => setOpen(true)}>
-            Open
-          </button>
-          {open && (
-            <ResponsiveDialogSurface
-              layer="dialog"
-              ariaLabel="Restoring picker"
-              initialFocusRef={inputRef}
-              initialFocusPolicy="desktop"
-              onClose={() => setOpen(false)}
-            >
-              <input ref={inputRef} aria-label="Search" />
-            </ResponsiveDialogSurface>
-          )}
-        </>
+      function Harness() {
+        const [open, setOpen] = useState(false);
+        const inputRef = useRef<HTMLInputElement>(null);
+        return (
+          <>
+            <button type="button" onClick={() => setOpen(true)}>
+              Open
+            </button>
+            {open && (
+              <ResponsiveDialogSurface
+                layer="dialog"
+                ariaLabel="Restoring picker"
+                initialFocusRef={inputRef}
+                initialFocusPolicy="desktop"
+                restoreFocusOnClose={restoreFocusOnClose}
+                onClose={() => setOpen(false)}
+              >
+                <input ref={inputRef} aria-label="Search" />
+              </ResponsiveDialogSurface>
+            )}
+          </>
+        );
+      }
+
+      render(<Harness />);
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      trigger.focus();
+      fireEvent.click(trigger);
+      const search = screen.getByLabelText('Search');
+      expect(document.activeElement).toBe(search);
+      fireEvent.keyDown(search, { key: 'Escape' });
+      await act(async () => {
+        await new Promise(requestAnimationFrame);
+      });
+      expect(document.activeElement).toBe(
+        destination === 'trigger' ? trigger : document.body,
       );
-    }
-
-    render(<Harness />);
-    const trigger = screen.getByRole('button', { name: 'Open' });
-    trigger.focus();
-    fireEvent.click(trigger);
-    const search = screen.getByLabelText('Search');
-    expect(document.activeElement).toBe(search);
-    fireEvent.keyDown(search, { key: 'Escape' });
-    await waitFor(() => expect(document.activeElement).toBe(trigger));
-  });
+    },
+  );
 
   /**
    * archive#1126. The shape of every delete confirm in the app: the button that

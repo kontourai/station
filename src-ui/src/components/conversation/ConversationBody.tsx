@@ -119,7 +119,6 @@ import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSett
 import { DelegationGrantPostureBadge } from '../../views/settings/DelegationGrantSettings';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
-import { ChatRunStrip } from '../chat/ChatRunStrip';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
@@ -935,13 +934,6 @@ function LiveConversationBody({
   }, [chatInput.textareaRef]);
   const streamCatchingUp = useStreamCatchingUp(apiBase);
   const chatWorkspace = useChatWorkspacePreview().enabled;
-  const showRunStrip =
-    chatWorkspace &&
-    turnInFlight &&
-    !activeSession.replay &&
-    !observationUnavailable &&
-    !resyncPending &&
-    !streamCatchingUp;
   // Live chat status shares the composer rail; replay keeps its recorded rows.
   const {
     pill: statusPill,
@@ -955,8 +947,8 @@ function LiveConversationBody({
         : activeOrchestrationSession,
     streamStatus,
     turnLive: isTurnStreamLive(activeSession),
-    enabled: !activeSession.replay && !showRunStrip,
-    stopControl: !chatWorkspace && turnInFlight && (
+    enabled: !activeSession.replay,
+    stopControl: turnInFlight && (
       <ConversationStopControl
         onCancel={chatInput.handleCancel}
         stopPending={!!activeSession.stopPending}
@@ -2229,12 +2221,6 @@ function LiveConversationBody({
       }
       openTurnId={activeSession.conversationActivity?.openTurn?.turnId}
     >
-      {showRunStrip && (
-        <ChatRunStrip
-          activity={activeSession.conversationActivity}
-          startedAt={activeSession.openTurnStartedAt}
-        />
-      )}
       {!activeSession.replay && (
         <CoordinatorToolsNotice
           conversationId={activeSession.conversationId ?? activeSession.id}
@@ -2397,11 +2383,9 @@ function LiveConversationBody({
               approvalsHeld: transcript.revalidating === true,
               historyLoading: transcript.loading,
               // The status pill owns turn activity for a live chat.
-              suppressActivity:
-                showRunStrip || statusInPill || Boolean(streamStatus),
-              statusShownElsewhere: showRunStrip || statusInPill,
-              // #2309: the stall notice below presents the silence (with its
-              // Stop action); the streaming row does not repeat it.
+              suppressActivity: statusInPill || Boolean(streamStatus),
+              statusShownElsewhere: statusInPill,
+              // The stall notice presents the silence.
               progressSilenceShownElsewhere: Boolean(
                 turnProgressSilence && turnInFlight,
               ),
@@ -3244,13 +3228,17 @@ function LiveConversationBody({
                 'the agent'
               }
             />
-            {'. '}
-            <ConversationStopControl
-              onCancel={chatInput.handleCancel}
-              stopPending={!!activeSession.stopPending}
-            >
-              Stop this turn
-            </ConversationStopControl>
+            {!chatWorkspace && (
+              <>
+                {'. '}
+                <ConversationStopControl
+                  onCancel={chatInput.handleCancel}
+                  stopPending={!!activeSession.stopPending}
+                >
+                  Stop this turn
+                </ConversationStopControl>
+              </>
+            )}
           </div>
         )}
       {activeSession.replay?.mode === 'timeline' ? (

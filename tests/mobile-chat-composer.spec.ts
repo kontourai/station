@@ -3530,41 +3530,52 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
-  await more.click();
-  await page.getByRole('menuitemradio', { name: 'Move to right' }).click();
+  const columnResize = dock.getByRole('separator', {
+    name: 'Resize chats column',
+  });
+  await expect(columnResize).toBeVisible();
+  await dock.getByRole('button', { name: 'Move the dock' }).click();
+  await page.getByRole('menuitemradio', { name: 'Right' }).click();
   await expect(dock).toHaveClass(/chat-dock--right/);
+  const dockResize = dock.getByRole('separator', { name: 'Resize chat dock' });
+  await expect(dockResize).toBeVisible();
   await expect(
-    dock.getByRole('separator', { name: 'Resize chat dock' }),
-  ).toBeVisible();
-  const chats = dock.getByRole('button', { name: 'Chats', exact: true });
-  const palette = page.getByRole('dialog', { name: 'Open chat' });
+    dock.getByRole('button', {
+      name: /^(Maximize|Expand dock region to workspace)$/,
+      includeHidden: true,
+    }),
+  ).toHaveCount(1);
+  const chats = dock.getByRole('button', { name: /^Show chats/ });
+  const inbox = dock.getByRole('region', { name: 'Chats', exact: true });
   await chats.click();
+  await expect(inbox).toBeFocused();
+  await expect(dock.getByRole('textbox', { name: 'Message' })).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(inbox).toBeHidden();
+  await expect(chats).toBeFocused();
+
+  await chats.click();
+  await dockResize.press('End');
+  await expect(columnResize).toBeVisible();
+  await columnResize.press('Home');
+  await expect(columnResize).toHaveAttribute('aria-valuenow', '240');
+  await dockResize.press('Home');
+  await expect(inbox).toBeVisible();
+  await dock.getByRole('button', { name: 'Back to chat', exact: true }).click();
+  await expect(inbox).toBeHidden();
+
+  const palette = page.getByRole('dialog', { name: 'Open chat' });
+  const sidebarSearch = page.locator('.sidebar').getByRole('button', {
+    name: 'Search chats',
+    exact: true,
+  });
+  await sidebarSearch.click();
   await expect(
     palette.getByRole('combobox', { name: 'Search chats' }),
   ).toBeFocused();
   await expect(
     palette.getByRole('option', { name: 'Search messages' }),
   ).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(palette).toBeHidden();
-  await expect(chats).toBeFocused();
-  const title = dock.getByRole('button', { name: /^Switch chat:/ });
-  const sidebarSearch = page.locator('.sidebar').getByRole('button', {
-    name: 'Search chats',
-    exact: true,
-  });
-  for (const origin of [title, sidebarSearch]) {
-    await origin.click();
-    await expect(
-      palette.getByRole('combobox', { name: 'Search chats' }),
-    ).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(palette).toBeHidden();
-    await expect(origin).toBeFocused();
-  }
-  await more.click();
-  await page.getByRole('menuitem', { name: 'Chats', exact: true }).click();
-  await expect(palette).toBeVisible();
   await palette
     .getByRole('combobox', { name: 'Search chats' })
     .fill('Stored pricing review');
@@ -6891,12 +6902,20 @@ for (const width of [320, 431]) {
       }),
     ).toBe(true);
     await closeRunSetup(page);
-    await input.fill('/stats');
-    await expect(menu.getByText('Platform', { exact: true })).toBeVisible();
-    await menu.getByRole('option').click();
+    await input.fill('/usage');
+    const usage = menu.getByRole('option', { name: /^\/usage\b/ });
+    await expect(usage.getByText('Platform', { exact: true })).toBeVisible();
+    await usage.click();
+    await expect(page).toHaveURL(
+      (url) => url.pathname === '/usage' && !url.searchParams.has('chat'),
+    );
+    const main = page.getByRole('main');
     await expect(
-      page.getByText('Messages: 0. No usage recorded yet.', { exact: true }),
+      main.getByRole('region', { name: 'Chats', exact: true }),
     ).toBeVisible();
+    await expect(
+      main.getByRole('tabpanel', { name: 'Usage', exact: true }),
+    ).toHaveCount(0);
     await expect(page.getByText('No conversation ID available.')).toHaveCount(
       0,
     );

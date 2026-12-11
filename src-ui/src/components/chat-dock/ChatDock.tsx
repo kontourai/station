@@ -230,7 +230,6 @@ import { userFacingErrorMessage } from '../../utils/errorText';
 import {
   type EffectiveModelSource,
   isSessionWorkActive,
-  isTurnStreamLive,
 } from '../../utils/execution';
 import { displayProvider, sessionTitle } from '../../utils/sessionDisplay';
 import { COMPUTERS_PATH } from '../../views/connections-hub/connection-sections';
@@ -1317,6 +1316,28 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     [cancelReaderOpenAndChildren, requestAuthority, workObservation],
   );
+  const previewFlags = useSurfaceVisibilityFlags();
+  const chatWorkspace = previewFlags.has('chat-workspace');
+  // On a folded display the Inbox snaps to the crease (measured on the
+  // workspace row), and without the Inbox the reader moves off it
+  // (`.fold-avoid-crease`).
+  const workspaceRowRef = useRef<HTMLDivElement>(null);
+  const [inboxAvailableWidth, setInboxAvailableWidth] = useState(0);
+  useLayoutEffect(() => {
+    const workspace = workspaceRowRef.current;
+    if (!chatWorkspace || isMobile || !workspaceShown || !workspace) return;
+    const measure = () => setInboxAvailableWidth(workspace.clientWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(workspace);
+    return () => observer.disconnect();
+  }, [chatWorkspace, isMobile, workspaceShown]);
+  // Leave room for the reader's controls when the column is opened or resized.
+  const inboxMaxWidth = Math.min(480, inboxAvailableWidth - 400);
+  const previewDockInbox = chatWorkspace && !isMobile && !inChatsRoute;
+  const previewInboxColumn = previewDockInbox && inboxMaxWidth >= 240;
+  const compactDesktopInbox = previewDockInbox && !previewInboxColumn;
   const { setDeviceSetting } = useDeviceSettingsActions();
   // A cold load names a chat the store already holds before the dock makes
   // it the working chat. A child request waits for that, so its parent is
@@ -1395,7 +1416,27 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setShowNewChatModalState,
     newChatScopeRef,
   });
-  const mobileInboxShown = isMobile && mobileInboxOpen;
+  const mobileInboxShown = (isMobile || compactDesktopInbox) && mobileInboxOpen;
+  const wasPreviewInboxColumn = useRef(previewInboxColumn);
+  useLayoutEffect(() => {
+    const wasColumn = wasPreviewInboxColumn.current;
+    wasPreviewInboxColumn.current = previewInboxColumn;
+    if (isMobile || !chatWorkspace || wasColumn === previewInboxColumn) return;
+    if (previewInboxColumn) {
+      if (mobileInboxOpen) setDeviceSetting('inboxOpen', true);
+      setMobileInboxOpen(false);
+    } else if (isInboxOpen) {
+      setMobileInboxOpen(true);
+    }
+  }, [
+    chatWorkspace,
+    isInboxOpen,
+    isMobile,
+    mobileInboxOpen,
+    previewInboxColumn,
+    setDeviceSetting,
+    setMobileInboxOpen,
+  ]);
   const [mobileInboxToolsHost, setMobileInboxToolsHost] =
     useState<HTMLDivElement | null>(null);
   const [isChildReaderOpen, setIsChildReaderOpen] = useState(false);
@@ -1453,7 +1494,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
   // #3042/#3043: the inbox rows' status facts, derived beside `taskItems`
   // (never carried on them).
-  const previewFlags = useSurfaceVisibilityFlags();
   const sideChatsEnabled = previewFlags.has(SIDE_CHATS_PREVIEW);
   const severalModelsEnabled = previewFlags.has('several-model-start');
   const startAnotherEnabled = previewFlags.has('send-and-start-another');
@@ -1495,7 +1535,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   });
 
   const rehydrateSessions = useRehydrateSessions(apiBase);
-  const chatWorkspace = previewFlags.has('chat-workspace');
   const { workspaceWidth } = useChatWorkspacePreview();
   const inspectorInline = inChatsRoute && !isMobile && workspaceWidth >= 800;
   const chatViewInputs = {
@@ -1668,10 +1707,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // is (`useChatDockActions.focusSession`). A full-screen placement is
   // already showing.
   const conversationSurfaceRef = useRef<HTMLDivElement>(null);
-  // On a folded display the Inbox snaps to the crease (measured on the
-  // workspace row), and without the Inbox the reader moves off it
-  // (`.fold-avoid-crease`).
-  const workspaceRowRef = useRef<HTMLDivElement>(null);
   const readerRef = useRef<HTMLDivElement>(null);
   const previousReader = useRef({
     inbox: mobileInboxShown,
@@ -1811,7 +1846,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setMobileInboxOpen,
     setActiveChat,
   ]);
-  useFoldSplit(workspaceRowRef);
+  const workspaceFold = useFoldSplit(workspaceRowRef);
   useFoldSplit(readerRef);
   // The dock as it was before a phone draft forced it to full height, so a
   // dismissed draft puts it back and a started one opens its chat at that
@@ -2414,11 +2449,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // from "Just finished" on every device; the phone's task switcher and a
   // New chat draft cover the transcript, so neither counts as viewing it.
   // #3075: the same answer decides which inbox row is being read.
-  const activeChatOnScreen =
-    isPaneOpen &&
-    !(isMobile && mobileInboxOpen) &&
-    !showNewChatModal &&
-    !isChildReaderOpen;
+  const activeChatOnScreen = isPaneOpen && !readerCovered;
   useAcknowledgeVisibleConversation(activeTaskItem, activeChatOnScreen);
   // #3075: every surface that draws a work row reads which one is on screen.
   usePublishConversationOnScreen(
@@ -2623,12 +2654,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     [setActiveWorkPanel],
   );
-  const desktopInboxAvailable = inboxPanelMounts({
-    isMobile,
-    dockMode: effectiveDockSlotPlacement,
-    isFullscreenPlacement,
-  });
-  // Refresh the visible legacy list.
+  const desktopInboxAvailable = chatWorkspace
+    ? previewInboxColumn
+    : inboxPanelMounts({
+        isMobile,
+        dockMode: effectiveDockSlotPlacement,
+        isFullscreenPlacement,
+      });
+  // Refresh the visible legacy list. Like the inline Retry, only while asking
+  // again can help: a refusal that asking again cannot change offers none.
   const refreshChats =
     desktopInboxAvailable &&
     workspaceShown &&
@@ -4104,6 +4138,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     openingChat === null &&
     !workingParentPending &&
     !readerIntentPending &&
+    !mobileInboxShown &&
     !isChildReaderOpen &&
     !isHistoryOpen &&
     hasAgents;
@@ -4831,10 +4866,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         : undefined,
     onChatSettings: openChatSettings,
   });
-  const previewStatus =
-    activeSession?.status === 'sending' || isTurnStreamLive(activeSession)
-      ? { word: 'Running', text: 'Running', tone: 'active' as const }
-      : sessionContextStatus;
   const previewActions: ChatWorkspaceAction[] = [
     ...actionsForSurface(chatActions, isMobile ? 'phone' : 'desktop'),
     ...(!isMobile
@@ -5914,10 +5945,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             chat.conversationId === item.conversationId &&
             chatBelongsToStation(chat, conversationConnection),
         )?.[0]);
-    if (id) requestComposerFocus(id);
+    if (!id) return false;
+    requestComposerFocus(id);
+    return true;
   };
   const openPaletteChatInDock = (item: (typeof taskItems)[number]) => {
-    if (item.environmentId) return;
+    if (item.environmentId) return false;
     if (isFullscreenPlacement) {
       if (
         item.controlMode === 'read-only-attached' &&
@@ -5929,13 +5962,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             sessionId: item.orchestrationThreadId,
           }),
         );
-        return;
+        return false;
       }
       const selected = item.conversationId ?? item.chatSessionId;
       if (inChatsRoute) {
         revealChatInDock(selected ?? null);
-        focusPaletteChatComposer(item);
-        return;
+        return focusPaletteChatComposer(item);
       }
       if (item.projectSlug && !workFacts.get(item.id)?.station) {
         setProject(item.projectSlug);
@@ -5947,7 +5979,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (isMobile) setDockState(true, true);
     else if (isFullscreenPlacement) setDockState(true, false);
     else applyDockSnap('half');
-    focusPaletteChatComposer(item);
+    return focusPaletteChatComposer(item);
   };
   const paletteProjectSlug =
     routeActiveProjectSlug ?? newChatDefaultProjectSlug;
@@ -6053,7 +6085,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             onActivated: revealCenterChat,
             onSelectChat: (item: (typeof taskItems)[number]) => {
               revealCenterChat();
-              focusPaletteChatComposer(item);
+              return focusPaletteChatComposer(item);
             },
             onOpenInDock: openPaletteChatInDock,
             onOpenDockConversation: (
@@ -6237,27 +6269,36 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             .join(' · ')
                         : undefined
                     }
-                    paletteOpen={paletteOpen}
-                    paletteId={paletteId}
                     paletteAnchor={paletteAnchorRef}
-                    onSwitchChat={openChatPalette}
-                    onBack={
-                      inChatsRoute && chatsRouteId && !showNewChatModal
-                        ? backToChats
-                        : toggleMobileInbox
+                    inbox={
+                      !isMobile && inChatsRoute
+                        ? undefined
+                        : {
+                            column: previewInboxColumn,
+                            open: previewInboxColumn
+                              ? isInboxOpen
+                              : mobileInboxShown,
+                            needsYou: inboxNeedsYou,
+                            working: inboxWorking,
+                            unread: unreadCount,
+                            trigger: inboxTriggerRef,
+                            onToggle: previewInboxColumn
+                              ? toggleInbox
+                              : isMobile &&
+                                  inChatsRoute &&
+                                  chatsRouteId &&
+                                  !showNewChatModal
+                                ? backToChats
+                                : toggleMobileInbox,
+                          }
                     }
                     details={
                       sessionContextAvailable && !showOpeningIdentity
                         ? {
-                            status: previewStatus,
                             open: inChatsRoute
                               ? inspectorTab === 'details'
                               : isSessionContextSheetOpen,
                             inline: inspectorBesideChat,
-                            controlsId:
-                              inspectorBesideChat && inspectorTab
-                                ? inspectorId
-                                : undefined,
                             trigger: sessionContextChipRef,
                             onOpen: openChatDetails,
                           }
@@ -6678,23 +6719,26 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       ref={workspaceRowRef}
                       hidden={!workspaceShown}
                     >
-                      {isMobile && (
+                      {(isMobile || compactDesktopInbox) && (
                         <LazyBoundary
                           load={loadMobileInboxPanel}
                           surface={{ id: 'mobile-inbox', label: 'Chats' }}
                           componentProps={{
                             open: workspaceShown && mobileInboxShown,
-                            toolsHost: mobileInboxToolsHost,
+                            toolsHost: isMobile ? mobileInboxToolsHost : null,
+                            backInHeader: !isMobile,
                             onNewChat: openNewChatDirect,
                             tasks: taskItems,
                             taskQuestionsEnabled,
                             status: chatWorkspace ? workspaceStatus : undefined,
-                            onOpenSearchPalette: chatWorkspace
-                              ? openChatPalette
-                              : undefined,
-                            searchPaletteOpen: chatWorkspace
-                              ? paletteOpen
-                              : undefined,
+                            onOpenSearchPalette:
+                              chatWorkspace && isMobile
+                                ? openChatPalette
+                                : undefined,
+                            searchPaletteOpen:
+                              chatWorkspace && isMobile
+                                ? paletteOpen
+                                : undefined,
                             authority: requestAuthority,
                             pending: taskItemsPending,
                             loadError: taskItemsFailed,
@@ -6730,16 +6774,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           }
                         />
                       )}
-                      {/* The right-mode dock is a ~400px column; the inbox panel's
-                  240px floor would crush the conversation surface, so the
-                  panel (and its toggle) only exist in bottom mode.
-                  station#1797: the panel itself mounts only while
-                  expanded — collapsed means collapsed, with no rail
-                  duplicating the header's own expand/collapse toggle
-                  (the "Show chats/Hide chats" row of the header's More
-                  menu since #1536 F, the single control for this now). */}
                       {workspaceShown &&
-                        !chatWorkspace &&
                         desktopInboxAvailable &&
                         inboxPresence.mounted && (
                           <LazyBoundary
@@ -6749,11 +6784,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ...desktopInboxPanelProps,
                               onNewChat: openNewChatFromDesktopInbox,
                               exiting: inboxPresence.exiting,
+                              maxWidth:
+                                previewInboxColumn &&
+                                workspaceFold?.axis !== 'vertical'
+                                  ? inboxMaxWidth
+                                  : undefined,
                             }}
                             pending={null}
                           />
                         )}
                       {workspaceShown &&
+                        !mobileInboxShown &&
                         activeWorkPanel &&
                         !importedSessionId &&
                         activeSession?.projectSlug &&
@@ -7370,10 +7411,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               details: {
                                 ...sessionContextCardProps,
                                 gitStatus: visibleSessionGit,
-                                status: previewStatus
+                                status: sessionContextStatus
                                   ? {
-                                      tone: previewStatus.tone,
-                                      text: previewStatus.word,
+                                      tone: sessionContextStatus.tone,
+                                      text: sessionContextStatus.word,
                                     }
                                   : null,
                                 onOpenBackgroundTasks: undefined,
@@ -7474,9 +7515,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   load={loadSessionContextSheet}
                   componentProps={{
                     ...sessionContextCardProps,
-                    status: chatWorkspace
-                      ? previewStatus
-                      : sessionContextCardProps.status,
                     runningWork:
                       chatWorkspace &&
                       activeSessionId &&

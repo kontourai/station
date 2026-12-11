@@ -615,9 +615,7 @@ show what **Start** will use:
   To use a different engine in a chat, switch to an Agent that uses it. The
   handoff uses your draft or a catch-up request as the first message.
   If the Agent’s default engine has changed, **Default differs** identifies
-  the change. With **Chat workspace** on, **Chat settings** shows this as a dot
-  in a narrow composer. The panel names the session engine and the Agent
-  default. When the session has ended, **Next turn starts on …** names the next
+  the change. The panel names the session engine and the Agent default. When the session has ended, **Next turn starts on …** names the next
   engine above the message box.
   Chats with an existing engine override can return to their Agent’s defaults
   when the chat is ready for a handoff. A busy or read-only chat can limit when
@@ -886,9 +884,9 @@ and offers quick controls for reasoning and tool details. The inspector also
 holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
 with a recorded patch, choose **Open turn patch** to review it under Changes.
 
-To change engines, open the composer's model picker and choose a model under
-**Switches agent**. **Switch agent** shows what carries over and what starts
-fresh. With **Stage chat Agent changes** enabled,
+To change engines, open **Agent & model**, choose **Agent**, and select an Agent
+that uses the engine you want. **Switch agent** shows what carries over and
+what starts fresh. With **Stage chat Agent changes** enabled,
 confirm the change and send your next message when you are ready. With that
 preview off, confirming starts the switch right away. Use **/model** to pick
 a model on the current engine.
@@ -1133,10 +1131,11 @@ which asks Station once and says what it found. It never sends the message again
 
 With **Chat workspace** enabled in Settings → Advanced → Feature previews,
 open a project in the desktop sidebar to see its chats and channels. Choose
-**Search chats** or select the chat title to open the chat palette. Use
-**Filter chats** beside the sidebar search to set the scope or status. The
-phone Chats panel keeps its status groups and uses the same saved status
-filter. The following dock list controls describe the default workspace.
+**Search chats** to open the chat palette. Use **Filter chats** beside the
+sidebar search to set the scope or status. In the dock, the Chats toggle opens
+a column beside the conversation or a full-height list in narrow spaces. Drag
+the column divider to resize it. On phones, **Back to Chats** opens the grouped
+list with the saved status filter.
 
 In **Chats**, delegated work folds under its recorded parent.
 Expand the subtask count to read the children; children that need you stay
