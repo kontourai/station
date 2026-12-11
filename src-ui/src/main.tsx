@@ -63,7 +63,6 @@ import { LazyNotificationContainer } from './components/notifications/LazyNotifi
 import { StartupHandoff } from './components/StartupHandoff';
 import { UndoableActionShortcut } from './components/undo/UndoableActionShortcut';
 import { ActiveChatsProvider } from './contexts/ActiveChatsContext';
-import { AnalyticsProvider } from './contexts/AnalyticsContext';
 import { ApiBaseProvider } from './contexts/ApiBaseContext';
 import { AuthProvider } from './contexts/AuthContext';
 import { AuthorityQueryProvider } from './contexts/AuthorityQueryContext';
@@ -446,32 +445,30 @@ function renderApp(): void {
                                                 <ActiveChatsProvider>
                                                   <VoiceProviderContext>
                                                     <MessageContextContext>
-                                                      <AnalyticsProvider>
-                                                        <PreviewProvider>
-                                                          <LocaleProvider
-                                                            developmentLocale={
-                                                              developmentLocale
-                                                            }
-                                                          >
-                                                            <RegionModelProvider>
-                                                              <PaneRelationsProvider>
-                                                                <BrandingThemeBridge />
-                                                                <CustomAppearanceBridge />
-                                                                <WorkClaimsProvider>
-                                                                  <ConversationWorkStateProvider>
-                                                                    <InboxDismissUndo>
-                                                                      <UndoableActionShortcut>
-                                                                        <App />
-                                                                      </UndoableActionShortcut>
-                                                                    </InboxDismissUndo>
-                                                                  </ConversationWorkStateProvider>
-                                                                </WorkClaimsProvider>
-                                                              </PaneRelationsProvider>
-                                                            </RegionModelProvider>
-                                                            <LazyNotificationContainer />
-                                                          </LocaleProvider>
-                                                        </PreviewProvider>
-                                                      </AnalyticsProvider>
+                                                      <PreviewProvider>
+                                                        <LocaleProvider
+                                                          developmentLocale={
+                                                            developmentLocale
+                                                          }
+                                                        >
+                                                          <RegionModelProvider>
+                                                            <PaneRelationsProvider>
+                                                              <BrandingThemeBridge />
+                                                              <CustomAppearanceBridge />
+                                                              <WorkClaimsProvider>
+                                                                <ConversationWorkStateProvider>
+                                                                  <InboxDismissUndo>
+                                                                    <UndoableActionShortcut>
+                                                                      <App />
+                                                                    </UndoableActionShortcut>
+                                                                  </InboxDismissUndo>
+                                                                </ConversationWorkStateProvider>
+                                                              </WorkClaimsProvider>
+                                                            </PaneRelationsProvider>
+                                                          </RegionModelProvider>
+                                                          <LazyNotificationContainer />
+                                                        </LocaleProvider>
+                                                      </PreviewProvider>
                                                     </MessageContextContext>
                                                   </VoiceProviderContext>
                                                 </ActiveChatsProvider>
