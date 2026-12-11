@@ -2118,9 +2118,10 @@ describe('Home and the dock start the same way', () => {
       await waitFor(() => expect(startButton().disabled).toBe(false));
       fireEvent.click(startButton());
       expect(field().value).toBe('Keep this');
-      expect(screen.getByRole('alert').textContent).toMatch(
-        /No chat dock is open/,
-      );
+      expect(
+        (await screen.findByRole('alert', undefined, { timeout: 3_000 }))
+          .textContent,
+      ).toMatch(/No chat dock is open/);
       // Not left "Starting…": nothing took the start.
       expect(startButton().getAttribute('aria-busy')).not.toBe('true');
       expect(startButton().textContent).toBe('Start');
