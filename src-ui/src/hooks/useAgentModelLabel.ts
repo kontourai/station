@@ -1,5 +1,5 @@
+import { catalogModelCapabilities } from '../settings/modelPickerSelection';
 import {
-  catalogModelCapabilities,
   MODEL_NOT_REPORTED,
   modelIdentityLabel,
   requestedEffortLabel,

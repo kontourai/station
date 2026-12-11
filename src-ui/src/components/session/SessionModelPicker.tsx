@@ -13,15 +13,15 @@ import {
   useModelPickerPreferences,
 } from '../../settings/modelPickerPreferences';
 import {
+  catalogModelCapabilities,
   chooseModelRoute,
+  groupModelsByCanonicalIdentity,
   modelChoiceKey,
   visibleModelChoices,
 } from '../../settings/modelPickerSelection';
-import {
-  catalogModelCapabilities,
-  groupModelsByCanonicalIdentity,
-  type ModelProviderOption,
-  type SelectableModel,
+import type {
+  ModelProviderOption,
+  SelectableModel,
 } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import {
