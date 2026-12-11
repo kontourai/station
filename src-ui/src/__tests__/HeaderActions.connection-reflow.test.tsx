@@ -786,7 +786,7 @@ describe.skipIf(!chromiumAvailable)(
           );
           return await page.evaluate(() => {
             const badge = document.querySelector<HTMLElement>(
-              'button[aria-label^="Notifications"] .count-pill',
+              'button[aria-label^="Inbox,"] .count-pill',
             );
             const bell = badge?.closest('button');
             if (!badge || !bell) throw new Error('no notification badge');
