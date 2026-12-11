@@ -97,6 +97,10 @@ press leaves the draft textarea focused, the surface opens without moving focus
 and Escape dismisses it from the draft. A keyboard-focused trigger opens the
 modal surface with its usual focus management.
 
+A surface that owns focus on close can set `restoreFocusOnClose={false}`.
+Open chat uses this to return focus to its opener on dismissal and move focus
+to the selected chat's composer when it becomes ready.
+
 A consumer may keep its content mounted with `open={false}` to preserve a
 pending decision. The closed surface is hidden, is not a `dialog` (no role, no
 modal claim, `inert`), and releases dialog history and focus; reopening reuses
