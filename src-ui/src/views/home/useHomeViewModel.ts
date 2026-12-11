@@ -48,6 +48,7 @@ import {
   stationViewReadQueryOptions,
 } from '../../lib/queryDefaults';
 import type { NavigationView } from '../../types';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { withConversationInventory } from './conversation-inventory-facts';
 import {
   buildHomeWorkItems,
@@ -235,8 +236,8 @@ function useHomeWorkData(): HomeWorkData {
                   [
                     id,
                     query.dataUpdatedAt,
-                    query.error instanceof Error
-                      ? query.error.message
+                    query.error
+                      ? describeStationFailure(query.error).title
                       : undefined,
                   ],
                 ]

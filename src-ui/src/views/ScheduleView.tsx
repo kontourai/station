@@ -33,6 +33,7 @@ import {
   useToggleJob,
 } from '../hooks/useScheduler';
 import { errorText } from '../utils/errorText';
+import { describeStationFailure } from '../utils/stationFailure';
 import { TableFilter } from './SortableTable';
 import {
   duplicateAutomationPrefill,
@@ -315,7 +316,9 @@ export function ScheduleView() {
           refreshFailed
             ? [
                 jobsUpdatedAt,
-                jobsFailure instanceof Error ? jobsFailure.message : undefined,
+                jobsFailure
+                  ? describeStationFailure(jobsFailure).title
+                  : undefined,
               ]
             : null,
           runsHeldFailed

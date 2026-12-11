@@ -103,7 +103,13 @@ export function ProjectCheckoutStaleCallout({
  * or when there is nothing to compare (no git checkout, a detached HEAD, no
  * upstream).
  */
-export function ProjectCheckoutFreshnessNotice({ slug }: { slug: string }) {
+export function ProjectCheckoutFreshnessNotice({
+  slug,
+  projectName,
+}: {
+  slug: string;
+  projectName: string;
+}) {
   const enabled = useSurfaceVisibilityFlags().has(
     PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
   );
@@ -117,21 +123,21 @@ export function ProjectCheckoutFreshnessNotice({ slug }: { slug: string }) {
     `checkout-freshness:${slug}`,
     freshness?.status === 'stale'
       ? {
-          label: `Stale checkout for ${slug}`,
+          label: `Stale checkout for ${projectName}`,
           fingerprint: JSON.stringify([
             freshness.branch,
             freshness.upstream,
             freshness.behind,
             freshness.ahead,
             freshness.behindSince,
-            freshness.upstreamFetchedAt,
+            freshness.upstreamCommit,
             [...freshness.staleBecause].sort(),
             freshness.updateCommand,
           ]),
         }
       : freshness?.status === 'unknown' && unchecked
         ? {
-            label: `Checkout freshness unavailable for ${slug}`,
+            label: `Checkout freshness unavailable for ${projectName}`,
             fingerprint: freshness.reason,
           }
         : freshness

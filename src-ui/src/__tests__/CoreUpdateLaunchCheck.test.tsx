@@ -75,8 +75,12 @@ function renderCheck(
     </>,
   );
 }
-function HideUpdateNotice() {
-  const notice = useUpdateNotices().find(({ target }) => target === 'server');
+function HideUpdateNotice({
+  target = 'server',
+}: {
+  target?: 'server' | 'desktop';
+}) {
+  const notice = useUpdateNotices().find((notice) => notice.target === target);
   return notice ? (
     <button type="button" onClick={notice.onHide}>
       Hide until it changes
@@ -132,6 +136,43 @@ function feedResponse(
     json: async () => ({ channel: 'stable', version, releaseUrl }),
   } as Response;
 }
+test('hides a mobile update until the release version changes', async () => {
+  previewEnabled = true;
+  isMobile = true;
+  let version = '2.0.0';
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    feedResponse(version),
+  );
+  const ui = (feedId: number) => (
+    <AuthorityPersistenceContext.Provider
+      value={{
+        status: 'verified',
+        namespace: 'mobile-update-warning-test',
+        observation: null,
+      }}
+    >
+      <CoreUpdateLaunchCheck
+        key={feedId}
+        apiBase="http://station.test"
+        {...feedProps}
+      />
+      <HideUpdateNotice target="desktop" />
+      <HiddenWarnings />
+    </AuthorityPersistenceContext.Provider>
+  );
+  const view = render(ui(1));
+  const hide = { name: 'Hide until it changes' };
+  fireEvent.click(await screen.findByRole('button', hide));
+  const listed = { name: 'Show again: App update available' };
+  expect(screen.queryByRole('button', hide)).toBeNull();
+  expect(screen.getByRole('button', listed)).toBeTruthy();
+
+  version = '3.0.0';
+  view.rerender(ui(2));
+  expect(await screen.findByRole('button', hide)).toBeTruthy();
+  expect(screen.queryByRole('button', listed)).toBeNull();
+});
+
 function expectQueryEnabled(enabled: boolean) {
   expect(useCoreUpdateStatusQuery).toHaveBeenLastCalledWith(
     'http://station.test',

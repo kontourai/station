@@ -587,7 +587,10 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
                 </div>
               </div>
               <div className="project-settings__checkout-freshness">
-                <ProjectCheckoutFreshnessNotice slug={slug} />
+                <ProjectCheckoutFreshnessNotice
+                  slug={slug}
+                  projectName={project?.name ?? form.name}
+                />
               </div>
             </PageSection>
           </div>
@@ -892,7 +895,7 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
                 }
               />
               {activeSection === 'thread-execution' && (
-                <ProjectKeptWorktrees slug={slug} />
+                <ProjectKeptWorktrees slug={slug} projectName={project?.name ?? form.name} />
               )}
             </PageSection>
           </div>

@@ -12,7 +12,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { buildInfo } from '../build-info';
 import {
   BANNER_IDS,
   BANNER_PRIORITY,
@@ -20,7 +19,6 @@ import {
 } from '../contexts/banner-store';
 import { toastStore } from '../contexts/ToastContext';
 import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
-import { useWarningVisibility } from './notifications/hidden-warnings';
 
 interface DeferredCapabilityCopy {
   failureTitle: string;
@@ -107,18 +105,8 @@ export function DeferredCapabilityBoundary({
   const [attempt, setAttempt] = useState(0);
   const bannerId = `${BANNER_IDS.deferredCapability}:${id}`;
 
-  const { hidden, onHide } = useWarningVisibility(
-    bannerId,
-    failure === 'defect' && failurePresentation === 'banner'
-      ? {
-          label: copy.failureTitle,
-          fingerprint: JSON.stringify([buildInfo.commit, copy.failure]),
-        }
-      : undefined,
-  );
-
   useEffect(() => {
-    if (failure !== 'defect' || hidden) {
+    if (failure !== 'defect') {
       bannerStore.dismiss(bannerId);
       return;
     }
@@ -148,9 +136,6 @@ export function DeferredCapabilityBoundary({
           label: 'Reload Station',
           onClick: () => window.location.reload(),
         },
-        ...(onHide
-          ? [{ label: 'Hide until it changes', onClick: onHide }]
-          : []),
       ],
       dismissible: false,
     });
@@ -164,8 +149,6 @@ export function DeferredCapabilityBoundary({
     failure,
     id,
     failurePresentation,
-    hidden,
-    onHide,
   ]);
 
   useLayoutEffect(() => {

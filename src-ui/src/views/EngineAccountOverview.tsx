@@ -507,6 +507,7 @@ function AccountLimits({
             retrying={usage.isFetching}
           >
             {`${accountName}'s allowance couldn't be read. Showing its last reading, from ${clockTime(Date.parse(lastReading.fetchedAt), now)}.`}
+            {reason && <span> {reason}</span>}
           </WarningNote>
         )}
         {hidden && (

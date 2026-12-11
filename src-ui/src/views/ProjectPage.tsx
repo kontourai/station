@@ -29,6 +29,7 @@ import { useGitLog, useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { requestTaskShaping } from '../lib/task-shaping';
 import { errorText } from '../utils/errorText';
+import { describeStationFailure } from '../utils/stationFailure';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import type { WorkspacePaneAvailabilityCatalogEntry } from '../workspace-panes/workspacePaneAvailabilityPresentation';
@@ -716,8 +717,8 @@ function ProjectOperatorPage({
           projectSlug={slug}
           retainedAt={paneCatalog.dataUpdatedAt}
           failure={
-            paneCatalog.error instanceof Error
-              ? paneCatalog.error.message
+            paneCatalog.error
+              ? describeStationFailure(paneCatalog.error).title
               : undefined
           }
           hasData={paneCatalog.data !== undefined}

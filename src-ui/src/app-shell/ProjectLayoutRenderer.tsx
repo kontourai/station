@@ -55,6 +55,7 @@ import {
   type NativePlatformAdapter,
   nativePlatformPromise,
 } from '../platform/native';
+import { describeStationFailure } from '../utils/stationFailure';
 import { LayoutView } from '../views/LayoutView';
 import {
   admitRestoredBrowserPreviewPaneInstance,
@@ -1336,7 +1337,9 @@ export function LayoutStackHost({
         projectSlug={projectSlug}
         retainedAt={catalog.dataUpdatedAt}
         failure={
-          catalog.error instanceof Error ? catalog.error.message : undefined
+          catalog.error
+            ? describeStationFailure(catalog.error).title
+            : undefined
         }
         hasData={catalog.data !== undefined}
         retrying={catalog.isFetching}

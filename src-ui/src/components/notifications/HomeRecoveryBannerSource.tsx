@@ -23,10 +23,10 @@ export function HomeRecoveryBannerSource() {
           label: 'Station recovered from a copy',
           fingerprint: recovery.recoveryId,
         }
-      : recovery?.kind === 'unavailable'
+      : recovery?.kind === 'unavailable' && recovery.reason
         ? {
             label: 'Station recovery status unavailable',
-            fingerprint: recovery.kind,
+            fingerprint: recovery.reason,
           }
         : recovery
           ? null

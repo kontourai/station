@@ -13,6 +13,7 @@ import { ErrorState, SkeletonList } from '../components/state';
 import { useConfig } from '../contexts/ConfigContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { LayoutRenderer } from '../layouts';
+import { describeStationFailure } from '../utils/stationFailure';
 import { getBuiltinWorkspacePaneRenderer } from './builtinWorkspacePaneRegistry';
 import { trackMcpAppDisplayModeDecision } from './mcpAppDisplayModeTelemetry';
 import { PluginWorkspacePaneSDKBoundary } from './PluginWorkspacePaneSDKBoundary';
@@ -220,7 +221,9 @@ export function WorkspacePaneRouteView({
         retainedAt={catalog.dataUpdatedAt}
         failed={catalog.isRefetchError}
         failure={
-          catalog.error instanceof Error ? catalog.error.message : undefined
+          catalog.error
+            ? describeStationFailure(catalog.error).title
+            : undefined
         }
         onRetry={() => void catalog.refetch()}
         retrying={catalog.isFetching}

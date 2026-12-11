@@ -341,7 +341,11 @@ export interface ServerUpdateRunningTurns {
 
 /** Disclosure from this home, not a certificate of transferred execution authority. */
 export type HomeRecoveryDisclosure =
-  | { kind: 'not-restored' | 'unavailable' }
+  | { kind: 'not-restored' }
+  | {
+      kind: 'unavailable';
+      reason?: 'unsafe-record' | 'invalid-record' | 'read-failed';
+    }
   | {
       kind: 'recovered-from-copy';
       recoveryId: string;

@@ -175,6 +175,7 @@ function renderBanner(
             scope={undefined}
             session={{
               id: THREAD,
+              title: 'Weekly planning',
               usageLimitStopped: active ? true : undefined,
             }}
             summary={{
@@ -205,7 +206,7 @@ test('hides the usage limit until its reset changes', async () => {
     screen.getByRole('menuitem', { name: 'Hide until it changes' }),
   );
 
-  const listed = { name: 'Show again: Usage limit reached' };
+  const listed = { name: 'Show again: Usage limit reached · Weekly planning' };
   expect(screen.queryByText('Usage limit reached')).toBeNull();
   expect(screen.getByRole('button', listed)).toBeTruthy();
   answers.read = () => ({

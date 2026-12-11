@@ -84,7 +84,7 @@ export function UsageLimitBanner({
   scope: ApiRequestScope | undefined;
   session: Pick<
     ChatSession,
-    'id' | 'conversationId' | 'currentSessionId' | 'usageLimitStopped'
+    'id' | 'conversationId' | 'currentSessionId' | 'usageLimitStopped' | 'title'
   >;
   summary:
     | Pick<
@@ -117,6 +117,7 @@ export function UsageLimitBanner({
       apiBase={apiBase}
       scope={scope}
       threadId={threadId}
+      chatTitle={session.title}
       snoozeId={session.conversationId || session.id}
       active={active}
       refreshKey={refreshKey}
@@ -128,6 +129,7 @@ function UsageLimitBannerFor({
   apiBase,
   scope,
   threadId,
+  chatTitle,
   snoozeId,
   active,
   refreshKey,
@@ -135,6 +137,7 @@ function UsageLimitBannerFor({
   apiBase: string;
   scope: ApiRequestScope | undefined;
   threadId: string;
+  chatTitle: string;
   /** The chat's inbox item id: "Resume at <reset>" snoozes it until then. */
   snoozeId: string;
   active: boolean;
@@ -175,14 +178,13 @@ function UsageLimitBannerFor({
     `usage-limit:${threadId}`,
     active && recovery && isWaiting(recovery)
       ? {
-          label: 'Usage limit reached',
+          label: `Usage limit reached · ${chatTitle}`,
           fingerprint: JSON.stringify([
             recovery.updatedAt,
             recovery.dueAt,
             recovery.outcome,
             recovery.autoResume,
             recovery.admission?.reason,
-            recovery.admission?.retryAt,
           ]),
         }
       : active && !recovery

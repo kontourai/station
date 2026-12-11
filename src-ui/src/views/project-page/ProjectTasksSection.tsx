@@ -61,6 +61,7 @@ import { requestTaskShaping } from '../../lib/task-shaping';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
+import { describeStationFailure } from '../../utils/stationFailure';
 import {
   LocalTaskDetail,
   ProviderItemDetail,
@@ -893,8 +894,8 @@ export function ProjectTasksSection({
                   id: `project-tasks:${projectId ?? slug}`,
                   label: 'Project tasks could not be refreshed',
                   facts: [
-                    tasksError instanceof Error
-                      ? tasksError.message
+                    tasksError
+                      ? describeStationFailure(tasksError).title
                       : undefined,
                   ],
                 }}

@@ -6,8 +6,10 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { AgentsView } from '../views/AgentsView';
 import { buildAgentsViewEmptyContent } from '../views/agent-editor/agentsViewHelpers';
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 const state = vi.hoisted(() => ({
   listItems: [] as Array<{ id: string; name: string }>,
@@ -16,7 +18,9 @@ const state = vi.hoisted(() => ({
     data: unknown[] | undefined;
     error?: Error;
   },
+  hiddenWarnings: false,
   query: {
+    dataUpdatedAt: 1,
     isLoading: false,
     isError: true,
     error: new Error('agents read failed') as Error | null,
@@ -36,7 +40,9 @@ vi.mock('../contexts/NavigationContext', () => {
 
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => state.query,
-  useFeaturePreviewsQuery: () => ({ data: [] }),
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'hidden-warnings', enabled: state.hiddenWarnings }],
+  }),
   useRegistryItemsQuery: (tab: string) =>
     tab === 'agents' ? state.agentCatalog : { data: undefined },
 }));
@@ -69,6 +75,8 @@ vi.mock('../views/agent-editor/AgentsViewEditorPane', () => ({
 afterEach(cleanup);
 beforeEach(() => {
   state.query.refetch.mockClear();
+  state.hiddenWarnings = false;
+  state.query.dataUpdatedAt = 1;
   state.listItems = [];
   state.agentCatalog = { data: [] };
 });
@@ -130,4 +138,33 @@ test('Agents offers no agent catalogue, even when a source lists agents', () => 
   };
   render(<AgentsView agents={[]} availableModels={[]} onNavigate={vi.fn()} />);
   expect(screen.queryByRole('button', { name: /browse agents/i })).toBeNull();
+});
+
+test('lists the hidden agents warning and restores it when the retained observation changes', () => {
+  state.hiddenWarnings = true;
+  state.listItems = [{ id: 'writer', name: 'Writer' }];
+  const ui = () => (
+    <AuthorityPersistenceContext.Provider
+      value={{
+        status: 'verified',
+        namespace: 'agents-warning-test',
+        observation: null,
+      }}
+    >
+      <AgentsView agents={[]} availableModels={[]} onNavigate={vi.fn()} />
+      <HiddenWarnings />
+    </AuthorityPersistenceContext.Provider>
+  );
+  const { rerender } = render(ui());
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Hide until it changes' }),
+  );
+  expect(screen.queryByText('Couldn’t refresh agents')).toBeNull();
+  const again = { name: 'Show again: Agents could not be refreshed' };
+  expect(screen.getByRole('button', again)).toBeTruthy();
+  expect(screen.getByText('Writer')).toBeTruthy();
+  state.query.dataUpdatedAt += 1;
+  rerender(ui());
+  expect(screen.getByText('Couldn’t refresh agents')).toBeTruthy();
+  expect(screen.queryByRole('button', again)).toBeNull();
 });

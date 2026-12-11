@@ -542,7 +542,9 @@ export function ProjectSidebarBoards({
           Browse apps
         </Button>
       )}
-      {offlineNothingHeld && !collapsed && <HeldReadNote since={0} />}
+      {offlineNothingHeld && boards === undefined && !collapsed && (
+        <HeldReadNote since={0} />
+      )}
       {online && isPending && !failure && (
         <SkeletonList count={2} iconOnly={collapsed} label="Loading apps" />
       )}
@@ -1017,17 +1019,17 @@ export function ProjectSidebarBoards({
           </div>
         );
       })}
-      {failure?.held && visibleRows.length > 0 && !collapsed && (
+      {boards !== undefined && !collapsed && (
         <HeldReadNote
           since={dataUpdatedAt}
-          failed
+          failed={Boolean(failure?.held && visibleRows.length)}
           warning={{
             id: 'sidebar-apps',
             label: 'Apps could not be refreshed',
             facts: [failure?.detail],
           }}
-          retrying={failure.retrying}
-          onRefresh={failure.retryable ? () => void refetch() : undefined}
+          retrying={failure?.retrying}
+          onRefresh={failure?.retryable ? () => void refetch() : undefined}
         />
       )}
       <button

@@ -46,10 +46,6 @@ vi.mock('@kontourai/station-connect', () => ({
   }),
 }));
 
-vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set(),
-}));
-
 const copy = {
   failureTitle: 'Connection recovery is unavailable',
   failure: 'Station could not start connection recovery.',

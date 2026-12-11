@@ -107,7 +107,13 @@ function WorktreeSize({
   );
 }
 
-export function ProjectKeptWorktrees({ slug }: { slug: string }) {
+export function ProjectKeptWorktrees({
+  slug,
+  projectName,
+}: {
+  slug: string;
+  projectName: string;
+}) {
   const scope = useHostRequestAuthorityScope();
   const { navigate } = useNavigation();
   const copy = useCopyToClipboardToast(true);
@@ -131,7 +137,7 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
     `kept-worktrees:${slug}`,
     result.isRefetchError
       ? {
-          label: `Worktree list for ${slug} could not be refreshed`,
+          label: `Worktree list for ${projectName} could not be refreshed`,
           fingerprint: JSON.stringify([
             result.dataUpdatedAt,
             result.error instanceof StationHttpError

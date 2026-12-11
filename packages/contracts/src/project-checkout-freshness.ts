@@ -60,6 +60,8 @@ export interface ProjectCheckoutFacts {
   branch: string;
   /** Upstream ref, short name (`origin/main`). */
   upstream: string;
+  /** The compared upstream commit. Older Stations may omit it. */
+  upstreamCommit?: string;
   /** Commits on the upstream that HEAD lacks. */
   behind: number;
   /** Commits on HEAD that the upstream lacks. */
