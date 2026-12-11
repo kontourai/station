@@ -21,10 +21,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { UsageLimitBanner } from '../components/chat-dock/UsageLimitBanner';
 import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { readSnoozes } from '../utils/activity-snooze-store';
 import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 const API = 'http://localhost:3242';
 const THREAD = 'limited-session';
+const WARNING_NAMESPACE = 'usage-limit-warning-test';
 const NOW = new Date('2026-09-24T21:00:00.000Z');
 const RESET_AT = '2026-09-24T23:00:00.000Z';
 
@@ -163,7 +165,7 @@ function renderBanner(
           <AuthorityPersistenceContext.Provider
             value={{
               status: 'verified',
-              namespace: 'usage-limit-warning-test',
+              namespace: WARNING_NAMESPACE,
               observation: null,
             }}
           >
@@ -398,15 +400,13 @@ describe('UsageLimitBanner (#3157)', () => {
         url: `${API}/api/orchestration/sessions/${THREAD}/usage-limit/resume-at-reset`,
       },
     ]);
-    expect(
-      JSON.parse(localStorage.getItem('station.activity.snoozed') ?? '{}'),
-    ).toEqual({ [THREAD]: Date.parse(RESET_AT) });
+    expect(readSnoozes(Date.now(), WARNING_NAMESPACE)).toEqual({
+      [THREAD]: Date.parse(RESET_AT),
+    });
     // Don't resume clears the snooze again.
     fireEvent.click(button("Don't resume") as HTMLElement);
     await waitFor(() =>
-      expect(
-        JSON.parse(localStorage.getItem('station.activity.snoozed') ?? '{}'),
-      ).toEqual({}),
+      expect(readSnoozes(Date.now(), WARNING_NAMESPACE)).toEqual({}),
     );
   });
 
