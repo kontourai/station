@@ -1,0 +1,11 @@
+{
+  "revision": "261bbd4bc387bc124647ae3a1338b18cb897fa22",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the supervised child environment. Preserving XDG_RUNTIME_DIR allows the emulator endpoint discovery to find Linux runtime files. The private temp directory and credential filtering still apply. With the live emulator, discovery failed without the runtime path and succeeded with it; Station captured a PNG when the discovery record was visible.","inputs":["src-server/services/devices/toolchain/device-hub-supervisor.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the supervised child environment. Preserving XDG_RUNTIME_DIR allows the emulator endpoint discovery to find Linux runtime files. The private temp directory and credential filtering still apply. With the live emulator, discovery failed without the runtime path and succeeded with it; Station captured a PNG when the discovery record was visible.","inputs":["src-server/services/devices/toolchain/device-hub-supervisor.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the supervised child environment. Preserving XDG_RUNTIME_DIR allows the emulator endpoint discovery to find Linux runtime files. The private temp directory and credential filtering still apply. With the live emulator, discovery failed without the runtime path and succeeded with it; Station captured a PNG when the discovery record was visible.","inputs":["src-server/services/devices/toolchain/device-hub-supervisor.ts"]}
+  ]
+}
