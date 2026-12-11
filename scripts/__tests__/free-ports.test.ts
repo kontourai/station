@@ -23,26 +23,31 @@ const nonLoopbackAddress = Object.values(networkInterfaces())
  * happened to draw the unlucky port.
  */
 describe('free-ports', () => {
-  test.skipIf(!nonLoopbackAddress)(
-    'does not allocate a port held on another interface',
-    async () => {
-      const listener = createServer();
-      await new Promise<void>((resolve, reject) => {
-        listener.once('error', reject);
-        listener.listen(0, nonLoopbackAddress, resolve);
-      });
-      try {
-        const address = listener.address();
-        if (!address || typeof address === 'string')
-          throw new Error('Expected an IPv4 listener');
-        expect(await findPreferredPortBlock(address.port, 1)).not.toBe(
-          address.port,
-        );
-      } finally {
-        await new Promise<void>((resolve) => listener.close(() => resolve()));
-      }
-    },
-  );
+  for (const [description, host] of [
+    ['the wildcard address', '0.0.0.0'],
+    ['another interface', nonLoopbackAddress],
+  ]) {
+    test.skipIf(!host)(
+      `does not allocate a port held on ${description}`,
+      async () => {
+        const listener = createServer();
+        await new Promise<void>((resolve, reject) => {
+          listener.once('error', reject);
+          listener.listen(0, host, resolve);
+        });
+        try {
+          const address = listener.address();
+          if (!address || typeof address === 'string')
+            throw new Error('Expected an IPv4 listener');
+          expect(await findPreferredPortBlock(address.port, 1)).not.toBe(
+            address.port,
+          );
+        } finally {
+          await new Promise<void>((resolve) => listener.close(() => resolve()));
+        }
+      },
+    );
+  }
 
   test('does not throw when a preferred block would run past the top of the range', async () => {
     // 65530 leaves only 6 ports below the ceiling, so a block of 8 must step

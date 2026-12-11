@@ -2,19 +2,22 @@
  * Shared free-port allocation for test/dev harnesses that boot Station
  * instances, so each harness does not hand-roll or hardcode its own ports.
  */
-import { createServer } from 'node:http';
+import { createServer } from 'node:net';
+import { networkInterfaces } from 'node:os';
 
-// Match Station's wildcard bind. On macOS, a loopback probe can succeed
-// even while a service on another interface prevents Station from binding.
-const probeHost = '0.0.0.0';
+const wildcardHost = '0.0.0.0';
 
 /** Allocate a single free port (OS-assigned ephemeral, then released). */
 export async function findFreePort() {
+  return findFreePortBlock(1);
+}
+
+function allocateEphemeralPort() {
   return new Promise((resolve, reject) => {
     const server = createServer();
     server.unref();
     server.on('error', reject);
-    server.listen(0, probeHost, () => {
+    server.listen(0, wildcardHost, () => {
       const address = server.address();
       if (!address || typeof address === 'string') {
         server.close(() => reject(new Error('Failed to allocate a port')));
@@ -35,11 +38,33 @@ async function isPortAvailable(port) {
   // simply unavailable lets the caller move on to another block, which is what
   // every call site already does when a port is taken.
   if (!Number.isInteger(port) || port < 1 || port > 65535) return false;
+  if (!(await canBind(port, wildcardHost))) return false;
+
+  // macOS can allow an overlapping wildcard bind when an existing listener
+  // is bound to a specific address. Probe Station's wildcard and each local
+  // IPv4 address separately to catch both kinds of collision.
+  const addresses = new Set(
+    Object.values(networkInterfaces())
+      .flat()
+      .flatMap((address) =>
+        address?.family === 'IPv4' ? [address.address] : [],
+      ),
+  );
+  const checks = await Promise.all(
+    [...addresses].map((address) => canBind(port, address)),
+  );
+  return checks.every(Boolean);
+}
+
+function canBind(port, host) {
   return new Promise((resolve) => {
     const server = createServer();
     server.unref();
-    server.on('error', () => resolve(false));
-    server.listen(port, probeHost, () => {
+    server.on('error', (error) => {
+      // An interface may disappear after enumeration.
+      resolve(host !== wildcardHost && error.code === 'EADDRNOTAVAIL');
+    });
+    server.listen(port, host, () => {
       server.close(() => resolve(true));
     });
   });
@@ -48,7 +73,7 @@ async function isPortAvailable(port) {
 /** Allocate `size` contiguous free ports; returns the block start. */
 export async function findFreePortBlock(size) {
   for (let attempt = 0; attempt < 100; attempt += 1) {
-    const start = await findFreePort();
+    const start = await allocateEphemeralPort();
     const checks = await Promise.all(
       Array.from({ length: size }, (_, offset) =>
         isPortAvailable(start + offset),
