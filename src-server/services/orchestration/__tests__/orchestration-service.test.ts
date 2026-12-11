@@ -16783,7 +16783,7 @@ describe('OrchestrationService', () => {
     const eventStore = new EventStore(
       join(makeReadModelCacheDir(label), 'orchestration.sqlite'),
     );
-    const service = new OrchestrationService({
+    const service = new RawOrchestrationService({
       adapterRegistry: createRegistry([new FakeAdapter('claude')]),
       eventBus: new EventBus(),
       eventStore,
