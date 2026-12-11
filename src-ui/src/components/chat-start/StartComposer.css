@@ -390,10 +390,6 @@
   gap: var(--k-space-2);
 }
 .start-composer__workspace {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-space-1);
   height: 28px;
   min-width: 0;
   border: 1px solid var(--k-line);
@@ -404,16 +400,6 @@
   font: inherit;
   font-size: var(--k-text-sm);
   white-space: nowrap;
-}
-.start-composer__workspace::before {
-  position: absolute;
-  inset: calc(-1 * var(--k-space-2)) 0;
-  content: "";
-}
-.start-composer__workspace svg {
-  width: var(--k-space-4);
-  height: var(--k-space-4);
-  flex: none;
 }
 .start-composer__workspace:not(:disabled):hover {
   background: var(--k-panel);
@@ -427,10 +413,6 @@
   > .start-composer__tools:has(.start-composer__workspace) {
   flex-shrink: 1;
   min-width: 0;
-}
-.start-composer__workspace span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .start-composer__tools:empty {
   display: none;

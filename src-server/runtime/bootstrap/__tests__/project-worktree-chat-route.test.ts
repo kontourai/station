@@ -20,11 +20,16 @@ import {
   CLIENT_ORIGIN_HEADER,
   serializeClientReportedOrigin,
 } from '@kontourai/station-contracts/client-origin';
+import { summarizeManagedPolicy } from '@kontourai/station-contracts/managed-policy';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import type {
   ProjectWorktreesRead,
   WorkspaceIsolationMode,
 } from '@kontourai/station-contracts/workspace-isolation';
+import {
+  decodeManagedPolicy,
+  managedPolicyDigest,
+} from '@kontourai/station-shared/managed-policy';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
@@ -32,6 +37,7 @@ import {
   TerminalHandoffAdapter,
 } from '../../../__test-utils__/scripted-continuity-adapter.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { installManagedAppSettings } from '../../../domain/managed-settings.js';
 import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
 import { createWorktreeOutputSettlementRoutes } from '../../../routes/orchestration/worktree-output-settlement.js';
 import { createProjectWorktreeRoutes } from '../../../routes/projects/project-worktree-routes.js';
@@ -74,6 +80,7 @@ describe('Project worktrees through the chat route', () => {
       for (const runtime of runtimes.splice(0).reverse())
         await runtime.shutdown();
     } finally {
+      installManagedAppSettings(null);
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
     }
@@ -333,6 +340,89 @@ describe('Project worktrees through the chat route', () => {
       .toMatchObject({ turnId: data.providerTurnId });
     return data.sessionId;
   }
+
+  test('refuses a forced new worktree under a managed current-checkout lock', async () => {
+    const station = chatStation(
+      projectFixture(),
+      0,
+      { enabled: true },
+      'shared',
+    );
+    const location = '/test/workspace-policy.json';
+    const document = decodeManagedPolicy(location, {
+      kind: 'value',
+      value: {
+        schemaVersion: 1,
+        organization: 'Acme',
+        settings: {
+          defaultWorkspaceIsolation: { value: 'shared', locked: true },
+        },
+      },
+    });
+    installManagedAppSettings({
+      source: { kind: 'test-override', location },
+      document,
+      digest: managedPolicyDigest(document),
+      summary: summarizeManagedPolicy(document),
+    });
+
+    const response = await station.send('managed-chat', 'start', 'worktree');
+    expect(response.status, await response.clone().text()).toBe(403);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      code: 'managed_setting_locked',
+      key: 'defaultWorkspaceIsolation',
+    });
+    expect(station.adapter.starts).toHaveLength(0);
+  });
+
+  test.each(['not-git', 'commit'] as const)(
+    'reports %s availability for a current-checkout Project through chat-defaults',
+    async (worktreeBase) => {
+      const fixture = projectFixture();
+      const workingDirectory =
+        worktreeBase === 'commit'
+          ? fixture.repo
+          : join(fixture.repo, '..', 'folder');
+      if (worktreeBase === 'not-git') mkdirSync(workingDirectory);
+      const runtime = new StationRuntime({
+        projectHomeDir: fixture.home,
+        port: 0,
+        logLevel: 'error',
+      });
+      runtimes.push(runtime);
+      await runtime.initialize();
+      const { credential } =
+        await runtime['environmentSecurityService'].initialize();
+      const { slug } = await runtime['projectService'].createProject({
+        name: 'Shared checkout Project',
+        slug: 'shared-checkout',
+        workingDirectory,
+        defaultWorkspaceIsolation: 'shared',
+      });
+
+      async function readDefaults() {
+        const response = await runtime['codexToolDispatch']!(
+          new Request(`http://127.0.0.1/api/projects/${slug}/chat-defaults`, {
+            headers: { Authorization: `Bearer ${credential}` },
+          }),
+        );
+        expect(response.status, await response.clone().text()).toBe(200);
+        return (await response.json()).data;
+      }
+
+      expect(await readDefaults()).not.toHaveProperty('workspaceChoice');
+      await runtime['featurePreviews'].setEnabled(
+        'start-workspace-choice',
+        true,
+      );
+      expect(await readDefaults()).toHaveProperty('workspaceChoice', {
+        defaultMode: 'shared',
+        locked: false,
+        worktreeBase,
+      });
+    },
+  );
 
   test('refuses a workspace override while off and starts in the current checkout when enabled', async () => {
     const project = projectFixture();

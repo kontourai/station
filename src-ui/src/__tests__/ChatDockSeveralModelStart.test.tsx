@@ -2309,13 +2309,20 @@ test.each([false, true])(
       };
     await openDraft({ runSetup: false });
     const form = screen.getByRole('form', { name: 'Start work' });
-    const chip = within(form).queryByRole('switch', { name: 'Workspace' });
+    const chip = within(form).queryByRole('combobox', { name: 'Workspace' });
     if (enabled) {
-      fireEvent.click(within(form).getByRole('switch', { name: 'Workspace' }));
+      fireEvent.change(
+        within(form).getByRole('combobox', { name: 'Workspace' }),
+        {
+          target: { value: 'shared' },
+        },
+      );
       expect(
-        within(form).getByRole('switch', { name: 'Workspace', checked: false })
-          .textContent,
-      ).toContain('Current checkout');
+        within(form).getByRole('option', {
+          name: 'Current checkout',
+          selected: true,
+        }),
+      ).toBeTruthy();
     } else {
       expect(chip).toBeNull();
     }
@@ -2340,13 +2347,12 @@ test('starts a new worktree from a shared-default Project and offers Add model a
     worktreeBase: 'commit',
   };
   await openDraft({ runSetup: false });
-  fireEvent.click(
-    screen.getByRole('switch', { name: 'Workspace', checked: false }),
-  );
+  fireEvent.change(screen.getByRole('combobox', { name: 'Workspace' }), {
+    target: { value: 'worktree' },
+  });
   expect(
-    screen.getByRole('switch', { name: 'Workspace', checked: true })
-      .textContent,
-  ).toContain('New worktree');
+    screen.getByRole('option', { name: 'New worktree', selected: true }),
+  ).toBeTruthy();
   expect(screen.getByText('Runs in a new worktree')).toBeTruthy();
   await openAddModel();
   expect(await screen.findByRole('button', { name: /^Model B/ })).toBeTruthy();
@@ -2368,11 +2374,17 @@ test.each([
     fixture.worktreeBase = undefined;
     fixture.workspaceChoice = { defaultMode: 'shared', locked, worktreeBase };
     await openDraft({ runSetup: false });
-    const chip = screen.getByRole('switch', {
-      name: 'Workspace',
-      checked: false,
-    });
-    expect(chip).toHaveProperty('disabled', true);
+    const chip = screen.getByRole('combobox', { name: 'Workspace' });
+    expect(chip).toHaveProperty('disabled', locked);
+    expect(
+      within(chip).getByRole('option', {
+        name: 'Current checkout',
+        selected: true,
+      }),
+    ).toBeTruthy();
+    expect(
+      within(chip).getByRole('option', { name: 'New worktree' }),
+    ).toHaveProperty('disabled', !locked);
     expect(chip.getAttribute('aria-describedby')).toBe(
       screen.getByText(reason).id,
     );
@@ -2380,6 +2392,51 @@ test.each([
     expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
   },
 );
+
+test('allows a single start and hides Add model when the worktree base is unchecked', async () => {
+  fixture.workspacePreview = true;
+  fixture.worktreeBase = 'unchecked';
+  fixture.workspaceChoice = {
+    defaultMode: 'worktree',
+    locked: false,
+    worktreeBase: 'unchecked',
+  };
+  await openDraft({ runSetup: false });
+  const start = screen.getByRole('button', { name: 'Start' });
+  expect(start).toHaveProperty('disabled', false);
+  openRunSettings();
+  expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  fireEvent.click(start);
+  await waitFor(() => expect(starts).toHaveLength(1));
+  await act(async () => answer(0, 'worktree'));
+});
+
+test('describes why the workspace choice is disabled during a pending start', async () => {
+  fixture.sendAnother = true;
+  fixture.workspacePreview = true;
+  fixture.workspaceChoice = {
+    defaultMode: 'worktree',
+    locked: false,
+    worktreeBase: 'commit',
+  };
+  await openDraft({ runSetup: false });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Send and start another' }),
+  );
+  await waitFor(() => expect(starts).toHaveLength(1));
+  const chip = screen.getByRole('combobox', { name: 'Workspace' });
+  expect(chip).toHaveProperty('disabled', true);
+  expect(
+    within(chip).getByRole('option', { name: 'New worktree', selected: true }),
+  ).toBeTruthy();
+  const reason = screen.getByText(
+    'Starting this chat. Wait before editing the draft.',
+  );
+  expect(chip.getAttribute('aria-describedby')).toBe(reason.id);
+  expect(draftField().getAttribute('aria-describedby')).toBe(reason.id);
+  await act(async () => answer(0, 'worktree'));
+});
 
 test('keeps a several-model draft unsent when its branch has no commit at Start', async () => {
   const refresh = await selectSeveral();

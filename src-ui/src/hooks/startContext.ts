@@ -36,23 +36,22 @@ export function useStartWorkspaceChoice(
   const selected = choice.context === context ? choice.mode : undefined;
   const mode = availability && !availability.locked ? selected : undefined;
   const currentMode = mode ?? availability?.defaultMode;
-  const disabledReason = availability?.locked
+  const lockedReason = availability?.locked
     ? 'Workspace is managed by your organization.'
-    : currentMode === 'shared'
-      ? worktreeUnavailableReason(availability?.worktreeBase)
-      : undefined;
+    : undefined;
+  const unavailableReason = worktreeUnavailableReason(
+    availability?.worktreeBase,
+  );
   return {
     mode,
     reset: () => setChoice({ context, mode: undefined }),
     control: currentMode
       ? {
           mode: currentMode,
-          disabledReason,
-          toggle: () =>
-            setChoice({
-              context,
-              mode: currentMode === 'shared' ? 'worktree' : 'shared',
-            }),
+          lockedReason,
+          unavailableReason,
+          onChange: (mode: WorkspaceIsolationMode) =>
+            setChoice({ context, mode }),
         }
       : undefined,
   };
@@ -68,8 +67,6 @@ function worktreeUnavailableReason(
       return 'Make a first commit to start in a new worktree.';
     case 'not-git':
       return 'A new worktree requires a Git repository.';
-    case 'unchecked':
-      return 'Station could not check this repository.';
     default:
       return undefined;
   }

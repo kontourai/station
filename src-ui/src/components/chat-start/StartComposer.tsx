@@ -34,13 +34,7 @@ import { ComposerChoice } from '../ComposerChoice';
 import { ComposerRunControl } from '../ComposerRunControl';
 import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
-import {
-  ArrowDownGlyph,
-  BranchGlyph,
-  CloseGlyph,
-  FolderGlyph,
-  LockGlyph,
-} from '../icons/Glyph';
+import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { Skeleton } from '../state';
 import { VoiceOrb } from '../voice/VoiceOrb';
@@ -390,8 +384,9 @@ export function StartComposer({
   modelChips?: ReactNode;
   workspace?: {
     mode: WorkspaceIsolationMode;
-    disabledReason?: string;
-    toggle: () => void;
+    lockedReason?: string;
+    unavailableReason?: string;
+    onChange: (mode: WorkspaceIsolationMode) => void;
   };
   project: StartProjectChip;
   onOpenProject: (trigger: HTMLElement) => void;
@@ -528,6 +523,8 @@ export function StartComposer({
   const blockedReasonId = useId();
   const pendingReasonId = useId();
   const workspaceReasonId = useId();
+  const workspaceReason =
+    workspace?.lockedReason ?? workspace?.unavailableReason;
   const projectControl = (
     <>
       {project.status === 'ready' && (
@@ -785,43 +782,34 @@ export function StartComposer({
                 )}
               {firstRun && projectControl}
               {workspace && (
-                <button
-                  type="button"
+                <select
                   className="start-composer__workspace"
-                  role="switch"
                   aria-label="Workspace"
-                  aria-checked={workspace.mode === 'worktree'}
                   aria-describedby={
                     pending || promptReadOnly
                       ? pendingReasonId
-                      : workspace.disabledReason
+                      : workspaceReason
                         ? workspaceReasonId
                         : undefined
                   }
                   disabled={
-                    pending ||
-                    promptReadOnly ||
-                    Boolean(workspace.disabledReason)
+                    pending || promptReadOnly || Boolean(workspace.lockedReason)
                   }
-                  title={
-                    workspace.disabledReason ??
-                    (workspace.mode === 'worktree'
-                      ? 'Separate folder on a new branch'
-                      : 'Shares files with other work')
+                  value={workspace.mode}
+                  onChange={(event) =>
+                    workspace.onChange(
+                      event.target.value === 'worktree' ? 'worktree' : 'shared',
+                    )
                   }
-                  onClick={workspace.toggle}
                 >
-                  {workspace.mode === 'worktree' ? (
-                    <BranchGlyph />
-                  ) : (
-                    <FolderGlyph />
-                  )}
-                  <span>
-                    {workspace.mode === 'worktree'
-                      ? 'New worktree'
-                      : 'Current checkout'}
-                  </span>
-                </button>
+                  <option value="shared">Current checkout</option>
+                  <option
+                    value="worktree"
+                    disabled={Boolean(workspace.unavailableReason)}
+                  >
+                    New worktree
+                  </option>
+                </select>
               )}
             </span>
             {!startBlockedReason && (
@@ -953,9 +941,9 @@ export function StartComposer({
       {(!hideLocation || workspace) && (
         <div className="start-composer__location">
           {!hideLocation && stationControl}
-          {workspace?.disabledReason ? (
+          {workspaceReason ? (
             <span id={workspaceReasonId} className="start-composer__folder">
-              {workspace.disabledReason}
+              {workspaceReason}
             </span>
           ) : workspace?.mode === 'worktree' ? (
             <span className="start-composer__folder">

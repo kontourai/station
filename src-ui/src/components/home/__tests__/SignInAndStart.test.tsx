@@ -1554,17 +1554,22 @@ describe('Every step is bound to the attempt and what was asked for', () => {
       renderHome();
       fireEvent.change(message(), { target: { value: DRAFT } });
       if (enabled) {
-        fireEvent.click(
-          await screen.findByRole('switch', {
-            name: 'Workspace',
-            checked: true,
-          }),
+        fireEvent.change(
+          await screen.findByRole('combobox', { name: 'Workspace' }),
+          {
+            target: { value: 'shared' },
+          },
         );
         expect(
-          screen.getByRole('switch', { name: 'Workspace', checked: false }),
+          screen.getByRole('option', {
+            name: 'Current checkout',
+            selected: true,
+          }),
         ).toBeTruthy();
       } else {
-        expect(screen.queryByRole('switch', { name: 'Workspace' })).toBeNull();
+        expect(
+          screen.queryByRole('combobox', { name: 'Workspace' }),
+        ).toBeNull();
       }
       fireEvent.click(
         await screen.findByRole('button', { name: 'Sign in and start' }),
