@@ -251,6 +251,7 @@ import {
 } from '../../services/orchestration/orchestration-stream-presence.js';
 import type {
   PeerDelegationRecovery,
+  PeerDispatchAttempt,
   PeerDispatchRequest,
   PeerDispatchReservation,
 } from '../../services/orchestration/peer-delegation-recovery.js';
@@ -1783,10 +1784,12 @@ type DelegatedTaskListRequest = z.infer<typeof delegatedTaskListQuerySchema> & {
   userId: string;
 };
 
-type DelegatedTaskReferenceRequest = z.infer<
-  typeof delegatedTaskQuerySchema
+type DelegatedTaskReferenceRequest = Omit<
+  z.infer<typeof delegatedTaskQuerySchema>,
+  'settlementAttemptId'
 > & {
   taskId: string;
+  settlementTurnId?: string;
   userId: string;
   principal?: PrincipalRef;
   clientOrigin?: ClientOrigin;
@@ -5366,7 +5369,7 @@ export function createOrchestrationRoutes(
       const shouldRecoverPeer =
         canRecoverPeer &&
         (existingAttempt || deps.peerDelegationRecoveryEnabled?.());
-      let reservedPeer = false;
+      let reservedPeer: PeerDispatchAttempt | undefined;
       const peerAttemptRecovery: DelegateTaskRequest['peerAttemptRecovery'] =
         shouldRecoverPeer && senderRequest
           ? {
@@ -5384,8 +5387,12 @@ export function createOrchestrationRoutes(
                     attempt.attemptId,
                     attempt.environmentId,
                   );
-                reservedPeer = true;
+                reservedPeer = attempt;
                 return attempt.attemptId;
+              },
+              confirm(taskId, turnId) {
+                if (reservedPeer)
+                  peerRecovery?.confirm(reservedPeer, taskId, turnId);
               },
             }
           : undefined;

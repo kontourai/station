@@ -63,9 +63,10 @@ attempt ID for this record. A repeat of the same request key uses the
 original record without sending a second create. Changed intent or destination
 requires a separate operator decision. A storage refusal starts no remote work.
 
-After restart the sender can look up the original attempt using the same peer
-credential and address. Only an accepted claim with its initial turn can arm
-result delivery to the recorded parent. A missing, preparing, unreachable, or
+A confirmed reply can arm result delivery to the recorded parent. After a lost
+reply or restart, the sender looks up the original attempt using the same peer
+credential and address. Only an accepted claim with its initial turn can restore
+that watch. A missing, preparing, unreachable, or
 unresolved claim remains subject to read-only recovery for up to seven days.
 The sender retains request keys beyond that window to prevent replay. The preview
 holds up to 1,024 records and refuses new work at capacity. Turning it off stops

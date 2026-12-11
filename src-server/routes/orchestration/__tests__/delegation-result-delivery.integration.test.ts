@@ -773,6 +773,7 @@ describe('delegated task result delivery (#3158)', () => {
     });
     const receiver = setup();
     const first = setup(path);
+    const warn = vi.fn<(error: unknown) => void>();
     const recover = (h: Harness) =>
       new PeerDelegationRecovery(h.store.peerDelegationAttemptStore(), {
         parentIsCurrent: (request) =>
@@ -780,34 +781,38 @@ describe('delegated task result delivery (#3158)', () => {
           request.actor.userId === OWNER,
         lookup: (attempt) => inspectRemoteDelegationAttempt(attempt, forwarder),
         arm: (owner) => h.delivery.arm(owner),
-        warn: h.warn,
+        warn,
       });
     const beforeRestart = recover(first);
     let afterRestart: PeerDelegationRecovery | undefined;
     const postAttempts: string[] = [];
     const readAttempts: string[] = [];
+    const readReplies: unknown[] = [];
     let settlementReads = 0;
-    const receiverRoutes = createOrchestrationRoutes({} as never, {
-      eventBus: { subscribe: () => () => {} },
-      logger: { debug: vi.fn() },
-      getUserId: () => OWNER,
-      resolveInboundDelegationDevice: () => ({ id: 'original-grant' }),
-      lookupDelegationAttempt: async (input) => {
-        expect(input.callerDeviceId).toBe('original-grant');
-        return input.attemptId === postAttempts[0]
-          ? { attemptId: input.attemptId, state: 'accepted', taskId, turnId }
-          : { attemptId: input.attemptId, state: 'none' };
-      },
-      observeDelegatedTask: async (input) => ({
-        taskId,
-        currentSessionId: 'a-successor-session',
-        status: 'completed',
-        resultSettlement: receiver.delivery.readChildSettlement(
+    const receiverRoutes = new Hono().route(
+      '/api/orchestration',
+      createOrchestrationRoutes({} as never, {
+        eventBus: { subscribe: () => () => {} },
+        logger: { debug: vi.fn() },
+        getUserId: () => OWNER,
+        resolveInboundDelegationDevice: () => ({ id: 'original-grant' }),
+        lookupDelegationAttempt: async (input) => {
+          expect(input.callerDeviceId).toBe('original-grant');
+          return input.attemptId === postAttempts[0]
+            ? { attemptId: input.attemptId, state: 'accepted', taskId, turnId }
+            : { attemptId: input.attemptId, state: 'none' };
+        },
+        observeDelegatedTask: async (input) => ({
           taskId,
-          input.settlementTurnId,
-        ),
+          currentSessionId: 'a-successor-session',
+          status: 'completed',
+          resultSettlement: receiver.delivery.readChildSettlement(
+            taskId,
+            input.settlementTurnId,
+          ),
+        }),
       }),
-    });
+    );
     vi.stubGlobal('fetch', async (request: string, init?: RequestInit) => {
       const url = new URL(request);
       if (url.pathname === '/.well-known/station/v1') {
@@ -854,14 +859,22 @@ describe('delegated task result delivery (#3158)', () => {
           url.pathname.split('/').at(-1) ?? '',
         );
         readAttempts.push(attemptId);
-        return receiverRoutes.request(url.pathname + url.search, init);
+        const response = await receiverRoutes.request(
+          url.pathname + url.search,
+        );
+        const body = await response.text();
+        readReplies.push({ status: response.status, body: JSON.parse(body) });
+        return new Response(body, {
+          status: response.status,
+          headers: response.headers,
+        });
       }
       expect(decodeURIComponent(url.pathname)).toBe(
         `/api/orchestration/delegations/${taskId}`,
       );
       expect(url.searchParams.get('settlementAttemptId')).toBe(postAttempts[0]);
       settlementReads += 1;
-      return receiverRoutes.request(url.pathname + url.search, init);
+      return receiverRoutes.request(url.pathname + url.search);
     });
     try {
       const unavailable = await routes(first, PARENT, () => 'running', {
@@ -931,10 +944,35 @@ describe('delegated task result delivery (#3158)', () => {
       expect(restarted.starts).toHaveLength(0);
       // Simulate the original credential becoming available again.
       credential = 'first-grant';
-      await vi.advanceTimersByTimeAsync(15_001);
+      await vi.advanceTimersByTimeAsync(15_000);
       await afterRestart.idle();
-      await restarted.delivery.idle();
       expect(readAttempts).toEqual(postAttempts);
+      expect(readReplies).toEqual([
+        {
+          status: 200,
+          body: {
+            success: true,
+            data: {
+              attemptId: postAttempts[0],
+              state: 'accepted',
+              taskId,
+              turnId,
+            },
+          },
+        },
+      ]);
+      expect(warn.mock.calls).toEqual([]);
+      expect(
+        restarted.store
+          .delegationResultStore()
+          .owner(JSON.stringify(['remote', environmentId, taskId])),
+      ).toMatchObject({
+        parentConversationId: PARENT,
+        remoteAttempt: { attemptId: postAttempts[0], turnId },
+      });
+      await vi.advanceTimersByTimeAsync(1);
+      await restarted.delivery.idle();
+      expect(settlementReads).toBe(1);
       expect(restarted.starts).toHaveLength(1);
       expect(restarted.starts[0]?.parentConversationId).toBe(PARENT);
       expect(restarted.starts[0]?.text).toContain('the original result');

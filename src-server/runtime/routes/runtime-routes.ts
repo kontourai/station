@@ -8475,9 +8475,10 @@ export function configureRuntimeRoutes(
           lookup: (attempt) =>
             inspectRemoteDelegationAttempt(attempt, remoteStations),
           arm: (owner) => delegationResults.arm(owner),
-          warn: () =>
+          warn: (error) =>
             context.logger.warn(
               'peer delegation recovery could not reconcile a tracked attempt',
+              { error: errorMessage(error) },
             ),
         },
       );
@@ -9002,6 +9003,12 @@ export function configureRuntimeRoutes(
       generalEventProducer: (c, stream, write, authority) =>
         generalEventProducer(c, stream, write, authority),
       ...(delegationResults ? { delegationResults } : {}),
+      peerDelegationRecovery,
+      peerDelegationRecoveryEnabled: () =>
+        peerDelegationRecoveryPreview?.select({
+          enabled: () => true,
+          disabled: () => false,
+        }) ?? false,
       ...(threadInbox ? { threadInbox } : {}),
       ...(memoryContinuation && threadInbox ? { memoryContinuation } : {}),
       logger: context.logger,
@@ -9450,12 +9457,6 @@ export function configureRuntimeRoutes(
       '/api/orchestration/session-control',
       createSessionAgentControlRoutes({
         delegationResults,
-        peerDelegationRecovery,
-        peerDelegationRecoveryEnabled: () =>
-          peerDelegationRecoveryPreview?.select({
-            enabled: () => true,
-            disabled: () => false,
-          }) ?? false,
         watchPullRequest: (source, projectId, ref, owner) =>
           pullRequestFeedback?.subscribeStatus(source, projectId, ref, owner),
         waiter: sessionTurnWaiter,

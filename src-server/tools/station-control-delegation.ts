@@ -6288,6 +6288,12 @@ export async function delegateTask(
       selectedTarget.kind === 'peer'
         ? normalizeDelegatedIdentity(remoteHandle)
         : remoteHandle;
+    if (
+      input.peerAttemptRecovery &&
+      TASK_SESSION_ID_PATTERN.test(handle.taskId) &&
+      handle.turnId
+    )
+      input.peerAttemptRecovery.confirm(handle.taskId, handle.turnId);
     if (selectedTarget.kind === 'peer' && orchestrationService) {
       orchestrationService.recordPeerDelegationActivityDispatch({
         taskId: handle.taskId,

@@ -27,6 +27,7 @@ export interface PeerDispatchBinding {
 
 export interface PeerDispatchReservation {
   reserve(binding: PeerDispatchBinding): string;
+  confirm(taskId: string, turnId: string): void;
 }
 
 export interface PeerDispatchAttempt
@@ -188,7 +189,7 @@ export class PeerDelegationRecovery {
       arm(
         owner: DelegationResultArm,
       ): 'armed' | 'already-armed' | 'capacity' | 'conflict';
-      warn(): void;
+      warn(error: unknown): void;
     },
   ) {}
 
@@ -209,10 +210,36 @@ export class PeerDelegationRecovery {
     await this.pending;
   }
 
+  confirm(attempt: PeerDispatchAttempt, taskId: string, turnId: string): void {
+    if (this.stopped || !this.ports.parentIsCurrent(attempt)) return;
+    try {
+      const armed = this.ports.arm({
+        childConversationId: JSON.stringify([
+          'remote',
+          attempt.environmentId,
+          taskId,
+        ]),
+        taskId,
+        parentConversationId: attempt.parentConversationId,
+        actor: attempt.actor,
+        remoteEnvironmentId: attempt.environmentId,
+        remoteAttempt: {
+          attemptId: attempt.attemptId,
+          grantBinding: attempt.grantBinding,
+          turnId,
+        },
+      });
+      if (armed === 'armed' || armed === 'already-armed')
+        this.store.finish(attempt.attemptId);
+    } catch (error) {
+      this.ports.warn(error);
+    }
+  }
+
   private reconcile(): void {
     if (this.stopped || this.pending) return;
     this.pending = this.readPending()
-      .catch(() => this.ports.warn())
+      .catch((error: unknown) => this.ports.warn(error))
       .finally(() => {
         this.pending = undefined;
       });
@@ -227,28 +254,11 @@ export class PeerDelegationRecovery {
           const reply = await this.ports.lookup(attempt);
           if (!reply || this.stopped || !this.ports.parentIsCurrent(attempt))
             return;
-          if (reply.kind === 'accepted') {
-            const armed = this.ports.arm({
-              childConversationId: JSON.stringify([
-                'remote',
-                attempt.environmentId,
-                reply.taskId,
-              ]),
-              taskId: reply.taskId,
-              parentConversationId: attempt.parentConversationId,
-              actor: attempt.actor,
-              remoteEnvironmentId: attempt.environmentId,
-              remoteAttempt: {
-                attemptId: attempt.attemptId,
-                grantBinding: attempt.grantBinding,
-                turnId: reply.turnId,
-              },
-            });
-            if (armed === 'capacity' || armed === 'conflict') return;
-          }
-          this.store.finish(attempt.attemptId);
-        } catch {
-          this.ports.warn();
+          if (reply.kind === 'accepted')
+            this.confirm(attempt, reply.taskId, reply.turnId);
+          else this.store.finish(attempt.attemptId);
+        } catch (error) {
+          this.ports.warn(error);
         }
       }),
     );
