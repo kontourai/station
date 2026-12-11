@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { WarningGlyph } from '../../components/icons/Glyph';
 import { useHiddenWarnings } from '../../components/notifications/hidden-warnings';
 import { PageRow } from '../../components/PageRow';
 import { PageSectionGroup } from '../../components/PageSection';
@@ -17,31 +18,36 @@ export function HiddenWarnings() {
           Hidden warnings
         </span>
       }
-      description="Hidden warnings come back if something changes."
     >
       {!warnings.length && (
         <Empty variant="compact" label="All warnings are visible" />
       )}
-      {warnings.map(({ id, label, showAgain }) => (
-        <PageRow
-          key={id}
-          label={label}
-          control={
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label={`Show again: ${label}`}
-              onClick={() => {
-                if (warnings.length === 1) setShowEmpty(true);
-                heading.current?.focus();
-                showAgain();
-              }}
-            >
-              Show again
-            </Button>
-          }
-        />
-      ))}
+      {warnings.length > 0 && (
+        <div role="list" aria-label="Hidden warnings">
+          {warnings.map(({ id, label, showAgain }) => (
+            <div key={id} role="listitem">
+              <PageRow
+                icon={<WarningGlyph />}
+                label={label}
+                control={
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Show again: ${label}`}
+                    onClick={() => {
+                      if (warnings.length === 1) setShowEmpty(true);
+                      heading.current?.focus();
+                      showAgain();
+                    }}
+                  >
+                    Show again
+                  </Button>
+                }
+              />
+            </div>
+          ))}
+        </div>
+      )}
     </PageSectionGroup>
   );
 }
