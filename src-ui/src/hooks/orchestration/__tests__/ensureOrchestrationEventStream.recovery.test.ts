@@ -613,7 +613,7 @@ describe('ensureOrchestrationEventStream recovery (station#2301)', () => {
       );
 
       await vi.waitFor(() => expect(requestsTo(apiBase)).toHaveLength(2), {
-        timeout: 5_000,
+        timeout: 3_500,
       });
       await settle();
       expect(applyOrchestrationSnapshot).toHaveBeenCalledWith(
