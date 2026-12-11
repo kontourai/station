@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-const label = 'first-paint-approved';
+export const FIRST_PAINT_APPROVAL_LABEL = 'first-paint-approved';
 const queueRef =
   /^refs\/heads\/gh-readonly-queue\/main\/pr-([1-9]\d*)-([a-f0-9]{40})$/;
 const commit = /^[a-f0-9]{40}$/;
@@ -24,7 +24,8 @@ export function firstPaintApprovalSource(event, head, commitCount) {
 export function firstPaintLabelApproved(events, maintainers) {
   const lastChange = events.findLast(
     ({ event, label: changed }) =>
-      (event === 'labeled' || event === 'unlabeled') && changed?.name === label,
+      (event === 'labeled' || event === 'unlabeled') &&
+      changed?.name === FIRST_PAINT_APPROVAL_LABEL,
   );
   return (
     lastChange?.event === 'labeled' &&
@@ -71,7 +72,7 @@ export async function readFirstPaintApproval(env, commitCount) {
     pull.state !== 'open' ||
     pull.base?.ref !== 'main' ||
     pull.base?.repo?.full_name !== repository ||
-    !pull.labels?.some(({ name }) => name === label)
+    !pull.labels?.some(({ name }) => name === FIRST_PAINT_APPROVAL_LABEL)
   )
     return false;
 
