@@ -37,7 +37,8 @@ const authority = {
   authorityKey: 'operator',
   isCurrent: () => true,
 };
-vi.mock('../contexts/NavigationContext', () => ({
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
   navigationStore: { navigate: (...args: unknown[]) => navigate(...args) },
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({

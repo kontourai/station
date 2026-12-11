@@ -26,7 +26,8 @@ const { navigate, schedulerJobs } = vi.hoisted(() => ({
   navigate: vi.fn(),
   schedulerJobs: vi.fn<() => { data: SchedulerJob[] }>(() => ({ data: [] })),
 }));
-vi.mock('../contexts/NavigationContext', () => ({
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
   useNavigation: () => ({ navigate }),
 }));
 beforeEach(() => {

@@ -86,7 +86,8 @@ vi.mock('../hooks/useIsMobile', async (original) => ({
 vi.mock('../hooks/useOutboundQueueSnapshot', () => ({
   useOutboundQueueSnapshot: () => ({ status: 'ready', turns: outbox }),
 }));
-vi.mock('../lib/deliveryLookup', () => ({
+vi.mock('../lib/deliveryLookup', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/deliveryLookup')>()),
   recheckOutboundTurn: (...args: unknown[]) => checkDelivery(...args),
 }));
 vi.mock('@kontourai/station-sdk/input-reply', () => ({
@@ -915,7 +916,7 @@ test('each update row has one next action and the scheduler action keeps its dis
   );
 });
 
-test('a Done row shows the delivery flag only for the matching device-local turn and Station', () => {
+test('a Done row shows the delivery flag only for the matching device-local turn and Station', async () => {
   notifications = updates();
   const held: OutboundDispatchTurn = {
     clientTurnId: 'confirmed-key',
@@ -946,9 +947,11 @@ test('a Done row shows the delivery flag only for the matching device-local turn
   view.setOpen(true);
   expect(screen.getByText('Last message may not have arrived')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /Check/ }));
-  expect(checkDelivery).toHaveBeenCalledWith(
-    'confirmed-key',
-    expect.objectContaining({ requestScope: scope, conversationId: 'build' }),
+  await waitFor(() =>
+    expect(checkDelivery).toHaveBeenCalledWith(
+      'confirmed-key',
+      expect.objectContaining({ requestScope: scope, conversationId: 'build' }),
+    ),
   );
 });
 
