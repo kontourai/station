@@ -136,6 +136,8 @@ test.each<{
   }
 
   const reader = new EventStore(database);
+  const resolveContent = vi.spyOn(reader, 'resolveEventContent');
+  const readContent = vi.spyOn(reader, 'readEventContent');
   try {
     const window = reader.listEventWindowByTurn(base.threadId, {
       turnLimit: 1,
@@ -149,6 +151,8 @@ test.each<{
       ).toBe(true);
     }
     if (metadata) expect(window.events[0]?.payload).toMatchObject({ metadata });
+    expect(resolveContent).not.toHaveBeenCalled();
+    expect(readContent).not.toHaveBeenCalled();
     expect(
       projectRuntimeEventsToMessages(
         window.events.map((event) => event.payload),

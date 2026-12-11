@@ -255,6 +255,13 @@ const REVIEWED_PROTOCOL_BRANCHES = [
   },
   {
     file: 'src-server/services/orchestration/event-store.ts',
+    expression: "event.provider !== 'claude'",
+    count: 1,
+    reason:
+      'Selects Claude import compatibility markup for transcript presentation only. It does not change durable rows or event identity.',
+  },
+  {
+    file: 'src-server/services/orchestration/event-store.ts',
     expression: "forkEvent.provider === 'station'",
     count: 1,
     reason:

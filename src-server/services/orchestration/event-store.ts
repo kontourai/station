@@ -5302,9 +5302,9 @@ export class EventStore {
    * batched lookup per thread. Events without `spilledContent` pass through
    * untouched (literal wrappers are still unwrapped).
    */
-  resolveEventContent<
-    T extends Pick<PersistedRuntimeEvent, 'payload' | 'threadId'>,
-  >(events: readonly T[]): T[] {
+  resolveEventContent<T extends PersistedRuntimeEvent>(
+    events: readonly T[],
+  ): T[] {
     const byThread = new Map<string, Set<string>>();
     for (const event of events) {
       if (!event.payload.spilledContent) continue;
@@ -8309,6 +8309,43 @@ export class EventStore {
     return events;
   }
 
+  private readLegacyClaudeNoticeHeaders(
+    threadId: string,
+    digests: readonly string[],
+  ): Map<string, string> {
+    const headers = new Map<string, string>();
+    // Check the envelope in SQLite and return only a bounded header. History
+    // reads retain the original reference and never hydrate the prompt body.
+    const trimmedBody = 'rtrim(body, char(9, 10, 13, 32))';
+    for (let start = 0; start < digests.length; start += 400) {
+      const slice = digests.slice(start, start + 400);
+      const rows = this.retention.read(threadId, (db) =>
+        db
+          .prepare(
+            `SELECT digest, substr(${trimmedBody}, 1, 512) AS header
+           FROM orchestration_event_content
+           WHERE thread_id = ? AND kind = 'string' AND bytes <= 32768
+             AND digest IN (${slice.map(() => '?').join(',')})
+             AND instr(${trimmedBody}, ?) > 0
+             AND instr(${trimmedBody}, ?) = length(${trimmedBody}) - length(?) + 1`,
+          )
+          .all(
+            threadId,
+            ...slice,
+            CLAUDE_NOTICE_END_TAG,
+            CLAUDE_NOTICE_END_TAG,
+            CLAUDE_NOTICE_END_TAG,
+          ),
+      ) as Array<{ digest: string; header: string }>;
+      for (const { digest, header } of rows) {
+        if (header.endsWith(CLAUDE_NOTICE_END_TAG)) headers.set(digest, header);
+        else if (hasLegacyClaudeStatusNoticeHeader(header.trimStart()))
+          headers.set(digest, `${header}\n${CLAUDE_NOTICE_END_TAG}`);
+      }
+    }
+    return headers;
+  }
+
   private projectClaudeTranscriptNotices<
     T extends Pick<
       PersistedRuntimeEvent,
@@ -8334,25 +8371,31 @@ export class EventStore {
         observedAt?.length === 24 && observedAt < '2026-12-09T23:40:10.000Z',
       );
     });
-    const bodies = this.resolveEventContent(
-      candidates.filter(
-        ({ payload: event }) =>
-          event.method === 'turn.started' &&
-          isRuntimeEventContentRef(event.prompt) &&
-          event.prompt.kind === 'string' &&
-          event.prompt.bytes <= 32 * 1024 &&
-          event.prompt.preview.trimStart().startsWith('<task-notification>'),
-      ),
-    );
-    const prompts = new Map(
-      bodies.map(({ payload: event }) => [
-        event.eventId,
-        event.method === 'turn.started' ? event.prompt : undefined,
+    const refsByThread = new Map<string, Set<string>>();
+    for (const { payload: event, threadId } of candidates) {
+      if (
+        event.method !== 'turn.started' ||
+        !isRuntimeEventContentRef(event.prompt) ||
+        event.prompt.kind !== 'string' ||
+        event.prompt.bytes > 32 * 1024 ||
+        !event.prompt.preview.trimStart().startsWith('<task-notification>')
+      )
+        continue;
+      const refs = refsByThread.get(threadId) ?? new Set<string>();
+      refs.add(event.prompt.ref);
+      refsByThread.set(threadId, refs);
+    }
+    const noticeHeaders = new Map(
+      [...refsByThread].map(([threadId, refs]) => [
+        threadId,
+        this.readLegacyClaudeNoticeHeaders(threadId, [...refs]),
       ]),
     );
-    for (const { payload: event } of candidates) {
+    for (const { payload: event, threadId } of candidates) {
       if (event.method !== 'turn.started') continue;
-      const prompt = prompts.get(event.eventId) ?? event.prompt;
+      const prompt = isRuntimeEventContentRef(event.prompt)
+        ? noticeHeaders.get(threadId)?.get(event.prompt.ref)
+        : event.prompt;
       const origin = event.metadata?.origin;
       const hasOrigin =
         origin && typeof origin === 'object' && 'kind' in origin;
@@ -20818,10 +20861,12 @@ function usageTerminalFact(event: PersistedRuntimeEvent): UsageTerminalFact {
   };
 }
 
+const CLAUDE_NOTICE_END_TAG = '</task-notification>';
+
 function hasLegacyClaudeNoticeShape(prompt: unknown): boolean {
   if (typeof prompt !== 'string') return false;
   const text = prompt.trim();
-  const end = '</task-notification>';
+  const end = CLAUDE_NOTICE_END_TAG;
   if (!text.endsWith(end) || text.indexOf(end) !== text.length - end.length)
     return false;
   // Monitor notices carry an event in place of a status and its result body.
@@ -20831,6 +20876,10 @@ function hasLegacyClaudeNoticeShape(prompt: unknown): boolean {
     )
   )
     return true;
+  return hasLegacyClaudeStatusNoticeHeader(text);
+}
+
+function hasLegacyClaudeStatusNoticeHeader(text: string): boolean {
   return /^<task-notification>\r?\n<task-id>[^<\r\n]+<\/task-id>\r?\n(?:<tool-use-id>[^<\r\n]*<\/tool-use-id>\r?\n)?(?:<output-file>[^<\r\n]*<\/output-file>\r?\n)?<status>[^<\r\n]+<\/status>\r?\n<summary>[\s\S]*?<\/summary>\r?\n/.test(
     text,
   );
