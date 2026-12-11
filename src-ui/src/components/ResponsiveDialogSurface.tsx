@@ -98,11 +98,7 @@ export interface ResponsiveDialogSurfaceProps {
    * the un-anchored fallback (edge-docked, scrim-less on desktop).
    */
   anchorRef?: RefObject<HTMLElement | null>;
-  /**
-   * The shared phone-sheet drag handle. On by
-   * default; `false` for a consumer that owns its own grab gesture, so the
-   * sheet never carries two.
-   */
+  /** Defaults to enabled for ordinary dialogs. Opt in for a sheet that keeps its drag handle during confirmation. */
   sheetGesture?: boolean;
   /**
    * Desktop only: while a `popover` opened from inside this surface is open,
@@ -252,6 +248,7 @@ export function ResponsiveDialogInline({
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const opener = useRef(returnFocusTarget);
+  const initialFocus = useRef(getInitialFocus);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -265,12 +262,12 @@ export function ResponsiveDialogInline({
       }
     };
     document.addEventListener('pointerdown', onOutsidePress);
-    getInitialFocus(panel)?.focus();
+    initialFocus.current(panel)?.focus();
     return () => {
       document.removeEventListener('pointerdown', onOutsidePress);
       restoreReturnFocus(returnTo, panel);
     };
-  }, [getInitialFocus]);
+  }, []);
 
   return (
     // biome-ignore lint/a11y/useAriaPropsSupportedByRole: The title and dialog role are set together for a standalone picker.
@@ -347,7 +344,7 @@ function ResponsiveDialogFrame({
   layer,
   historyMode = 'entry',
   anchorRef,
-  sheetGesture = true,
+  sheetGesture = role === 'dialog',
   yieldToChildPopover = false,
 }: ResponsiveDialogSurfaceProps) {
   const inheritedTextareaRef = useContext(ComposerTextarea);
@@ -408,13 +405,9 @@ function ResponsiveDialogFrame({
 
   onCloseRef.current = onClose;
 
-  // Drag the sheet up to expand it, down to close it. Only a dismissible,
-  // ordinary dialog on a phone: an alertdialog asks for a decision a stray
-  // swipe must not make for the user. A consumer with its own grab gesture
-  // opts out.
+  // Drag the sheet up to expand it, down to close it.
   const sheetHandle = useResponsiveSheetGesture({
-    enabled:
-      sheetGesture && isMobile && open && dismissible && role === 'dialog',
+    enabled: sheetGesture && isMobile && open && dismissible,
     overlayRef,
     panelRef,
     onDismiss: () => onCloseRef.current(),

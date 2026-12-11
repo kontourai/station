@@ -464,7 +464,8 @@ describe('ApprovalModeChip', () => {
     await openSheet();
     fireEvent.click(option(/^Full access/));
     const confirmation = screen.getByRole('alertdialog', {
-      name: 'Approval mode',
+      name: 'Turn on full access?',
+      description: /Skips routine approval prompts/,
     });
     const cancel = within(confirmation).getByRole('button', { name: 'Cancel' });
     cancel.focus();
