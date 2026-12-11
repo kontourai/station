@@ -93,6 +93,11 @@
    line, the card radius, elevation 2). Its tone is the icon and nothing else. */
 .toast-card {
   --toast-dismiss-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  --toast-action-clearance: calc(
+    (44px - var(--st-control-h-sm)) /
+    2 +
+    var(--k-space-1)
+  );
   position: relative;
   width: 100%;
   min-width: 0;
@@ -113,7 +118,7 @@
 .toast-card:not(.toast-card--error, .toast-card--turn) {
   padding-inline-end: calc(
     var(--toast-dismiss-size) +
-    max(var(--k-space-1), (44px - var(--st-control-h-sm)) / 2)
+    var(--toast-action-clearance)
   );
 }
 
@@ -276,7 +281,7 @@
 
 :where(.toast-card:not(.toast-card--error))
   > .toast-card__actions:has(> .toast-card__more) {
-  column-gap: max(var(--k-space-2), calc((44px - var(--st-control-h-sm)) / 2));
+  column-gap: max(var(--k-space-2), var(--toast-action-clearance));
 }
 
 /* The plain toast's message and actions share a flex row when they fit.

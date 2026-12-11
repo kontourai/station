@@ -132,6 +132,14 @@
   justify-self: start;
 }
 
+/* The list can clip overflow at its edge beneath the compact Retry. */
+.empty.empty--compact.empty--glyph:has(> .empty__action .button--link) {
+  padding-block-end: max(
+    var(--st-space-label),
+    calc((44px - var(--st-control-h-sm)) / 2 + var(--k-space-1))
+  );
+}
+
 .empty.empty--glyph > .empty__icon {
   width: var(--st-icon);
   height: var(--st-icon);
