@@ -38,7 +38,7 @@ export const OVERVIEW_GLYPH = glyph(
 export const CUSTOMIZE_ITEM_GLYPHS: Readonly<Record<string, ReactNode>> = {
   agents: destinationIcon('agents'),
   station: <StationMarkGlyph />,
-  guidance: destinationIcon('guidance'),
+  skills: destinationIcon('guidance'),
   engines: glyph(
     <>
       <rect x="5" y="5" width="14" height="14" rx="2" />

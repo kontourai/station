@@ -1,22 +1,15 @@
 // Deep import, not the barrel: this module is on the eager entry path and the
 // page-frame barrel also reaches `PageEyebrowTrail`, which only lazy views use.
 import type { PageFrameSpec } from '../components/page-frame/PageFrame';
-import {
-  AGENTS_PANE_ID,
-  readPersistedPaneCollapsed,
-  shouldShowMobileDetailSheet,
-} from '../components/split-pane-metrics';
+import { shouldShowMobileDetailSheet } from '../components/split-pane-metrics';
 import type { NavigationView } from '../types';
-import { resolveGuidanceTab } from '../views/guidance-tab';
 
 /**
  * Which shape the body holds while a route's chunk is in flight.
  *
  * - `split-pane` — list rail + detail pane, and below the mobile breakpoint the
  *   list alone (the stylesheet collapses it, mirroring `SplitPaneLayout.css`).
- * - `detail-sheet` — the detail filling the width, with no list beside it. Two
- *   routes arrive that way: a mobile route that opens an editor, and a desktop
- *   route whose list pane is persisted collapsed.
+ * - `detail-sheet` — a split-pane detail filling the width on mobile.
  * - `region` — one column of content the frame pads and `.content-view`
  *   scrolls.
  * - `unshaped` — the route has no frame, so nothing has told the user which
@@ -31,23 +24,10 @@ type RoutePendingShape = 'split-pane' | 'detail-sheet' | 'region' | 'unshaped';
  * `SPLIT_PANE` constant, because dropping the body inset is what a list rail
  * that runs to the frame edge needs; `fill` alongside it means that rail owns
  * its own height. A route declared that way IS a split pane.
- *
- * Guidance is the one route whose frame cannot answer this. It is a single
- * route with three tabs and one `SPLIT_PANE` spec, but its Commands tab renders
- * a single-column list (`CommandsView`), so the spec alone classifies a third
- * of the route wrongly. The tab is knowable before the chunk loads — it is in
- * the URL, or in the session memory `GuidanceView` itself reads — so this asks
- * `resolveGuidanceTab`, the same resolver the view will ask.
  */
 function baseShape(
-  view: NavigationView,
   spec: PageFrameSpec,
 ): Exclude<RoutePendingShape, 'unshaped'> {
-  if (view.type === 'guidance') {
-    return resolveGuidanceTab(view.tab) === 'commands'
-      ? 'region'
-      : 'split-pane';
-  }
   return spec.flush && spec.body === 'fill' ? 'split-pane' : 'region';
 }
 
@@ -69,41 +49,19 @@ function baseShape(
  * So the overlap is a consequence, not a definition, and any future route whose
  * pane opens on a detail without changing its identity belongs here and not
  * there. Deliberately a switch and not a truthiness test over unknown fields:
- * `plugins`, `review-queue`, `connections-tools` and bare `agents` name no
+ * `plugins`, `review-queue`, `connections-tools` and apps name no
  * record and open on their list. The Providers and Engines lists and a
  * provider's or an engine's page are flow pages, so they are not panes and
  * never reach this question.
  */
 function routeOpensDetailPane(view: NavigationView): boolean {
   switch (view.type) {
-    case 'agent-new':
-    case 'agent-edit':
-    case 'connections-tool-edit':
-      return true;
-    // `/guidance/new` selects `__new__` in the tab's own pane, so any selected
+    // `/skills/new` selects `__new__` in the tab's own pane, so any selected
     // id — including the literal `new` — opens the detail.
     case 'guidance':
       return view.selectedId !== undefined;
     default:
       return false;
-  }
-}
-
-/**
- * The persisted pane the arriving route will mount, or `null` for a route whose
- * pane persists nothing (it always starts expanded).
- *
- * Only the Agents views mount a pane with an id; it is declared once in
- * `split-pane-metrics.ts` and imported by both the view and this file.
- */
-function paneIdForRoute(view: NavigationView): string | null {
-  switch (view.type) {
-    case 'agents':
-    case 'agent-new':
-    case 'agent-edit':
-      return AGENTS_PANE_ID;
-    default:
-      return null;
   }
 }
 
@@ -115,9 +73,7 @@ const PENDING_SELECTION = 'pending-selection';
  *
  * `isMobile` (the split is stacked) comes in as an argument because it is a
  * `matchMedia` subscription — the caller owns it via `useStackedListDetail`,
- * the same hook `SplitPaneLayout` uses, so both read one breakpoint. The two storage reads
- * are made here rather than passed in because they are the same synchronous
- * reads the arriving view will make, from the same keys.
+ * the same hook `SplitPaneLayout` uses, so both read one breakpoint.
  */
 export function routePendingShape(
   view: NavigationView,
@@ -125,7 +81,7 @@ export function routePendingShape(
   isMobile: boolean,
 ): RoutePendingShape {
   if (!spec) return 'unshaped';
-  const base = baseShape(view, spec);
+  const base = baseShape(spec);
   if (base !== 'split-pane') return base;
 
   if (isMobile) {
@@ -141,7 +97,5 @@ export function routePendingShape(
       ? 'detail-sheet'
       : 'split-pane';
   }
-  return readPersistedPaneCollapsed(paneIdForRoute(view))
-    ? 'detail-sheet'
-    : 'split-pane';
+  return 'split-pane';
 }

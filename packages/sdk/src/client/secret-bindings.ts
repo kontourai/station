@@ -303,7 +303,10 @@ export const unbindOAuthClientSecret = oauthClientSecretBinding('unbind');
 export const migrateStoredSecretEnv = (
   apiBase: string,
   integrationId: string,
-  data: Record<string, unknown>,
+  data: {
+    executionReview: string;
+    bindings: Record<string, { bindingId: string; expectedRevision: number }>;
+  },
 ) =>
   request<StoredEnvMigrationOutcome>(
     apiBase,

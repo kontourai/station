@@ -72,13 +72,10 @@
   gap: var(--k-space-2);
 }
 
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  /* Keep the raw mcp.json editor inside the viewport (no horizontal scroll). */
-  .integration__raw-editor {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-  }
+.integration__raw-editor {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 /* Per-server MCP-UI render permission toggle. */
@@ -102,82 +99,113 @@
   opacity: 0.6;
 }
 
-/* ── Integration list icon: glyph + connectivity badge (issue archive#691) ── */
-.integration-list-icon {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.integration-list-icon__status {
-  position: absolute;
-  right: -2px;
-  bottom: -2px;
-  box-shadow: 0 0 0 2px var(--bg-secondary);
-}
-
-.integration-health {
-  display: grid;
-  gap: 0.4rem;
-}
-.integration-health__error {
-  margin: 0;
-  white-space: pre-wrap;
-  color: var(--error-text);
-}
-.integration-tools {
-  display: grid;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-/* CI-R15: the read-only name list rendered when a probe recorded names but no
-   session has opened a client yet, so there is nothing to toggle. Same box as
-   the toggle beside it, minus the interactive affordance. */
-.integration-tool-name {
-  padding: 0.65rem;
-  border: 1px solid var(--border-primary);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-}
-.integration-tool-toggle {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.65rem;
-  border: 1px solid var(--border-primary);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-}
-.integration-tool-toggle--pending {
-  border-color: var(--warning-text);
-  background: color-mix(in srgb, var(--warning-text) 12%, var(--bg-secondary));
-}
-
 /* The account status line sits directly above the sign-in scopes. */
 .integration-account__status {
   margin: 0 0 var(--k-space-4);
 }
 
-/* The tool server editor and the Secret bindings section share one column.
-   Closed, the split pane keeps its ordinary size. Open, the section would
-   otherwise take the whole bounded panel, shrink the pane to nothing and be
-   painted over the editor; so the pane keeps a usable height (never more than
-   the panel) and the column scrolls to reach the section. */
-.integration-editor-stack {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
+.tool-server-page {
+  grid-auto-rows: max-content;
 }
 
-.integration-editor-stack:has(.secret-bindings__disclosure[open])
-  > .split-pane {
-  flex: 1 0 min(32rem, 100%);
+.tool-server-flow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
 }
 
-/* The list's own chrome sits above the rows, as on Skills. */
-.integrations-view__list-actions {
+.tool-server-choice {
   display: flex;
-  padding: 0 var(--k-space-3) var(--k-space-2);
+  min-block-size: 44px;
+}
+
+.tool-server-choice > .cb {
+  flex: 1;
+}
+
+.tool-server-agent-choice {
+  display: grid;
+  align-content: center;
+}
+
+.tool-server-agent-choice > .cb--disabled {
+  min-block-size: 28px;
+}
+
+.tool-server-choice__reason {
+  margin: 0;
+  padding-inline-start: calc(18px + var(--k-space-2));
+}
+
+.tool-server-tool-list {
+  margin-block: 0;
+  padding-inline-start: var(--k-space-5);
+  overflow-wrap: anywhere;
+}
+
+.tool-server-tool-list--choosing,
+.tool-server-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tool-server-tool-list--choosing .cb__label {
+  font-size: inherit;
+}
+
+.page__actions:has(> .tool-server-actions--phone),
+.tool-server-actions--phone,
+.customize-section-frame--tools .page-create-action--inline > button {
+  inline-size: 100%;
+}
+
+.tool-server-actions--phone > button:not(.action-overflow__trigger) {
+  flex: 1 1 0;
+  min-block-size: 44px;
+}
+
+.tool-server-actions--phone > .action-overflow__trigger {
+  flex: 0 0 44px;
+  inline-size: 44px;
+  block-size: 44px;
+}
+
+.tool-server-actions--phone > .action-row__status {
+  flex-basis: 100%;
+}
+
+.tool-server-add-footer {
+  display: grid;
+  inline-size: 100%;
+  justify-items: end;
+  gap: var(--k-space-3);
+}
+
+.tool-server-add-footer__error {
+  justify-self: stretch;
+  margin: 0;
+}
+
+.tool-server-add-actions {
+  display: flex;
+  gap: var(--k-space-3);
+}
+
+.tool-server-add .page-facts dd {
+  overflow-wrap: anywhere;
+}
+
+.tool-server-save-bar {
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--k-space-3);
+  background: var(--k-bg);
+  border-block-start: 1px solid var(--border-primary);
+  padding-block: var(--k-space-3);
 }

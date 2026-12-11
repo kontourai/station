@@ -10,6 +10,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  failFixtureArgumentUrlIteration,
+  fixtureArgumentSecret,
+  legacyArgumentCases,
+} from '../../../contracts/src/__tests__/tool-server-arguments.fixture.js';
 
 vi.mock(
   '@kontourai/station-shared/lifecycle-events',
@@ -512,6 +517,38 @@ ${JSON.stringify(
     expect(existsSync(join(home, 'integrations'))).toBe(false);
   });
 
+  test.each([
+    { shape: 'number', arg: 8080 },
+    { shape: 'null', arg: null },
+    { shape: 'nested array', arg: ['x'] },
+    { shape: 'object', arg: { value: 'x' } },
+  ])(
+    'import refuses a $shape argument with fixed copy before applying any definition',
+    async ({ arg }) => {
+      const source = join(cwd, 'malformed-args.json');
+      writeFileSync(
+        source,
+        JSON.stringify({
+          mcpServers: {
+            valid: { command: 'fixture-tool', args: ['--read-only'] },
+            invalid: {
+              command: 'fixture-tool',
+              args: [arg, `X-API-Key: ${fixtureArgumentSecret}`],
+            },
+          },
+        }),
+      );
+      const { importConfig } = await import('../commands/import.js');
+      await expect(importConfig(source, { projectHome: home })).rejects.toThrow(
+        /^Enter a valid credential-free tool server configuration\.$/,
+      );
+      for (const id of ['valid', 'invalid'])
+        expect(
+          existsSync(join(home, 'integrations', id, 'integration.json')),
+        ).toBe(false);
+    },
+  );
+
   test('validates every credential before writing any credential record', async () => {
     const source = join(cwd, 'atomic-validation.json');
     writeFileSync(
@@ -839,5 +876,152 @@ ${JSON.stringify(
         }),
       ]),
     );
+  });
+
+  test.each(legacyArgumentCases)(
+    'default tool-server export withholds arguments for $shape',
+    async ({ args, throws }) => {
+      const id = 'fixture-reports';
+      const folder = join(home, 'integrations', id);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, 'integration.json'),
+        JSON.stringify({
+          id,
+          kind: 'mcp',
+          transport: 'stdio',
+          command: 'fixture-program',
+          args,
+        }),
+      );
+      const { exportConfig } = await import('../commands/export.js');
+      const parser = throws ? failFixtureArgumentUrlIteration() : undefined;
+      try {
+        const output = exportConfig({
+          format: 'claude-desktop',
+          projectHome: home,
+          includeSecrets: false,
+        });
+        const exported = JSON.parse(output).mcpServers[id];
+        expect(exported).toBeDefined();
+        expect(exported).not.toHaveProperty('args');
+        expect(output).not.toContain(fixtureArgumentSecret);
+      } finally {
+        parser?.mockRestore();
+      }
+    },
+  );
+
+  test('export with secrets still withholds arguments after an unexpected classification failure', async () => {
+    const id = 'fixture-reports';
+    const folder = join(home, 'integrations', id);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, 'integration.json'),
+      JSON.stringify({
+        id,
+        kind: 'mcp',
+        transport: 'stdio',
+        command: 'fixture-program',
+        args: [
+          'https://example.test/?fixture-fault=1',
+          'X-API-Key: ' + fixtureArgumentSecret,
+        ],
+      }),
+    );
+    const { exportConfig } = await import('../commands/export.js');
+    const parser = failFixtureArgumentUrlIteration();
+    try {
+      const output = exportConfig({
+        format: 'claude-desktop',
+        projectHome: home,
+        includeSecrets: true,
+      });
+      expect(JSON.parse(output).mcpServers[id]).toEqual({
+        command: 'fixture-program',
+      });
+      expect(output).not.toContain(fixtureArgumentSecret);
+    } finally {
+      parser.mockRestore();
+    }
+  });
+
+  test('default tool-server export withholds legacy arguments and preserves secure references', async () => {
+    const { ToolServerCredentialStore } = await import(
+      '@kontourai/station-shared/tool-server-credential-store'
+    );
+    const { listIntegrations, writeIntegration } = await import(
+      '../commands/portability-io.js'
+    );
+    const sentinel = 'fx-0paque-export-Value-123';
+    const ref = 'Authorization: Bearer ${T}';
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      for (const [id, args] of [
+        ['legacy', ['before', 'Authorization: Bearer ' + sentinel, 'after']],
+        ['referenced', [ref]],
+      ] as const) {
+        const folder = join(home, 'integrations', id);
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(
+          join(folder, 'integration.json'),
+          JSON.stringify({
+            id,
+            kind: 'mcp',
+            command: 'fixture',
+            args,
+            ...(id === 'referenced' ? { storedEnvNames: ['T'] } : {}),
+          }),
+        );
+      }
+      await new ToolServerCredentialStore(home).upsert(
+        'referenced',
+        'T',
+        sentinel,
+      );
+      const exported = listIntegrations(home);
+      expect(exported[0]).not.toHaveProperty('args');
+      expect(exported[1]).toMatchObject({
+        args: [ref],
+        requiredEnvNames: ['T'],
+      });
+      expect(JSON.stringify(exported)).not.toContain(sentinel);
+      expect(log).toHaveBeenCalledWith(
+        'Withheld tool-server arguments for legacy: argument 2',
+      );
+      expect(JSON.stringify(log.mock.calls)).not.toContain(sentinel);
+      const copied = { ...exported[1], id: 'copied' };
+      await writeIntegration('copied', copied, home);
+      expect(
+        JSON.parse(
+          readFileSync(
+            join(home, 'integrations/copied/integration.json'),
+            'utf8',
+          ),
+        ),
+      ).toMatchObject({
+        args: [ref],
+        requiredEnvNames: ['T'],
+        enabled: false,
+      });
+      const invalid = {
+        id: 'invalid',
+        kind: 'mcp' as const,
+        command: 'fixture',
+        args: ['Cookie: ' + sentinel],
+      };
+      await expect(writeIntegration('invalid', invalid, home)).rejects.toThrow(
+        'credential-free',
+      );
+      expect(
+        existsSync(join(home, 'integrations/invalid/integration.json')),
+      ).toBe(false);
+      expect(
+        listIntegrations(home, true).find(({ id }) => id === 'legacy')
+          ?.args?.[1],
+      ).toContain(sentinel);
+    } finally {
+      log.mockRestore();
+    }
   });
 });

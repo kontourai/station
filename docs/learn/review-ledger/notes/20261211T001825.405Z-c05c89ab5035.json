@@ -1,0 +1,17 @@
+{
+  "revision": "6a34140126f7bedc9f25d502c1be0c8b27cd6ea5",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the Tool servers browser case against the rendered Tools it provides region and the mocked reconnect response. The provider and engine assertions still cover the walkthrough captures. The smoke reference still binds live engine claims to runtime receipts, and the coverage matrix classifies this journey as a browser fixture.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Tool servers browser case against the rendered Tools it provides region and the mocked reconnect response. The provider and engine assertions still cover the walkthrough captures. The smoke reference still binds live engine claims to runtime receipts, and the coverage matrix classifies this journey as a browser fixture.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the Tool servers browser case against the rendered Tools it provides region and the mocked reconnect response. The provider and engine assertions still cover the walkthrough captures. The smoke reference still binds live engine claims to runtime receipts, and the coverage matrix classifies this journey as a browser fixture.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the Tool servers browser case against the rendered Tools it provides region and the mocked reconnect response. The provider and engine assertions still cover the walkthrough captures. The smoke reference still binds live engine claims to runtime receipts, and the coverage matrix classifies this journey as a browser fixture.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Tool servers browser case against the rendered Tools it provides region and the mocked reconnect response. The provider and engine assertions still cover the walkthrough captures. The smoke reference still binds live engine claims to runtime receipts, and the coverage matrix classifies this journey as a browser fixture.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the Tool servers browser case against the rendered Tools it provides region and the mocked reconnect response. The provider and engine assertions still cover the walkthrough captures. The smoke reference still binds live engine claims to runtime receipts, and the coverage matrix classifies this journey as a browser fixture.","inputs":["tests/connections-crud.spec.ts"]}
+  ]
+}

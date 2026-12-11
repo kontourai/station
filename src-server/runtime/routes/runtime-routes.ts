@@ -5166,6 +5166,9 @@ export function configureRuntimeRoutes(
   // GET only: the route has one leaf, and `use` would register every method
   // with the route-coverage guard.
   context.app.get('/api/attachments/:ref', bindConversationReadAuthority);
+  const toolLibrary = runtimeToolLibraryDependencies(context, (request) =>
+    projectMembershipAuthority(request),
+  );
   context.app.route(
     '/agents',
     createAgentRoutes(
@@ -5196,6 +5199,7 @@ export function configureRuntimeRoutes(
       // `never` through this Station's default needs the full-access grant.
       async () =>
         (await context.configLoader.loadAppConfig()).defaultApprovalMode,
+      toolLibrary.reviewAgentTools,
     ),
   );
   context.app.route(
@@ -8773,6 +8777,11 @@ export function configureRuntimeRoutes(
     // Read when a chat asks, after the scheduler below exists.
     ...(hostedTenantRegistry === undefined
       ? {
+          readProposalReceipt: (
+            proposalId: string,
+            personId: string,
+            key: string,
+          ) => schedulerService.readProposalReceipt(proposalId, personId, key),
           conversationAutomations: async (conversationId: string, c: Context) =>
             conversationAutomationsFrom(
               await createSchedulerReadProjection(
@@ -9644,76 +9653,74 @@ export function configureRuntimeRoutes(
 
   const runtimeContext = context.buildRuntimeContext();
 
-  context.app.route(
-    '/api/agents',
-    createEnrichedAgentRoutes({
-      agentMetadataMap: context.agentMetadataMap,
-      activeAgents: context.activeAgents,
-      // The service, not the loader: `getAgent`/`listAgents` are where the
-      // reserved Station identity's engine binding is projected (station#3662
-      // delta H3). One named seam, so the binding is testable rather than a
-      // pair of lambdas a guard can only grep for (delta-2 MEDIUM).
-      ...agentCatalogReadSeam(context.agentService),
-      getActivationFailure: (slug) => context.getAgentActivationFailure?.(slug),
-      getDefaultAgentIds: async () =>
-        new Set(
-          (
-            await loadOrCreateAgentRegistry(context.configLoader)
-          ).defaultAgents.map((agent) => String(agent.id)),
-        ),
-      defaultModel: context.appConfig.defaultModel,
-      defaultTools: {
-        // station#1547: `station-docs` joins the built-in agent's tool-server
-        // list as projected by `GET /api/agents`.
-        //
-        // Scoped honestly: this is a PROJECTION, not the delivery path. It
-        // describes the built-in agent's tools; three other mechanisms
-        // actually deliver them, and this line proves none of them.
-        //
-        //  - Station's own engine gets both via the `defaultSpec` written in
-        //    `runtime-default-agent.ts`.
-        //  - An external engine running the `station` identity gets both via
-        //    `builtinStationAgentSpec` (`session-agent-resolution.ts`), the
-        //    synthetic spec that stands in for the on-disk one a
-        //    registry-default agent does not have —
-        //    `configLoader.loadAgent('station')` throws and `loadAgentSpec`
-        //    maps that to null, so without the synthetic spec the resolver
-        //    would return early. `station-control` still needs the engine's
-        //    matrix to name a `builtinStationControlDelivery` mechanism;
-        //    `station-docs` needs nothing, because it declares no `env`.
-        //  - An ACP engine gets `station-docs` from the runtime grant in
-        //    `acp-adapter.ts` (station#1547 AC5), unconditionally. Since
-        //    station#1684 such an engine CAN carry `station-control` — but
-        //    only when its connected CLI advertises `mcpCapabilities.http`
-        //    at `initialize`, which is a per-connection fact no projection
-        //    can state, so the grant stays unconditional and this list
-        //    stays a projection.
-        //
-        // What remains uncovered is a NON-`station` agent on a capable
-        // engine: a user's own `claude`/`codex` agent is delivered whatever
-        // it authored and nothing more. That is by design, not a gap this
-        // list papers over — it authors its own tools.
-        mcpServers: ['station-control', 'station-docs'],
-        autoApprove: context.defaultAutoApprovedTools,
-      },
-      getRuntimeConnections: async () =>
-        (await context.connectionService.listRuntimeConnections()).map(
-          (connection) =>
-            runtimeConnectionSummary({ ...connection, parseEngineId }),
-        ),
-      getEngineConnectionIdentities: () =>
-        context.connectionService.listEngineConnectionIdentities(),
-      getAgentConfigurationRevision: context.getAgentConfigurationRevision,
-      logger: context.logger,
-      // Home's recommendation and the Agents list read this reason.
-      resolveAvailability: createStationEngineAvailabilityReader(context),
-      // §3.3 orphan visibility (station#1004, unification slice 7): known
-      // project slugs, used to mark a persisted agent's `project` as an
-      // orphan finding when it names a project that no longer exists.
-      listProjectSlugs: () =>
-        context.projectService.listProjects().map((project) => project.slug),
-    }),
-  );
+  const enrichedAgentRoutes = createEnrichedAgentRoutes({
+    agentMetadataMap: context.agentMetadataMap,
+    activeAgents: context.activeAgents,
+    // The service, not the loader: `getAgent`/`listAgents` are where the
+    // reserved Station identity's engine binding is projected (station#3662
+    // delta H3). One named seam, so the binding is testable rather than a
+    // pair of lambdas a guard can only grep for (delta-2 MEDIUM).
+    ...agentCatalogReadSeam(context.agentService),
+    getActivationFailure: (slug) => context.getAgentActivationFailure?.(slug),
+    getDefaultAgentIds: async () =>
+      new Set(
+        (
+          await loadOrCreateAgentRegistry(context.configLoader)
+        ).defaultAgents.map((agent) => String(agent.id)),
+      ),
+    defaultModel: context.appConfig.defaultModel,
+    defaultTools: {
+      // station#1547: `station-docs` joins the built-in agent's tool-server
+      // list as projected by `GET /api/agents`.
+      //
+      // Scoped honestly: this is a PROJECTION, not the delivery path. It
+      // describes the built-in agent's tools; three other mechanisms
+      // actually deliver them, and this line proves none of them.
+      //
+      //  - Station's own engine gets both via the `defaultSpec` written in
+      //    `runtime-default-agent.ts`.
+      //  - An external engine running the `station` identity gets both via
+      //    `builtinStationAgentSpec` (`session-agent-resolution.ts`), the
+      //    synthetic spec that stands in for the on-disk one a
+      //    registry-default agent does not have —
+      //    `configLoader.loadAgent('station')` throws and `loadAgentSpec`
+      //    maps that to null, so without the synthetic spec the resolver
+      //    would return early. `station-control` still needs the engine's
+      //    matrix to name a `builtinStationControlDelivery` mechanism;
+      //    `station-docs` needs nothing, because it declares no `env`.
+      //  - An ACP engine gets `station-docs` from the runtime grant in
+      //    `acp-adapter.ts` (station#1547 AC5), unconditionally. Since
+      //    station#1684 such an engine CAN carry `station-control` — but
+      //    only when its connected CLI advertises `mcpCapabilities.http`
+      //    at `initialize`, which is a per-connection fact no projection
+      //    can state, so the grant stays unconditional and this list
+      //    stays a projection.
+      //
+      // What remains uncovered is a NON-`station` agent on a capable
+      // engine: a user's own `claude`/`codex` agent is delivered whatever
+      // it authored and nothing more. That is by design, not a gap this
+      // list papers over — it authors its own tools.
+      mcpServers: ['station-control', 'station-docs'],
+      autoApprove: context.defaultAutoApprovedTools,
+    },
+    getRuntimeConnections: async () =>
+      (await context.connectionService.listRuntimeConnections()).map(
+        (connection) =>
+          runtimeConnectionSummary({ ...connection, parseEngineId }),
+      ),
+    getEngineConnectionIdentities: () =>
+      context.connectionService.listEngineConnectionIdentities(),
+    getAgentConfigurationRevision: context.getAgentConfigurationRevision,
+    logger: context.logger,
+    // Home's recommendation and the Agents list read this reason.
+    resolveAvailability: createStationEngineAvailabilityReader(context),
+    // §3.3 orphan visibility (station#1004, unification slice 7): known
+    // project slugs, used to mark a persisted agent's `project` as an
+    // orphan finding when it names a project that no longer exists.
+    listProjectSlugs: () =>
+      context.projectService.listProjects().map((project) => project.slug),
+  });
+  context.app.route('/api/agents', enrichedAgentRoutes);
 
   context.app.route(
     '/acp',
@@ -9866,7 +9873,10 @@ export function configureRuntimeRoutes(
       onConnectionReady: adoptRemoteTaskEngine,
     }),
   );
-  context.app.route('/agents', createAgentToolRoutes(runtimeContext));
+  context.app.route(
+    '/agents',
+    createAgentToolRoutes(runtimeContext, toolLibrary.reviewAgentTools),
+  );
   context.app.route(
     '/agents',
     createAgentMcpPromptRoutes({
@@ -10086,12 +10096,7 @@ export function configureRuntimeRoutes(
     );
     await next();
   });
-  context.app.route(
-    '/api/tool-library',
-    createToolLibraryRoutes(
-      runtimeToolLibraryDependencies(context, projectMembershipAuthority),
-    ),
-  );
+  context.app.route('/api/tool-library', createToolLibraryRoutes(toolLibrary));
   context.app.use('/api/projects/:slug/access', async (c, next) => {
     roomRequestPrincipals.set(
       c.req.raw,
@@ -14568,16 +14573,10 @@ export function configureRuntimeRoutes(
         const catalog = await agentCatalogForCaller(agentAudience, c);
         if (catalog.kind === 'member')
           return { success: true, data: catalog.data };
-        return {
-          success: true,
-          data: await context.agentService.getAgentCatalog(
-            await context.getVoltAgent()!.getAgents(),
-            // This site also omitted `gatedConnectionIds` entirely, so
-            // `/api/boot`'s catalog reported an agent bound to a faulted
-            // connection as runnable.
-            createStationEngineAvailabilityReader(context),
-          ),
-        };
+        const response = await enrichedAgentRoutes.request('/');
+        if (!response.ok)
+          throw new Error(`Agent catalogue refused (${response.status})`);
+        return response.json();
       },
       projects: async (c) => {
         // #3276: the same answer `GET /api/projects` gives this request, so
@@ -14785,6 +14784,7 @@ export function configureRuntimeRoutes(
       ),
       isCurrentConversationPerson,
       sideChatsPreview,
+      isRequestPrincipalCurrent,
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from

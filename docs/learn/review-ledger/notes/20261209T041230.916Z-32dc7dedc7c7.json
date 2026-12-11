@@ -1,0 +1,33 @@
+{
+  "revision": "7f9590900af3344bbbb8a519fc531be6e123865d",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the launch refusal for a replaced or removed reviewed source. Existing authorized runtime, engine and Project delivery paths retain their rules.","inputs":["src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/design/agent-engine-unification.md","note":"Reviewed the launch refusal for a replaced or removed reviewed source. Existing authorized runtime, engine and Project delivery paths retain their rules.","inputs":["src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Reviewed the launch refusal for a replaced or removed reviewed source. Existing authorized runtime, engine and Project delivery paths retain their rules.","inputs":["src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the launch refusal for a replaced or removed reviewed source. Existing authorized runtime, engine and Project delivery paths retain their rules.","inputs":["src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the launch refusal for a replaced or removed reviewed source. Existing authorized runtime, engine and Project delivery paths retain their rules.","inputs":["src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed preservation of exact Ask choices across attachment review and copy. The reviewed source receives the confirmed default and the copy retains restrictive rules while clearing inherited access.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed preservation of exact Ask choices across attachment review and copy. The reviewed source receives the confirmed default and the copy retains restrictive rules while clearing inherited access.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed preservation of exact Ask choices across attachment review and copy. The reviewed source receives the confirmed default and the copy retains restrictive rules while clearing inherited access.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed preservation of exact Ask choices across attachment review and copy. The reviewed source receives the confirmed default and the copy retains restrictive rules while clearing inherited access.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed preservation of exact Ask choices across attachment review and copy. The reviewed source receives the confirmed default and the copy retains restrictive rules while clearing inherited access.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed preservation of exact Ask choices across attachment review and copy. The reviewed source receives the confirmed default and the copy retains restrictive rules while clearing inherited access.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed preservation of exact Ask choices across attachment review and copy. The reviewed source receives the confirmed default and the copy retains restrictive rules while clearing inherited access.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed preservation of exact Ask choices across attachment review and copy. The reviewed source receives the confirmed default and the copy retains restrictive rules while clearing inherited access.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed preservation of exact Ask choices across attachment review and copy. The reviewed source receives the confirmed default and the copy retains restrictive rules while clearing inherited access.","inputs":["src-server/services/plugins/tool-library-service.ts"]}
+  ]
+}

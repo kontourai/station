@@ -491,8 +491,9 @@ pre-tool approval chain. ACP has no MCP per-tool selection channel, and its
 policy probe is unsupported; it receives an unrestricted fixture for the MCP
 use check. Muse and unknown engines without server delivery are skipped.
 
-The temporary Agent binds the selected connection, integration, Station Control
-and supported skill through Station's APIs. The nonce appears only in the skill
+The temporary Agent binds the selected connection, the fixture tool server and
+the skill when supported through Station's APIs. Station's engine provides its
+native `declare_output` tool for the file receipt. The nonce appears only in the skill
 package's `probe.mjs`, never its `SKILL.md` or a prompt. The script generates a
 fresh runtime input and writes `{ input, proof }`, where
 `proof = HMAC-SHA256(nonce, input)`. The receipt must appear in the answer and

@@ -13,7 +13,7 @@ export function CustomizeDetailTitle({
   tag,
 }: {
   icon: ReactNode;
-  name: string;
+  name: ReactNode;
   /** The state pill. */
   status?: ReactNode;
   tag?: ReactNode;

@@ -20,6 +20,15 @@ const inspection = {
   openedAt: '2026-09-04T00:00:00Z',
   answerability: { answerable: true },
   canRespond: true,
+  allowedDecisions: [
+    {
+      id: 'deny',
+      decision: 'decline',
+      label: 'Deny',
+      effect: 'deny',
+      scope: 'once',
+    },
+  ],
 };
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -59,6 +68,16 @@ describe('exact request SDK boundary', () => {
       type: 'respondToRequest',
       expectedRequestEventId: 'event/a',
     });
+  });
+  test('an older or malformed payload does not confer an approval choice', () => {
+    for (const allowedDecisions of [undefined, [{ decision: 'accept' }]]) {
+      expect(
+        parseAttentionRequestInspection(
+          { ...inspection, allowedDecisions },
+          reference,
+        ),
+      ).not.toHaveProperty('allowedDecisions');
+    }
   });
   test('rejects retargeted or internally inconsistent responses', () => {
     expect(() =>

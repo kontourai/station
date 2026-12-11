@@ -5,6 +5,10 @@ import { registryOwnsAgentAtHome } from '../../domain/agent-registry.js';
 import { isExternalEngineBoundAgent } from '../../runtime/agents/agent-engine-classification.js';
 import type { RuntimeContext } from '../../runtime/types.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
+import {
+  detachAgentToolSource,
+  ToolLibraryRefusal,
+} from '../../services/plugins/tool-library-service.js';
 import { toolDefinitionOps } from '../../telemetry/metrics.js';
 import { isUnloadedBuiltinBrowserEntry } from '../../tools/station-browser-policy.js';
 import {
@@ -20,6 +24,7 @@ import {
   configurationActivationPayload,
   configurationMutationStatus,
 } from '../system/configuration-activation.js';
+import type { AgentToolReview } from './agents.js';
 
 type ToolWithDescription = { description?: string; [key: string]: any };
 
@@ -83,7 +88,10 @@ async function inactiveAgentFailure(
   return { error: `Agent '${slug}' exists but is not active`, status: 409 };
 }
 
-export function createAgentToolRoutes(ctx: RuntimeContext) {
+export function createAgentToolRoutes(
+  ctx: RuntimeContext,
+  reviewAgentTools?: AgentToolReview,
+) {
   const app = new Hono();
 
   // GET /:slug/tools
@@ -157,6 +165,11 @@ export function createAgentToolRoutes(ctx: RuntimeContext) {
     try {
       const slug = param(c, 'slug');
       const { toolId, mcpLoading } = getBody(c);
+      if (toolId === 'station-control')
+        throw new ToolLibraryRefusal(
+          'forbidden',
+          'Station Control is provided by Station.',
+        );
       toolDefinitionOps.add(1, { op: 'add_tool' });
       const mutation = await captureConfigurationMutation(
         ctx.applyAgentConfigurationMutation,
@@ -166,17 +179,29 @@ export function createAgentToolRoutes(ctx: RuntimeContext) {
             mcpServers: [],
             available: ['*'],
           };
+          const attached = updated.mcpServers.includes(toolId);
           const setsLoading =
             mcpLoading !== undefined && updated.mcpLoading === undefined;
-          if (updated.mcpServers.includes(toolId) && !setsLoading)
-            return updated;
-          if (!updated.mcpServers.includes(toolId))
-            updated.mcpServers.push(toolId);
-          // A loading preference the Agent already chose is never replaced.
-          if (setsLoading) updated.mcpLoading = mcpLoading;
+          if (attached && !setsLoading) return updated;
+          const draft = {
+            ...updated,
+            mcpServers: attached
+              ? updated.mcpServers
+              : [...updated.mcpServers, toolId],
+            ...(setsLoading ? { mcpLoading } : {}),
+          };
+          const tools = reviewAgentTools
+            ? await reviewAgentTools(c, agent, { ...agent, tools: draft })
+            : draft;
           beginMutation();
-          await ctx.configLoader.updateAgent(slug, { tools: updated });
-          return updated;
+          if (reviewAgentTools)
+            await ctx.configLoader.updateAgent(
+              slug,
+              { tools },
+              { reviewedToolSources: true },
+            );
+          else await ctx.configLoader.updateAgent(slug, { tools });
+          return tools;
         },
       );
       return c.json(
@@ -188,7 +213,14 @@ export function createAgentToolRoutes(ctx: RuntimeContext) {
         configurationMutationStatus(mutation.activation, 200),
       );
     } catch (error: unknown) {
-      return c.json({ success: false, error: errorMessage(error) }, 400);
+      return c.json(
+        { success: false, error: errorMessage(error) },
+        error instanceof ToolLibraryRefusal
+          ? error.code === 'forbidden'
+            ? 403
+            : 409
+          : 400,
+      );
     }
   });
 
@@ -204,11 +236,15 @@ export function createAgentToolRoutes(ctx: RuntimeContext) {
           const agent = await ctx.configLoader.loadAgent(slug);
           const tools = agent.tools || { mcpServers: [] };
           if (!tools.mcpServers.includes(toolId)) return;
-          tools.mcpServers = tools.mcpServers.filter(
-            (entry) => entry !== toolId,
-          );
+          const detached = detachAgentToolSource(tools, toolId);
           beginMutation();
-          await ctx.configLoader.updateAgent(slug, { tools });
+          if (tools.mcpServerInstances?.[toolId])
+            await ctx.configLoader.updateAgent(
+              slug,
+              { tools: detached },
+              { reviewedToolSources: true },
+            );
+          else await ctx.configLoader.updateAgent(slug, { tools: detached });
         },
       );
       return c.json(

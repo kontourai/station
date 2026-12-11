@@ -60,7 +60,7 @@ async function fetchCatalogResponse<T>(
   return (await response.json()) as CatalogResponse<T>;
 }
 
-async function requestCatalog<T>(
+export async function requestCatalog<T>(
   path: string,
   init?: RequestInit,
   fallbackError?: string,
@@ -147,6 +147,7 @@ export async function requestRegistryCatalogAction<
     action,
     consent,
     skip,
+    reviewedMarkdownDigest,
   }: {
     id: string;
     action: 'install' | 'uninstall';
@@ -172,6 +173,7 @@ export async function requestRegistryCatalogAction<
     };
     /** Preview conflict components to skip, as `type:id` keys. */
     skip?: string[];
+    reviewedMarkdownDigest?: string;
   },
 ): Promise<T extends 'plugins' ? PluginInstallResult : InstallResult> {
   const apiBase = await _getApiBase();
@@ -184,6 +186,7 @@ export async function requestRegistryCatalogAction<
             id,
             ...(consent ? { consent } : {}),
             ...(skip ? { skip } : {}),
+            ...(reviewedMarkdownDigest ? { reviewedMarkdownDigest } : {}),
           }),
         })
       : await authenticatedFetch(
@@ -311,5 +314,13 @@ export function requestRegistrySourceAction(
 export function fetchRegistrySkillContent(id: string): Promise<string> {
   return requestCatalog(
     `/api/registry/skills/${encodeURIComponent(id)}/content`,
+  );
+}
+
+export function fetchRegistrySkillReview(
+  id: string,
+): Promise<{ markdown: string; digest: string }> {
+  return requestCatalog(
+    `/api/registry/skills/${encodeURIComponent(id)}/content?review=1`,
   );
 }

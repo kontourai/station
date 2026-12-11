@@ -637,6 +637,44 @@ describe('Apps › Discover', () => {
     ]);
   });
 
+  test('Review shows the Engine row for a contributed Agent and installs on the engine picked', () => {
+    state.previewAgents = [
+      { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
+    ];
+    render(<DiscoverView />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
+    );
+    const engine = screen.getByRole('combobox', {
+      name: 'Engine',
+    }) as HTMLSelectElement;
+    expect(engine.value).toBe('claude');
+    fireEvent.change(engine, { target: { value: 'codex' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Install$/ }));
+    expect(state.pluginCalls).toEqual([
+      expect.objectContaining({
+        id: 'knowledge-docs-starter',
+        action: 'install',
+        agentEngines: { drops: 'codex' },
+      }),
+    ]);
+  });
+
+  test('a host whose registry install ignores the engine shows no Engine row and is sent none', () => {
+    state.previewAgents = [
+      { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
+    ];
+    state.registryAgentEngines = false;
+    render(<DiscoverView />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
+    );
+    expect(screen.queryByRole('combobox', { name: 'Engine' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Install$/ }));
+    expect(state.pluginCalls).toHaveLength(1);
+    expect(state.pluginCalls[0]).not.toHaveProperty('agentEngines');
+  });
+
   describe('an install whose answer never came', () => {
     beforeEach(() => {
       state.installError = new StationHttpError(504, 'Gateway Timeout');
@@ -746,44 +784,6 @@ describe('Apps › Discover', () => {
           ?.textContent,
       ).toBe('Knowledge Docs Starter');
     });
-  });
-
-  test('Review shows the Engine row for a contributed Agent and installs on the engine picked', () => {
-    state.previewAgents = [
-      { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
-    ];
-    render(<DiscoverView />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
-    );
-    const engine = screen.getByRole('combobox', {
-      name: 'Engine',
-    }) as HTMLSelectElement;
-    expect(engine.value).toBe('claude');
-    fireEvent.change(engine, { target: { value: 'codex' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
-    expect(state.pluginCalls).toEqual([
-      expect.objectContaining({
-        id: 'knowledge-docs-starter',
-        action: 'install',
-        agentEngines: { drops: 'codex' },
-      }),
-    ]);
-  });
-
-  test('a host whose registry install ignores the engine shows no Engine row and is sent none', () => {
-    state.previewAgents = [
-      { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
-    ];
-    state.registryAgentEngines = false;
-    render(<DiscoverView />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
-    );
-    expect(screen.queryByRole('combobox', { name: 'Engine' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
-    expect(state.pluginCalls).toHaveLength(1);
-    expect(state.pluginCalls[0]).not.toHaveProperty('agentEngines');
   });
 
   test('facet counts follow the search and the other facet, and a chosen value stays to be cleared', () => {
@@ -900,7 +900,7 @@ describe('Apps › Discover', () => {
     expect(cardNames()).toEqual(['Session Activity Pane']);
   });
 
-  test('ends the sentence before the Skills and Tools links, which open Skills and the Customize Tools item', () => {
+  test('ends the sentence before the links to Skills and Add tool server', () => {
     render(<DiscoverView />);
     const moreFilters = screen.getByRole('complementary', {
       name: 'More filters',
@@ -917,9 +917,11 @@ describe('Apps › Discover', () => {
     expect(skills.parentElement).toBe(tools.parentElement);
     expect(skills.parentElement?.textContent).toBe('SkillsTools');
     fireEvent.click(skills);
-    expect(state.navigate).toHaveBeenLastCalledWith('/guidance?tab=skills');
+    expect(state.navigate).toHaveBeenLastCalledWith('/skills');
     fireEvent.click(tools);
-    expect(state.navigate).toHaveBeenLastCalledWith('/customize/tools');
+    expect(state.navigate).toHaveBeenLastCalledWith(
+      '/customize/tools/new?from=list',
+    );
   });
 
   test('a search that matches nothing keeps both filter groups in place', () => {

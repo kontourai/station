@@ -12,6 +12,7 @@ import type { CredentialOwner } from '@kontourai/station-contracts/secret-bindin
 import type {
   IntegrationEngineCoverage,
   IntegrationTrustReviewDecision,
+  ToolAccountStatus,
   ToolDef,
   ToolMetadata,
   ToolServerEventCatalog,
@@ -21,6 +22,7 @@ import type {
   ToolServerEventStreamFrame,
   ToolServerEventStreamInput,
 } from '@kontourai/station-contracts/tool';
+import type { MoveToolServerArgument } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   buildEventArgumentHeaders,
   describeEventArgumentHeaders,
@@ -29,6 +31,7 @@ import {
   type MCPLocalCleanup,
   MCPLocalConnectionCustody,
   MCPLocalCustodyError,
+  withMCPChildEnvironment,
 } from '@kontourai/station-shared/mcp';
 import { mcpToolDisabled } from '@kontourai/station-shared/mcp-tool-selection';
 import { DEFAULT_SERVER_PORT } from '@kontourai/station-shared/ports';
@@ -41,7 +44,11 @@ import type {
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import type { ConfigLoader } from '../../domain/config-loader.js';
-import { markIntegrationEnabledExplicit } from '../../domain/config-loader-storage.js';
+import {
+  markIntegrationEnabledExplicit,
+  readIntegrationInstanceId,
+  saveIntegrationConfig,
+} from '../../domain/config-loader-storage.js';
 import {
   isBuiltinStationControl,
   isRuntimeManagedIntegrationId,
@@ -58,6 +65,7 @@ import {
   OAUTH_CLIENT_CHANGED_REASON,
   OAUTH_CLIENT_ID_REQUIRED_REASON,
 } from '../../security/tool-server-reason.js';
+import { toolServerExecutionReview } from '../../security/tool-server-review.js';
 import {
   toolServerLifecycle,
   toolServerOAuth,
@@ -113,19 +121,6 @@ export interface ToolServerAccountActor {
   principalId: string;
   owner?: 'self' | 'instance';
   projectSlug?: string;
-}
-
-export interface ToolServerAccountStatus {
-  ownership: 'instance' | 'principal';
-  /** Whose credential a turn by this caller would use now; never a value. */
-  connectedAs: 'you-in-project' | 'you' | 'shared' | null;
-  personal?: { connected: boolean };
-  project?: { slug: string; connected: boolean };
-  shared: { usable: boolean; connected: boolean };
-  /** Whether a person-owned integration has a recorded tool catalog yet. */
-  catalogAvailable?: boolean;
-  /** The caller's scope choice at their last completed sign-in. */
-  rememberedScopes?: string[];
 }
 
 class ConnectedAccountActorRequiredError extends StationOwnedToolServerError {
@@ -315,15 +310,8 @@ export class MCPService {
         resolver: this.integrationSecretResolver,
         isBuiltinStationControl: isBuiltinStationControl(def.id, def),
       },
-      async (secrets) => {
-        // The shared transport normalizer is also the portability projector
-        // and deliberately strips binding-backed env. This short-lived child
-        // definition never escapes the establishment callback.
-        if (!secrets) return establish(def);
-        const child = { ...def, env: { ...def.env, ...secrets } };
-        delete child.secretEnvRefs;
-        return establish(child);
-      },
+      (secrets) =>
+        establish(withMCPChildEnvironment(def, { ...def.env, ...secrets })),
     );
   }
 
@@ -352,10 +340,15 @@ export class MCPService {
   private async writeMigrationProjection(
     id: string,
     def: ToolDef,
+    expectedReview: string,
   ): Promise<void> {
-    await this.mcpCustody.mutate(id, () =>
-      this.configLoader.saveIntegration(id, def),
-    );
+    await this.mcpCustody.mutate(id, async () => {
+      if (
+        this.executionReview(await this.getIntegration(id)) !== expectedReview
+      )
+        throw new StoredEnvMigrationError();
+      await this.configLoader.saveIntegration(id, def);
+    });
     this.mcpConfigs.delete(id);
   }
 
@@ -367,10 +360,13 @@ export class MCPService {
    */
   async migrateStoredEnv(input: {
     integrationId: string;
+    executionReview: string;
     bindings: Record<string, { bindingId: string; expectedRevision: number }>;
   }): Promise<{ outcome: 'migrated'; migratedEnvNames: string[] }> {
     this.assertMutableIntegration(input.integrationId);
     let current = await this.getIntegration(input.integrationId);
+    if (this.executionReview(current) !== input.executionReview)
+      throw new StoredEnvMigrationError();
     const names = Object.keys(input.bindings).sort();
     if (
       current.kind !== 'mcp' ||
@@ -394,18 +390,23 @@ export class MCPService {
             current.secretEnvRefs?.[name] === input.bindings[name]?.bindingId,
         )
       ) {
-        await this.writeMigrationProjection(input.integrationId, {
-          ...current,
-          storedEnvNames: [
-            ...new Set([...(current.storedEnvNames ?? []), ...names]),
-          ].sort(),
-        });
+        await this.writeMigrationProjection(
+          input.integrationId,
+          {
+            ...current,
+            storedEnvNames: [
+              ...new Set([...(current.storedEnvNames ?? []), ...names]),
+            ].sort(),
+          },
+          input.executionReview,
+        );
         current = await this.getIntegration(input.integrationId);
       } else {
         throw new StoredEnvMigrationError();
       }
     }
 
+    const currentReview = this.executionReview(current);
     const refs = { ...current.secretEnvRefs };
     try {
       for (const envName of names) {
@@ -443,11 +444,34 @@ export class MCPService {
 
       // First durable switch: preserve legacy material while the freshly
       // established child proves the new binding is usable.
-      await this.writeMigrationProjection(input.integrationId, {
+      const reviewedChild: ToolDef = {
         ...current,
+        enabled: false,
+        executionReviewRequired: true,
         secretEnvRefs: refs,
+      };
+      const childReview = this.executionReview(reviewedChild);
+      const recoveryDefinition = (definition: ToolDef) => ({
+        ...definition,
+        env: Object.fromEntries(
+          Object.entries(definition.env ?? {}).filter(
+            ([name]) => !names.includes(name),
+          ),
+        ),
       });
-      const probe = await this.probeIntegration(input.integrationId);
+      const recoveryReview = this.executionReview(
+        recoveryDefinition(reviewedChild),
+      );
+      await this.writeMigrationProjection(
+        input.integrationId,
+        reviewedChild,
+        currentReview,
+      );
+      const probe = await this.probeIntegration(
+        input.integrationId,
+        undefined,
+        childReview,
+      );
       // `probeIntegration` records failures as a ToolDef instead of throwing.
       // Migration cleanup is irreversible, so a returned failed probe is just
       // as terminal here as a thrown connection error.
@@ -456,12 +480,17 @@ export class MCPService {
       // Only a successful fresh child permits deleting legacy credentials.
       const afterProbe = await this.getIntegration(input.integrationId);
       try {
-        await this.writeMigrationProjection(input.integrationId, {
-          ...afterProbe,
-          secretEnvRefs: refs,
-          removeSecretEnvKeys: names,
-        });
-      } catch {
+        await this.writeMigrationProjection(
+          input.integrationId,
+          {
+            ...afterProbe,
+            secretEnvRefs: refs,
+            removeSecretEnvKeys: names,
+          },
+          childReview,
+        );
+      } catch (error) {
+        if (error instanceof StoredEnvMigrationError) throw error;
         // `saveIntegration` publishes the reference projection before it
         // removes legacy credential entries. Re-create the complete original
         // set if any removal fails so a multi-name cleanup is never partially
@@ -476,11 +505,20 @@ export class MCPService {
                 typeof entry[1] === 'string',
             ),
         );
-        await this.writeMigrationProjection(input.integrationId, {
-          ...afterProbe,
-          secretEnvRefs: refs,
-          secretEnv: legacyValues,
-        });
+        const interrupted = await this.getIntegration(input.integrationId);
+        if (
+          this.executionReview(recoveryDefinition(interrupted)) ===
+          recoveryReview
+        )
+          await this.writeMigrationProjection(
+            input.integrationId,
+            {
+              ...afterProbe,
+              secretEnvRefs: refs,
+              secretEnv: legacyValues,
+            },
+            this.executionReview(interrupted),
+          );
         throw new StoredEnvMigrationError();
       }
       return { outcome: 'migrated', migratedEnvNames: names };
@@ -492,6 +530,14 @@ export class MCPService {
 
   async listIntegrations(): Promise<ToolMetadata[]> {
     return this.configLoader.listIntegrations();
+  }
+
+  executionReview(def: ToolDef): string {
+    return toolServerExecutionReview(def, this.installedInstanceId(def.id));
+  }
+
+  installedInstanceId(id: string): string | undefined {
+    return readIntegrationInstanceId(this.configLoader.getProjectHomeDir(), id);
   }
 
   /**
@@ -561,9 +607,35 @@ export class MCPService {
     }
   }
 
+  async moveIntegrationArguments(
+    def: ToolDef,
+    executionReview: string,
+    moveArguments: readonly MoveToolServerArgument[],
+  ): Promise<{ def: ToolDef; executionReview: string }> {
+    this.assertMutableIntegration(def.id);
+    const instanceId = this.installedInstanceId(def.id);
+    const saved = await this.mcpCustody.mutate(def.id, () =>
+      saveIntegrationConfig(
+        this.configLoader.getProjectHomeDir(),
+        def.id,
+        def,
+        {
+          expectedReview: executionReview,
+          moveArguments,
+        },
+      ),
+    );
+    return {
+      def: saved,
+      executionReview: toolServerExecutionReview(saved, instanceId),
+    };
+  }
+
   async saveIntegration(
     def: ToolDef,
     options?: {
+      createOnly?: boolean;
+      expectedReview?: string;
       changedBy?: string;
       personChange?: boolean;
       explicitFields?: readonly (
@@ -578,6 +650,8 @@ export class MCPService {
         true ||
       this.isLiveContributedIntegration(def.id)
     ) {
+      if (options?.createOnly)
+        throw new Error('A tool server with this name already exists.');
       if (!options?.personChange && !options?.changedBy)
         throw new Error(
           'Package-supplied integration definitions are read-only',
@@ -599,6 +673,13 @@ export class MCPService {
       } catch (error) {
         if (!isMissingIntegrationError(error)) throw error;
       }
+      if (
+        options?.expectedReview &&
+        (!existing || this.executionReview(existing) !== options.expectedReview)
+      )
+        throw new Error(
+          'The tool server changed. Review its saved settings again.',
+        );
       if (
         Object.hasOwn(def, 'secretEnvRefs') &&
         !sameSecretEnvRefs(def.secretEnvRefs, existing?.secretEnvRefs)
@@ -718,7 +799,11 @@ export class MCPService {
     });
   }
 
-  async setEnabled(id: string, enabled: boolean): Promise<ToolDef> {
+  async setEnabled(
+    id: string,
+    enabled: boolean,
+    expectedReview?: string,
+  ): Promise<ToolDef> {
     this.assertMutableIntegration(id);
     const loaded = await this.loadIntegrationWithOwnership(id);
     if (loaded.contributed) {
@@ -727,6 +812,8 @@ export class MCPService {
       );
     }
     const existing = loaded.definition;
+    if (enabled && existing.executionReviewRequired && !expectedReview)
+      throw new Error('Review the saved tool server again.');
     const updated =
       !enabled && toolServerOAuthResourceIdentity(existing)
         ? withAuthorizationRequired(
@@ -735,7 +822,7 @@ export class MCPService {
           )
         : { ...existing, enabled };
     markIntegrationEnabledExplicit(updated);
-    await this.saveIntegration(updated);
+    await this.saveIntegration(updated, { expectedReview });
     toolServerLifecycle.add(1, { action: enabled ? 'enable' : 'disable' });
     return updated;
   }
@@ -1022,21 +1109,19 @@ export class MCPService {
   }
 
   /**
-   * #3279: the caller's own account state for one integration: owner and
-   * availability only, never a credential value, and never another person's
-   * state (the actor is the request's own principal).
+   * Status and renewal metadata for the account selected for this caller.
    */
   async getAccountStatus(
     id: string,
     actor: ToolServerAccountActor | undefined,
-  ): Promise<ToolServerAccountStatus> {
+  ): Promise<ToolAccountStatus> {
     const def = await this.getIntegration(id);
     const resourceIdentity = toolServerOAuthResourceIdentity(def);
-    const connected = async (owner: CredentialOwner) =>
+    const facts = (owner: CredentialOwner) =>
       resourceIdentity
-        ? Boolean(await this.createOAuthProvider(def, owner).tokens())
-        : false;
-    const shared = await connected(INSTANCE_CREDENTIAL_OWNER);
+        ? this.createOAuthProvider(def, owner).accountRenewalFacts()
+        : undefined;
+    const shared = await facts(INSTANCE_CREDENTIAL_OWNER);
     // The choice remembered for the account this caller would sign in as.
     const remembered = async (owner: CredentialOwner) => {
       const scopes = resourceIdentity
@@ -1048,20 +1133,22 @@ export class MCPService {
       return {
         ownership: 'instance',
         connectedAs: shared ? 'shared' : null,
-        shared: { usable: true, connected: shared },
+        shared: { usable: true, connected: Boolean(shared) },
+        ...shared,
         ...(await remembered(INSTANCE_CREDENTIAL_OWNER)),
       };
     if (!actor) throw new ConnectedAccountActorRequiredError();
     const fallback = def.credentialOwnership.allowInstanceFallback === true;
-    const personal = await connected(
-      principalCredentialOwner(actor.principalId),
-    );
+    const personal = await facts(principalCredentialOwner(actor.principalId));
+    const projectAccount = actor.projectSlug
+      ? await facts(
+          principalCredentialOwner(actor.principalId, actor.projectSlug),
+        )
+      : undefined;
     const project = actor.projectSlug
       ? {
           slug: actor.projectSlug,
-          connected: await connected(
-            principalCredentialOwner(actor.principalId, actor.projectSlug),
-          ),
+          connected: Boolean(projectAccount),
         }
       : undefined;
     return {
@@ -1073,9 +1160,10 @@ export class MCPService {
           : fallback && shared
             ? 'shared'
             : null,
-      personal: { connected: personal },
+      ...(projectAccount ?? personal ?? (fallback ? shared : undefined)),
+      personal: { connected: Boolean(personal) },
       ...(project ? { project } : {}),
-      shared: { usable: fallback, connected: shared },
+      shared: { usable: fallback, connected: Boolean(shared) },
       catalogAvailable: resourceIdentity
         ? principalToolCatalogExists(
             this.configLoader.getProjectHomeDir(),
@@ -1097,7 +1185,7 @@ export class MCPService {
   async disconnectAccount(
     id: string,
     actor: ToolServerAccountActor | undefined,
-  ): Promise<ToolServerAccountStatus> {
+  ): Promise<ToolAccountStatus> {
     this.assertMutableIntegration(id);
     const def = await this.getIntegration(id);
     if (!def.credentialOwnership)
@@ -1287,6 +1375,7 @@ export class MCPService {
   async probeIntegration(
     id: string,
     actor?: ToolServerAccountActor,
+    expectedReview?: string,
   ): Promise<ToolDef> {
     const claim = this.mcpCustody.acquire(id, 'probe');
     let retained = false;
@@ -1294,6 +1383,12 @@ export class MCPService {
     try {
       const loaded = await this.loadIntegrationWithOwnership(id);
       const existing = loaded.definition;
+      if (existing.executionReviewRequired && !expectedReview)
+        throw new Error('Review the saved tool server again.');
+      if (expectedReview && this.executionReview(existing) !== expectedReview)
+        throw new Error(
+          'The tool server changed. Review its saved settings again.',
+        );
       if (existing.credentialOwnership) {
         return await this.probeAccount(existing, claim, actor, () => {
           retained = true;
@@ -1308,6 +1403,7 @@ export class MCPService {
       try {
         const connection = await this.establishChild(existing, async (child) =>
           claim.connect(child, {
+            singleStdioProcess: Boolean(expectedReview),
             authProvider: await oauthProvider?.forTransport(),
             ...(oauthProvider
               ? {

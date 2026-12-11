@@ -1,5 +1,6 @@
 import type { ToolLibrarySource } from '@kontourai/station-contracts/tool-library';
 import { mcpToolDisabled } from '@kontourai/station-shared/mcp-tool-selection';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { getIntegrationRegistryProvider } from '../../providers/registries/registry.js';
 import { registrySourceManager } from '../../providers/registries/registry-source-manager.js';
 import { stationControlToolCatalog } from '../../tools/station-control-mcp-server.js';
@@ -27,6 +28,7 @@ export async function toolLibraryCatalog(
     .filter((source) => source.kind === 'mcp')
     .map((source) => ({
       id: source.id,
+      instanceId: readIntegrationInstanceId(home, source.id),
       kind: 'integration',
       name: source.displayName || source.id,
       description: source.description,

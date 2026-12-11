@@ -1,8 +1,19 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
+import { HIDDEN_ARGUMENT } from '@kontourai/station-contracts/tool-server-arguments';
+import { ToolServerCredentialStore } from '@kontourai/station-shared/tool-server-credential-store';
 import { describe, expect, test, vi } from 'vitest';
+import {
+  acceptedArguments,
+  argumentRefusals,
+  argumentRuleRepresentatives,
+  failFixtureArgumentUrlIteration,
+  fixtureArgumentSecret,
+  legacyArgumentCases,
+  unparsedFixtureUrlArgument,
+} from '../../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
@@ -11,6 +22,7 @@ import {
   saveIntegrationConfig,
 } from '../../../domain/config-loader-storage.js';
 import { rebuildOrClearRuntimeProjections } from '../../../runtime/bootstrap/runtime-projection-recovery.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { recordIntegrationOrigin } from '../../../services/plugins/integration-origin.js';
 
 // Spread the real module rather than enumerating instruments by hand: this
@@ -428,7 +440,7 @@ describe('Tool Routes', () => {
     expect(body.success).toBe(true);
     expect(svc.saveIntegration).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'new', enabled: false }),
-      { personChange: true, explicitFields: [] },
+      { personChange: true, explicitFields: [], createOnly: true },
     );
   });
 
@@ -473,7 +485,7 @@ describe('Tool Routes', () => {
         secretEnv: { API_TOKEN: 'write-boundary-canary' },
         enabled: false,
       },
-      { personChange: true, explicitFields: [] },
+      { personChange: true, explicitFields: [], createOnly: true },
     );
     expect(svc.saveIntegration.mock.calls[0]?.[0]).not.toHaveProperty('env');
   });
@@ -642,7 +654,7 @@ describe('Tool Routes', () => {
       body: JSON.stringify({ enabled: false }),
     });
     expect(response.status).toBe(200);
-    expect(svc.setEnabled).toHaveBeenCalledWith('mcp-1', false);
+    expect(svc.setEnabled).toHaveBeenCalledWith('mcp-1', false, undefined);
     expect(reinitialize).toHaveBeenCalledTimes(1);
   });
 
@@ -852,6 +864,7 @@ describe('Tool Routes', () => {
       // CI-R7: server-derived built-in marker; false for a user-added server.
       builtin: false,
       secretEnvKeys: ['API_TOKEN'],
+      secureArgumentNames: ['API_TOKEN'],
       requiresEnvSecrets: true,
     });
     expect(body.data).not.toHaveProperty('env');
@@ -1038,76 +1051,424 @@ describe('Tool Routes', () => {
     }
   });
 
-  test('PUT /:id upserts submitted secrets and preserves untouched keys', async () => {
+  async function updateToolEnvironment(
+    env: Record<string, string>,
+    input: Record<string, unknown>,
+  ) {
+    const home = makeTempDir('tool-environment-route-');
     const svc = createMockMCPService();
-    svc.getIntegration.mockResolvedValue({
+    await saveIntegrationConfig(home, 'mcp-1', {
       id: 'mcp-1',
       kind: 'mcp',
-      env: { API_TOKEN: 'old-secret', UNTOUCHED: 'keep-me' },
+      transport: 'stdio',
+      command: 'fixture-tool',
+      args: ['read'],
+      enabled: true,
+      env,
     });
+    svc.getIntegration.mockImplementation(() =>
+      loadIntegrationConfig(home, 'mcp-1'),
+    );
+    svc.saveIntegration.mockImplementation((def) =>
+      saveIntegrationConfig(home, 'mcp-1', def),
+    );
     const app = createToolRoutes(svc as any, vi.fn());
-    await app.request('/mcp-1', {
+    const request = new Request('http://station.test/mcp-1', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ env: { API_TOKEN: 'replacement-secret' } }),
+      body: JSON.stringify(input),
     });
+    setRuntimeAuthenticatedRequestPrincipal(request, {
+      kind: 'credential',
+      authority: 'operator-credential',
+      credential: 'fixture-operator',
+      source: 'bearer',
+    });
+    const response = await app.fetch(request);
+    expect(response.status, await response.clone().text()).toBe(200);
+    return {
+      saved: await loadIntegrationConfig(home, 'mcp-1'),
+      raw: JSON.parse(
+        await readFile(
+          join(home, 'integrations', 'mcp-1', 'integration.json'),
+          'utf8',
+        ),
+      ),
+    };
+  }
 
-    expect(svc.saveIntegration).toHaveBeenCalledWith(
-      {
-        id: 'mcp-1',
-        kind: 'mcp',
-        secretEnv: { API_TOKEN: 'replacement-secret' },
-      },
-      { personChange: true, explicitFields: [] },
+  test('PUT /:id upserts submitted secrets and preserves untouched keys', async () => {
+    const { saved, raw } = await updateToolEnvironment(
+      { API_TOKEN: 'old-secret', UNTOUCHED: 'keep-me' },
+      { env: { API_TOKEN: 'replacement-secret' } },
     );
+    expect(saved).toMatchObject({
+      env: { API_TOKEN: 'replacement-secret', UNTOUCHED: 'keep-me' },
+      enabled: false,
+      executionReviewRequired: true,
+    });
+    expect(raw.env).toEqual({ UNTOUCHED: 'keep-me' });
   });
 
   test('PUT /:id treats an explicit empty env object as a no-op', async () => {
-    const svc = createMockMCPService();
-    svc.getIntegration.mockResolvedValue({
-      id: 'mcp-1',
-      kind: 'mcp',
-      env: { API_TOKEN: 'old-secret' },
-    });
-    const app = createToolRoutes(svc as any, vi.fn());
-    await app.request('/mcp-1', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ env: {} }),
-    });
-
-    expect(svc.saveIntegration).toHaveBeenCalledWith(
-      {
-        id: 'mcp-1',
-        kind: 'mcp',
-        secretEnv: {},
-      },
-      { personChange: true, explicitFields: [] },
+    const { saved } = await updateToolEnvironment(
+      { API_TOKEN: 'old-secret' },
+      { env: {} },
     );
+    expect(saved.env).toEqual({ API_TOKEN: 'old-secret' });
+    expect(saved.enabled).toBe(true);
   });
 
-  test('PUT /:id removes only explicitly named secret keys', async () => {
-    const svc = createMockMCPService();
-    svc.getIntegration.mockResolvedValue({
-      id: 'mcp-1',
-      kind: 'mcp',
-      env: { TOKEN_A: 'a', TOKEN_B: 'b' },
-    });
-    const app = createToolRoutes(svc as any, vi.fn());
-    await app.request('/mcp-1', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ removeSecretEnvKeys: ['TOKEN_A'] }),
-    });
-    expect(svc.saveIntegration).toHaveBeenCalledWith(
-      {
-        id: 'mcp-1',
-        kind: 'mcp',
-        env: { TOKEN_A: 'a', TOKEN_B: 'b' },
-        removeSecretEnvKeys: ['TOKEN_A'],
-      },
-      { personChange: true, explicitFields: [] },
+  test('PUT /:id removes only explicitly named secret keys and saves off', async () => {
+    const { saved } = await updateToolEnvironment(
+      { TOKEN_A: 'a', TOKEN_B: 'b' },
+      { removeSecretEnvKeys: ['TOKEN_A'], enabled: true },
     );
+    expect(saved.env).toEqual({ TOKEN_B: 'b' });
+    expect(saved.enabled).toBe(false);
+    expect(saved.executionReviewRequired).toBe(true);
+  });
+
+  test('PUT /:id saves an HTTP endpoint without the previous local command or arguments', async () => {
+    const { raw } = await updateToolEnvironment(
+      {},
+      {
+        transport: 'streamable-http',
+        endpoint: 'https://reports.example.test/mcp',
+      },
+    );
+    expect(raw).toMatchObject({
+      transport: 'streamable-http',
+      endpoint: 'https://reports.example.test/mcp',
+      enabled: false,
+      executionReviewRequired: true,
+    });
+    expect(raw).not.toHaveProperty('command');
+    expect(raw).not.toHaveProperty('args');
+  });
+
+  function argumentRouteFixture() {
+    const home = makeTempDir('tool-launch-credentials-');
+    const loader = new ConfigLoader({ projectHomeDir: home });
+    const logger = {
+      debug: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+    };
+    const service = new MCPService(
+      loader,
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      logger,
+    );
+    const app = createToolRoutes(service, vi.fn());
+    function send(path: string, body: object, method = 'POST') {
+      const request = new Request('http://station.test' + path, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      setRuntimeAuthenticatedRequestPrincipal(request, {
+        kind: 'credential',
+        authority: 'operator-credential',
+        credential: 'fixture-operator',
+        source: 'bearer',
+      });
+      return app.fetch(request);
+    }
+    const definition = {
+      id: 'fixture-tool',
+      displayName: 'Fixture',
+      transport: 'stdio',
+      command: 'fixture-program',
+    };
+    const file = join(home, 'integrations', definition.id, 'integration.json');
+    return { app, send, definition, file, logger };
+  }
+
+  test.each(argumentRefusals)(
+    'ordinary create refuses $rule $shape before publishing a definition',
+    async ({
+      args,
+      command,
+      secureEnvNames,
+      sentinel = fixtureArgumentSecret,
+    }) => {
+      const { send, definition, file, logger } = argumentRouteFixture();
+      const refused = await send('/', {
+        ...definition,
+        kind: 'mcp',
+        command: command ?? definition.command,
+        args,
+        env: Object.fromEntries(
+          (secureEnvNames ?? []).map((name) => [name, 'secure-fixture']),
+        ),
+      });
+      expect(refused.status).toBe(400);
+      expect(await refused.text()).not.toContain(sentinel);
+      await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(
+        JSON.stringify(
+          Object.values(logger).flatMap((entry) => entry.mock.calls),
+        ),
+      ).not.toContain(sentinel);
+    },
+  );
+
+  test.each(acceptedArguments)(
+    'ordinary create preserves arguments in list and detail $args',
+    async ({ args, secureEnvNames }) => {
+      const { app, send, definition, file } = argumentRouteFixture();
+      const created = await send('/', {
+        ...definition,
+        kind: 'mcp',
+        args,
+        env: Object.fromEntries(
+          (secureEnvNames ?? []).map((name) => [name, fixtureArgumentSecret]),
+        ),
+      });
+      expect(created.status, await created.clone().text()).toBe(200);
+      const contents = await readFile(file, 'utf8');
+      expect(JSON.parse(contents).args).toEqual(args);
+      expect(contents).not.toContain(fixtureArgumentSecret);
+      for (const path of ['/', '/' + definition.id]) {
+        const response = await app.request(path);
+        const body = await response.text();
+        expect(body).not.toContain(fixtureArgumentSecret);
+        const { data } = JSON.parse(body);
+        expect(
+          Array.isArray(data)
+            ? data.find((item) => item.id === definition.id)
+            : data,
+        ).toMatchObject({ command: definition.command, args });
+      }
+    },
+  );
+
+  test.each(argumentRuleRepresentatives)(
+    '$rule refuses at reviewed create, PUT, and environment save',
+    async ({ args, sentinel }) => {
+      const { app, send, definition, file, logger } = argumentRouteFixture();
+      const created = await send('/reviewed', {
+        ...definition,
+        args: ['original'],
+      });
+      expect(created.status).toBe(201);
+      const { data } = await json(created);
+      const stored = await readFile(file);
+      const refusals = [
+        await send('/reviewed', { ...definition, id: 'other-id', args }),
+        await send('/' + definition.id, { args, enabled: false }, 'PUT'),
+        await send('/' + definition.id + '/environment', {
+          executionReview: data.executionReview,
+          launch: { command: definition.command, args },
+          values: {},
+        }),
+      ];
+      for (const refused of refusals) {
+        expect(refused.status, await refused.clone().text()).toBe(400);
+        expect(await refused.text()).not.toContain(sentinel);
+      }
+      expect(await readFile(file)).toEqual(stored);
+      const readBack = await app.request('/' + definition.id);
+      expect(await readBack.text()).not.toContain(sentinel);
+      expect(
+        JSON.stringify(
+          Object.values(logger).flatMap((entry) => entry.mock.calls),
+        ),
+      ).not.toContain(sentinel);
+    },
+  );
+
+  test('list and detail keep an unparseable URL argument and hide its neighboring credential', async () => {
+    const home = makeTempDir('legacy-tool-arguments-');
+    const id = 'old-reports';
+    const folder = join(home, 'integrations', id);
+    const secret = 'private-header-fixture-value';
+    await mkdir(folder, { recursive: true });
+    await writeFile(
+      join(folder, 'integration.json'),
+      JSON.stringify({
+        id,
+        kind: 'mcp',
+        transport: 'stdio',
+        command: 'fixture-bridge',
+        args: [unparsedFixtureUrlArgument, 'X-API-Key: ' + secret, '--after'],
+        enabled: false,
+      }),
+    );
+    const service = new MCPService(
+      new ConfigLoader({ projectHomeDir: home }),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      { warn: vi.fn() },
+    );
+    const app = createToolRoutes(service, vi.fn());
+
+    const listed = await app.request('/');
+    expect(listed.status).toBe(200);
+    const listBody = await json(listed);
+    const row = listBody.data.find((entry: { id: string }) => entry.id === id);
+    expect(row).toBeDefined();
+    expect(row).toMatchObject({
+      command: 'fixture-bridge',
+      args: [unparsedFixtureUrlArgument, HIDDEN_ARGUMENT, '--after'],
+      hiddenArgumentIndexes: [1],
+    });
+    expect(JSON.stringify(listBody)).not.toContain(secret);
+
+    const detail = await app.request('/' + id);
+    expect(detail.status).toBe(200);
+    const detailBody = await json(detail);
+    expect(detailBody.data).toMatchObject({ id, enabled: false });
+    expect(detailBody.data).toMatchObject({
+      command: 'fixture-bridge',
+      args: [unparsedFixtureUrlArgument, HIDDEN_ARGUMENT, '--after'],
+      hiddenArgumentIndexes: [1],
+    });
+    expect(JSON.stringify(detailBody)).not.toContain(secret);
+  });
+
+  test.each(legacyArgumentCases)(
+    'stored detail and list withhold arguments for $shape',
+    async ({ args, hiddenIndexes, throws }) => {
+      const { app, definition, file } = argumentRouteFixture();
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(
+        file,
+        JSON.stringify({ ...definition, kind: 'mcp', args, enabled: false }),
+      );
+      const parser = throws ? failFixtureArgumentUrlIteration() : undefined;
+      try {
+        const detail = await app.request('/' + definition.id);
+        expect(detail.status).toBe(200);
+        const body = await json(detail);
+        expect(body.data).toMatchObject({
+          id: definition.id,
+          args: args.map((arg, index) =>
+            hiddenIndexes.includes(index) ? HIDDEN_ARGUMENT : arg,
+          ),
+          hiddenArgumentIndexes: hiddenIndexes,
+        });
+        expect(JSON.stringify(body)).not.toContain(fixtureArgumentSecret);
+        const listed = await app.request('/');
+        expect(listed.status).toBe(200);
+        const list = await json(listed);
+        expect(list.data).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ id: definition.id }),
+          ]),
+        );
+        expect(JSON.stringify(list)).not.toContain(fixtureArgumentSecret);
+      } finally {
+        parser?.mockRestore();
+      }
+    },
+  );
+
+  test('ordinary create refuses an unexpected classifier error before writing the definition', async () => {
+    const { send, definition, file } = argumentRouteFixture();
+    const parser = failFixtureArgumentUrlIteration();
+    try {
+      const response = await send('/', {
+        ...definition,
+        kind: 'mcp',
+        args: [
+          'https://example.test/?fixture-fault=1',
+          'X-API-Key: ' + fixtureArgumentSecret,
+        ],
+      });
+      expect(response.status).toBe(400);
+      expect(await json(response)).toMatchObject({
+        success: false,
+        error: 'Enter a valid credential-free tool server configuration.',
+      });
+      await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally {
+      parser.mockRestore();
+    }
+  });
+
+  test('ordinary create refuses a non-string argument before writing the definition', async () => {
+    const { send, definition, file } = argumentRouteFixture();
+    const refused = await send('/', {
+      ...definition,
+      kind: 'mcp',
+      args: [null],
+    });
+    expect(refused.status).toBe(400);
+    await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  test('a concurrent definition write cannot receive the Advanced Save credentials', async () => {
+    const home = makeTempDir('tool-environment-receipt-');
+    const loader = new ConfigLoader({ projectHomeDir: home });
+    const service = new MCPService(
+      loader,
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      { warn: vi.fn() },
+    );
+    const def = {
+      id: 'fixture-tool',
+      kind: 'mcp',
+      transport: 'stdio',
+      enabled: false,
+      command: 'fixture-observed-program',
+    } as const;
+    await loader.saveIntegration(def.id, def);
+    const app = createToolRoutes(service, vi.fn());
+    const read = await app.request('/fixture-tool');
+    expect(read.status).toBe(200);
+    const { executionReview, instanceId } = (await json(read)).data;
+    const save = loader.saveIntegration.bind(loader);
+    vi.spyOn(loader, 'saveIntegration').mockImplementationOnce(
+      async (id, next, options) => {
+        await save(id, { ...def, command: 'fixture-concurrent-program' });
+        await save(id, next, options);
+      },
+    );
+    const request = new Request(
+      'http://station.test/fixture-tool/environment',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          executionReview,
+          launch: { command: 'fixture-reviewed-replacement', args: [] },
+          values: { API_TOKEN: 'opaque-fixture-value' },
+        }),
+      },
+    );
+    setRuntimeAuthenticatedRequestPrincipal(request, {
+      kind: 'credential',
+      authority: 'operator-credential',
+      credential: 'fixture-operator',
+      source: 'bearer',
+    });
+    const refused = await app.fetch(request);
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).not.toContain('opaque-fixture-value');
+    const next = (await json(await app.request('/fixture-tool'))).data;
+    expect(next).toMatchObject({
+      command: 'fixture-concurrent-program',
+      instanceId,
+      enabled: false,
+    });
+    expect(next.secretEnvKeys).toEqual([]);
+    expect(() =>
+      new ToolServerCredentialStore(home).get('fixture-tool', 'API_TOKEN'),
+    ).toThrow('Tool-server credential is missing');
   });
 
   test('GET /:serverId/ui/:toolName resolves MCP UI metadata', async () => {
@@ -1727,6 +2088,7 @@ describe('untrusted-content permission changes (#3483)', () => {
     ).toBe(200);
     expect(svc.saveIntegration.mock.calls[1][1]).toEqual({
       changedBy: 'person-1',
+      createOnly: true,
       personChange: true,
       explicitFields: ['contentTrust'],
     });
