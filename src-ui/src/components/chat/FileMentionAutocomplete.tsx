@@ -4,7 +4,7 @@ import {
   useCodingFileMentionCandidatesQuery,
 } from '@kontourai/station-sdk/coding-file-mentions-query';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { useAnchoredPopup } from '../../hooks/useAnchoredPopup';
+import { AnchoredMenu } from '../AnchoredMenu';
 
 function flatten(entries: readonly CodingFileEntry[]): CodingFileEntry[] {
   return entries.flatMap((entry) => [entry, ...flatten(entry.children ?? [])]);
@@ -38,7 +38,6 @@ export function FileMentionAutocomplete({
    *  list renders in normal flow where it is mounted. */
   anchorRef?: RefObject<HTMLElement | null>;
 }) {
-  const { popupStyle, renderPopup } = useAnchoredPopup(anchorRef);
   const [selected, setSelected] = useState(0);
   const selectedRef = useRef(0);
   const pendingNavigationRef = useRef(0);
@@ -120,13 +119,13 @@ export function FileMentionAutocomplete({
     };
   }, [keyboardController, onActiveDescendantChange]);
 
-  return renderPopup(
-    <div
+  return (
+    <AnchoredMenu
+      composer={{ anchorRef }}
       id={listboxId}
       className="file-mention-picker"
       role="listbox"
-      aria-label="Files and folders"
-      style={popupStyle}
+      label="Files and folders"
       // Pressing anywhere in the list (padding, a status row, the scrollbar)
       // must not move focus out of the composer, which closes the list.
       onPointerDown={(event) => event.preventDefault()}
@@ -165,6 +164,6 @@ export function FileMentionAutocomplete({
           <span>{entry.path}</span>
         </button>
       ))}
-    </div>,
+    </AnchoredMenu>
   );
 }

@@ -15,6 +15,7 @@ interface MenuFocusOptions {
   retainAnchorFocus?: boolean;
   dismissOnOutsidePress?: boolean;
   focusOnOpen?: boolean;
+  onEscape?: () => void;
 }
 
 export function useMenuFocus<T extends HTMLElement>(
@@ -85,6 +86,8 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
   // is now interacting with.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const onEscapeRef = useRef(options?.onEscape);
+  onEscapeRef.current = options?.onEscape;
   const dismissible = Boolean(onClose);
   // A close requested by Escape, Tab, or an outside press can move focus, and
   // the focus leaving must not ask a second time. Only that follow-on is held
@@ -112,6 +115,7 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
       event.preventDefault();
       event.stopPropagation();
       askClose('dismiss');
+      onEscapeRef.current?.();
       return true;
     },
     [askClose],

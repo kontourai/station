@@ -12,10 +12,10 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useAnchoredPopup } from '../../hooks/useAnchoredPopup';
 import { useElapsedClock } from '../../hooks/useElapsedClock';
 import { motionTokenMs, prefersReducedMotion } from '../../lib/reduced-motion';
 import { formatDuration } from '../../utils/relativeTime';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { useIsChildChatCovered } from '../chat-dock/ChildChatNavigationContext';
 import { ArrowDownGlyph, ArrowUpGlyph, CloseGlyph } from '../icons/Glyph';
 import {
@@ -62,44 +62,23 @@ function PillDetails({
   onDismiss(): void;
 }) {
   const now = useElapsedClock();
-  const panel = useRef<HTMLDivElement>(null);
   const anchor = useRef(
     host.current?.closest<HTMLElement>('.chat-input') ?? null,
   );
-  const { popupStyle, renderPopup } = useAnchoredPopup(
-    anchor.current ? anchor : undefined,
-    host,
-    360,
-  );
-  useEffect(() => {
-    const outside = (event: PointerEvent) => {
-      if (
-        event.target instanceof Node &&
-        !panel.current?.contains(event.target) &&
-        !host.current?.contains(event.target)
-      )
-        onDismiss();
-    };
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onDismiss();
-      host.current?.querySelector('button')?.focus();
-    };
-    document.addEventListener('pointerdown', outside, true);
-    document.addEventListener('keydown', onEscape, true);
-    return () => {
-      document.removeEventListener('pointerdown', outside, true);
-      document.removeEventListener('keydown', onEscape, true);
-    };
-  }, [host, onDismiss]);
-  return renderPopup(
-    <div
-      ref={panel}
+  return (
+    <AnchoredMenu
+      composer={{
+        anchorRef: anchor.current ? anchor : undefined,
+        centeredOn: host,
+        maxWidth: 360,
+      }}
+      anchorRef={host}
+      focusOnOpen={false}
+      role="presentation"
       id={id}
       className="chat-status-pill__details"
-      style={popupStyle}
+      onClose={onDismiss}
+      onEscape={() => host.current?.querySelector('button')?.focus()}
     >
       {lines.map((line) => (
         <p key={line.text}>
@@ -109,7 +88,7 @@ function PillDetails({
         </p>
       ))}
       {children}
-    </div>,
+    </AnchoredMenu>
   );
 }
 
