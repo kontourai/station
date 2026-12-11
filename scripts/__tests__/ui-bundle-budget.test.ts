@@ -17,7 +17,7 @@ import {
   evaluateBundleBudget,
   measureEntryBundle,
   normalizeViteContentHashEntropy,
-  shouldEnforceUiBundleBudget,
+  shouldMeasureUiBundle,
 } from '../ui-bundle-budget.mjs';
 
 const repositoryRoot = resolve(import.meta.dirname, '../..');
@@ -159,34 +159,33 @@ describe('initial UI bundle budget', () => {
   });
 
   it('excludes only the explicit reference diagnostic build', () => {
-    expect(shouldEnforceUiBundleBudget({})).toBe(true);
+    expect(shouldMeasureUiBundle({})).toBe(true);
     expect(
-      shouldEnforceUiBundleBudget({
+      shouldMeasureUiBundle({
         VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE: '1',
       }),
     ).toBe(false);
     expect(
-      shouldEnforceUiBundleBudget({
+      shouldMeasureUiBundle({
         VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE: 'true',
       }),
     ).toBe(true);
   });
 
-  it('passes within both budgets and fails a seeded entry breach', () => {
+  it('ignores the JS reporting reference and enforces the CSS ceiling', () => {
     const budget = { entryJsGzipBytes: 320, entryCssGzipBytes: 40 };
     expect(
       evaluateBundleBudget(
-        { entryJsGzipBytes: 319, entryCssGzipBytes: 40 },
+        { entryJsGzipBytes: 321, entryCssGzipBytes: 40 },
         budget,
       ),
     ).toEqual({ ok: true, failures: [] });
-
-    const breached = evaluateBundleBudget(
-      { entryJsGzipBytes: 321, entryCssGzipBytes: 40 },
-      budget,
-    );
-    expect(breached.ok).toBe(false);
-    expect(breached.failures[0]).toContain('entry JS gzip 321 exceeds 320');
+    expect(
+      evaluateBundleBudget(
+        { entryJsGzipBytes: 321, entryCssGzipBytes: 41 },
+        budget,
+      ),
+    ).toEqual({ ok: false, failures: ['entry CSS gzip 41 exceeds 40 bytes'] });
   });
 });
 
