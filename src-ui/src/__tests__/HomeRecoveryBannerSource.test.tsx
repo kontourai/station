@@ -151,3 +151,22 @@ test('a different recovered copy brings the warning back', () => {
   expect(screen.getByRole('button', { name: 'Review Station' })).toBeTruthy();
   expect(screen.queryByRole('button', listed)).toBeNull();
 });
+
+test('a different recovery-read reason brings the warning back', () => {
+  state.preview = true;
+  state.recovery = { kind: 'unavailable', reason: 'invalid-record' };
+  const mounted = render(view());
+  fireEvent.click(screen.getByRole('button', { name: 'Review Station' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Hide until it changes' }),
+  );
+  const again = { name: 'Show again: Station recovery status unavailable' };
+  expect(screen.getByRole('button', again)).toBeTruthy();
+
+  state.recovery = { kind: 'unavailable', reason: 'read-failed' };
+  mounted.rerender(view());
+  expect(
+    screen.getByRole('button', { name: 'Hide until it changes' }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', again)).toBeNull();
+});
