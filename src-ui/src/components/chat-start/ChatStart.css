@@ -165,6 +165,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
+    padding-block: var(--k-space-2);
   }
   .new-chat-draft__body .chat-start__setup-agents:empty {
     display: none;
