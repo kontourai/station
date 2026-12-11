@@ -568,6 +568,19 @@
     );
   }
 
+  /* Keep the Inbox heading and settings reachable while an Undo is offered. */
+  :root:has(.inbox-frame)
+    .notification-container:has(> .toast-stack):not(
+      :has(> .notification-approval-queue)
+    ) {
+    top: auto;
+    bottom: calc(var(--dock-bottom-clearance) + var(--k-space-2));
+    max-height: calc(
+      100dvh - var(--app-toolbar-total-height) - var(--dock-bottom-clearance) -
+        var(--k-space-4)
+    );
+  }
+
   /* With Inbox open, leave room for the controls and its own scrolling list. */
   :root:has(.mobile-inbox:not([hidden])) .notification-container {
     max-height: 45dvh;

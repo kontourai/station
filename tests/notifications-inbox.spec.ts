@@ -687,6 +687,9 @@ for (const width of [1440, 390]) {
         const notices = page.getByTestId('toast-stack');
         await expect(notices.getByText('2 updates marked done')).toBeVisible();
         const undo = notices.getByRole('button', { name: 'Undo', exact: true });
+        await page
+          .getByRole('button', { name: 'Notification settings' })
+          .click({ trial: true });
         await capture(page, testInfo, `inbox-undo-${width}-${theme}`);
         await undo.click();
         await expect(
