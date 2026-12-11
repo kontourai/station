@@ -16,7 +16,6 @@ import { describe, expect, test } from 'vitest';
 import { resolveClaudeChildStop } from '../adapters/claude-adapter-child-work.js';
 import {
   CLAUDE_TASK_CAPTURES,
-  type ClaudeTaskCaptureLine,
   type ClaudeTaskCaptureName,
   loadClaudeTaskCapture,
   replayClaudeTaskCapture,
@@ -194,79 +193,6 @@ describe('#2457 Claude child work, replayed from real captures', () => {
   test('task-subagents: the foreground agent is not backgrounded', () => {
     const items = itemsOf(replayClaudeTaskCapture('task-subagents').events);
     expect(items.map((item) => item.backgrounded)).toEqual([false, true]);
-  });
-
-  test('a child message_delta with max_tokens preserves the result and marks the child cut off', () => {
-    const [childId, otherChildId] = agentTaskIds('task-subagents');
-    const { events } = replayClaudeTaskCapture('task-subagents', {
-      rewrite: (lines) => {
-        const started = lines
-          .map(({ message }) => message)
-          .find(
-            (message) =>
-              message?.type === 'system' &&
-              message.subtype === 'task_started' &&
-              message.task_id === childId,
-          );
-        if (
-          started?.type !== 'system' ||
-          started.subtype !== 'task_started' ||
-          !started.tool_use_id
-        )
-          throw new Error('The captured child has no spawning tool call.');
-        const toolUseId = started.tool_use_id;
-        return lines.flatMap((line): ClaudeTaskCaptureLine[] => {
-          const message = line.message;
-          if (
-            message?.type !== 'system' ||
-            message.subtype !== 'task_updated' ||
-            message.task_id !== childId ||
-            message.patch?.status !== 'completed'
-          )
-            return [line];
-          return [
-            {
-              message: {
-                type: 'stream_event',
-                uuid: '5ce9c779-44e8-44f8-b3a8-2c371175c777',
-                session_id: message.session_id,
-                parent_tool_use_id: toolUseId,
-                event: {
-                  type: 'message_delta',
-                  context_management: null,
-                  delta: {
-                    container: null,
-                    stop_details: null,
-                    stop_reason: 'max_tokens',
-                    stop_sequence: null,
-                  },
-                  usage: {
-                    cache_creation_input_tokens: null,
-                    cache_read_input_tokens: null,
-                    fallback_credit: null,
-                    input_tokens: null,
-                    iterations: null,
-                    output_tokens: 1024,
-                    output_tokens_details: null,
-                    server_tool_use: null,
-                  },
-                },
-              },
-            },
-            line,
-          ];
-        });
-      },
-    });
-    const items = itemsOf(events);
-    expect(items.find((item) => item.childId === childId)).toMatchObject({
-      status: 'completed',
-      cutOff: true,
-      result: { summary: expect.any(String) },
-    });
-    expect(
-      items.find((item) => item.childId === otherChildId)?.cutOff,
-    ).toBeUndefined();
   });
 
   test('progress-summary: the model summary and running usage arrive as upserts', () => {

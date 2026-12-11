@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import type {
   SDKAssistantMessage,
-  SDKPartialAssistantMessage,
   SDKTaskNotificationMessage,
   SDKTaskProgressMessage,
   SDKTaskStartedMessage,
@@ -79,6 +78,10 @@ import type { ProviderSession } from '../adapter-shape.js';
  *   `unresolved`/`stopped-unconfirmed` the session end recorded (the reducer
  *   lets a real settle replace those two).
  *
+ * Claude's SDK task notifications and Agent tool results carry task status
+ * and summaries without the child's model stop reason. The parent result's
+ * stop reason is for the parent turn only.
+ *
  * Status mapping never reads a stop, a kill or an unknown value as success:
  * an unrecognised `task_notification` status is `unresolved`, and an
  * unrecognised or non-terminal `task_updated` status changes nothing.
@@ -101,13 +104,9 @@ export interface ClaudeChildWorkState {
    * keyed by the spawn or corroborated resume `tool_use_id`. Consumed by
    * `task_started`; bounded oldest first so unregistered replies can't pin memory.
    */
-  pendingReplies: Map<
-    string,
-    Pick<ChildWorkItem, 'model' | 'latestTool'> & { cutOff?: boolean }
-  >;
+  pendingReplies: Map<string, Pick<ChildWorkItem, 'model' | 'latestTool'>>;
   /** Settled task id → observed top-level SendMessage call awaiting a start. */
   pendingResumes: Map<string, string>;
-  cutOffRuns: Set<string>;
   /** Bounded replay history; API message ids can span multiple SDK frames. */
   seenReplyFrames: Set<string>;
   seenReplyTools: Set<string>;
@@ -153,7 +152,6 @@ function stateOf(record: ClaudeChildWorkRecord): ClaudeChildWorkState {
     closed: false,
     pendingReplies: new Map(),
     pendingResumes: new Map(),
-    cutOffRuns: new Set(),
     seenReplyFrames: new Set(),
     seenReplyTools: new Set(),
     seenResumeCalls: new Set(),
@@ -389,7 +387,6 @@ export function observeClaudeTaskStarted(
             : {}),
         }
       : undefined;
-  const { cutOff, ...replyIdentity } = reply ?? {};
   const item: ChildWorkItem = {
     producer: 'engine-subagent',
     reporterThreadId: context.record.session.threadId,
@@ -399,7 +396,7 @@ export function observeClaudeTaskStarted(
     ...(title ? { title } : {}),
     ...(kindLabel ? { kindLabel } : {}),
     workKind,
-    ...replyIdentity,
+    ...reply,
     ...(transcript ? { transcript } : {}),
     ...(typeof message.is_backgrounded === 'boolean'
       ? { backgrounded: message.is_backgrounded }
@@ -419,7 +416,6 @@ export function observeClaudeTaskStarted(
     reporterThreadId: context.record.session.threadId,
     running: [...runningChildren(context.record), item],
   });
-  if (cutOff) state.cutOffRuns.add(childId);
 }
 
 /**
@@ -449,13 +445,12 @@ function replyModel(message: SDKAssistantMessage): string | undefined {
  */
 export function observeClaudeSubagentReply(
   context: ClaudeChildWorkContext,
-  message: SDKAssistantMessage | SDKPartialAssistantMessage,
+  message: SDKAssistantMessage,
 ): void {
   const state = stateOf(context.record);
   const toolUseId = message.parent_tool_use_id;
   if (state.closed) return;
-  const content =
-    message.type === 'assistant' ? message.message?.content : undefined;
+  const content = message.message?.content;
   if (toolUseId === null) {
     if (!Array.isArray(content)) return;
     for (const block of content) {
@@ -496,7 +491,7 @@ export function observeClaudeSubagentReply(
   }
   if (!toolUseId) return;
   if (!rememberNewIdentity(state.seenReplyFrames, message.uuid)) return;
-  const id = message.type === 'assistant' ? replyModel(message) : undefined;
+  const id = replyModel(message);
   const model: ChildWorkModel | undefined = id
     ? { id, source: 'subagent-reply' }
     : undefined;
@@ -516,17 +511,8 @@ export function observeClaudeSubagentReply(
         latestTool = block.name.trim();
     }
   }
-  const stopReason =
-    message.type === 'assistant'
-      ? message.message.stop_reason
-      : message.event.type === 'message_delta'
-        ? message.event.delta.stop_reason
-        : undefined;
-  const cutOff =
-    stopReason === 'max_tokens' ||
-    stopReason === 'model_context_window_exceeded';
-  if (hasTools && !hasNewTools && !stopReason) return;
-  if (!model && !latestTool && !stopReason) return;
+  if (hasTools && !hasNewTools) return;
+  if (!model && !latestTool) return;
   const reply = {
     ...(model ? { model } : {}),
     ...(latestTool ? { latestTool } : {}),
@@ -553,19 +539,11 @@ export function observeClaudeSubagentReply(
       ? state.pendingResumes.get(taskIdOf(context.record, existing.childId))
       : undefined;
     // A terminal reply alone is not evidence that the agent resumed.
-    if (existing && !resumeCall) {
-      if (cutOff && existing.status === 'completed')
-        settle(context, existing.childId, 'completed', { cutOff: true });
-      return;
-    }
+    if (existing && !resumeCall) return;
     const pendingCall = resumeCall ?? toolUseId;
     const pending = state.pendingReplies.get(pendingCall);
     state.pendingReplies.delete(pendingCall);
-    state.pendingReplies.set(pendingCall, {
-      ...pending,
-      ...reply,
-      ...(stopReason ? { cutOff } : {}),
-    });
+    state.pendingReplies.set(pendingCall, { ...pending, ...reply });
     if (state.pendingReplies.size > CLAUDE_PENDING_REPLIES_MAX) {
       const oldest = state.pendingReplies.keys().next().value;
       if (oldest !== undefined) state.pendingReplies.delete(oldest);
@@ -573,8 +551,6 @@ export function observeClaudeSubagentReply(
     return;
   }
   emit(context, { kind: 'upsert', item: { ...existing, ...reply } });
-  if (cutOff) state.cutOffRuns.add(existing.childId);
-  else if (stopReason) state.cutOffRuns.delete(existing.childId);
 }
 
 /** The Agent/Task tool's structured completed output, without its model-facing trailer. */
@@ -738,15 +714,9 @@ function settle(
     usage?: ChildWorkUsage;
     identity?: Partial<ChildWorkItem>;
     endedBy?: ChildWorkEndedBy;
-    cutOff?: true;
   } = {},
 ): void {
   const existing = itemFor(context.record, childId);
-  const cutOff =
-    status === 'completed' &&
-    (extra.cutOff || stateOf(context.record).cutOffRuns.has(childId));
-  if (status !== 'unresolved' && status !== 'stopped-unconfirmed')
-    stateOf(context.record).cutOffRuns.delete(childId);
   if (existing?.status === 'running' && existing.backgrounded)
     context.onBackgroundChildSettling?.();
   // The identity a settle carries is everything this child is known by, so
@@ -770,7 +740,6 @@ function settle(
     ...(extra.identity?.parent && !existing?.parent
       ? { parent: extra.identity.parent }
       : {}),
-    ...(cutOff ? { cutOff: true } : {}),
     endedAt: context.createdAt,
   };
   emit(context, {

@@ -911,13 +911,6 @@ export function mapClaudeSdkMessage({
   }
 
   if (message.type === 'stream_event') {
-    if (
-      message.parent_tool_use_id !== null &&
-      message.event.type === 'message_delta'
-    ) {
-      observeClaudeSubagentReply(childWorkContext, message);
-      return;
-    }
     if (claudeReplyWasStopped(record, message)) return;
     const streamEvent = message.event as any;
     if (

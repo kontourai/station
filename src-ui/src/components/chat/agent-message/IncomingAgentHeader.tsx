@@ -11,7 +11,7 @@ import {
   senderSessionLabel,
   unattributedLabel,
 } from '../../../utils/agent-sender-labels';
-import { ArrowDownGlyph, InboxGlyph } from '../../icons/Glyph';
+import { ArrowDownGlyph, DocumentGlyph, InboxGlyph } from '../../icons/Glyph';
 import { AgentSessionLink } from './AgentSessionLink';
 import './agent-message.css';
 
@@ -91,7 +91,11 @@ export function IncomingAgentHeader({
   return (
     <div className="agent-incoming__header">
       <span className="agent-incoming__icon" aria-hidden="true">
-        <InboxGlyph />
+        {sender.kind === 'delegation-result' && !requestKey ? (
+          <DocumentGlyph />
+        ) : (
+          <InboxGlyph />
+        )}
       </span>
       <AgentSessionLink
         sessionId={sender.sessionId}

@@ -8214,11 +8214,13 @@ export function configureRuntimeRoutes(
     return new DelegationResultDelivery({
       ...deliveryPorts,
       store: eventStore.delegationResultStore(),
-      publishOutgoing: (event) =>
-        context.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, {
-          event,
-          globalSequence: eventStore.readGlobalSequence(event.eventId),
-        }),
+      recordOutgoing: (row, delivery, recipientAnchor, markDelivered) =>
+        context.orchestrationService.publishAutomaticDelegationResult(
+          row,
+          delivery,
+          recipientAnchor,
+          markDelivered,
+        ),
       startDeadlineMs: resolveDelegatedStartDeadlineMs(),
       parentSessionEnded: (threadId) =>
         eventStore.latestEventByMethods(

@@ -545,7 +545,7 @@ function parsePrincipal(value: unknown): PrincipalRef | undefined {
   }
 }
 
-type ConfirmedDelegationDelivery = Extract<
+export type ConfirmedDelegationDelivery = Extract<
   SessionMessageDelivery,
   { outcome: 'started' | 'steered' }
 >;
@@ -554,10 +554,6 @@ type ConfirmedDelegationDelivery = Extract<
 export function createSqliteDelegationResultStore(
   db: TransactionalSqliteDatabase,
   now: () => number = () => Date.now(),
-  recordOutgoing?: (
-    row: DelegationResultRow,
-    result: ConfirmedDelegationDelivery,
-  ) => CanonicalRuntimeEvent[],
 ) {
   const ownerOf = (row: Record<string, unknown>): DelegationResultOwner => {
     const principal = parsePrincipal(row.owner_principal_json);
@@ -1307,25 +1303,18 @@ export function createSqliteDelegationResultStore(
     delivered(
       row: DelegationResultRow,
       result: ConfirmedDelegationDelivery,
-    ): CanonicalRuntimeEvent[] {
-      return atomically(() => {
-        const update = db
-          .prepare(
-            `UPDATE delegation_result_deliveries
-           SET state = 'delivered', result_json = ?, updated_at = ?
-           WHERE child_conversation_id = ? AND transition_key = ? AND state = 'claimed'`,
-          )
-          .run(JSON.stringify(result), now(), ...rowKey(row));
-        const owner =
-          changes(update) > 0 ? readOwner(row.childConversationId) : undefined;
-        if (
-          owner &&
-          !owner.remoteEnvironmentId &&
-          row.transition !== 'pull_request'
-        )
-          return recordOutgoing?.(row, result) ?? [];
-        return [];
-      });
+    ): boolean {
+      return (
+        changes(
+          db
+            .prepare(
+              `UPDATE delegation_result_deliveries
+         SET state = 'delivered', result_json = ?, updated_at = ?
+         WHERE child_conversation_id = ? AND transition_key = ? AND state = 'claimed'`,
+            )
+            .run(JSON.stringify(result), now(), ...rowKey(row)),
+        ) > 0
+      );
     },
     /** A final state for a row that will not be sent (or not again). */
     settle(
@@ -1689,8 +1678,13 @@ export interface DelegationResultDeliveryPorts {
     readonly text: string;
     readonly clientInputId: string;
   }): Promise<SessionSteerResult>;
-  /** Publish the sender's already committed transcript entry to live readers. */
-  publishOutgoing?(event: CanonicalRuntimeEvent): void;
+  /** Publish a local result and commit the receipt before publishing it live. */
+  recordOutgoing?(
+    row: DelegationResultRow,
+    delivery: ConfirmedDelegationDelivery,
+    recipientAnchor: boolean,
+    markDelivered: () => boolean,
+  ): boolean;
   /** Called after each canonical event is persisted; returns the unsubscribe. */
   subscribe(
     listener: (event: { threadId: string; method: string }) => void,
@@ -3109,7 +3103,8 @@ export class DelegationResultDelivery {
     } else if (row.state !== 'claimed') return;
     // An attempt that may have landed pins every later one to its branch and
     // Session; otherwise a claimed row re-drives its own recorded decision.
-    pinned = parseSessionDeliveryDecision(row.unconfirmed ?? row.decision);
+    const savedDecision = row.unconfirmed ?? row.decision;
+    pinned = parseSessionDeliveryDecision(savedDecision);
     const current = this.ports.currentSessionId(owner.parentConversationId);
     // Turn deduplication is per Session: an unconfirmed start re-driven into
     // a successor Session would start a second turn.
@@ -3138,9 +3133,11 @@ export class DelegationResultDelivery {
       row.transition === 'pull_request' || owner.remoteEnvironmentId
         ? undefined
         : this.ports.senderIdentity?.(row.childSessionId);
+    // A pre-upgrade receipt may already own an input with the legacy key.
+    const recipientAnchor = Boolean(identity && !savedDecision);
     const recorded: ClientOriginSender = {
       ...sender,
-      ...(identity
+      ...(recipientAnchor
         ? { requestKey: `delegation-result:${row.deliveryId}` }
         : {}),
       ...(identity?.title ? { title: identity.title } : {}),
@@ -3237,8 +3234,13 @@ export class DelegationResultDelivery {
     switch (delivery.outcome) {
       case 'started':
       case 'steered':
-        for (const event of store.delivered(row, delivery))
-          this.ports.publishOutgoing?.(event);
+        if (
+          !identity ||
+          !this.ports.recordOutgoing?.(row, delivery, recipientAnchor, () =>
+            store.delivered(row, delivery),
+          )
+        )
+          store.delivered(row, delivery);
         this.clearRetry(row);
         return;
       case 'session_busy':

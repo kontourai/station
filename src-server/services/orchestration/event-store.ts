@@ -18551,49 +18551,7 @@ export class EventStore {
 
   /** #3158: who receives a delegated child's results, and what was sent. */
   delegationResultStore(): DelegationResultStore {
-    this.delegationResults ??= createSqliteDelegationResultStore(
-      this.db,
-      undefined,
-      (row, delivery) => {
-        const session = this.readSessionByThread(row.childSessionId);
-        if (!session) return [];
-        const itemId = `delegation-result:${row.deliveryId}`;
-        const outgoing = {
-          provider: session.provider,
-          threadId: row.childSessionId,
-          ...(row.childTurnId ? { turnId: row.childTurnId } : {}),
-          createdAt: new Date().toISOString(),
-          itemId,
-          toolCallId: itemId,
-          toolName: 'mcp__station-control__send_to_session',
-        };
-        const events: CanonicalRuntimeEvent[] = [
-          {
-            ...outgoing,
-            eventId: `${itemId}:sent`,
-            method: 'tool.started',
-            arguments: {
-              sessionId: delivery.sessionId,
-              requestKey: itemId,
-              mode: 'auto',
-              text: row.text.slice(0, 200),
-            },
-          },
-          {
-            ...outgoing,
-            eventId: `${itemId}:delivered`,
-            method: 'tool.completed',
-            status: 'success',
-            output: { success: true, data: { outcome: delivery.outcome } },
-          },
-        ];
-        return events.map((event) => {
-          const projected = this.projectLiveEvent(event);
-          this.appendEvent(projected);
-          return projected;
-        });
-      },
-    );
+    this.delegationResults ??= createSqliteDelegationResultStore(this.db);
     return this.delegationResults;
   }
 
