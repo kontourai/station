@@ -1184,7 +1184,9 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(confirm).toBeHidden();
     await expect(
       await runSetupControl(dock, (panel) =>
-        panel.getByRole('button', { name: /^Agent & model:.*Codex.*GPT-5 Codex/ }),
+        panel.getByRole('button', {
+          name: /^Agent & model:.*Codex.*GPT-5 Codex/,
+        }),
       ),
     ).toBeVisible();
     await closeRunSetup(dock);
