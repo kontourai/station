@@ -3,8 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import {
   createButton,
   deleteAgent,
-  openChatWithAgent,
-  sendComposerTurn,
+  readAgentCatalogEnvelope,
   startingPoint,
 } from './helpers/agents-journey';
 import {
@@ -164,14 +163,73 @@ async function createModelAgent(page: Page, name: string): Promise<string> {
   await modelConnection.selectOption(FIXTURE_CONNECTION_ID);
   await expect(modelConnection).toHaveValue(FIXTURE_CONNECTION_ID);
 
-  await create.click();
-  await page.waitForURL(/\/agents\/[^/]+\?created=1$/, { timeout: 30_000 });
-  const slug = decodeURIComponent(
-    new URL(page.url()).pathname.split('/').pop() ?? '',
+  const created = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/agents' &&
+      response.request().method() === 'POST',
   );
+  await create.click();
+  const response = await created;
+  expect(response.ok()).toBe(true);
+  const { data } = (await response.json()) as { data: { slug: string } };
+  const { slug } = data;
   expect(slug.length).toBeGreaterThan(0);
   createdSlugs.push(slug);
+  await expect(page).toHaveURL(
+    (url) =>
+      decodeURIComponent(url.pathname) === `/agents/${slug}` &&
+      url.searchParams.get('created') === '1',
+    { timeout: 30_000 },
+  );
   return slug;
+}
+
+async function runModelAgent(
+  page: Page,
+  request: AuthenticatedE2ERequest,
+  slug: string,
+) {
+  await expect
+    .poll(
+      async () => {
+        const { agents, reconciling } = await readAgentCatalogEnvelope(request);
+        return (
+          !reconciling &&
+          agents.some(
+            (agent) => agent.slug === slug && agent.available !== false,
+          )
+        );
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  await page
+    .locator('.agent-inline-editor')
+    .getByRole('button', { name: 'Chat', exact: true })
+    .click();
+  const draft = page.getByRole('form', { name: 'Start work' });
+  await draft
+    .getByRole('textbox', { name: 'What would you like done?' })
+    .fill('ping');
+  const sent = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/orchestration/chat' &&
+      response.request().method() === 'POST',
+  );
+  await draft.getByRole('button', { name: 'Start', exact: true }).click();
+  const response = await sent;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON()).toMatchObject({
+    target: {
+      agent: slug,
+      expectedEngine: { kind: 'connection', connectionId: 'station' },
+      model: { override: FIXTURE_MODEL },
+    },
+    message: 'ping',
+  });
+  await expect(page.getByText(FIXTURE_REPLY, { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
 }
 
 test.describe('New agent — Use a model connection', () => {
@@ -208,10 +266,8 @@ test.describe('New agent — Use a model connection', () => {
     await provisionFixtureConnection(authenticatedRequest);
 
     const name = `E2E Model Turn ${Date.now()}`;
-    await createModelAgent(page, name);
-
-    await openChatWithAgent(page, name);
-    await sendComposerTurn(page, 'ping', new RegExp(FIXTURE_REPLY));
+    const slug = await createModelAgent(page, name);
+    await runModelAgent(page, authenticatedRequest, slug);
   });
 });
 
@@ -230,14 +286,13 @@ test.describe('New agent — Use a model connection at 390x844', () => {
     await provisionFixtureConnection(authenticatedRequest);
 
     const name = `E2E Model Turn Mobile ${Date.now()}`;
-    await createModelAgent(page, name);
+    const slug = await createModelAgent(page, name);
 
     const noHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     );
     expect(noHorizontalScroll).toBe(true);
 
-    await openChatWithAgent(page, name);
-    await sendComposerTurn(page, 'ping', new RegExp(FIXTURE_REPLY));
+    await runModelAgent(page, authenticatedRequest, slug);
   });
 });

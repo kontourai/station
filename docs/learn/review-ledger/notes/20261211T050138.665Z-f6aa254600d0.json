@@ -1,0 +1,9 @@
+{
+  "revision": "97fbd8f0c0ebfc04b03aad473d2e6953670d391a",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the same-model, different-provider selection in the reply picker. Shared model and Bedrock Prod name its exact route in the row, and the test still reads the chosen provider from focused Run setup and resets to the Agent default.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the same-model, different-provider selection in the reply picker. Shared model and Bedrock Prod name its exact route in the row, and the test still reads the chosen provider from focused Run setup and resets to the Agent default.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

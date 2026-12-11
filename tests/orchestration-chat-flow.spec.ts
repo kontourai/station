@@ -20,7 +20,10 @@ import {
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
-import { openChooserFromToggle } from './helpers/region-placement';
+import {
+  FIRST_RENDER_TIMEOUT_MS,
+  openChooserFromToggle,
+} from './helpers/region-placement';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const answerBasisProjection = {
@@ -157,12 +160,14 @@ test.describe('Orchestration Chat Flow', () => {
     );
     await page.goto('/projects/dev/layouts/code');
     await expect
-      .poll(() =>
-        page.evaluate(() =>
-          Object.keys(window.localStorage).find((key) =>
-            key.includes('workspace-pane-host:v2:project:p1:l1'),
+      .poll(
+        () =>
+          page.evaluate(() =>
+            Object.keys(window.localStorage).find((key) =>
+              key.includes('workspace-pane-host:v2:project:p1:l1'),
+            ),
           ),
-        ),
+        { timeout: FIRST_RENDER_TIMEOUT_MS },
       )
       .not.toBeUndefined();
     const persistedKey = await page.evaluate(() =>

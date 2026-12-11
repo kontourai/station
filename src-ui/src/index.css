@@ -4474,8 +4474,8 @@ button.tool-call__line:hover {
 
 /* Collapsed tool-call batch — a muted single-line summary that replaces a
    stack of individually-expandable ToolCallDisplay cards ("three shell_exec
-   cards fill the phone screen"). Tapping opens ToolCallBatchSheet, which
-   lists the individual calls and reuses ToolCallDisplay per row. */
+   cards fill the phone screen"). The summary reveals calls inline and reuses
+   ToolCallDisplay per row. */
 .tool-call-batch {
   margin: 2px 0;
   /* Fills the answer's column (its max width) for its whole life, so the
@@ -4610,51 +4610,6 @@ button.tool-call__line:hover {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.tool-call-batch-sheet__overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--overlay-bg-darker);
-  z-index: var(--z-modal, 1000);
-}
-
-.tool-call-batch-sheet__panel {
-  display: flex;
-  flex-direction: column;
-  width: min(480px, 92vw);
-  max-height: min(70vh, 640px);
-  background: var(--st-overlay);
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-card);
-  box-shadow: var(--st-elev-2);
-}
-
-.tool-call-batch-sheet__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border-primary);
-}
-
-.tool-call-batch-sheet__title {
-  margin: 0;
-  font-size: 0.95em;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.tool-call-batch-sheet__list {
-  overflow-y: auto;
-  padding: 12px 16px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .chat-input-container {
@@ -5937,8 +5892,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 
   .responsive-dialog-header strong,
-  .background-tasks-sheet__header h2,
-  .tool-call-batch-sheet__title {
+  .background-tasks-sheet__header h2 {
     font-size: var(--k-text-lg);
     line-height: var(--k-leading-normal);
   }
@@ -6277,17 +6231,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   .tool-call-batch__summary,
   .reasoning-section__summary {
     min-height: 44px;
-  }
-
-  .tool-call-batch-sheet__overlay {
-    align-items: flex-end;
-    justify-content: stretch;
-  }
-
-  .tool-call-batch-sheet__panel {
-    width: 100%;
-    max-height: 80vh;
-    border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
   }
 
   .chat-dock.is-maximized {
