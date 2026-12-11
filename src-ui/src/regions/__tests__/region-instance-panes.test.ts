@@ -67,6 +67,12 @@ const FAMILIES: readonly {
     refused: ['visual-reply:', 'visual-reply:bogus'],
   },
   {
+    prefix: 'mcp-app-preview:',
+    descriptorId: 'pane:builtin:workspace-visual-reply',
+    admitted: ['mcp-app-preview:3eb7cd0b-b201-460f-9999-7f6452c78aa9'],
+    refused: ['mcp-app-preview:', 'mcp-app-preview:bogus'],
+  },
+  {
     prefix: 'pr:',
     descriptorId: 'pane:builtin:workspace-pull-request',
     admitted: [PR_ID, `${PR_ID.slice(0, -4)}1`],

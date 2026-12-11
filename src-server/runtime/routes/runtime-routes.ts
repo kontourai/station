@@ -11,7 +11,11 @@ import {
   APPLICATION_SESSION_PROOF_HEADER,
 } from '@kontourai/station-contracts/application-session';
 import type { AutomationConfiguration } from '@kontourai/station-contracts/automation';
-import type { BoardReference } from '@kontourai/station-contracts/board';
+import type {
+  BoardReference,
+  McpAppPreviewReference,
+  RecordedMcpAppPreview,
+} from '@kontourai/station-contracts/board';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   HTML_REPLY_CHOICES_PREVIEW_ID,
@@ -3206,7 +3210,11 @@ export function configureRuntimeRoutes(
   // `/api/board` is classified per method leaf in the pairing-scope table, so
   // an all-method `use` would register unclassified routes. (`/api/attachments`
   // binds below, with the conversation routes.)
-  context.app.on('GET', '/api/board', bindConversationReadAuthority);
+  context.app.on(
+    'GET',
+    ['/api/board', '/api/board/mcp-app-preview'],
+    bindConversationReadAuthority,
+  );
   context.app.on(
     'GET',
     '/api/html-replies/:sessionId/:pageId',
@@ -5210,7 +5218,7 @@ export function configureRuntimeRoutes(
     id: 'html-reply-choices',
     label: 'Visual reply actions',
     description:
-      'Show choices and artifact actions beneath visual replies in chat.',
+      'Show choices and artifact actions beneath HTML replies and actions beneath MCP App previews.',
   });
   const { taskOutputs, taskBasis, taskToolResultReferences } =
     createTaskBasisRuntimeComposition({
@@ -6375,6 +6383,75 @@ export function configureRuntimeRoutes(
           ? task.id
           : undefined,
     };
+  }
+  function recordedMcpApp(source: McpAppPreviewReference) {
+    const event =
+      runtimeContext.orchestrationEventStore.recordedMcpAppCompletion(
+        source.sessionId,
+        source.eventId,
+      );
+    return event &&
+      context.mcpService.getOpenMCPAppResourceUri(event.toolName) ===
+        event.mcpAppResourceUri
+      ? event
+      : undefined;
+  }
+  function readMcpAppPreview(
+    source: McpAppPreviewReference,
+    request: Request,
+  ): RecordedMcpAppPreview | undefined {
+    if (
+      !isRequestPrincipalCurrent(request) ||
+      !context.orchestrationService.canUserReadSession(
+        source.sessionId,
+        conversationReadAuthorityForRequest(request),
+      )
+    )
+      return undefined;
+    const event = recordedMcpApp(source);
+    if (!event) return undefined;
+    const actions = htmlReplyChoicesPreview.select({
+      enabled: () => visualReplyActions(source.sessionId, request),
+      disabled: () => undefined,
+    });
+    return {
+      reference: source,
+      toolRef: event.toolName,
+      resourceUri: event.mcpAppResourceUri,
+      args: runtimeContext.orchestrationEventStore.recordedMcpAppArguments(
+        event,
+      ),
+      result: event.output,
+      ...(actions ? { actions: { board: actions.board } } : {}),
+    };
+  }
+  function authorizeMcpAppPreviewPin(
+    source: McpAppPreviewReference,
+    board: BoardReference,
+    request: Request,
+  ) {
+    authorizeVisualReplyPreview();
+    if (
+      !canActOnVisualReply(source.sessionId, request) ||
+      !runtimeRequestPrincipalMayAccessHttpRoute(
+        request,
+        context.environmentSecurityService,
+        { method: 'POST', path: '/api/board/pin' },
+      )
+    )
+      return undefined;
+    if (board.kind === 'session') {
+      if (board.id !== source.sessionId) return undefined;
+    } else {
+      const task = visualReplyTask(source.sessionId);
+      if (
+        task?.id !== board.id ||
+        task.projectId !== board.projectId ||
+        !agentOwnerMayUseProject(request, board.projectId, 'edit')
+      )
+        return undefined;
+    }
+    return recordedMcpApp(source)?.toolCallId;
   }
   function resolveKeptVisualReply(
     taskId: string,
@@ -15049,6 +15126,8 @@ export function configureRuntimeRoutes(
           mayUseTaskBoard: (projectId, request, action) =>
             agentOwnerMayUseProject(request, projectId, action),
         }),
+        readMcpAppPreview,
+        authorizeMcpAppPreviewPin,
         resolveHtmlReplyPin: (page, board, request) => {
           authorizeVisualReplyPreview();
           if (!canActOnVisualReply(page.sessionId, request)) return undefined;

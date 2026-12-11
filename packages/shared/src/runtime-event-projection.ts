@@ -1463,6 +1463,9 @@ function createRuntimeMessageProjection(
         // `handleToolCompletedEvent` applies the identical rule).
         const policyDenied = ev.policyDenied === true;
         const completed = terminalToolsByEventId.get(ev.eventId);
+        const mcpAppPreview = ev.mcpAppResourceUri
+          ? { version: 1 as const, sessionId: ev.threadId, eventId: ev.eventId }
+          : undefined;
         const namedTurnKey =
           ev.turnId === undefined ? undefined : turnKey(ev.threadId, ev.turnId);
         // station#1558: the carried map is consulted last, so a call still
@@ -1523,6 +1526,8 @@ function createRuntimeMessageProjection(
           existing.output = ev.output;
           if (ev.spilledContent) existing.contentThreadId = ev.threadId;
           if (ev.htmlReply) existing.htmlReply = ev.htmlReply;
+          if (mcpAppPreview) existing.mcpAppPreview = mcpAppPreview;
+          else delete existing.mcpAppPreview;
           const refusal = stationControlRefusalView(ev.stationControlRefusal);
           if (refusal) existing.stationControlRefusal = refusal;
           const artifact = claudeArtifactLinkOfEvent(ev);
@@ -1613,6 +1618,7 @@ function createRuntimeMessageProjection(
             output: ev.output,
             ...(ev.spilledContent ? { contentThreadId: ev.threadId } : {}),
             ...(ev.htmlReply ? { htmlReply: ev.htmlReply } : {}),
+            ...(mcpAppPreview ? { mcpAppPreview } : {}),
             ...(claudeArtifactLinkOfEvent(ev)
               ? { claudeArtifact: claudeArtifactLinkOfEvent(ev) }
               : {}),
