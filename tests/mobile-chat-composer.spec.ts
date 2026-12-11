@@ -4118,7 +4118,11 @@ test('a narrow reader rests the draft and keeps it editable above the keyboard',
   await expect(draft).not.toBeFocused();
   await transcript.hover();
   await page.mouse.wheel(0, -480);
-  await expect(composer.getByRole('button', { name: 'Latest' })).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Chat dock', exact: true })
+      .getByRole('button', { name: 'Scroll to bottom', exact: true }),
+  ).toBeVisible();
   await expect.poll(draftHeight).toBeLessThan(editingHeight - 16);
 
   await draft.focus();
