@@ -1,0 +1,7 @@
+{
+  "revision": "783f321bc9d4143037194b381cab81ac4d49c58a",
+
+  "notes": [
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the mounted pane fixture against the region inventory context. It now explicitly supplies a dock without a Project. The action and iframe assertions are unchanged.","inputs":["src-ui/src/__tests__/MCPToolUIFrame.test.tsx"]}
+  ]
+}

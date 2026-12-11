@@ -159,3 +159,6 @@
   align-items: center;
   justify-content: center;
 }
+.mcp-tool-ui-frame__actions button {
+  min-height: 44px;
+}
