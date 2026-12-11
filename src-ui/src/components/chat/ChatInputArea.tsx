@@ -2507,7 +2507,7 @@ export function ChatInputArea({
                   currentExecutionAgentId || isOverride,
                 )}
                 onClick={
-                  chatWorkspace || canModelSelect
+                  !childReply && (chatWorkspace || canModelSelect)
                     ? (event) => {
                         const textarea = textareaRef.current;
                         modelReturnDraft.current =
@@ -2519,7 +2519,9 @@ export function ChatInputArea({
                       }
                     : undefined
                 }
-                aria-disabled={!chatWorkspace && !canModelSelect}
+                aria-disabled={
+                  childReply || (!chatWorkspace && !canModelSelect)
+                }
                 className={`chat-input__model-btn ${isOverride ? 'chat-input__model-btn--override' : 'chat-input__model-btn--default'}`}
                 aria-haspopup="dialog"
                 aria-expanded={modelPickerOpen}
