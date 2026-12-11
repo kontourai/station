@@ -48,6 +48,7 @@ interface GatewaySocket {
 interface DiscordGatewayServiceOptions {
   homeDir: string;
   logger: Logger;
+  chatApps?: ChatAppCore;
   /**
    * #4519: the managed sentence when the policy allows no remote clients.
    * Discord messages are commands from people off this machine, even over an
@@ -150,7 +151,7 @@ export class DiscordGatewayService {
     this.configurationStore = new DiscordGatewayConfigurationStore(
       options.homeDir,
     );
-    this.core = new ChatAppCore(options.homeDir);
+    this.core = options.chatApps ?? new ChatAppCore(options.homeDir);
     this.authorization = new DiscordAuthorizationService(
       this.configurationStore,
       this.core,
@@ -175,7 +176,7 @@ export class DiscordGatewayService {
       !config.enabled ||
       !config.token ||
       this.options.managedRefusal ||
-      this.core.isDisabled('discord')
+      this.core.isBuiltinDisabled('discord')
         ? 'disabled'
         : (config.identities ?? []).some(
               ({ discordUserId, stationIdentity }) =>
@@ -268,7 +269,7 @@ export class DiscordGatewayService {
         configuration,
         () => JSON.stringify(this.configurationStore.read()) === snapshot,
       );
-      if (this.core.isDisabled('discord')) {
+      if (this.core.isBuiltinDisabled('discord')) {
         recordGatewayEvent('disabled');
         return;
       }
@@ -519,7 +520,7 @@ export class DiscordGatewayService {
       recordGatewayEvent(result.allowed ? 'authorized' : result.reason);
       this.options.onAuthorization?.(result);
       if (!result.allowed || !this.options.executeForegroundMessage) return;
-      const retained = this.core.resolveBinding({
+      const retained = this.core.resolveBuiltinBinding({
         app: 'discord',
         externalWorkspaceId: payload.guild_id,
         externalChannelId: payload.channel_id,
