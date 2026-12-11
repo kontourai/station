@@ -190,7 +190,7 @@ export class DiscordGatewayService {
         configuration,
         () => JSON.stringify(this.configurationStore.read()) === snapshot,
       );
-      if (this.core.isDisabled('discord')) {
+      if (this.core.isBuiltinDisabled('discord')) {
         recordGatewayEvent('disabled');
         return;
       }

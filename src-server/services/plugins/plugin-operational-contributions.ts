@@ -7,6 +7,8 @@ import {
   isCanonicalPluginId,
   type PluginOperationalContributionCatalog,
 } from '@kontourai/station-contracts/plugin';
+import { listAgentConfigs } from '../../domain/config-loader-agents.js';
+import { pluginAgentInstallationBinding } from '../../domain/plugin-agent-ownership.js';
 import { ChatAppCore } from '../chat-apps/chat-app-core.js';
 import {
   ChatChannelAdapterRegistry,
@@ -20,7 +22,6 @@ import {
   readPluginGrantRecords,
 } from './plugin-permissions.js';
 import {
-  capturePluginRuntimeArtifact,
   capturePluginRuntimeArtifactAsync,
   type PluginRuntimeArtifact,
 } from './plugin-runtime-artifact.js';
@@ -71,35 +72,44 @@ export class PluginOperationalContributions {
         return [id, contentDigest];
       }),
     );
-    const registry = new ChatChannelAdapterRegistry(adapters, (id) => {
+    const registry = new ChatChannelAdapterRegistry(adapters, async (id) => {
       const [pluginId, localId] = id.split(':', 2);
       const digest = packages.get(id);
-      if (!this.previewEnabled() || !this.enabled(pluginId)) return false;
+      if (!isCanonicalPluginId(pluginId) || !digest) return undefined;
+      const canUseChannel = () => {
+        try {
+          if (!this.previewEnabled() || !this.enabled(pluginId)) return false;
+          const grant = readPluginGrantRecord(this.options.homeDir, pluginId);
+          // Legacy grants cannot prove consent for the bytes this adapter serves.
+          return (
+            grant.contentDigest === digest &&
+            grant.permissions.includes(channelPermission)
+          );
+        } catch {
+          return false;
+        }
+      };
+      if (!canUseChannel()) return undefined;
       try {
-        const artifact = capturePluginRuntimeArtifact(
+        const artifact = await capturePluginRuntimeArtifactAsync(
           this.pluginsDir,
           pluginId,
           this.options.journal,
         );
         if (
-          !artifact ||
-          artifact.digest !== digest ||
-          !artifact.manifest.chatChannels?.some(
+          artifact?.digest === digest &&
+          artifact.manifest.chatChannels?.some(
             (entry) =>
               entry.id === localId &&
               entry.version === CHAT_CHANNEL_ADAPTER_VERSION,
           )
-        )
-          return false;
-        const grant = readPluginGrantRecord(this.options.homeDir, pluginId);
-        return (
-          grant.contentDigest === artifact.digest &&
-          grant.permissions.includes(channelPermission) &&
-          artifact.isSelected()
-        );
+        ) {
+          return () => canUseChannel() && artifact.isSelected();
+        }
       } catch {
-        return false;
+        // An unavailable package cannot supply a channel.
       }
+      return undefined;
     });
     return new ChatAppCore(this.options.homeDir, registry);
   }
@@ -134,10 +144,23 @@ export class PluginOperationalContributions {
         // Unreadable, invalid, and retiring installations have no catalog entry.
       }
     }
+    const hasTemplates = observed.some(
+      ({ pluginId, digest, manifest }) =>
+        manifest.standingAgentTemplates?.length &&
+        initial.get(pluginId)?.contentDigest === digest &&
+        initial.get(pluginId)?.permissions.includes(templatePermission),
+    );
+    const agents = hasTemplates
+      ? await listAgentConfigs(this.options.homeDir)
+      : [];
+    const agentOwners = new Map<string, string | undefined>(
+      agents.map(({ slug, plugin }) => [slug, plugin]),
+    );
+
     if (!this.previewEnabled()) return catalog;
     const current = readPluginGrantRecords(this.options.homeDir);
     for (const artifact of observed) {
-      const { pluginId, manifest, digest } = artifact;
+      const { pluginId, manifest, digest, generation } = artifact;
       const grant = current.get(pluginId);
       if (
         !this.enabled(pluginId) ||
@@ -150,8 +173,14 @@ export class PluginOperationalContributions {
           catalog.automationTriggers.push({ pluginId, ...entry });
       }
       if (grant.permissions.includes(templatePermission)) {
-        for (const entry of manifest.standingAgentTemplates ?? [])
-          catalog.standingAgentTemplates.push({ pluginId, ...entry });
+        for (const entry of manifest.standingAgentTemplates ?? []) {
+          if (agentOwners.get(entry.agentId) !== pluginId) continue;
+          const binding = pluginAgentInstallationBinding(
+            join(this.options.homeDir, 'agents', entry.agentId),
+          );
+          if (binding?.plugin === pluginId && binding.generation === generation)
+            catalog.standingAgentTemplates.push({ pluginId, ...entry });
+        }
       }
     }
     return catalog;

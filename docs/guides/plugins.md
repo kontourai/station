@@ -2147,8 +2147,9 @@ first and last character and no repeated periods or hyphens. The numeric
 version is `1`. Extra keys, including module paths, URL or credential fields,
 target ids and execution actions, invalidate the declaration. A template's
 title is single-line and at most 120 UTF-16 units. Its `agentId` must match
-exactly one Agent declared by the same plugin. A legacy
-manifest fails validation. For Agent Plugins 1.0, Station disables the invalid
+exactly one Agent declared by the same plugin. Catalog discovery also requires
+that Agent to be installed and loadable. An invalid declaration fails validation
+in a legacy manifest. For Agent Plugins 1.0, Station disables the invalid
 Station extension and can still load independently valid portable content.
 
 Nonempty lists add `chat.channels.register` (trusted),
@@ -2165,10 +2166,13 @@ Discovery reads manifest data only. The operator still configures rules,
 triggers, execution targets, and Standing Agent enrollment through their
 kernel-owned surfaces.
 
-A custom transport must come from trusted `StationRuntime` composition with
-adapter version 1, ID `<pluginId>:<channelId>`, and the reviewed package
-digest. Station checks the installed declaration, grant, channel binding,
-and kill switch before delivery. Preview disable, plugin recovery disable,
+Custom transport delivery requires an embedding host that supplies
+`chatChannelAdapters` to `StationRuntime`. Each adapter uses version 1,
+ID `<pluginId>:<channelId>`, and the reviewed package digest. The preview
+exposes channel binding, identity linking, and kill switches through host
+composition only. Operator UI and routes for those controls are still pending.
+Station checks the installed declaration, grant, channel binding, and kill
+switch before delivery. Preview disable, plugin recovery disable,
 grant withdrawal, or removal blocks subsequent sends and catalog reads of
 that contribution. A send already handed to the transport can finish and
 record its result. See the [extensibility audit](../design/extensibility-audit.md#operational-contributions-and-consent).

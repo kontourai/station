@@ -20,6 +20,8 @@ no release, live provider, or device qualification claim.
   [shell epic](https://github.com/kontourai/station/issues/2993).
 - **Kernel-only by design** means Station owns the operation or authority.
   Client projections can coexist with these kernel responsibilities.
+- **Preview seam** means a contribution is available behind a Feature Preview
+  with its host and consent requirements.
 - **Planned seam** means an extension needs a new or ratified contract.
   A server implementation point or inert manifest field can precede
   a public authoring path.
@@ -57,7 +59,7 @@ no release, live provider, or device qualification claim.
 | Scheduled jobs and Automation rule, source, delivery, and episode clients | Supported in SDK | [Scheduler](../../packages/sdk/src/client/scheduler.ts) and [Automation client](../../packages/sdk/src/client/automations.ts) expose host operations and current capability checks. |
 | Durable operational-event subscriptions | Supported in SDK | [Observer contract](../../packages/contracts/src/plugin.ts) and [operational delivery owner](../architecture/modules/background-services.md#operationaleventsubscriptions) expose scoped at-least-once observations to trusted server modules. |
 | Intake credentials, event publication, Automation deduplication, replay, routing, and execution | Kernel-only by design | [Automation intake](../../src-server/services/automation/automation-intake.ts), [scheduler ledger](../architecture/modules/background-services.md#schedulerledger-and-builtinscheduler), and [webhook route](../../src-server/routes/webhooks/inbound-webhooks.ts) hold execution authority. |
-| Consented trigger and template discovery, and host-configured Chat-App transport activation | Kernel-only by design | The [operational contribution service](../../src-server/services/plugins/plugin-operational-contributions.ts) reads current installed declarations and consent. The operator catalog and registered transports are available behind a Feature Preview. |
+| Consented trigger and template discovery, and host-configured Chat-App transport activation | Preview seam | The [operational contribution service](../../src-server/services/plugins/plugin-operational-contributions.ts) reads current installed declarations and consent. The operator catalog and registered transports are available behind a Feature Preview. |
 | Plugin Automation event admission | Planned seam | Discovery supplies a source declaration. Intake would need a verified source, bounded events, replay protection, and operator-owned rules and targets. |
 | Chat-App identity links, channel bindings, kill switches, and receipts | Kernel-only by design | [ChatAppCore](../../src-server/services/chat-apps/chat-app-core.ts) owns durable state and delivery. [Discord gateway](../guides/discord-gateway.md) adds legacy authorization. Slack identifier parsing remains supported independently of a live transport. |
 | Notifications, read marks, attention, snoozing, and person notification settings | Supported in SDK | The [SDK root](../../packages/sdk/src/index.ts), [notification read entry](../../packages/sdk/src/notification-read.ts), and [notifications reference](../reference/sdk.md#notifications-api) support caller-scoped projection and preferences. |
@@ -71,7 +73,7 @@ no release, live provider, or device qualification claim.
 
 ## SDK export audit
 
-The [export map](../../packages/sdk/package.json) lists 89 source entry points
+The [export map](../../packages/sdk/package.json) lists 92 source entry points
 including the root. Exported means the package resolver can load a path. The
 [SDK reference](../reference/sdk.md) governs which APIs an author can rely on.
 [The build allowlist](../../packages/shared/src/build.ts) governs which exact
@@ -81,9 +83,9 @@ resolvable while the first-party consumers migrate.
 
 | Role | Export paths |
 | --- | --- |
-| Core plugin authoring | `.`, `./workspace-pane`, `./agent`, `./client`, `./voice`, `./testing`, `./error-state`, `./action-control`, `./action-control.css` |
-| Composable workspace and Project clients | `./terminal-view`, `./workspace-browser-preview`, `./workspace-file-preview`, `./mobile-device`, `./tool-library`, `./project-library`, `./personal-board`, `./spatial-board`, `./project-rooms`, `./project-task-rooms`, `./project-room-coordinator`, `./project-shared-tasks`, `./client/project-working-configuration`, `./project-identity`, `./project-access`, `./project-access-client` |
-| Scoped chat, Task, and work data | `./conversation-open`, `./session-goals`, `./client/session-goals`, `./session-outputs`, `./session-inventory`, `./session-output-actions`, `./task-outputs`, `./task-resume`, `./task-basis`, `./task-user-input-references`, `./task-tool-results`, `./task-relationships`, `./client/task-relationships`, `./answer-support`, `./answer-basis`, `./answer-assessment-events`, `./answer-narrative-events`, `./quote-source`, `./flow-gate-evaluations`, `./client/flow-gate-evaluations`, `./client/checkpoint-restore`, `./client/plugin-command-effects`, `./input-reply`, `./live-activity`, `./action-operations`, `./runtime-event-content`, `./notification-read` |
+| Core plugin authoring | `.`, `./workspace-pane`, `./agent`, `./client`, `./voice`, `./testing`, `./error-state`, `./action-control`, `./action-control.css`, `./choice-tile.css` |
+| Composable workspace and Project clients | `./terminal-view`, `./workspace-browser-preview`, `./workspace-file-preview`, `./mobile-device`, `./tool-library`, `./project-library`, `./personal-board`, `./spatial-board`, `./project-rooms`, `./project-task-rooms`, `./project-room-coordinator`, `./project-shared-tasks`, `./client/project-working-configuration`, `./project-identity`, `./project-access`, `./project-access-client`, `./project-worktrees` |
+| Scoped chat, Task, and work data | `./conversation-open`, `./session-goals`, `./client/session-goals`, `./session-outputs`, `./session-inventory`, `./session-output-actions`, `./task-outputs`, `./task-resume`, `./task-basis`, `./task-user-input-references`, `./task-tool-results`, `./task-relationships`, `./client/task-relationships`, `./answer-support`, `./answer-basis`, `./answer-assessment-events`, `./answer-narrative-events`, `./quote-source`, `./flow-gate-evaluations`, `./client/flow-gate-evaluations`, `./client/checkpoint-restore`, `./client/plugin-command-effects`, `./input-reply`, `./live-activity`, `./action-operations`, `./runtime-event-content`, `./notification-read`, `./worktree-settlement` |
 | Review and learning clients | `./pull-request-review`, `./conversation-pull-request-links`, `./pull-request-feedback`, `./pull-request-watch`, `./client/learning-review`, `./learning-review-query` |
 | Host administration and platform clients | `./relay-management`, `./engine-setup`, `./engine-accounts`, `./engine-sign-in`, `./setup-imports`, `./setup-imports-query`, `./external-session-history-query`, `./plugin-local-sources-query`, `./secret-bindings`, `./secret-bindings-query`, `./client-origin`, `./app-config`, `./account-authentication`, `./local-accounts`, `./authority-observation`, `./application-session`, `./relay-enrollment`, `./native-device-proof`, `./application-session-native`, `./device-code-login`, `./core-update-restart-status` |
 | Scoped monitoring and host diagnostics clients | `./mobile-devices-query`, `./station-usage-query`, `./usage-rollup-query`, `./usage-export-query`, `./private-insights-query`, `./release-notes-query`, `./resource-posture`, `./storage-report` |
@@ -122,23 +124,30 @@ The [author guide](../guides/plugins.md#operational-source-declarations) defines
 the three manifest fields, corresponding consent and operator catalog. The
 [catalog route](../../src-server/routes/plugins/plugin-operational-contribution-routes.ts)
 projects current digest-bound declarations for triggers and templates. It
-never loads plugin code. The Standing Agent title and local Agent reference
-give the operator selection metadata. Enrollment, scope, credentials, triggers,
-and delivery require their own Station authority.
+never loads plugin code. A template must reference a loadable Agent installed
+by the selected plugin. Enrollment, scope, credentials, triggers, and delivery
+require their own Station authority.
+
+Operational contributions require a grant bound to the reviewed package digest.
+The install UI can display legacy grants as unverified. Operators must renew
+that consent before discovery or delivery because the older record cannot
+identify the package bytes they approved.
 
 [Runtime composition](../../src-server/runtime/bootstrap/station-runtime.ts)
 accepts trusted host transports with a namespaced adapter ID and reviewed
 package digest. [ChatAppCore](../../src-server/services/chat-apps/chat-app-core.ts)
-looks up the transport against its current installation and consent, checks the
-app's kill switch and bound Project or conversation, and appends delivery
-receipts. The gate applies to the next dispatch. A send already handed to a
-transport can complete and retain its receipt after withdrawal.
+verifies the installed package once per operation before opening a write
+transaction. It rechecks the selected installation and consent before committing
+a binding or identity link and before dispatching a message. Delivery also
+checks the kill switch and bound Project or conversation and appends receipts.
+A send already handed to a transport can complete and retain its receipt after
+withdrawal.
 
 The preview needs provider-level delivery evidence before promotion. The
 [route and composition tests](../../src-server/routes/plugins/__tests__/plugin-operational-contribution-routes.test.ts)
-cover authorization, trusted transport registration, digest changes, preview
-and plugin disable, corrupt grants, target mismatch, receipts, and retirement
-with a retained package tree.
+cover operator authorization, installed Agent validation, transport registration,
+digest changes, consent withdrawal, preview and recovery disable, kill switches,
+target matching, receipts, and retirement with a retained package tree.
 
 ## Ops Cockpit implementation order
 

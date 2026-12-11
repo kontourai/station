@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
+  type BuiltinChatAppId,
   type ChatAppId,
   type ChatAppKillSwitch,
   type ChatChannelBinding,
@@ -272,14 +273,16 @@ export class ChatAppCore {
     }, beforeCommit);
   }
 
-  resolveBinding(input: {
+  async resolveBinding(input: {
     app: ChatAppId;
     externalWorkspaceId: string;
     externalChannelId: string;
     externalThreadId?: string;
-  }): ChatChannelBinding | undefined {
-    if (!this.adapters.has(input.app)) return undefined;
-    return this.store.read((db) => this.resolveBindingIn(db, input));
+  }): Promise<ChatChannelBinding | undefined> {
+    const destination = { ...input };
+    const admission = await this.adapters.admit(destination.app);
+    if (!admission?.isCurrent()) return undefined;
+    return this.store.read((db) => this.resolveBindingIn(db, destination));
   }
 
   private resolveBindingIn(
@@ -323,17 +326,22 @@ export class ChatAppCore {
   }
 
   // UNWIRED(#4143): lane 3C supplies current operator authority for management writes.
-  bind(binding: ChatChannelBinding, beforeCommit: () => boolean): void {
+  async bind(
+    binding: ChatChannelBinding,
+    beforeCommit: () => boolean,
+  ): Promise<void> {
     const parsed = parseChatChannelBinding(binding);
-    if (!parsed || parsed.provenance || !this.adapters.has(parsed.app))
+    if (!parsed || parsed.provenance)
       throw new Error('Invalid channel binding');
+    const admission = await this.adapters.admit(parsed.app);
+    if (!admission) throw new Error('Invalid channel binding');
     this.store.transaction(
       (db) => {
         if (this.customAdapterDisabledIn(db, parsed.app))
           throw new Error('Chat app is unavailable');
         this.appendBindingIn(db, parsed);
       },
-      () => beforeCommit() && this.adapters.has(parsed.app),
+      () => beforeCommit() && admission.isCurrent(),
     );
   }
 
@@ -364,13 +372,20 @@ export class ChatAppCore {
     }
   }
 
-  isDisabled(app: ChatAppId): boolean {
+  isBuiltinDisabled(app: BuiltinChatAppId): boolean {
+    return this.store.read(
+      (db) => this.killSwitchIn(db, app)?.disabled === true,
+    );
+  }
+
+  async isDisabled(app: ChatAppId): Promise<boolean> {
+    const admission = await this.adapters.admit(app);
     return (
-      !this.adapters.has(app) ||
+      !admission?.isCurrent() ||
       this.store.read((db) =>
-        this.adapters.isBuiltin(app)
-          ? this.killSwitchIn(db, app)?.disabled === true
-          : this.customAdapterDisabledIn(db, app),
+        admission.send
+          ? this.customAdapterDisabledIn(db, app)
+          : this.killSwitchIn(db, app)?.disabled === true,
       )
     );
   }
@@ -378,7 +393,7 @@ export class ChatAppCore {
   // UNWIRED(#4143): lane 3C supplies current operator authority for management writes.
   setKillSwitch(value: ChatAppKillSwitch, beforeCommit: () => boolean): void {
     const parsed = parseChatAppKillSwitch(value);
-    if (!parsed || !this.adapters.has(parsed.app))
+    if (!parsed || !this.adapters.isConfigured(parsed.app))
       throw new Error('Invalid chat app kill switch');
     this.store.transaction((db) => {
       db.prepare(
@@ -454,26 +469,26 @@ export class ChatAppCore {
   }
 
   async deliver(
-    context: ChatChannelDeliveryContext,
+    input: ChatChannelDeliveryContext,
     message: string | SendChatMessage,
   ): Promise<boolean> {
+    const context = { ...input };
     if (!parseChatAppId(context.app)) return false;
-    const sender = this.adapters.sender(context.app);
+    const admission = await this.adapters.admit(context.app);
+    const sender = admission?.send;
     const entry: ChatDeliveryLogEntry = {
       ...context,
       id: randomUUID(),
       createdAt: new Date().toISOString(),
       outcome: { state: 'pending' },
     };
-    const registered =
-      sender !== undefined || this.adapters.isBuiltin(context.app);
-    if ((sender || !registered) && !parseChatDeliveryLogEntry(entry))
+    if ((sender || !admission) && !parseChatDeliveryLogEntry(entry))
       return false;
     const refuse = (reason: 'not-connected' | 'invalid-message') => {
       this.recordDelivery(context, { state: 'refused', reason });
       return false;
     };
-    if (!registered) return refuse('not-connected');
+    if (!admission) return refuse('not-connected');
     let send: SendChatMessage;
     if (sender) {
       if (typeof message !== 'string' || context.direction !== 'outbound')
@@ -526,7 +541,7 @@ export class ChatAppCore {
         });
         return false;
       }
-      if (!this.adapters.has(context.app)) {
+      if (!admission.isCurrent()) {
         this.settleDelivery(entry.id, {
           state: 'refused',
           reason: 'not-connected',

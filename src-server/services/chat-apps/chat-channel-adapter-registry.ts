@@ -28,6 +28,13 @@ export interface HostConfiguredChatChannelAdapter extends ChatChannelAdapter {
   readonly contentDigest: string;
 }
 
+interface ChatChannelAdmission {
+  readonly send?: ChatChannelAdapter['send'];
+  /** Recheck live policy and selection without scanning package bytes under a write lock. */
+  isCurrent(): boolean;
+}
+
+const builtinAdmission: ChatChannelAdmission = { isCurrent: () => true };
 const builtins: ReadonlySet<ChatAppId> = new Set(BUILTIN_CHAT_APP_IDS);
 
 /** One kernel-owned registry per core. Stored rows never register an adapter. */
@@ -36,12 +43,14 @@ export class ChatChannelAdapterRegistry {
 
   constructor(
     adapters: readonly ChatChannelAdapter[] = [],
-    private readonly admitted: (app: ChatAppId) => boolean = () => false,
+    private readonly verify: (
+      app: ChatAppId,
+    ) => Promise<(() => boolean) | undefined> = async () => undefined,
   ) {
     for (const adapter of adapters) {
       if (
         !parseChatAppId(adapter.id) ||
-        builtins.has(adapter.id) ||
+        !adapter.id.includes(':') ||
         this.adapters.has(adapter.id) ||
         adapter.version !== CHAT_CHANNEL_ADAPTER_VERSION ||
         typeof adapter.send !== 'function'
@@ -52,16 +61,19 @@ export class ChatChannelAdapterRegistry {
     }
   }
 
-  has(app: ChatAppId): boolean {
-    return this.isBuiltin(app) || this.sender(app) !== undefined;
+  isConfigured(app: ChatAppId): boolean {
+    return this.isBuiltin(app) || this.adapters.has(app);
   }
 
   isBuiltin(app: ChatAppId): boolean {
     return builtins.has(app);
   }
 
-  sender(app: ChatAppId): ChatChannelAdapter['send'] | undefined {
+  async admit(app: ChatAppId): Promise<ChatChannelAdmission | undefined> {
+    if (this.isBuiltin(app)) return builtinAdmission;
     const send = this.adapters.get(app);
-    return send && this.admitted(app) ? send : undefined;
+    if (!send) return undefined;
+    const isCurrent = await this.verify(app);
+    if (isCurrent?.()) return { send, isCurrent };
   }
 }

@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import type { ChatChannelBinding } from '@kontourai/station-contracts/chat-app';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
@@ -10,11 +16,14 @@ import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principa
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { PluginBrowserRecovery } from '../../../services/plugins/plugin-browser-recovery.js';
 import { computePluginContentDigest } from '../../../services/plugins/plugin-content-integrity.js';
+import { synchronizePluginAgentDefinitions } from '../../../services/plugins/plugin-install-transaction.js';
 import { createLocalPluginInstallationService } from '../../../services/plugins/plugin-installation-local.js';
+import { readPluginManifestFile } from '../../../services/plugins/plugin-manifest-loader.js';
 import { PluginOperationalContributions } from '../../../services/plugins/plugin-operational-contributions.js';
 import {
   grantPermissions,
   pluginGrantsPath,
+  readPluginGrantRecord,
   revokeGrants,
 } from '../../../services/plugins/plugin-permissions.js';
 import { PluginVisibilityService } from '../../../services/plugins/plugin-visibility-service.js';
@@ -111,18 +120,27 @@ function fixture() {
   };
 }
 
-function writeManifest(root: string) {
+function writeManifest(root: string, channelVersion = 1) {
   mkdirSync(root, { recursive: true });
   writeFileSync(
     join(root, 'plugin.json'),
     JSON.stringify({
       name,
       version: '1.0.0',
-      chatChannels: [{ id: 'matrix', version: 1 }],
+      chatChannels: [{ id: 'matrix', version: channelVersion }],
       automationTriggers: [trigger],
       standingAgentTemplates: [template],
-      agents: [{ slug: 'reviewer', source: './reviewer.json' }],
+      agents: [{ slug: 'reviewer', source: './agents/reviewer/agent.json' }],
       serverModule: './server.mjs',
+    }),
+  );
+  const agents = join(root, 'agents', 'reviewer');
+  mkdirSync(agents, { recursive: true });
+  writeFileSync(
+    join(agents, 'agent.json'),
+    JSON.stringify({
+      name: 'Reviewer',
+      prompt: 'Review the proposed changes.',
     }),
   );
   writeFileSync(
@@ -134,10 +152,26 @@ function writeManifest(root: string) {
   );
 }
 
+async function installReviewer(
+  home: string,
+  source: string,
+  generation?: string,
+) {
+  await synchronizePluginAgentDefinitions({
+    agentsDir: join(home, 'agents'),
+    projectHomeDir: home,
+    pluginName: name,
+    pluginDir: source,
+    manifest: await readPluginManifestFile(join(source, 'plugin.json')),
+    installationGeneration: generation,
+  });
+}
+
 test('the catalog requires a person acting as operator and current, digest-bound grants', async () => {
   const f = fixture();
   const root = join(f.plugins, name);
   writeManifest(root);
+  await installReviewer(f.home, root);
   const get = () => f.app.request(path);
   const read = async () => {
     const response = await get();
@@ -203,13 +237,14 @@ test('retiring a managed installation withdraws a still-present package from dis
     artifact: { digest },
     origin: 'a'.repeat(64),
   });
+  const observed = f.journal.currentInstallation(name);
+  if (observed.state !== 'observed')
+    throw new Error('Fixture installation missing');
+  await installReviewer(f.home, source, observed.installation.incarnation);
   await grantPermissions(f.home, name, [triggerGrant, templateGrant]);
   await f.setPreview(true);
   expect(await (await f.app.request(path)).json()).toEqual(admittedCatalog);
 
-  const observed = f.journal.currentInstallation(name);
-  if (observed.state !== 'observed')
-    throw new Error('Fixture installation missing');
   const retirement = f.journal.requestRetirement(observed.installation);
   if (retirement.state !== 'fenced') throw new Error('Fixture did not retire');
   expect(existsSync(join(f.plugins, name, 'plugin.json'))).toBe(true);
@@ -218,13 +253,35 @@ test('retiring a managed installation withdraws a still-present package from dis
   expect(await (await f.app.request(path)).json()).toEqual(emptyCatalog);
 });
 
-test('the composed chat core rechecks adapter registration, permission, kill switch, and target', async () => {
+test('catalog templates require a loadable installed Agent owned by the plugin', async () => {
   const f = fixture();
   const root = join(f.plugins, name);
   writeManifest(root);
+  await f.setPreview(true);
+  await grantPermissions(f.home, name, [triggerGrant, templateGrant]);
+  const read = async () => {
+    const response = await f.app.request(path);
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  const triggersOnly = { ...admittedCatalog, standingAgentTemplates: [] };
+  expect(await read()).toEqual(triggersOnly);
+  await installReviewer(f.home, root);
+  expect(await read()).toEqual(admittedCatalog);
+  writeFileSync(
+    join(f.home, 'agents', 'reviewer', 'agent.json'),
+    '{"prompt":42}',
+  );
+  expect(await read()).toEqual(triggersOnly);
+});
+
+function chatFixture(channel = 'matrix', channelVersion = 1) {
+  const f = fixture();
+  const root = join(f.plugins, name);
+  writeManifest(root, channelVersion);
   const digest = computePluginContentDigest(f.plugins, name);
   if (!digest) throw new Error('Fixture digest unavailable');
-  const app = `${name}:matrix`;
+  const app = `${name}:${channel}`;
   const send = vi.fn(async () => ({ externalMessageId: 'delivery-1' }));
   const core = f.service.createChatAppCore([
     { id: app, version: 1, contentDigest: digest, send },
@@ -253,22 +310,39 @@ test('the composed chat core rechecks adapter registration, permission, kill swi
     action: 'notify' as const,
     projectId: 'project-1',
   };
+  return {
+    ...f,
+    routes: f.app,
+    app,
+    root,
+    send,
+    core,
+    binding,
+    link,
+    context,
+    digest,
+  };
+}
+
+test('the composed chat core rechecks adapter registration, permission, kill switch, and target', async () => {
+  const f = chatFixture();
+  const { app, root, send, core, binding, link, context, digest } = f;
   const currentOperator = () => true;
   async function refused(reason: 'not-connected' | 'app-disabled') {
     const priorSends = send.mock.calls.length;
-    expect(core.isDisabled(app)).toBe(true);
-    expect(() => core.bind(binding, currentOperator)).toThrow();
-    expect(() => core.links.link(link, currentOperator)).toThrow();
+    expect(await core.isDisabled(app)).toBe(true);
+    await expect(core.bind(binding, currentOperator)).rejects.toThrow();
+    await expect(core.links.link(link, currentOperator)).rejects.toThrow();
     await expect(core.deliver(context, 'Update')).resolves.toBe(false);
     expect(send).toHaveBeenCalledTimes(priorSends);
     expect(core.deliveryLog()[0].outcome).toEqual({ state: 'refused', reason });
   }
   await f.setPreview(true);
   await refused('not-connected');
-  await grantPermissions(f.home, name, [channelGrant]);
-  expect(core.isDisabled(app)).toBe(false);
-  core.bind(binding, currentOperator);
-  core.links.link(link, currentOperator);
+  await grantPermissions(f.home, name, [channelGrant, triggerGrant]);
+  expect(await core.isDisabled(app)).toBe(false);
+  await core.bind(binding, currentOperator);
+  await core.links.link(link, currentOperator);
   await expect(
     core.deliver({ ...context, projectId: 'another-project' }, 'Wrong target'),
   ).resolves.toBe(false);
@@ -292,9 +366,33 @@ test('the composed chat core rechecks adapter registration, permission, kill swi
   await f.setPreview(false);
   await refused('not-connected');
   await f.setPreview(true);
+
+  expect((await f.setPluginEnabled(false)).status).toBe(200);
+  await refused('not-connected');
+  expect((await f.setPluginEnabled(true)).status).toBe(200);
+  expect(await core.isDisabled(app)).toBe(false);
+
+  const modulePath = join(root, 'server.mjs');
+  const original = readFileSync(modulePath);
+  writeFileSync(modulePath, 'export const changed = true;');
+  await refused('not-connected');
+  expect(await core.resolveBinding(context)).toBeUndefined();
+  expect(await core.links.lookup(app, link.externalUserId)).toEqual({
+    state: 'unlinked',
+  });
+  writeFileSync(modulePath, original);
+  expect(await core.isDisabled(app)).toBe(false);
+
+  await revokeGrants(f.home, name, [channelGrant]);
+  expect(readPluginGrantRecord(f.home, name)).toMatchObject({
+    permissions: [triggerGrant],
+    contentDigest: digest,
+  });
+  await refused('not-connected');
+
   writeFileSync(pluginGrantsPath(f.home), 'corrupt grants');
   await refused('not-connected');
-  expect((await f.app.request(path)).status).toBe(503);
+  expect((await f.routes.request(path)).status).toBe(503);
 
   rmSync(pluginGrantsPath(f.home));
   await grantPermissions(f.home, name, [channelGrant]);
@@ -304,4 +402,89 @@ test('the composed chat core rechecks adapter registration, permission, kill swi
   expect(
     core.deliveryLog().filter((entry) => entry.outcome.state === 'delivered'),
   ).toHaveLength(2);
+});
+
+test.each([
+  { channel: 'undeclared', version: 1 },
+  { channel: 'matrix', version: 2 },
+])(
+  'refuses a host adapter for channel $channel with declaration version $version',
+  async ({ channel, version }) => {
+    const f = chatFixture(channel, version);
+    await f.setPreview(true);
+    await grantPermissions(f.home, name, [channelGrant]);
+    expect(await f.core.isDisabled(f.app)).toBe(true);
+    await expect(f.core.bind(f.binding, () => true)).rejects.toThrow(
+      'Invalid channel binding',
+    );
+    await expect(f.core.links.link(f.link, () => true)).rejects.toThrow(
+      'Chat app is unavailable',
+    );
+    await expect(f.core.deliver(f.context, 'Update')).resolves.toBe(false);
+    expect(f.core.deliveryLog()[0].outcome).toEqual({
+      state: 'refused',
+      reason: 'not-connected',
+    });
+    expect(f.send).not.toHaveBeenCalled();
+  },
+);
+
+test('a configured adapter can be disabled before preview or consent', async () => {
+  const f = chatFixture();
+  const killSwitch = {
+    app: f.app,
+    disabled: true,
+    updatedAt: f.binding.boundAt,
+    updatedByPrincipalId: f.binding.boundByPrincipalId,
+  };
+  f.core.setKillSwitch(killSwitch, () => true);
+
+  await f.setPreview(true);
+  await grantPermissions(f.home, name, [channelGrant]);
+  await expect(f.core.deliver(f.context, 'Update')).resolves.toBe(false);
+  expect(f.core.deliveryLog()[0].outcome).toEqual({
+    state: 'refused',
+    reason: 'app-disabled',
+  });
+  expect(f.send).not.toHaveBeenCalled();
+
+  f.core.setKillSwitch({ ...killSwitch, disabled: false }, () => true);
+  await f.core.bind(f.binding, () => true);
+  await expect(f.core.deliver(f.context, 'Update')).resolves.toBe(true);
+  expect(f.send).toHaveBeenCalledOnce();
+});
+
+test('binding and linking roll back when consent changes before commit', async () => {
+  const f = chatFixture();
+  await f.setPreview(true);
+  const path = pluginGrantsPath(f.home);
+  const revokeBeforeCommit = () => {
+    let checks = 0;
+    return () => {
+      if (++checks === 2) {
+        writeFileSync(
+          path,
+          JSON.stringify({
+            [name]: { permissions: [triggerGrant], contentDigest: f.digest },
+          }),
+        );
+      }
+      return true;
+    };
+  };
+
+  await grantPermissions(f.home, name, [channelGrant, triggerGrant]);
+  await expect(f.core.bind(f.binding, revokeBeforeCommit())).rejects.toThrow(
+    'Chat app authority changed',
+  );
+  await grantPermissions(f.home, name, [channelGrant, triggerGrant]);
+  expect(await f.core.resolveBinding(f.context)).toBeUndefined();
+
+  await expect(f.core.links.link(f.link, revokeBeforeCommit())).rejects.toThrow(
+    'Chat app authority changed',
+  );
+  await grantPermissions(f.home, name, [channelGrant, triggerGrant]);
+  expect(await f.core.links.lookup(f.app, f.link.externalUserId)).toEqual({
+    state: 'unlinked',
+  });
 });
