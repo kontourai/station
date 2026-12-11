@@ -1847,6 +1847,11 @@ describe('ProjectTasksSection error state (Review H1)', () => {
     navigate.mockReset();
     refetchTasks.mockReset();
     useTasksQuery.mockReset();
+    useOrchestrationSessionsQuery.mockReturnValue({ data: [], isError: false });
+    useTaskPullRequestFactsQuery.mockReturnValue({
+      data: { tasks: {} },
+      isError: false,
+    });
     useWorkflowTasksQuery.mockReset();
     useWorkflowTasksQuery.mockImplementation(() => ({ data: [] }));
     useWorkItemsQuery.mockReset();
