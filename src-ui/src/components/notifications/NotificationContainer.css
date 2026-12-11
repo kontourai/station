@@ -576,8 +576,10 @@
     top: auto;
     bottom: calc(var(--dock-bottom-clearance) + var(--k-space-2));
     max-height: calc(
-      100dvh - var(--app-toolbar-total-height) - var(--dock-bottom-clearance) -
-        var(--k-space-4)
+      100dvh -
+      var(--app-toolbar-total-height) -
+      var(--dock-bottom-clearance) -
+      var(--k-space-4)
     );
   }
 
