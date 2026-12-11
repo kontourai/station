@@ -1746,7 +1746,6 @@ test('starts the same model twice with distinct thinking effort', async () => {
   await openAddModel();
   const picker = await screen.findByRole('dialog', {
     name: 'Agent & model',
-    exact: true,
   });
   fireEvent.click(within(picker).getByRole('button', { name: /^Model A/ }));
   fireEvent.click(await within(picker).findByRole('radio', { name: 'High' }));

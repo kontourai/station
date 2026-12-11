@@ -523,9 +523,7 @@ describe('SessionModelPicker', () => {
       },
     );
 
-    expect(
-      screen.queryByRole('dialog', { name: 'Agent & model', exact: true }),
-    ).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'New Chat' })).toBeTruthy();
     expect(onOuterClose).not.toHaveBeenCalled();
   });
@@ -557,7 +555,6 @@ describe('SessionModelPicker', () => {
 
     const picker = screen.getByRole('dialog', {
       name: 'Agent & model',
-      exact: true,
     });
     expect(screen.getByLabelText('Loading models')).toBeTruthy();
     expect(document.activeElement).toBe(
@@ -565,9 +562,7 @@ describe('SessionModelPicker', () => {
     );
     fireEvent.keyDown(picker, { key: 'Escape' });
 
-    expect(
-      screen.queryByRole('dialog', { name: 'Agent & model', exact: true }),
-    ).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'New Chat' })).toBeTruthy();
     expect(onOuterClose).not.toHaveBeenCalled();
   });
@@ -624,7 +619,6 @@ describe('SessionModelPicker', () => {
 
     const picker = screen.getByRole('dialog', {
       name: 'Agent & model',
-      exact: true,
     });
     const close = screen.getByRole('button', { name: 'Close model picker' });
     const search = screen.getByPlaceholderText('Search all models…');

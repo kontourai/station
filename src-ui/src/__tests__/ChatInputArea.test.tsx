@@ -317,7 +317,7 @@ describe('ChatInputArea', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Coder · Fast' }));
     fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
     const picker = within(
-      await screen.findByRole('dialog', { name: 'Agent & model', exact: true }),
+      await screen.findByRole('dialog', { name: 'Agent & model' }),
     );
     await picker.findByRole('searchbox');
     expect(picker.getByRole('button', { name: 'All models' })).toBeTruthy();
@@ -1574,7 +1574,6 @@ describe('ChatInputArea', () => {
     const picker = within(
       await screen.findByRole('dialog', {
         name: 'Agent & model',
-        exact: true,
       }),
     );
     expect(
@@ -1631,7 +1630,7 @@ describe('ChatInputArea', () => {
     });
 
     expect(
-      await screen.findByRole('dialog', { name: 'Agent & model', exact: true }),
+      await screen.findByRole('dialog', { name: 'Agent & model' }),
     ).toBeTruthy();
     // #4403: the popover is the one dialog; the picker inside is not another.
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
@@ -1650,7 +1649,7 @@ describe('ChatInputArea', () => {
     // `--start`, not `--end`, or the clamp saturates and pins the panel to
     // the far left of the viewport (archive#1291).
     const overlay = screen
-      .getByRole('dialog', { name: 'Agent & model', exact: true })
+      .getByRole('dialog', { name: 'Agent & model' })
       .closest('.responsive-surface-overlay');
     expect(overlay?.className).toContain('composer-popover-overlay--start');
     expect(overlay?.className).not.toContain('composer-popover-overlay--end');
@@ -1731,12 +1730,12 @@ describe('ChatInputArea', () => {
     });
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
     expect(
-      within(
-        screen.getByRole('dialog', { name: 'Chat settings', exact: true }),
-      ).getByRole('button', {
-        name: 'Agent & model: Claude Code, Opus 5.5, high effort',
-        exact: true,
-      }),
+      within(screen.getByRole('dialog', { name: 'Chat settings' })).getByRole(
+        'button',
+        {
+          name: 'Agent & model: Claude Code, Opus 5.5, high effort',
+        },
+      ),
     ).toBeTruthy();
   });
 
@@ -1767,12 +1766,9 @@ describe('ChatInputArea', () => {
       currentModel: undefined,
     });
 
-    const setup = within(
-      screen.getByRole('dialog', { name: 'Chat settings', exact: true }),
-    );
+    const setup = within(screen.getByRole('dialog', { name: 'Chat settings' }));
     const modelButton = setup.getByRole('button', {
       name: 'Agent & model',
-      exact: true,
     });
     // The phone-width pill keeps a short word; the name keeps the full one.
     expect(
@@ -2118,7 +2114,7 @@ describe('ChatInputArea', () => {
 
     // Start an escalation on session A — opens the mode sheet and picks full
     // access, which must land on the confirm step rather than applying.
-    if (!screen.queryByRole('dialog', { name: 'Chat settings', exact: true }))
+    if (!screen.queryByRole('dialog', { name: 'Chat settings' }))
       fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: /^Approval mode:/ }));
     // The mode sheet is lazy-loaded; wait for it rather than the Suspense null.
@@ -2907,11 +2903,9 @@ test('an unnamed selection uses the Agent & model label and identifies the missi
   expect(
     screen.getByTestId('run-setup-trigger').getAttribute('aria-label'),
   ).toBe('Agent & model');
-  const setup = within(
-    screen.getByRole('dialog', { name: 'Chat settings', exact: true }),
-  );
+  const setup = within(screen.getByRole('dialog', { name: 'Chat settings' }));
   expect(
-    setup.getByRole('button', { name: 'Agent: Not reported', exact: true }),
+    setup.getByRole('button', { name: 'Agent: Not reported' }),
   ).toBeTruthy();
 });
 
@@ -3012,9 +3006,7 @@ test('on a phone, choosing another engine closes Chat settings; another model of
       onModelSelect,
     });
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
-    expect(
-      screen.getByRole('dialog', { name: 'Chat settings', exact: true }),
-    ).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Chat settings' })).toBeTruthy();
     fireEvent.click(
       await screen.findByRole(
         'button',
@@ -3022,16 +3014,12 @@ test('on a phone, choosing another engine closes Chat settings; another model of
         { timeout: 5_000 },
       ),
     );
-    expect(
-      screen.getByRole('dialog', { name: 'Chat settings', exact: true }),
-    ).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Chat settings' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^GPT Six/ }));
     expect(onModelSelect).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: 'gpt-6' }),
     );
-    expect(
-      screen.queryByRole('dialog', { name: 'Chat settings', exact: true }),
-    ).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Chat settings' })).toBeNull();
   } finally {
     vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
       ...mobile(query),

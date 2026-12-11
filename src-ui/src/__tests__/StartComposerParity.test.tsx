@@ -1183,7 +1183,6 @@ describe('Home and the dock start the same way', () => {
     expect(
       within(setupOf(home)).getByRole('button', {
         name: 'Agent & model: Opus',
-        exact: true,
       }),
     ).toBeTruthy();
     fireEvent.change(

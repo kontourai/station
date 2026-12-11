@@ -161,7 +161,6 @@ test.each([false, true])(
     const picker = within(
       screen.getByRole('dialog', {
         name: 'Agent & model',
-        exact: true,
       }),
     );
     await picker.findByRole('searchbox');

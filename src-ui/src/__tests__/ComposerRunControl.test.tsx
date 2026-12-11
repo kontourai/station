@@ -34,9 +34,7 @@ test('one setup button names current choices, opens every picker, and tracks cha
     'Writer · Sonnet; Ask; Plan',
   );
   fireEvent.click(trigger);
-  expect(
-    screen.getByRole('dialog', { name: 'Chat settings', exact: true }),
-  ).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: 'Chat settings' })).toBeTruthy();
   for (const name of [
     'Agent: Writer',
     'Model: Sonnet',
@@ -202,14 +200,10 @@ test('a choice that opens its own dialog can close Agent & model behind it', () 
   fireEvent.click(screen.getByTestId('run-setup-trigger'));
   fireEvent.click(screen.getByRole('button', { name: 'Model: Sonnet' }));
   // An ordinary choice leaves the panel open.
-  expect(
-    screen.getByRole('dialog', { name: 'Chat settings', exact: true }),
-  ).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: 'Chat settings' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Agent: Writer' }));
   expect(openHandoff).toHaveBeenCalledOnce();
-  expect(
-    screen.queryByRole('dialog', { name: 'Chat settings', exact: true }),
-  ).toBeNull();
+  expect(screen.queryByRole('dialog', { name: 'Chat settings' })).toBeNull();
 });
 
 test('spends visible text on the Model when the Agent mark names the Agent', () => {

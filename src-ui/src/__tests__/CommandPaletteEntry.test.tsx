@@ -339,7 +339,6 @@ describe('CommandPalette empty query (navigation-22)', () => {
       expect(
         screen.getByRole('button', {
           name: 'Search tasks and messages',
-          exact: true,
         }),
       ).toBeTruthy();
 

@@ -286,9 +286,7 @@ describe('NewChatModal engine chips', () => {
       expect(
         await screen.findByRole('searchbox', { name: 'Search models' }),
       ).toBeTruthy();
-      const picker = within(
-        screen.getByRole('dialog', { name: pickerTitle, exact: true }),
-      );
+      const picker = within(screen.getByRole('dialog', { name: pickerTitle }));
       const collections = within(
         picker.getByRole('navigation', { name: 'Model collections' }),
       );
@@ -318,16 +316,14 @@ describe('NewChatModal engine chips', () => {
       );
       // Choosing a Model finishes the picker, as it does in a chat's composer.
       await waitFor(() =>
-        expect(
-          screen.queryByRole('dialog', { name: pickerTitle, exact: true }),
-        ).toBeNull(),
+        expect(screen.queryByRole('dialog', { name: pickerTitle })).toBeNull(),
       );
 
       fireEvent.click(
         screen.getByRole('button', { name: /Model: Shared model/ }),
       );
       const reopened = within(
-        await screen.findByRole('dialog', { name: pickerTitle, exact: true }),
+        await screen.findByRole('dialog', { name: pickerTitle }),
       );
       // The reset names the default's source, never the choice it clears.
       expect(
@@ -341,9 +337,7 @@ describe('NewChatModal engine chips', () => {
         await reopened.findByRole('group', { name: effortTitle }),
       );
       fireEvent.click(effort.getByRole('radio', { name: 'High' }));
-      expect(
-        screen.getByRole('dialog', { name: pickerTitle, exact: true }),
-      ).toBeTruthy();
+      expect(screen.getByRole('dialog', { name: pickerTitle })).toBeTruthy();
       fireEvent.click(reopened.getByRole('button', { name: 'Provider two' }));
       expect(
         reopened.queryByRole('button', {
@@ -354,9 +348,7 @@ describe('NewChatModal engine chips', () => {
         screen.getByRole('button', { name: /^Shared model · Provider two/ }),
       );
       await waitFor(() =>
-        expect(
-          screen.queryByRole('dialog', { name: pickerTitle, exact: true }),
-        ).toBeNull(),
+        expect(screen.queryByRole('dialog', { name: pickerTitle })).toBeNull(),
       );
       fireEvent.click(
         document.querySelector(
