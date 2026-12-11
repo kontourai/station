@@ -7065,6 +7065,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     showOrigin: isMobile,
                                     onRemoved: () => {
                                       closeImportedSession();
+                                      if (isMobile) setMobileInboxOpen(true);
                                       invalidate(
                                         orchestrationQueries.sessions()
                                           .queryKey,

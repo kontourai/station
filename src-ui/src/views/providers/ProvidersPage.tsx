@@ -10,7 +10,7 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { getPathForView } from '../../app-shell/routing';
 import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
@@ -287,26 +287,31 @@ export function ProvidersPage({
 
   // The overview unmounts on the detail route. Match the original history
   // entry and its forward destination before focusing the new row element.
-  useLayoutEffect(() => {
+  useEffect(() => {
     const target = providerReturn;
     if (!target) return;
-    if (
-      target.entry !== navigationStore.getHistoryIndex() ||
-      target.destination !== navigationStore.adjacentLocation(1)?.pathname ||
-      document.activeElement !== document.body
-    ) {
-      providerReturn = null;
-      return;
-    }
-    const link = [...(listRef.current?.querySelectorAll('a[href]') ?? [])].find(
-      (row) => row.pathname === target.destination,
-    );
-    if (
-      link ||
-      !(models.isLoading || engines.isLoading || subscriptions.pending)
-    )
-      providerReturn = null;
-    link?.focus();
+    // The page frame may still be tearing down the focused detail breadcrumb.
+    const frame = requestAnimationFrame(() => {
+      if (providerReturn !== target) return;
+      if (
+        target.entry !== navigationStore.getHistoryIndex() ||
+        target.destination !== navigationStore.adjacentLocation(1)?.pathname ||
+        document.activeElement !== document.body
+      ) {
+        providerReturn = null;
+        return;
+      }
+      const link = [
+        ...(listRef.current?.querySelectorAll('a[href]') ?? []),
+      ].find((row) => row.pathname === target.destination);
+      if (
+        link ||
+        !(models.isLoading || engines.isLoading || subscriptions.pending)
+      )
+        providerReturn = null;
+      link?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
   });
 
   return (

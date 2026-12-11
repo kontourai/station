@@ -242,6 +242,7 @@ for (const width of [390, 1440])
         .click();
       await expect.poll(() => commands.length).toBe(1);
       await expect(detail).toHaveCount(0);
+      await expect(inbox).toBeVisible();
       await expect(row).toHaveCount(0);
     });
   }
