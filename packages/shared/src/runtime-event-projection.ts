@@ -30,6 +30,8 @@ import {
   type MessagePart,
 } from './conversation-message.js';
 import {
+  CLAUDE_TRANSCRIPT_NAMESPACE,
+  claudeTaskNotification,
   EXTENSION_TRANSCRIPT_MARKER_PART_TYPE,
   EXTENSION_TRANSCRIPT_MARKER_TEXT,
   extensionTranscriptMarker,
@@ -1052,7 +1054,18 @@ function createRuntimeMessageProjection(
   ) => {
     const marker = extensionTranscriptMarker(ev.namespace, ev.type);
     if (!marker) return;
-    holdOrPushMarker(ev, EXTENSION_TRANSCRIPT_MARKER_TEXT[marker]);
+    const label = EXTENSION_TRANSCRIPT_MARKER_TEXT[marker];
+    if (
+      ev.namespace === CLAUDE_TRANSCRIPT_NAMESPACE &&
+      ev.payload !== null &&
+      typeof ev.payload === 'object' &&
+      'beforeProviderContent' in ev.payload &&
+      ev.payload.beforeProviderContent === true
+    ) {
+      if (!standingUnresolved) pushTranscriptMarker(ev, label, false);
+    } else {
+      holdOrPushMarker(ev, label);
+    }
   };
   const holdOrPushMarker = (
     ev: { eventId?: string; createdAt?: string },
@@ -1176,12 +1189,29 @@ function createRuntimeMessageProjection(
           break;
         }
         if (turnOpen) emitAssistantTurn();
+        // Pre-#6120 Claude imports stored background notices as prompt text.
+        const notice =
+          !ev.metadata?.claudeTranscriptPrompt &&
+          ev.eventId?.startsWith('attached:claude:')
+            ? claudeTaskNotification(
+                ev.prompt,
+                ev.metadata?.promptSource,
+                ev.metadata?.origin,
+              )
+            : undefined;
+        if (notice && !standingUnresolved)
+          pushTranscriptMarker(
+            ev,
+            EXTENSION_TRANSCRIPT_MARKER_TEXT[notice],
+            false,
+          );
         turnOpen = true;
         turnIdentity = ev.turnId;
         turnSessionId = ev.threadId;
-        providerSender = isProviderTriggeredTurn(ev)
-          ? { kind: 'provider', sessionId: ev.threadId, engine: ev.provider }
-          : undefined;
+        providerSender =
+          notice || isProviderTriggeredTurn(ev)
+            ? { kind: 'provider', sessionId: ev.threadId, engine: ev.provider }
+            : undefined;
         turnAnchorEventId = ev.eventId;
         turnSeenInPart =
           options.partialTurnStartEventIds?.has(ev.eventId) ?? false;
@@ -1205,7 +1235,7 @@ function createRuntimeMessageProjection(
         // model without its own reportedModel invalidates any carried-over
         // sessionReportedModel — it belongs to the prior model generation.
         noteModelGeneration(turnModel, turnReportedModel);
-        if (standingUnresolved) break;
+        if (standingUnresolved || notice) break;
         const userParts: MessagePart[] = [];
         const turnInput = agentMessageInput({
           ...ev,
