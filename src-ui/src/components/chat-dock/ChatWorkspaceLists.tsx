@@ -267,7 +267,6 @@ export function ChatWorkspaceLists({
                     variant="ghost"
                     className="chat-sidebar-toolbar__search"
                     aria-label="Search chats"
-                    data-working-chat-origin=""
                     aria-haspopup="dialog"
                     aria-expanded={paletteOpen}
                     aria-controls={paletteOpen ? paletteId : undefined}

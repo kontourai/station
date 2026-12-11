@@ -126,6 +126,7 @@ export function ChatPalette({
       <CommandPalettePanel
         id={id}
         label="Open chat"
+        restoreFocusOnClose={false}
         onKeyDown={onKeyDown}
         bounds={bounds}
         coarsePointer={coarsePointer}
