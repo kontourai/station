@@ -28,6 +28,9 @@
     "packages/basis-pane/src/workspace-basis-mcp-pane.ts": {
       "title-case": 2
     },
+    "packages/basis-pane/src/workspace-basis-pane.ts": {
+      "title-case": 1
+    },
     "packages/board-pane/src/workspace-board-pane.ts": {
       "title-case": 1
     },
@@ -260,6 +263,9 @@
     "src-ui/src/components/chat-dock/SessionContextCard.tsx": {
       "title-case": 1,
       "em-dash": 1
+    },
+    "src-ui/src/components/chat-dock/SessionInventoryCompact.tsx": {
+      "title-case": 3
     },
     "src-ui/src/components/chat-dock/backgroundTaskRows.tsx": {
       "em-dash": 1
@@ -1001,7 +1007,7 @@
       "title-case": 2
     },
     "src-ui/src/views/home/HomeRolePane.tsx": {
-      "title-case": 1
+      "title-case": 2
     },
     "src-ui/src/views/home/blocks/activity-bars.tsx": {
       "em-dash": 1
@@ -1080,7 +1086,7 @@
       "title-case": 1
     },
     "src-ui/src/views/plugin-management/PluginTemplateFieldset.tsx": {
-      "title-case": 2
+      "title-case": 3
     },
     "src-ui/src/views/plugin-management/StartPluginModal.tsx": {
       "title-case": 2
@@ -1387,7 +1393,13 @@
     "src-ui/src/workspace-panes/BasisMcpWorkspacePane.tsx": {
       "title-case": 1
     },
+    "src-ui/src/workspace-panes/BasisWorkspacePane.tsx": {
+      "title-case": 1
+    },
     "src-ui/src/workspace-panes/BrowserPreviewPaneLauncher.tsx": {
+      "title-case": 1
+    },
+    "src-ui/src/workspace-panes/ConnectedSessionInventory.tsx": {
       "title-case": 1
     },
     "src-ui/src/workspace-panes/ConnectedStationBasisPane.tsx": {
@@ -1474,6 +1486,9 @@
     },
     "src-ui/src/workspace-panes/workspacePaneAvailabilityPresentation.ts": {
       "title-case": 2
+    },
+    "src-ui/src/workspace-panes/workspacePaneHostStorage.ts": {
+      "title-case": 1
     }
   }
 }

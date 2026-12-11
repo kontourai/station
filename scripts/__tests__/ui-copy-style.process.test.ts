@@ -196,7 +196,7 @@ test('the CLI ratchets title case in JSX and labels while accepting sentence cas
     });
   writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
   write(
-    'const title = "Chat settings"; const view = <p>Connect to Claude Code or GitHub. Open Task. Choose a Project. Do Not Track. Chat inventory. Viewer and Contributor. Admin and Owner. Wi-Fi. Live Activities. Visual Studio. Google Drive. Press Enter to send. Press Esc to close. Shift+Return adds a line. Ctrl/Cmd+Return sends. Search Tasks. Recent Tasks. All Projects. Shared Projects. No Kontour destination is configured.</p>;',
+    'const title = "Chat settings"; const view = <p>Connect to Claude Code or GitHub. Open Task. Choose a Project. Do Not Track. Chat inventory. Ask a Viewer. Ask a Contributor. Ask an Admin. Ask an Owner. Manage Viewers. Manage Contributors. Manage Admins. Manage Owners. Wi-Fi. Live Activities. Visual Studio. Google Drive. Press Enter to send. Press Esc to close. Shift+Return adds a line. Ctrl/Cmd+Return sends. Search Tasks. Recent Tasks. All Projects. Shared Projects. No Kontour destination is configured.</p>;',
   );
   const packages = ['basis-pane', 'board-pane', 'connect', 'sdk'];
   for (const name of packages) {
@@ -232,6 +232,9 @@ test('the CLI ratchets title case in JSX and labels while accepting sentence cas
 
   const ordinaryWords = [
     'Session History',
+    'Close Chat inventory',
+    'Loading Chat inventory',
+    'Workspace Pane',
     'Basis App',
     'Model Provider',
     'Whole Session',
@@ -242,7 +245,9 @@ test('the CLI ratchets title case in JSX and labels while accepting sentence cas
   write(`<>${ordinaryWords.map((label) => `<p>${label}</p>`).join('')}</>`);
   const genericLabels = run();
   expect(genericLabels.status, genericLabels.stderr).toBe(1);
-  expect(genericLabels.stderr).toContain(`${file}: title-case (+7)`);
+  expect(genericLabels.stderr).toContain(
+    `${file}: title-case (+${ordinaryWords.length})`,
+  );
   for (const label of ordinaryWords)
     expect(genericLabels.stderr).toContain(`"${label}"`);
   write(

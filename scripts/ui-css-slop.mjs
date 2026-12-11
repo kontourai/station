@@ -820,7 +820,7 @@ function isSentenceStart(call, receiver) {
   );
 }
 
-function isInitials(receiver, slot, file) {
+function isInitials(receiver, slot, file, isString) {
   const element = slot.parent;
   if (!ts.isJsxElement(element)) return false;
   const className = element.openingElement.attributes.properties.find(
@@ -831,7 +831,11 @@ function isInitials(receiver, slot, file) {
     file === 'src-ui/src/components/modals/UserDetailModal.tsx' &&
     className.text === 'user-detail-avatar-initial'
   )
-    return Boolean(firstCharacterSource(receiver));
+    return (
+      ts.isElementAccessExpression(receiver) &&
+      receiver.argumentExpression.getText() === '0' &&
+      isString(receiver.expression)
+    );
   return (
     file === 'src-ui/src/components/coding-layout/CodingWorkbench.tsx' &&
     className.text === 'coding-workbench__rail-initials' &&
@@ -845,6 +849,22 @@ function isInitials(receiver, slot, file) {
 function renderedUppercase(file, source) {
   const ast = parseUiSource(file, source);
   const findings = [];
+  let checker;
+  function isString(node) {
+    checker ??= ts
+      .createProgram(
+        [file],
+        { noLib: true, noResolve: true },
+        {
+          ...ts.createCompilerHost({}),
+          getSourceFile: (path) => (path === file ? ast : undefined),
+        },
+      )
+      .getTypeChecker();
+    return Boolean(
+      checker.getTypeAtLocation(node).flags & ts.TypeFlags.StringLike,
+    );
+  }
   function inspectValue(node, slot) {
     if (
       ts.isCallExpression(node) &&
@@ -853,7 +873,7 @@ function renderedUppercase(file, source) {
       if (
         /^to(?:Locale)?UpperCase$/.test(node.expression.name.text) &&
         !isSentenceStart(node, node.expression.expression) &&
-        !isInitials(node.expression.expression, slot, file)
+        !isInitials(node.expression.expression, slot, file, isString)
       )
         findings.push({
           kind: 'rendered-uppercase',

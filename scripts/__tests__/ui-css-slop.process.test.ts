@@ -410,7 +410,7 @@ test('the CLI permits sentence starts and owned initials, and still rejects uppe
   }
   writeFileSync(
     join(cwd, avatarFile),
-    '<span className="user-detail-avatar-initial">{alias[0]?.toUpperCase() || "?"}</span>',
+    'const Avatar = ({ alias }: { alias: string }) => <span className="user-detail-avatar-initial">{alias[0]?.toUpperCase() || "?"}</span>;',
   );
   writeFileSync(
     join(cwd, railFile),
@@ -430,4 +430,11 @@ test('the CLI permits sentence starts and owned initials, and still rejects uppe
   const denied = run();
   expect(denied.status, denied.stderr).toBe(1);
   expect(denied.stderr).toContain(`${file}: rendered-uppercase (+2)`);
+  writeFileSync(
+    join(cwd, avatarFile),
+    'const Avatar = ({ aliases }: { aliases: string[] }) => <span className="user-detail-avatar-initial">{aliases[0]?.toUpperCase() || "?"}</span>;',
+  );
+  const array = run();
+  expect(array.status, array.stderr).toBe(1);
+  expect(array.stderr).toContain(`${avatarFile}: rendered-uppercase (+1)`);
 });

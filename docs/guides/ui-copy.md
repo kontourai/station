@@ -41,11 +41,14 @@ of telling the user what happened.
 5. **Sentence case** throughout Station, including buttons, headings, toast
    eyebrows and labels. Write "Chat settings" and preserve the spelling of
    proper names such as GitHub and Claude Code. Keep the capitalization of
-   [proper-noun glossary terms](../glossary.md#user-facing-labels) and keyboard names.
+   keyboard names and the proper nouns from the glossary’s casing row and roles
+   clause. These are Task, Project, Station, Viewer, Contributor, Admin and Owner,
+   including their plurals. Preserve the product names Basis and Do Not Track.
    The only uppercase copy treatment is one label rule for live lists. Its
    `.st-list-label` rule is reserved in `src-ui/src/index.css` and must use
    `font-size: var(--st-label)` with sentence-case source text. Use `…` for
    ellipses and `›` for settings paths ("Settings › Privacy").
+   [Glossary](../glossary.md#user-facing-labels)
 6. **No filler or hype:** "Let's", "just", "simply", "please", exclamation
    marks, taglines as headings, "not X, it's Y", "not just" and em-dash
    punchlines. Prefer a full stop to an em-dash aside.

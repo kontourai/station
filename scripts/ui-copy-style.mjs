@@ -200,20 +200,13 @@ function glossaryNames() {
   const pluralNames = runningNames
     .filter((name) => new RegExp(String.raw`\b${name}s\b`).test(labels))
     .map((name) => `${name}s`);
-  // Named features and contracts from the label table. Bold formatting alone
-  // also marks ordinary copy such as “Open”, so only these names qualify.
-  const namedLabels = new Set([
-    'Basis',
-    'Chat inventory',
-    'Do Not Track',
-    "Station's engine",
-    'Station operator',
-    'Workspace Pane',
-  ]);
+  const roleNames = roles.split(',').map((role) => role.trim());
+  const namedLabels = new Set(['Basis', 'Do Not Track']);
   return [
     ...runningNames,
     ...pluralNames,
-    ...roles.split(',').map((role) => role.trim()),
+    ...roleNames,
+    ...roleNames.map((role) => `${role}s`),
     ...boldTerms(labels).filter((term) => namedLabels.has(term)),
   ];
 }
