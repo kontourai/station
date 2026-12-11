@@ -1,0 +1,39 @@
+{
+  "revision": "cfe5b6ea3c57a10ef0b3c4b67f4a5fd2ae7568b6",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the exact Run settings dialog, selector-based start/reply model names, and the activity layout. A compact check-back shares the activity row with Scroll to bottom while an approval card retains a full row.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/__tests__/composer-sizing.browser.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Agent switch, Return in chat, and New Task composer paths against the shared Run settings dialog. The dock’s own gear still opens Chat settings.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked that the activity-row child sizing restores the existing same-row geometry assertion for compact notes and leaves full-width approval cards and touch target sizes intact.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/composer-sizing.browser.test.tsx","src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the shared composer ownership and New Chat/Project start captures. The normal start trigger and launch flow use the existing owner and layout. The nested model choice now standardizes its accessible name and reports an unknown model when the catalog has no selection.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared composer ownership and New Chat/Project start captures. The normal start trigger and launch flow use the existing owner and layout. The nested model choice now standardizes its accessible name and reports an unknown model when the catalog has no selection.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed the shared composer ownership and New Chat/Project start captures. The normal start trigger and launch flow use the existing owner and layout. The nested model choice now standardizes its accessible name and reports an unknown model when the catalog has no selection.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed the shared composer ownership and New Chat/Project start captures. The normal start trigger and launch flow use the existing owner and layout. The nested model choice now standardizes its accessible name and reports an unknown model when the catalog has no selection.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed the shared composer ownership and New Chat/Project start captures. The normal start trigger and launch flow use the existing owner and layout. The nested model choice now standardizes its accessible name and reports an unknown model when the catalog has no selection.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the shared composer ownership and New Chat/Project start captures. The normal start trigger and launch flow use the existing owner and layout. The nested model choice now standardizes its accessible name and reports an unknown model when the catalog has no selection.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the shared composer ownership and New Chat/Project start captures. The normal start trigger and launch flow use the existing owner and layout. The nested model choice now standardizes its accessible name and reports an unknown model when the catalog has no selection.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the screenshot selector edits. Exact dialog and model-button names now follow the composer UI, with the existing gallery routes, fixtures, and non-composer captures unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the screenshot selector edits. Exact dialog and model-button names now follow the composer UI, with the existing gallery routes, fixtures, and non-composer captures unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the screenshot selector edits. Exact dialog and model-button names now follow the composer UI, with the existing gallery routes, fixtures, and non-composer captures unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the screenshot selector edits. Exact dialog and model-button names now follow the composer UI, with the existing gallery routes, fixtures, and non-composer captures unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked composer dialog locators at phone and desktop sizes. The exact Run settings matches preserve the same bounds, focus, and picker interactions while the dock settings locators still match Chat settings.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the exact composer dialog locator used after closing the draft settings. The existing dismissal and task-flow assertions still observe the same behavior.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the exact composer dialog locator used after closing the draft settings. The existing dismissal and task-flow assertions still observe the same behavior.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}
