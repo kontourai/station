@@ -3665,7 +3665,7 @@ export function createOrchestrationRoutes(
           );
         } catch (error) {
           if (error instanceof FeaturePreviewDisabledError) return;
-          deps.logger.warn('Could not update sent patch comments', {
+          deps.logger.warn?.('Could not update sent patch comments', {
             threadId,
             error: errorMessage(error),
           });
