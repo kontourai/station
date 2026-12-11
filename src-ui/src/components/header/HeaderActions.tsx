@@ -451,22 +451,24 @@ export function HeaderActions({
   const connIdentity = isIdle ? undefined : activeStationName;
   // The Station's reported name, else this browser's saved label until it
   // answers (`useActiveStationName`).
-  const connDisplayLabel = connIdentity
-    ? connIdentity
-    : activeConnection?.injectedSource === 'managed-loopback'
+  const connDisplayLabel =
+    connIdentity ||
+    (activeConnection?.injectedSource === 'managed-loopback'
       ? 'Local Station'
-      : 'Station';
+      : 'Station');
   // The chip is the Station menu's button: dot, the Station's name, then a
   // state word only when the Station is not connected, then a chevron. A
   // phone shows the dot and chevron alone, so the accessible name carries the
   // name and the state (WCAG 2.5.3: it contains every word the chip shows).
   // With no Station there is no name to show, so the label names the state.
-  const online = useOnline();
-  const compactConn = !online || connState === 'connected';
+  const offline = !useOnline();
+  const chipState = offline ? 'error' : connState;
+  const compactConn = offline || connState === 'connected';
+  const showConnState = !compactConn && !isIdle;
   const connChipLabel = isIdle ? connStateLabel : connDisplayLabel;
   const connAccessibleName = [
     connChipLabel,
-    !online ? 'Offline' : compactConn || isIdle ? undefined : connStateLabel,
+    offline ? 'Offline' : showConnState && connStateLabel,
     pendingApproval?.matchNumber
       ? pendingMatchNumberDescription(pendingApproval.matchNumber)
       : undefined,
@@ -513,7 +515,7 @@ export function HeaderActions({
         // connection chip into the mobile toolbar and demotes the profile into
         // the ⋯ overflow. (The full-screen mobile dock hides this whole
         // toolbar; ChatDockMobileConnection is that surface's indicator.)
-        className={`app-toolbar__icon-btn app-toolbar__conn app-toolbar__conn--${online ? connState : 'error'}${compactConn ? ' app-toolbar__conn--compact' : ''}`}
+        className={`app-toolbar__icon-btn app-toolbar__conn app-toolbar__conn--${chipState}${compactConn ? ' app-toolbar__conn--compact' : ''}`}
         // ChatDockMobileConnection is the full-screen dock's own indicator. It
         // is gated behind the same toolbar-hidden check (`ChatDockMobileHeader`'s
         // `showConnection`), so the two never coexist; this is how a test
@@ -532,7 +534,7 @@ export function HeaderActions({
         title={connAccessibleName}
         aria-label={connAccessibleName}
       >
-        <ConnectionStatusDot status={online ? connState : 'error'} size={7} />
+        <ConnectionStatusDot status={chipState} size={7} />
         {stationConditions.length > 0 && (
           <span
             className="app-toolbar__conn-notice"
@@ -544,7 +546,7 @@ export function HeaderActions({
         )}
         <span className="app-toolbar__conn-label">{connChipLabel}</span>
         <HeaderUsageStatus warningId={`${connectionHintId}-allowance`} />
-        {compactConn || isIdle ? null : (
+        {showConnState && (
           <>
             {' '}
             <span
