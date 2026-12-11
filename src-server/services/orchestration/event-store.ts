@@ -12108,7 +12108,9 @@ export class EventStore {
    * {@link latestTerminalEventForTurn} and {@link turnStartedEvent}, batched
    * by looking up the winning row for each requested native/invocation identity
    * before reading its payload. Runtime errors can also belong to the session
-   * itself, so they rank both scopes together.
+   * itself, so they rank both scopes together. The turn-only path seeks by
+   * method within the turn’s sequence bounds, including when there is no
+   * matching terminal yet.
    */
   private fetchTurnScopedEvent(
     pairs: ReadonlyArray<{
@@ -12146,9 +12148,15 @@ export class EventStore {
         : `winners AS (
              SELECT requested.*, (
                SELECT candidate.rowid
-               FROM orchestration_events AS candidate INDEXED BY idx_events_thread_turn_sequence
+               FROM orchestration_events AS candidate INDEXED BY idx_events_history_projection
                WHERE candidate.thread_id = requested.thread AND candidate.turn_id = requested.native
                  AND ${methodFilter} AND ${invocationMatches}
+                 AND candidate.sequence BETWEEN
+                   (SELECT MIN(sequence) FROM orchestration_events INDEXED BY idx_events_thread_turn_sequence
+                    WHERE thread_id = requested.thread AND turn_id = requested.native)
+                   AND
+                   (SELECT MAX(sequence) FROM orchestration_events INDEXED BY idx_events_thread_turn_sequence
+                    WHERE thread_id = requested.thread AND turn_id = requested.native)
                ORDER BY candidate.sequence ${order} LIMIT 1
              ) AS rid FROM requested
            )`;
