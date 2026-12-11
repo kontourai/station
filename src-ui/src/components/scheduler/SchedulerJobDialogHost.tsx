@@ -10,8 +10,13 @@ import { useReconcilingCatalogRefresh } from '../../hooks/useNewChatSelectionMod
 import { useSchedulerProviders } from '../../hooks/useScheduler';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { StationUiError } from '../../utils/StationUiError';
+import { LazyBoundary } from '../LazyBoundary';
 import { useNewChatSetupReturn } from '../modals/useNewChatSetupReturn';
-import { JobFormModal } from './JobFormModal';
+
+const loadJobForm = () =>
+  import('./JobFormModal').then(({ JobFormModal }) => ({
+    default: JobFormModal,
+  }));
 
 const SETUP_PATHS = ['/agents', '/customize'];
 function SchedulerJobDialog({
@@ -65,31 +70,33 @@ function SchedulerJobDialog({
     request.prefill?.proposal && projectId && !preview.has('project-schedules'),
   );
   return (
-    <JobFormModal
-      job={request.job}
-      editIdentity={
-        request.jobId
+    <LazyBoundary
+      load={loadJobForm}
+      surface={{ id: 'automation-form', label: 'automation form' }}
+      pending={null}
+      shareAcrossMounts
+      componentProps={{
+        job: request.job,
+        editIdentity: request.jobId
           ? { jobId: request.jobId, scope: request.authority }
-          : undefined
-      }
-      prefill={request.prefill}
-      project={project}
-      providers={providers}
-      onClose={setup.close}
-      hidden={setup.suspended}
-      setupError={
-        projectProposalOff
+          : undefined,
+        prefill: request.prefill,
+        project,
+        providers,
+        onClose: setup.close,
+        hidden: setup.suspended,
+        setupError: projectProposalOff
           ? new StationUiError(
               'Turn on Project schedules to create this automation.',
             )
-          : setupError
-      }
-      checkingSetup={checkingSetup}
-      interactionDisabled={setup.pending || projectProposalOff}
-      onReadinessChange={setReady}
-      onSetupAgent={(target) => {
-        setSetupError(undefined);
-        setup.begin(target);
+          : setupError,
+        checkingSetup,
+        interactionDisabled: setup.pending || projectProposalOff,
+        onReadinessChange: setReady,
+        onSetupAgent: (target) => {
+          setSetupError(undefined);
+          setup.begin(target);
+        },
       }}
     />
   );

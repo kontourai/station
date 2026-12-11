@@ -117,7 +117,7 @@ test('changing captured authority closes the mounted draft and does not reopen i
   const view = render(<SchedulerJobDialogHost />, {
     wrapper: NavigationProvider,
   });
-  fireEvent.change(screen.getByLabelText('Name'), {
+  fireEvent.change(await screen.findByLabelText('Name'), {
     target: { value: 'private draft' },
   });
   inputs.authority = { ...inputs.authority, authorityKey: 'b' };
@@ -136,7 +136,9 @@ test('a late save callback from the old mounted form cannot close a newer draft'
     prefill: { name: 'old', prompt: 'old instructions' },
   });
   render(<SchedulerJobDialogHost />, { wrapper: NavigationProvider });
-  fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Create automation' }),
+  );
   expect(inputs.add).toHaveBeenCalledOnce();
   const oldSuccess = inputs.add.mock.calls[0]?.[1].onSuccess;
   act(() =>
@@ -174,11 +176,11 @@ test('editing broken A stays in repair while ready B exists, then restores A and
   const view = render(<SchedulerJobDialogHost />, {
     wrapper: NavigationProvider,
   });
-  fireEvent.change(screen.getByLabelText('What should it do?'), {
+  fireEvent.change(await screen.findByLabelText('What should it do?'), {
     target: { value: 'edited instructions' },
   });
   fireEvent.click(
-    screen.getByRole('button', { name: 'Repair this agent’s setup' }),
+    await screen.findByRole('button', { name: 'Repair this agent’s setup' }),
   );
   await waitFor(() =>
     expect(navigationStore.getSnapshot().pathname).toBe('/customize/providers'),
@@ -219,7 +221,7 @@ test('a reconciling final read refreshes unchanged snapshots until a current cat
     wrapper: NavigationProvider,
   });
   fireEvent.click(
-    screen.getByRole('button', { name: 'Repair this agent’s setup' }),
+    await screen.findByRole('button', { name: 'Repair this agent’s setup' }),
   );
   await waitFor(() =>
     expect(navigationStore.getSnapshot().pathname).toBe('/customize/providers'),
@@ -292,7 +294,7 @@ test('an edit cannot save while its setup destination is waiting for navigation 
   );
   try {
     fireEvent.click(
-      screen.getByRole('button', { name: 'Repair this agent’s setup' }),
+      await screen.findByRole('button', { name: 'Repair this agent’s setup' }),
     );
     const save = screen.getByRole('button', { name: 'Save changes' });
     expect((save as HTMLButtonElement).disabled).toBe(true);
