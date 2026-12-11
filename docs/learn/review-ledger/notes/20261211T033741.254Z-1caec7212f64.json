@@ -1,0 +1,11 @@
+{
+  "revision": "9c431843b6240afee34fefb90acb494f892c2848",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the cold-open and feature preview test against the dock and Chats route. The tests enter Details through More and open the list through Show chats. They still exercise the inspector state and a failed conversation lookup, and distinguish the headers with the preview enabled and disabled. The tested routes and published instructions are unchanged.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the cold-open and feature preview test against the dock and Chats route. The tests enter Details through More and open the list through Show chats. They still exercise the inspector state and a failed conversation lookup, and distinguish the headers with the preview enabled and disabled. The tested routes and published instructions are unchanged.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the cold-open and feature preview test against the dock and Chats route. The tests enter Details through More and open the list through Show chats. They still exercise the inspector state and a failed conversation lookup, and distinguish the headers with the preview enabled and disabled. The tested routes and published instructions are unchanged.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}

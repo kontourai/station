@@ -1,6 +1,7 @@
 import { childWorkKindOf } from '@kontourai/station-contracts/child-work';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { stationPartitionKey } from '../../connections/station-state';
 import { childWorkGlobalStore } from '../../contexts/child-work-global-store';
 import { withReportedChildWork } from '../../workspace-panes/agents/reportedChildWork';
@@ -60,10 +61,12 @@ export function ChatStatusPillView({
         childWorkKindOf(item) === 'agent',
     );
   }, [connection, observation, sessionSummary]);
+  const { enabled: showRunningTool } = useChatWorkspacePreview();
   const status = deriveChatStatus(
     agents?.length && !input.backgroundWork
       ? {
           ...input,
+          showRunningTool,
           backgroundWork: {
             agent: agents.length,
             command: 0,
@@ -71,7 +74,7 @@ export function ChatStatusPillView({
             tool: 0,
           },
         }
-      : input,
+      : { ...input, showRunningTool },
   );
   const combine = !!checkBack && (!status || status.kind === 'working');
   return (
