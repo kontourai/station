@@ -34,6 +34,7 @@ import './ComposerRunControl.css';
 /** One setup entry point for replies and every start surface. Picker owners stay mounted. */
 export function ComposerRunControl({
   label,
+  modelLabel,
   effort,
   icon,
   engineId,
@@ -46,6 +47,7 @@ export function ComposerRunControl({
   triggerRef,
 }: {
   label: string;
+  modelLabel?: string;
   /** The requested reasoning effort, shown after the model; absent when the engine default applies. */
   effort?: string;
   icon: ReactNode;
@@ -81,7 +83,9 @@ export function ComposerRunControl({
     agent && isValidElement<React.ComponentProps<typeof AgentIcon>>(icon)
       ? cloneElement(icon, { fallbackGlyph: true })
       : icon || <AgentGlyph />;
-  const separator = label.lastIndexOf(' · ');
+  const separator = modelLabel
+    ? label.length - modelLabel.length - 3
+    : label.lastIndexOf(' · ');
   // Effort qualifies a Model, so it is shown only beside one.
   const shownEffort = separator < 0 ? undefined : effort;
   const contentId = useId();

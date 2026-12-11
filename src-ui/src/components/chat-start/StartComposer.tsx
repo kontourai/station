@@ -818,6 +818,7 @@ export function StartComposer({
                       : undefined
                   }
                   label={agentIdentity.label}
+                  modelLabel={agentModel}
                   effort={
                     agent.status === 'ready' ? agent.effortLabel : undefined
                   }

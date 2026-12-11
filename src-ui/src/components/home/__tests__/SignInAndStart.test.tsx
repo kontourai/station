@@ -1547,7 +1547,9 @@ describe('Every step is bound to the attempt and what was asked for', () => {
       renderHome();
       fireEvent.change(message(), { target: { value: DRAFT } });
       if (enabled) {
-        fireEvent.click(screen.getByRole('button', { name: 'New worktree' }));
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'New worktree' }),
+        );
         expect(
           screen.getByRole('button', { name: 'Current checkout' }),
         ).toBeTruthy();

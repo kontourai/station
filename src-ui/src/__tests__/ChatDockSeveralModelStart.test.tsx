@@ -2277,6 +2277,23 @@ test.each([
   },
 );
 
+test('the compact draft shows a full model name and opens Add model from Run settings', async () => {
+  const model = agents[0].modelOptions[0];
+  const name = model.name;
+  model.name = 'Model A · Preview';
+  onTestFinished(() => {
+    model.name = name;
+  });
+  await openDraft({ runSetup: false });
+  const draft = screen.getByRole('form', { name: 'Start work' });
+  const trigger = within(draft).getByTestId('run-setup-trigger');
+  expect(within(trigger).getByText('Model A · Preview')).toBeTruthy();
+  fireEvent.click(trigger);
+  expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
+  await openAddModel();
+  expect(await screen.findByRole('button', { name: /^Model B/ })).toBeTruthy();
+});
+
 test.each([false, true])(
   'sends the chosen workspace from New chat only with the workspace preview %s',
   async (enabled) => {
