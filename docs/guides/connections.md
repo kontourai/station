@@ -958,7 +958,9 @@ newer profile fields may still require an updated reader.
   whole row. A subscription whose engine goes through a proxy says which proxy, and a person who
   cannot manage sign-ins is told they can't see the accounts.
 
-Each provider has a page of its own. A subscription's page lists each account with both
+Each provider has a page of its own. Opening a provider row moves focus to the
+**Providers** breadcrumb. Browser Back returns focus to the row you opened.
+A subscription's page lists each account with both
 provider-reported windows and their reset times, one bar per window and never a total, tags the
 account the engine is using, and offers **Use for <engine>** on another one after a
 confirmation that it changes every chat on that engine. **When an account runs out** is **Ask me**

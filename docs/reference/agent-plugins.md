@@ -49,7 +49,7 @@ own installation revision or grant itself permission by declaring a field.
 | `sdkVersion`, `entrypoint`, `serverModule`, `build` | same key under the Station namespace | Station host |
 | `capabilities`, `commands`, `links`, `agents`, `workspacePanes`, `workspacePaneHost` | same key under the Station namespace | Station host |
 | `operationalEventSubscriptions`, `providers`, `integrations`, `tools`, `knowledge`, `prompts` | same key under the Station namespace | Station host |
-| `chatChannels`, `automationTriggers` | same key under the Station namespace | Station host, [inert source declarations](../guides/plugins.md#operational-source-declarations) |
+| `chatChannels`, `automationTriggers`, `standingAgentTemplates` | same key under the Station namespace | Station host, [operational contribution declarations](../guides/plugins.md#operational-source-declarations) |
 | inline `skills` | fixed `skills/<name>/SKILL.md` discovery | dropped |
 | inline MCP/integration configuration | fixed root `mcp.json` | dropped |
 | `layout`, `layouts`, `providers[].layout` | none | dropped |

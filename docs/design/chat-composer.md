@@ -45,11 +45,6 @@ and Clear message to preserve the toolbar targets. The full summary remains in t
 and hover title, and the touch target stays at least 44px. The existing setup
 owner opens above the toolbar on desktop and as a bottom sheet on phones.
 
-With **Chat workspace** on, the model has its own chip. At composer widths of
-420px or less, Chat settings folds to its marks and caret. A dot signals that the
-Agent default differs, and the accessible description and open panel still
-name the session engine and Agent default.
-
 ## Interaction stability and conversation continuity
 
 For a memory-exhausted turn restored from history, the dock offers Continue
@@ -437,11 +432,10 @@ connection. Returning to an earlier Session of the selected Agent can resume
 its engine context when Station verifies the original binding and engine
 support.
 
-With the Chat workspace preview enabled, the reply composer's model chip opens a
-searchable picker anchored to the chip on desktop and in a sheet on phones. It
-uses the current engine's catalog for changes within this chat and shows
-thinking effort on the selected model. The other engines appear under one
-**New chat** action. A compatible Agent uses the existing handoff flow.
+With **Chat workspace** enabled, **Model** in the reply composer's **Agent & model**
+panel opens a searchable picker. The picker uses the current engine's catalog
+for changes within this chat and shows thinking effort on the selected model.
+To change engines, choose **Agent** in the same panel and select an Agent that uses the engine you want.
 
 New chat, the default reply composer and the handoff dialog use the shared model picker.
 Their catalogs prefer the executing engine's models; another engine's profile
@@ -1044,8 +1038,9 @@ chord are not shown on a coarse primary pointer. A touch tablet with a hardware
 keyboard loses them too; Station has no keyboard-presence signal, and that
 limit is accepted.
 
-The pill uses compact state labels such as Sending, Starting, Working,
-Thinking, and Reconnecting; it does not expand to display tool names.
+The pill uses compact state labels such as Sending, Starting, Thinking, and
+Reconnecting. The **Chat workspace** preview shows **Running** with the active
+tool name and the elapsed turn time when available.
 **Sending** covers the chat's own send until Station's delivery lookup says it
 has the message; from then until the agent has its turn (no turn open on the
 server yet) the pill says **Starting**, and its detail uses the same words as
@@ -1132,10 +1127,10 @@ On desktop and mobile, a settled answer folds its tool activity into a summary. 
 the first to the last, and the narration between them, folds into a single
 summary where the first call was. The intent before it and the outcome after it
 stay visible. Opening the row reveals calls and narration in place, in their
-original order with Chat workspace on. A group with recorded timestamps
-shows when it started and how long it took. A failed call shows a short
-excerpt. **Show N earlier calls** reveals older settled calls in a running
-group. With the preview off, the row opens the tool call sheet. Files, UI blocks, MCP app preview candidates, runtime errors
+original order. A failed call shows a short excerpt. With the Chat workspace
+preview enabled, a group with recorded timestamps shows when it started and
+how long it took. In running groups, active calls appear last and **Show N
+earlier calls** reveals older settled calls. Files, UI blocks, MCP app preview candidates, runtime errors
 appearance proposal cards and calls still waiting on a grant stay outside the fold, and so does the last narration when no text
 follows the last call. While the turn is live it keeps the shape it streamed
 with. Tool calls linked to subagent cards keep their place in the transcript. On desktop and mobile, the activity on either side of these cards folds separately.
@@ -1594,7 +1589,7 @@ crossing-arrows icon. When steering is available, tapping it switches between
 **Queue** and **Steer** in one step. When steering is unavailable (or the draft
 holds attachments on a host that queues files), the segment opens the reason
 and leaves Queue selected. In the compact composer the split button color
-reflects the current mode. Stop remains with the Working status when that
+reflects the current mode. Stop remains with the turn status when that
 status is visible.
 
 Queue is the initial default. Signed-in users can save Queue or Steer under
@@ -2026,7 +2021,7 @@ one line. Focus the draft to expand it and resume editing at your selection.
 The editor and Send stay above the software keyboard as the visible viewport
 shrinks.
 
-Select the chat title or press Ctrl+O (Command+O on Mac) to open the chat
+Select **Search chats** in the sidebar or press Ctrl+O (Command+O on Mac) to open the chat
 palette. Type to filter chats by title, use the arrow keys to move, and press
 Enter to open. Ctrl+Enter (Command+Enter on Mac) opens the selected chat in the
 dock. Choose **Search messages** to search message contents. With **Side
@@ -2035,8 +2030,8 @@ rows are visible. The conversation inventory supplies the parent relationship.
 
 ### Agent-scoped model picker
 
-**Agent & model** opens next to the composer on desktop and in a sheet on
-phones. **Favorites**, **Recent**, **All** and search use the agent’s engine
+Choose **Model** under **Agent & model** to open the searchable picker.
+**Favorites**, **Recent**, **All** and search use the agent’s engine
 catalog. The picker also offers provider filters when that catalog has models
 from multiple providers. Saved favorites on other engines stay available in
 those engines’ pickers. Agent choices open the existing handoff flow.

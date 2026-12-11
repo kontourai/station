@@ -222,6 +222,19 @@ button.chat-status-pill {
   text-align: right;
 }
 
+[data-chat-workspace] .chat-status-pill__clock {
+  min-width: 0;
+  text-align: start;
+}
+
+.chat-status-pill__clock-separator {
+  display: none;
+}
+
+[data-chat-workspace] .chat-status-pill__clock-separator {
+  display: inline;
+}
+
 /* The verb a resync pill performs, so the remedy is visible, not only named
    to assistive technology. */
 .chat-status-pill__action {

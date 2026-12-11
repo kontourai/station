@@ -1,0 +1,7 @@
+{
+  "revision": "9df96996698678fe6e3b314441e911313124426f",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Traced confirmed release to the mounted imported reader with the same Station scope and thread. A late acknowledgement cannot close a different Station or thread's view.","inputs":["src-ui/src/components/chat-dock/ImportedConversationPane.tsx"]}
+  ]
+}

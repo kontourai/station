@@ -15,7 +15,10 @@ import {
 import type React from 'react';
 import { createRef, useState } from 'react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
-import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { ChatInputArea } from '../components/chat/ChatInputArea';
 import {
   mentionToken,
@@ -26,8 +29,10 @@ import {
   endConversationReferenceDrag,
   startConversationReferenceDrag,
 } from '../components/chat/conversationReferenceDrag';
+import { ScrollToBottomButton } from '../components/chat/ScrollToBottomButton';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import { useComposerAttachments } from '../hooks/useComposerAttachments';
+import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import {
   modelPreferenceKey,
@@ -274,6 +279,7 @@ describe('ChatInputArea', () => {
     render(
       <PreviewComposer agentLabel={agentLabel} onModelSelect={onModelSelect} />,
     );
+    fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(
       screen.getByRole('button', { name: /^Agent & model:.*Fast/ }),
     );
@@ -1329,20 +1335,30 @@ describe('ChatInputArea', () => {
     expect(props.onCancel).toHaveBeenCalled();
   });
 
-  test('the Send mode toggle selects native steer and keyboard submission follows that choice', () => {
-    const onQueueFollowUp = vi.fn(async () => {});
-    const onSend = vi.fn(async () => {});
-    renderChatInputArea({
-      turnInFlight: true,
-      busyFollowUp: 'steer',
-      onQueueFollowUp,
-      onSend,
-    });
-    fireEvent.click(screen.getByRole('button', { name: /^Send mode:/ }));
-    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
-    expect(onSend).toHaveBeenCalledOnce();
-    expect(onQueueFollowUp).not.toHaveBeenCalled();
-  });
+  test.each([false, true])(
+    'the Send mode toggle steers with Chat workspace enabled: %s',
+    (enabled) => {
+      const onQueueFollowUp = vi.fn(async () => {});
+      const onSend = vi.fn(async () => {});
+      const props = chatInputAreaProps({
+        turnInFlight: true,
+        busyFollowUp: 'steer',
+        onQueueFollowUp,
+        onSend,
+      });
+      render(
+        <ChatWorkspacePreviewContext.Provider
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled }}
+        >
+          <ChatInputArea {...props} />
+        </ChatWorkspacePreviewContext.Provider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Send mode: Queue' }));
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+      expect(onSend).toHaveBeenCalledExactlyOnceWith('steer');
+      expect(onQueueFollowUp).not.toHaveBeenCalled();
+    },
+  );
 
   test.each([
     { input: '', visible: false },
@@ -2462,6 +2478,61 @@ function renderProps(overrides: Record<string, unknown> = {}) {
 }
 
 describe('ChatInputArea dock reservation', () => {
+  test('a mobile draft rests when the reader scrolls away and expands on focus', async () => {
+    const desktop = window.matchMedia(MOBILE_MEDIA_QUERY);
+    vi.mocked(window.matchMedia).mockImplementation((media) => ({
+      ...desktop,
+      media,
+      matches: media === MOBILE_MEDIA_QUERY,
+    }));
+    const scrollHeight = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(90);
+    class QuietObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', QuietObserver);
+
+    try {
+      const props = renderProps({ input: 'One line\nTwo lines\nThree lines' });
+      const composer = (reading: boolean) => (
+        <ChatWorkspacePreviewContext.Provider
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
+        >
+          <ChatInputArea
+            {...props}
+            activity={
+              reading ? <ScrollToBottomButton onClick={vi.fn()} /> : null
+            }
+          />
+        </ChatWorkspacePreviewContext.Provider>
+      );
+      const view = render(composer(false));
+      const draft = screen.getByRole<HTMLTextAreaElement>('textbox', {
+        name: 'Message',
+      });
+      expect(draft.style.height).toBe('90px');
+
+      view.rerender(composer(true));
+      await waitFor(() =>
+        expect(Number.parseFloat(draft.style.height)).toBeLessThan(74),
+      );
+      act(() => draft.focus());
+      await waitFor(() => expect(draft.style.height).toBe('90px'));
+      expect(draft.value).toBe(props.input);
+      view.unmount();
+    } finally {
+      scrollHeight.mockRestore();
+      vi.unstubAllGlobals();
+      vi.mocked(window.matchMedia).mockImplementation((media) => ({
+        ...desktop,
+        media,
+      }));
+    }
+  });
+
   // jsdom has no layout: give the dock body and the composer root the sizes a
   // 375x667 half dock would, so the reservation sees a dock too short for it.
   function stubShortDock() {

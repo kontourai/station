@@ -1,0 +1,13 @@
+{
+  "revision": "a25b5963f54036e07bfa7fff5d6cc32e2cf0fc00",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the App changes against the shell route, placement, Developer shortcut, and push notification claims. The Station launch update notices and the device-gated route learner share a deferred boundary. Their data owners and activation settings are intact, and the work lane reader starts only when a plugin pane subscribes.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed the App changes against the shell route, placement, Developer shortcut, and push notification claims. The Station launch update notices and the device-gated route learner share a deferred boundary. Their data owners and activation settings are intact, and the work lane reader starts only when a plugin pane subscribes.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the App changes against the shell route, placement, Developer shortcut, and push notification claims. The Station launch update notices and the device-gated route learner share a deferred boundary. Their data owners and activation settings are intact, and the work lane reader starts only when a plugin pane subscribes.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the App changes against the shell route, placement, Developer shortcut, and push notification claims. The Station launch update notices and the device-gated route learner share a deferred boundary. Their data owners and activation settings are intact, and the work lane reader starts only when a plugin pane subscribes.","inputs":["src-ui/src/App.tsx"]}
+  ]
+}
