@@ -1,0 +1,15 @@
+{
+  "revision": "804b7762077cdd4ca1f633b36dcff8b2a09a2ef4",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The approved rules notice is captured as two paragraphs. The capture asserts the complete wording and both actions.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Workspace fixture checks the Computer heading and the separate Runs on control when saving the selected computer with the draft.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-lifecycle.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The approved rules notice is captured as two paragraphs. The capture asserts the complete wording and both actions.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The approved rules notice is captured as two paragraphs. The capture asserts the complete wording and both actions.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The approved rules notice is captured as two paragraphs. The capture asserts the complete wording and both actions.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}
