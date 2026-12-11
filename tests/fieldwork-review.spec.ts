@@ -22,6 +22,7 @@ const PLUGIN_DIR = join(PROJECT_DIR, 'examples', 'fieldwork-review');
 const API = resolveE2EApiBase();
 const PLUGIN_NAME = 'fieldwork-review';
 const PROJECT_SLUG = 'fieldwork-review-e2e';
+const REMOVAL_TIMEOUT_MS = 120_000;
 
 const TASK = {
   apiVersion: 'fieldwork.kontourai.io/v1alpha1',
@@ -52,20 +53,12 @@ const TASK = {
 
 let workspaceDir: string;
 
-async function removeProject() {
-  try {
-    await authenticatedE2EFetch(`${API}/api/projects/${PROJECT_SLUG}`, {
-      method: 'DELETE',
-    });
-  } catch {}
-}
-
-async function removePlugin() {
-  try {
-    await authenticatedE2EFetch(`${API}/api/plugins/${PLUGIN_NAME}`, {
-      method: 'DELETE',
-    });
-  } catch {}
+async function removeFixtureResource(path: string) {
+  const response = await authenticatedE2EFetch(`${API}${path}`, {
+    method: 'DELETE',
+    signal: AbortSignal.timeout(REMOVAL_TIMEOUT_MS),
+  });
+  expect([200, 404], `DELETE ${path}`).toContain(response.status);
 }
 
 async function grantFieldworkLayout(page: Page) {
@@ -116,6 +109,20 @@ async function ensureFieldworkLayout(page: Page) {
   await grantFieldworkLayout(page);
 }
 
+async function launchFieldworkRun(page: Page) {
+  const runsPath = `/api/plugins/${PLUGIN_NAME}/projects/${PROJECT_SLUG}/runs`;
+  const [created] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === runsPath,
+    ),
+    page.getByTestId('fieldwork-launch').click(),
+  ]);
+  expect(created.status()).toBe(201);
+  await expect(page.getByText('1 proposal')).toBeVisible({ timeout: 20_000 });
+}
+
 test.describe('Fieldwork Review plugin', () => {
   test.describe.configure({ mode: 'serial' });
 
@@ -123,8 +130,8 @@ test.describe('Fieldwork Review plugin', () => {
   test.beforeAll(async ({}, testInfo) => {
     testInfo.setTimeout(150_000);
     buildExamplePlugin(PLUGIN_DIR, 120_000);
-    await removePlugin();
-    await removeProject();
+    await removeFixtureResource(`/api/plugins/${PLUGIN_NAME}`);
+    await removeFixtureResource(`/api/projects/${PROJECT_SLUG}`);
 
     const installed = await installPluginWithConsent(API, PLUGIN_DIR);
     expect(installed.success).toBe(true);
@@ -148,10 +155,18 @@ test.describe('Fieldwork Review plugin', () => {
     expect(project.success).toBe(true);
   });
 
-  test.afterAll(async () => {
-    await removeProject();
-    await removePlugin();
-    if (workspaceDir) rmSync(workspaceDir, { recursive: true, force: true });
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo.
+  test.afterAll(async ({}, testInfo) => {
+    testInfo.setTimeout(150_000);
+    try {
+      await removeFixtureResource(`/api/plugins/${PLUGIN_NAME}`);
+    } finally {
+      try {
+        await removeFixtureResource(`/api/projects/${PROJECT_SLUG}`);
+      } finally {
+        if (workspaceDir) rmSync(workspaceDir, { recursive: true, force: true });
+      }
+    }
   });
 
   test('grants server access and adds the Fieldwork layout to the project', async ({
@@ -182,8 +197,7 @@ test.describe('Fieldwork Review plugin', () => {
         outputRequests.push(request.url());
       }
     });
-    await page.getByTestId('fieldwork-launch').click();
-    await expect(page.getByText('1 proposal')).toBeVisible({ timeout: 20_000 });
+    await launchFieldworkRun(page);
     await expect(
       page.getByText('Reviewed output has not been checked.'),
     ).toBeVisible();
@@ -260,8 +274,7 @@ test.describe('Fieldwork Review plugin', () => {
     await page.goto(`/projects/${PROJECT_SLUG}/layouts/fieldwork-review`);
     const reviewPane = page.getByTestId('fieldwork-review');
     await expect(reviewPane).toBeVisible({ timeout: 30_000 });
-    await reviewPane.getByTestId('fieldwork-launch').click();
-    await expect(page.getByText('1 proposal')).toBeVisible({ timeout: 20_000 });
+    await launchFieldworkRun(page);
     const openReview = page.getByRole('button', {
       name: 'Open review',
       exact: true,
@@ -280,7 +293,7 @@ test.describe('Fieldwork Review plugin', () => {
       `${API}/api/plugins/${PLUGIN_NAME}`,
       {
         method: 'DELETE',
-        signal: AbortSignal.timeout(120_000),
+        signal: AbortSignal.timeout(REMOVAL_TIMEOUT_MS),
       },
     );
     expect(removed.status).toBe(200);
