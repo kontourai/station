@@ -262,6 +262,10 @@ test('the chip gate scans package stylesheets and catches suffixed and camelCase
   writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
   const wrapper = '.card__chips, .card__badges, .cardChips { display: flex; }';
   writeFileSync(sheet, wrapper);
+  writeFileSync(
+    join(cwd, 'src-ui/src/views/Card.tsx'),
+    '<div className="card__chips"><StatusChip>Ready</StatusChip><Tag>Local</Tag></div>',
+  );
   expect(run().status).toBe(0);
   for (const [file, root] of [
     ['packages/sdk/src/components/Probe.css', 'foo-pill-sm'],
