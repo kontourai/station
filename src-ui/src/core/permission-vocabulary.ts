@@ -30,6 +30,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'events.read-payload': 'Read the contents of Station events',
   'chat.channels.register': 'Declare chat channel adapters',
   'automations.triggers.register': 'Declare Automation trigger sources',
+  'standing-agents.templates.register': 'Offer Standing Agent templates',
 };
 
 /**
