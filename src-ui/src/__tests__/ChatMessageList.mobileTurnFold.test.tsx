@@ -411,13 +411,22 @@ describe('transcript: one work row per settled turn', () => {
   });
 
   test.each([
-    ['estimate', undefined, undefined, '$0.24 est.', true],
+    ['estimate', undefined, undefined, '$0.24 est.', true, true],
     [
-      'estimate with the preview off',
+      'estimate on desktop with the preview off',
       undefined,
       undefined,
       '$0.24 est.',
       false,
+      false,
+    ],
+    [
+      'estimate on a phone with the preview off',
+      undefined,
+      undefined,
+      '$0.24 est.',
+      false,
+      true,
     ],
     [
       'reported cost',
@@ -425,12 +434,20 @@ describe('transcript: one work row per settled turn', () => {
       undefined,
       '$0.12',
       true,
+      true,
     ],
-    ['cumulative cost from complete history', undefined, 0.12, '$0.12', true],
+    [
+      'cumulative cost from complete history',
+      undefined,
+      0.12,
+      '$0.12',
+      true,
+      true,
+    ],
   ])(
     'shows the reply signature only on settlement, with its %s',
-    async (source, reportedCost, reportedCostUsd, expectedCost, previewEnabled) => {
-      if (!previewEnabled) mobile.current = false;
+    async (source, reportedCost, reportedCostUsd, expectedCost, previewEnabled, isMobile) => {
+      mobile.current = isMobile;
       const turnId = 'signature';
       const provider = 'claude';
       const model = 'claude-opus-4-5';
@@ -510,7 +527,7 @@ describe('transcript: one work row per settled turn', () => {
         name: 'Reply signature',
       });
       expect(Boolean(within(signature).queryByText('Opus 4.5'))).toBe(
-        previewEnabled,
+        previewEnabled || isMobile,
       );
       expect(screen.getAllByText('Opus 4.5')).toHaveLength(1);
       expect(within(signature).getByText('Duration:')).toBeTruthy();
@@ -531,6 +548,16 @@ describe('transcript: one work row per settled turn', () => {
       }
       expect(within(signature).getByText('1m 52s')).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
+      if (isMobile && !previewEnabled) {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Answer details and actions' }),
+        );
+        expect(
+          await screen.findByRole('button', { name: 'Provenance' }),
+        ).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
+        return;
+      }
       fireEvent.click(
         await screen.findByRole('button', { name: 'More answer actions' }),
       );

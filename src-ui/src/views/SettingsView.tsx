@@ -1740,6 +1740,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               {chatWorkspace && (
                 <PageRow
                   {...settingsRow('reply-signature')}
+                  description="Choose which fields appear below replies."
                   control={
                     <Button
                       size="sm"
