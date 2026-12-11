@@ -175,10 +175,11 @@ Windows architecture. Winpty assets are absent from the dependency and are not
 required by the lifecycle inventory. Native process tests and artifact staging
 checks remain separate from an installed Tauri-shell receipt.
 
-koffi, the FFI the managed policy's Windows registry and permission reader
-loads, ships without vendored build inputs and docs. Its `src` tree includes
-the JavaScript loader and stays in Windows staging with the native binary; elsewhere nothing loads it, so koffi
-and its platform package keep only their metadata and license.
+koffi supplies the Windows managed policy's registry and permission reader
+and the macOS Project Library's directory-relative file operations. Windows
+and macOS staging keep its JavaScript loader and native binary. Linux staging
+keeps the package metadata and license. All three omit the vendored build inputs
+and documentation.
 The stager and [pruning tests](../../scripts/__tests__/desktop-runtime-pruning.test.ts)
 own these rules. File-count reductions are packaging evidence; they do not
 measure Windows Defender scans or first-launch time.

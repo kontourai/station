@@ -423,6 +423,9 @@ management lives in Settings vs the Connections page.
 > (`src-ui/src/views/settings/KnowledgeStoreSection.tsx` + `.css`, wired into
 > `src-ui/src/views/SettingsView.tsx` at `#section-knowledge`). Project store registration
 > and migration are on the Files tab.
+> The root listing returns only registrations visible to the caller. Its
+> `storeRoot` host path is included for the Station operator and omitted for
+> other callers. Records and graphs still use the registration ID.
 > optional personal setup and discovery remain owned by Settings. Every empty/error surface in the
 > UI goes through `Empty`/`ErrorState`/`Skeleton`
 > (`src-ui/src/components/state`) per R3; `docs/guides/knowledge.md`'s "Optional setup in Settings"
