@@ -1,0 +1,15 @@
+{
+  "revision": "bf736742143017d5713d28c9357677da211a316a",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reviewed the Station chip and browser offline notice together. An offline browser gets the disconnected dot and the accessible Offline state. The visible label comes from the web shell notice. The chip uses Connect’s shared status words and supplies the browser offline label.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared Connect state labels, the toolbar trigger and the full-screen chat connection control. The chip retains its browser offline label, and the full-screen dock still owns connection controls when the app header is hidden.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed the Station menu trigger after moving its connection state wording to the shared Connect helper. The keyboard handoff still uses the same trigger. The historical browser observations retain their original scope.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the Connect root export for connectionIndicatorStateLabel and the header caller. The helper exposes the existing state words, while the host still owns health observations, the menu name and the browser offline label.","inputs":["docs/reference/connect.md","packages/connect/src/core/connectionIndicator.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Reviewed the Connect barrel and current Station header import. The added state-label helper shares the words already used by Connect. The package, storage and native transport boundaries in the README remain accurate.","inputs":["packages/connect/README.md"]}
+  ]
+}
