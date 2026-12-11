@@ -9777,7 +9777,7 @@ const SCREENS: Screen[] = [
             await expect(trigger).toBeInViewport();
             await expect(
               page.getByRole('dialog', {
-                name: 'Chat settings',
+                name: 'Run settings',
                 exact: true,
               }),
             ).toBeHidden();
@@ -9811,14 +9811,14 @@ const SCREENS: Screen[] = [
             expect(bounds!.width).toBeLessThan(viewport.width);
             await trigger.click();
             await expect(
-              page.getByRole('dialog', { name: 'Chat settings', exact: true }),
+              page.getByRole('dialog', { name: 'Run settings', exact: true }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', {
-                name: 'Agent & model: Gallery model',
+                name: 'Agent & model: Station, Gallery model',
                 exact: true,
               }),
             ).toBeVisible();
@@ -9850,24 +9850,24 @@ const SCREENS: Screen[] = [
             expect(bounds!.width).toBeLessThan(viewport.width);
             await trigger.click();
             await expect(
-              page.getByRole('dialog', { name: 'Chat settings', exact: true }),
+              page.getByRole('dialog', { name: 'Run settings', exact: true }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', {
-                name: 'Agent & model: Gallery model',
+                name: 'Agent & model: Station, Gallery model',
                 exact: true,
               }),
             ).toBeVisible();
             await page
               .getByRole('dialog', {
-                name: 'Chat settings',
+                name: 'Run settings',
                 exact: true,
               })
               .getByRole('button', {
-                name: 'Agent & model: Gallery model',
+                name: 'Agent & model: Station, Gallery model',
                 exact: true,
               })
               .click();

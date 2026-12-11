@@ -305,7 +305,7 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
 
     await setup.click();
     const dialog = page.getByRole('dialog', {
-      name: 'Chat settings',
+      name: 'Run settings',
       exact: true,
     });
     await dialog
@@ -447,7 +447,7 @@ test('a phone composer\'s Agent & model trigger keeps "Default differs" whole wh
     // Default differs, with nothing wider than the sheet and nothing clipped.
     await trigger.click();
     const sheet = page.getByRole('dialog', {
-      name: 'Chat settings',
+      name: 'Run settings',
       exact: true,
     });
     await sheet.waitFor();
@@ -501,7 +501,7 @@ test('the Agent & model sheet puts even a short move on its own line', async () 
   try {
     await page.getByTestId('run-setup-trigger').click();
     await page
-      .getByRole('dialog', { name: 'Chat settings', exact: true })
+      .getByRole('dialog', { name: 'Run settings', exact: true })
       .waitFor();
     await page.getByLabel(/^Engine details/).click();
     expect(

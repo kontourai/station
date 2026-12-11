@@ -498,7 +498,7 @@ export async function startConnectionChat(
       await (
         await runSetupControl(form, (panel) =>
           panel.getByRole('button', {
-            name: `Agent & model: ${CONNECTION_MODEL}`,
+            name: `Agent & model: Connection qualification, ${CONNECTION_MODEL}`,
             exact: true,
           }),
         )

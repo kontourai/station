@@ -3965,7 +3965,7 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
       await trigger.click();
       await expect(
         page.getByRole('dialog', {
-          name: 'Chat settings',
+          name: 'Run settings',
           exact: true,
         }),
       ).toBeVisible();
@@ -4012,7 +4012,7 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
       await trigger.click();
       await expect(
         page.getByRole('dialog', {
-          name: 'Chat settings',
+          name: 'Run settings',
           exact: true,
         }),
       ).toBeVisible();
@@ -4551,7 +4551,7 @@ for (const viewport of [
     await closeRunSetup(page);
     await expect(
       page.getByRole('dialog', {
-        name: 'Chat settings',
+        name: 'Run settings',
         exact: true,
       }),
     ).toBeHidden();
@@ -5557,7 +5557,7 @@ for (const width of [320, 390, 600]) {
     );
     await expect(controls).toHaveCount(3);
     const railBox = await page
-      .getByRole('dialog', { name: 'Chat settings', exact: true })
+      .getByRole('dialog', { name: 'Run settings', exact: true })
       .boundingBox();
     expect(railBox).not.toBeNull();
     for (const control of await controls.all()) {
@@ -6731,7 +6731,7 @@ for (const width of [320, 390, 1280]) {
       await expect(model).toHaveAccessibleDescription('(agent default)');
       const bounds = (await page
         .getByRole('dialog', {
-          name: 'Chat settings',
+          name: 'Run settings',
           exact: true,
         })
         .boundingBox())!;

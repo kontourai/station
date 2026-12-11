@@ -453,7 +453,7 @@ test.each([320, 390])(
         await page.getByTestId('run-setup-trigger').tap();
         await reset.waitFor();
         await page
-          .getByRole('dialog', { name: 'Chat settings', exact: true })
+          .getByRole('dialog', { name: 'Run settings', exact: true })
           .evaluate(async (panel) => {
             await Promise.all(
               panel
@@ -576,7 +576,7 @@ test('Agent & model keeps touch focus, restores focus during model selection, an
     const draft = page.locator('textarea');
     const trigger = page.getByTestId('run-setup-trigger');
     const setup = page.getByRole('dialog', {
-      name: 'Chat settings',
+      name: 'Run settings',
       exact: true,
     });
     await draft.tap();

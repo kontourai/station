@@ -241,7 +241,7 @@ export function ComposerRunControl({
         // A picker opened from a choice here replaces this panel rather than
         // stacking on it.
         yieldToChildPopover
-        ariaLabel="Chat settings"
+        ariaLabel="Run settings"
         onClose={() => setOpen(false)}
         anchorRef={trigger}
         returnFocusTarget={trigger.current}
@@ -249,7 +249,7 @@ export function ComposerRunControl({
         panelClassName="composer-popover-panel composer-run-panel"
       >
         <ResponsiveDialogHeader
-          title="Chat settings"
+          title="Run settings"
           closeLabel="Close settings"
           onClose={() => setOpen(false)}
         />

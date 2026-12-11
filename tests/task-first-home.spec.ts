@@ -1449,7 +1449,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // toolbar: there is no chat behind it to return to.
     await closeRunSetup(draft);
     await expect(
-      page.getByRole('dialog', { name: 'Chat settings', exact: true }),
+      page.getByRole('dialog', { name: 'Run settings', exact: true }),
     ).toHaveCount(0);
     const draftInput = draft.getByRole('textbox', {
       name: 'What would you like done?',

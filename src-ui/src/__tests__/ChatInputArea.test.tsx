@@ -1727,7 +1727,7 @@ describe('ChatInputArea', () => {
   test('names the Agent, model and effort once in board order', () => {
     renderChatInputArea({
       agentLabel: 'Claude Code',
-      executionEngineLabel: 'Claude Code',
+      executionEngineLabel: 'Anthropic',
       modelProviderLabel: 'Claude Code',
       currentModel: 'opus',
       availableModels: [
@@ -1744,7 +1744,7 @@ describe('ChatInputArea', () => {
     });
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
     expect(
-      within(screen.getByRole('dialog', { name: 'Chat settings' })).getByRole(
+      within(screen.getByRole('dialog', { name: 'Run settings' })).getByRole(
         'button',
         {
           name: 'Agent & model: Claude Code, Opus 5.5, high effort',
@@ -1780,7 +1780,7 @@ describe('ChatInputArea', () => {
       currentModel: undefined,
     });
 
-    const setup = within(screen.getByRole('dialog', { name: 'Chat settings' }));
+    const setup = within(screen.getByRole('dialog', { name: 'Run settings' }));
     const modelButton = setup.getByRole('button', {
       name: 'Agent & model',
     });
@@ -2128,7 +2128,7 @@ describe('ChatInputArea', () => {
 
     // Start an escalation on session A — opens the mode sheet and picks full
     // access, which must land on the confirm step rather than applying.
-    if (!screen.queryByRole('dialog', { name: 'Chat settings' }))
+    if (!screen.queryByRole('dialog', { name: 'Run settings' }))
       fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: /^Approval mode:/ }));
     // The mode sheet is lazy-loaded; wait for it rather than the Suspense null.
@@ -2905,7 +2905,7 @@ describe('ChatInputArea queued-retry Discard', () => {
   );
 });
 
-test('an unnamed selection uses the Agent & model label and identifies the missing Agent', () => {
+test('an unnamed selection uses the Chat settings label and identifies the missing Agent', () => {
   renderChatInputArea({
     agentSlug: '',
     agentLabel: undefined,
@@ -2916,8 +2916,8 @@ test('an unnamed selection uses the Agent & model label and identifies the missi
   });
   expect(
     screen.getByTestId('run-setup-trigger').getAttribute('aria-label'),
-  ).toBe('Agent & model');
-  const setup = within(screen.getByRole('dialog', { name: 'Chat settings' }));
+  ).toBe('Chat settings');
+  const setup = within(screen.getByRole('dialog', { name: 'Run settings' }));
   expect(
     setup.getByRole('button', { name: 'Agent: Not reported' }),
   ).toBeTruthy();
@@ -3020,7 +3020,7 @@ test('on a phone, choosing another engine closes Chat settings; another model of
       onModelSelect,
     });
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
-    expect(screen.getByRole('dialog', { name: 'Chat settings' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
     fireEvent.click(
       await screen.findByRole(
         'button',
@@ -3028,12 +3028,12 @@ test('on a phone, choosing another engine closes Chat settings; another model of
         { timeout: 5_000 },
       ),
     );
-    expect(screen.getByRole('dialog', { name: 'Chat settings' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^GPT Six/ }));
     expect(onModelSelect).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: 'gpt-6' }),
     );
-    expect(screen.queryByRole('dialog', { name: 'Chat settings' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Run settings' })).toBeNull();
   } finally {
     vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
       ...mobile(query),

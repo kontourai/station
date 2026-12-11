@@ -552,13 +552,18 @@ export function StartComposer({
     <ComposerChoice
       className="start-composer__chip start-composer__chip--model"
       aria-haspopup="dialog"
-      aria-label={`${AGENT_MODEL_LABEL}: ${agentIdentity.modelAndEffort || AGENT_MODEL_LABEL}${agent.modelNote ? `. ${agent.modelNote}` : ''}`}
+      aria-label={
+        agentModel
+          ? agentIdentity.accessibleName
+          : `${AGENT_MODEL_LABEL}: Not reported`
+      }
+      aria-description={agent.modelNote}
       title={agent.modelNote}
       disabled={!agent.agent}
       onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
       caption="Model"
       valueClassName="chat-input__model-name"
-      value={agentIdentity.modelAndEffort || 'Model'}
+      value={agentIdentity.modelAndEffort || 'Not reported'}
     />
   );
   return (

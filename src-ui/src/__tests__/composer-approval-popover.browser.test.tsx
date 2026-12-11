@@ -69,7 +69,7 @@ test('the approval picker replaces Agent & model and stays inside the chat colum
       await page.setViewportSize({ width, height: 1100 });
       await page.getByTestId('run-setup-trigger').click();
       const runSetup = page.getByRole('dialog', {
-        name: 'Chat settings',
+        name: 'Run settings',
         exact: true,
       });
       await runSetup.waitFor();
@@ -157,7 +157,7 @@ test('the approval picker replaces Agent & model and stays inside the chat colum
         .toBe('Approval mode:');
       await page.keyboard.press('Escape');
       await page
-        .getByRole('dialog', { name: 'Chat settings', exact: true })
+        .getByRole('dialog', { name: 'Run settings', exact: true })
         .waitFor({ state: 'hidden' });
     }
     expect(errors).toEqual([]);

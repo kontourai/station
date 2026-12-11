@@ -318,7 +318,12 @@ describe('ChatDockBody composer engine chip', () => {
     );
     expect(document.querySelector('.chat-input__next-turn-notice')).toBeNull();
     const name = button.getAttribute('aria-label') ?? '';
-    expect(name).toContain('Session engine: Codex. Agent default: OpenCode.');
+    const disagreement = button
+      .getAttribute('aria-description')
+      ?.match(/Session engine: [^.]+\. Agent default: [^.]+\./)?.[0];
+    expect(disagreement).toBe(
+      'Session engine: Codex. Agent default: OpenCode.',
+    );
     // An open Session keeps its engine: nothing predicts the next turn moves.
     expect(name).not.toMatch(/new session|next turn/i);
   });
