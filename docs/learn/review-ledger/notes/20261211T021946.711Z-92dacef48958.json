@@ -1,0 +1,51 @@
+{
+  "revision": "ba32ac79cdfe73cd42dbf49deda0c4e031927166",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Reviewed the compact hit target recipe. Its shared expansion now reaches link-tone actions in read failures, held notes, callouts, Task dispatch guidance and the notification history link. The guide still names the geometry owner.","inputs":["docs/guides/code-hygiene.md","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed link-tone actions against the shared compact hit area, toast layout and failure row alignment. WriteOutcome keeps its existing recipe. The button and layout ownership guidance still applies.","inputs":["docs/patterns/frontend.md","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Tasks load-failure branch beside its start, held-read and retry paths. An unanswered first read now uses the stacked error row. Task creation, retry ownership and navigation keep the documented behavior.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed Project Tasks and the pull-to-refresh guide against the stacked failed-read row. The Retry action still refetches Tasks and held content still carries its age.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the process-heavy lane and its manifest. The compact link-action geometry cases use real Chromium and the resource classification gives those launches their existing process-heavy scheduling.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the added Chromium classifications against the child-process verification rule. The compact layout cases and their measurement probe run in the process-heavy group.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Reviewed the new process-heavy manifest entries. They classify real Chromium layout checks and leave the documented repository boundaries, commands, and verification policy in place.","inputs":["CONTEXT-MAP.md"]},
+
+    {"path":"CONTEXT.md","note":"Reviewed the new process-heavy manifest entries. They classify real Chromium layout checks and leave the documented repository boundaries, commands, and verification policy in place.","inputs":["CONTEXT.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the new process-heavy manifest entries. They classify real Chromium layout checks and leave the documented repository boundaries, commands, and verification policy in place.","inputs":["docs/contexts/operations/CONTEXT.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the new process-heavy manifest entries. They classify real Chromium layout checks and leave the documented repository boundaries, commands, and verification policy in place.","inputs":["docs/design/shell-plugins-distributions.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the new process-heavy manifest entries. They classify real Chromium layout checks and leave the documented repository boundaries, commands, and verification policy in place.","inputs":["docs/guides/code-quality.md"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the new process-heavy manifest entries. They classify real Chromium layout checks and leave the documented repository boundaries, commands, and verification policy in place.","inputs":["docs/guides/theming.md"]},
+
+    {"path":"scripts/CLAUDE.md","note":"Reviewed the new process-heavy manifest entries. They classify real Chromium layout checks and leave the documented repository boundaries, commands, and verification policy in place.","inputs":["scripts/CLAUDE.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the new process-heavy manifest entries. They classify real Chromium layout checks and leave the documented repository boundaries, commands, and verification policy in place.","inputs":["src-server/AGENTS.md"]},
+
+    {"path":"src-server/CLAUDE.md","note":"Reviewed the new process-heavy manifest entries. They classify real Chromium layout checks and leave the documented repository boundaries, commands, and verification policy in place.","inputs":["src-server/CLAUDE.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the new process-heavy manifest entries. They classify real Chromium layout checks and leave the documented repository boundaries, commands, and verification policy in place.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Reviewed the new process-heavy manifest entries. They classify real Chromium layout checks and leave the documented repository boundaries, commands, and verification policy in place.","inputs":["src-ui/CLAUDE.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the new process-heavy manifest entries. They classify real Chromium layout checks and leave the documented repository boundaries, commands, and verification policy in place.","inputs":["tests/AGENTS.md"]},
+
+    {"path":"tests/CLAUDE.md","note":"Reviewed the new process-heavy manifest entries. They classify real Chromium layout checks and leave the documented repository boundaries, commands, and verification policy in place.","inputs":["tests/CLAUDE.md"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Reviewed the Updates panel and Release notes controls against the compact link-action selector changes. The captured controls use the same selector and recipe as before, and the still retains its scope.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Reviewed the Updates panel and Release notes controls against the compact link-action selector changes. The captured controls use the same selector and recipe as before, and the still retains its scope.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Reviewed the Updates panel and Release notes controls against the compact link-action selector changes. The captured controls use the same selector and recipe as before, and the still retains its scope.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Reviewed the Updates panel and Release notes controls against the compact link-action selector changes. The captured controls use the same selector and recipe as before, and the still retains its scope.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/styles/control-recipes.css"]}
+  ]
+}
