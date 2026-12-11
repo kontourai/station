@@ -858,6 +858,10 @@ function requireValidGroup(
   }
 }
 
+function isCodexAccountLimit(limitId: unknown): boolean {
+  return limitId === undefined || limitId === 'codex';
+}
+
 /** Projects only values explicitly supplied by Codex; it never fills a missing window. */
 /**
  * Projects the Codex app-server protocol only. The snake_case transcript
@@ -912,7 +916,7 @@ export function projectCodexQuotaUpdate(
     return [
       {
         id,
-        ...(limits.limitId === undefined || limits.limitId === 'codex'
+        ...(isCodexAccountLimit(limits.limitId)
           ? { scope: 'account' as const }
           : {}),
         usedPercent: validUsedPercent,
@@ -1541,6 +1545,10 @@ export class CodexAdapter implements ProviderAdapterShape {
       });
       return;
     }
+
+    const envelope = record(payload);
+    const limits = record(envelope?.rateLimits) ?? envelope;
+    if (!isCodexAccountLimit(limits?.limitId)) return;
 
     const observedAt = this.now().toISOString();
     try {

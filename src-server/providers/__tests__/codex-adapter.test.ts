@@ -833,6 +833,63 @@ describe('CodexAdapter', () => {
     await adapter.stopAll();
   });
 
+  test('a model quota notification leaves the account weekly window unchanged', async () => {
+    const pull = new FakeCodexProcess();
+    const session = new FakeCodexProcess();
+    const processes = [pull, session];
+    const adapter = new CodexAdapter({
+      processFactory: vi.fn(() => processes.shift()!),
+    });
+    const request = { connectionId: 'codex-a' };
+    const read = adapter.readQuotaSnapshot(request);
+    await respondToQuotaRead(pull, {
+      rateLimits: {
+        limitId: 'codex',
+        secondary: { usedPercent: 20, windowDurationMins: 10080 },
+      },
+    });
+    await read;
+    await startQuotaSession({
+      adapter,
+      connectionId: request.connectionId,
+      process: session,
+      threadId: 'quota-account-only',
+    });
+    const modelLimits = {
+      rateLimits: {
+        limitId: 'codex_spark',
+        secondary: { usedPercent: 95, windowDurationMins: 10080 },
+      },
+    };
+    try {
+      session.stdout.write(
+        `${JSON.stringify({
+          method: 'account/rateLimits/updated',
+          params: modelLimits,
+        })}\n`,
+      );
+      await flushIo();
+
+      await expect(adapter.readQuotaSnapshot(request)).resolves.toMatchObject({
+        snapshot: {
+          windows: [{ id: 'secondary', scope: 'account', usedPercent: 20 }],
+        },
+      });
+      const model = projectCodexQuotaUpdate(
+        modelLimits,
+        request.connectionId,
+        '2026-12-11T00:00:00.000Z',
+      );
+      expect(model?.windows[0]).toMatchObject({
+        id: 'secondary',
+        usedPercent: 95,
+      });
+      expect(model?.windows[0]).not.toHaveProperty('scope');
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+
   test('keeps a rolling update in its emitting profile scope, never its sibling profile cache', async () => {
     const pull = new FakeCodexProcess();
     const session = new FakeCodexProcess();

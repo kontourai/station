@@ -157,10 +157,12 @@ describe('credential usage — Claude', () => {
     );
     expect(usage.status).toBe('ok');
     if (usage.status !== 'ok') return;
-    expect(usage.windows.map((w) => [w.id, w.label, w.usedPercent])).toEqual([
-      ['five-hour', '5-hour limit', 20],
-      ['seven-day', '7-day limit', 24],
-      ['weekly-Fable', '7-day Fable', 10],
+    expect(
+      usage.windows.map((w) => [w.id, w.label, w.usedPercent, w.scope]),
+    ).toEqual([
+      ['five-hour', '5-hour limit', 20, 'account'],
+      ['seven-day', '7-day limit', 24, 'account'],
+      ['weekly-Fable', '7-day Fable', 10, undefined],
     ]);
     expect(usage.windows[0]?.resetsAt).toBe('2026-08-20T18:49:59.611Z');
     expect(usage.exhausted).toBe(false);
