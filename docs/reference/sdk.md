@@ -1103,6 +1103,13 @@ published page as a Task output with an `html-reply` source. `pinBoardWidget(api
 options?)` pins a reference to the same page. Both calls use the captured
 request scope and the Station checks current access to the page and destination.
 
+The Board client also accepts `pinBoardWidget(apiBase, {reference, mcpAppPreview},
+options?)` for a recorded MCP App. `getRecordedMcpAppPreview(apiBase, mcpAppPreview,
+options?)` reads the bounded result under the source Session's authority. Both
+use the `{version: 1, sessionId, eventId}` reference from transcript history.
+Older Stations may respond with 404 on the read. The server also uses 404 when
+the caller lacks access or the recorded App is unavailable.
+
 ### Task room attachments
 
 Account-bound Devices admitted to a shared Task room can use the existing room

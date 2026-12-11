@@ -13,7 +13,7 @@ import {
   type EngineApprovalReviewer,
   isApprovalMode,
 } from '@kontourai/station-contracts/provider';
-import { useContext, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedPolicySummary } from '../../contexts/ManagedPolicyContext';
 import { personalApprovalMode } from '../../lib/account-preference-values';
@@ -27,7 +27,11 @@ import {
   resolveEffectiveApprovalMode,
 } from '../../utils/approvalMode';
 import { ComposerChoice } from '../ComposerChoice';
-import { ComposerRunSetupClose } from '../ComposerChoiceSummary';
+import {
+  ComposerRunSetupClose,
+  ComposerRunSetupTrigger,
+} from '../ComposerChoiceSummary';
+import { registerChatPermissionCommand } from '../command-palette-chat';
 import {
   ConversationManagedPolicyProvider,
   useOptionalConversationConnection,
@@ -50,6 +54,7 @@ const loadComposerModeSheet = () =>
   }));
 
 interface ApprovalModeChipProps {
+  paletteChatId?: string;
   /** The session's clean engine-connection identity (for example `codex`). */
   engineConnectionId?: string | null;
   acpControl?: AcpApprovalControl;
@@ -131,6 +136,7 @@ interface ApprovalModeChipProps {
  * prop changes alone (archive#727).
  */
 function ApprovalModeChipContent({
+  paletteChatId,
   engineConnectionId,
   acpControl,
   isNewSession = false,
@@ -147,13 +153,14 @@ function ApprovalModeChipContent({
 }: ApprovalModeChipProps) {
   const account = useAccountPreferences();
   const closeRunSetup = useContext(ComposerRunSetupClose);
+  const runSetupTrigger = useContext(ComposerRunSetupTrigger);
   const target = useOptionalConversationConnection();
   const policySummary = useManagedPolicySummary();
-  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const [sheetOpener, setSheetOpener] = useState<'chip' | 'palette' | null>(
+    null,
+  );
   const triggerRef = useRef<HTMLButtonElement>(null);
-  if (!approvalModeKnobSupported(engineConnectionId, acpControl)) {
-    return null;
-  }
+  const supported = approvalModeKnobSupported(engineConnectionId, acpControl);
   const policyLabel = toolPolicyDeliveryLabel(toolPolicyDelivery);
   // The sheet states the explanation alone: the label above it only
   // restated the same fact in Station's internal terms.
@@ -319,6 +326,17 @@ function ApprovalModeChipContent({
           isNewSession ? '' : ' · not confirmed by the engine yet'
         }`;
 
+  useEffect(() => {
+    if (!paletteChatId || !supported) return;
+    return registerChatPermissionCommand({
+      chatId: paletteChatId,
+      modeLabel: selectedLabel,
+      open: () => setSheetOpener('palette'),
+    });
+  }, [paletteChatId, supported, selectedLabel]);
+
+  if (!supported) return null;
+
   return (
     <>
       <ComposerChoice
@@ -337,7 +355,7 @@ function ApprovalModeChipContent({
               : 'chat-input__approval-chip--default'
         }`}
         aria-haspopup="dialog"
-        aria-expanded={isSheetOpen}
+        aria-expanded={sheetOpener !== null}
         /* The visible chip text must be contained in the accessible name
            (WCAG 2.5.3 Label in Name) or a speech-input user cannot activate it
            by what they see. The pending state's short form ("Full access ·
@@ -351,20 +369,23 @@ function ApprovalModeChipContent({
               : accessibleLabel
         }.${policyBoundary}${reviewerDisclosure} Approval ${chipText}`}
         title={`Approval: ${selectedLabel}.${policyBoundary}`}
-        onClick={() => setIsSheetOpen((open) => !open)}
+        onClick={() => setSheetOpener((open) => (open ? null : 'chip'))}
         caption="Approval"
         icon={<ShieldGlyph />}
         value={chipText}
         valueClassName="chat-input__approval-chip-label"
       />
-      {isSheetOpen && (
+      {sheetOpener && (
         <LazyBoundary
           load={loadComposerModeSheet}
           componentProps={{
-            triggerRef,
+            triggerRef:
+              sheetOpener === 'palette'
+                ? (runSetupTrigger ?? triggerRef)
+                : triggerRef,
             effectiveMode: displayedMode,
             engineConnectionId,
-            onClose: () => setIsSheetOpen(false),
+            onClose: () => setSheetOpener(null),
             onSelect: (mode) => {
               if (mode === 'never') closeRunSetup?.();
               onChange(mode);

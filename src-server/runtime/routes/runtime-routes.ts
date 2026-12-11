@@ -11,7 +11,11 @@ import {
   APPLICATION_SESSION_PROOF_HEADER,
 } from '@kontourai/station-contracts/application-session';
 import type { AutomationConfiguration } from '@kontourai/station-contracts/automation';
-import type { BoardReference } from '@kontourai/station-contracts/board';
+import type {
+  BoardReference,
+  McpAppPreviewReference,
+  RecordedMcpAppPreview,
+} from '@kontourai/station-contracts/board';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   HTML_REPLY_CHOICES_PREVIEW_ID,
@@ -760,6 +764,7 @@ import {
 } from '../../security/allowed-addresses.js';
 import { BoundedAttemptBudget } from '../../security/bounded-attempt-budget.js';
 import { bindFullAccessRefusalIdentity } from '../../security/full-access-refusal.js';
+import { webhookAutomationsAllowedByManagedPolicy } from '../../security/managed-capability-limits.js';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import { NativeDeviceRequestAuthority } from '../../security/native-device-request-authority.js';
 import { isDefinitelyOffBox } from '../../security/off-box-peer.js';
@@ -996,6 +1001,7 @@ import {
   sessionSenderIdentity,
 } from '../../services/orchestration/session-sender-identity.js';
 import { createSessionWorkItemModule } from '../../services/orchestration/session-work-item-module.js';
+import { inspectStandingAgentPeer } from '../../services/orchestration/standing-agent-peer.js';
 import {
   StandingAgentError,
   StandingAgentsService,
@@ -1169,6 +1175,7 @@ import {
   TelemetryConsentRecoveryPendingError,
   type UsageTelemetryService,
 } from '../../services/usage-telemetry-service.js';
+import { InboundWebhookAuthorizationService } from '../../services/webhooks/inbound-webhook-authorization.js';
 import { InboundWebhookConfigurationStore } from '../../services/webhooks/inbound-webhook-store.js';
 import { FlowAgentsWorkItemProvider } from '../../services/work-item-providers/flow-agents-work-item-provider.js';
 import {
@@ -1466,7 +1473,13 @@ export interface ConfigureRuntimeRoutesContext {
   bindPullRequestWatchPolicy?: (
     policy: import('../agents/pre-tool-policy.js').PullRequestWatchPolicy,
   ) => void;
-  discordGateway?: Pick<DiscordGatewayService, 'getGatewayStatus'>;
+  discordGateway?: Pick<DiscordGatewayService, 'getGatewayStatus'> &
+    Partial<
+      Pick<
+        DiscordGatewayService,
+        'standingAgentChannels' | 'setStandingAgentAdmission'
+      >
+    >;
   retainProjectRoomRuntime?: (runtime: { close(): Promise<void> }) => void;
   relayInvitationOwner?: RelayInvitationOwner;
   projectMembership?: ProjectMembershipService;
@@ -3203,7 +3216,11 @@ export function configureRuntimeRoutes(
   // `/api/board` is classified per method leaf in the pairing-scope table, so
   // an all-method `use` would register unclassified routes. (`/api/attachments`
   // binds below, with the conversation routes.)
-  context.app.on('GET', '/api/board', bindConversationReadAuthority);
+  context.app.on(
+    'GET',
+    ['/api/board', '/api/board/mcp-app-preview'],
+    bindConversationReadAuthority,
+  );
   context.app.on(
     'GET',
     '/api/html-replies/:sessionId/:pageId',
@@ -5207,7 +5224,7 @@ export function configureRuntimeRoutes(
     id: 'html-reply-choices',
     label: 'Visual reply actions',
     description:
-      'Show choices and artifact actions beneath visual replies in chat.',
+      'Show choices and artifact actions beneath HTML replies and actions beneath MCP App previews.',
   });
   const { taskOutputs, taskBasis, taskToolResultReferences } =
     createTaskBasisRuntimeComposition({
@@ -6349,6 +6366,75 @@ export function configureRuntimeRoutes(
           ? task.id
           : undefined,
     };
+  }
+  function recordedMcpApp(source: McpAppPreviewReference) {
+    const event =
+      runtimeContext.orchestrationEventStore.recordedMcpAppCompletion(
+        source.sessionId,
+        source.eventId,
+      );
+    return event &&
+      context.mcpService.getOpenMCPAppResourceUri(event.toolName) ===
+        event.mcpAppResourceUri
+      ? event
+      : undefined;
+  }
+  function readMcpAppPreview(
+    source: McpAppPreviewReference,
+    request: Request,
+  ): RecordedMcpAppPreview | undefined {
+    if (
+      !isRequestPrincipalCurrent(request) ||
+      !context.orchestrationService.canUserReadSession(
+        source.sessionId,
+        conversationReadAuthorityForRequest(request),
+      )
+    )
+      return undefined;
+    const event = recordedMcpApp(source);
+    if (!event) return undefined;
+    const actions = htmlReplyChoicesPreview.select({
+      enabled: () => visualReplyActions(source.sessionId, request),
+      disabled: () => undefined,
+    });
+    return {
+      reference: source,
+      toolRef: event.toolName,
+      resourceUri: event.mcpAppResourceUri,
+      args: runtimeContext.orchestrationEventStore.recordedMcpAppArguments(
+        event,
+      ),
+      result: event.output,
+      ...(actions ? { actions: { board: actions.board } } : {}),
+    };
+  }
+  function authorizeMcpAppPreviewPin(
+    source: McpAppPreviewReference,
+    board: BoardReference,
+    request: Request,
+  ) {
+    authorizeVisualReplyPreview();
+    if (
+      !canActOnVisualReply(source.sessionId, request) ||
+      !runtimeRequestPrincipalMayAccessHttpRoute(
+        request,
+        context.environmentSecurityService,
+        { method: 'POST', path: '/api/board/pin' },
+      )
+    )
+      return undefined;
+    if (board.kind === 'session') {
+      if (board.id !== source.sessionId) return undefined;
+    } else {
+      const task = visualReplyTask(source.sessionId);
+      if (
+        task?.id !== board.id ||
+        task.projectId !== board.projectId ||
+        !agentOwnerMayUseProject(request, board.projectId, 'edit')
+      )
+        return undefined;
+    }
+    return recordedMcpApp(source)?.toolCallId;
   }
   function resolveKeptVisualReply(
     taskId: string,
@@ -7644,23 +7730,6 @@ export function configureRuntimeRoutes(
     }),
     logger: context.logger,
   });
-  // Deliberately mounted at its own literal family: pairing-route-scopes.ts
-  // records `/api/webhooks` and its HMAC-token leaf separately, so tunnel
-  // exposure cannot turn an unmapped path into an authentication bypass.
-  context.app.route(
-    '/api/webhooks',
-    createInboundWebhookRoutes({
-      homeDir: context.configLoader.getProjectHomeDir(),
-      logger: context.logger,
-      startTurn: stationServerEntry(
-        createWebhookTurnStarter({
-          readAuthorityFor: readAuthorityForExecution,
-          orchestrationService: context.orchestrationService,
-          remoteStations,
-        }),
-      ),
-    }),
-  );
   // Current-host composer staging is intentionally process-local: unfinished
   // uploads expire on restart rather than becoming a durable hidden queue.
   const attachmentStaging = new AttachmentStagingService();
@@ -7779,6 +7848,11 @@ export function configureRuntimeRoutes(
     description:
       'Set up named agents with home chats, memory notes and routines. Starting a chat or running a routine can use model credits.',
   });
+  const inboundWebhooks = new InboundWebhookAuthorizationService(
+    context.configLoader.getProjectHomeDir(),
+    undefined,
+    context.logger,
+  );
   const standingAgents = new StandingAgentsService({
     homeDir: context.configLoader.getProjectHomeDir(),
     scheduler: () => threadInbox && projectScheduler,
@@ -7798,6 +7872,26 @@ export function configureRuntimeRoutes(
         id: peer.environmentId,
         name: peer.label ?? peer.environmentId,
       })),
+    peerStatus: (agent) =>
+      inspectStandingAgentPeer(
+        agent,
+        context.environmentSecurityService.devicePairing.environmentId(),
+        peerCredentialStore,
+        peerReadiness,
+      ),
+    webhookSources: () =>
+      webhookAutomationsAllowedByManagedPolicy()
+        ? inboundWebhooks.routineSources()
+        : [],
+    channels: (conversationId, userId) =>
+      context.discordGateway?.standingAgentChannels?.(conversationId, userId) ??
+      [],
+    ownsHome: (conversationId, userId) =>
+      context.orchestrationService.sessionRecordedOwnerId(
+        context.orchestrationService.currentConversationSessionId(
+          conversationId,
+        ),
+      ) === userId,
     start: stationServerEntry(async (agent, { userId, recheck }) => {
       const conversationId = agent.home.conversationId;
       let forwarder: typeof remoteStations | undefined;
@@ -7853,6 +7947,33 @@ export function configureRuntimeRoutes(
         );
     }),
   });
+
+  context.discordGateway?.setStandingAgentAdmission?.((...input) =>
+    standingAgents.channelAdmission(...input),
+  );
+  // Deliberately mounted at its own literal family: pairing-route-scopes.ts
+  // records `/api/webhooks` and its HMAC-token leaf separately, so tunnel
+  // exposure cannot turn an unmapped path into an authentication bypass.
+  context.app.route(
+    '/api/webhooks',
+    createInboundWebhookRoutes({
+      homeDir: context.configLoader.getProjectHomeDir(),
+      logger: context.logger,
+      authorization: inboundWebhooks,
+      wakeRoutine: stationServerEntry(async (routineId, tokenId) =>
+        isHostedTenantExecutionRequired()
+          ? undefined
+          : standingAgents.wakeWebhookRoutine(routineId, tokenId),
+      ),
+      startTurn: stationServerEntry(
+        createWebhookTurnStarter({
+          readAuthorityFor: readAuthorityForExecution,
+          orchestrationService: context.orchestrationService,
+          remoteStations,
+        }),
+      ),
+    }),
+  );
 
   /** The fold, ownership and bus ports both durable deliveries read. */
   function conversationDeliveryPorts(eventStore: EventStore) {
@@ -15018,6 +15139,8 @@ export function configureRuntimeRoutes(
           mayUseTaskBoard: (projectId, request, action) =>
             agentOwnerMayUseProject(request, projectId, action),
         }),
+        readMcpAppPreview,
+        authorizeMcpAppPreviewPin,
         resolveHtmlReplyPin: (page, board, request) => {
           authorizeVisualReplyPreview();
           if (!canActOnVisualReply(page.sessionId, request)) return undefined;

@@ -291,6 +291,8 @@ export interface ProjectRuntimeEventsOptions {
    * repeat the text the window already shows.
    */
   partialTurnStartEventIds?: ReadonlySet<string>;
+  /** The caller has reached the oldest turn in a contiguous transcript. */
+  includesFirstTurn?: boolean;
 }
 
 /**
@@ -449,7 +451,9 @@ function createRuntimeMessageProjection(
   // parallel record) keeps the canonical event stream the only store —
   // the envelope is a projection, exactly like the messages themselves.
   const envelopesByTurn = new Map<string, TurnProvenanceEnvelope>(
-    assembleTurnProvenanceEnvelopes(events).map((envelope) => [
+    assembleTurnProvenanceEnvelopes(events, {
+      includesFirstTurn: options.includesFirstTurn,
+    }).map((envelope) => [
       turnKey(envelope.sessionId, envelope.turnId)!,
       envelope,
     ]),
@@ -1463,6 +1467,9 @@ function createRuntimeMessageProjection(
         // `handleToolCompletedEvent` applies the identical rule).
         const policyDenied = ev.policyDenied === true;
         const completed = terminalToolsByEventId.get(ev.eventId);
+        const mcpAppPreview = ev.mcpAppResourceUri
+          ? { version: 1 as const, sessionId: ev.threadId, eventId: ev.eventId }
+          : undefined;
         const namedTurnKey =
           ev.turnId === undefined ? undefined : turnKey(ev.threadId, ev.turnId);
         // station#1558: the carried map is consulted last, so a call still
@@ -1523,6 +1530,8 @@ function createRuntimeMessageProjection(
           existing.output = ev.output;
           if (ev.spilledContent) existing.contentThreadId = ev.threadId;
           if (ev.htmlReply) existing.htmlReply = ev.htmlReply;
+          if (mcpAppPreview) existing.mcpAppPreview = mcpAppPreview;
+          else delete existing.mcpAppPreview;
           const refusal = stationControlRefusalView(ev.stationControlRefusal);
           if (refusal) existing.stationControlRefusal = refusal;
           const artifact = claudeArtifactLinkOfEvent(ev);
@@ -1533,6 +1542,7 @@ function createRuntimeMessageProjection(
           if (ev.outputReceipt?.truncated) existing.outputTruncated = true;
           existing.error = spillableDisplayText(ev.error);
           existing.sourceEventId = ev.eventId;
+          existing.completedAt = ev.createdAt;
           existing.cancelled = isCancelled;
           // A superseded `unresolved` row must not keep Station's own "no
           // result was reported" sentence as the body of a call that now
@@ -1606,6 +1616,7 @@ function createRuntimeMessageProjection(
             type: 'tool-invocation',
             toolCallId: ev.toolCallId,
             sourceEventId: ev.eventId,
+            completedAt: ev.createdAt,
             toolName: ev.toolName,
             ...(ev.toolKind !== undefined ? { toolKind: ev.toolKind } : {}),
             purpose: ev.purpose,
@@ -1613,6 +1624,7 @@ function createRuntimeMessageProjection(
             output: ev.output,
             ...(ev.spilledContent ? { contentThreadId: ev.threadId } : {}),
             ...(ev.htmlReply ? { htmlReply: ev.htmlReply } : {}),
+            ...(mcpAppPreview ? { mcpAppPreview } : {}),
             ...(claudeArtifactLinkOfEvent(ev)
               ? { claudeArtifact: claudeArtifactLinkOfEvent(ev) }
               : {}),

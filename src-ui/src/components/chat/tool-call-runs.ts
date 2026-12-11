@@ -57,6 +57,8 @@ export interface ToolCallLike {
   progressMessage?: string;
   /** ISO start of the call (`MessagePart.startedAt`). */
   startedAt?: string;
+  /** ISO terminal result time. */
+  completedAt?: string;
   purpose?: string;
   approvalStatus?: string;
   [key: string]: unknown;
@@ -76,7 +78,7 @@ export interface ToolCallRun<P extends ToolCallLike = ToolCallLike> {
   calls: { part: P; index: number }[];
   /**
    * Visible reasoning, plus narration moved by {@link foldTurnWork}. The
-   * sheet interleaves these parts with calls by their original `index`.
+   * expanded group interleaves these parts with calls by their original `index`.
    */
   interludes?: { part: P; index: number }[];
 }
@@ -209,7 +211,7 @@ export function splitToolCallRuns<P extends ToolCallLike>(
   return blocks;
 }
 
-/** Prose a folded turn may move into its work sheet: plain narration only.
+/** Prose a folded turn may move into its tool group: plain narration only.
  * A runtime-error part is a failure the reader must see, so it stays out. */
 function isFoldableProse(part: ToolCallLike): boolean {
   return (
@@ -303,7 +305,7 @@ function foldToolRuns<P extends ToolCallLike>(
   const after = blocks.slice(lastRun + 1);
   // A turn that ends on a call has no outcome below the row: its last words
   // (often a question for the user) would only be reachable by opening the
-  // sheet, so they stay in the transcript.
+  // group, so they stay in the transcript.
   const hasOutcome = after.some(
     (block) =>
       block.type === 'content-part' &&

@@ -1,0 +1,11 @@
+{
+  "revision": "7340c5a14edf764950ba50a63e6c60e1d734c3b9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked that the editing chord owner only adds the previous-chat and next-chat checks. Existing editing and navigation bindings remain registered.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked that the editing chord owner only adds the previous-chat and next-chat checks. Existing editing and navigation bindings remain registered.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked that the editing chord owner only adds the previous-chat and next-chat checks. Existing editing and navigation bindings remain registered.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]}
+  ]
+}

@@ -14,8 +14,15 @@ import {
   toWorkspacePaneInstanceId,
   toWorkspacePaneStateKey,
 } from '@kontourai/station-contracts/workspace-pane';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { MessageContent } from '../components/chat/message-bubble/MessageContent';
@@ -33,7 +40,14 @@ import {
   mcpUiHostGeometry,
   sessionInventoryV2OpenLinkCapability,
 } from '../components/mcp-ui/MCPToolUIFrame';
+import { NavigationProvider } from '../contexts/NavigationContext';
+import {
+  RegionModelProvider,
+  useRegionModel,
+} from '../contexts/RegionModelContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { regionSurfacePane } from '../regions/region-surface-panes';
+import { VisualReplyPane } from '../workspace-panes/VisualReplyPane';
 import { render } from './renderWithQueryClient';
 
 vi.mock('../hooks/useKeyboardShortcut', () => ({
@@ -47,7 +61,9 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 }));
 
 let mockNativeShell = false;
-let mockRequestAuthority: { isCurrent: () => boolean } | undefined;
+let mockRequestAuthority:
+  | { isCurrent: () => boolean; apiBase?: string; authorityKey?: string }
+  | undefined;
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isTauri: mockNativeShell }),
 }));
@@ -66,6 +82,7 @@ afterEach(() => {
   mockConfig = null;
   mockNativeShell = false;
   mockRequestAuthority = undefined;
+  setClientCredentialResolver(undefined);
   deviceSettingsStore.set('theme', 'dark');
   document.documentElement.removeAttribute('data-theme');
   document.documentElement.removeAttribute('data-color-theme');
@@ -92,7 +109,206 @@ afterEach(() => {
     document.documentElement.style.removeProperty(name);
 });
 
+function RightRegion() {
+  const { regions } = useRegionModel();
+  const surface = regions.right.occupant;
+  const instance = surface?.startsWith('mcp-app-preview:')
+    ? regionSurfacePane(surface)?.instance({
+        projectId: null,
+        projectSlug: null,
+      })
+    : undefined;
+  return (
+    <aside aria-label="Right region">
+      {instance && <VisualReplyPane instance={instance} />}
+    </aside>
+  );
+}
+
 describe('MCPToolUIFrame', () => {
+  test.each([false, true])(
+    'recorded App placement and pin require trusted controls (preview enabled: %s)',
+    async (enabled) => {
+      const source = {
+        version: 1 as const,
+        sessionId: 'apps',
+        eventId: 'chart-result',
+      };
+      const board = { kind: 'session', id: 'apps' };
+      const toolRef = 'demo/chart';
+      const resourceUri = 'ui://demo/chart';
+      const recorded = { content: [{ type: 'text', text: 'Recorded chart' }] };
+      const authority = {
+        apiBase: 'http://localhost:3141',
+        authorityKey: 'apps-operator',
+        isCurrent: () => true,
+      };
+      mockRequestAuthority = authority;
+      setClientCredentialResolver(() => ({
+        origin: authority.apiBase,
+        requestAuthority: authority,
+      }));
+      const mutations: unknown[] = [];
+      const json = (data: unknown) => Response.json({ success: true, data });
+      fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+        if (url.endsWith('/api/feature-previews'))
+          return json([{ id: 'html-reply-choices', enabled }]);
+        if (url.endsWith('/ui-tools')) return json(['chart']);
+        if (url.endsWith('/ui/chart'))
+          return json({ status: 'success', ref: toolRef, resourceUri });
+        if (url.endsWith('/ui/chart/resource'))
+          return json({ uri: resourceUri, text: '<main>Chart</main>' });
+        if (
+          url.endsWith('/mcp-app-preview?sessionId=apps&eventId=chart-result')
+        )
+          return json({
+            reference: source,
+            toolRef,
+            resourceUri,
+            result: recorded,
+            actions: { board },
+          });
+        if (init?.method === 'POST')
+          mutations.push([url, JSON.parse(String(init.body))]);
+        if (url.endsWith('/api/board/pin')) return json({ reference: board });
+        throw new Error(`Unexpected request: ${url}`);
+      });
+      const turn = {
+        provider: 'codex' as const,
+        threadId: 'apps',
+        turnId: 'turn',
+        createdAt: '2026-12-10T00:00:00.000Z',
+      };
+      const messages = projectRuntimeEventsToMessages([
+        {
+          ...turn,
+          eventId: 'turn-start',
+          method: 'turn.started',
+          prompt: 'Chart',
+        },
+        {
+          ...turn,
+          eventId: 'chart-result',
+          method: 'tool.completed',
+          itemId: 'chart-call',
+          toolCallId: 'chart-call',
+          toolName: toolRef,
+          output: recorded,
+          status: 'success',
+          mcpAppResourceUri: resourceUri,
+        },
+      ]);
+      render(
+        <NavigationProvider>
+          <RegionModelProvider>
+            <MessageContent
+              contentParts={messages.flatMap((message) =>
+                message.parts.flatMap(conversationPartToContentParts),
+              )}
+              textContent=""
+              chatFontSize={14}
+              showReasoning={false}
+              showToolDetails={false}
+              isStreamingMessage={false}
+            />
+            <RightRegion />
+          </RegionModelProvider>
+        </NavigationProvider>,
+      );
+      const iframe = (await screen.findByTitle(
+        'MCP tool UI: demo/chart',
+      )) as HTMLIFrameElement;
+      await waitFor(() =>
+        expect(
+          fetchMock.mock.calls.some(([url]) =>
+            String(url).endsWith('/api/feature-previews'),
+          ),
+        ).toBe(true),
+      );
+      if (enabled) {
+        const bar = await screen.findByRole('group', {
+          name: 'Visual reply actions',
+        });
+        expect(iframe.nextElementSibling).toBe(bar);
+      } else {
+        expect(
+          screen.queryByRole('group', { name: 'Visual reply actions' }),
+        ).toBeNull();
+        expect(
+          fetchMock.mock.calls.some(([url]) =>
+            String(url).includes('/mcp-app-preview?'),
+          ),
+        ).toBe(false);
+      }
+      const right = within(
+        screen.getByRole('complementary', { name: 'Right region' }),
+      );
+      const target = iframe.contentWindow!;
+      const send = (data: unknown) =>
+        window.dispatchEvent(
+          new MessageEvent('message', { data, source: target }),
+        );
+      const sent = vi.spyOn(target, 'postMessage');
+      send({
+        jsonrpc: '2.0',
+        id: 101,
+        method: 'ui/initialize',
+        params: {
+          appInfo: { name: 'Chart', version: '1' },
+          appCapabilities: {},
+          protocolVersion: '2026-01-26',
+        },
+      });
+      await waitFor(() =>
+        expect(sent).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 101, result: expect.anything() }),
+          '*',
+        ),
+      );
+      send({ jsonrpc: '2.0', method: 'ui/notifications/initialized' });
+      for (const [id, method, params] of [
+        [
+          102,
+          'station/pin-to-board',
+          { reference: board, mcpAppPreview: source },
+        ],
+        [103, 'station/open-beside', { mcpAppPreview: source }],
+        [
+          104,
+          'ui/message',
+          {
+            role: 'user',
+            content: [{ type: 'text', text: 'Send without consent' }],
+          },
+        ],
+      ] as const) {
+        send({ jsonrpc: '2.0', id, method, params });
+        await waitFor(() =>
+          expect(sent).toHaveBeenCalledWith(
+            expect.objectContaining({ id, error: expect.anything() }),
+            '*',
+          ),
+        );
+      }
+      expect(mutations).toEqual([]);
+      expect(right.queryByTitle('MCP tool UI: demo/chart')).toBeNull();
+      if (enabled) {
+        fireEvent.click(screen.getByRole('button', { name: 'Open beside' }));
+        expect(await right.findByTitle('MCP tool UI: demo/chart')).not.toBe(
+          iframe,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Pin to Board' }));
+        await screen.findByRole('button', { name: 'Pinned to Board' });
+        expect(mutations).toEqual([
+          [
+            `${authority.apiBase}/api/board/pin`,
+            { reference: board, mcpAppPreview: source },
+          ],
+        ]);
+      }
+    },
+  );
+
   test('renders a definition-only MCP result inline through the hardened resource route after remount without replaying the tool', async () => {
     mockConfig = { mcpUiHost: true };
     const recorded = {

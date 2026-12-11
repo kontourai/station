@@ -1,0 +1,103 @@
+{
+  "revision": "6ff1fb57a481067dd5c29b5bb109df626bcda30d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed inline group disclosure, visible failures and event-backed timing against the transcript dispatcher and mounted group tests. Reviewed the previewed signature against the settled row and the turn provenance fold. Desktop and phone appearance is outside this sub-lane evidence.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ToolCallBatch.test.tsx","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/components/chat/ToolCallBatch.tsx","src-ui/src/components/chat/chat.css","src-ui/src/components/chat/message-bubble/MessageContent.tsx","src-ui/src/components/chat/tool-call-runs.ts","src-ui/src/contexts/active-chats-state.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the reply metrics extension against the closed share-field allowlist. A share still receives the documented usage and attribution fields. It does not receive the operator-side reply metrics.","inputs":["docs/design/answer-share-permalinks.md","packages/contracts/src/turn-provenance.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The documented snapshot pricing subpath is used by both turn and rollup projections. It uses the caller’s captured price and performs no network read.","inputs":["docs/reference/shared.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/architecture.md","note":"The shared export map adds the snapshot pricing entry used by the rollup reader. The module is synchronous and browser-safe. Existing shared import paths and dependency policy are unaffected.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"The shared export map adds the snapshot pricing entry used by the rollup reader. The module is synchronous and browser-safe. Existing shared import paths and dependency policy are unaffected.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The shared export map adds the snapshot pricing entry used by the rollup reader. The module is synchronous and browser-safe. Existing shared import paths and dependency policy are unaffected.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The shared export map adds the snapshot pricing entry used by the rollup reader. The module is synchronous and browser-safe. Existing shared import paths and dependency policy are unaffected.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/guides/theming.md","note":"The shared export map adds the snapshot pricing entry used by the rollup reader. The module is synchronous and browser-safe. Existing shared import paths and dependency policy are unaffected.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/patterns/backend.md","note":"The shared export map adds the snapshot pricing entry used by the rollup reader. The module is synchronous and browser-safe. Existing shared import paths and dependency policy are unaffected.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The shared export map adds the snapshot pricing entry used by the rollup reader. The module is synchronous and browser-safe. Existing shared import paths and dependency policy are unaffected.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/reference/shared.md","note":"The shared export map adds the snapshot pricing entry used by the rollup reader. The module is synchronous and browser-safe. Existing shared import paths and dependency policy are unaffected.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"packages/shared/README.md","note":"The shared export map adds the snapshot pricing entry used by the rollup reader. The module is synchronous and browser-safe. Existing shared import paths and dependency policy are unaffected.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The tool projection now carries the terminal event time on the matching call. Execution and approval outcomes use the existing reducer. The mounted transcript test reads the new timestamp from a canonical event window.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The optional completedAt field belongs to a tool message part. The recorded event remains the authority for the time and result. Older parts can omit the field.","inputs":["packages/shared/src/conversation-message.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The optional tool completion timestamp extends part data. Conversation binding, state persistence and replay policy use the existing paths.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The optional tool completion timestamp extends part data. Conversation binding, state persistence and replay policy use the existing paths.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The optional tool completion timestamp extends part data. Conversation binding, state persistence and replay policy use the existing paths.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The optional tool completion timestamp extends part data. Conversation binding, state persistence and replay policy use the existing paths.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The optional tool completion timestamp extends part data. Conversation binding, state persistence and replay policy use the existing paths.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The narration selectors now target the inline tool group. This does not alter attachment scopes, approval surfaces, transcript scroll ownership or app navigation.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The narration selectors now target the inline tool group. This does not alter attachment scopes, approval surfaces, transcript scroll ownership or app navigation.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"The narration selectors now target the inline tool group. This does not alter attachment scopes, approval surfaces, transcript scroll ownership or app navigation.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"The narration selectors now target the inline tool group. This does not alter attachment scopes, approval surfaces, transcript scroll ownership or app navigation.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The narration selectors now target the inline tool group. This does not alter attachment scopes, approval surfaces, transcript scroll ownership or app navigation.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"The narration selectors now target the inline tool group. This does not alter attachment scopes, approval surfaces, transcript scroll ownership or app navigation.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"The live tool caller shares the transcript row adapter while retaining its explicit session and approval request inputs. Reviewed its existing form-submit and delegated-work ownership with the new call site.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The live tool caller shares the transcript row adapter while retaining its explicit session and approval request inputs. Reviewed its existing form-submit and delegated-work ownership with the new call site.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The live tool caller shares the transcript row adapter while retaining its explicit session and approval request inputs. Reviewed its existing form-submit and delegated-work ownership with the new call site.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"The live row delegates block rendering to the shared dispatcher and keeps its streamed Markdown and working indicators. UI blocks still mount from their original part identity.","inputs":["src-ui/src/components/chat/StreamingMessage.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Live and historical rows share the block map, including file previews, published output and UI blocks. The recorded runtime-error branch retains its existing inputs and render path.","inputs":["src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Live and historical rows share the block map, including file previews, published output and UI blocks. The recorded runtime-error branch retains its existing inputs and render path.","inputs":["src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The Chat workspace preview presents settled reply metrics and moves reply actions into the existing overflow. Checkpoint, attribution outside that preview and display-setting reads use their existing sources.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The Chat workspace preview presents settled reply metrics and moves reply actions into the existing overflow. Checkpoint, attribution outside that preview and display-setting reads use their existing sources.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The Chat workspace preview presents settled reply metrics and moves reply actions into the existing overflow. Checkpoint, attribution outside that preview and display-setting reads use their existing sources.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The group exposes failures in the transcript and reveals tool rows and narration without a dialog. Timing reads tool event timestamps when available. The mounted transcript and tool group tests exercise the disclosure.","inputs":["src-ui/src/components/chat/ToolCallBatch.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The run parts carry the optional completion timestamp. Fold boundaries for narration, artifacts, pending approvals and delegated work still use the same selector.","inputs":["src-ui/src/components/chat/tool-call-runs.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The activity disclosure test now opens and closes the inline group and checks that its reasoning and calls remain reachable.","inputs":["src-ui/src/__tests__/ToolCallBatch.test.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The mounted checks drive the existing event-window read and assert inline narration, a failure excerpt, recorded timing and the approved request path. Signature assertions compare settled values with canonical turn and usage events.","inputs":["src-ui/src/__tests__/ChatMessageList.mobileTurnFold.test.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The existing projection-to-UI adapter passes along the optional tool completion time. It preserves the app result, source identity and approval fields.","inputs":["src-ui/src/hooks/orchestration/conversationTranscriptParts.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The usage receipt read imports its snapshot pricing function from the shared owner. It still prices captured observations only. The route, read authority, model selection and response shape are unchanged.","inputs":["src-server/services/orchestration/session-transcript-reads.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"The usage receipt read imports its snapshot pricing function from the shared owner. It still prices captured observations only. The route, read authority, model selection and response shape are unchanged.","inputs":["src-server/services/orchestration/session-transcript-reads.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The usage receipt read imports its snapshot pricing function from the shared owner. It still prices captured observations only. The route, read authority, model selection and response shape are unchanged.","inputs":["src-server/services/orchestration/session-transcript-reads.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The usage receipt read imports its snapshot pricing function from the shared owner. It still prices captured observations only. The route, read authority, model selection and response shape are unchanged.","inputs":["src-server/services/orchestration/session-transcript-reads.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The usage receipt read imports its snapshot pricing function from the shared owner. It still prices captured observations only. The route, read authority, model selection and response shape are unchanged.","inputs":["src-server/services/orchestration/session-transcript-reads.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"The contrast test opens the inline group through its summary and reads the same child tool status footer. The missing-text fixture and assertions are untouched. The four earlier captures document missing-text behavior at their captured revisions. They do not qualify the new group layout.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"The contrast test opens the inline group through its summary and reads the same child tool status footer. The missing-text fixture and assertions are untouched. The four earlier captures document missing-text behavior at their captured revisions. They do not qualify the new group layout.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"The contrast test opens the inline group through its summary and reads the same child tool status footer. The missing-text fixture and assertions are untouched. The four earlier captures document missing-text behavior at their captured revisions. They do not qualify the new group layout.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"The contrast test opens the inline group through its summary and reads the same child tool status footer. The missing-text fixture and assertions are untouched. The four earlier captures document missing-text behavior at their captured revisions. They do not qualify the new group layout.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The contrast test opens the inline group through its summary and reads the same child tool status footer. The missing-text fixture and assertions are untouched. The four earlier captures document missing-text behavior at their captured revisions. They do not qualify the new group layout.","inputs":["tests/child-transcript-chat.spec.ts"]}
+  ]
+}

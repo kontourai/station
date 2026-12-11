@@ -17,6 +17,7 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
+import { RequiredSlotRecoveryKernel } from './RequiredSlotRenderRecovery';
 import {
   loadBuiltinChat,
   loadBuiltinHome,
@@ -76,6 +77,7 @@ export function ShellBootBoundary({
   const recovery = useShellRecovery(scope);
   const connection = JSON.stringify([connectionId, apiBase]);
   const [openedConnection, setOpenedConnection] = useState<string>();
+  const [renderRecovery, setRenderRecovery] = useState(false);
   const previouslyAdmitted = admittedConnection === connection;
   const explicit = window.location.pathname === SAFE_MODE_PATH;
   const bootRequested =
@@ -86,8 +88,10 @@ export function ShellBootBoundary({
     staleTime: Infinity,
     enabled: !explicit && !bootRequested && !previouslyAdmitted,
   });
-  const safeMode = explicit || bootRequested || Boolean(defaults.data);
-  const needsFreshDocument = safeMode && shellNeedsCleanRecoveryDocument();
+  const safeMode =
+    explicit || bootRequested || Boolean(defaults.data) || renderRecovery;
+  const needsFreshDocument =
+    renderRecovery || (safeMode && shellNeedsCleanRecoveryDocument());
   const admitBundles =
     !safeMode &&
     (previouslyAdmitted || (defaults.isSuccess && recovery.isSuccess));
@@ -134,7 +138,13 @@ export function ShellBootBoundary({
           }
         />
       )}
-      {showApp && children}
+      {showApp && (
+        <RequiredSlotRecoveryKernel
+          enterSafeMode={() => setRenderRecovery(true)}
+        >
+          {children}
+        </RequiredSlotRecoveryKernel>
+      )}
       {admitBundles && pluginBootstrap}
     </>
   );

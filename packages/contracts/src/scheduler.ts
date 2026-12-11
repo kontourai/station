@@ -363,6 +363,7 @@ export interface SchedulerJob {
   provider: string;
   cron?: string;
   schedule?: SchedulerSchedule;
+  eventTrigger?: import('./inbound-webhook.js').InboundWebhookEventTrigger;
   prompt: string;
   agent?: string;
   /** Where each run lands; absent is a legacy Station-engine file run. */
@@ -482,6 +483,8 @@ export interface AddJobOpts {
   provider?: string;
   cron?: string;
   schedule?: SchedulerSchedule;
+  /** Server-only binding to an authenticated event source, with no timer. */
+  eventTrigger?: import('./inbound-webhook.js').InboundWebhookEventTrigger;
   prompt: string;
   agent?: string;
   target?: SchedulerAutomationTarget;

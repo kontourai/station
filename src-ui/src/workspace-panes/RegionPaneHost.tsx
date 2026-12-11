@@ -511,10 +511,11 @@ export function RegionPaneHost({
   renderChatPane: RenderChatPane;
   /**
    * Chat's side of a crashed Chat pane (which conversation, and a way back
-   * to the list) — supplied by the caller with Chat's renderer, for the
-   * same reason the renderer is.
+   * to the list) supplied with the renderer. The host owns dock visibility.
    */
-  chatPaneFailureContext?: () => WorkspacePaneFailureContext | undefined;
+  chatPaneFailureContext?: (
+    onMinimize: () => void,
+  ) => WorkspacePaneFailureContext | undefined;
 }) {
   const model = useRegionModelOptional();
   const relations = usePaneRelations();
@@ -881,7 +882,9 @@ export function RegionPaneHost({
               }
               paneFailureContext={(instance) =>
                 regionSurfaceOfPane(instance) === 'chat'
-                  ? chatPaneFailureContext?.()
+                  ? chatPaneFailureContext?.(() =>
+                      shellChrome.setRegionOpen(false),
+                    )
                   : undefined
               }
               renderPane={(instance) => {

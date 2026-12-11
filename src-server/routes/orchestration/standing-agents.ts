@@ -1,3 +1,4 @@
+import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-webhook';
 import { STANDING_AGENT_PREVIEW } from '@kontourai/station-contracts/standing-agents';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
@@ -39,16 +40,25 @@ const update = z.strictObject({
       (notes) => new Set(notes.map((note) => note.id)).size === notes.length,
     )
     .optional(),
-  channels: z
-    .array(z.strictObject({ kind: name, id }))
-    .max(16)
-    .optional(),
 });
-const routine = z.strictObject({
+const channel = z.strictObject({ kind: name, id });
+const routineFields = {
   name,
   prompt: instructions.min(1),
-  cron: z.string().trim().min(1).max(200),
-});
+};
+const routine = z.union([
+  z.strictObject({
+    ...routineFields,
+    cron: z.string().trim().min(1).max(200),
+  }),
+  z.strictObject({
+    ...routineFields,
+    eventTrigger: z.strictObject({
+      kind: z.literal('inbound-webhook'),
+      tokenId: z.string().refine(isInboundWebhookTokenId),
+    }),
+  }),
+]);
 const action = z.enum(['enable', 'disable', 'run', 'delete']);
 
 async function body<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
@@ -88,6 +98,7 @@ export function createStandingAgentRoutes(deps: {
         service: StandingAgentsService,
         person: NonNullable<ReturnType<typeof deps.person>> & {
           recheck(): void;
+          operator(): boolean;
         },
       ) => unknown,
       status: 200 | 201 = 200,
@@ -118,7 +129,11 @@ export function createStandingAgentRoutes(deps: {
         return c.json(
           {
             success: true,
-            data: await operation(c, deps.service, { ...person, recheck }),
+            data: await operation(c, deps.service, {
+              ...person,
+              recheck,
+              operator: () => deps.operator(c.req.raw),
+            }),
           },
           status,
         );
@@ -127,7 +142,7 @@ export function createStandingAgentRoutes(deps: {
           return c.json(error.refusal, 404);
         if (error instanceof StandingAgentError)
           return c.json(
-            { success: false, error: error.publicMessage },
+            { success: false, error: error.publicMessage, code: error.code },
             error.status,
           );
         if (!(error instanceof GrantsStoreUnavailableError))
@@ -199,6 +214,37 @@ export function createStandingAgentRoutes(deps: {
       service.routines(person, c.req.param('id') ?? ''),
     ),
   );
+  app.get(
+    '/:id/placement',
+    route((c, service, person) =>
+      service.placement(person, c.req.param('id') ?? ''),
+    ),
+  );
+  app.get(
+    '/:id/event-sources',
+    route((c, service, person) => {
+      service.read(person.userId, c.req.param('id') ?? '');
+      return service.webhookSources(person);
+    }),
+  );
+  app.get(
+    '/:id/channels',
+    route((c, service, person) =>
+      service.channels(person, c.req.param('id') ?? ''),
+    ),
+  );
+  const changeChannel = (bind: boolean) =>
+    route(async (c, service, person) => {
+      await service.changeChannel(
+        person,
+        c.req.param('id') ?? '',
+        await body(c, channel),
+        bind,
+      );
+      return null;
+    });
+  app.post('/:id/channels', changeChannel(true));
+  app.delete('/:id/channels', changeChannel(false));
   app.post(
     '/:id/routines',
     route(async (c, service, person) => {

@@ -23,6 +23,7 @@ import {
 import { useListRefresh } from '../components/refresh/ListRefresh';
 import { conversationStateKey } from '../connections/station-state';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -267,6 +268,7 @@ function mount(
         </ChatSidebarSlotsProvider>
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
+    { wrapper: NavigationProvider },
   );
   return { failures, acknowledge, unmount: rendered.unmount };
 }
@@ -477,7 +479,9 @@ test('a resolved side chat follows its parent in the sidebar and palette', async
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>
   );
-  const rendered = renderWithIsolatedConnections(view(new Map()));
+  const rendered = renderWithIsolatedConnections(view(new Map()), {
+    wrapper: NavigationProvider,
+  });
   const sidebar = screen.getByRole('complementary', { name: 'Project chats' });
   const archive = within(sidebar).getByRole('region', {
     name: 'Archived workshop',

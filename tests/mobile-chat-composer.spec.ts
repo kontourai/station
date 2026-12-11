@@ -4054,6 +4054,89 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
   });
 });
 
+test('a narrow reader rests the draft and keeps it editable above the keyboard', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockChatShell(page);
+  await enableChatWorkspacePreview(page);
+  await installMockOrchestrationSse(page);
+  const threadId = 'thread-long-transcript';
+  const turns = buildLongSessionTurns({ threadId, turnCount: 10 });
+  await mockLongTranscriptConversation(page, {
+    threadId,
+    title: 'Long transcript',
+    turns: () => turns,
+  });
+  await page.route(
+    `**/api/orchestration/sessions/${threadId}/worktree-settlement`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({ success: true, data: { settlement: null, worktree: null } }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
+
+  const transcript = page.getByRole('log', { name: 'Conversation transcript' });
+  await expect(transcript).toBeVisible({ timeout: 20_000 });
+  await expect
+    .poll(() =>
+      transcript.evaluate((node) => node.scrollHeight - node.clientHeight),
+    )
+    .toBeGreaterThan(320);
+  const composer = page.locator('.chat-input');
+  const draft = composer.getByRole('textbox', { name: 'Message' });
+  const text = 'One line\nTwo lines\nThree lines';
+  const draftHeight = async () => (await draft.boundingBox())?.height ?? 0;
+  await draft.fill(text);
+  await draft.press('End');
+  await draft.press('Shift+ArrowLeft');
+  const selection = () =>
+    draft.evaluate((element: HTMLTextAreaElement) => [
+      element.selectionStart,
+      element.selectionEnd,
+    ]);
+  const caret = await selection();
+  expect(caret[1] - caret[0]).toBe(1);
+  const editingHeight = await draftHeight();
+  await draft.press('Tab');
+  await expect(draft).not.toBeFocused();
+  await transcript.hover();
+  await page.mouse.wheel(0, -480);
+  await expect(composer.getByRole('button', { name: 'Latest' })).toBeVisible();
+  await expect.poll(draftHeight).toBeLessThan(editingHeight - 16);
+
+  await draft.focus();
+  await expect.poll(draftHeight).toBeGreaterThanOrEqual(editingHeight - 1);
+  expect(await selection()).toEqual(caret);
+  await setVisualViewport(page, 440);
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue(text);
+  const send = composer.getByRole('button', { name: 'Send', exact: true });
+  await expect(send).toBeVisible();
+  for (const control of [draft, send]) {
+    const box = (await control.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    expect(box.y + box.height).toBeLessThanOrEqual(440);
+  }
+  const sendBox = (await send.boundingBox())!;
+  expect(sendBox.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  expect(sendBox.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  for (const region of [transcript, composer]) {
+    expect(
+      await region.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBeLessThanOrEqual(1);
+  }
+  await setVisualViewport(page, 844);
+  await expect(draft).toHaveValue(text);
+  expect(await selection()).toEqual(caret);
+});
+
 /**
  * The transcript fades out over its bottom gutter instead of being sliced
  * against the transparent Agent/Model/Mode rail. A solid probe block fills the

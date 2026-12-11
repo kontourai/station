@@ -113,6 +113,11 @@ import {
 import '../inbox-row/InboxRow.css';
 // The danger row treatment the sheet's Discard shares with every overflow.
 import '../ActionOverflowMenu.css';
+import { ChatRowCorners, ChatRowFacts } from '../inbox-row/ChatRowCorners';
+import {
+  ChatRowDetailsMenu,
+  useChatRowDetails,
+} from '../inbox-row/ChatRowDetails';
 
 const SETTLED_PAGE_SIZE = 20;
 
@@ -541,6 +546,7 @@ function InboxCommandButton({
 }
 
 interface InboxRowProps {
+  rowDetails?: ReturnType<typeof useChatRowDetails>;
   inlineApproval?: boolean;
   item: HomeWorkItem;
   chatList?: {
@@ -904,6 +910,7 @@ function InboxRowSummary({
 }
 
 export function InboxRow({
+  rowDetails,
   onCloseChat,
   item,
   chatList,
@@ -1283,6 +1290,8 @@ export function InboxRow({
       className={[
         'chat-dock-inbox__row',
         'inbox-row',
+        rowDetails && 'chat-row',
+        rowDetails && actionsOnHold && 'chat-row--phone',
         `inbox-row--${size}`,
         chatList && 'inbox-row--chat-list',
         `inbox-row--${chrome}`,
@@ -1419,9 +1428,17 @@ export function InboxRow({
         }
         data-working-chat-origin={chatList && !chatList.option ? '' : undefined}
         aria-describedby={
-          size === 'slim' && hasRunDuration
-            ? [describedBy, durationId].filter(Boolean).join(' ')
-            : describedBy
+          rowDetails
+            ? [
+                explanation && reasonId,
+                (hasRunDuration || status.since !== undefined) && durationId,
+                facts?.unconfirmedDelivery && flagId,
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            : size === 'slim' && hasRunDuration
+              ? [describedBy, durationId].filter(Boolean).join(' ')
+              : describedBy
         }
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         aria-current={isCurrent ? 'true' : undefined}
@@ -1446,7 +1463,31 @@ export function InboxRow({
             {selectedIds.has(item.id) ? <CheckGlyph /> : null}
           </span>
         )}
-        {summary && size !== 'slim' ? (
+        {rowDetails ? (
+          <ChatRowCorners
+            item={item}
+            now={now}
+            status={status}
+            statusId={statusId}
+            reasonId={reasonId}
+            durationId={durationId}
+            facts={facts}
+            chips={chips}
+            station={remoteProject ? stationLabel : undefined}
+            title={<InboxRowTitle title={item.title} pinned={pinned} />}
+            project={
+              <InboxRowProjectLine
+                item={item}
+                statusId={statusId}
+                contextLabel={contextLabel}
+                projectIcon={projectIcon}
+                projectAccent={projectAccent}
+                folder={Boolean(directoryContext)}
+                hasUnsentDraft={hasUnsentDraft}
+              />
+            }
+          />
+        ) : summary && size !== 'slim' ? (
           <>
             <InboxRowSummary
               item={item}
@@ -1734,6 +1775,17 @@ export function InboxRow({
             }}
           />
         )}
+      {rowDetails && (
+        <ChatRowFacts
+          details={rowDetails}
+          item={item}
+          facts={facts}
+          identity={identity}
+          status={status}
+          phone={actionsOnHold}
+          canOpenPullRequest={!chatList && !actionsOnHold}
+        />
+      )}
     </div>
   );
 }
@@ -2104,6 +2156,7 @@ export function InboxGroupList({
   actionsInDetails,
   workFacts,
 }: InboxGroupListProps) {
+  const rowDetails = useChatRowDetails();
   const [expandedFamilies, setExpandedFamilies] = useState<ReadonlySet<string>>(
     new Set(),
   );
@@ -2240,6 +2293,7 @@ export function InboxGroupList({
       <InboxRow
         key={item.id}
         {...project}
+        rowDetails={rowDetails}
         compact
         onCloseChat={canCloseChat?.(item) ? onCloseChat : undefined}
         actionsOnHold={actionsOnHold}
@@ -2268,7 +2322,11 @@ export function InboxGroupList({
         facts={facts}
         detailsOpen={detailsFor === item.id}
         onDetailsOpenChange={(open) => setDetailsFor(open ? item.id : null)}
-        size={!actionsOnHold && SLIM_GROUPS.has(group.id) ? 'slim' : 'card'}
+        size={
+          !rowDetails && !actionsOnHold && SLIM_GROUPS.has(group.id)
+            ? 'slim'
+            : 'card'
+        }
         gitLocation={
           gitLocationByThreadId?.get(
             item.orchestrationThreadId ?? item.chatSessionId ?? '',
@@ -2369,6 +2427,9 @@ export function InboxGroupList({
     : undefined;
   return (
     <>
+      {rowDetails && visibleGroups.length > 0 && (
+        <ChatRowDetailsMenu details={rowDetails} />
+      )}
       {resolutionState.query.isError && (
         <ErrorState
           variant="compact"

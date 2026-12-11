@@ -896,7 +896,7 @@ test("a hand-off from Home's composer runs setup here and returns with the promp
     await screen.findByRole('textbox', { name: 'What would you like done?' }),
   ).toHaveProperty('value', 'Keep my Home message');
   expect(screen.getByRole('button', { name: 'Project: Beta' })).toBeTruthy();
-  // The run setup control names the kept Agent and model first.
+  // The Agent & model control names the kept Agent and model first.
   expect(
     screen.getByRole('button', { name: /^Assistant · Chosen/ }),
   ).toBeTruthy();

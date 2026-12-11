@@ -411,7 +411,10 @@ no URI supplied by a result is fetched or compared as authority.
 Transcript previews advertise no server-tool, server-resource, or open-link
 capabilities and refuse unsolicited requests at the handler boundary. They have
 no message or model-context handler. The visible unavailable label applies even
-while an engine is running: this slice has no owning-session interaction lease.
+while an engine is running. The **Visual reply actions** Feature Preview adds
+Station chrome to place eligible occurrences beside Chat or pin them to the
+Session or Task Board. Both placements read from the original Session and use
+the same read-only bridge.
 Transcript chrome has intrinsic height and a non-shrinking status line above
 the frame. Once resolution succeeds, resource loading reserves the initial frame
 height; Apps size notifications replace it within the existing 160–2,000 pixel
@@ -420,8 +423,7 @@ demo uses the official SDK resize observer. This changes no resource-read timing
 It retains the existing theme and sandbox posture and native-shell refusal.
 See the [decision](../decisions/mcp-app-transcript-previews.md).
 
-Remaining slices are authenticated occurrence/resource binding (including
-integration-generation changes), owning-session
+Remaining slices include integration-generation binding, owning-session
 liveness, per-message approval with canonical dispatch, latest bounded
 per-app context notes delivered on the next user message, general link
 confirmation, fullscreen attention return, and navigation-away termination.

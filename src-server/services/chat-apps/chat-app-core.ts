@@ -176,14 +176,32 @@ export class ChatAppCore {
     beforeCommit: () => boolean,
   ): LegacyDiscordAuthorization {
     this.importLegacyDiscord(configuration, beforeCommit);
-    return this.store.transaction((db) => {
-      const refuse = (
-        reason: Extract<
-          LegacyDiscordAuthorization,
-          { allowed: false }
-        >['reason'],
-        logReason: Extract<ChatDeliveryOutcome, { state: 'refused' }>['reason'],
-      ): LegacyDiscordAuthorization => {
+    return this.store.transaction(
+      (db) => this.discordAuthorizationIn(db, configuration, request, true),
+      beforeCommit,
+    );
+  }
+
+  readDiscordAuthorization(
+    configuration: DiscordGatewayConfiguration,
+    request: LegacyDiscordRequest,
+  ): LegacyDiscordAuthorization {
+    return this.store.read((db) =>
+      this.discordAuthorizationIn(db, configuration, request, false),
+    );
+  }
+
+  private discordAuthorizationIn(
+    db: DatabaseSync,
+    configuration: DiscordGatewayConfiguration,
+    request: LegacyDiscordRequest,
+    recordRefusals: boolean,
+  ): LegacyDiscordAuthorization {
+    const refuse = (
+      reason: Extract<LegacyDiscordAuthorization, { allowed: false }>['reason'],
+      logReason: Extract<ChatDeliveryOutcome, { state: 'refused' }>['reason'],
+    ): LegacyDiscordAuthorization => {
+      if (recordRefusals)
         this.appendDeliveryIn(db, {
           id: randomUUID(),
           app: 'discord',
@@ -204,71 +222,70 @@ export class ChatAppCore {
           outcome: { state: 'refused', reason: logReason },
           createdAt: new Date().toISOString(),
         });
-        return { allowed: false, reason };
-      };
-      if (this.killSwitchIn(db, 'discord')?.disabled)
-        return refuse('app_disabled', 'app-disabled');
-      const imported = this.discordImportIn(db);
-      const allowedIn = (guilds: DiscordImportPolicy['guilds']) =>
-        guilds.some(
-          (scope) =>
-            scope.guildId === request.guildId &&
-            scope.channelIds.includes(request.channelId),
-        );
-      const currentGuilds = (configuration.guilds ?? []).map((scope) => ({
-        guildId: scope.guildId,
-        channelIds: scope.channelIds ?? [],
-      }));
-      if (!imported || !allowedIn(imported.guilds) || !allowedIn(currentGuilds))
-        return refuse('outside_allowed_scope', 'channel-unbound');
-      if (request.expectedSessionId) {
-        const currentBinding = findDiscordChannelSessionBinding(
-          configuration,
-          request.guildId,
-          request.channelId,
-        );
-        const retained = this.resolveBindingIn(db, {
-          app: 'discord',
-          externalWorkspaceId: request.guildId,
-          externalChannelId: request.channelId,
-        });
-        if (
-          currentBinding?.sessionId !== request.expectedSessionId ||
-          retained?.target.kind !== 'conversation' ||
-          retained.target.conversationId !== request.expectedSessionId
-        )
-          return refuse('outside_allowed_scope', 'channel-unbound');
-      }
-      const lookup = this.links.lookupIn(db, 'discord', request.discordUserId);
-      if (lookup.state === 'unlinked')
-        return refuse('unmapped_identity', 'unlinked-sender');
-      if (lookup.state === 'revoked')
-        return refuse('unmapped_identity', 'link-revoked');
-      const legacy = lookup.link.provenance;
-      const current = configuration.identities?.find(
-        (mapping) => mapping.discordUserId === request.discordUserId,
+      return { allowed: false, reason };
+    };
+    if (this.killSwitchIn(db, 'discord')?.disabled)
+      return refuse('app_disabled', 'app-disabled');
+    const imported = this.discordImportIn(db);
+    const allowedIn = (guilds: DiscordImportPolicy['guilds']) =>
+      guilds.some(
+        (scope) =>
+          scope.guildId === request.guildId &&
+          scope.channelIds.includes(request.channelId),
       );
-      if (!current) return refuse('unmapped_identity', 'unlinked-sender');
-      if (current.revokedAt !== undefined)
-        return refuse('unmapped_identity', 'link-revoked');
-      // A newly linked principal needs current Project membership admission in
-      // the later start/approve lanes; it cannot inherit a v1 user's grants.
-      if (!legacy || current.stationIdentity !== legacy.stationIdentity)
-        return refuse('not_permitted', 'capability-unavailable');
+    const currentGuilds = (configuration.guilds ?? []).map((scope) => ({
+      guildId: scope.guildId,
+      channelIds: scope.channelIds ?? [],
+    }));
+    if (!imported || !allowedIn(imported.guilds) || !allowedIn(currentGuilds))
+      return refuse('outside_allowed_scope', 'channel-unbound');
+    if (request.expectedSessionId) {
+      const currentBinding = findDiscordChannelSessionBinding(
+        configuration,
+        request.guildId,
+        request.channelId,
+      );
+      const retained = this.resolveBindingIn(db, {
+        app: 'discord',
+        externalWorkspaceId: request.guildId,
+        externalChannelId: request.channelId,
+      });
       if (
-        !legacy.capabilities.includes(request.capability) ||
-        !current.capabilities?.includes(request.capability)
+        currentBinding?.sessionId !== request.expectedSessionId ||
+        retained?.target.kind !== 'conversation' ||
+        retained.target.conversationId !== request.expectedSessionId
       )
-        return refuse('not_permitted', 'capability-unavailable');
-      if (
-        request.capability === 'project-files:read' &&
-        (!request.projectSlug ||
-          !legacy.projectFileProjects.includes(request.projectSlug) ||
-          !current.projectFileProjects?.includes(request.projectSlug))
-      )
-        return refuse('not_permitted', 'capability-unavailable');
-      return { allowed: true, stationIdentity: legacy.stationIdentity };
-    }, beforeCommit);
+        return refuse('outside_allowed_scope', 'channel-unbound');
+    }
+    const lookup = this.links.lookupIn(db, 'discord', request.discordUserId);
+    if (lookup.state === 'unlinked')
+      return refuse('unmapped_identity', 'unlinked-sender');
+    if (lookup.state === 'revoked')
+      return refuse('unmapped_identity', 'link-revoked');
+    const legacy = lookup.link.provenance;
+    const current = configuration.identities?.find(
+      (mapping) => mapping.discordUserId === request.discordUserId,
+    );
+    if (!current) return refuse('unmapped_identity', 'unlinked-sender');
+    if (current.revokedAt !== undefined)
+      return refuse('unmapped_identity', 'link-revoked');
+    // A newly linked principal needs current Project membership admission in
+    // the later start/approve lanes; it cannot inherit a v1 user's grants.
+    if (!legacy || current.stationIdentity !== legacy.stationIdentity)
+      return refuse('not_permitted', 'capability-unavailable');
+    if (
+      !legacy.capabilities.includes(request.capability) ||
+      !current.capabilities?.includes(request.capability)
+    )
+      return refuse('not_permitted', 'capability-unavailable');
+    if (
+      request.capability === 'project-files:read' &&
+      (!request.projectSlug ||
+        !legacy.projectFileProjects.includes(request.projectSlug) ||
+        !current.projectFileProjects?.includes(request.projectSlug))
+    )
+      return refuse('not_permitted', 'capability-unavailable');
+    return { allowed: true, stationIdentity: legacy.stationIdentity };
   }
 
   resolveBinding(input: {

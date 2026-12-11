@@ -177,7 +177,7 @@ test('safety is a corner badge and the model has its own untruncated label segme
   ).toBe('Mini');
 });
 
-test('a choice that opens its own dialog can close Run setup behind it', () => {
+test('a choice that opens its own dialog can close Agent & model behind it', () => {
   const openHandoff = vi.fn();
   const keep = vi.fn();
   render(
