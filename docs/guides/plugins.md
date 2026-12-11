@@ -17,11 +17,10 @@ availability. Moving the remaining built-in experiences into plugin packages
 is an [accepted direction](../design/shell-plugins-distributions.md), not a
 completed migration.
 
-Plugin-contributed Knowledge Kit store roots are not currently supported. The proposed read-only
-root and reader boundary, including lifecycle and filesystem-safety requirements, is documented in
-[Plugin-contributed Knowledge stores](../design/plugin-knowledge-store-contributions.md). That
-proposal is awaiting owner/architecture ratification and is not a manifest field that plugins can
-use yet.
+Plugins can declare Project Knowledge namespaces. The kernel owns Knowledge
+Kit store roots and adapter registration. The
+[store projection proposal](../design/plugin-knowledge-store-contributions.md)
+requires a zero-write reader, opaque binding, and generation fencing.
 
 For the shortest path from scaffold to install, start with [Build Your First Plugin](./build-your-first-plugin.md) and use this document as the full reference.
 Distribution owners can control whether a plugin layout is shown, enabled, or
@@ -263,8 +262,9 @@ Station home. Use the same screen to enable its browser code again. Choose
 
 Safe mode makes no installed or draft plugin bundle requests. Installed
 browser assets are also refused by the server when startup Safe mode is in
-effect or when that plugin's browser code is disabled. Server-side
-integrations keep their existing lifecycle and permissions. Plugin installation
+effect or when that plugin's browser code is disabled. Both recovery choices
+also withhold that plugin's [operational contributions preview](#operational-source-declarations).
+Existing server-side integrations keep their lifecycle and permissions. Plugin installation
 reserves the `safe-mode` identity.
 
 ## Directory Structure
@@ -467,6 +467,7 @@ Common fields:
 | `operationalEventSubscriptions` | array | no | Versioned durable event observations handled by `serverModule`; Station derives identity, grants, and delivery ownership |
 | `chatChannels` | array | no | Inert channel adapter declarations. See [operational source declarations](#operational-source-declarations). |
 | `automationTriggers` | array | no | Inert Automation source declarations. See [operational source declarations](#operational-source-declarations). |
+| `standingAgentTemplates` | array | no | Inert Standing Agent starter metadata. See [operational source declarations](#operational-source-declarations). |
 | `integrations.required` | string[] | no | Integration IDs required by the plugin |
 | `tools.required` | string[] | no | MCP tool IDs that must be installed |
 | `dependencies` | array | no | Other plugins this plugin depends on |
@@ -497,6 +498,7 @@ the namespace it believes it owns. Install refuses these names outright:
 ```
 check-updates   command-effects   fetch   home-role   host-approvals
 install         preview           reload            validate    visibility
+operational-contributions
 ```
 
 The [reserved-identity list](../../src-server/services/plugins/reserved-plugin-identities.ts)
@@ -1437,7 +1439,7 @@ Plugins declare permissions in `plugin.json`. The server enforces them at instal
 | Tier | Behavior | Permissions |
 |------|----------|-------------|
 | `passive` | Auto-granted on install, no prompt | `navigation.dock` |
-| `active` | Requires user consent | `network.fetch`, `agents.invoke`, `tools.invoke`, `ui.confirm`, `layout.primaryChat` |
+| `active` | Requires user consent | `network.fetch`, `agents.invoke`, `tools.invoke`, `ui.confirm`, `layout.primaryChat`, `standing-agents.templates.register` |
 | `trusted` | Requires approval on a separate Station host page | `providers.register`, `system.config`, `plugin.server`, `events.subscribe`, `events.read-payload`, `chat.channels.register`, `automations.triggers.register` |
 
 ### Declaring Permissions
@@ -2126,7 +2128,11 @@ An Agent Plugins 1.0 package declares these fields under
 ```json
 {
   "chatChannels": [{ "id": "matrix", "version": 1 }],
-  "automationTriggers": [{ "id": "review-requested", "version": 1 }]
+  "automationTriggers": [{ "id": "review-requested", "version": 1 }],
+  "agents": [{ "slug": "reviewer", "source": "./reviewer.json" }],
+  "standingAgentTemplates": [
+    { "id": "review-kit", "version": 1, "title": "Review kit", "agentId": "reviewer" }
+  ]
 }
 ```
 
@@ -2134,16 +2140,38 @@ Each array accepts up to 16 entries with distinct local ids. Use 1–64
 lowercase ASCII letters, digits, periods, or hyphens, with an alphanumeric
 first and last character and no repeated periods or hyphens. The numeric
 version is `1`. Extra keys, including module paths, URL or credential fields,
-target ids and execution actions, invalidate the declaration. A legacy
-manifest fails validation. For Agent Plugins 1.0, Station disables the invalid
+target ids and execution actions, invalidate the declaration. A template's
+title is single-line and at most 120 UTF-16 units. Its `agentId` must match
+exactly one Agent declared by the same plugin. Catalog discovery also requires
+that Agent to be installed and loadable. An invalid declaration fails validation
+in a legacy manifest. For Agent Plugins 1.0, Station disables the invalid
 Station extension and can still load independently valid portable content.
 
-Nonempty lists add the trusted permissions `chat.channels.register` and
-`automations.triggers.register`, respectively, to the install consent review.
-Station binds grants to the reviewed installation. These declarations are
-metadata. They neither load an adapter nor admit events, and a grant alone
-does not configure a delivery binding, Automation rule, or execution target.
-Station owns those decisions and any activation of an installed contribution.
+Nonempty lists add `chat.channels.register` (trusted),
+`automations.triggers.register` (trusted), or
+`standing-agents.templates.register` (active) to the consent review. Station
+binds grants to the reviewed bytes.
+
+Enable **Plugin operational contributions** under **Settings → Advanced →
+Feature previews**. The Station operator can then read
+`GET /api/plugins/operational-contributions`. The response contains
+`automationTriggers` and `standingAgentTemplates`, with the owning `pluginId`
+on each entry. Use the pair of `pluginId` and local `id` as its identity.
+Discovery reads manifest data only. The operator still configures rules,
+triggers, execution targets, and Standing Agent enrollment through their
+kernel-owned surfaces.
+
+Custom transport delivery requires an embedding host that supplies
+`chatChannelAdapters` to `StationRuntime`. Each adapter uses version 1,
+ID `<pluginId>:<channelId>`, and the reviewed package digest. The preview
+exposes channel binding, identity linking, and kill switches through host
+composition only. Operator UI and routes for those controls are still pending.
+Station checks the installed declaration, grant, channel binding, and kill
+switch before delivery. Turning off the preview, starting in safe mode,
+disabling the plugin in recovery, withdrawing consent, or removing the plugin
+blocks new sends and catalog discovery for that plugin. The host can still
+revoke existing identity links for configured adapters. A send already handed
+to the transport can finish and record its result.
 See the [extensibility audit](../design/extensibility-audit.md#operational-contributions-and-consent).
 
 ## Agent Config (agent.json)

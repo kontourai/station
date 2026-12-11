@@ -1,5 +1,158 @@
 [
   {
+    "timestampUtc": "2026-12-11T04:57:00Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261211",
+    "sha": "03513187f337843525ff0f58323842a08172ee04",
+    "artifactBuiltAt": "2026-12-11T04:00:58.622Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/48709059332",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 48709059332)"
+    ],
+    "changelog": {
+      "previousSha": "acb7da653639dc1cf81ecbc2fe616022f8e31ee4",
+      "groups": {
+        "feat": [
+          "[#6144](https://github.com/kontourai/station/pull/6144) feat(ui): refresh Station chat surfaces",
+          "[#6152](https://github.com/kontourai/station/pull/6152) feat(plugins): escalate repeated required-slot render failures to safe mode",
+          "[#6151](https://github.com/kontourai/station/pull/6151) feat(orchestration): add event routines, peer validation, and channels to Standing Agents",
+          "[#6157](https://github.com/kontourai/station/pull/6157) feat(chat): add trusted beside and Board pin actions to MCP App previews",
+          "[#6142](https://github.com/kontourai/station/pull/6142) feat(ui): refresh Settings, permissions and usage",
+          "[#6146](https://github.com/kontourai/station/pull/6146) feat(worktrees): discard the branch while leaving the folder (#6049)",
+          "[#6149](https://github.com/kontourai/station/pull/6149) feat(analytics): add private report explorer and saved views preview",
+          "[#6141](https://github.com/kontourai/station/pull/6141) feat(ui): refresh Station primitives and transcript details",
+          "[#6121](https://github.com/kontourai/station/pull/6121) feat(chat): send and start another, and effort per model when starting on several (#5866)",
+          "[#6147](https://github.com/kontourai/station/pull/6147) feat(ui): app-wide audit follow-ups 1: held-read age, compact sidebar failures, phone sheets, Stop as danger, one pending count",
+          "[#6133](https://github.com/kontourai/station/pull/6133) feat(engines): program path override and write-only environment editor",
+          "[#6072](https://github.com/kontourai/station/pull/6072) feat(connections): accept connections from this Wi-Fi on a loopback-only host",
+          "[#5949](https://github.com/kontourai/station/pull/5949) feat(ui): app-wide audit wave 2: truthful saves, failures that never look empty, one overlay, visual system step 2"
+        ],
+        "fix": [
+          "[#6148](https://github.com/kontourai/station/pull/6148) fix(e2e): verify browser readiness and preserve saved chat titles",
+          "[#6153](https://github.com/kontourai/station/pull/6153) fix(chat): keep visible approvals in place and use an icon-only scroll-to-bottom button",
+          "[#6080](https://github.com/kontourai/station/pull/6080) fix(pairing): one word per pairing action, a Camera-first phone welcome, and the app a QR code opens",
+          "[#6135](https://github.com/kontourai/station/pull/6135) fix(ui): keep each Station's open chats and place when switching Stations (#6116)",
+          "[#6090](https://github.com/kontourai/station/pull/6090) fix(plugins): removing a plugin removes its unchanged pane apps; Discover opensAs matches Library"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6154](https://github.com/kontourai/station/pull/6154) test(infra): avoid process.pid collisions in Windows owned-process test",
+          "[#6112](https://github.com/kontourai/station/pull/6112) test(e2e): restore toolbar, composer, and feature preview journeys",
+          "[#6145](https://github.com/kontourai/station/pull/6145) test(e2e): stabilize slow Station and browser fixture journeys"
+        ]
+      },
+      "note": null,
+      "commitCount": 21
+    }
+  },
+  {
+    "timestampUtc": "2026-12-11T04:57:00Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261211",
+    "sha": "03513187f337843525ff0f58323842a08172ee04",
+    "artifactBuiltAt": "2026-12-11T04:03:44.705Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/48709059332",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 48709059332)"
+    ],
+    "changelog": {
+      "previousSha": "acb7da653639dc1cf81ecbc2fe616022f8e31ee4",
+      "groups": {
+        "feat": [
+          "[#6144](https://github.com/kontourai/station/pull/6144) feat(ui): refresh Station chat surfaces",
+          "[#6152](https://github.com/kontourai/station/pull/6152) feat(plugins): escalate repeated required-slot render failures to safe mode",
+          "[#6151](https://github.com/kontourai/station/pull/6151) feat(orchestration): add event routines, peer validation, and channels to Standing Agents",
+          "[#6157](https://github.com/kontourai/station/pull/6157) feat(chat): add trusted beside and Board pin actions to MCP App previews",
+          "[#6142](https://github.com/kontourai/station/pull/6142) feat(ui): refresh Settings, permissions and usage",
+          "[#6146](https://github.com/kontourai/station/pull/6146) feat(worktrees): discard the branch while leaving the folder (#6049)",
+          "[#6149](https://github.com/kontourai/station/pull/6149) feat(analytics): add private report explorer and saved views preview",
+          "[#6141](https://github.com/kontourai/station/pull/6141) feat(ui): refresh Station primitives and transcript details",
+          "[#6121](https://github.com/kontourai/station/pull/6121) feat(chat): send and start another, and effort per model when starting on several (#5866)",
+          "[#6147](https://github.com/kontourai/station/pull/6147) feat(ui): app-wide audit follow-ups 1: held-read age, compact sidebar failures, phone sheets, Stop as danger, one pending count",
+          "[#6133](https://github.com/kontourai/station/pull/6133) feat(engines): program path override and write-only environment editor",
+          "[#6072](https://github.com/kontourai/station/pull/6072) feat(connections): accept connections from this Wi-Fi on a loopback-only host",
+          "[#5949](https://github.com/kontourai/station/pull/5949) feat(ui): app-wide audit wave 2: truthful saves, failures that never look empty, one overlay, visual system step 2"
+        ],
+        "fix": [
+          "[#6148](https://github.com/kontourai/station/pull/6148) fix(e2e): verify browser readiness and preserve saved chat titles",
+          "[#6153](https://github.com/kontourai/station/pull/6153) fix(chat): keep visible approvals in place and use an icon-only scroll-to-bottom button",
+          "[#6080](https://github.com/kontourai/station/pull/6080) fix(pairing): one word per pairing action, a Camera-first phone welcome, and the app a QR code opens",
+          "[#6135](https://github.com/kontourai/station/pull/6135) fix(ui): keep each Station's open chats and place when switching Stations (#6116)",
+          "[#6090](https://github.com/kontourai/station/pull/6090) fix(plugins): removing a plugin removes its unchanged pane apps; Discover opensAs matches Library"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6154](https://github.com/kontourai/station/pull/6154) test(infra): avoid process.pid collisions in Windows owned-process test",
+          "[#6112](https://github.com/kontourai/station/pull/6112) test(e2e): restore toolbar, composer, and feature preview journeys",
+          "[#6145](https://github.com/kontourai/station/pull/6145) test(e2e): stabilize slow Station and browser fixture journeys"
+        ]
+      },
+      "note": null,
+      "commitCount": 21
+    }
+  },
+  {
+    "timestampUtc": "2026-12-11T04:02:29Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261211.48709059332",
+    "sha": "03513187f337843525ff0f58323842a08172ee04",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/48709059332",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261211.48709059332 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "acb7da653639dc1cf81ecbc2fe616022f8e31ee4",
+      "groups": {
+        "feat": [
+          "[#6144](https://github.com/kontourai/station/pull/6144) feat(ui): refresh Station chat surfaces",
+          "[#6152](https://github.com/kontourai/station/pull/6152) feat(plugins): escalate repeated required-slot render failures to safe mode",
+          "[#6151](https://github.com/kontourai/station/pull/6151) feat(orchestration): add event routines, peer validation, and channels to Standing Agents",
+          "[#6157](https://github.com/kontourai/station/pull/6157) feat(chat): add trusted beside and Board pin actions to MCP App previews",
+          "[#6142](https://github.com/kontourai/station/pull/6142) feat(ui): refresh Settings, permissions and usage",
+          "[#6146](https://github.com/kontourai/station/pull/6146) feat(worktrees): discard the branch while leaving the folder (#6049)",
+          "[#6149](https://github.com/kontourai/station/pull/6149) feat(analytics): add private report explorer and saved views preview",
+          "[#6141](https://github.com/kontourai/station/pull/6141) feat(ui): refresh Station primitives and transcript details",
+          "[#6121](https://github.com/kontourai/station/pull/6121) feat(chat): send and start another, and effort per model when starting on several (#5866)",
+          "[#6147](https://github.com/kontourai/station/pull/6147) feat(ui): app-wide audit follow-ups 1: held-read age, compact sidebar failures, phone sheets, Stop as danger, one pending count",
+          "[#6133](https://github.com/kontourai/station/pull/6133) feat(engines): program path override and write-only environment editor",
+          "[#6072](https://github.com/kontourai/station/pull/6072) feat(connections): accept connections from this Wi-Fi on a loopback-only host",
+          "[#5949](https://github.com/kontourai/station/pull/5949) feat(ui): app-wide audit wave 2: truthful saves, failures that never look empty, one overlay, visual system step 2"
+        ],
+        "fix": [
+          "[#6148](https://github.com/kontourai/station/pull/6148) fix(e2e): verify browser readiness and preserve saved chat titles",
+          "[#6153](https://github.com/kontourai/station/pull/6153) fix(chat): keep visible approvals in place and use an icon-only scroll-to-bottom button",
+          "[#6080](https://github.com/kontourai/station/pull/6080) fix(pairing): one word per pairing action, a Camera-first phone welcome, and the app a QR code opens",
+          "[#6135](https://github.com/kontourai/station/pull/6135) fix(ui): keep each Station's open chats and place when switching Stations (#6116)",
+          "[#6090](https://github.com/kontourai/station/pull/6090) fix(plugins): removing a plugin removes its unchanged pane apps; Discover opensAs matches Library"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6154](https://github.com/kontourai/station/pull/6154) test(infra): avoid process.pid collisions in Windows owned-process test",
+          "[#6112](https://github.com/kontourai/station/pull/6112) test(e2e): restore toolbar, composer, and feature preview journeys",
+          "[#6145](https://github.com/kontourai/station/pull/6145) test(e2e): stabilize slow Station and browser fixture journeys"
+        ]
+      },
+      "note": null,
+      "commitCount": 21
+    }
+  },
+  {
     "timestampUtc": "2026-12-10T11:29:24Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261210",
