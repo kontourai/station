@@ -2551,6 +2551,10 @@ describe('settings catalog completeness', () => {
 
   test('keeps the Settings filter focused while a result editor loads', async () => {
     overviewPreviewEnabled = true;
+    configSnapshot = {
+      config: { ...INITIAL_CONFIG, approvalGuardian: { enabled: true } },
+      dataUpdatedAt: 1,
+    };
     window.history.replaceState({}, '', '/settings');
     await renderSettings();
     const filter = () =>
