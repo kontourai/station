@@ -129,6 +129,11 @@ export function ChatInspectorPanel({
         data={data}
         details={details}
         history={history}
+        checkout={
+          project
+            ? { projectSlug: project.slug, workingDir: project.workingDir }
+            : undefined
+        }
         onOpenChanges={() => {
           onClearPatch();
           onSelect('changes');

@@ -27,6 +27,7 @@ import {
   type useChatInspectorLineage,
 } from './ChatInspectorLineage';
 import { ChatInspectorUsage } from './ChatInspectorUsage';
+import { useWorkingTreeLineCounts } from './DiffPanel';
 
 export interface ChatInspectorData {
   conversationId: string;
@@ -120,13 +121,18 @@ function Running({
   data,
   details,
   onOpenChanges,
+  checkout,
 }: {
+  checkout?: { projectSlug: string; workingDir: string };
   data: ChatInspectorData;
   details: SessionContextCardProps;
   onOpenChanges: () => void;
 }) {
   const since = data.since && formatDateTime(data.since);
   const git = details.gitStatus;
+  const counts = useWorkingTreeLineCounts(
+    git?.isRepo && git.changes.length ? checkout : undefined,
+  );
   const facts = [
     ['Agent', data.agent],
     ['Engine', data.engine && (engineDisplayLabel(data.engine) ?? data.engine)],
@@ -154,6 +160,7 @@ function Running({
         <Button size="sm" variant="ghost" onClick={onOpenChanges}>
           {git.changes.length} changed{' '}
           {git.changes.length === 1 ? 'file' : 'files'}
+          {counts && ` · +${counts.additions} −${counts.deletions}`}
         </Button>
       )}
     </>
@@ -210,7 +217,9 @@ export function ChatInspectorDetails({
   details,
   history,
   onOpenChanges,
+  checkout,
 }: {
+  checkout?: { projectSlug: string; workingDir: string };
   data: ChatInspectorData;
   details: SessionContextCardProps;
   history: ReturnType<typeof useChatInspectorLineage>;
@@ -227,7 +236,12 @@ export function ChatInspectorDetails({
   );
   const sections = {
     running: (
-      <Running data={data} details={details} onOpenChanges={onOpenChanges} />
+      <Running
+        data={data}
+        details={details}
+        checkout={checkout}
+        onOpenChanges={onOpenChanges}
+      />
     ),
     lineage: <InspectorLineage lineage={data.lineage} history={history} />,
     usage:

@@ -33,9 +33,9 @@ export function ChatInspectorSetup({
         <dt>Account</dt>
         <dd>
           <LockGlyph /> {label ?? 'Not reported'}
+          {accountAudience && <p>Same for every {accountAudience} chat.</p>}
+          <p>Change in Customize → Engines.</p>
         </dd>
-        {accountAudience && <dd>Same for every {accountAudience} chat.</dd>}
-        <dd>Change in Customize → Engines.</dd>
       </div>
     </dl>
   );

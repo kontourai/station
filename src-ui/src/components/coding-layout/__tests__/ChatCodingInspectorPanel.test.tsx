@@ -50,7 +50,8 @@ vi.mock('@kontourai/station-sdk/session-goals', () => ({
 vi.mock('../../chat/CheckpointRestoreButton', () => ({
   CheckpointRestoreButton: () => null,
 }));
-vi.mock('../DiffPanel', () => ({
+vi.mock('../DiffPanel', async (original) => ({
+  ...(await original<typeof import('../DiffPanel')>()),
   DiffPanel: () => <p>Working tree</p>,
   ObservedDiffPanel: ({ diff }: { diff: string }) => <pre>{diff}</pre>,
 }));
@@ -119,6 +120,24 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
       { id: 'parallel-worktree', enabled: true },
       { id: 'session-goals', enabled: true },
     ],
+  }),
+  useCodingDiffQuery: (location?: {
+    projectSlug: string;
+    workingDir: string;
+  }) => ({
+    data:
+      location?.projectSlug === 'station' &&
+      location.workingDir === '/repo/station'
+        ? [
+            'diff --git a/a.ts b/a.ts',
+            '--- a/a.ts',
+            '+++ b/a.ts',
+            '@@ -1 +1,2 @@',
+            '-before',
+            '+after',
+            '+added',
+          ].join('\n')
+        : undefined,
   }),
   useConversationUsageTreeQuery: () => ({
     data: {
@@ -193,9 +212,11 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
 function Panel({
   conversationId,
   provider,
+  inProject,
 }: {
   conversationId: string;
   provider: 'claude' | 'codex';
+  inProject: boolean;
 }) {
   const [tab, setTab] = useState<ChatInspectorTab>('details');
   const [patch, setPatch] = useState<ChatTurnPatchTarget>();
@@ -222,7 +243,9 @@ function Panel({
         tab={tab}
         onSelect={setTab}
         onClearPatch={() => {}}
-        project={null}
+        project={
+          inProject ? { slug: 'station', workingDir: '/repo/station' } : null
+        }
         data={{
           conversationId,
           apiBase: scope.apiBase,
@@ -277,13 +300,18 @@ function Panel({
 function mount(
   conversationId = 'conv',
   provider: 'claude' | 'codex' = 'codex',
+  inProject = false,
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <Panel conversationId={conversationId} provider={provider} />
+      <Panel
+        conversationId={conversationId}
+        provider={provider}
+        inProject={inProject}
+      />
     </QueryClientProvider>,
   );
 }
@@ -295,7 +323,7 @@ beforeEach(() => {
 });
 
 test('Details shows the active execution, lineage, child-inclusive usage, provider limit and checks', async () => {
-  mount();
+  mount('conv', 'codex', true);
   const running = within(screen.getByRole('region', { name: 'Now running' }));
   for (const fact of [
     'Coder agent',
@@ -308,6 +336,9 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   ]) {
     expect(running.getByText(fact)).toBeTruthy();
   }
+  expect(
+    running.getByRole('button', { name: '2 changed files · +2 −1' }),
+  ).toBeTruthy();
   const lineage = within(screen.getByRole('region', { name: 'Lineage' }));
   expect(await lineage.findByText('Haiku → Sonnet')).toBeTruthy();
   expect(
