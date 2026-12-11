@@ -6,6 +6,8 @@ import { execFileSyncBounded } from './bounded-capture.mjs';
 const ownerModules = new Set([
   'src-ui/src/components/Dialog',
   'src-ui/src/components/ResponsiveDialogSurface',
+  'src-ui/src/components/ResponsiveDialogForm',
+  'src-ui/src/components/ResponsiveDialogInline',
   'src-ui/src/components/modals/ConfirmModal',
 ]);
 

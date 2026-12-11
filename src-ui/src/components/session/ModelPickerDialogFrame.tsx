@@ -1,10 +1,8 @@
 import { type ReactNode, useId } from 'react';
 import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
-import {
-  ResponsiveDialogHeader,
-  ResponsiveDialogInline,
-} from '../ResponsiveDialogSurface';
+import { ResponsiveDialogInline } from '../ResponsiveDialogInline';
+import { ResponsiveDialogHeader } from '../ResponsiveDialogSurface';
 
 function getInitialFocus(panel: HTMLDivElement) {
   const preferSearch = !window.matchMedia(MOBILE_MEDIA_QUERY).matches;

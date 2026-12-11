@@ -41,6 +41,8 @@ const CONNECT_REACT_ROOT = 'packages/connect/src/react';
 const DIALOG_OWNERS = new Set([
   // The shared surface owns the native dialog role for modal and inline frames.
   'src-ui/src/components/ResponsiveDialogSurface.tsx',
+  'src-ui/src/components/ResponsiveDialogForm.tsx',
+  'src-ui/src/components/ResponsiveDialogInline.tsx',
 ]);
 const ALERT_OWNERS = new Set(['packages/sdk/src/components/ErrorState.tsx']);
 // The kit's Badge and StatusBadge are uppercase mono tags with a 128px floor.

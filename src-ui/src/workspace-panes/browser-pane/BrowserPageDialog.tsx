@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { MonitorGlyph } from '../../components/icons/Glyph';
-import { ResponsiveDialogForm } from '../../components/ResponsiveDialogSurface';
+import { ResponsiveDialogForm } from '../../components/ResponsiveDialogForm';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import './BrowserPageDialog.css';
 
