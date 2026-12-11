@@ -521,7 +521,7 @@ test.describe('Built-in runtime chat workflows', () => {
       .click();
     const reopened = page
       .getByRole('complementary', { name: 'Chats', exact: true })
-      .getByRole('region', { name: 'Open', exact: true })
+      .getByRole('region', { name: 'Idle', exact: true })
       .getByRole('button', {
         name: /^Claude history default Claude Runtime Idle .+$/,
       });
@@ -561,7 +561,7 @@ test.describe('Built-in runtime chat workflows', () => {
       .click();
     const reopened = page
       .getByRole('complementary', { name: 'Chats', exact: true })
-      .getByRole('region', { name: 'Open', exact: true })
+      .getByRole('region', { name: 'Idle', exact: true })
       .getByRole('button', {
         name: /^Codex history default Codex Runtime Idle .+$/,
       });
