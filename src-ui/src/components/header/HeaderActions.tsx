@@ -1,8 +1,8 @@
 import {
   type ConnectionIndicatorState,
   ConnectionStatusDot,
-  connectionIndicatorActionLabel,
   connectionIndicatorState,
+  connectionIndicatorStateLabel,
   useConnectionStatus,
   useConnections,
   usePendingPairingApproval,
@@ -419,31 +419,12 @@ export function HeaderActions({
   const hasStation = hasRealSavedConnection(connections);
   const connState: ConnectionIndicatorState =
     connStatus === 'connecting' && !hasStation ? 'idle' : connIndicator;
-  // The short visible text beside the dot. `needs-credential` takes
-  // archive#3297's own `connectionIndicatorActionLabel` — the short visible
-  // word it defines for exactly this ("surfaces with room for one"), so this
-  // chip and ChatDockMobileConnection say the same thing. The rest restate
-  // `connectionIndicatorLabel`'s wording, which keeps its state phrases
-  // module-private; `HeaderActions.test.tsx` asserts every visible label is
-  // contained in the accessible name, which is what keeps the two from
-  // drifting apart. `idle` is this component's own state: upstream's word for
-  // it, "Not running", describes a supervised local server that was
-  // deliberately stopped, not a device that never had a Station.
-  const connStateLabel: string =
-    connectionIndicatorActionLabel(connState) ??
-    {
-      idle: 'No Station',
-      connected: 'Connected',
-      connecting: 'Reconnecting…',
-      error: "Can't connect",
-      'needs-credential': 'Needs access',
-      // Unreachable in practice — `connectionIndicatorActionLabel` never
-      // returns null for these two — kept only so this map stays total over
-      // `ConnectionIndicatorState` rather than an unsafe cast.
-      'awaiting-approval': 'Awaiting approval',
-      'needs-repair': 'Station changed',
-      busy: 'Station is busy',
-    }[connState];
+  const connStateLabel =
+    connState === 'idle'
+      ? 'No Station'
+      : connState === 'connecting'
+        ? 'Reconnecting…'
+        : connectionIndicatorStateLabel(connState);
   // Both are suppressed in `idle`: that state asserts there is no Station, so
   // naming one beside it contradicts the very sentence next to it.
   const isIdle = connState === 'idle';

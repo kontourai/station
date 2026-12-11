@@ -130,7 +130,7 @@ export function connectionIndicatorState(input: {
  * outside this file needs the phrase without the composition around it, and
  * an unused barrel export is eager weight in the entry chunk.
  */
-function connectionIndicatorStateLabel(
+export function connectionIndicatorStateLabel(
   state: ConnectionIndicatorState,
 ): string {
   switch (state) {

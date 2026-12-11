@@ -52,6 +52,7 @@ export {
   connectionIndicatorActionLabel,
   connectionIndicatorLabel,
   connectionIndicatorState,
+  connectionIndicatorStateLabel,
 } from './core/connectionIndicator';
 export type { ConnectionRouteKind } from './core/connectionRoutes';
 export {
