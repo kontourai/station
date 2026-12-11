@@ -215,18 +215,21 @@ describe('approval toast inspection', () => {
       dialog,
     );
     refetchFails = true;
+    const queryKey = attentionRequestQueryKey(
+      reference,
+      inspectionFixture.authority,
+    );
+    await act(() => client.refetchQueries({ queryKey, exact: true }));
+    expect(
+      await within(dialog).findByText("Couldn't load this request"),
+    ).toBeTruthy();
+
     await act(async () =>
       finishDecision(
         reply(null, { receipt: { commandId: 'fixture-receipt' } }),
       ),
     );
     expect(await within(dialog).findByText('Decision accepted.')).toBeTruthy();
-    const queryKey = attentionRequestQueryKey(
-      reference,
-      inspectionFixture.authority,
-    );
-    await act(() => client.refetchQueries({ queryKey, exact: true }));
-    expect(client.getQueryState(queryKey)?.status).toBe('error');
     expect(within(dialog).getByText('fixture-receipt')).toBeTruthy();
     closeInspection(dialog);
     await waitFor(() =>
