@@ -19,6 +19,12 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type {
+  EngineAccounts,
+  EngineAccountUsage,
+  EngineAccountUsageWindow,
+} from '@kontourai/station-contracts/engine-accounts';
+import type { ApiRequestScope } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -53,6 +59,12 @@ import {
   reportHistoryPositions,
 } from './fixtures/history-traversals';
 
+const accountRead = vi.hoisted(
+  (): {
+    scope?: ApiRequestScope & { isCurrent: () => boolean };
+    windows: EngineAccountUsageWindow[];
+  } => ({ windows: [] }),
+);
 const renderFault = vi.hoisted(() => ({ enabled: false }));
 /** The conversation the dock showed before a deep link asked for another. */
 const shown = vi.hoisted(() => ({
@@ -79,7 +91,7 @@ vi.mock('../contexts/useShowSurface', () => ({
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://test.local' }),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => accountRead.scope,
 }));
 
 vi.mock('../contexts/AgentsContext', () => {
@@ -236,6 +248,9 @@ vi.mock('../components/chat-dock/useChatDockViewModel', () => ({
       throw new Error('injected real Chat render failure');
     }
     return {
+      chatEngineConnection: accountRead.scope
+        ? { id: 'future-engine-local', name: 'Future engine' }
+        : undefined,
       activeSession: shown.session,
       activeChatAgent: undefined,
       activeChatModelLabel: undefined,
@@ -275,6 +290,45 @@ vi.mock('../components/chat/ShareIntakeController', () => ({
   ShareIntakeController: () => null,
 }));
 
+vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@kontourai/station-sdk/engine-accounts')
+  >()),
+  useEngineAccountsQuery: (id: string) => ({
+    data:
+      id === 'future-engine-local'
+        ? ({
+            engine: 'codex',
+            activeProfileRef: null,
+            accounts: [
+              {
+                ref: null,
+                label: 'Default',
+                authState: 'authenticated',
+                login: 'unavailable',
+              },
+            ],
+          } satisfies EngineAccounts)
+        : undefined,
+  }),
+  useEngineAccountUsageQuery: (
+    id: string,
+    _ref: string | null,
+    _scope: ApiRequestScope,
+    enabled: boolean,
+  ) => ({
+    data:
+      enabled && id === 'future-engine-local'
+        ? ({
+            status: 'ok',
+            windows: accountRead.windows,
+            fetchedAt: '2026-12-11T08:00:00Z',
+            exhausted: false,
+          } satisfies EngineAccountUsage)
+        : undefined,
+  }),
+}));
+
 vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@kontourai/station-sdk')>();
@@ -309,6 +363,8 @@ function params() {
 }
 
 beforeEach(() => {
+  accountRead.scope = undefined;
+  accountRead.windows = [];
   renderFault.enabled = false;
   shown.session = null;
   shown.sessions = [];
@@ -523,6 +579,12 @@ function mountExistingRouteChat({
   mobile = false,
   changes = false,
   chatWorkspace = true,
+  provider,
+}: {
+  mobile?: boolean;
+  changes?: boolean;
+  chatWorkspace?: boolean;
+  provider?: ChatSession['provider'];
 } = {}) {
   preview.enabled = chatWorkspace;
   shown.mobile = mobile;
@@ -533,6 +595,7 @@ function mountExistingRouteChat({
     agentSlug: agentId('claude'),
     agentName: 'Claude',
     title: 'Original chat',
+    provider,
     projectSlug: 'project',
     messages: [],
     attachments: [],
@@ -781,3 +844,32 @@ test('a built-in Chat render error in the hydrated dock offers kernel recovery a
     else delete (navigator as { locks?: unknown }).locks;
   }
 });
+
+test.each([604800, 18000])(
+  'Details shows a limit only for a weekly account window (%s seconds)',
+  async (durationSeconds) => {
+    accountRead.scope = {
+      apiBase: 'http://test.local',
+      authorityKey: 'owner',
+      isCurrent: () => true,
+    };
+    accountRead.windows = [
+      {
+        id: 'account-allowance',
+        label: 'Account allowance',
+        durationSeconds,
+        usedPercent: 38,
+      },
+    ];
+    mountExistingRouteChat({ provider: 'openai' });
+    await screen.findByTestId('reader');
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
+    const usage = within(await screen.findByRole('region', { name: 'Usage' }));
+    if (durationSeconds === 604800) {
+      expect(usage.getByText('62% week left')).toBeTruthy();
+    } else {
+      expect(usage.queryByText('Weekly limit')).toBeNull();
+    }
+  },
+);

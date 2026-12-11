@@ -277,7 +277,7 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   } finally {
     act(() => setShowEstimatedCosts(true));
   }
-  expect(usage.getByText('62% left')).toBeTruthy();
+  expect(usage.getByText('62% week left')).toBeTruthy();
   const checks = within(screen.getByRole('region', { name: 'Checks' }));
   expect(
     await checks.findByText(

@@ -933,12 +933,16 @@ Developer → Monitoring → Activity provides five views over existing Station 
 Enable the **Usage views** Feature Preview in Settings to switch between
 daily, model, provider and project views for this Station. The separate
 **Usage by agent** preview adds the Agent grouping. Use **New view** to save
-your period, measure, grouping, provider split, project filter and chart or
+your period, measure, grouping, engine split, project filter and chart or
 table choice as a tab on this device. Each person has separate tabs for each
 Station, and re-pairing preserves them.
 
-Use **Show estimated costs** in Settings → Chat or Monitoring → Usage to hide
-estimated amounts on this device. Engine account activity, Profile insights,
+Monitoring → Usage summarizes tokens, costs and the busiest project for the
+selected period and project filter. Choose **Engine** under **Split by** to
+stack the bars by engine. The table identifies the source of each cost.
+
+Use **Show estimates** in Monitoring → Usage or **Show estimated costs** in
+Settings → This device → Chat to hide estimated amounts on this device. Engine account activity, Profile insights,
 and Project Usage share this setting. Estimated amounts are marked **est.**
 Reported amounts keep their original currency or unit. When the header
 allowance preview is on, open the Station capsule to see the same provider

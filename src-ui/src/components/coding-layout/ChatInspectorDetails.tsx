@@ -2,6 +2,7 @@ import type { EngineAccountUsage } from '@kontourai/station-contracts/engine-acc
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { ApiRequestScope } from '@kontourai/station-sdk';
 import {
+  EngineAccountRequestError,
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
@@ -52,10 +53,9 @@ function weeklyRemaining(usage: EngineAccountUsage | undefined) {
   const window = usage.windows.find(
     (entry) =>
       !entry.model &&
-      (entry.id === 'seven-day' ||
-        entry.id === 'weekly' ||
-        (['primary', 'secondary'].includes(entry.id) &&
-          entry.durationSeconds === 7 * 24 * 3600)),
+      (entry.durationSeconds !== undefined
+        ? entry.durationSeconds === 7 * 24 * 3600
+        : entry.id === 'seven-day' || entry.id === 'weekly'),
   );
   return window
     ? Math.round(Math.max(0, Math.min(100, 100 - window.usedPercent)))
@@ -74,6 +74,12 @@ export function ChatInspectorAccount({
   children: (data: { account?: string; weekly?: number }) => React.ReactNode;
 }) {
   const accounts = useEngineAccountsQuery(connectionId, scope, true);
+  const accountError =
+    accounts.isError &&
+    !(
+      accounts.error instanceof EngineAccountRequestError &&
+      accounts.error.status === 404
+    );
   const active = accounts.data?.accounts.find(
     (account) => account.ref === accounts.data?.activeProfileRef,
   );
@@ -88,18 +94,18 @@ export function ChatInspectorAccount({
       {(accounts.isLoading || usage.isLoading) && (
         <SkeletonBlock count={1} label="Loading engine account" />
       )}
-      {(accounts.isError || usage.isError) && (
+      {(accountError || usage.isError) && (
         <ErrorState
           variant="compact"
           title={
-            accounts.isError
+            accountError
               ? 'Couldn’t read engine account'
               : 'Couldn’t read weekly limit'
           }
           action={
             <Button
               onClick={() =>
-                void (accounts.isError ? accounts.refetch() : usage.refetch())
+                void (accountError ? accounts.refetch() : usage.refetch())
               }
             >
               Retry
@@ -109,7 +115,7 @@ export function ChatInspectorAccount({
       )}
       {children({
         account: active?.label,
-        weekly: weeklyRemaining(usage.data),
+        weekly: showUsage ? weeklyRemaining(usage.data) : undefined,
       })}
     </>
   );

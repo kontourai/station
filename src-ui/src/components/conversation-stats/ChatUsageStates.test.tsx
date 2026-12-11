@@ -409,7 +409,9 @@ test.each([false, true])(
         screen.getByRole('heading', { name: 'Usage on Build Box' }),
       ).toBeTruthy();
       expect(
-        screen.getByText('It runs on Build Box. Usage stays there.'),
+        screen.getByText(
+          'No usage for this chat. It runs on Build Box. Usage stays there.',
+        ),
       ).toBeTruthy();
       if (saved) {
         fireEvent.click(
