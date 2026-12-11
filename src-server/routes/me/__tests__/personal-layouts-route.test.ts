@@ -72,7 +72,10 @@ afterEach(() => {
 const knownAgents = [{ slug: 'helper' as never, project: undefined }];
 
 function seeded(
-  options: { canSeePlugin?: (pluginId: string) => boolean } = {},
+  options: {
+    canSeePlugin?: (pluginId: string) => boolean;
+    now?: () => string;
+  } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'station-personal-layouts-route-'));
   tempDirs.push(dir);
@@ -98,7 +101,7 @@ function seeded(
         undefined,
       );
     },
-    now: () => NOW,
+    now: options.now ?? (() => NOW),
     newId: () => `board-${++nextId}`,
     // #2062 review BLOCKING-2: promote runs the destination project's own
     // admission, so the harness supplies the same agent list production wires
@@ -120,8 +123,8 @@ function seeded(
 }
 
 /** A Station home with the Boards routes AND two real projects to promote into. */
-async function seededWithProjects() {
-  const context = seeded();
+async function seededWithProjects(options?: Parameters<typeof seeded>[0]) {
+  const context = seeded(options);
   for (const [id, slug, name] of [
     ['project-1', 'demo', 'Demo'],
     ['project-2', 'other', 'Other'],
@@ -965,10 +968,16 @@ describe('promote a Board into a project (#2062)', () => {
   });
 
   test('moves to a free project address without renaming the Board', async () => {
-    const { dir, storage, app } = await seededWithProjects();
+    let now = NOW;
+    const { dir, storage, app } = await seededWithProjects({
+      now: () => now,
+    });
     const created = await createBoard(app, 'alice-laptop', {
       slug: 'daily',
       name: 'Daily brief',
+      icon: 'star',
+      description: 'Morning',
+      config: { tabs: [{ id: 'main', label: 'Main' }] },
     });
     expect(created.status).toBe(201);
     const {
@@ -987,6 +996,7 @@ describe('promote a Board into a project (#2062)', () => {
       });
     }
 
+    now = '2026-01-02T00:00:00.000Z';
     const moved = await promote(app, 'alice-laptop', 'daily', {
       projectSlug: 'demo',
     });
@@ -997,7 +1007,11 @@ describe('promote a Board into a project (#2062)', () => {
     expect(storage.getLayout('demo', 'daily-3')).toMatchObject({
       id,
       createdAt,
+      updatedAt: now,
       name: 'Daily brief',
+      icon: 'star',
+      description: 'Morning',
+      config: { tabs: [{ id: 'main', label: 'Main' }] },
     });
     expect(existsSync(join(personalDir(dir, alice), 'daily.json'))).toBe(false);
     expect(storage.getLayout('demo', 'daily').id).toBe('existing-daily');
@@ -1014,8 +1028,7 @@ describe('promote a Board into a project (#2062)', () => {
       });
       const board = (await json<{ data: { id: string } }>(created)).data;
 
-      // The first move used an alternate address. Its personal delete did not
-      // finish, and the original project address is free by the time we retry.
+      // The Project copy is on disk, but the personal delete did not finish.
       await storage.createLayout('demo', {
         id: board.id,
         projectSlug: 'demo',
@@ -1034,8 +1047,6 @@ describe('promote a Board into a project (#2062)', () => {
         projectSlug: 'demo',
       });
       expect(resumed.status).toBe(200);
-      // Resumed, not refused: the occupant carries this Board's own id, so it is
-      // the interrupted promote's own work rather than a name collision.
       expect(existsSync(join(personalDir(dir, alice), 'daily.json'))).toBe(
         false,
       );
@@ -1045,40 +1056,62 @@ describe('promote a Board into a project (#2062)', () => {
     },
   );
 
-  test('an interrupted move cannot discard a personal Board edited after the Project copy was created', async () => {
-    const { dir, storage, app } = await seededWithProjects();
-    const created = await createBoard(app, 'alice-laptop', {
-      slug: 'daily',
-      name: 'Original',
-    });
-    const original = (
-      await json<{
-        data: import('@kontourai/station-contracts/layout').LayoutConfig;
-      }>(created)
-    ).data;
-    const { owner: _owner, ...snapshot } = original;
-    await storage.createLayout('demo', { ...snapshot, projectSlug: 'demo' });
-    const renamed = await app.request(
-      '/layouts/daily',
-      as('alice-laptop', {
-        method: 'PUT',
-        body: JSON.stringify({ name: 'Newer personal revision' }),
-      }),
-    );
-    expect(renamed.status).toBe(200);
-    const resumed = await promote(app, 'alice-laptop', 'daily', {
-      projectSlug: 'demo',
-    });
-    expect(resumed.status).toBe(409);
-    expect(existsSync(join(personalDir(dir, alice), 'daily.json'))).toBe(true);
-    const personal = (
-      await json<{ data: { name: string } }>(
-        await readBoard(app, 'alice-laptop', 'daily'),
-      )
-    ).data;
-    expect(personal.name).toBe('Newer personal revision');
-    expect(storage.getLayout('demo', 'daily').name).toBe('Original');
-  });
+  test.each(['personal', 'project'])(
+    'keeps both copies when the %s copy is edited after publication at an alternate address',
+    async (edited) => {
+      const { dir, storage, app } = await seededWithProjects();
+      const created = await createBoard(app, 'alice-laptop', {
+        slug: 'daily',
+        name: 'Original',
+      });
+      const original = (
+        await json<{
+          data: import('@kontourai/station-contracts/layout').LayoutConfig;
+        }>(created)
+      ).data;
+      const { owner: _owner, ...snapshot } = original;
+      const copy = { ...snapshot, slug: 'daily-2', projectSlug: 'demo' };
+      await storage.createLayout('demo', copy);
+      const newerName = 'Newer revision';
+      if (edited === 'personal') {
+        const renamed = await app.request(
+          '/layouts/daily',
+          as('alice-laptop', {
+            method: 'PUT',
+            body: JSON.stringify({ name: newerName }),
+          }),
+        );
+        expect(renamed.status).toBe(200);
+      } else {
+        await storage.layoutRevision('demo', 'daily-2').replace({
+          ...copy,
+          name: newerName,
+        });
+      }
+      const resumed = await promote(app, 'alice-laptop', 'daily', {
+        projectSlug: 'demo',
+      });
+      expect(resumed.status).toBe(409);
+      expect(existsSync(join(personalDir(dir, alice), 'daily.json'))).toBe(
+        true,
+      );
+      const personal = (
+        await json<{ data: { name: string } }>(
+          await readBoard(app, 'alice-laptop', 'daily'),
+        )
+      ).data;
+      expect(personal.name).toBe(
+        edited === 'personal' ? newerName : 'Original',
+      );
+      expect(storage.listLayouts('demo')).toMatchObject([
+        {
+          id: original.id,
+          slug: 'daily-2',
+          name: edited === 'project' ? newerName : 'Original',
+        },
+      ]);
+    },
+  );
 
   test('a promote body may name only the destination project', async () => {
     const { app } = await seededWithProjects();
@@ -1181,7 +1214,7 @@ describe('an unresolvable caller', () => {
  * layer the race lives in.
  */
 describe('promote and a lost CAS race (#2062)', () => {
-  function racingApp() {
+  function racingApp(occupantId?: string) {
     const board = {
       id: 'board-1',
       owner: { kind: 'principal' as const, principal: alice },
@@ -1192,6 +1225,11 @@ describe('promote and a lost CAS race (#2062)', () => {
       createdAt: NOW,
       updatedAt: NOW,
     };
+    const { owner: _owner, ...boardFields } = board;
+    const occupant = occupantId
+      ? { ...boardFields, id: occupantId, projectSlug: 'demo' }
+      : undefined;
+    let createAttempted = false;
     const deleted: string[] = [];
     const app = createPersonalLayoutRoutes(
       {
@@ -1200,6 +1238,9 @@ describe('promote and a lost CAS race (#2062)', () => {
           if (owner.kind === 'principal' && layoutSlug === 'daily') {
             return board;
           }
+          if (createAttempted && occupant && layoutSlug === occupant.slug) {
+            return occupant;
+          }
           // The project root has no record: the create was refused by the
           // project's own fingerprint check, not by an occupant.
           throw new FileStorageNotFoundError(
@@ -1207,6 +1248,7 @@ describe('promote and a lost CAS race (#2062)', () => {
           );
         },
         createOwnedLayout: async () => {
+          createAttempted = true;
           throw new FileStorageConflictError(
             'Project changed before the Layout could be created',
           );
@@ -1262,6 +1304,21 @@ describe('promote and a lost CAS race (#2062)', () => {
     // have performed its second half.
     expect(deleted).toEqual([]);
   });
+
+  test.each([
+    { occupantId: 'other-board', status: 409, expectedDeletes: [] },
+    { occupantId: 'board-1', status: 200, expectedDeletes: ['daily'] },
+  ])(
+    'answers $status if $occupantId takes the selected address before publication',
+    async ({ occupantId, status, expectedDeletes }) => {
+      const { app, deleted } = racingApp(occupantId);
+      const response = await promote(app, 'alice-laptop', 'daily', {
+        projectSlug: 'demo',
+      });
+      expect(response.status).toBe(status);
+      expect(deleted).toEqual(expectedDeletes);
+    },
+  );
 });
 
 /**

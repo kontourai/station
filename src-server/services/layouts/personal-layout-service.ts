@@ -156,10 +156,10 @@ export class ProjectLayoutRefusedError extends Error {
 
 /** Reserved dashboard fields are authored through the revisioned Board boundary. */
 export class PersonalBoardMoveConflict extends Error {
-  constructor() {
-    super(
-      'The personal Board and Project copy have changed since the move began. Both copies were retained; inspect them before moving again.',
-    );
+  constructor(
+    message = 'The personal Board and Project copy have changed since the move began. Both copies were retained. Inspect them before moving again.',
+  ) {
+    super(message);
   }
 }
 
@@ -543,7 +543,10 @@ export class PersonalLayoutService {
     const project = this.#store.getProject(projectSlug);
     const layouts = this.#store.listOwnedLayouts(projectOwner);
     const copies = layouts.filter((layout) => layout.id === board.id);
-    if (copies.length > 1) throw new PersonalBoardMoveConflict();
+    if (copies.length > 1)
+      throw new PersonalBoardMoveConflict(
+        'The Project has multiple copies of this Board. Inspect them before moving again.',
+      );
     const publishedSlug = copies[0]?.slug;
     let destinationSlug = publishedSlug ?? layoutSlug;
     if (publishedSlug === undefined) {
