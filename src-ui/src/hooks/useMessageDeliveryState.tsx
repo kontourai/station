@@ -69,7 +69,7 @@ export function useRecheckMessageDelivery(
  * `useRecheckMessageDelivery`'s work for a caller that checks messages of
  * several chats at once (an inbox row whose conversation two chats hold).
  */
-export async function recheckChatMessageDelivery(
+async function recheckChatMessageDelivery(
   chatKey: string,
   clientTurnId: string,
   connection?: NonNullable<
