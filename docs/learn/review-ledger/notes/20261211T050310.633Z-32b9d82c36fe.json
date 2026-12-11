@@ -1,0 +1,17 @@
+{
+  "revision": "89280888153291e1d4f07b4c72b7cba436daf3d0",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Reviewed the new delegation attempt classification against the peer create error, the shared failure-kind map, the documented retry policy and the independent contract expectation. The sender can see the original attempt in the typed HTTP 409 and can inspect it without authorizing replay.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/provider-failure.test.ts","packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the additive indeterminate diagnostic against the existing SDK HTTP error classifier, the non-retryable kind mapping and the documented delegation response. Generic callers still use the shared closed mapping and migration behavior.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the additive indeterminate diagnostic against the existing SDK HTTP error classifier, the non-retryable kind mapping and the documented delegation response. Generic callers still use the shared closed mapping and migration behavior.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the new reference row against the shared failure mapping and its non-retryable behavior. It changes the diagnostic inventory only, with no change to the package boundary or the claims in documents that link to this reference.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the new reference row against the shared failure mapping and its non-retryable behavior. It changes the diagnostic inventory only, with no change to the package boundary or the claims in documents that link to this reference.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the new reference row against the shared failure mapping and its non-retryable behavior. It changes the diagnostic inventory only, with no change to the package boundary or the claims in documents that link to this reference.","inputs":["docs/reference/contracts.md"]}
+  ]
+}
