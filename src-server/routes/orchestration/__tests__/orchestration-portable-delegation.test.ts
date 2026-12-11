@@ -1208,10 +1208,25 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
         },
       },
       {
-        name: 'returns an invalid receipt',
+        name: 'returns a receipt without an initial turn',
         reply: () => ({
           success: true,
-          data: { taskId: 'task:remote', status: 'dispatched' },
+          data: {
+            taskId: 'task:remote',
+            status: 'dispatched',
+            target: { kind: 'agent', id: 'planner' },
+          },
+        }),
+      },
+      {
+        name: 'returns a receipt without an agent target',
+        reply: () => ({
+          success: true,
+          data: {
+            taskId: 'task:remote',
+            status: 'dispatched',
+            turnId: 'turn:remote',
+          },
         }),
       },
     ])(
@@ -1260,6 +1275,7 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
           sessionId: 'task:remote',
           turnId: 'turn:remote',
           status: 'dispatched',
+          target: { kind: 'agent', id: 'planner' },
         },
       });
 

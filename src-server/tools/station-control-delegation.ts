@@ -2311,7 +2311,9 @@ async function postPeerPortableDelegation(
     (trackedAttemptId &&
       (handle?.status !== 'dispatched' ||
         !optionalString(handle.taskId) ||
-        !optionalString(handle.turnId)))
+        !optionalString(handle.turnId) ||
+        handle.target?.kind !== 'agent' ||
+        !optionalString(handle.target.id)))
   ) {
     throw missingReceipt();
   }
