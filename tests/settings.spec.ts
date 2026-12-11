@@ -354,6 +354,9 @@ test.describe('Settings', () => {
     await expect(page).toHaveURL(/[?&]view=advanced/);
     await expect(page.locator('#section-system')).toBeInViewport();
     await page.reload();
+    await expect(
+      page.getByRole('navigation', { name: 'Settings sections', exact: true }),
+    ).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
     await expect(page.locator('#section-system')).toBeInViewport();
 
     await page.getByRole('link', { name: 'General', exact: true }).click();
