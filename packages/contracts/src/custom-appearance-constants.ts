@@ -27,12 +27,12 @@ export type AppearanceMode = (typeof APPEARANCE_MODES)[number];
 
 export const CUSTOM_APPEARANCE_CSS_MAX_LENGTH = 50_000;
 
+/** How long a preview stays before it reverts on its own. */
 export const CUSTOM_APPEARANCE_PREVIEW_SECONDS = 20;
 
 /** The reserved query parameter and value that suspend custom appearance in one tab. */
 export const CUSTOM_APPEARANCE_SAFE_PARAM = 'appearance';
 export const CUSTOM_APPEARANCE_SAFE_VALUE = 'safe';
-/** How long a preview stays before it reverts on its own. */
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 export const isAppearanceHex = (value: unknown): value is string =>

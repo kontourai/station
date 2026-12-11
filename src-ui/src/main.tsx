@@ -344,8 +344,9 @@ bindColorThemeToSettings(document.documentElement, deviceSettingsStore);
 // tab opened with ?appearance=safe. See lib/custom-appearance/controller.ts.
 // A query can request safe mode even when this device has no cached appearance.
 const cachedCustomAppearanceReady = shouldLoadCustomAppearanceBeforeRender()
-  ? import('./lib/custom-appearance/controller').then((module) =>
-      module.applyCachedCustomAppearance(),
+  ? import('./lib/custom-appearance/controller').then(
+      (module) => module.applyCachedCustomAppearance(),
+      () => {},
     )
   : null;
 
@@ -471,6 +472,9 @@ function renderApp(): void {
                                                                   }
                                                                   componentProps={{}}
                                                                   pending={null}
+                                                                  unavailable={() =>
+                                                                    null
+                                                                  }
                                                                 />
                                                                 <WorkClaimsProvider>
                                                                   <ConversationWorkStateProvider>
