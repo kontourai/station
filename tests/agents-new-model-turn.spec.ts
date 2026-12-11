@@ -163,13 +163,24 @@ async function createModelAgent(page: Page, name: string): Promise<string> {
   await modelConnection.selectOption(FIXTURE_CONNECTION_ID);
   await expect(modelConnection).toHaveValue(FIXTURE_CONNECTION_ID);
 
-  await create.click();
-  await page.waitForURL(/\/agents\/[^/]+\?created=1$/, { timeout: 30_000 });
-  const slug = decodeURIComponent(
-    new URL(page.url()).pathname.split('/').pop() ?? '',
+  const created = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/agents' &&
+      response.request().method() === 'POST',
   );
+  await create.click();
+  const response = await created;
+  expect(response.ok()).toBe(true);
+  const { data } = (await response.json()) as { data: { slug: string } };
+  const { slug } = data;
   expect(slug.length).toBeGreaterThan(0);
   createdSlugs.push(slug);
+  await expect(page).toHaveURL(
+    (url) =>
+      decodeURIComponent(url.pathname) === `/agents/${slug}` &&
+      url.searchParams.get('created') === '1',
+    { timeout: 30_000 },
+  );
   return slug;
 }
 
@@ -209,7 +220,11 @@ async function runModelAgent(
   const response = await sent;
   expect(response.ok()).toBe(true);
   expect(response.request().postDataJSON()).toMatchObject({
-    target: { kind: 'agent', id: slug },
+    target: {
+      agent: slug,
+      expectedEngine: { kind: 'connection', connectionId: 'station' },
+      model: { override: FIXTURE_MODEL },
+    },
     message: 'ping',
   });
   await expect(page.getByText(FIXTURE_REPLY, { exact: true })).toBeVisible({
