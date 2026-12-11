@@ -1,0 +1,17 @@
+{
+  "revision": "2017a8dc8d4ba1a62ac0c74b841d4e8f5666f8ab",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the account picker queue through precondition, successful receipt, optimistic snapshot, and next queued edit. The shared revision stays within the initiating request authority. A different cached revision leaves the old edit's precondition in place. Other account fields and device-only storage keep the documented behavior.","inputs":["src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the account picker queue through precondition, successful receipt, optimistic snapshot, and next queued edit. The shared revision stays within the initiating request authority. A different cached revision leaves the old edit's precondition in place. Other account fields and device-only storage keep the documented behavior.","inputs":["src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the account picker queue through precondition, successful receipt, optimistic snapshot, and next queued edit. The shared revision stays within the initiating request authority. A different cached revision leaves the old edit's precondition in place. Other account fields and device-only storage keep the documented behavior.","inputs":["src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Verified a stale acknowledgement failed the mounted second visibility action. The compare-and-set fixture still validates the matching revision and observes the final picker visibility.","inputs":["src-ui/src/contexts/__tests__/AccountPreferencesContext.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed dock reveal, pending New Task ownership, navigation cancellation, sourced task loading and cleanup. Teardown aborts the same operation in each exit path. A distinct request while opening Chat leaves the first draft intact and tells the user when to retry.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed dock reveal, pending New Task ownership, navigation cancellation, sourced task loading and cleanup. Teardown aborts the same operation in each exit path. A distinct request while opening Chat leaves the first draft intact and tells the user when to retry.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]}
+  ]
+}
