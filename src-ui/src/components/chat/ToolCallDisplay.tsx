@@ -525,6 +525,7 @@ function ToolCallRow({
               requestEventId: toolCall.approvalEventId,
             }}
             onApprove={onApprove}
+            toolCall={toolCall}
             contentGate={contentGate}
             grantToolName={grantToolName}
             serverGrant={
@@ -884,22 +885,17 @@ interface ToolApprovalControlProps {
   sessionGrant: ToolRequestSessionGrant;
 }
 
-/**
- * #3331: a desktop answers in the row; a phone answers in the shared request
- * sheet, with the row itself as the persistent card. Only an awaiting row
- * mounts this, so the viewport subscription is per open request, not per
- * transcript row — and a request that settles unmounts it, closing any open
- * sheet with it.
- */
 function ToolApprovalControls({
   summary,
   details,
   request,
+  toolCall,
   ...props
 }: ToolApprovalControlProps & {
   summary: ReactNode;
   details: ReactNode;
   request: { requestId: string; threadId?: string; requestEventId?: string };
+  toolCall: ToolCallData;
 }) {
   const isMobile = useIsMobile();
   const approvalSheet = useApprovalSheet();
@@ -927,6 +923,36 @@ function ToolApprovalControls({
         grouped
       />
     );
+  const review = approvalSheet?.review;
+  if (
+    review &&
+    request.requestEventId &&
+    !review.requiresIndividualApproval(toolCall)
+  ) {
+    const first = review.first;
+    if (
+      first?.requestId !== request.requestId ||
+      first.threadId !== request.threadId ||
+      first.requestEventId !== request.requestEventId
+    )
+      return null;
+    return (
+      <div className="approval-review-card">
+        {review.approvalCount > 1 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            tone="link"
+            aria-haspopup="dialog"
+            onClick={() => approvalSheet.show(request)}
+          >
+            {`1 of ${review.approvalCount} · Review all`}
+          </Button>
+        )}
+        <ToolApprovalButtons {...props} reference={reference} onCheck={check} />
+      </div>
+    );
+  }
   return isMobile ? (
     <ToolApprovalSheet
       {...props}
@@ -1438,7 +1464,10 @@ function ToolCallDisplayComponent(
     !isToolCallAwaitingApproval(props.toolCall) &&
     props.toolCall.approvalStatus !== 'user-denied' &&
     props.toolCall.approvalStatus !== 'policy-denied' ? (
-    <OutgoingSessionMessage toolCall={props.toolCall} />
+    <OutgoingSessionMessage
+      toolCall={props.toolCall}
+      senderSessionId={props.sessionId}
+    />
   ) : (
     <ToolCallRow {...props} />
   );

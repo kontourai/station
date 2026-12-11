@@ -484,6 +484,11 @@ describe('subagent transcript cards', () => {
     expect(card.getAttribute('data-status')).toBe('cut-off');
     expect(within(card).getByText('Cut off')).toBeTruthy();
     expect(within(card).queryByText('Run finished')).toBeNull();
+    expect(
+      within(card)
+        .getByRole('button', { name: 'Open chat' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
     const status = card.querySelector('.subagent-card__status svg');
     expect(status?.outerHTML).toBe(renderToStaticMarkup(<WarningGlyph />));
     expect(status?.outerHTML).not.toBe(renderToStaticMarkup(<CheckGlyph />));
@@ -1295,7 +1300,18 @@ describe('subagent transcript cards', () => {
   test('the card follows the child to Completed with its elapsed time, result preview, and an inspectable transcript', async () => {
     windowEvents.current = [...spawningTurn(), progress()];
     const view = renderTranscript();
-    await findCard();
+    const runningCard = await findCard();
+    fireEvent.click(
+      within(runningCard).getByRole('button', { name: 'Open chat' }),
+    );
+    expect(openChild).toHaveBeenCalledWith(
+      expect.objectContaining({
+        threadId: THREAD,
+        childId: runningChild.childId,
+        running: true,
+      }),
+    );
+    openChild.mockClear();
     windowEvents.current = [
       ...windowEvents.current,
       ...settles(

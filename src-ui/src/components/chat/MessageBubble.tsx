@@ -79,6 +79,7 @@ import {
   hasAnswerText,
   useHasVisibleTranscriptContent,
 } from './message-bubble/visibleContent';
+import { ReplySignature } from './ReplySignature';
 import { useSessionRewindAction } from './SessionRewind';
 import { TaskProposalCard } from './TaskProposalCard';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
@@ -649,7 +650,7 @@ function MessageBubbleComponent({
       : undefined;
   // If session lineage names an Agent that has since been deleted, `rowAgent`
   // preserves its durable id and an identicon seed instead of borrowing the
-  // current Agent's name/icon. Only a legacy single-session transcript may
+  // chat's Agent’s name/icon. Only a legacy single-session transcript may
   // use the threaded session display name as its historical fallback.
   const attributionAgentName =
     msg.agentDisplayName ??
@@ -927,6 +928,12 @@ function MessageBubbleComponent({
     ) : null;
   // The answer's per-turn rows: the desktop footer's ⋯ menu, or on a phone
   // rows of the answer sheet itself, below its summary (#4404 A40).
+  const showReplySignature =
+    chatWorkspace &&
+    isAssistant &&
+    !sender &&
+    !rowIsLiveTurn &&
+    !(isStreamingMessage && activeSession.isThinking);
   const turnActions = (
     <>
       {((msg.turnId &&
@@ -935,6 +942,7 @@ function MessageBubbleComponent({
         (!isLastMessage || !activeSession.isThinking)) ||
         (!chatWorkspace &&
           ((turnForkSource && onForkFromTurn) || regenerate)) ||
+        showReplySignature ||
         msg.provenance !== undefined ||
         reasoningContent !== undefined) && (
         <LazyBoundary
@@ -953,14 +961,13 @@ function MessageBubbleComponent({
                     projectId: activeSession.projectSlug,
                   }
                 : undefined,
-            forkSource: isMobile || chatWorkspace ? undefined : turnForkSource,
+            forkSource:
+              !isMobile || showReplySignature ? turnForkSource : undefined,
             onForkFromTurn:
-              isMobile || chatWorkspace ? undefined : onForkFromTurn,
-            // Unlike the fork, the phone keeps Regenerate in this menu: its
-            // inline row holds only Copy and Branch.
-            onRegenerate: chatWorkspace ? undefined : regenerate,
+              !isMobile || showReplySignature ? onForkFromTurn : undefined,
+            onRegenerate: regenerate,
             provenance:
-              msg.provenance !== undefined
+              showReplySignature || msg.provenance !== undefined
                 ? {
                     envelope: msg.provenance,
                     statedInRow: {
@@ -971,13 +978,14 @@ function MessageBubbleComponent({
                         modelIdentity.claims.length > 0,
                     },
                     accountableHuman,
-                    shareContent: (
-                      <LazyBoundary
-                        load={loadShareAnswerButton}
-                        componentProps={{ provenance: msg.provenance }}
-                        pending={null}
-                      />
-                    ),
+                    shareContent:
+                      msg.provenance !== undefined ? (
+                        <LazyBoundary
+                          load={loadShareAnswerButton}
+                          componentProps={{ provenance: msg.provenance }}
+                          pending={null}
+                        />
+                      ) : undefined,
                   }
                 : undefined,
             reasoning:
@@ -1174,18 +1182,6 @@ function MessageBubbleComponent({
       ? (modelIdentity.claims.find((claim) => claim.slot !== 'requested') ??
         modelIdentity.claims[0])
       : undefined;
-  const answerMeta = plainAnswer
-    ? [
-        answerModel
-          ? answerModel.slot === 'requested'
-            ? `Requested ${answerModel.value}`
-            : answerModel.value
-          : msg.model && modelIdentityLabel(msg.model),
-        envelope && absoluteTime(settledAt),
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : '';
   const time =
     isMobile && Number.isFinite(settledAt)
       ? messageTime(settledAt, Date.now())
@@ -1490,20 +1486,16 @@ function MessageBubbleComponent({
           </>
         )}
       </div>
-      {chatWorkspace &&
-      !rowIsLiveTurn &&
-      !(isStreamingMessage && activeSession.isThinking) &&
-      !sender &&
-      (isAssistant || msg.role === 'user') ? (
+      {showReplySignature ||
+      (chatWorkspace && msg.role === 'user' && !sender && !rowIsLiveTurn) ? (
         <MessageActionBar
           copy={
             textContent
               ? { label: copyLabel, onSelect: () => onCopy(textContent) }
               : undefined
           }
-          regenerate={regenerate}
           fork={
-            turnForkSource && onForkFromTurn
+            !isAssistant && turnForkSource && onForkFromTurn
               ? () => onForkFromTurn(turnForkSource)
               : undefined
           }
@@ -1523,8 +1515,20 @@ function MessageBubbleComponent({
                 projectSlug={activeSession.projectSlug}
               />
             )}
-          {answerMeta && (
-            <span className="message-action-bar__meta">{answerMeta}</span>
+          {showReplySignature && (
+            <ReplySignature
+              model={
+                answerModel
+                  ? answerModel.slot === 'requested'
+                    ? `Requested ${answerModel.value}`
+                    : answerModel.value
+                  : modelIdentity.source === 'metadata-absent' && msg.model
+                    ? modelIdentityLabel(msg.model)
+                    : undefined
+              }
+              envelope={envelope}
+              showTime={!isMobile}
+            />
           )}
         </MessageActionBar>
       ) : (

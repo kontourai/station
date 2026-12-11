@@ -27,10 +27,20 @@
 .message-action-bar__meta {
   order: -1;
   min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  column-gap: var(--k-space-1);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
   font-size: var(--st-meta);
+}
+
+.message-action-bar__meta > span + span::before {
+  content: "·";
+  margin-inline-end: var(--k-space-1);
 }
 
 .message-row.message-row--workspace-answer {

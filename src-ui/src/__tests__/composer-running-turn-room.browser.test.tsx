@@ -6,7 +6,7 @@ import { deviceSettingsStub } from './device-settings-browser-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // Controls that need an API provider are stubbed; the four chips on the row
-// (Agent, Engine & model, Mode, Approval) are the real components.
+// (Agent, Agent & model, Mode, Approval) are the real components.
 const composerControls = ({
   autopilot = false,
   workspace = autopilot,
@@ -98,7 +98,8 @@ function runningTurn(
                   triggerRef: actionsTrigger, commandLauncherDisabled: false, commandLauncherShortcut: '',
                   onOpenDelegation: noop, onOpenCommandLauncher: noop,
                 }}
-                autopilot={<button type="button" aria-label="Autopilot off" className="choice-trigger autopilot-chip">
+                autopilot={<button type="button" aria-label="Autopilot off" className="choice-trigger autopilot-chip"
+                  ${differentDefault ? 'style={{minInlineSize:112}}' : ''}>
                   <span className="autopilot-chip__dot" />
                   <span className="autopilot-chip__label">Autopilot</span>
                   <svg className="choice-caret" width="12" height="12" />
@@ -150,7 +151,7 @@ async function runningTurnGeometry(input: string, width = 390) {
   }
 }
 
-test('an empty phone draft during a turn gives Send/Steer room to Run setup', async () => {
+test('an empty phone draft during a turn gives Send/Steer room to Agent & model', async () => {
   const empty = await runningTurnGeometry('');
   const typed = await runningTurnGeometry('a follow-up');
   // Nothing to send or steer yet: the hidden group takes no room at all.
@@ -270,6 +271,27 @@ test.each([
       expect((await send.boundingBox())?.y, JSON.stringify(buttons)).toBe(
         (await setup.boundingBox())?.y,
       );
+      if (workspace) {
+        const model = row.getByRole('button', {
+          name: /with extended context/,
+        });
+        const stop = row.getByRole('button', { name: /^Stop/ });
+        expect((await model.boundingBox())?.y).toBe(
+          (await setup.boundingBox())?.y,
+        );
+        expect((await stop.boundingBox())?.y).toBe(
+          (await setup.boundingBox())?.y,
+        );
+        expect(
+          await model
+            .locator('.composer-choice__value')
+            .evaluate(
+              (label) =>
+                label.scrollWidth > label.clientWidth &&
+                getComputedStyle(label).textOverflow === 'ellipsis',
+            ),
+        ).toBe(true);
+      }
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

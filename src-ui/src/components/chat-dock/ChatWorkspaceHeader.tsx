@@ -1,4 +1,10 @@
-import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
@@ -44,7 +50,7 @@ interface ChatWorkspaceHeaderProps {
   isMobile: boolean;
   fullscreen: boolean;
   paletteAnchor: RefObject<HTMLDivElement | null>;
-  inbox: {
+  inbox?: {
     column: boolean;
     open: boolean;
     needsYou: number;
@@ -61,6 +67,7 @@ interface ChatWorkspaceHeaderProps {
   };
   changes?: { count: number; open: boolean; onOpen: () => void };
   actions: readonly ChatWorkspaceAction[];
+  notice?: ReactNode;
 }
 
 const glyphs: Record<string, typeof InfoGlyph> = {
@@ -221,12 +228,13 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   // to the dock's mobile header for the child, so this is the wider bar's.
   const trail = useChildChatTrail();
   const childTrail = isMobile ? null : trail;
-  const compactInboxOpen = !inbox.column && inbox.open;
+  const compactInboxOpen = Boolean(inbox && !inbox.column && inbox.open);
   const changes = childTrail || compactInboxOpen ? undefined : props.changes;
   const details = childTrail || compactInboxOpen ? undefined : props.details;
   const model = useChatHeaderModel({ ...props, changes, details });
   const inboxLabel =
-    !inbox.column && inbox.open
+    inbox &&
+    (compactInboxOpen
       ? 'Back to chat'
       : isMobile
         ? 'Back to Chats'
@@ -235,8 +243,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             inbox.needsYou,
             inbox.working,
             inbox.unread,
-          );
-  const phoneStyleToggle = !inbox.column && (isMobile || inbox.open);
+          ));
   const title = compactInboxOpen ? 'Chats' : props.title;
   const header = (
     <div
@@ -260,25 +267,27 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       onClickCapture={chrome.onHeaderDragClickCapture}
       data-dock-drag-surface=""
     >
-      <button
-        ref={inbox.trigger}
-        type="button"
-        className="chat-workspace-header__chats chat-dock__inbox-toggle"
-        aria-label={inboxLabel}
-        title={inboxLabel}
-        aria-expanded={inbox.open}
-        data-unread={!inbox.open && inbox.unread > 0 ? '' : undefined}
-        data-reveal-chat=""
-        data-working-chat-origin=""
-        onClick={inbox.onToggle}
-      >
-        {phoneStyleToggle ? <ArrowLeftGlyph /> : <SidebarGlyph />}
-        {!inbox.open && inbox.working > 0 && (
-          <span className="chat-dock__inbox-working" aria-hidden="true">
-            {inbox.working}
-          </span>
-        )}
-      </button>
+      {inbox && (
+        <button
+          ref={inbox.trigger}
+          type="button"
+          className="chat-workspace-header__chats chat-dock__inbox-toggle"
+          aria-label={inboxLabel}
+          title={inboxLabel}
+          aria-expanded={inbox.open}
+          data-unread={!inbox.open && inbox.unread > 0 ? '' : undefined}
+          data-reveal-chat=""
+          data-working-chat-origin=""
+          onClick={inbox.onToggle}
+        >
+          {isMobile || compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
+          {!inbox.open && inbox.working > 0 && (
+            <span className="chat-dock__inbox-working" aria-hidden="true">
+              {inbox.working}
+            </span>
+          )}
+        </button>
+      )}
       {props.parentChat && !compactInboxOpen && (
         <div className="chat-workspace-header__leading">
           <SideChatBackLink parent={props.parentChat} />
@@ -357,9 +366,14 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       </div>
     </div>
   );
-  if (model.docked && model.slots)
-    return model.slots.leading
-      ? createPortal(header, model.slots.leading)
-      : null;
-  return header;
+  const inlineHeader =
+    model.docked && model.slots
+      ? model.slots.leading && createPortal(header, model.slots.leading)
+      : header;
+  return (
+    <>
+      {inlineHeader}
+      {props.notice}
+    </>
+  );
 }

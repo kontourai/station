@@ -604,37 +604,22 @@ would. Write what you want done
 and choose **Start**. You do not need to choose anything first; the controls
 show what **Start** will use:
 
-- The combined Agent & model button shows the Agent's icon and the Model's name,
-  followed by the thinking effort when you chose one (for example
-  **Opus · High**). It opens **Agent & model**. Its Agent choice
-  lists **Station**, **Coding apps**, and **My agents**, with readiness and setup
-  actions. Its Model choice opens the
-  **Engine & model** picker, which also offers alternative engines when they
-  are available. An engine choice overrides this conversation's execution
-  while retaining the selected Agent's profile and saved defaults. Search or
-  filter by provider, **Recent**, or **Favorites**. Supported thinking effort
-  and Speed controls sit beside the list; on phones, open **Settings**.
-  Choosing a Model for an Agent also chooses
-  that Agent and closes the picker; changing the effort leaves it open. Once
-  you have chosen a Model, the picker's reset button names the default it
-  returns to, such as **Use project default** for a model-only choice or
-  **Use Agent defaults** for an engine override. In an existing conversation,
-  changing or resetting the engine opens a short handoff picker that switches
-  now: your draft, or a catch-up request when there is none, is the first
-  message.
-  Full access, a pending or refused approval change, and a conversation override
-  add a warning glyph to the combined button; open Agent & model to see the same
-  glyph on the choice that raised it. When the conversation's Agent now points
-  at another engine, the button indicates **Default differs**. The panel names
-  the session engine and the Agent default. If the conversation's engine session has already
-  ended, a **Next turn starts on …** line above the message box says where the
-  next turn goes instead.
-  In the model picker, while a reply you sent is still running, the other
-  engines and **Use Agent defaults** are shown but unavailable until it
-  finishes. When Station reports that the conversation can't be changed right
-  now (it is read-only, still loading, the check failed, or it is waiting on a
-  turn the server reports as still running), the other engines are not listed
-  and **Use Agent defaults** is unavailable.
+- **Agent & model** shows the Agent’s icon, the model it will use, and any
+  effort you chose, such as **Opus · High**. Choose an Agent first. The model
+  picker shows models for that Agent’s engine in **Favorites**, **Recent**,
+  and **All**. Search covers the whole engine. Favorites from other engines
+  stay saved and the picker counts them below the list.
+  **Effort** shows the levels the selected model reports. **Speed** appears
+  when the model offers more than one speed. Changing a setting keeps the
+  picker open. The reset names what it restores, such as **Use project default**.
+  To use a different engine in a chat, switch to an Agent that uses it. The
+  handoff uses your draft or a catch-up request as the first message.
+  If the Agent’s default engine has changed, **Default differs** identifies
+  the change. The panel names the session engine and the Agent default. When the session has ended, **Next turn starts on …** names the next
+  engine above the message box.
+  Chats with an existing engine override can return to their Agent’s defaults
+  when the chat is ready for a handoff. A busy or read-only chat can limit when
+  you can apply a change.
 - The **project** control in the start heading shows its name, or **Without a project**.
   Open it to choose a project. Each project shows its Git repository, or without one
   the folder its chats run in. For a linked checkout, that is its resolved
@@ -889,14 +874,19 @@ once the chat has an answer. Project chats can offer **Turn into Task**.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back.
 
-Choose **More → Details** to expand or collapse **Setup**, **Usage**, or **Work**.
-**Setup** holds the chat's goal where supported, plus quick controls for reasoning
-and tool details. Use **More in Settings** there to reach **Settings → Chat**
-for display and device preferences.
+On desktop, Chats shows the inbox and open chat side by side. On phones, pick
+a chat from the list and use Back to return.
 
-To change engines, choose the **Model** option in the composer's **Agent & model**
-panel and select a model under **Switches agent**. **Switch agent** shows what carries over and what starts
-fresh. With **Stage chat Agent changes** enabled,
+Open **Details** to see what's running, the chat's lineage, usage with children,
+and linked pull request checks. **Customize** lets you hide or reorder these
+sections on this device. **Setup** shows the chat's agent, model and account,
+and offers quick controls for reasoning and tool details. The inspector also
+holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
+with a recorded patch, choose **Open turn patch** to review it under Changes.
+
+To change engines, open **Agent & model**, choose **Agent**, and select an Agent
+that uses the engine you want. **Switch agent** shows what carries over and
+what starts fresh. With **Stage chat Agent changes** enabled,
 confirm the change and send your next message when you are ready. With that
 preview off, confirming starts the switch right away. Use **/model** to pick
 a model on the current engine.
@@ -936,8 +926,8 @@ choose **Back to parent chat** in the chat's **⋯** sheet. The return action is
 also available when you reopen an older side chat from a link.
 
 Home, the Inbox and the legacy **Open chat** picker show a side chat in the
-status group for its own work. With **Chat workspace** on, the desktop Project
-sidebar and chat palette list it beneath its parent when both chats are visible.
+status group for its own work. With **Chat workspace** on, the chat palette
+lists it beneath its parent when both chats are visible.
 History lists it under **Side chats** on its parent's row. A side chat in another
 Project than the one History is
 scoped to has no entry, as its row would not be listed. Closing a side chat

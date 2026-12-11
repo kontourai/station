@@ -2536,7 +2536,7 @@
         .chat-input__submit-controls:not([data-concealed])
     )
     > .composer-choices.chat-input__settings {
-    flex: 1 1 min(50%, 210px);
+    flex: 1 1 var(--chat-setup-basis, min(50%, 210px));
   }
 
   :root:has(.windows-caption)

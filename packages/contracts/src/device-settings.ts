@@ -423,6 +423,13 @@ export interface DeviceSettings {
   inboxStatus: InboxStatusFilter;
   inboxOpen: boolean;
   inboxSections: InboxSectionsState;
+  chatRowDetails: {
+    subagents: boolean;
+    pullRequests: boolean;
+    issues: boolean;
+    browserTabs: boolean;
+    engine: boolean;
+  };
   chatDetailsCollapsed: Partial<Record<'setup' | 'usage' | 'work', boolean>>;
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
   sidebarSections: SidebarSectionsState;
@@ -1054,6 +1061,21 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: DEFAULT_INBOX_SECTIONS,
   }),
   defineDeviceSetting({
+    key: 'chatRowDetails',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Row details',
+    help: 'Choose which details appear on Chats rows on this device.',
+    description: 'The details shown at the end of each Chats row.',
+    defaultValue: {
+      subagents: true,
+      pullRequests: true,
+      issues: false,
+      browserTabs: false,
+      engine: true,
+    },
+  }),
+  defineDeviceSetting({
     key: 'chatDetailsCollapsed',
     scope: 'device',
     descriptor: { kind: 'composite' },
@@ -1549,6 +1571,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'diffStyle',
   'diffWrap',
   'inboxStatus',
+  'chatRowDetails',
   'sidebarSections',
   'shortcutOverrides',
   'skillShortcuts',
