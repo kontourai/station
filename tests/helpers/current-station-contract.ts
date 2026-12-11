@@ -37,6 +37,7 @@ import {
 } from '@kontourai/station-contracts/workspace-pane-availability';
 import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
 import type { Page } from '@playwright/test';
+import { SHELL_FIXTURE_ENVIRONMENT_ID } from './station-shell-fixtures';
 
 const E2E_MOCK_CONNECTION_ID = 'e2e-mock-host';
 const E2E_MOCK_CREDENTIAL = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
@@ -67,7 +68,7 @@ export async function installE2EMockedStationConnection(
   page: Page,
 ): Promise<void> {
   await page.addInitScript(
-    ({ connectionId, credential }) => {
+    ({ connectionId, credential, environmentId }) => {
       localStorage.setItem(
         'station-connect-connections',
         JSON.stringify([
@@ -75,6 +76,7 @@ export async function installE2EMockedStationConnection(
             profileVersion: 4,
             id: connectionId,
             name: 'Station E2E Mock',
+            environmentId,
             url: (globalThis as unknown as { location: { origin: string } })
               .location.origin,
             credentialRef: {
@@ -95,18 +97,33 @@ export async function installE2EMockedStationConnection(
     {
       connectionId: E2E_MOCK_CONNECTION_ID,
       credential: E2E_MOCK_CREDENTIAL,
+      environmentId: SHELL_FIXTURE_ENVIRONMENT_ID,
     },
   );
-  await page.route('**/api/system/identity', (route) =>
-    route.fulfill({
-      json: {
-        environmentId: 'env-e2e-mock',
-        instanceId: 'instance-e2e-mock',
-        bootId: 'boot-e2e-mock',
-        sha: '1111111111111111111111111111111111111111',
-      },
-    }),
-  );
+  await Promise.all([
+    page.route('**/.well-known/station/v1', (route) =>
+      route.fulfill({
+        json: {
+          schemaVersion: 1,
+          environmentId: SHELL_FIXTURE_ENVIRONMENT_ID,
+          authentication: { scheme: 'bearer', protocolVersion: 1 },
+          transports: { http: 1, sse: 1, websocket: 1 },
+          compatibility: E2E_STATION_COMPATIBILITY,
+          capabilities: E2E_STATION_CAPABILITIES,
+        },
+      }),
+    ),
+    page.route('**/api/system/identity', (route) =>
+      route.fulfill({
+        json: {
+          environmentId: SHELL_FIXTURE_ENVIRONMENT_ID,
+          instanceId: 'instance-e2e-mock',
+          bootId: 'boot-e2e-mock',
+          sha: '1111111111111111111111111111111111111111',
+        },
+      }),
+    ),
+  ]);
 }
 
 type PaneCatalogEntry = {
