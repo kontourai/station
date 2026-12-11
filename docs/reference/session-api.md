@@ -1634,14 +1634,17 @@ Station imports that stored a notice as prompt text show the corresponding
 marker when replayed. Stored notice origin takes precedence. For rows without
 origin or prompt provenance, replay recognizes standalone Claude notices with
 task ID, status, and summary fields, or Monitor notices with task ID, summary,
-and event fields in that order. The stored host observation must also
+and event fields in that order, optionally followed by Claude's notification
+guidance line. Other layouts still appear as prompt text. The stored host observation must also
 predate the first #6120 implementation because older rows carry no writer
 version and the Claude transcript date can be older than its import. An exact
 notice pasted as a prompt before that cutoff is indistinguishable from an
 actual notice. History keeps out-of-line prompts as references. For those
-rows, Station checks the closing tag in SQLite and classifies from a bounded
-header. Old imports made after the cutoff and notices without enough surviving
-markup can still show as prompt text.
+rows, Station checks for a single final closing tag in SQLite and reads a
+512-character header (at most 2,048 bytes). A spilled notice whose summary
+ends beyond that header still appears as prompt text. Old imports made after
+the cutoff and notices without enough surviving markup can also show as prompt
+text.
 Leading records that name different sessions, an identity past either bound,
 or a sidechain record in a session's place refuse the file. A file's result
 is reused until it is replaced, shrinks, or, for a refusal, changes size.

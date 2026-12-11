@@ -20862,6 +20862,8 @@ function usageTerminalFact(event: PersistedRuntimeEvent): UsageTerminalFact {
 }
 
 const CLAUDE_NOTICE_END_TAG = '</task-notification>';
+const CLAUDE_MONITOR_NOTIFICATION_FOOTER =
+  "If this event is something the user would act on now, send a PushNotification. Routine or benign output doesn't need one.";
 
 function hasLegacyClaudeNoticeShape(prompt: unknown): boolean {
   if (typeof prompt !== 'string') return false;
@@ -20869,14 +20871,13 @@ function hasLegacyClaudeNoticeShape(prompt: unknown): boolean {
   const end = CLAUDE_NOTICE_END_TAG;
   if (!text.endsWith(end) || text.indexOf(end) !== text.length - end.length)
     return false;
-  // Monitor notices carry an event in place of a status and its result body.
-  if (
-    /^<task-notification>\r?\n<task-id>[ \t]*[^\s<][^<\r\n]*<\/task-id>\r?\n<summary>[ \t]*[^\s<][^<\r\n]*<\/summary>\r?\n<event>[ \t]*[^\s<][^<\r\n]*<\/event>\r?\n<\/task-notification>$/.test(
-      text,
-    )
-  )
-    return true;
-  return hasLegacyClaudeStatusNoticeHeader(text);
+  if (hasLegacyClaudeStatusNoticeHeader(text)) return true;
+  const monitorLines = text.split(/\r?\n/);
+  if (monitorLines.at(-2) === CLAUDE_MONITOR_NOTIFICATION_FOOTER)
+    monitorLines.splice(-2, 1);
+  return /^<task-notification>\r?\n<task-id>[ \t]*[^\s<][^<\r\n]*<\/task-id>\r?\n<summary>[ \t]*[^\s<][^<\r\n]*<\/summary>\r?\n<event>[ \t]*[^\s<][^<\r\n]*<\/event>\r?\n<\/task-notification>$/.test(
+    monitorLines.join('\n'),
+  );
 }
 
 function hasLegacyClaudeStatusNoticeHeader(text: string): boolean {

@@ -29,6 +29,11 @@ const monitorNotice = [
   '</task-notification>',
 ].join('\n');
 
+const monitorNoticeWithFooter = monitorNotice.replace(
+  '</task-notification>',
+  "If this event is something the user would act on now, send a PushNotification. Routine or benign output doesn't need one.\n</task-notification>",
+);
+
 test.each<{
   name: string;
   prompt: string;
@@ -51,6 +56,24 @@ test.each<{
     ),
     observedAt: LEGACY_WRITE,
     marker: 'Background task finished',
+    spilled: true,
+  },
+  {
+    name: 'preserves a spilled wrapper with two closing tags',
+    prompt: notice.replace(
+      '</task-notification>',
+      `<result>${'Checked link. '.repeat(1500)}</result>\n</task-notification>\n</task-notification>`,
+    ),
+    observedAt: LEGACY_WRITE,
+    spilled: true,
+  },
+  {
+    name: 'preserves a spilled wrapper over the legacy byte limit',
+    prompt: notice.replace(
+      '</task-notification>',
+      `<result>${'Checked link. '.repeat(2750)}</result>\n</task-notification>`,
+    ),
+    observedAt: LEGACY_WRITE,
     spilled: true,
   },
   {
@@ -83,6 +106,30 @@ test.each<{
     name: 'preserves a post-cutoff Monitor wrapper-only prompt',
     prompt: monitorNotice,
     observedAt: CURRENT_WRITE,
+  },
+  {
+    name: 'replays a Monitor notice with the Claude footer',
+    prompt: monitorNoticeWithFooter,
+    observedAt: LEGACY_WRITE,
+    marker: 'Background task update',
+  },
+  {
+    name: 'preserves a quoted Monitor notice with the Claude footer',
+    prompt: `Explain this Claude record:\n${monitorNoticeWithFooter}`,
+    observedAt: LEGACY_WRITE,
+  },
+  {
+    name: 'preserves a post-cutoff Monitor notice with the Claude footer',
+    prompt: monitorNoticeWithFooter,
+    observedAt: CURRENT_WRITE,
+  },
+  {
+    name: 'preserves a legacy Monitor wrapper with an unrecognized footer',
+    prompt: monitorNoticeWithFooter.replace(
+      'send a PushNotification',
+      'post a summary',
+    ),
+    observedAt: LEGACY_WRITE,
   },
   {
     name: 'honors a stored prompt provenance flag during replay',
@@ -163,7 +210,14 @@ test.each<{
             role: 'system',
             parts: [{ type: 'transcript-marker', text: marker }],
           }
-        : { role: 'user', parts: [{ type: 'text', text: prompt }] },
+        : {
+            role: 'user',
+            parts: [
+              spilled
+                ? { type: 'text', spilledText: { threadId: base.threadId } }
+                : { type: 'text', text: prompt },
+            ],
+          },
       {
         role: 'assistant',
         metadata: {
