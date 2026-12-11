@@ -1,0 +1,83 @@
+{
+  "revision": "9a0fe3817e345de73368840052d55703f3686090",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Traced provider and subscription row activation through the real link and frame. The Providers breadcrumb receives focus when arriving from the list. Browser Back uses the observed history entry and exact link path to restore focus to a newly mounted row. A direct arrival does not infer a row opener.","inputs":["docs/guides/connections.md","src-ui/src/views/CustomizeSectionFrame.tsx","src-ui/src/views/providers/ProvidersPage.tsx","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Traced the general New Task entry from the Project or another source to TaskShapingHost. The restored maximize behavior runs before offering the draft to Chat. The cold path retains the pending Project, coalesces duplicates, and explains when a distinct request needs retry. The guided Starter launch and Task acceptance paths are separate.","inputs":["docs/guides/starter-work.md"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the unknown-custody command against MutableSessionDetail, the mounted dock, the provider-neutral record composer and the server release transition. The reader header and cleanup share one scroll area. Successful release closes the reader and refreshes inventories. Cancel sends nothing, and the command contract still records release without claiming the child stopped.","inputs":["docs/guides/self-configuring-agent.md","tests/owned-work-custody.spec.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed route ownership around Customize. The saved Provider and Subscription detail routes now mark themselves as details immediately, so the frame can publish the existing breadcrumb. The route table, Add flow, other section frames and shell ownership follow the existing paths.","inputs":["src-ui/src/app-shell/AppViewContent.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the same Station and Project fences, immediate draft offer, and visible-frame retry. New Task now reveals first and supplies no fallback callback. Other callers still supply their lazy reveal callback.","inputs":["src-ui/src/lib/newChatIntent.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the same Station and Project fences, immediate draft offer, and visible-frame retry. New Task now reveals first and supplies no fallback callback. Other callers still supply their lazy reveal callback.","inputs":["src-ui/src/lib/newChatIntent.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed New Task and sourced shaping entry points, navigation and Station fences, warm and cold dock reveal, and the distinct-request toast. Shaping still opens the normal composer and creates work only on proposal acceptance.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed New Task and sourced shaping entry points, navigation and Station fences, warm and cold dock reveal, and the distinct-request toast. Shaping still opens the normal composer and creates work only on proposal acceptance.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the mounted host tests for the warm reveal before a draft handoff, same-Project duplicate suppression, visible retry feedback for another Project or a source turn, and the accepted first draft.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the mounted host tests for the warm reveal before a draft handoff, same-Project duplicate suppression, visible retry feedback for another Project or a source turn, and the accepted first draft.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the new callback from the imported Session reader after a successful unknown-custody release. It uses the existing close-reader path and refreshes the session and conversation inventories. Layout placement, external continuation, plugin and model authority, Settings, chat sends, and Board entry points use the same paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the new callback from the imported Session reader after a successful unknown-custody release. It uses the existing close-reader path and refreshes the session and conversation inventories. Layout placement, external continuation, plugin and model authority, Settings, chat sends, and Board entry points use the same paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the new callback from the imported Session reader after a successful unknown-custody release. It uses the existing close-reader path and refreshes the session and conversation inventories. Layout placement, external continuation, plugin and model authority, Settings, chat sends, and Board entry points use the same paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the new callback from the imported Session reader after a successful unknown-custody release. It uses the existing close-reader path and refreshes the session and conversation inventories. Layout placement, external continuation, plugin and model authority, Settings, chat sends, and Board entry points use the same paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the new callback from the imported Session reader after a successful unknown-custody release. It uses the existing close-reader path and refreshes the session and conversation inventories. Layout placement, external continuation, plugin and model authority, Settings, chat sends, and Board entry points use the same paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the new callback from the imported Session reader after a successful unknown-custody release. It uses the existing close-reader path and refreshes the session and conversation inventories. Layout placement, external continuation, plugin and model authority, Settings, chat sends, and Board entry points use the same paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the new callback from the imported Session reader after a successful unknown-custody release. It uses the existing close-reader path and refreshes the session and conversation inventories. Layout placement, external continuation, plugin and model authority, Settings, chat sends, and Board entry points use the same paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the new callback from the imported Session reader after a successful unknown-custody release. It uses the existing close-reader path and refreshes the session and conversation inventories. Layout placement, external continuation, plugin and model authority, Settings, chat sends, and Board entry points use the same paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the new callback from the imported Session reader after a successful unknown-custody release. It uses the existing close-reader path and refreshes the session and conversation inventories. Layout placement, external continuation, plugin and model authority, Settings, chat sends, and Board entry points use the same paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the new callback from the imported Session reader after a successful unknown-custody release. It uses the existing close-reader path and refreshes the session and conversation inventories. Layout placement, external continuation, plugin and model authority, Settings, chat sends, and Board entry points use the same paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the new callback from the imported Session reader after a successful unknown-custody release. It uses the existing close-reader path and refreshes the session and conversation inventories. Layout placement, external continuation, plugin and model authority, Settings, chat sends, and Board entry points use the same paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the isolated release callback from the mutable Session detail and its mounted-reader guard. Other mutations continue to refresh the selected record, and attached continuation and pane ownership use existing boundaries.","inputs":["src-ui/src/components/chat-dock/ImportedConversationPane.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the optional successful-release handoff through the record owner. It reaches only the mutable detail after the existing Station ownership and read gates, and the attached reader keeps its continuation path.","inputs":["src-ui/src/components/session-detail/SessionDetail.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the record header, custody controls and transcript in the shared scroll region above the composer. The acknowledgement callback is separate from other record refreshes; authority, child visibility, continuation and evidence ownership are at their established boundaries.","inputs":["src-ui/src/components/session-detail/MutableSessionDetail.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the existing Providers breadcrumb and early detail state. Its focus on arrival from the list and restoration to an exact row on browser Back alter no routes, values, saved form actions or the visible controls in the recorded Connections media.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the existing Providers breadcrumb and early detail state. Its focus on arrival from the list and restoration to an exact row on browser Back alter no routes, values, saved form actions or the visible controls in the recorded Connections media.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the existing Providers breadcrumb and early detail state. Its focus on arrival from the list and restoration to an exact row on browser Back alter no routes, values, saved form actions or the visible controls in the recorded Connections media.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the existing Providers breadcrumb and early detail state. Its focus on arrival from the list and restoration to an exact row on browser Back alter no routes, values, saved form actions or the visible controls in the recorded Connections media.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the existing Providers breadcrumb and early detail state. Its focus on arrival from the list and restoration to an exact row on browser Back alter no routes, values, saved form actions or the visible controls in the recorded Connections media.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed actual provider and subscription links and delayed list rendering. The remembered opener matches the exact history entry and provider destination; the overview does not take focus back from another control.","inputs":["src-ui/src/views/providers/ProvidersPage.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the restored real browser Back assertion with exact Provider URL and the current Providers breadcrumb in place of the removed split-pane control. Existing Add, save, keyboard and capture claims keep their prior evidence limits.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the restored real browser Back assertion with exact Provider URL and the current Providers breadcrumb in place of the removed split-pane control. Existing Add, save, keyboard and capture claims keep their prior evidence limits.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the restored real browser Back assertion with exact Provider URL and the current Providers breadcrumb in place of the removed split-pane control. Existing Add, save, keyboard and capture claims keep their prior evidence limits.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the restored real browser Back assertion with exact Provider URL and the current Providers breadcrumb in place of the removed split-pane control. Existing Add, save, keyboard and capture claims keep their prior evidence limits.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the restored real browser Back assertion with exact Provider URL and the current Providers breadcrumb in place of the removed split-pane control. Existing Add, save, keyboard and capture claims keep their prior evidence limits.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the restored real browser Back assertion with exact Provider URL and the current Providers breadcrumb in place of the removed split-pane control. Existing Add, save, keyboard and capture claims keep their prior evidence limits.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the four default dock cases, the explicit conversation-open authority and the confirmed release command. Cancel still sends no command; confirm sends exactly one and removes the reader and row. The tests cover viewport reachability without claiming that a child process stopped.","inputs":["tests/owned-work-custody.spec.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the four default dock cases, the explicit conversation-open authority and the confirmed release command. Cancel still sends no command; confirm sends exactly one and removes the reader and row. The tests cover viewport reachability without claiming that a child process stopped.","inputs":["tests/owned-work-custody.spec.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the four default dock cases, the explicit conversation-open authority and the confirmed release command. Cancel still sends no command; confirm sends exactly one and removes the reader and row. The tests cover viewport reachability without claiming that a child process stopped.","inputs":["tests/owned-work-custody.spec.ts"]}
+  ]
+}
