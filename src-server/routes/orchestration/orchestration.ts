@@ -300,7 +300,9 @@ import {
 import {
   type DelegatedTaskInterruptResult,
   matchFollowUpTargetBinding,
+  PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE,
   PeerDelegationAttemptDuplicateError,
+  PeerDelegationAttemptIndeterminateError,
 } from '../../tools/station-control-delegation.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
 import { assertBoundedJsonResponse } from '../chat/bounded-response.js';
@@ -5688,6 +5690,22 @@ export function createOrchestrationRoutes(
             ...(error instanceof DelegationAttemptConflictError
               ? { attemptId: error.attemptId }
               : {}),
+          },
+          409,
+        );
+      }
+      if (error instanceof PeerDelegationAttemptIndeterminateError) {
+        return c.json(
+          {
+            success: false,
+            error: PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE,
+            code: error.code,
+            outcome: 'indeterminate',
+            retryable: false,
+            details: {
+              attemptId: error.attemptId,
+              environmentId: error.environmentId,
+            },
           },
           409,
         );
