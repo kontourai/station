@@ -15,6 +15,7 @@ import { activeChatsStore } from '../../contexts/active-chats-store';
 import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { describeStationFailure } from '../../utils/stationFailure';
 import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
+import { ErrorState } from '../state/ErrorState';
 import { ObservedDiffPanel } from './DiffPanel';
 
 export function ChatInspectorTurnPatch({
@@ -245,7 +246,7 @@ function PatchCommentLine({
               Comment and attach
             </button>
           </form>
-          {error && <p role="alert">{error}</p>}
+          {error && <ErrorState title={error} variant="compact" mark="glyph" />}
         </div>
       )}
     </div>

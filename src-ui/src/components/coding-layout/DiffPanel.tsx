@@ -10,6 +10,7 @@ import {
   useDeleteDiffCommentMutation,
   useDiffCommentsQuery,
 } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import {
   type DiffLineAnnotation,
   type FileDiffMetadata,
@@ -925,7 +926,7 @@ export function ObservedDiffPanel({
       {turnReview && hasDiff && (
         <details className="diff-panel__comment-picker">
           <summary>Comment on a line</summary>
-          <select
+          <Select
             aria-label="Patch line"
             value=""
             onChange={(event) => {
@@ -972,7 +973,7 @@ export function ObservedDiffPanel({
                 )}
               </optgroup>
             ))}
-          </select>
+          </Select>
         </details>
       )}
       <div className="diff-panel__body">
