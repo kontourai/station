@@ -83,12 +83,6 @@
   gap: var(--k-space-3);
 }
 
-.project-sources__empty {
-  margin: 0;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
-
 .project-sources__diagnostics > .project-sources__form {
   margin-top: var(--k-space-2);
 }

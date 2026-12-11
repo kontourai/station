@@ -18,7 +18,7 @@ import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import './ProjectSourcesSection.css';
 
 function libraryFormat(id: string, displayName: string) {
@@ -191,10 +191,11 @@ export default function ProjectKnowledgeSources({
               })}
             </ul>
           ) : canManage ? (
-            <p className="project-sources__empty">
-              The Station operator can connect an optional library. Documents
-              below work independently.
-            </p>
+            <Empty
+              variant="compact"
+              label="Library connections are optional"
+              description="Only the Station operator can connect one. Documents below work independently."
+            />
           ) : null}
           {attachableLibraries.length > 0 &&
             canManage &&
@@ -314,7 +315,7 @@ export default function ProjectKnowledgeSources({
             </details>
           )}
           {!canManage && !checkingPermissions && !capabilities.isError && (
-            <p className="project-sources__empty">
+            <p className="page-section__description">
               You can read connected libraries. The Station operator manages
               them.
             </p>
