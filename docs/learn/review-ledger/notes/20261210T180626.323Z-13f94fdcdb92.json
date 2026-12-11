@@ -1,0 +1,15 @@
+{
+  "revision": "52813b10bda23e9a668131333f7c8efd3490014d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The title prop now sits beside the scoped picker props, clear of the several-model footer changes. Rechecked the same titles, provider settings and model route contract.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The title prop now sits beside the scoped picker props, clear of the several-model footer changes. Rechecked the same titles, provider settings and model route contract.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The title prop now sits beside the scoped picker props, clear of the several-model footer changes. Rechecked the same titles, provider settings and model route contract.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The title prop now sits beside the scoped picker props, clear of the several-model footer changes. Rechecked the same titles, provider settings and model route contract.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The title prop now sits beside the scoped picker props, clear of the several-model footer changes. Rechecked the same titles, provider settings and model route contract.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]}
+  ]
+}

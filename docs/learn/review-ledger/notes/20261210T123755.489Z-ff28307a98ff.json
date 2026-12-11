@@ -1,0 +1,7 @@
+{
+  "revision": "2921d6f71485b6b101470a735e4fdd7c5d7d8f4d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the New chat picker’s preview switch and catalog controls against the composer guide. The picker uses the executing engine’s counted All collection with Chat workspace on and the provider rail with it off. In both settings the existing launch test selects a model shared by two providers and checks the exact provider sent on launch.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalEngineChips.test.tsx"]}
+  ]
+}

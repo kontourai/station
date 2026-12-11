@@ -136,6 +136,18 @@ const expectedDependencies = new Map(
       'presentation',
     'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx':
       'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorCustomization.tsx':
+      'presentation',
+    'src-ui/src/components/coding-layout/ChatInspectorDetails.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorLineage.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorSetup.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx':
+      'git-review',
+    'src-ui/src/components/coding-layout/ChatInspectorUsage.tsx':
+      'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.css':
       'presentation',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.tsx':

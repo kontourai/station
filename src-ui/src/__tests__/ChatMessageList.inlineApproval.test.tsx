@@ -16,6 +16,7 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { _setApiBase } from '@kontourai/station-sdk';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -36,6 +37,7 @@ vi.mock('../contexts/AgentsContext', () => ({
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://localhost:3242' }),
+  useHostRequestAuthorityScope: () => requestScope,
 }));
 vi.mock('../contexts/ToastContext', () => ({
   useToast: () => ({ showToast: vi.fn(), dismissToast: vi.fn() }),
@@ -90,6 +92,10 @@ vi.mock('../hooks/orchestration/useSessionEventWindow', () => ({
   }),
 }));
 
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { ChatMessageList } from '../components/chat/ChatMessageList';
 import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
@@ -99,6 +105,11 @@ import { useActiveChatTranscript } from '../hooks/orchestration/useActiveChatTra
 import type { ChatSession } from '../types';
 
 const API_BASE = 'http://localhost:3242';
+const requestScope = {
+  apiBase: API_BASE,
+  authorityKey: 'approval-review-fixture',
+  isCurrent: () => true,
+};
 let queryClient: QueryClient;
 
 /** The chat tab: a conversation whose CURRENT child is `claude-child-b`. */
@@ -253,11 +264,15 @@ async function grantLabels(): Promise<string[]> {
   return labels;
 }
 
-function renderCard(session = chatSession()) {
+function renderCard(session = chatSession(), reviewInPlace = false) {
   const tree = (current: ChatSession) => (
     <QueryClientProvider client={queryClient}>
       <ActiveChatsProvider>
-        <TranscriptHarness session={current} />
+        <ChatWorkspacePreviewContext.Provider
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: reviewInPlace }}
+        >
+          <TranscriptHarness session={current} />
+        </ChatWorkspacePreviewContext.Provider>
       </ActiveChatsProvider>
     </QueryClientProvider>
   );
@@ -295,6 +310,109 @@ describe('#2316 inline approval card', () => {
     vi.unstubAllGlobals();
     _setApiBase('');
     forgetSettledRequests();
+  });
+
+  test('Review all lists approvals and questions, and the bulk answer goes only to approvals', async () => {
+    const permissionId = 'req-review-permission';
+    const permission = runtimeEvent({
+      method: 'request.opened',
+      requestId: permissionId,
+      requestType: 'permission',
+      title: 'Allow file write',
+      payload: { toolName: 'Write', toolInput: { file_path: 'notes.md' } },
+    });
+    const question = runtimeEvent({
+      method: 'request.opened',
+      requestId: 'req-review-question',
+      requestType: 'input',
+      title: 'Which branch?',
+      payload: {
+        inputRequest: {
+          schema: 'station.input-request/v1',
+          source: 'harness:claude-code',
+          requester: 'Claude Code',
+          message: 'Which branch?',
+          body: {
+            kind: 'form',
+            fields: [
+              {
+                name: 'branch',
+                title: 'Branch',
+                kind: 'string',
+                required: true,
+              },
+            ],
+          },
+        },
+      },
+    });
+    windowEvents.current.push(permission, question);
+    setClientCredentialResolver(() => ({
+      origin: API_BASE,
+      requestAuthority: requestScope,
+    }));
+    const calls = stubFetch((call) =>
+      Response.json({
+        success: true,
+        data: call.method === 'POST' ? {} : { state: 'open', canRespond: true },
+      }),
+    );
+    try {
+      renderCard(chatSession(), true);
+      const review = await screen.findByRole('button', {
+        name: '1 of 2 · Review all',
+      });
+      expect(
+        screen.getAllByRole('button', { name: 'Allow once' }),
+      ).toHaveLength(1);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await act(async () => fireEvent.click(review));
+      const sheet = await screen.findByRole('dialog', {
+        name: 'Approvals (2)',
+      });
+      expect(await within(sheet).findByText('Which branch?')).toBeTruthy();
+      expect(within(sheet).getAllByRole('checkbox')).toHaveLength(2);
+      const allowAll = within(sheet).getByRole('button', {
+        name: 'Allow all 2 once',
+      });
+      await act(async () => fireEvent.click(allowAll));
+      await waitFor(() => {
+        expect(
+          calls
+            .filter((call) => call.method === 'POST')
+            .map((call) => call.body),
+        ).toEqual([
+          expect.objectContaining({
+            requestId: 'req-claude-b',
+            decision: 'accept',
+          }),
+          expect.objectContaining({
+            requestId: permissionId,
+            decision: 'accept',
+          }),
+        ]);
+      });
+      expect(
+        within(sheet).queryByRole('button', { name: /Allow all/ }),
+      ).toBeNull();
+      fireEvent.change(within(sheet).getByRole('textbox', { name: /Branch/ }), {
+        target: { value: 'main' },
+      });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Send' }));
+      await waitFor(() =>
+        expect(
+          calls.filter((call) => call.method === 'POST').at(-1)?.body,
+        ).toMatchObject({
+          requestId: 'req-review-question',
+          decision: 'accept',
+          content: { branch: 'main' },
+        }),
+      );
+    } finally {
+      setClientCredentialResolver(undefined);
+      forgetApprovalAnswer('claude-child-b', permissionId);
+      forgetApprovalAnswer('claude-child-b', 'req-review-question');
+    }
   });
 
   test('the fallback live row receives the known input kind before coarse process status', async () => {

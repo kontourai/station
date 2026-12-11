@@ -1,3 +1,4 @@
+import { SESSION_ALL_GRANT_LABEL } from '@kontourai/station-shared/tool-request-preview';
 import {
   type ReactNode,
   useCallback,
@@ -5,7 +6,13 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
+import {
+  getApprovalAnswerVersion,
+  readApprovalAnswerState,
+  subscribeApprovalAnswers,
+} from '../../hooks/orchestration/answerRequest';
 import {
   isSettledRequest,
   rememberSettledRequest,
@@ -15,16 +22,24 @@ import type { PendingApprovalRequest } from '../../hooks/orchestration/pendingRe
 import { pendingRequestKind } from '../../hooks/orchestration/pendingRequestRows';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { attentionWord } from '../../views/home/work-status';
+import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import { Dialog } from '../Dialog';
+import { ArrowDownGlyph } from '../icons/Glyph';
+import { LazyBoundary } from '../LazyBoundary';
 import {
   REVEAL_APPROVAL_EVENT,
   type RevealApprovalDetail,
 } from '../status/approvalReveal';
-import { ApprovalSheetContext } from './ApprovalSheetContext';
+import {
+  ApprovalSheetContext,
+  requiresIndividualApproval,
+} from './ApprovalSheetContext';
 import { RequestSheet } from './RequestSheet';
 import { type ToolApprovalOutcome, ToolCallDisplay } from './ToolCallDisplay';
+import './ApprovalReviewActions.css';
 
 type SheetAction =
   | 'once'
@@ -44,10 +59,21 @@ const remember = (set: Set<string>, key: string) => {
 const dismissed = new Set<string>();
 const identity = (request: PendingApprovalRequest) =>
   `${request.approvalThreadId}:${request.approvalId}:${request.approvalEventId}`;
+const isToolApproval = (request: PendingApprovalRequest) =>
+  pendingRequestKind(request) === 'approval' &&
+  !request.inputRequest &&
+  !request.inputRequestUrl;
+const isReviewApproval = (request: PendingApprovalRequest) =>
+  isToolApproval(request) && !requiresIndividualApproval(request);
+const loadInputRequest = () =>
+  import('./InputRequestRequest').then((module) => ({
+    default: module.InputRequestRequest,
+  }));
 
 export function ApprovalSheetProvider({
   requests: openRequests,
   apiBase,
+  reviewInPlace = false,
   catchingUp: requestedHold = false,
   onApprove,
   onCheck,
@@ -56,6 +82,7 @@ export function ApprovalSheetProvider({
 }: {
   requests: readonly PendingApprovalRequest[];
   apiBase?: string;
+  reviewInPlace?: boolean;
   /**
    * The event stream is replaying what this view missed. Requests opened and
    * resolved inside the replay would otherwise flash through the sheet and
@@ -79,6 +106,33 @@ export function ApprovalSheetProvider({
 }) {
   const mobile = useIsMobile();
   const target = useOptionalConversationConnection();
+  const authorityKey = target?.requestScope?.authorityKey;
+  useSyncExternalStore(
+    subscribeApprovalAnswers,
+    getApprovalAnswerVersion,
+    getApprovalAnswerVersion,
+  );
+  const isAnswering = useCallback(
+    (request: PendingApprovalRequest) =>
+      apiBase !== undefined &&
+      Boolean(
+        request.approvalThreadId &&
+          request.approvalId &&
+          request.approvalEventId &&
+          readApprovalAnswerState({
+            apiBase,
+            authorityKey,
+            threadId: request.approvalThreadId,
+            requestId: request.approvalId,
+            requestEventId: request.approvalEventId,
+          }),
+      ),
+    [apiBase, authorityKey],
+  );
+  const [selection, setSelection] = useState<{
+    initial: Set<string>;
+    selected: Set<string>;
+  }>();
   const [open, setOpen] = useState(false);
   // Bumped whenever the module-wide settled set changes, so the filter reruns.
   const [settledVersion, setSettledVersion] = useState(0);
@@ -107,6 +161,7 @@ export function ApprovalSheetProvider({
   const returnFocusTarget = useRef<HTMLElement | null>(null);
   const shouldAutoOpen =
     mobile &&
+    !reviewInPlace &&
     !catchingUp &&
     requests.some((request) => !dismissed.has(identity(request)));
   useEffect(() => {
@@ -125,7 +180,7 @@ export function ApprovalSheetProvider({
     if (!open) checked.current.clear();
   }, [open]);
   useEffect(() => {
-    if (!open || !mobile || catchingUp || !onCheck) return;
+    if (!open || catchingUp || !onCheck) return;
     for (const request of requests) {
       const key = identity(request);
       if (checked.current.has(key)) continue;
@@ -139,12 +194,24 @@ export function ApprovalSheetProvider({
         // so a failing Station is not asked again on every render.
         .catch(() => undefined);
     }
-  }, [open, mobile, catchingUp, requests, onCheck, settledElsewhere]);
+  }, [open, catchingUp, requests, onCheck, settledElsewhere]);
+
+  const openSheet = useCallback(() => {
+    if (reviewInPlace) {
+      const initial = requests.filter(isReviewApproval);
+      const keys = new Set(initial.map(identity));
+      const selected = new Set(
+        initial.filter((request) => !isAnswering(request)).map(identity),
+      );
+      setSelection((current) => current ?? { initial: keys, selected });
+    }
+    setOpen(true);
+  }, [isAnswering, requests, reviewInPlace]);
 
   const show = useCallback(
     (detail: RevealApprovalDetail) => {
       if (
-        !mobile ||
+        (!mobile && !reviewInPlace) ||
         !requests.some(
           (request) =>
             request.approvalId === detail.requestId &&
@@ -157,10 +224,10 @@ export function ApprovalSheetProvider({
         document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null;
-      setOpen(true);
+      openSheet();
       return true;
     },
-    [mobile, requests],
+    [mobile, openSheet, reviewInPlace, requests],
   );
   useEffect(() => {
     const reveal = (event: Event) => {
@@ -195,18 +262,44 @@ export function ApprovalSheetProvider({
     },
     [requests, onCheck, settledElsewhere],
   );
-  const context = useMemo(
-    () => ({ apiBase, insideSheet: false, show, check }),
-    [apiBase, show, check],
-  );
+  const context = useMemo(() => {
+    const approvals = requests.filter(isReviewApproval);
+    const first = approvals[0];
+    return {
+      apiBase,
+      insideSheet: false,
+      show,
+      check,
+      ...(reviewInPlace && {
+        review: {
+          first: first?.approvalId
+            ? {
+                requestId: first.approvalId,
+                threadId: first.approvalThreadId,
+                requestEventId: first.approvalEventId,
+              }
+            : undefined,
+          approvalCount: approvals.length,
+          requiresIndividualApproval,
+        },
+      }),
+    };
+  }, [apiBase, show, check, requests, reviewInPlace]);
   const sheetContext = useMemo(
     () => ({ apiBase, insideSheet: true, show, check }),
     [apiBase, show, check],
   );
   const dismiss = () => {
     for (const request of requests) remember(dismissed, identity(request));
+    setSelection(undefined);
     setOpen(false);
   };
+  useEffect(() => {
+    if (requests.length === 0) {
+      setSelection(undefined);
+      setOpen(false);
+    }
+  }, [requests.length]);
   const answer = async (
     request: PendingApprovalRequest,
     action: SheetAction,
@@ -225,112 +318,261 @@ export function ApprovalSheetProvider({
       throw error;
     }
   };
-  // Bulk answers cover tool approvals only: a question needs its own answer.
-  const approvals = requests.filter(
-    (request) => pendingRequestKind(request) !== 'input',
+  const bulkEligible = requests.filter(
+    (request) => isReviewApproval(request) && !isAnswering(request),
   );
-  const onceDecision = approvals.every(
-    (request) =>
-      request.allowedDecisions?.some(
-        (choice) => choice.decision === 'accept',
-      ) && !request.approvalContentEvent,
-  );
-  const sessionDecision =
+  const selected = reviewInPlace
+    ? bulkEligible.filter((request) =>
+        selection?.selected.has(identity(request)),
+      )
+    : bulkEligible;
+  const canAnswer =
+    !target?.station ||
+    (target.station.isCurrent() &&
+      target.station.capabilities.approvalAnswer.state === 'allowed');
+  const canGrant =
+    canAnswer &&
     (!target?.station ||
-      target.station.capabilities.approvalTrustTool.state === 'allowed') &&
-    approvals.every(
-      (request) =>
-        request.allowedDecisions?.some(
-          (choice) =>
-            choice.decision === 'acceptForSession' && choice.bulkToolGrant,
-        ) && !request.approvalContentEvent,
+      target.station.capabilities.approvalTrustTool.state === 'allowed');
+  const canAllowOnce = (request: PendingApprovalRequest) =>
+    request.allowedDecisions?.some((choice) => choice.decision === 'accept');
+  const onceDecision =
+    canAnswer && selected.length > 0 && selected.every(canAllowOnce);
+  const toolDecision =
+    canGrant &&
+    selected.length > 0 &&
+    selected.every((request) =>
+      request.allowedDecisions?.some(
+        (choice) =>
+          choice.decision === 'acceptForSession' && choice.bulkToolGrant,
+      ),
     );
-  const [bulk, setBulk] = useState<'once' | 'trust' | null>(null);
-  const allowAll = async (action: 'once' | 'trust') => {
-    if (bulk || !(action === 'trust' ? sessionDecision : onceDecision)) return;
+  const sessionWide =
+    reviewInPlace && canGrant
+      ? selected.find(
+          (request) =>
+            request.approvalThreadId &&
+            request.allowedDecisions?.some(
+              (choice) =>
+                choice.decision === 'acceptForSession' &&
+                choice.sessionGrantScope === 'all',
+            ) &&
+            selected.every(
+              (candidate) =>
+                candidate.approvalThreadId === request.approvalThreadId &&
+                (candidate === request || canAllowOnce(candidate)),
+            ),
+        )
+      : undefined;
+  const [bulk, setBulk] = useState<'once' | 'trust' | 'trust-all' | null>(null);
+  const bulkAdmission = useRef(false);
+  const allowAll = async (action: 'once' | 'trust' | 'trust-all') => {
+    const offered =
+      action === 'once'
+        ? onceDecision
+        : action === 'trust'
+          ? toolDecision
+          : sessionWide !== undefined;
+    if (bulkAdmission.current || !offered) return;
+    bulkAdmission.current = true;
     setBulk(action);
     try {
-      // One at a time: each answer is its own authority check, and a refusal
-      // of one (already answered, or content not yet loaded) must not stop
-      // the rest. Failures stay listed with their own error and retry.
-      for (const request of approvals) {
-        await answer(request, action).catch(() => undefined);
+      if (
+        action === 'trust-all' &&
+        (!sessionWide ||
+          isAnswering(sessionWide) ||
+          (await answer(sessionWide, action).catch(() => null)) !== 'answered')
+      ) {
+        return;
+      }
+      for (const request of selected) {
+        if (
+          isAnswering(request) ||
+          (action === 'trust-all' && request === sessionWide)
+        )
+          continue;
+        await answer(request, action === 'trust' ? 'trust' : 'once').catch(
+          () => undefined,
+        );
       }
     } finally {
+      bulkAdmission.current = false;
       setBulk(null);
     }
   };
+  const allowOnce = onceDecision ? (
+    <Button
+      variant="primary"
+      disabled={bulk !== null || selected.length === 0}
+      pending={bulk === 'once'}
+      pendingLabel="Allowing…"
+      onClick={() => void allowAll('once')}
+    >
+      {reviewInPlace
+        ? selected.length === bulkEligible.length
+          ? `Allow all ${selected.length} once`
+          : `Allow selected (${selected.length}) once`
+        : `Allow all (${selected.length})`}
+    </Button>
+  ) : undefined;
+  const toolGrant = {
+    key: 'allow-all-session',
+    label: 'Allow these tools for this session',
+    disabled: bulk !== null,
+    onSelect: () => void allowAll('trust'),
+  };
+  const sessionActions = [
+    ...(toolDecision ? [toolGrant] : []),
+    ...(sessionWide
+      ? [
+          {
+            key: 'allow-everything-session',
+            label: SESSION_ALL_GRANT_LABEL,
+            onSelect: () => void allowAll('trust-all'),
+          },
+        ]
+      : []),
+  ];
   const bulkActions =
-    approvals.length > 1 ? (
-      <ActionRow
-        className="approval-decision-row"
-        overflowLabel="More ways to allow every request"
-        primary={
-          onceDecision && (
-            <Button
-              variant="primary"
-              disabled={bulk !== null}
-              pending={bulk === 'once'}
-              pendingLabel="Allowing…"
-              onClick={() => void allowAll('once')}
-            >
-              {`Allow all (${approvals.length})`}
-            </Button>
-          )
-        }
-        overflow={
-          sessionDecision
-            ? [
-                {
-                  key: 'bulk-session',
-                  label: 'Allow these tools for this session',
-                  disabled: bulk !== null,
-                  onSelect: () => void allowAll('trust'),
-                },
-              ]
-            : undefined
-        }
-      />
+    bulkEligible.length > 1 ||
+    (reviewInPlace &&
+      bulkEligible.some(
+        (request) => !selection?.initial.has(identity(request)),
+      )) ? (
+      reviewInPlace ? (
+        <ActionRow
+          className="approval-review-footer"
+          primaryFirst
+          overflowLabel="More approval actions"
+          primary={allowOnce}
+          secondary={
+            sessionActions.length > 0 && (
+              <ActionOverflowMenu
+                label="For this session"
+                triggerText="For this session"
+                triggerGlyph={<ArrowDownGlyph />}
+                disabled={bulk !== null}
+                actions={sessionActions}
+              />
+            )
+          }
+        />
+      ) : (
+        <ActionRow
+          className="approval-decision-row"
+          overflowLabel="More ways to allow every request"
+          primary={allowOnce}
+          overflow={toolDecision ? [toolGrant] : undefined}
+        />
+      )
     ) : null;
+  const hasApprovals = requests.some(
+    reviewInPlace
+      ? isReviewApproval
+      : (request) => pendingRequestKind(request) === 'approval',
+  );
+  const title =
+    reviewInPlace && context.review && context.review.approvalCount > 0
+      ? `Approvals (${context.review.approvalCount})`
+      : requests.length === 1
+        ? attentionWord(hasApprovals ? 'approval' : 'answer')
+        : `${attentionWord(hasApprovals ? 'approval' : 'answer')} (${requests.length})`;
+  const rows = (
+    <div className="approval-sheet__requests">
+      {requests.map((request) => {
+        const key = identity(request);
+        if (reviewInPlace && !isToolApproval(request))
+          return (
+            <LazyBoundary
+              key={key}
+              load={loadInputRequest}
+              pending={null}
+              componentProps={{ request }}
+            />
+          );
+        return (
+          <div
+            key={key}
+            className={reviewInPlace ? 'approval-review-row' : undefined}
+          >
+            {reviewInPlace && bulkActions && bulkEligible.includes(request) && (
+              <label className="approval-review-row__select">
+                <input
+                  type="checkbox"
+                  checked={selection?.selected.has(key) ?? false}
+                  disabled={bulk !== null}
+                  onChange={(event) => {
+                    const checked = event.currentTarget.checked;
+                    setSelection((previous) => {
+                      if (!previous) return previous;
+                      const selected = new Set(previous.selected);
+                      if (checked) selected.add(key);
+                      else selected.delete(key);
+                      return { ...previous, selected };
+                    });
+                  }}
+                />
+                {selection && !selection.initial.has(key) && (
+                  <span className="approval-review-row__new" aria-hidden="true">
+                    New
+                  </span>
+                )}
+                <span className="sr-only">
+                  Include {request.toolName || request.name} in Allow all
+                </span>
+              </label>
+            )}
+            <div inert={bulk !== null}>
+              <ToolCallDisplay
+                toolCall={request}
+                onApprove={(action) => answer(request, action)}
+              />
+              {reviewInPlace && failedRequests.has(key) && (
+                <p role="status">Review this request before trying again.</p>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
   return (
     <ApprovalSheetContext.Provider value={context}>
       {children}
-      {mobile &&
+      {(mobile || reviewInPlace) &&
         !open &&
         requests.some((request) => failedRequests.has(identity(request))) && (
           <div className="approval-sheet__notice" role="alert">
             <span>
               A decision needs attention. Open approvals to check its status.
             </span>
-            <Button onClick={() => setOpen(true)}>Open approvals</Button>
+            <Button onClick={openSheet}>Open approvals</Button>
           </div>
         )}
-      {mobile && requests.length > 0 && (
+      {(mobile || reviewInPlace) && requests.length > 0 && (
         <ApprovalSheetContext.Provider value={sheetContext}>
-          <RequestSheet
-            open={open}
-            title={
-              requests.length === 1
-                ? requests[0] && pendingRequestKind(requests[0]) === 'input'
-                  ? attentionWord('answer')
-                  : attentionWord('approval')
-                : `${requests.some((request) => pendingRequestKind(request) !== 'input') ? attentionWord('approval') : attentionWord('answer')} (${requests.length})`
-            }
-            subtitle={undefined}
-            returnFocusTarget={returnFocusTarget.current}
-            onDismiss={dismiss}
-            actions={bulkActions}
-          >
-            <div className="approval-sheet__requests">
-              {requests.map((request) => (
-                <ToolCallDisplay
-                  key={identity(request)}
-                  toolCall={request}
-                  onApprove={(action) => answer(request, action)}
-                />
-              ))}
-            </div>
-          </RequestSheet>
+          {mobile ? (
+            <RequestSheet
+              open={open}
+              title={title}
+              returnFocusTarget={returnFocusTarget.current}
+              onDismiss={dismiss}
+              actions={bulkActions}
+            >
+              {rows}
+            </RequestSheet>
+          ) : (
+            <Dialog
+              open={open}
+              title={title}
+              returnFocusTarget={returnFocusTarget.current}
+              onClose={dismiss}
+              closeLabel="Close approvals"
+              footer={bulkActions}
+            >
+              {rows}
+            </Dialog>
+          )}
         </ApprovalSheetContext.Provider>
       )}
     </ApprovalSheetContext.Provider>

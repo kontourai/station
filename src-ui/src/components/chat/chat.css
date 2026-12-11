@@ -673,14 +673,14 @@
 
 /* Narration a folded turn moved into its sheet, between the calls it was
    written between: the transcript's own prose, quieter than the answer. */
-.tool-call-batch-sheet__note {
+.tool-call-batch__note {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
-.tool-call-batch-sheet__note > :first-child {
+.tool-call-batch__note > :first-child {
   margin-top: 0;
 }
-.tool-call-batch-sheet__note > :last-child {
+.tool-call-batch__note > :last-child {
   margin-bottom: 0;
 }
 

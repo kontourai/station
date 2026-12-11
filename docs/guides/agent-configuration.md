@@ -404,6 +404,18 @@ every possible tool outcome:
 
 The `InjectableStream` wrapper ensures approval events are emitted in the correct position in the SSE stream, even when the model is mid-reasoning. An injected event is emitted as soon as it is injected rather than waiting for the model's next chunk, so a request raised while a tool call blocks (an MCP server's form elicitation, #3284) still reaches the person; see the [MCP host design](../design/mcp-ui-host.md#elicitation-path).
 
+### Pending approvals in a chat
+
+With the **Chat workspace** preview on, use **Deny** or **Allow once** on the
+approval card in the chat. The card's **⋯** menu offers the session grants
+available for that request.
+
+When several approvals are waiting, **Review all** opens the **Approvals**
+sheet. Select the requests to include, then choose **Allow all** to allow
+them once or **For this session** to see the available grants. Requests
+whose full details need to load and requests that require individual review
+have their own controls. Open each question to send its answer.
+
 ### Pending approvals in the Inbox
 
 `/notifications` is the Inbox: it puts active operator attention ahead of

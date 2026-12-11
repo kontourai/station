@@ -90,6 +90,7 @@ import {
 import { formatFormSubmission } from './formSubmission';
 import { IndexedTranscriptTurnRail } from './IndexedTranscriptTurnRail';
 import { MessageBubble, type MessageBubbleSession } from './MessageBubble';
+import { StandaloneTranscriptChild } from './message-bubble/MessageContent';
 import { PendingApprovalStrip } from './PendingApprovalStrip';
 import { QuoteSelectionToolbar } from './QuoteSelectionToolbar';
 import { ReasoningSection } from './ReasoningSection';
@@ -97,10 +98,9 @@ import { ScrollToBottomButton } from './ScrollToBottomButton';
 import { SessionSummaryCard } from './SessionSummaryCard';
 import { SmoothStreamingMessage } from './SmoothStreamingMessage';
 import { StreamingMessage } from './StreamingMessage';
-import { SubagentTranscriptCard } from './SubagentTranscriptCard';
-import { ToolCallDisplay } from './ToolCallDisplay';
 import { ModelChangeMarker } from './TranscriptChangeMarker';
 import { transcriptMarkerLabel } from './TranscriptMarker';
+import { renderTranscriptToolCall } from './TranscriptToolCall';
 import {
   TranscriptTurnRail,
   turnLabel,
@@ -517,6 +517,7 @@ function ChatMessageListComponent({
   }, [activeSession.id]);
   const { chatAnswerWidth } = useDeviceSettings();
   const target = useOptionalConversationConnection();
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const handleCopy = useCopyToClipboardToast();
   const handleToolApproval = useApprovalAnswering(apiBase);
   const pendingApprovalRequests = useMemo(
@@ -566,12 +567,15 @@ function ChatMessageListComponent({
               .map((item) => item.event)
               .filter((event) => Boolean(event.eventId)),
           ).filter(
-            (request) => !request.inputRequest && !request.inputRequestUrl,
+            (request) =>
+              chatWorkspace ||
+              (!request.inputRequest && !request.inputRequestUrl),
           ),
     [
       activeSession.replay,
       approvalEvents,
       approvalsHeld,
+      chatWorkspace,
       target?.record?.readOnly,
     ],
   );
@@ -2999,7 +3003,11 @@ function ChatMessageListComponent({
           data-chat-message-key={row.id}
           data-chat-turn-id={row.child.spawn?.turnId}
         >
-          <SubagentTranscriptCard child={row.child} />
+          <StandaloneTranscriptChild
+            child={row.child}
+            rowId={row.id}
+            chatFontSize={fontSize}
+          />
         </div>
       );
     const messageId = (row.message as ChatMessage & { id?: string }).id;
@@ -3092,17 +3100,13 @@ function ChatMessageListComponent({
   );
 
   const renderToolCall = useCallback(
-    (part: ChatContentPart, i: number) => (
-      <ToolCallDisplay
-        key={i}
-        toolCall={part}
-        sessionId={
-          activeSession.replay
-            ? undefined
-            : (activeSession.currentSessionId ?? activeSession.id)
-        }
-        showDetails={showToolDetails}
-        onApprove={
+    (part: ChatContentPart, index: number, expanded?: boolean) =>
+      renderTranscriptToolCall(part, index, {
+        sessionId: activeSession.replay
+          ? undefined
+          : (activeSession.currentSessionId ?? activeSession.id),
+        showDetails: showToolDetails || expanded,
+        onApprove:
           !activeSession.replay &&
           !approvalsHeld &&
           part.needsApproval &&
@@ -3117,10 +3121,8 @@ function ChatMessageListComponent({
                   part.approvalThreadId,
                   part.approvalEventId,
                 )
-            : undefined
-        }
-      />
-    ),
+            : undefined,
+      }),
     [
       showToolDetails,
       handleToolApproval,
@@ -3152,7 +3154,6 @@ function ChatMessageListComponent({
   );
 
   const readingAwayFromLatest = readerAway && !scrollingToBottom;
-  const chatWorkspace = useChatWorkspacePreview().enabled;
   const canShowDownControls =
     chatWorkspace ||
     !touchTurnControls ||
@@ -3191,6 +3192,7 @@ function ChatMessageListComponent({
     <ApprovalsHeldContext.Provider value={approvalsHeld}>
       <ApprovalSheetProvider
         apiBase={apiBase}
+        reviewInPlace={chatWorkspace}
         requests={sheetRequests}
         catchingUp={sheetCatchingUp}
         onCheck={async (request) => {

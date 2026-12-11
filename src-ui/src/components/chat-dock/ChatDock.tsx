@@ -257,6 +257,7 @@ import {
 } from '../../workspace-panes/agents/childWorkSelectors';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
+import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { publishReferenceableConversations } from '../chat/conversationReferenceDrag';
 import type {
@@ -527,6 +528,9 @@ const loadChatDockInboxPanel = () =>
   import('./ChatDockInboxPanel').then((module) => ({
     default: module.ChatDockInboxPanel,
   }));
+
+const loadChatsSplit = () =>
+  import('./ChatsSplit').then(({ ChatsSplit }) => ({ default: ChatsSplit }));
 
 const loadMobileInboxPanel = () =>
   import('./MobileInboxPanel').then((module) => ({
@@ -3021,15 +3025,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             selectedProjectSlug: activeSession.projectSlug,
             selectedProjectAgentFilter:
               executionSelection.selectedProjectConfig?.agents,
-          }).filter(
-            (agent) =>
-              agent.slug === activeSession.agentSlug ||
-              (activeSession.executionMode === EXECUTION_MODE.STATION
-                ? agent.engineId === 'station'
-                : !!activeSession.agentConnectionId &&
-                  agent.execution?.agentConnectionId ===
-                    activeSession.agentConnectionId),
-          ),
+          }),
           onSelect: (agent: AgentData) => {
             chatInput.handleModelClose();
             openConversationHandoff(chatInput.textareaRef.current, agent.slug);
@@ -3179,6 +3175,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [sessionContextReturnFocus, setSessionContextReturnFocus] =
     useState<HTMLElement | null>(null);
   const inspectorId = useId();
+  const inspectorBesideChat =
+    inspectorInline && (!chatWorkspace || workspaceWidth >= 1140);
+  const [turnPatch, setTurnPatch] = useState<{
+    chatId: string | null;
+    target: ChatTurnPatchTarget;
+  } | null>(null);
   type InspectorSelection = {
     chatId: string | null;
     tab: ChatInspectorTab | null;
@@ -3187,7 +3189,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [inlineInspector, setInlineInspector] = useState<InspectorSelection>();
   const [overlayInspector, setOverlayInspector] =
     useState<InspectorSelection>();
-  const inspectorSelection = inspectorInline
+  const inspectorSelection = inspectorBesideChat
     ? inlineInspector
     : overlayInspector;
   const inspectorTab =
@@ -3196,20 +3198,37 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ? inspectorSelection.tab
       : usageRoute
         ? 'usage'
-        : inspectorInline
+        : !chatWorkspace && inspectorBesideChat
           ? 'details'
           : null;
   const selectInspectorTab = useCallback(
     (tab: ChatInspectorTab | null) => {
       const selection = { chatId: activeSessionId, tab, usageRoute };
-      if (inspectorInline) {
+      if (inspectorBesideChat) {
         setInlineInspector(selection);
-        if (tab === null) sessionContextChipRef.current?.focus();
       } else {
         setOverlayInspector(selection);
       }
+      if (tab === null) {
+        setTurnPatch(null);
+        if (inspectorBesideChat)
+          (sessionContextReturnFocus ?? sessionContextChipRef.current)?.focus();
+      }
     },
-    [activeSessionId, inspectorInline, usageRoute],
+    [
+      activeSessionId,
+      inspectorBesideChat,
+      sessionContextReturnFocus,
+      usageRoute,
+    ],
+  );
+  const openTurnPatch = useCallback(
+    (target: ChatTurnPatchTarget, trigger: HTMLElement) => {
+      setSessionContextReturnFocus(trigger);
+      setTurnPatch({ chatId: activeSessionId, target });
+      selectInspectorTab('changes');
+    },
+    [activeSessionId, selectInspectorTab],
   );
   const openChatUsage = () => {
     if (inChatsRoute) selectInspectorTab('usage');
@@ -5003,6 +5022,83 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           usage: activeSession.conversationId && <ChatDetailsUsage />,
         }
       : undefined;
+  const activeFork =
+    inspectorTab && activeSession?.conversationId && hostConversation
+      ? inventoryById.get(activeSession.conversationId)?.forkProvenance
+      : undefined;
+  const inspectorEffort =
+    activeOrchestrationSession?.effectiveModelOptions?.effort ??
+    activeOrchestrationSession?.effectiveModelOptions?.reasoningEffort;
+  const inspectorIdentity = useAgentModelLabel({
+    agent: activeChatAgent?.name ?? activeSession?.agentName,
+    modelId:
+      activeOrchestrationSession?.reportedModel ??
+      activeOrchestrationSession?.appliedModel ??
+      activeChatModelId ??
+      undefined,
+    models: effectiveModels,
+    effort:
+      typeof inspectorEffort === 'string'
+        ? effortLabel(inspectorEffort)
+        : undefined,
+  });
+  const inspectorEngine =
+    activeOrchestrationSession?.provider ?? activeSession?.provider;
+  const { activeConnection } = useConnections();
+  const inspectorData = inspectorTab
+    ? {
+        conversationId: activeSession?.conversationId ?? '',
+        apiBase: conversationConnection?.targetApiBase ?? apiBase,
+        requestScope: conversationConnection
+          ? {
+              ...conversationConnection.requestScope,
+              isCurrent: conversationConnection.isCurrent,
+            }
+          : hostConversation
+            ? requestAuthority
+            : null,
+        station: conversationConnection ?? undefined,
+        accountScope: hostConversation
+          ? (requestAuthority ?? undefined)
+          : undefined,
+        connectionId: ['claude', 'codex', 'muse'].includes(
+          inspectorEngine ?? '',
+        )
+          ? chatEngineConnection?.id
+          : undefined,
+        agent: activeChatAgent?.name ?? activeSession?.agentName,
+        engine: chatEngineConnection?.name ?? inspectorEngine,
+        model: inspectorIdentity.model,
+        effort: inspectorIdentity.effort,
+        where:
+          conversationConnection?.stationName ??
+          (hostConversation ? activeConnection?.name : undefined),
+        since:
+          activeSession?.openTurnStartedAt ??
+          activeOrchestrationSession?.createdAt,
+        toolServers: activeSession?.engineMcpServers,
+        onOpenTools: hostConversation
+          ? () => navigate('/customize/tools')
+          : undefined,
+        lineage: activeFork
+          ? {
+              parent: activeFork.forkedFrom?.sourceConversationId,
+              children: (activeFork.forkedTo ?? [])
+                .filter(({ relation }) => relation === 'side-chat')
+                .map(({ targetConversationId }) => targetConversationId),
+              inventory: inventoryById,
+              onOpen: selectChatsRouteChat,
+            }
+          : undefined,
+        onOpenModel:
+          conversationCanMutate && chatInput.canModelSelect
+            ? () => {
+                selectInspectorTab(null);
+                chatInput.handleModelOpen();
+              }
+            : undefined,
+      }
+    : undefined;
   const codingLayoutSlug = sessionCodingLayout?.slug ?? null;
   const conversationProjectDirectory = conversationProjectSlug
     ? (projects.find((project) => project.slug === conversationProjectSlug)
@@ -5894,7 +5990,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   };
 
   const usageSource =
-    (chatWorkspace || usageRoute || contextMeterShown) &&
+    (chatWorkspace ||
+      usageRoute ||
+      inspectorTab === 'usage' ||
+      contextMeterShown) &&
     (hostConversation || conversationConnection)
       ? chatUsageSource({
           chat: activeSession,
@@ -6154,9 +6253,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             open: inChatsRoute
                               ? inspectorTab === 'details'
                               : isSessionContextSheetOpen,
-                            inline: inspectorInline,
+                            inline: inspectorBesideChat,
                             controlsId:
-                              inspectorInline && inspectorTab
+                              inspectorBesideChat && inspectorTab
                                 ? inspectorId
                                 : undefined,
                             trigger: sessionContextChipRef,
@@ -6173,6 +6272,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     }
                     changes={previewChanges}
                     actions={previewActions}
+                    notice={workspaceShown ? <WorkspaceStationState /> : null}
                   />
                 ) : isMobile ? (
                   <ChatDockMobileHeader
@@ -6203,6 +6303,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         : activeSession?.sentFromApp
                     }
                     inboxToolsHostRef={setMobileInboxToolsHost}
+                    notice={
+                      workspaceShown && chatWorkspace ? (
+                        <WorkspaceStationState />
+                      ) : null
+                    }
                     showDrawerToggle={false}
                     showConnection={false}
                     sessionTitle={
@@ -6573,7 +6678,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       ref={workspaceRowRef}
                       hidden={!workspaceShown}
                     >
-                      {chatWorkspace && <WorkspaceStationState />}
                       {isMobile && (
                         <LazyBoundary
                           load={loadMobileInboxPanel}
@@ -6678,6 +6782,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             onOpenProjectContext={() =>
                               setProject(activeSession.projectSlug!)
                             }
+                          />
+                        )}
+                      {workspaceShown &&
+                        chatWorkspace &&
+                        inChatsRoute &&
+                        !isMobile && (
+                          <LazyBoundary
+                            load={loadChatsSplit}
+                            shareAcrossMounts
+                            componentProps={{
+                              ...desktopInboxPanelProps,
+                              onNewChat: openNewChatFromDesktopInbox,
+                            }}
+                            pending={<SkeletonBlock label="Loading chats" />}
                           />
                         )}
                       <div
@@ -7200,6 +7318,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                       : undefined
                                   }
                                   onOpenBackgroundTasks={showBackgroundTasks}
+                                  onOpenTurnPatch={
+                                    chatWorkspace &&
+                                    inChatsRoute &&
+                                    !readerCovered
+                                      ? openTurnPatch
+                                      : null
+                                  }
                                 />
                               </div>
                             ) : null}
@@ -7208,6 +7333,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       </div>
                       {inChatsRoute &&
                         inspectorTab &&
+                        inspectorData &&
                         !readerCovered &&
                         !showOpeningIdentity &&
                         sessionContextCardProps && (
@@ -7217,8 +7343,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             componentProps={{
                               id: inspectorId,
                               tab: inspectorTab,
+                              chatWorkspace,
+                              data: inspectorData,
+                              patch:
+                                turnPatch?.chatId === activeSessionId
+                                  ? turnPatch.target
+                                  : undefined,
+                              onClearPatch: () => setTurnPatch(null),
                               onSelect: selectInspectorTab,
-                              inline: inspectorInline,
+                              inline: inspectorBesideChat,
                               returnFocusTarget: sessionContextReturnFocus,
                               anchorRef: sessionContextChipRef,
                               onClose: () => selectInspectorTab(null),
@@ -7658,3 +7791,5 @@ export function ChatDock({
 }
 
 import { useConnections } from '@kontourai/station-connect';
+import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
+import { effortLabel } from '../../utils/modelCapabilities';

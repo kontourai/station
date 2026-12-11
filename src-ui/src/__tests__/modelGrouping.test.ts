@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import {
-  groupModelsByCanonicalIdentity,
-  type SelectableModel,
-} from '../utils/modelCapabilities';
+import { groupModelsByCanonicalIdentity } from '../settings/modelPickerSelection';
+import type { SelectableModel } from '../utils/modelCapabilities';
 
 const route = (
   id: string,

@@ -1,0 +1,7 @@
+{
+  "revision": "c37ae2a7d98b49fd6cb8c200d34836b3f24d396d",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reconciled the guide after the chat surfaces and shared menu changes merged. The palette uses ResponsiveDialogSurface for Escape and containment, with chat option navigation still scrolling the active row into view. The guide keeps the shared anchored-menu sources and now also cites the four-corner chat rows and their details preference. The 390px composer check exercised live Queue and Stop with a streaming scripted model.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/inbox-row/ChatRowCorners.tsx","src-ui/src/components/inbox-row/ChatRowDetails.tsx"]}
+  ]
+}

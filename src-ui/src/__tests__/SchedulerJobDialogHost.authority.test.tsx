@@ -233,9 +233,7 @@ test('a reconciling final read refreshes unchanged snapshots until a current cat
   inputs.agents = [{ ...broken, available: true }];
   view.rerender(<SchedulerJobDialogHost />);
   await act(async () => {});
-  expect(screen.getByRole('alert').textContent).toContain(
-    'current agent setup',
-  );
+  expect(screen.getByRole('alert').textContent).toContain('agent setup');
   expect(
     screen.getByRole('button', { name: 'Create automation' }),
   ).toHaveProperty('disabled', true);

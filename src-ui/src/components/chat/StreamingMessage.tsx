@@ -13,39 +13,18 @@ import { openTurnStartedAtMs } from '../../utils/conversation-activity';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import { ElapsedWait } from '../ElapsedWait';
 import { LoadingDots } from '../LoadingDots';
-import { useBrowserActivityScope } from './BrowserActivityContext';
-import { BrowserActivityRun, isBrowserActivityRun } from './BrowserActivityRun';
-import { splitBrowserActivityRuns } from './browser-activity-calls';
-import { FilePartPreview } from './FilePartPreview';
 import { HostImagesContext, STREAMING_HOST_IMAGES } from './HostImagesContext';
-import { InputRequestRecordRow } from './InputRequestRecordRow';
 import { MessageAttribution } from './message-bubble/MessageAttribution';
-import { INLINE_RUN_LIMIT } from './message-bubble/MessageContent';
-import { blockHasVisibleContent } from './message-bubble/visibleContent';
-import { PublishedHtmlReply } from './PublishedHtmlReply';
+import {
+  hasVisibleStreamingParts,
+  TranscriptParts,
+  transcriptTextState,
+  useTranscriptParts,
+} from './message-bubble/MessageContent';
 import { StreamingMarkdown } from './StreamingMarkdown';
-import {
-  SubagentCardsForCalls,
-  SubagentTranscriptCard,
-} from './SubagentTranscriptCard';
-import {
-  ToolCallBatchBoundary,
-  usePreloadToolCallBatch,
-} from './ToolCallBatchBoundary';
 import { TranscriptAppTools } from './TranscriptAppTools';
 import { TurnActivityProgress } from './TurnActivityProgress';
 import { deriveToolProgressSummary } from './tool-call-labels';
-import {
-  isToolCallPart,
-  runWithoutCalls,
-  splitToolCallRuns,
-} from './tool-call-runs';
-import {
-  useTranscriptChildBlocks,
-  useTranscriptChildrenForCalls,
-} from './transcript-child-work';
-import { UIBlockRenderer } from './UIBlockRenderer';
-import { uiBlockIdentity } from './ui-block-identity';
 
 export type StreamingMessageProps = {
   sessionId: string;
@@ -152,7 +131,6 @@ function StreamingMessageWithApps({
   contentRevision: number;
   appTools: ReadonlySet<string>;
 }) {
-  const browserScope = useBrowserActivityScope();
   const isMobile = useIsMobile();
   // The status-labelled wait's clock: this row's mount, exactly as before
   // #2304. It is not the wait's own start — nothing resets it when the status
@@ -168,17 +146,9 @@ function StreamingMessageWithApps({
     : turnStartedAt;
   useStreamingHaptics(sessionId, streamingText.length);
   const progressSummary = deriveToolProgressSummary(contentParts);
-  const hasReasoningPart = contentParts.some(
-    (part) => part.type === 'reasoning' && Boolean(part.content),
-  );
-  // Both disjuncts trim: models routinely emit "\n\n" as the first delta
-  // after a reasoning block, and an untrimmed check would call that an answer
-  // — collapsing the reasoning while the answer area is still visually empty.
-  const hasAnswerText =
-    Boolean(streamingText.trim()) ||
-    contentParts.some(
-      (part) => part.type === 'text' && Boolean(part.content?.trim()),
-    );
+  const { hasReasoningPart, hasAnswerText: hasCommittedText } =
+    transcriptTextState(contentParts);
+  const hasAnswerText = Boolean(streamingText.trim()) || hasCommittedText;
   const activityLabel = deriveActivityLabel(activityHint, hasReasoningPart);
   const workingLabel =
     activityHint?.kind === 'retrying'
@@ -186,38 +156,15 @@ function StreamingMessageWithApps({
       : progressSummary && !renderToolCall
         ? progressSummary.label
         : activityLabel;
-  // Consecutive tool-call parts collapse into one batch while the turn is
-  // still streaming too — classification (inside the lazy ToolCallBatch
-  // chunk) marks a batch in-progress (latest-call headline) whenever one
-  // of its calls is still `running`, so the collapsed summary never
-  // claims a batch is done before it is.
-  const baseBlocks = useMemo(
+  const parts = useMemo<ChatContentPart[]>(
     () =>
-      splitToolCallRuns(
-        streamingText
-          ? [...contentParts, { type: 'text', content: streamingText }]
-          : contentParts,
-        appTools,
-        showReasoning && Boolean(renderReasoning),
-      ),
-    [contentParts, streamingText, appTools, showReasoning, renderReasoning],
+      streamingText
+        ? [...contentParts, { type: 'text', content: streamingText }]
+        : contentParts,
+    [contentParts, streamingText],
   );
-  const blocks = useTranscriptChildBlocks(
-    browserScope ? splitBrowserActivityRuns(baseBlocks) : baseBlocks,
-  );
-  // As the settled row: a call that spawned child work is drawn as its card.
-  const cardCallIds = new Set(
-    useTranscriptChildrenForCalls(
-      contentParts.flatMap((part) =>
-        part.toolCallId ? [part.toolCallId] : [],
-      ),
-    ).flatMap((child) =>
-      child.item.parent?.toolCallId ? [child.item.parent.toolCallId] : [],
-    ),
-  );
-  usePreloadToolCallBatch(
-    blocks.some((block) => block.type === 'tool-call-run'),
-  );
+  const visibleReasoning = showReasoning && Boolean(renderReasoning);
+  const transcript = useTranscriptParts(parts, appTools, visibleReasoning);
   useEffect(() => {
     // The numeric revision is intentionally read here: it is the O(1)
     // dependency that replaces rebuilding the complete transcript string.
@@ -229,19 +176,10 @@ function StreamingMessageWithApps({
   // the turn's status elsewhere (the composer pill), a row with no content
   // yet would be a header over an empty card: draw nothing until the first
   // text, reasoning or tool row arrives, then the bubble eases in.
-  const hasVisibleContent = blocks.some((block) =>
-    block.type === 'tool-call-run' ||
-    (block.type === 'content-part' && isToolCallPart(block.part))
-      ? Boolean(renderToolCall) ||
-        Boolean(
-          showReasoning &&
-            renderReasoning &&
-            block.type === 'tool-call-run' &&
-            block.interludes?.length,
-        )
-      : blockHasVisibleContent(block, {
-          showReasoning: showReasoning && Boolean(renderReasoning),
-        }),
+  const hasVisibleContent = hasVisibleStreamingParts(
+    transcript.blocks,
+    visibleReasoning,
+    Boolean(renderToolCall),
   );
   if (suppressActivity && !hasVisibleContent) return null;
 
@@ -266,132 +204,36 @@ function StreamingMessageWithApps({
           />
         )}
 
-        {/* Render completed content parts in order */}
-        {blocks.map((block) => {
-          if (block.type === 'html-reply')
-            return (
-              <PublishedHtmlReply key={block.key} reference={block.reference} />
-            );
-          if (block.type === 'subagent')
-            return (
-              <SubagentTranscriptCard key={block.key} child={block.child} />
-            );
-          if (block.type === 'tool-call-run') {
-            if (browserScope && renderToolCall && isBrowserActivityRun(block))
+        <TranscriptParts
+          transcript={transcript}
+          contentParts={contentParts}
+          messageKey={sessionId}
+          chatFontSize={fontSize}
+          showReasoning={visibleReasoning}
+          hasAnswerText={hasAnswerText}
+          renderToolCall={renderToolCall}
+          streaming={{
+            renderReasoning,
+            renderText(content, index, key, last) {
+              const current = index === contentParts.length;
               return (
-                <BrowserActivityRun
-                  key={block.key}
-                  run={block}
-                  renderCall={renderToolCall}
-                />
+                <div
+                  className={current ? 'streaming-tip' : undefined}
+                  key={key}
+                >
+                  <HostImagesContext.Provider value={STREAMING_HOST_IMAGES}>
+                    <StreamingMarkdown content={content} />
+                  </HostImagesContext.Provider>
+                  {current && last && (
+                    <div className="stream-caret-line" aria-hidden="true">
+                      <span className="stream-caret" />
+                    </div>
+                  )}
+                </div>
               );
-            const renderInterlude = (part: ChatContentPart, index: number) =>
-              renderReasoning?.(
-                part.content ?? '',
-                index,
-                renderToolCall ? true : hasAnswerText,
-              ) ?? null;
-            if (!renderToolCall)
-              return (
-                block.interludes?.map(({ part, index }) =>
-                  renderInterlude(part, index),
-                ) ?? null
-              );
-            // Same inline threshold as the settled renderer
-            // (`MessageContent`'s INLINE_RUN_LIMIT) so a run does not
-            // change shape when the turn settles. Solo calls without
-            // reasoning stay inline; mixed activity shares one summary.
-            // Same subagent cards, in the same place, as the settled row.
-            const subagents = (
-              <SubagentCardsForCalls
-                key={`subagents:${block.key}`}
-                calls={block.calls}
-              />
-            );
-            // A call drawn as its child's card leaves the run, so the run
-            // neither repeats it nor folds it into "Ran N commands".
-            const run = runWithoutCalls(block, cardCallIds);
-            if (run.calls.length === 0)
-              return [
-                ...(run.interludes ?? []).map(({ part, index }) =>
-                  renderInterlude(part, index),
-                ),
-                subagents,
-              ];
-            if (
-              run.calls.length + (run.interludes?.length ?? 0) <=
-              INLINE_RUN_LIMIT
-            ) {
-              return [
-                ...run.calls.map(({ part, index }) =>
-                  renderToolCall(part, index),
-                ),
-                subagents,
-              ];
-            }
-            return [
-              <ToolCallBatchBoundary
-                key={block.key}
-                run={run}
-                renderCall={renderToolCall}
-                renderInterlude={renderInterlude}
-              />,
-              subagents,
-            ];
-          }
-
-          const { index: i, part } = block;
-          if (isToolCallPart(part)) return renderToolCall?.(part, i) ?? null;
-          if (
-            part.type === 'reasoning' &&
-            part.content &&
-            showReasoning &&
-            renderReasoning
-          ) {
-            return renderReasoning(part.content, i, hasAnswerText);
-          }
-          if (part.type === 'text' && part.content) {
-            const current = i === contentParts.length;
-            return (
-              <div
-                className={current ? 'streaming-tip' : undefined}
-                key={block.key ?? i}
-              >
-                <HostImagesContext.Provider value={STREAMING_HOST_IMAGES}>
-                  <StreamingMarkdown content={part.content} />
-                </HostImagesContext.Provider>
-                {current && block === blocks.at(-1) && (
-                  <div className="stream-caret-line" aria-hidden="true">
-                    <span className="stream-caret" />
-                  </div>
-                )}
-              </div>
-            );
-          }
-          if (part.type === 'ui-block' && part.uiBlock) {
-            const identity = uiBlockIdentity(contentParts, i, sessionId);
-            return (
-              <UIBlockRenderer
-                key={identity}
-                instanceKey={identity}
-                block={part.uiBlock}
-              />
-            );
-          }
-          if (part.type === 'input-request' && part.inputRequestRecord) {
-            return (
-              <InputRequestRecordRow key={i} record={part.inputRequestRecord} />
-            );
-          }
-          if (part.type === 'file') {
-            // An image a tool returned mid-turn (a screenshot the agent took)
-            // shows as it arrives, not only once the turn settles.
-            return (
-              <FilePartPreview key={i} part={part} allParts={contentParts} />
-            );
-          }
-          return null;
-        })}
+            },
+          }}
+        />
 
         {!suppressActivity &&
           (activityHint?.kind === 'retrying' ||

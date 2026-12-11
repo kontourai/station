@@ -6,7 +6,7 @@ import { Skeleton } from '../state';
 import { BackgroundTaskNoticeCard } from './BackgroundTaskNoticeCard';
 import { FullAccessRefusalCard } from './FullAccessRefusalCard';
 import { LazyMarkdown } from './LazyMarkdown';
-import { SubagentTranscriptCard } from './SubagentTranscriptCard';
+import { StandaloneTranscriptChild } from './message-bubble/MessageContent';
 import {
   UnconfirmedDiscardConfirm,
   useUnconfirmedDiscardDisclosure,
@@ -100,9 +100,12 @@ export function EphemeralMessage({
   onDismiss,
   onAction,
 }: EphemeralMessageProps) {
+  const messageId = msg.id || `ephemeral-${idx}`;
   if (msg.backgroundTaskNotice?.child)
     return (
-      <SubagentTranscriptCard
+      <StandaloneTranscriptChild
+        rowId={messageId}
+        chatFontSize={fontSize}
         child={{
           item: msg.backgroundTaskNotice.child,
           stationName: msg.backgroundTaskNotice.stationName,
@@ -110,7 +113,6 @@ export function EphemeralMessage({
         }}
       />
     );
-  const messageId = msg.id || `ephemeral-${idx}`;
   const textContent =
     msg.contentParts
       ?.filter((p) => p.type === 'text')
