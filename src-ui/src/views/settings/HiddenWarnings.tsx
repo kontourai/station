@@ -5,6 +5,7 @@ import { useHiddenWarnings } from '../../components/notifications/hidden-warning
 import { PageRow } from '../../components/PageRow';
 import { PageSectionGroup } from '../../components/PageSection';
 import { Empty } from '../../components/state';
+import './HiddenWarnings.css';
 
 export function HiddenWarnings() {
   const warnings = useHiddenWarnings();
@@ -23,9 +24,9 @@ export function HiddenWarnings() {
         <Empty variant="compact" label="All warnings are visible" />
       )}
       {warnings.length > 0 && (
-        <div role="list" aria-label="Hidden warnings">
+        <ul className="hidden-warnings__list" aria-label="Hidden warnings">
           {warnings.map(({ id, label, showAgain }) => (
-            <div key={id} role="listitem">
+            <li key={id}>
               <PageRow
                 icon={<WarningGlyph />}
                 label={label}
@@ -44,9 +45,9 @@ export function HiddenWarnings() {
                   </Button>
                 }
               />
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </PageSectionGroup>
   );
