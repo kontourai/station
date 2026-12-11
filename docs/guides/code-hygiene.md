@@ -245,7 +245,9 @@ reads CSS number syntax, exponents included (`1e2%`, `7e2`).
 
 `npm run ui-css-slop:ratchet` checks each stylesheet for new class roots
 ending in `-pill`, `-badge` or `-chip`, BEM elements such as `__chip`, and
-bare roots such as `.badge`. It also sees roots used only by their modifiers. Use `StatusChip`, `Tag` or `Count` for the shared
+bare roots such as `.badge`. It also sees suffixed roots such as `.foo-pill-sm`
+and camelCase roots such as `.fooChip` in the shell, SDK, Connect and pane
+stylesheets. Use `StatusChip`, `Tag` or `Count` for the shared
 appearance. When a root goes away, `npm run ui-css-slop:ratchet -- --update`
 removes it from the baseline. The update command rejects new roots.
 
@@ -271,8 +273,8 @@ are counted separately, so a baselined callout that gains a control fails even
 though its inherited primary is already in the baseline. Each finding prints its own fix.
 Use `ReadFailure` for failed reads and `ErrorState` for other errors, with one
 next step where the surface can offer recovery. The alert scan also covers
-Connect React source, conditional role values, inline JSX prop spreads and
-`setAttribute('role', 'alert')` calls in TypeScript. The gate prints the
+Connect React source, conditional and local constant role values, JSX prop
+spreads, `createElement` props and DOM role writes in TypeScript. The gate prints the
 current alert count and its baseline. Reduce the file counts as alerts migrate.
 Native switches, menu triggers, ordinary
 geometry and literal code examples are not rejected solely for using native

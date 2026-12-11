@@ -543,10 +543,18 @@ function createResolver() {
  * literal that the right side replaces) never become the prop's value, so
  * `mode === "link" && "primary"` is `primary`.
  */
-function visitValueLeaves(initializer, visit) {
+function visitValueLeaves(initializer, visit, resolveIdentifier) {
+  const seen = new Set();
   const walk = (expression) => {
     const node = unwrapExpression(expression);
-    if (ts.isJsxExpression(node) && node.expression) walk(node.expression);
+    if (ts.isIdentifier(node) && resolveIdentifier) {
+      const value = resolveIdentifier(node);
+      if (!value || seen.has(value)) return;
+      seen.add(value);
+      walk(value);
+      seen.delete(value);
+    } else if (ts.isJsxExpression(node) && node.expression)
+      walk(node.expression);
     else if (ts.isConditionalExpression(node)) {
       walk(node.whenTrue);
       walk(node.whenFalse);
@@ -568,12 +576,16 @@ function visitValueLeaves(initializer, visit) {
   walk(initializer);
 }
 
-function literalAttributeValues(initializer) {
+function literalAttributeValues(initializer, resolveIdentifier) {
   const values = [];
-  visitValueLeaves(initializer, (node) => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
-      values.push(node.text);
-  });
+  visitValueLeaves(
+    initializer,
+    (node) => {
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+        values.push(node.text);
+    },
+    resolveIdentifier,
+  );
   return values;
 }
 
@@ -600,26 +612,50 @@ function hasLiteralRole(opening, ast, pattern) {
   );
 }
 
-function setsAlertRole(initializer) {
-  return literalAttributeValues(initializer).includes('alert');
+function constantInitializer(identifier) {
+  for (let scope = identifier.parent; scope; scope = scope.parent) {
+    const declaration = declarationIn(scope, identifier.text);
+    if (!declaration) continue;
+    return ts.isVariableDeclaration(declaration) &&
+      declaration.parent.flags & ts.NodeFlags.Const
+      ? declaration.initializer
+      : undefined;
+  }
 }
 
-function spreadSetsAlertRole(expression) {
+function alertValues(initializer) {
+  return literalAttributeValues(initializer, constantInitializer);
+}
+
+function setsAlertRole(initializer) {
+  return alertValues(initializer).includes('alert');
+}
+
+function spreadSetsAlertRole(expression, seen = new Set()) {
+  if (seen.has(expression)) return false;
+  seen.add(expression);
   let found = false;
-  visitValueLeaves(expression, (node) => {
-    if (!ts.isObjectLiteralExpression(node)) return;
-    found ||= node.properties.some((property) => {
-      if (ts.isSpreadAssignment(property))
-        return spreadSetsAlertRole(property.expression);
-      if (!ts.isPropertyAssignment(property)) return false;
-      const name = property.name;
-      const role = ts.isComputedPropertyName(name)
-        ? literalAttributeValues(name.expression).includes('role')
-        : (ts.isIdentifier(name) || ts.isStringLiteral(name)) &&
-          name.text === 'role';
-      return role && setsAlertRole(property.initializer);
-    });
-  });
+  visitValueLeaves(
+    expression,
+    (node) => {
+      if (!ts.isObjectLiteralExpression(node)) return;
+      found ||= node.properties.some((property) => {
+        if (ts.isSpreadAssignment(property))
+          return spreadSetsAlertRole(property.expression, seen);
+        if (ts.isShorthandPropertyAssignment(property))
+          return property.name.text === 'role' && setsAlertRole(property.name);
+        if (!ts.isPropertyAssignment(property)) return false;
+        const name = property.name;
+        const role = ts.isComputedPropertyName(name)
+          ? alertValues(name.expression).includes('role')
+          : (ts.isIdentifier(name) || ts.isStringLiteral(name)) &&
+            name.text === 'role';
+        return role && setsAlertRole(property.initializer);
+      });
+    },
+    constantInitializer,
+  );
+  seen.delete(expression);
   return found;
 }
 
@@ -634,15 +670,30 @@ function hasAlertRole(opening) {
   );
 }
 
-function isAlertRoleCall(node) {
-  if (!ts.isCallExpression(node) || node.arguments.length !== 2) return false;
-  const [name, value] = node.arguments;
-  return (
-    ts.isPropertyAccessExpression(node.expression) &&
-    node.expression.name.text === 'setAttribute' &&
-    literalAttributeValues(name).includes('role') &&
-    setsAlertRole(value)
-  );
+function alertRoleWrite(node) {
+  if (ts.isCallExpression(node) && node.arguments.length >= 2) {
+    const callee = unwrapExpression(node.expression);
+    const method = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
+    if (!ts.isIdentifier(method)) return;
+    const [name, value] = node.arguments;
+    if (method.text === 'createElement' && spreadSetsAlertRole(value))
+      return 'createElement';
+    if (
+      method.text === 'setAttribute' &&
+      ts.isPropertyAccessExpression(callee) &&
+      alertValues(name).includes('role') &&
+      setsAlertRole(value)
+    )
+      return 'setAttribute';
+  }
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    ts.isPropertyAccessExpression(node.left) &&
+    node.left.name.text === 'role' &&
+    setsAlertRole(node.right)
+  )
+    return 'role-assignment';
 }
 
 /** New standard actions use shared controls; composite widget buttons remain valid. */
@@ -672,8 +723,8 @@ export function inspectComponentStyle(file, source) {
   const resolveTag = createResolver();
   // `alert` is the nearest enclosing role="alert" element, if any.
   function visit(node, alert = undefined) {
-    if (countAlerts && isAlertRoleCall(node))
-      findings.push({ kind: 'literal-alert', key: 'setAttribute' });
+    const write = countAlerts && alertRoleWrite(node);
+    if (write) findings.push({ kind: 'literal-alert', key: write });
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       if (countAlerts && hasAlertRole(node))
         findings.push({

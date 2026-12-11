@@ -27,7 +27,7 @@ export function GitBadge({ git }: { git: GitData }) {
           <BranchGlyph className="git-ref__icon" /> {git.branch}
         </span>
         {git.changes.length > 0 && (
-          <Count quiet value={`+${git.changes.length}`} />
+          <Count quiet tone="warning" value={`+${git.changes.length}`} />
         )}
       </Tag>
     </GitTooltip>

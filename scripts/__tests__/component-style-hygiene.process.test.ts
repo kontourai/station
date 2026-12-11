@@ -101,6 +101,37 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
     'Literal alerts outside state owners: 4 (baseline 0)',
   );
 
+  writeFileSync(connect, '<section role="status" />');
+  writeFileSync(
+    join(cwd, 'src-ui/src/boot.ts'),
+    "screen.setAttribute('role', 'status');",
+  );
+  for (const [jsx, site] of [
+    ["const p = { role: 'alert' }; <p {...p} />;", 'p'],
+    ["const ROLE = 'alert'; <aside role={ROLE} />;", 'aside'],
+    ["React.createElement('p', { role: 'alert' }, 'Error');", 'createElement'],
+    ["screen.role = 'alert';", 'role-assignment'],
+  ]) {
+    writeFileSync(source, jsx);
+    const seeded = run();
+    expect(seeded.error).toBeUndefined();
+    expect(seeded.status, seeded.stderr).toBe(1);
+    expect(seeded.stderr).toContain(
+      `src-ui/src/Action.tsx: literal-alert:${site} (+1)`,
+    );
+  }
+  writeFileSync(
+    source,
+    `
+    const ROLE = 'alert';
+    const render = (ROLE) => <p role={ROLE} />;
+    const p = { role: 'status' };
+    <aside {...p} />;
+    React.createElement('p', { title: 'alert' });
+    screen.title = 'alert';
+  `,
+  );
+  expect(run().status).toBe(0);
   writeFileSync(baseline, JSON.stringify({ version: 1, files: null }));
   const malformed = run();
   expect(malformed.error).toBeUndefined();

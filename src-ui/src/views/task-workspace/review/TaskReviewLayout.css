@@ -360,7 +360,7 @@
   margin-right: var(--k-space-1);
 }
 .review-avatar:has(> .review-avatar__starter) {
-  margin-right: var(--k-space-2);
+  margin-right: var(--k-space-4);
 }
 .review-avatar > img {
   width: 100%;
@@ -371,11 +371,10 @@
 .review-avatar .task-room-avatar {
   width: 100%;
   height: 100%;
-  font-size: var(--k-text-xs);
 }
 .review-avatar__starter {
   position: absolute;
-  right: calc(-1 * (var(--k-space-2) + var(--k-space-1) / 2));
+  right: calc(-1 * var(--k-space-4));
   bottom: calc(-1 * var(--k-space-1));
   width: var(--k-space-4);
   height: var(--k-space-4);

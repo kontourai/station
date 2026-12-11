@@ -14,6 +14,7 @@ import {CodeBlockFrame} from './src-ui/src/components/chat/CodeBlockFrame';
 import {EngineChip} from './src-ui/src/components/badges/EngineChip';
 import {OwnerChip} from './src-ui/src/components/badges/OwnerChip';
 import {Count} from './src-ui/src/components/Count';
+import {RoomAvatar} from './src-ui/src/components/room/RoomAvatar';
 import {StatusChip} from './src-ui/src/components/StatusChip';
 createRoot(document.getElementById('root')).render(
   <div className="chat-dock">
@@ -27,6 +28,10 @@ createRoot(document.getElementById('root')).render(
       <Count value={2} attention />
       <Count value={1} quiet />
     </div>
+    <div className="review-avatar">
+      <RoomAvatar name="Agent" agent />
+      <span className="review-avatar__starter"><RoomAvatar name="J" /></span>
+    </div>
     <div className="message">
       <CodeBlockFrame lang="ts" code="const probe = 1;" html={null} />
       <span className="message-meta__time" data-probe="timestamp">2m</span>
@@ -38,7 +43,12 @@ test('#4403: dock, chip, code and tooltip text read at 12px or more on a phone; 
   const { browser, page, errors } = await scrollBrowserFixture(fixture);
   try {
     await page.addStyleTag({
-      content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+      content: [
+        '../index.css',
+        '../views/task-workspace/review/TaskReviewLayout.css',
+      ]
+        .map((file) => resolveCssImports(resolve(import.meta.dirname, file)))
+        .join('\n'),
     });
     await page.setViewportSize({ width: 412, height: 915 });
     await page.locator('.code-block-body code').waitFor();
@@ -83,6 +93,24 @@ test('#4403: dock, chip, code and tooltip text read at 12px or more on a phone; 
     expect(compactChipSizes).toHaveLength(6);
     for (const size of compactChipSizes)
       expect(size).toBeGreaterThanOrEqual(11);
+    const reviewAvatars = page.locator('.review-avatar .task-room-avatar');
+    const compactInitials = await reviewAvatars.evaluateAll((avatars) =>
+      avatars.map((avatar) =>
+        Number.parseFloat(getComputedStyle(avatar).fontSize),
+      ),
+    );
+    expect(compactInitials).toHaveLength(2);
+    for (const size of compactInitials) expect(size).toBeGreaterThanOrEqual(11);
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--st-font-scale', '1.25');
+    });
+    const [mainRight, starterLeft] = await reviewAvatars.evaluateAll(
+      ([main, starter]) => [
+        main.getBoundingClientRect().right,
+        starter.getBoundingClientRect().left,
+      ],
+    );
+    expect(starterLeft).toBeGreaterThanOrEqual(mainRight);
   } finally {
     await browser.close();
   }

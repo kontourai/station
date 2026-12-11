@@ -227,3 +227,56 @@ test('chip roots can retire but cannot trade places or be recorded with --update
   expect(reintroduced.status, reintroduced.stdout).toBe(1);
   expect(reintroduced.stderr).toContain(`${file}: new chip CSS root .old-pill`);
 }, 60_000);
+
+test('the CSS gate rejects sub-floor or unproven font math through aliases and tokens', () => {
+  const { cwd, baseline, sheet, run } = cssFixture();
+  const file = 'src-ui/src/views/Card.css';
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  writeFileSync(
+    join(cwd, 'src-ui/src/tokens.css'),
+    ':root { --text-floor: 11px; --small-space: 8px; --unsafe-face: calc(var(--text-floor) * 0.8); }',
+  );
+  const safe =
+    '.card { font-size: max(var(--text-floor), min(var(--small-space), var(--text-floor))); }';
+  writeFileSync(sheet, safe);
+  expect(run().status).toBe(0);
+  for (const css of [
+    '--face-font: calc(var(--text-floor) * 0.8); font-size: var(--face-font)',
+    'font-size: var(--unsafe-face)',
+    'font-size: calc(var(--text-floor) - var(--small-space))',
+    'font-size: calc(var(--text-floor) * var(--shrink))',
+    'font-size: min(var(--text-floor), var(--small-space))',
+  ]) {
+    writeFileSync(sheet, `.card { ${css}; }`);
+    const finding = run();
+    expect(finding.error).toBeUndefined();
+    expect(finding.status, finding.stderr).toBe(1);
+    expect(finding.stderr).toContain(`${file}: font-size-scaled-down (+1)`);
+  }
+  writeFileSync(sheet, safe);
+  expect(run().status).toBe(0);
+}, 60_000);
+
+test('the chip gate scans package stylesheets and catches suffixed and camelCase roots', () => {
+  const { cwd, baseline, sheet, run } = cssFixture();
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  writeFileSync(sheet, '.card { display: flex; }');
+  for (const [file, root] of [
+    ['packages/sdk/src/components/Probe.css', 'foo-pill-sm'],
+    ['packages/connect/src/react/Probe.css', 'fooChip'],
+    ['src-ui/src/views/Card.css', 'profile-badge-primary'],
+    ['src-ui/src/views/Card.css', 'pill-button'],
+    ['src-ui/src/views/Card.css', 'Badge'],
+    ['src-ui/src/views/Card.css', 'foo-chips'],
+  ]) {
+    const target = join(cwd, file);
+    mkdirSync(resolve(target, '..'), { recursive: true });
+    writeFileSync(target, `.${root} { display: flex; }`);
+    const seeded = run();
+    expect(seeded.error).toBeUndefined();
+    expect(seeded.status, seeded.stderr).toBe(1);
+    expect(seeded.stderr).toContain(`${file}: new chip CSS root .${root}`);
+    writeFileSync(target, '.card { display: flex; }');
+  }
+  expect(run().status).toBe(0);
+}, 60_000);

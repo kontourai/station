@@ -2834,6 +2834,7 @@ button:hover:where(:not(:disabled)) {
 }
 
 .git-ref__branch {
+  font-family: var(--k-font-mono);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
