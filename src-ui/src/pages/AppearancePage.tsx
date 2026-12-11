@@ -42,6 +42,11 @@ import {
   type ColorThemeOption,
   type ColorThemeSwatch,
 } from '../lib/color-themes';
+import { pagePresses } from '../lib/page-presses';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../lib/startup-presentation';
 import { appearanceDescriptors } from '../preferences/descriptors/appearance';
 import { PreferenceRow } from '../preferences/PreferenceRow';
 import { AccentColorPicker } from '../views/settings/AccentColorPicker';
@@ -265,7 +270,9 @@ export function AppearancePage() {
   const page = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let frame: number | undefined;
+    let stopWaitingForStartup: (() => void) | undefined;
     const reveal = () => {
+      stopWaitingForStartup?.();
       if (frame !== undefined) cancelAnimationFrame(frame);
       const url = new URL(window.location.href);
       const id = url.searchParams.get('highlight');
@@ -274,30 +281,43 @@ export function AppearancePage() {
       );
       if (!target?.appearance) return;
       const { radioName } = target.appearance;
-      frame = requestAnimationFrame(() => {
-        const root = page.current;
-        if (!root || url.href !== window.location.href) return;
-        const row = root
-          .querySelector(`input[name="${radioName}"]`)
-          ?.closest('.page-row');
-        if (!row) return;
-        const section = row.closest('[data-page-section]');
-        const heading = section?.querySelector<HTMLElement>(
-          '.page-section__title',
-        );
-        const active = document.activeElement;
-        if (heading && (active === document.body || active === section)) {
-          heading.tabIndex = -1;
-          heading.focus({ preventScroll: true });
-        }
-        row.scrollIntoView?.({ block: 'center' });
-        url.searchParams.delete('highlight');
-        window.history.replaceState(window.history.state, '', url);
-      });
+      const presses = pagePresses();
+      const whenReady = () => {
+        frame = requestAnimationFrame(() => {
+          const root = page.current;
+          if (!root || url.href !== window.location.href) return;
+          const row = root
+            .querySelector(`input[name="${radioName}"]`)
+            ?.closest('.page-row');
+          if (!row) return;
+          const section = row.closest('[data-page-section]');
+          const heading = section?.querySelector<HTMLElement>(
+            '.page-section__title',
+          );
+          const active = document.activeElement;
+          if (
+            heading &&
+            pagePresses() === presses &&
+            (active === document.body ||
+              active === section ||
+              active?.id === 'station-main')
+          ) {
+            heading.tabIndex = -1;
+            heading.focus({ preventScroll: true });
+          }
+          row.scrollIntoView?.({ block: 'center' });
+          url.searchParams.delete('highlight');
+          window.history.replaceState(window.history.state, '', url);
+        });
+      };
+      if (initialStartupIsActive())
+        stopWaitingForStartup = afterInitialStartup(whenReady);
+      else whenReady();
     };
     reveal();
     window.addEventListener('popstate', reveal);
     return () => {
+      stopWaitingForStartup?.();
       if (frame !== undefined) cancelAnimationFrame(frame);
       window.removeEventListener('popstate', reveal);
     };
