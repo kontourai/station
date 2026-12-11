@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { constants, type Dirent, type Stats } from 'node:fs';
 import {
+  link,
   lstat,
   mkdir,
   open,
@@ -59,8 +60,8 @@ function projectLibraryMediaType(relativePath: string): string {
 /**
  * The owner of files people add to a Project's Library (#5067). Each Project
  * has one folder under the Station home; the folder is the only copy. Nothing
- * here follows a symbolic link: a link inside the folder is neither listed nor
- * read, and a write never lands through one.
+ * here accepts a link as a Library entry. File mutations check the parent
+ * and guard the identity moved into an operation-owned name.
  */
 export class ProjectLibraryUploads {
   private readonly root: string;
@@ -161,32 +162,46 @@ export class ProjectLibraryUploads {
       await this.assertDirectories(parent);
       await this.assertInside(folder, parent, true);
       const parentIdentity = await lstat(parent);
-      const temporary = join(dirname(target), `.upload-${randomUUID()}.tmp`);
-      const handle = await open(temporary, 'wx');
+      const temporary = join(parent, `.upload-${randomUUID()}.tmp`);
+      await this.assertDirectoryIdentity(parent, parentIdentity);
+      const handle = await open(temporary, 'wx', 0o600);
       let temporaryIdentity: Stats | undefined;
+      let displaced: string | undefined;
+      let installed = false;
+      let info: Stats;
       try {
         try {
           temporaryIdentity = await handle.stat();
+          await this.assertDirectoryIdentity(parent, parentIdentity);
+          await this.assertIdentity(temporary, temporaryIdentity);
           await handle.writeFile(bytes);
           await handle.sync();
+          info = await handle.stat();
         } finally {
           await handle.close();
         }
         if (isCurrent && !(await isCurrent())) return undefined;
-        await this.assertDirectories(parent);
-        await this.assertIdentity(parent, parentIdentity);
+        await this.assertDirectoryIdentity(parent, parentIdentity);
         await this.assertIdentity(temporary, temporaryIdentity);
-        await this.assertIdentity(target, existing);
-        await rename(temporary, target);
-        temporaryIdentity = undefined;
+        if (existing)
+          displaced = await this.quarantine(target, existing, parentIdentity);
+        await this.assertDirectoryIdentity(parent, parentIdentity);
+        // Publish exclusively so an entry that appeared after quarantine
+        // cannot be replaced by this upload.
+        await link(temporary, target).catch((error: NodeJS.ErrnoException) => {
+          if (error.code === 'EEXIST')
+            throw new ProjectLibraryPathError('Library path changed');
+          throw error;
+        });
+        installed = true;
       } finally {
-        if (temporaryIdentity) {
-          await this.removeTemporary(temporary, temporaryIdentity).catch(
-            () => undefined,
-          );
+        if (displaced && existing) {
+          if (installed) await this.removeOwnedFile(displaced, existing);
+          else await this.restoreQuarantine(displaced, target, existing);
         }
+        if (temporaryIdentity)
+          await this.removeOwnedFile(temporary, temporaryIdentity);
       }
-      const info = await lstat(target);
       return {
         kind: 'upload',
         relativePath: path,
@@ -273,11 +288,17 @@ export class ProjectLibraryUploads {
       if (!info?.isFile())
         throw new ProjectLibraryNotFoundError('Library file not found');
       await this.assertInside(folder, target, false);
-      await this.assertDirectories(dirname(target));
       const parent = parents.at(-1);
-      if (parent) await this.assertIdentity(parent.path, parent.identity);
-      await this.assertIdentity(target, info);
-      await unlink(target);
+      if (!parent || parent.path !== dirname(target))
+        throw new ProjectLibraryPathError('Library path changed');
+      const quarantined = await this.quarantine(target, info, parent.identity);
+      try {
+        await this.assertIdentity(quarantined, info);
+        await unlink(quarantined);
+      } catch (error) {
+        await this.restoreQuarantine(quarantined, target, info);
+        throw error;
+      }
       for (const directory of parents.reverse()) {
         if (directory.path === folder) break;
         try {
@@ -337,10 +358,58 @@ export class ProjectLibraryUploads {
     }
   }
 
-  private async removeTemporary(path: string, expected: Stats) {
-    await this.assertDirectories(dirname(path));
+  private async quarantine(target: string, expected: Stats, parent: Stats) {
+    const directory = dirname(target);
+    const quarantined = join(directory, `.remove-${randomUUID()}`);
+    await this.assertDirectoryIdentity(directory, parent);
+    await this.assertIdentity(target, expected);
+    await rename(target, quarantined);
+    const moved = await this.statIfPresent(quarantined);
+    try {
+      await this.assertDirectoryIdentity(directory, parent);
+      if (
+        !moved?.isFile() ||
+        moved.dev !== expected.dev ||
+        moved.ino !== expected.ino
+      )
+        throw new ProjectLibraryPathError('Library path changed');
+    } catch (error) {
+      if (moved?.isFile())
+        await this.restoreQuarantine(quarantined, target, moved);
+      throw error;
+    }
+    return quarantined;
+  }
+
+  private async restoreQuarantine(
+    quarantined: string,
+    target: string,
+    expected: Stats,
+  ) {
+    try {
+      await this.assertIdentity(quarantined, expected);
+      // Restoring must never replace a file created in the meantime.
+      await link(quarantined, target);
+      await this.removeOwnedFile(quarantined, expected);
+    } catch {
+      // Keep the quarantined file when the original name is no longer safe.
+    }
+  }
+
+  private async removeOwnedFile(path: string, expected: Stats) {
+    try {
+      // The unpredictable name and the inode tie cleanup to this operation,
+      // even when a directory changed while the exclusive open was pending.
+      await this.assertIdentity(path, expected);
+      await unlink(path);
+    } catch {
+      // Cleanup cannot take ownership of a replacement.
+    }
+  }
+
+  private async assertDirectoryIdentity(path: string, expected: Stats) {
+    await this.assertDirectories(path);
     await this.assertIdentity(path, expected);
-    await unlink(path);
   }
 
   private async assertIdentity(path: string, expected: Stats | undefined) {

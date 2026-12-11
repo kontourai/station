@@ -7,7 +7,7 @@ import { ProjectLibraryUploads } from '../project-library-uploads.js';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs/promises')>();
-  return { ...real, lstat: vi.fn(real.lstat) };
+  return { ...real, lstat: vi.fn(real.lstat), rename: vi.fn(real.rename) };
 });
 
 const makeTempDir = trackTempDirs();
@@ -54,3 +54,76 @@ test('Library delete refuses a different file identity and keeps the checked byt
   expect(await readFile(original, 'utf8')).toBe('Original note');
   expect(await readFile(other, 'utf8')).toBe('Independent note');
 });
+
+test('an asynchronous operator check finishes before inspecting the Library path', async () => {
+  const homeDir = makeTempDir('library-operator-check-');
+  const library = new ProjectLibraryUploads({ homeDir });
+  const project = library.folderFor('project');
+  const parent = join(project, 'notes');
+  const parked = join(project, 'parked');
+  const outside = join(homeDir, 'separate');
+  await library.write(
+    'project',
+    'notes/report.txt',
+    Buffer.from('Library report'),
+  );
+  await fs.mkdir(outside);
+  await fs.writeFile(join(outside, 'report.txt'), 'Separate report');
+  const observed = vi.mocked(fs.lstat);
+  observed.mockClear();
+  let inspectedBeforeAuthority = false;
+  await expect(
+    library.remove('project', 'notes/report.txt', async () => {
+      inspectedBeforeAuthority = observed.mock.calls.some(
+        ([path]) => path === parent,
+      );
+      await fs.rename(parent, parked);
+      await fs.symlink(outside, parent, 'dir');
+      return true;
+    }),
+  ).rejects.toThrow('Library path');
+  expect(inspectedBeforeAuthority).toBe(false);
+  expect(await fs.readFile(join(outside, 'report.txt'), 'utf8')).toBe(
+    'Separate report',
+  );
+  expect(await fs.readFile(join(parked, 'report.txt'), 'utf8')).toBe(
+    'Library report',
+  );
+});
+
+test.each(['remove', 'overwrite'] as const)(
+  'Library %s restores a different file moved to quarantine',
+  async (operation) => {
+    const library = new ProjectLibraryUploads({
+      homeDir: makeTempDir('library-quarantine-'),
+    });
+    const folder = library.folderFor('project');
+    const filename = join(folder, 'report.txt');
+    const prior = join(folder, 'original.txt');
+    const unrelated = join(folder, 'replacement.txt');
+    await library.write('project', 'report.txt', Buffer.from('Library report'));
+    await fs.writeFile(unrelated, 'Independent report');
+    const move = vi.mocked(fs.rename);
+    const rename = move.getMockImplementation()!;
+    move.mockImplementationOnce(async (source, destination) => {
+      await rename(source, prior);
+      await rename(unrelated, source);
+      await rename(source, destination);
+    });
+    try {
+      const result =
+        operation === 'remove'
+          ? library.remove('project', 'report.txt', () => true)
+          : library.write('project', 'report.txt', Buffer.from('New contents'));
+      await expect(result).rejects.toThrow('Library path changed');
+    } finally {
+      move.mockImplementation(rename);
+    }
+    expect(await fs.readFile(filename, 'utf8')).toBe('Independent report');
+    expect(await fs.readFile(prior, 'utf8')).toBe('Library report');
+    expect((await fs.readdir(folder)).sort()).toEqual([
+      'original.txt',
+      'report.txt',
+    ]);
+  },
+);

@@ -1,4 +1,11 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -7,12 +14,14 @@ import { ProjectLibraryUploads } from '../project-library-uploads.js';
 const makeTempDir = trackTempDirs();
 const failure = new Error('injected upload I/O failure');
 let failAt: 'writeFile' | 'sync' | 'close' | undefined;
+let beforeExclusiveOpen: (() => Promise<void>) | undefined;
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>();
   return {
     ...actual,
     open: async (...args: Parameters<typeof actual.open>) => {
+      if (args[1] === 'wx') await beforeExclusiveOpen?.();
       const handle = await actual.open(...args);
       if (args[1] !== 'wx') return handle;
       if (failAt === 'writeFile') {
@@ -33,6 +42,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
 afterEach(() => {
   failAt = undefined;
+  beforeExclusiveOpen = undefined;
 });
 
 test.each(['writeFile', 'sync', 'close'] as const)(
@@ -60,3 +70,33 @@ test.each(['writeFile', 'sync', 'close'] as const)(
     expect((await readdir(folder)).sort()).toEqual([otherUpload, target]);
   },
 );
+
+test('a changed upload folder leaves no temporary files beside the independent file', async () => {
+  const homeDir = makeTempDir('library-exclusive-open-');
+  const library = new ProjectLibraryUploads({ homeDir });
+  const folder = library.folderFor('project');
+  const parent = join(folder, 'notes');
+  const parked = join(folder, 'parked');
+  const separate = join(homeDir, 'separate');
+  await library.write(
+    'project',
+    'notes/report.txt',
+    Buffer.from('Library report'),
+  );
+  await mkdir(separate);
+  await writeFile(join(separate, 'report.txt'), 'Independent report');
+  beforeExclusiveOpen = async () => {
+    await rename(parent, parked);
+    await symlink(separate, parent, 'dir');
+  };
+  await expect(
+    library.write('project', 'notes/report.txt', Buffer.from('New contents')),
+  ).rejects.toThrow('Library path');
+  expect(await readdir(separate)).toEqual(['report.txt']);
+  expect(await readFile(join(separate, 'report.txt'), 'utf8')).toBe(
+    'Independent report',
+  );
+  expect(await readFile(join(parked, 'report.txt'), 'utf8')).toBe(
+    'Library report',
+  );
+});
