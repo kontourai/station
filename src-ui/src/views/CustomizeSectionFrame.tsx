@@ -139,7 +139,7 @@ function CustomizeSectionFrameInner({
   const named = creating || detail || published !== null;
   const focusProviderBreadcrumb =
     sectionId === 'providers' &&
-    detail &&
+    !navigationStore.captureLocation().pathname.endsWith('/new') &&
     navigationStore.adjacentLocation(-1)?.pathname === section.path;
   const eyebrow = useMemo(
     () => (

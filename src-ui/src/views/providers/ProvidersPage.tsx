@@ -302,7 +302,8 @@ export function ProvidersPage({
         return;
       }
       const link = [
-        ...(listRef.current?.querySelectorAll('a[href]') ?? []),
+        ...(listRef.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ??
+          []),
       ].find((row) => row.pathname === target.destination);
       if (
         link ||

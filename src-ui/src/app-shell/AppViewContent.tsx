@@ -371,10 +371,7 @@ function AppViewContentBody({
   }
   if (currentView.type === 'connections-model-edit') {
     return (
-      <CustomizeSectionFrame
-        sectionId="providers"
-        detail={currentView.id !== 'new'}
-      >
+      <CustomizeSectionFrame sectionId="providers">
         <ProviderSettingsView
           selectedProviderId={currentView.id}
           onNavigate={onNavigate}
@@ -384,7 +381,7 @@ function AppViewContentBody({
   }
   if (currentView.type === 'connections-subscription') {
     return (
-      <CustomizeSectionFrame sectionId="providers" detail>
+      <CustomizeSectionFrame sectionId="providers">
         <SubscriptionPage engineId={currentView.id} />
       </CustomizeSectionFrame>
     );
