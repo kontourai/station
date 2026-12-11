@@ -1,0 +1,7 @@
+{
+  "revision": "3f3456b605c09de3152f2e94af5ff6d89b7b93d1",
+
+  "notes": [
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Traced the Station-stamped tool completion through transcript projection, authority-bound placement, Board pin admission and the Session-authorized preview read. Phase 5B publishes and restores decisions on approval request events. Preview controls still act through Station chrome and the frame exposes no session or Board actions.","inputs":["docs/decisions/mcp-app-transcript-previews.md","packages/shared/src/runtime-event-projection.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/event-store.ts"]}
+  ]
+}
