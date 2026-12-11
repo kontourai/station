@@ -17,6 +17,7 @@ import {
   useSplitPaneExternalReturnFocus,
 } from '../components/split-pane-return-focus-context';
 import { useNavigation } from '../contexts/NavigationContext';
+import { navigationStore } from '../contexts/navigation-store';
 import {
   CONNECTION_SECTIONS,
   type ConnectionSectionId,
@@ -53,6 +54,10 @@ const SECTION_COPY: Readonly<
     subtitle: 'What agents can look up',
   },
 };
+
+function focusProviderLink(link: HTMLSpanElement | null) {
+  link?.focus({ preventScroll: true });
+}
 
 /** What an item's own page names in the frame's header, in place of the item. */
 interface CustomizeDetailHeader {
@@ -136,18 +141,28 @@ function CustomizeSectionFrameInner({
     null,
   );
   const named = creating || detail || published !== null;
+  const focusProviderBreadcrumb =
+    sectionId === 'providers' &&
+    !navigationStore.captureLocation().pathname.endsWith('/new') &&
+    navigationStore.adjacentLocation(-1)?.pathname === section.path;
   const eyebrow = useMemo(
     () => (
       <PageEyebrowTrail
         segments={[
           { label: 'Customize', onClick: () => navigate('/customize') },
           ...(named
-            ? [{ label: section.title, onClick: () => navigate(section.path) }]
+            ? [
+                {
+                  label: section.title,
+                  onClick: () => navigate(section.path),
+                  ref: focusProviderBreadcrumb ? focusProviderLink : undefined,
+                },
+              ]
             : []),
         ]}
       />
     ),
-    [navigate, named, section.title, section.path],
+    [navigate, named, focusProviderBreadcrumb, section.title, section.path],
   );
   usePageHeader({
     eyebrow,

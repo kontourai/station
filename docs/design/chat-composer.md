@@ -1129,10 +1129,10 @@ On desktop and mobile, a settled answer folds its tool activity into a summary. 
 the first to the last, and the narration between them, folds into a single
 summary where the first call was. The intent before it and the outcome after it
 stay visible. Opening the row reveals calls and narration in place, in their
-original order with Chat workspace on. A group with recorded timestamps
-shows when it started and how long it took. A failed call shows a short
-excerpt. **Show N earlier calls** reveals older settled calls in a running
-group. With the preview off, the row opens the tool call sheet. Files, UI blocks, MCP app preview candidates, runtime errors
+original order. A failed call shows a short excerpt. With the Chat workspace
+preview enabled, a group with recorded timestamps shows when it started and
+how long it took. In running groups, active calls appear last and **Show N
+earlier calls** reveals older settled calls. Files, UI blocks, MCP app preview candidates, runtime errors
 appearance proposal cards and calls still waiting on a grant stay outside the fold, and so does the last narration when no text
 follows the last call. While the turn is live it keeps the shape it streamed
 with. Tool calls linked to subagent cards keep their place in the transcript. On desktop and mobile, the activity on either side of these cards folds separately.

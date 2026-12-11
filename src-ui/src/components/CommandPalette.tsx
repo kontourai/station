@@ -17,9 +17,11 @@ import {
   type CSSProperties,
   createContext,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -61,6 +63,10 @@ import { openConnectionsModal } from '../lib/connectionModalEvents';
 import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
 import { openNewChatDraft } from '../lib/newChatIntent';
 import { requestReportProblem } from '../lib/reportProblemEvents';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../lib/startup-presentation';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
@@ -158,6 +164,7 @@ export function CommandPalettePanel({
   bounds,
   coarsePointer = false,
   sheet = false,
+  searchRef,
   restoreFocusOnClose,
   children,
 }: {
@@ -167,18 +174,24 @@ export function CommandPalettePanel({
   bounds?: Pick<CSSProperties, 'top' | 'left' | 'width' | 'height'>;
   coarsePointer?: boolean;
   sheet?: boolean;
+  searchRef: RefObject<HTMLInputElement | null>;
   restoreFocusOnClose?: boolean;
   children: ReactNode;
 }) {
   const overlay = useContext(PaletteOverlayContext);
   if (!overlay)
     throw new Error('CommandPalettePanel needs CommandPaletteOverlay');
+  useLayoutEffect(() => {
+    if (initialStartupIsActive())
+      return afterInitialStartup(() => searchRef.current?.focus());
+  }, [searchRef]);
   return (
     <ResponsiveDialogSurface
       layer="popover"
       historyMode="none"
       sheetGesture={false}
-      preserveInitialFocus
+      initialFocusRef={searchRef}
+      initialFocusPolicy="always"
       restoreFocusOnClose={restoreFocusOnClose}
       onClose={overlay.onClose}
       ariaLabel={label}
@@ -345,6 +358,7 @@ export function CommandPalette() {
   // What was typed, and the text the palette searches for. A leading `>` asks
   // for actions only (`navigation-22` 6) and is not part of the search.
   const [rawQuery, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const { text: query, actionsOnly } = parsePaletteQuery(rawQuery);
   const [activeIndex, setActiveIndex] = useState(0);
   const [debouncedMessageQuery, setDebouncedMessageQuery] = useState('');
@@ -1546,6 +1560,7 @@ export function CommandPalette() {
       />
       <CommandPalettePanel
         sheet={isMobileLayout}
+        searchRef={searchRef}
         label={
           connectedSearch ? 'Search connected Stations' : 'Command palette'
         }
@@ -1569,11 +1584,7 @@ export function CommandPalette() {
           <div className="command-palette__search-field">
             {SearchIcon}
             <input
-              // The palette is a modal the user explicitly summoned to type
-              // into; landing anywhere else would be the surprise. Focus is
-              // returned to the opener on close.
-              // biome-ignore lint/a11y/noAutofocus: user-invoked modal whose sole purpose is this input.
-              autoFocus
+              ref={searchRef}
               className="command-palette__input"
               type="text"
               role="combobox"

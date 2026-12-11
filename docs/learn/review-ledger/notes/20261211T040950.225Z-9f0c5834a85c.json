@@ -1,0 +1,7 @@
+{
+  "revision": "e0ffb350c2919f9b4b5786679d0f618c8eba5000",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the transcript test delta against the approval, denial and policy outcome assertions. The changed case exercises a completed group with a failed call in both preview modes. Approval and denial fixtures and assertions are unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/__tests__/ChatMessageList.mobileTurnFold.test.tsx"]}
+  ]
+}
