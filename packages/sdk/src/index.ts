@@ -1631,6 +1631,7 @@ export {
   useRequestTaskCodeReviewMutation,
   useTaskCodeReviewQuery,
 } from './query-domains/taskCodeReview.js';
+export { useTaskRemoteDelegationsQuery } from './query-domains/taskRemoteDelegations';
 export {
   fetchTaskCaptureContent,
   fetchTaskCaptureSessions,

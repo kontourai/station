@@ -935,6 +935,22 @@ describe('delegated task result delivery (#3158)', () => {
       });
       expect(postAttempts).toHaveLength(1);
       expect(readAttempts).toHaveLength(0);
+      expect(beforeRestart.store.list(OWNER, PARENT)).toEqual({
+        attempts: [
+          {
+            attemptId: postAttempts[0],
+            environmentId,
+            evidence: { state: 'unknown' },
+          },
+        ],
+        more: false,
+      });
+      expect(
+        beforeRestart.store.list('another-owner', PARENT).attempts,
+      ).toEqual([]);
+      expect(
+        beforeRestart.store.list(OWNER, 'another-parent').attempts,
+      ).toEqual([]);
 
       first.delivery.stop();
       await first.delivery.idle();
@@ -1013,6 +1029,27 @@ describe('delegated task result delivery (#3158)', () => {
       expect(restarted.starts[0]?.text).not.toContain(
         'the unrelated later result',
       );
+      expect(afterRestart.store.list(OWNER, PARENT)).toEqual({
+        attempts: [
+          {
+            attemptId: postAttempts[0],
+            environmentId,
+            evidence: {
+              state: 'accepted',
+              taskId,
+              turnId,
+              result: {
+                outcome: 'completed',
+                text: expect.stringContaining('\n> the original result'),
+              },
+            },
+          },
+        ],
+        more: false,
+      });
+      expect(
+        JSON.stringify(afterRestart.store.list(OWNER, PARENT)),
+      ).not.toContain('the unrelated later result');
       await vi.advanceTimersByTimeAsync(60_000);
       expect(postAttempts).toHaveLength(1);
       expect(readAttempts).toHaveLength(1);
