@@ -197,11 +197,11 @@ describe('UsageStatsPanel period selector', () => {
       render(<UsageStatsPanel />);
       if (estimatedCostUsd === undefined)
         expect(screen.getAllByText('Not reported')).toHaveLength(1);
-      else expect(screen.getByText('$0.00')).toBeTruthy();
+      else expect(screen.getByText('$0.00 est.')).toBeTruthy();
       selectPeriod('30 days');
       if (estimatedCostUsd === undefined)
         expect(screen.getAllByText('Not reported')).toHaveLength(1);
-      else expect(screen.getByText('$0.00')).toBeTruthy();
+      else expect(screen.getByText('$0.00 est.')).toBeTruthy();
     },
   );
   test('defaults to All time, reading the lifetime fields', () => {
@@ -213,7 +213,7 @@ describe('UsageStatsPanel period selector', () => {
     // Lifetime cards, including the figures only the lifetime store carries.
     expect(screen.getByText('Conversations')).toBeTruthy();
     expect(screen.getByText('40')).toBeTruthy();
-    expect(screen.getByText('$20.00')).toBeTruthy();
+    expect(screen.getByText('$20.00 est.')).toBeTruthy();
     // The all-time view fetches no range and renders no daily chart.
     expect(sdkState.calls).toHaveLength(0);
     expect(document.querySelector('.usage-trend')).toBeNull();
@@ -242,13 +242,13 @@ describe('UsageStatsPanel period selector', () => {
     selectPeriod('30 days');
     // The server's range sums.
     expect(screen.getByText('12')).toBeTruthy();
-    expect(screen.getByText('$1.23')).toBeTruthy();
+    expect(screen.getByText('$1.23 est.')).toBeTruthy();
     expect(screen.getByText('2/30')).toBeTruthy();
     expect(screen.queryByText('Avg/Message')).toBeNull();
     // The dishonest-completeness case: the lifetime totals — which include
     // engine sessions daily history cannot see — must not appear as period
     // figures.
-    expect(screen.queryByText('$20.00')).toBeNull();
+    expect(screen.queryByText('$20.00 est.')).toBeNull();
     expect(screen.queryByText('400')).toBeNull();
     // Conversations has no daily dimension, so no Conversations card may sit
     // under a period selector claiming to scope it.
@@ -305,12 +305,12 @@ describe('UsageStatsPanel period selector', () => {
   test('the lifetime breakdowns do not change with the period, and say so', () => {
     sdkState.ranged.data = buildRangedData();
     render(<UsageStatsPanel />);
-    const lifetimeRow = () => screen.getByText('100 msgs · $5.00');
+    const lifetimeRow = () => screen.getByText('100 msgs · $5.00 est.');
     expect(lifetimeRow()).toBeTruthy();
     selectPeriod('30 days');
     // Identical breakdown figures — the selector does not filter them...
     expect(lifetimeRow()).toBeTruthy();
-    expect(screen.getByText('50 msgs · $2.00')).toBeTruthy();
+    expect(screen.getByText('50 msgs · $2.00 est.')).toBeTruthy();
     //...and the section now says so instead of silently sitting under the
     // selector.
     expect(
@@ -336,10 +336,10 @@ describe('UsageStatsPanel period selector', () => {
       titles.filter((title) => title?.includes('No activity recorded')),
     ).toHaveLength(28);
     expect(
-      titles.some((title) => title?.includes('$0.5000 · 3 messages')),
+      titles.some((title) => title?.includes('$0.5000 est. · 3 messages')),
     ).toBe(true);
     expect(
-      titles.some((title) => title?.includes('$0.7300 · 9 messages')),
+      titles.some((title) => title?.includes('$0.7300 est. · 9 messages')),
     ).toBe(true);
     // No absent day claims a measurement.
     for (const title of titles) {

@@ -89,7 +89,11 @@ test('a missing required Home module opens the plugin manager before any plugin 
       timeout: 20_000,
     });
     expect(failedLoads).toBeGreaterThan(0);
-    await expect(page.getByText(/Home couldn't load\./)).toBeVisible();
+    await expect(
+      page.getByText("Home couldn't load. Plugin browser code is paused.", {
+        exact: true,
+      }),
+    ).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Installed plugins' }),
     ).toBeVisible();

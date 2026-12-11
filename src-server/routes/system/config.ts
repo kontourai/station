@@ -160,6 +160,16 @@ import {
 
 /** #4521: a telemetry raise refused because the managed policy turned it off. */
 const MANAGED_TELEMETRY_OFF = 'MANAGED_TELEMETRY_OFF';
+const STATION_SAFETY_OWNER_REQUIRED = 'STATION_SAFETY_OWNER_REQUIRED';
+const STATION_SAFETY_KEYS = [
+  'defaultApprovalMode',
+  'approvalGuardian',
+  'defaultWorkspaceIsolation',
+  'noProjectChatFolder',
+  'confinedNetwork',
+  'registryTrust',
+  'mcpUiHost',
+] satisfies readonly (keyof AppConfig)[];
 
 /**
  * Legacy-file projection only. New application authority is private SQLite.
@@ -1538,6 +1548,12 @@ export function createConfigRoutes(
           ) {
             throw new Error(FULL_ACCESS_DEFAULT_NOT_GRANTED);
           }
+          if (
+            changesAny(accepted, current, STATION_SAFETY_KEYS) &&
+            !isOperatorInPersonNotAgent(c.req.raw)
+          ) {
+            throw new Error(STATION_SAFETY_OWNER_REQUIRED);
+          }
           for (const publisher of lowerings) {
             try {
               await onTelemetryTierLowering?.(
@@ -1689,6 +1705,22 @@ export function createConfigRoutes(
         configurationMutationStatus(mutation.activation, 200),
       );
     } catch (error: unknown) {
+      if (
+        error instanceof Error &&
+        error.message === STATION_SAFETY_OWNER_REQUIRED
+      ) {
+        logRefusal('station_safety_owner_required');
+        return c.json(
+          {
+            success: false,
+            code: COMMAND_NOT_GRANTED_CODE,
+            error:
+              'Only this Station’s owner can change its permissions and safety settings.',
+            persisted: false,
+          },
+          403,
+        );
+      }
       if (error instanceof TelemetryConsentRecoveryPendingError) {
         logger.error('A usage-sharing choice could not be undone.', { error });
         return c.json(

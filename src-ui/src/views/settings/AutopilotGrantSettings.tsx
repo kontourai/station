@@ -1,5 +1,6 @@
 import {
   AUTOPILOT_DEFAULT_DURATION_SECONDS,
+  AUTOPILOT_MAX_DURATION_SECONDS,
   AUTOPILOT_PREVIEW_ID,
   type AutopilotGrant,
   type AutopilotPosture,
@@ -54,6 +55,26 @@ function useAutopilotPreviewEnabled(): boolean {
   );
 }
 
+export function useAutopilotStatus() {
+  const authority = useHostRequestAuthorityScope();
+  const grants = useQuery({
+    enabled: Boolean(authority),
+    queryKey: ['autopilot-grants', authority?.apiBase, authority?.authorityKey],
+    queryFn: ({ signal }) =>
+      readAutopilotPayload<AutopilotListPayload>(
+        getJson(`${authority?.apiBase}${PATH}`, {
+          requestScope: authority,
+          signal,
+        }),
+      ),
+    retry: false,
+  });
+  if (!authority || grants.isError) return 'Unavailable';
+  if (!grants.data) return <SkeletonBlock label="Reading Autopilot status" />;
+  if (grants.data.managedBlocked) return 'Managed';
+  return grants.data.data.length > 0 ? 'On' : 'Off';
+}
+
 function formatExpiry(expiresAt: number | null): string {
   if (expiresAt === null) return 'Until restart';
   return `Ends ${new Date(expiresAt).toLocaleTimeString()}`;
@@ -64,8 +85,59 @@ const CHAT_DURATION_OPTIONS = [
   { seconds: 3600, label: '1 hour' },
   { seconds: 14_400, label: '4 hours' },
   { seconds: 21_600, label: '6 hours' },
-  { seconds: 86_400, label: '24 hours' },
+  { seconds: AUTOPILOT_MAX_DURATION_SECONDS, label: '24 hours' },
 ] as const;
+
+const AUTOPILOT_DESCRIPTION =
+  'Full access for a while, then back to your mode.';
+const CHAT_AUTOPILOT_SCOPE =
+  'This chat and the work it starts. Safety limits stay on.';
+
+export function DraftAutopilotSection({
+  selection,
+  blocked,
+}: {
+  selection?: { seconds?: number; onPick: (seconds?: number) => void };
+  blocked: boolean;
+}) {
+  const previewEnabled = useAutopilotPreviewEnabled();
+  if (!previewEnabled) return null;
+  return (
+    <div className="composer-mode-sheet__notes">
+      <strong>Autopilot</strong>
+      <span>
+        {AUTOPILOT_DESCRIPTION} {CHAT_AUTOPILOT_SCOPE}
+      </span>
+      {selection && !blocked ? (
+        <fieldset
+          className="composer-mode-sheet__duration"
+          aria-label="Autopilot duration"
+        >
+          {CHAT_DURATION_OPTIONS.map(({ seconds, label }) => (
+            <Button
+              key={seconds}
+              size="sm"
+              aria-pressed={selection.seconds === seconds}
+              onClick={() =>
+                selection.onPick(
+                  selection.seconds === seconds ? undefined : seconds,
+                )
+              }
+            >
+              {label}
+            </Button>
+          ))}
+        </fieldset>
+      ) : (
+        <span>
+          {blocked
+            ? 'Managed by your organization.'
+            : 'Choose a duration after the chat starts.'}
+        </span>
+      )}
+    </div>
+  );
+}
 
 function formatRemaining(expiresAt: number | null, now: number): string {
   if (expiresAt === null) return 'until restart';
@@ -243,8 +315,7 @@ export function AutopilotPostureControl({
               </>
             ) : (
               <span>
-                Auto-allows routine prompts in this chat and the work it starts.
-                The workspace sandbox stays on.
+                {AUTOPILOT_DESCRIPTION} {CHAT_AUTOPILOT_SCOPE}
               </span>
             )}
           </div>

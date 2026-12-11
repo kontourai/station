@@ -303,6 +303,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
             updated,
             undefined,
             {
+              conversationTitle: item.title,
               // A later selection retires focus, not history for this authority.
               isCurrent: () =>
                 latest.current.authorityKey === authorityKey &&

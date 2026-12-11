@@ -2,3 +2,7 @@
   display: inline-flex;
   margin-inline-start: calc(var(--k-space-1) * 1.5);
 }
+
+.tag.engine-chip__pill {
+  color: color-mix(in srgb, var(--k-text) 50%, var(--k-text-muted));
+}

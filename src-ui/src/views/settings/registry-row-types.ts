@@ -17,6 +17,7 @@ import type { PendingOverrideChange } from './SettingInheritanceLayers';
 export interface RegistryRowComponentProps {
   definition: SettingDefinition;
   value: unknown;
+  readOnly?: boolean;
   provenance?: SettingProvenanceEntry;
   onChange: (value: unknown) => void;
   /**
