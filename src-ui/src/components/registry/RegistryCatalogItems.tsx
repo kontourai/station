@@ -4,6 +4,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { IntegrationGlyph } from '../icons/IntegrationGlyph';
 import { SkeletonBlock } from '../state';
+import { Tag } from '../Tag';
 import {
   type RegistryLayoutAction,
   RegistryLayoutActions,
@@ -81,7 +82,7 @@ export function RegistryCatalogDetail({
       />
       {source && (
         <div className="page__meta-row">
-          <span className="page__meta-pill">{source}</span>
+          <Tag>{source}</Tag>
         </div>
       )}
       {item.source && item.catalog && (
@@ -191,7 +192,7 @@ export function RegistryCatalogCard({
       )}
       <div className="page__card-footer">
         <div className="page__meta-row">
-          {source && <span className="page__meta-pill">{source}</span>}
+          {source && <Tag>{source}</Tag>}
           {tab === 'integrations' && item.mcpServer && (
             <McpQualificationBadge listing={item.mcpServer} />
           )}

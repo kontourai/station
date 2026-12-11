@@ -294,26 +294,6 @@
   color: var(--accent-primary);
 }
 
-.app-toolbar__notification-badge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--st-radius-pill);
-  /* Danger as a solid fill under white text is --error-fill's job, not
-     --status-error's: --status-error aliases the FOREGROUND token, and white
-     on dark's #ff6b6b measures 2.78:1 (station#1125's exact defect, reached
-     via the alias rather than via --error-text, which is why the #1125 sweep
-     did not reach it). --error-fill is 4.98:1 in both themes. */
-  background: var(--error-fill);
-  color: white;
-  font-size: var(--k-text-xs);
-  font-weight: var(--st-w-strong);
-  line-height: 1;
-}
-
 /* A held status dot must reach the name hint rather than WebKit's
    text-selection callout. Keep scrolling and pinch zoom available. */
 .app-toolbar__conn {
@@ -1361,7 +1341,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The next-send destination stays visible while Run setup is closed. */
+/* The next-send destination stays visible while composer settings is closed. */
 .chat-input__next-turn-notice,
 .chat-input__composer-notice {
   display: block;
@@ -2182,8 +2162,8 @@
   flex: 0 0 auto;
 }
 /* A phone's empty draft has nothing to send or steer, so Send and its
-   Steer/Queue segment take no room until there is text: the toolbar's Run
-   setup label gets the width. Stop trails them, so it does not move when
+   Steer/Queue segment take no room until there is text: the toolbar's
+   composer settings label gets the width. Stop trails them, so it does not move when
    they appear. */
 .chat-input__submit-controls[data-concealed] {
   display: none;
@@ -2503,9 +2483,13 @@
 }
 
 .chat-input__activity > .agent-schedule-notes {
-  flex: 1 1 100%;
+  flex: 1 1 0;
   min-width: 0;
   margin: 0;
+}
+
+.chat-input__activity > .agent-schedule-notes:has(.agent-schedule-card) {
+  flex-basis: 100%;
 }
 
 .chat-input__activity .agent-schedule-notes__note,

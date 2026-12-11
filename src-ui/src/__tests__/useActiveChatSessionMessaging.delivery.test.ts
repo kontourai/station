@@ -8,7 +8,8 @@
  */
 
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
-import { act, renderHook } from '@testing-library/react';
+import { QueryClient, useQuery } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   conversationCapabilitiesFromAuthority,
@@ -27,6 +28,7 @@ const sendExecutionMessageMock = vi.fn();
 const getTurnDeliveryMock = vi.fn();
 const interruptMock = vi.fn();
 const getQueryDataMock = vi.fn();
+const invalidateQueriesMock = vi.fn();
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
   sendExecutionMessage: (...args: unknown[]) =>
@@ -69,6 +71,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useInvalidateQuery: () => vi.fn(),
     useQueryClient: () => ({
       getQueryData: (...args: unknown[]) => getQueryDataMock(...args),
+      invalidateQueries: (...args: unknown[]) => invalidateQueriesMock(...args),
     }),
     interruptOrchestrationTurn: (...args: unknown[]) => interruptMock(...args),
     isProvablyNotSent: actual.isProvablyNotSent,
@@ -300,6 +303,60 @@ describe('useSendMessage: durable before the request', () => {
       );
     },
   );
+
+  it('refreshes the open patch review for the accepted execution Session after a handoff', async () => {
+    const executionSessionId = 'post-handoff-session';
+    activeChatsStore.updateChat(chat, {
+      stationBinding: peerConnection.binding,
+      currentSessionId: executionSessionId,
+      executionOnCurrentStation: true,
+    });
+    const queryClient = new QueryClient();
+    invalidateQueriesMock.mockImplementationOnce((filters) =>
+      queryClient.invalidateQueries(filters),
+    );
+    const queryKey = [
+      'turn-checkpoint-diff',
+      peerConnection.targetApiBase,
+      peerConnection.requestScope.authorityKey,
+      executionSessionId,
+      'reviewed-turn',
+      true,
+    ];
+    const clientTurnId = 'turn-with-patch-comment';
+    let sentWith: string | undefined;
+    const readReview = vi.fn(async () => ({ sentWith }));
+    const review = renderHook(() =>
+      useQuery(
+        { queryKey, queryFn: readReview, staleTime: Infinity },
+        queryClient,
+      ),
+    );
+    await waitFor(() => expect(review.result.current.isSuccess).toBe(true));
+    expect(review.result.current.data?.sentWith).toBeUndefined();
+    sendExecutionMessageMock.mockImplementationOnce(async () => {
+      sentWith = clientTurnId;
+      return { ...receipt(), sessionId: executionSessionId };
+    });
+    const { result } = renderHook(() => useSendMessage('http://host.test'));
+    await act(async () => {
+      expect(
+        await result.current(
+          chat,
+          'codex',
+          chat,
+          'Review.\n\nPatch comment fixture',
+          undefined,
+          undefined,
+          clientTurnId,
+          { connection: peerConnection },
+        ),
+      ).toBe(true);
+    });
+    await waitFor(() =>
+      expect(review.result.current.data?.sentWith).toBe(clientTurnId),
+    );
+  });
 
   it('issues a peer send through its pinned principal and target catalog, with peer-owned durable evidence', async () => {
     activeChatsStore.updateChat(chat, {

@@ -244,8 +244,10 @@ not one. The CSS ratchet
 reads CSS number syntax, exponents included (`1e2%`, `7e2`).
 
 `npm run ui-css-slop:ratchet` checks each stylesheet for new class roots
-ending in `-pill`, `-badge` or `-chip`, including roots used only by their
-modifiers or elements. Use `StatusChip`, `Tag` or `Count` for the shared
+ending in `-pill`, `-badge` or `-chip`, BEM elements such as `__chip`, and
+bare roots such as `.badge`. It also sees suffixed roots such as `.foo-pill-sm`
+and camelCase roots such as `.fooChip` in the shell, SDK, Connect and pane
+stylesheets. Use plural names such as `__chips` for containers of shared chips. Use `StatusChip`, `Tag` or `Count` for the shared
 appearance. When a root goes away, `npm run ui-css-slop:ratchet -- --update`
 removes it from the baseline. The update command rejects new roots.
 
@@ -261,8 +263,8 @@ feature-specific geometry are not blanket utility conversions.
 and CSS, including untracked non-ignored source. Its baseline names each
 inherited file/signature: new legacy-token references (pre-`--k-*` families:
 space, text, radius, font, background, border, accent, color, status and shadow), standard-action
-native-button recipes, native `dialog`/`alertdialog` shells, JSX literals
-`role="alert"` outside the canonical owner, alerts that hold their own button
+native-button recipes, native `dialog`/`alertdialog` shells, literal alert
+roles outside the canonical owner, alerts that hold their own button
 (`alert-with-action`), a native `select` (`raw-select`), a solid fill
 that reads the kit action token instead of `--st-accent` (`kit-accent-fill`) and a
 callout whose action is a primary button (`callout-action:…:primary`) or holds a
@@ -270,8 +272,10 @@ second control (`callout-action:…:extra`, one per extra control) fail. The two
 are counted separately, so a baselined callout that gains a control fails even
 though its inherited primary is already in the baseline. Each finding prints its own fix.
 Use `ReadFailure` for failed reads and `ErrorState` for other errors, with one
-next step where the surface can offer recovery. The gate prints the current
-alert count and its baseline. Reduce the file counts as alerts migrate.
+next step where the surface can offer recovery. The alert scan also covers
+Connect React source, conditional and local constant role values, JSX prop
+spreads, `createElement` props and DOM role writes in TypeScript. The gate prints the
+current alert count and its baseline. Reduce the file counts as alerts migrate.
 Native switches, menu triggers, ordinary
 geometry and literal code examples are not rejected solely for using native
 elements. A passing scan is not rendered-layout, accessibility or behavioral

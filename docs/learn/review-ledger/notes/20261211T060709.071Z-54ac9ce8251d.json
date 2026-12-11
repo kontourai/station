@@ -1,0 +1,9 @@
+{
+  "revision": "b8d45d964925aa95c214059d8bb877affc7c5497",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the consolidated reply composer against ChatInputArea and ComposerRunControl. Chat settings is the settings dialog in both modes, Model opens Agent & model, and the preview keeps its agent-scoped catalog and Agent handoff.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the consolidated reply and New Task composer controls. Chat settings contains the Agent choice and Return in chat, while the Model choice opens the Agent & model picker.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

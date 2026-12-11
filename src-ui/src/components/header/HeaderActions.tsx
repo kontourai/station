@@ -8,7 +8,7 @@ import {
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
 import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
-import { telemetry, useEngineConnectionsQuery } from '@kontourai/station-sdk';
+import { telemetry } from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterHomeStartPaint } from '../../app-shell/after-home-paint';
@@ -36,6 +36,7 @@ import type { NavigationView } from '../../types';
 import { needsYouAttentionTotal } from '../../utils/attention';
 import { resolveAgentExecution } from '../../utils/execution';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
+import { Count } from '../Count';
 import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
@@ -77,7 +78,6 @@ const loadOverflowMenu = () =>
 
 // Home's composer shares these dependencies with Help.
 const helpLaunch = {
-  useEngineConnections: () => useEngineConnectionsQuery().data,
   selectTarget: selectHelpPromptTarget,
   resolveExecution: resolveAgentExecution,
   track: (
@@ -624,34 +624,15 @@ export function HeaderActions({
               weight a single decision rather than three. */}
           <BellGlyph />
           {notificationBadge && (
-            /* #1132: capped at "9+", because this badge is an in-flow flex
-               child of a `flex-shrink: 0` row (`.app-toolbar__actions`), so
-               its content width is row width. `min-width: 18px; padding: 0 5px`
-               (control-surfaces.css) is a FLOOR, not a ceiling: measured in a real
-               Chromium page with the real stylesheets, the badge renders 18px
-               at one digit, 23.91px at "99", 28.59px at three digits and
-               35.58px at four — and every pixel past 18 pushes the trailing
-               controls closer to the viewport edge, which is the whole subject
-               of #1132. Capping bounds it at the two-character worst case
-               ("9+" measures 23.80px, just inside "99"), which is what makes
-               the breakpoint in control-surfaces.css a derived bound rather than an
-               assumption about how many notifications a person has.
-
-               The exact count is not lost: it is in this button's accessible
-               name (`${notificationLabel}, ${notificationBadge.label}` above,
-               "N need attention"), and the panel the button opens lists them.
-               What the cap does cost: above nine, the visible "9+" is no
-               longer a substring of that name, where the uncapped count was.
-               The NAME — "Notifications" — still is, and the badge reads as a
-               status indicator rather than as the control's label, so the
-               speech-input pairing WCAG 2.5.3 asks for still holds on the
-               label itself.
-               Capped HERE rather than in `destination-registry.ts` because it
-               is this ROW that has no room — `DestinationBadge.count` stays
-               the true count for any surface that can afford to print it. */
-            <span className="app-toolbar__notification-badge">
-              {notificationBadge.count > 9 ? '9+' : notificationBadge.count}
-            </span>
+            // The two-character cap bounds the toolbar width (#1132).
+            // The enclosing button names the exact count.
+            <Count
+              tone="danger"
+              aria-hidden
+              value={
+                notificationBadge.count > 9 ? '9+' : notificationBadge.count
+              }
+            />
           )}
         </button>
         {(showNotifications || hasOpenedNotifications) && (

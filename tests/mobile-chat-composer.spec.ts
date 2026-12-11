@@ -33,10 +33,7 @@ import {
   profileJourney,
 } from './helpers/journey-profile';
 import { mockLongTranscriptConversation } from './helpers/long-transcript-conversation';
-import {
-  composerModelTrigger,
-  MODEL_PICKER_NAME,
-} from './helpers/model-picker';
+import { composerModelTrigger, modelPicker } from './helpers/model-picker';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
@@ -276,9 +273,12 @@ async function openComposer(
   await expect(textarea).toBeVisible({ timeout: 15_000 });
   if (agentSlug === 'claude') {
     const composer = page.locator('.chat-input').filter({ has: textarea });
-    await expect(await composerModelTrigger(composer)).toContainText(
-      'Selected Test Model',
-    );
+    await expect(
+      await composerModelTrigger(
+        composer,
+        'Agent & model: Claude, Selected Test Model',
+      ),
+    ).toContainText('Selected Test Model');
     await expect(
       await runSetupControl(composer, (panel) =>
         panel.getByRole('button', { name: /^Approval mode:/ }),
@@ -3937,7 +3937,7 @@ test('an iPhone 15 portrait inset is honoured once by the maximized chat', async
 test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
   test.use({ hasTouch: true, isMobile: true });
   for (const theme of ['dark', 'light']) {
-    test(`landscape typing keeps Run setup in the send row in ${theme}`, async ({
+    test(`landscape typing keeps Composer settings in the send row in ${theme}`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width: 852, height: 393 });
@@ -3965,7 +3965,7 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
       await trigger.click();
       await expect(
         page.getByRole('dialog', {
-          name: 'Agent & model',
+          name: 'Run settings',
           exact: true,
         }),
       ).toBeVisible();
@@ -4012,7 +4012,7 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
       await trigger.click();
       await expect(
         page.getByRole('dialog', {
-          name: 'Agent & model',
+          name: 'Run settings',
           exact: true,
         }),
       ).toBeVisible();
@@ -4118,7 +4118,11 @@ test('a narrow reader rests the draft and keeps it editable above the keyboard',
   await expect(draft).not.toBeFocused();
   await transcript.hover();
   await page.mouse.wheel(0, -480);
-  await expect(composer.getByRole('button', { name: 'Latest' })).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Chat dock', exact: true })
+      .getByRole('button', { name: 'Scroll to bottom', exact: true }),
+  ).toBeVisible();
   await expect.poll(draftHeight).toBeLessThan(editingHeight - 16);
 
   await draft.focus();
@@ -4551,7 +4555,7 @@ for (const viewport of [
     await closeRunSetup(page);
     await expect(
       page.getByRole('dialog', {
-        name: 'Agent & model',
+        name: 'Run settings',
         exact: true,
       }),
     ).toBeHidden();
@@ -5123,7 +5127,7 @@ test('mobile model provider filters keep a non-overlapping horizontal rail (#226
   expect(modelHit).toBe(true);
   await modelButton.click();
 
-  const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
+  const picker = modelPicker(page);
   const providerRail = picker.getByRole('navigation', {
     name: 'Model collections',
   });
@@ -5557,7 +5561,7 @@ for (const width of [320, 390, 600]) {
     );
     await expect(controls).toHaveCount(3);
     const railBox = await page
-      .getByRole('dialog', { name: 'Agent & model', exact: true })
+      .getByRole('dialog', { name: 'Run settings', exact: true })
       .boundingBox();
     expect(railBox).not.toBeNull();
     for (const control of await controls.all()) {
@@ -6717,7 +6721,8 @@ for (const width of [320, 390, 1280]) {
       );
       const model = await runSetupControl(activeComposer, (panel) =>
         panel.getByRole('button', {
-          name: /^Engine & model: Claude Selected Test Model/,
+          name: 'Agent & model: Claude, Selected Test Model',
+          exact: true,
         }),
       );
       await expect(agent.locator('.chat-input__agent-name')).toHaveText(
@@ -6727,13 +6732,10 @@ for (const width of [320, 390, 1280]) {
       await expect(model.locator('.chat-input__model-name')).toHaveText(
         'Selected Test Model',
       );
-      await expect(model).toHaveAttribute(
-        'title',
-        /^Engine & model: Claude Selected Test Model/,
-      );
+      await expect(model).toHaveAccessibleDescription('(agent default)');
       const bounds = (await page
         .getByRole('dialog', {
-          name: 'Agent & model',
+          name: 'Run settings',
           exact: true,
         })
         .boundingBox())!;
@@ -6774,8 +6776,13 @@ for (const width of [320, 390, 1280]) {
       await page.locator('.chat-input').screenshot({
         path: testInfo.outputPath(`composer-${width}-${theme}.png`),
       });
-      await (await composerModelTrigger(activeComposer)).click();
-      const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
+      await (
+        await composerModelTrigger(
+          activeComposer,
+          'Agent & model: Claude, Selected Test Model',
+        )
+      ).click();
+      const picker = modelPicker(page);
       await expect(picker).toBeVisible();
       await picker.getByRole('button', { name: 'Close model picker' }).click();
       await expect(picker).toBeHidden();

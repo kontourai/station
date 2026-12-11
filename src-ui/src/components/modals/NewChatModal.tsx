@@ -39,7 +39,6 @@ import {
   useWorktreeBaseRefresh,
   worktreeBaseNoteForStation,
 } from '../../hooks/startContext';
-import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import {
@@ -2988,7 +2987,6 @@ export function NewChatModal({
             <React.Suspense
               fallback={
                 <ModelPickerDialogFrame
-                  title={chatWorkspace ? AGENT_MODEL_LABEL : undefined}
                   onClose={() => setModelPickerAgent(null)}
                   returnFocusTarget={modelPickerTrigger.current}
                 >
@@ -2997,7 +2995,6 @@ export function NewChatModal({
               }
             >
               <SessionModelPicker
-                title={chatWorkspace ? AGENT_MODEL_LABEL : undefined}
                 returnFocusTarget={modelPickerTrigger.current}
                 models={modelPickerModels}
                 agentEngineScoped={chatWorkspace}

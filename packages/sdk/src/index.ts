@@ -1769,6 +1769,13 @@ export {
   SESSION_EVENT_WINDOW_UNSUPPORTED_RETRY_MS,
 } from './sessionEventWindowCapability';
 export {
+  fetchStandingAgentInventory,
+  type StandingAgentInventoryEntry,
+  type StandingAgentInventoryRead,
+  useStandingAgentInventory,
+  useStationReadScope,
+} from './standing-agent-inventory';
+export {
   bindStarterWork,
   clearStarterWorkBinding,
   getStarterInspectionCandidate,
@@ -1841,6 +1848,16 @@ export type {
   TTSProvider,
   VisibleOn,
 } from './voice/types.js';
+export {
+  projectWorkLanes,
+  useWorkLanes,
+  WORK_LANE_LABELS,
+  type WorkLaneId,
+  type WorkLaneObservation,
+  type WorkLaneProjection,
+  type WorkLanesStore,
+  type WorkLaneThread,
+} from './work-lanes';
 export type {
   WorkReferenceOwnerAdapter,
   WorkReferenceResolution,

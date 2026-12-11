@@ -267,6 +267,7 @@ export const PROVIDER_FAILURE_KINDS = {
   async_event_queue_consumer_conflict: 'conflict',
   foreground_invocation_unavailable: 'conflict',
   delegation_attempt_capacity: 'busy',
+  delegation_attempt_indeterminate: 'indeterminate',
   create_request_capacity: 'busy',
   create_request_conflict: 'conflict',
   create_request_indeterminate: 'indeterminate',

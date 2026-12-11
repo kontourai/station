@@ -41,8 +41,12 @@ system row with a fixed label, drawn as a quiet line, and the UI handler
 leaves it to the projection. The ACP mapper drops an engine notification in a
 marker namespace, so only Station mints one. A marker never splits a turn: one that arrives
 during a turn is held until the turn closes and follows its single answer row,
-so the turn keeps its canonical id and answer eligibility. One table entry binds and renders a tuple; the
-label never comes from the engine payload. Claude task registry/settled
+so the turn keeps its canonical id and answer eligibility. Consecutive Claude
+task notices can share a provider turn before any reply or tool activity. Their
+markers appear immediately. The projection also uses these marker labels when
+it encounters a notice stored as prompt text by an older Claude import. One table
+entry binds and renders a tuple. The label never comes from the engine payload.
+Claude task registry/settled
 bindings remain for older replay; current child work uses its canonical event.
 Unknown tuples have no application semantics, though bounded diagnostics and
 the [replay observer](../../../src-ui/src/hooks/orchestration/replay/observe.ts)

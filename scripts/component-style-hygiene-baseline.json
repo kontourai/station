@@ -4,6 +4,38 @@
     "packages/basis-pane/src/SessionInventory.tsx": {
       "raw-select:select": 1
     },
+    "packages/connect/src/react/ConnectionManagerModalContent.tsx": {
+      "literal-alert:div": 1
+    },
+    "packages/connect/src/react/DevicePairingPanel.tsx": {
+      "literal-alert:div": 11,
+      "literal-alert:p": 2
+    },
+    "packages/connect/src/react/FullAccessRevocationNotice.tsx": {
+      "literal-alert:div": 1,
+      "literal-alert:span": 1
+    },
+    "packages/connect/src/react/HttpConnectionConsent.tsx": {
+      "literal-alert:p": 1
+    },
+    "packages/connect/src/react/QRScanner.tsx": {
+      "literal-alert:div": 1
+    },
+    "packages/connect/src/react/RequestedAccess.tsx": {
+      "literal-alert:p": 1
+    },
+    "packages/connect/src/react/StationReachabilityFix.tsx": {
+      "literal-alert:p": 1
+    },
+    "packages/connect/src/react/connection-manager-modal/CompatibilityNotice.tsx": {
+      "literal-alert:div": 1
+    },
+    "packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx": {
+      "literal-alert:p": 1
+    },
+    "packages/connect/src/react/connection-manager-modal/PairedDevicesPanel.tsx": {
+      "literal-alert:div": 2
+    },
     "packages/sdk/src/components/AuthStatusBadge.css": {
       "legacy-token:--text-secondary": 3,
       "legacy-token:--bg-secondary": 1,
@@ -77,6 +109,9 @@
     "src-ui/src/app-shell/route-pending-skeleton.css": {
       "legacy-token:--bg-secondary": 1,
       "legacy-token:--border-primary": 1
+    },
+    "src-ui/src/boot.ts": {
+      "literal-alert:setAttribute": 1
     },
     "src-ui/src/components/ActionOverflowMenu.css": {
       "legacy-token:--border-primary": 2,
@@ -349,7 +384,7 @@
       "legacy-token:--text-muted": 1
     },
     "src-ui/src/components/action-operations/ActionOperationsSection.tsx": {
-      "literal-alert:span": 1,
+      "literal-alert:span": 2,
       "literal-alert:p": 2
     },
     "src-ui/src/components/attention/AccessRequestReview.tsx": {
@@ -470,7 +505,7 @@
       "alert-with-action:div": 4,
       "raw-select:select": 3,
       "literal-alert:div": 6,
-      "literal-alert:p": 4
+      "literal-alert:p": 5
     },
     "src-ui/src/components/chat-dock/ImportedConversationPane.css": {
       "legacy-token:--text-muted": 1
@@ -981,7 +1016,7 @@
       "legacy-token:--border-primary": 1
     },
     "src-ui/src/components/coding-layout/PullRequestsPanel.tsx": {
-      "literal-alert:p": 1
+      "literal-alert:p": 2
     },
     "src-ui/src/components/coding-layout/TerminalPanel.tsx": {
       "alert-with-action:div": 1,
@@ -1085,7 +1120,7 @@
     },
     "src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx": {
       "alert-with-action:p": 1,
-      "literal-alert:p": 3,
+      "literal-alert:p": 4,
       "literal-alert:small": 1
     },
     "src-ui/src/components/first-run/Coachmark.css": {
@@ -1238,7 +1273,7 @@
       "legacy-token:--error-text": 1
     },
     "src-ui/src/components/modals/NewProjectModalContent.tsx": {
-      "literal-alert:p": 1
+      "literal-alert:p": 2
     },
     "src-ui/src/components/modals/NewProjectRepositorySource.tsx": {
       "literal-alert:p": 5
@@ -1287,7 +1322,8 @@
       "legacy-token:--success-text": 1
     },
     "src-ui/src/components/monitoring/InsightsDashboard.tsx": {
-      "literal-alert:div": 1
+      "literal-alert:div": 1,
+      "literal-alert:p": 1
     },
     "src-ui/src/components/monitoring/PersonalInsights.tsx": {
       "raw-select:select": 6,
@@ -1674,6 +1710,9 @@
     "src-ui/src/pages/ProfilePage.tsx": {
       "literal-alert:p": 2
     },
+    "src-ui/src/pages/TextAppearanceRows.tsx": {
+      "literal-alert:p": 1
+    },
     "src-ui/src/platform/native/NativeRelayConnectionRecovery.tsx": {
       "literal-alert:p": 1
     },
@@ -1695,7 +1734,7 @@
       "legacy-token:--accent-primary": 1
     },
     "src-ui/src/views/AgentConnectionView.tsx": {
-      "literal-alert:p": 5
+      "literal-alert:p": 6
     },
     "src-ui/src/views/BoardView.css": {
       "legacy-token:--space-4": 2,
@@ -2045,7 +2084,8 @@
       "legacy-token:--font-mono": 1
     },
     "src-ui/src/views/connections-hub/SshComputerCreatorDialog.tsx": {
-      "literal-alert:p": 1
+      "literal-alert:p": 1,
+      "literal-alert:div": 1
     },
     "src-ui/src/views/customize/CustomizeLanding.tsx": {
       "callout-action:PageCallout:primary": 1
@@ -2143,7 +2183,7 @@
     },
     "src-ui/src/views/integrations/TelemetryDestinationGrants.tsx": {
       "raw-select:select": 2,
-      "literal-alert:p": 1
+      "literal-alert:p": 2
     },
     "src-ui/src/views/learning-review/LearningReviewPanel.tsx": {
       "raw-select:select": 1
@@ -2267,6 +2307,9 @@
     },
     "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx": {
       "bespoke-action:\"project-page__add-btn project-page__add-btn--danger\"": 1
+    },
+    "src-ui/src/views/project-page/ProjectPluginPublishSection.tsx": {
+      "literal-alert:p": 1
     },
     "src-ui/src/views/project-page/ProjectRoom.tsx": {
       "alert-with-action:div": 1,
@@ -2514,7 +2557,7 @@
     },
     "src-ui/src/views/settings/TelemetryDelivery.tsx": {
       "alert-with-action:p": 1,
-      "literal-alert:p": 2
+      "literal-alert:p": 3
     },
     "src-ui/src/views/settings/TelemetryTierSettings.tsx": {
       "raw-select:select": 1,
@@ -2573,7 +2616,7 @@
       "alert-with-action:div": 1,
       "raw-select:select": 1,
       "literal-alert:div": 1,
-      "literal-alert:p": 1
+      "literal-alert:p": 2
     },
     "src-ui/src/views/task-workspace/TaskRelationships.tsx": {
       "alert-with-action:p": 5,
@@ -2845,7 +2888,7 @@
     "src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx": {
       "alert-with-action:div": 1,
       "literal-alert:p": 2,
-      "literal-alert:div": 1
+      "literal-alert:div": 2
     },
     "src-ui/src/workspace-panes/device/DeviceShares.tsx": {
       "raw-select:select": 1,

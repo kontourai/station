@@ -36,9 +36,10 @@ import {
   type ChildWorkItem,
   projectDelegateChildWork,
 } from '@kontourai/station-contracts/child-work';
-import type {
-  ClientOrigin,
-  ClientOriginActor,
+import {
+  AUTOMATIC_DELEGATION_TOOL_NAME,
+  type ClientOrigin,
+  type ClientOriginActor,
 } from '@kontourai/station-contracts/client-origin';
 import type { NoProjectChatFolder } from '@kontourai/station-contracts/config';
 import type {
@@ -503,6 +504,10 @@ import {
   type CredentialRecoveryModule,
   createCredentialRecoveryModule,
 } from './credential-recovery-module.js';
+import type {
+  ConfirmedDelegationDelivery,
+  DelegationResultRow,
+} from './delegation-result-delivery.js';
 import { assertInheritedDelegationToolPolicy } from './delegation-tool-policy.js';
 import { DeltaCoalescer, isCoalescableDelta } from './delta-coalescer.js';
 import { splitOversizedDeltas } from './delta-splitting.js';
@@ -9470,6 +9475,64 @@ export class OrchestrationService {
           }
         : {}),
     });
+  }
+
+  publishAutomaticDelegationResult(
+    row: DelegationResultRow,
+    delivery: ConfirmedDelegationDelivery,
+    recipientAnchor: boolean,
+    markDelivered: () => boolean,
+  ): boolean {
+    const store = this.options.eventStore;
+    const session = store?.readSessionByThread(row.childSessionId);
+    if (!store || !session) return false;
+    const requestKey = `delegation-result:${row.deliveryId}`;
+    if (store.hasEventId(requestKey)) return true;
+    const exactRecipient =
+      recipientAnchor ||
+      store
+        .listTurnEventsByMethods(
+          delivery.sessionId,
+          delivery.turnId,
+          ['turn.started'],
+          128,
+        )
+        .some(
+          ({ payload }) =>
+            payload.clientOrigin?.sender?.requestKey === requestKey,
+        );
+    const alreadySettled = new Error(
+      'Delegation delivery was already settled.',
+    );
+    try {
+      return this.publishCanonicalEvent(
+        {
+          eventId: requestKey,
+          threadId: row.childSessionId,
+          provider: session.provider,
+          ...(row.childTurnId ? { turnId: row.childTurnId } : {}),
+          createdAt: new Date().toISOString(),
+          method: 'tool.completed',
+          itemId: requestKey,
+          toolCallId: requestKey,
+          toolName: AUTOMATIC_DELEGATION_TOOL_NAME,
+          stationDelivery: {
+            sessionId: delivery.sessionId,
+            requestKey,
+            text: row.text.slice(0, 200),
+            ...(exactRecipient ? {} : { recipientAnchor: false }),
+          },
+          status: 'success',
+          output: { success: true, data: { outcome: delivery.outcome } },
+        },
+        () => {
+          if (!markDelivered()) throw alreadySettled;
+        },
+      );
+    } catch (error) {
+      if (error === alreadySettled) return true;
+      throw error;
+    }
   }
 
   appendConversationFork(event: CanonicalRuntimeEvent): void {

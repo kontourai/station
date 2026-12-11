@@ -1526,6 +1526,8 @@ export interface StationCapabilityFlags {
    * fact about this build, never a statement that any claim is held.
    */
   delegationAttemptClaims?: boolean;
+  /** Supports reading the accepted turn's result using its delegation attempt ID. */
+  delegationAttemptSettlement?: boolean;
   /**
    * #2875 slice 1: this build understands the `project-portable-prepared`
    * workspace variant and refuses to start it unless its admitted checkout

@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useInboxRowActionsPreview } from '../../hooks/useInboxRowActionsPreview';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
@@ -548,12 +549,10 @@ function ChatInboxCardBody({
   const lastProgressAt = Date.parse(
     item.turnProgress?.lastProgressEventAt ?? '',
   );
-  // "Model not reported" is a gap, not a model; the row names the agent
-  // alone rather than an agent beside a sentence about what it lacks.
-  const modelLabel =
-    item.modelLabel && item.modelLabel !== 'Model not reported'
-      ? item.modelLabel
-      : null;
+  const identity = useAgentModelLabel({
+    agent: item.agentLabel,
+    model: item.modelLabel,
+  });
   return (
     <>
       {showTitle && (
@@ -605,9 +604,7 @@ function ChatInboxCardBody({
         <div>
           <dt>Agent</dt>
           <dd>
-            <bdi>
-              {[item.agentLabel, modelLabel].filter(Boolean).join(' · ')}
-            </bdi>
+            <bdi>{identity.label}</bdi>
           </dd>
         </div>
         <div>

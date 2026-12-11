@@ -1,0 +1,7 @@
+{
+  "revision": "a84f5bca4a7c08a8e2bdfc6909e57c66feae04af",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Reconciled the Ops Cockpit read and layout contracts with the operational contribution, template discovery, and Knowledge boundaries from main. Checked the SDK root hooks against the public import assertions and compared all 92 classified entry points with the package export map. SDKProvider binds each plugin pane to the host's shared work lane reader, which starts on subscription.","inputs":["docs/design/extensibility-audit.md","packages/sdk/src/__tests__/plugin-authoring-exports.test.ts"]}
+  ]
+}

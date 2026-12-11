@@ -53,11 +53,6 @@
   margin: 6px 0 0;
 }
 
-.project-page__git-badge .git-badge {
-  font-size: var(--k-text-sm);
-  margin-top: 4px;
-}
-
 /* ── Git Section ── */
 .project-page__git-section {
   margin-bottom: 24px;

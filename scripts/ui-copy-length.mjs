@@ -50,7 +50,7 @@
  *   node scripts/ui-copy-length.mjs            # check
  *   node scripts/ui-copy-length.mjs --update   # rewrite the baseline
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript-api';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
@@ -439,7 +439,12 @@ export function uiCopyFiles(root) {
     { cwd: root, encoding: 'utf8', windowsHide: true },
   )
     .split('\0')
-    .filter((file) => /\.tsx?$/.test(file) && !EXCLUDED_FILE.test(file));
+    .filter(
+      (file) =>
+        /\.tsx?$/.test(file) &&
+        !EXCLUDED_FILE.test(file) &&
+        existsSync(resolve(root, file)),
+    );
   if (!files.length) throw new Error('UI copy scan found no source files');
   return [...new Set(files)].sort();
 }
