@@ -1,0 +1,15 @@
+{
+  "revision": "60dc4c4f71511402f30d5271808efbdfe0f4063f",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the new Station name tooltip inventory entry. The display-only shared anchored surface stays within the viewport and uses the existing toolbar trigger. The responsive inventory and ownership guidance still apply.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the new Station name tooltip inventory entry. The display-only shared anchored surface stays within the viewport and uses the existing toolbar trigger. The responsive inventory and ownership guidance still apply.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the new Station name tooltip inventory entry. The display-only shared anchored surface stays within the viewport and uses the existing toolbar trigger. The responsive inventory and ownership guidance still apply.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the new Station name tooltip inventory entry. The display-only shared anchored surface stays within the viewport and uses the existing toolbar trigger. The responsive inventory and ownership guidance still apply.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the Station toolbar browser evidence. The long-press case checks the hint text and full viewport intersection at the narrow width.","inputs":["tests/toolbar-reachability.spec.ts"]}
+  ]
+}
