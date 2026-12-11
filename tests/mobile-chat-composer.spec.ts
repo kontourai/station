@@ -3537,9 +3537,8 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
   await dock.getByRole('button', { name: 'Move the dock' }).click();
   await page.getByRole('menuitemradio', { name: 'Right' }).click();
   await expect(dock).toHaveClass(/chat-dock--right/);
-  await expect(
-    dock.getByRole('separator', { name: 'Resize chat dock' }),
-  ).toBeVisible();
+  const dockResize = dock.getByRole('separator', { name: 'Resize chat dock' });
+  await expect(dockResize).toBeVisible();
   await expect(
     dock.getByRole('button', {
       name: /^(Maximize|Expand dock region to workspace)$/,
@@ -3548,19 +3547,22 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
   ).toHaveCount(1);
   const chats = dock.getByRole('button', { name: /^Show chats/ });
   const inbox = dock.getByRole('region', { name: 'Chats', exact: true });
-  await expect(inbox).toBeVisible();
-  await dock.getByRole('button', { name: 'Back to chat', exact: true }).click();
-  await expect(inbox).toBeHidden();
   await chats.click();
   await expect(inbox).toBeFocused();
   await expect(dock.getByRole('textbox', { name: 'Message' })).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(inbox).toBeHidden();
   await expect(chats).toBeFocused();
+
   await chats.click();
-  await dock.getByRole('button', { name: 'Move the dock' }).click();
-  await page.getByRole('menuitemradio', { name: 'Bottom' }).click();
+  await dockResize.press('End');
   await expect(columnResize).toBeVisible();
+  await columnResize.press('Home');
+  await expect(columnResize).toHaveAttribute('aria-valuenow', '240');
+  await dockResize.press('Home');
+  await expect(inbox).toBeVisible();
+  await dock.getByRole('button', { name: 'Back to chat', exact: true }).click();
+  await expect(inbox).toBeHidden();
 
   const palette = page.getByRole('dialog', { name: 'Open chat' });
   const sidebarSearch = page.locator('.sidebar').getByRole('button', {
