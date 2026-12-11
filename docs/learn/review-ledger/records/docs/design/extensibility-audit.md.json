@@ -28,7 +28,17 @@
 
     "src-server/services/chat-apps/chat-channel-adapter-registry.ts",
 
-    "src-server/services/plugins/plugin-operational-contributions.ts"
+    "src-server/services/plugins/plugin-operational-contributions.ts",
+
+    "packages/sdk/src/__tests__/extensibility-inventory-contract.test.ts",
+
+    "src-server/routes/plugins/__tests__/plugin-operational-contribution-routes.test.ts",
+
+    "src-server/services/chat-apps/chat-identity-links.ts",
+
+    "src-server/domain/config-loader-agents.ts",
+
+    "src-server/domain/plugin-agent-ownership.ts"
   ],
 
   "checks": [
