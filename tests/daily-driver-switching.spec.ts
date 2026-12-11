@@ -1139,8 +1139,8 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await modelTrigger.click();
     const picker = page.getByRole('dialog', { name: 'Agent & model' });
     await expect(
-      picker.getByRole('button', { name: /Claude Sonnet 4/ }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      picker.getByRole('button', { name: /^Claude Sonnet 4/ }),
+    ).toHaveAttribute('aria-current', 'true');
     await expect(
       picker.getByRole('button', { name: /GPT-5 Codex/ }),
     ).toHaveCount(0);
