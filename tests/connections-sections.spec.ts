@@ -641,9 +641,7 @@ test.describe('Customize page', () => {
     const open = async (name: string, slug: string) => {
       await page.getByRole('button', { name, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/customize/tools/${slug}$`));
-      await expect(
-        page.getByRole('heading', { name, exact: true }),
-      ).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
     };
     const moreActions = page.getByRole('button', {
       name: 'More tool server actions',

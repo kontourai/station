@@ -1790,16 +1790,19 @@ test.describe('Connections CRUD', () => {
       await cancel.click();
       await expect(confirmation).toBeHidden();
       await expect(secrets).toBeVisible();
-      const checked = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'POST' &&
-          new URL(response.url()).pathname ===
-            '/api/integrations/filesystem-tools/reconnect',
-      );
-      await page
-        .getByRole('button', { name: 'Check now', exact: true })
-        .click();
-      expect((await checked).ok()).toBe(true);
+      const checkNow = page
+        .getByRole('region', { name: 'Tools it provides' })
+        .getByRole('button', { name: 'Check now', exact: true });
+      const [checked] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname ===
+              '/api/integrations/filesystem-tools/reconnect',
+        ),
+        checkNow.click(),
+      ]);
+      expect(checked.ok()).toBe(true);
     });
   }
 
