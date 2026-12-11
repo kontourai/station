@@ -19,6 +19,7 @@ import {
 } from '../attention/usePullRequestFeedbackChange';
 import { Button } from '../Button';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
+import { ErrorState } from '../state';
 import { undoPendingAction } from '../undo/undoable-actions';
 import { InboxDeliveryFlag } from './InboxDeliveryFlag';
 import type { InboxUpdate, useInboxUpdateCompletion } from './inbox-updates';
@@ -330,9 +331,12 @@ function PullRequestFeedbackUpdate({
         </p>
       )}
       {change.error && (
-        <p role="alert" className="attention-error">
-          {describeStationFailure(change.error).body}
-        </p>
+        <ErrorState
+          className="attention-error"
+          variant="compact"
+          mark="glyph"
+          title={describeStationFailure(change.error).body}
+        />
       )}
       <InboxContextLine parts={context} />
     </NotificationHistoryRow>

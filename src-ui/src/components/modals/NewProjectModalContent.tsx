@@ -18,7 +18,7 @@ import {
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from '../ResponsiveDialogSurface';
-import { SkeletonBlock } from '../state';
+import { ErrorState, SkeletonBlock } from '../state';
 import { NewProjectCloneSource } from './NewProjectCloneSource';
 import { NewProjectFolderSource } from './NewProjectFolderSource';
 import {
@@ -367,7 +367,9 @@ function NewProjectForm({
             offerFolder={offerFolder}
           />
         </fieldset>
-        {sourceError && <p role="alert">{sourceError}</p>}
+        {sourceError && (
+          <ErrorState variant="compact" mark="glyph" title={sourceError} />
+        )}
       </div>
       <ResponsiveSurfaceActions className="new-project-modal__actions">
         {hint && (
@@ -604,7 +606,11 @@ function NewProjectFrame({
         <div className="new-project-modal__form" ref={progressRef}>
           <div className="new-project-modal__draft-scroll">
             {readFailed ? (
-              <p role="alert">Couldn't read the saved setup.</p>
+              <ErrorState
+                variant="compact"
+                mark="glyph"
+                title="Couldn't read the saved setup."
+              />
             ) : submission.recoveryBusy || (cloneRecovery && !record) ? (
               <SkeletonBlock label="Checking saved setup" />
             ) : cloneRecovery && steps ? (

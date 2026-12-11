@@ -193,9 +193,7 @@ export function StartAgentMenu({
           </div>
         )}
         {refusal && (
-          <div className="new-chat-modal__compat-warning" role="alert">
-            <WarningGlyph /> {refusal}
-          </div>
+          <ErrorState variant="compact" mark="glyph" title={refusal} />
         )}
         {flatList.length === 0 &&
           (loading ? (

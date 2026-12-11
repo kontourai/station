@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ErrorState } from '../state';
 import {
   type SetupStepStatus,
   StatusGlyph,
@@ -74,9 +75,12 @@ export function NewProjectSteps({
                 </p>
               )}
               {index === current && errorDetail && (
-                <p className="new-project-steps__detail" role="alert">
-                  {errorDetail}
-                </p>
+                <ErrorState
+                  className="new-project-steps__detail"
+                  variant="compact"
+                  mark="glyph"
+                  title={errorDetail}
+                />
               )}
             </li>
           );
