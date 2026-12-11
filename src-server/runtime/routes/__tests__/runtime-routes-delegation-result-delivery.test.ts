@@ -18,6 +18,7 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { NotificationService } from '../../../services/notifications/notification-service.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
@@ -32,6 +33,7 @@ import {
   INTERNAL_API_TOKEN_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
+import { createLogger } from '../../../utils/logger.js';
 import { HOSTED_TENANT_REGISTRY_FILE_ENV } from '../../bootstrap/hosted-tenant-mode.js';
 import { shutdownRuntimeServices } from '../../bootstrap/runtime-shutdown.js';
 import {
@@ -118,6 +120,10 @@ function deepStub<T extends object>(overrides: T): T {
 }
 
 const makeTempDir = trackTempDirs();
+const previewLogger = createLogger({
+  name: 'delegation-result-runtime-test',
+  level: 'error',
+});
 let sequence = 0;
 
 function event(
@@ -165,6 +171,7 @@ async function composeOver(
     app,
     port: 4321,
     appConfig: {},
+    featurePreviews: new FeaturePreviewRegistry(homeDir, previewLogger),
     eventBus: bus,
     configLoader: {
       getProjectHomeDir: () => homeDir,
@@ -190,6 +197,7 @@ async function composeOver(
           store.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
       }),
       delegationResultStore,
+      peerDelegationAttemptStore: () => store.peerDelegationAttemptStore(),
       listEventsByMethods: (threadId: string, methods: readonly string[]) =>
         store.listEventsByMethods(threadId, methods),
       listTurnEventsByMethods: (
@@ -334,26 +342,25 @@ async function composeOver(
     store.appendEvent(persisted);
     bus.emit('orchestration:event', { event: persisted });
   };
+  let shutdown: ReturnType<typeof shutdownRuntimeServices> | undefined;
+  const stopRuntime = () =>
+    (shutdown ??= shutdownRuntimeServices({
+      logger: context.logger,
+      timers: [],
+      orchestrationService: context.orchestrationService,
+      mcpConfigs: new Map(),
+      activeAgents: new Map(),
+      acpBridge: { shutdown: async () => {} },
+      feedbackService: { stop: () => {} },
+      voiceService: { stop: async () => {} },
+      configLoader: { dispose: async () => {} },
+    }));
+  closers.splice(1, 0, stopRuntime);
   return {
     base: `http://127.0.0.1:${await listening}`,
     emit,
     delegationResultStore,
-    /**
-     * The runtime's own shutdown step, handed the orchestration service this
-     * composition was built over, as `StationRuntime.shutdown` hands its own.
-     */
-    shutdown: () =>
-      shutdownRuntimeServices({
-        logger: context.logger,
-        timers: [],
-        orchestrationService: context.orchestrationService,
-        mcpConfigs: new Map(),
-        activeAgents: new Map(),
-        acpBridge: { shutdown: async () => {} },
-        feedbackService: { stop: () => {} },
-        voiceService: { stop: async () => {} },
-        configLoader: { dispose: async () => {} },
-      }),
+    shutdown: stopRuntime,
   };
 }
 
