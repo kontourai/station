@@ -506,7 +506,7 @@ const REMEDIES = Object.freeze({
 
 /** The slop kinds one declaration carries. */
 export function declarationKinds(
-  { property, value, rule = undefined },
+  { property, value },
   file,
   belowFloor = fontFloorChecker(new Map(), new Map()),
 ) {
@@ -541,18 +541,11 @@ export function declarationKinds(
     const words = literalCandidates(literal).flatMap((part) =>
       part.toLowerCase().split(/\s+/),
     );
-    const listLabel =
-      file === 'src-ui/src/index.css' &&
-      rule?.selector === '.st-list-label' &&
-      rule.declarations.some(
-        ({ property, value }) =>
-          property === 'font-size' && value === 'var(--st-label)',
-      );
-    if (words.includes('uppercase') && !listLabel) kinds.push('uppercase');
+    if (words.includes('uppercase')) kinds.push('uppercase');
     if (words.includes('capitalize')) kinds.push('capitalize');
   }
   if (
-    (/^font-variant(?:-caps)?$/.test(property) &&
+    (/^font(?:-variant(?:-caps)?)?$/.test(property) &&
       /\b(?:all-)?(?:small|petite)-caps\b/i.test(literal)) ||
     (property === 'font-feature-settings' &&
       /(["'])(?:smcp|c2sc)\1(?!\s+(?:off|0)\b)/.test(literal))
@@ -628,12 +621,28 @@ export function inspectCssSlop(source, file, tokens = new Map()) {
   const findings = [];
   const declarations = cssDeclarations(source, { rules: true });
   const belowFloor = fontFloorChecker(cssVariables(declarations), tokens);
-  for (const declaration of declarations)
-    for (const kind of declarationKinds(declaration, file, belowFloor))
+  let usedListLabelException = false;
+  for (const declaration of declarations) {
+    for (const kind of declarationKinds(declaration, file, belowFloor)) {
+      if (
+        kind === 'uppercase' &&
+        !usedListLabelException &&
+        file === 'src-ui/src/index.css' &&
+        declaration.rule?.selector === '.st-list-label' &&
+        declaration.rule.declarations.some(
+          ({ property, value }) =>
+            property === 'font-size' && value === 'var(--st-label)',
+        )
+      ) {
+        usedListLabelException = true;
+        continue;
+      }
       findings.push({
         kind,
         declaration: `${declaration.property}: ${declaration.value}`,
       });
+    }
+  }
   return findings;
 }
 
@@ -769,29 +778,98 @@ const COPY_PROPS =
   /^(?:aria-label|ariaLabel|aria-description|alt|caption|description|heading|label|placeholder|subtitle|text|title|tooltip)$/;
 const NON_COPY_ELEMENTS = /^(?:code|pre|kbd|samp|script|style)$/;
 
+function firstCharacterSource(node) {
+  if (ts.isNonNullExpression(node) || ts.isParenthesizedExpression(node))
+    return firstCharacterSource(node.expression);
+  if (
+    ts.isElementAccessExpression(node) &&
+    node.argumentExpression.getText() === '0'
+  )
+    return node.expression;
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === 'charAt' &&
+    node.arguments[0]?.getText() === '0'
+  )
+    return node.expression.expression;
+}
+
+function isSentenceStart(call, receiver) {
+  const source = firstCharacterSource(receiver);
+  if (!source) return false;
+  const parent = call.parent;
+  const next =
+    ts.isTemplateSpan(parent) && parent.literal.text === ''
+      ? parent.parent.templateSpans[
+          parent.parent.templateSpans.indexOf(parent) + 1
+        ]?.expression
+      : ts.isBinaryExpression(parent) &&
+          call === parent.left &&
+          parent.operatorToken.kind === ts.SyntaxKind.PlusToken
+        ? parent.right
+        : undefined;
+  return (
+    next &&
+    ts.isCallExpression(next) &&
+    ts.isPropertyAccessExpression(next.expression) &&
+    next.expression.name.text === 'slice' &&
+    next.arguments.length === 1 &&
+    next.arguments[0].getText() === '1' &&
+    source.getText() === next.expression.expression.getText()
+  );
+}
+
+function isInitials(receiver, slot, file) {
+  const element = slot.parent;
+  if (!ts.isJsxElement(element)) return false;
+  const className = element.openingElement.attributes.properties.find(
+    (attr) => ts.isJsxAttribute(attr) && attr.name.getText() === 'className',
+  )?.initializer;
+  if (!className || !ts.isStringLiteral(className)) return false;
+  if (
+    file === 'src-ui/src/components/modals/UserDetailModal.tsx' &&
+    className.text === 'user-detail-avatar-initial'
+  )
+    return Boolean(firstCharacterSource(receiver));
+  return (
+    file === 'src-ui/src/components/coding-layout/CodingWorkbench.tsx' &&
+    className.text === 'coding-workbench__rail-initials' &&
+    ts.isCallExpression(receiver) &&
+    ts.isPropertyAccessExpression(receiver.expression) &&
+    receiver.expression.name.text === 'slice' &&
+    receiver.arguments.map((arg) => arg.getText()).join(',') === '0,2'
+  );
+}
+
 function renderedUppercase(file, source) {
   const ast = parseUiSource(file, source);
   const findings = [];
-  function inspectValue(node) {
+  function inspectValue(node, slot) {
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression)
     ) {
-      if (/^to(?:Locale)?UpperCase$/.test(node.expression.name.text))
+      if (
+        /^to(?:Locale)?UpperCase$/.test(node.expression.name.text) &&
+        !isSentenceStart(node, node.expression.expression) &&
+        !isInitials(node.expression.expression, slot, file)
+      )
         findings.push({
           kind: 'rendered-uppercase',
           declaration: node.getText(ast),
         });
     } else if (ts.isTemplateExpression(node)) {
-      for (const span of node.templateSpans) inspectValue(span.expression);
+      for (const span of node.templateSpans)
+        inspectValue(span.expression, slot);
     } else if (ts.isConditionalExpression(node)) {
-      inspectValue(node.whenTrue);
-      inspectValue(node.whenFalse);
+      inspectValue(node.whenTrue, slot);
+      inspectValue(node.whenFalse, slot);
     } else if (
       ts.isParenthesizedExpression(node) ||
       ts.isNonNullExpression(node)
     ) {
-      inspectValue(node.expression);
+      inspectValue(node.expression, slot);
     } else if (ts.isBinaryExpression(node)) {
       const operator = node.operatorToken.kind;
       if (
@@ -801,7 +879,7 @@ function renderedUppercase(file, source) {
           ts.SyntaxKind.BarBarToken,
         ].includes(operator)
       )
-        inspectValue(node.left);
+        inspectValue(node.left, slot);
       if (
         [
           ts.SyntaxKind.PlusToken,
@@ -810,7 +888,7 @@ function renderedUppercase(file, source) {
           ts.SyntaxKind.AmpersandAmpersandToken,
         ].includes(operator)
       )
-        inspectValue(node.right);
+        inspectValue(node.right, slot);
     }
   }
   function visit(node) {
@@ -830,7 +908,7 @@ function renderedUppercase(file, source) {
         COPY_PROPS.test(node.parent.name.getText(ast))) &&
       !ts.isJsxSpreadAttribute(node.parent)
     )
-      inspectValue(node.expression);
+      inspectValue(node.expression, node);
     ts.forEachChild(node, visit);
   }
   visit(ast);

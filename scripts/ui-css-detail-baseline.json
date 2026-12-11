@@ -723,31 +723,10 @@
     "src-ui/src/components/ProjectTaskBoard.css": {
       "capitalize": 1
     },
-    "src-ui/src/components/AccountWindows.tsx": {
-      "rendered-uppercase": 1
-    },
-    "src-ui/src/components/coding-layout/CodingWorkbench.tsx": {
-      "rendered-uppercase": 1
-    },
-    "src-ui/src/components/modals/UserDetailModal.tsx": {
-      "rendered-uppercase": 1
-    },
     "src-ui/src/components/monitoring/event-entry/EventEntryHeader.tsx": {
       "rendered-uppercase": 2
     },
-    "src-ui/src/components/profile/MyAccessPanel.tsx": {
-      "rendered-uppercase": 1
-    },
     "src-ui/src/views/MonitoringLogControls.tsx": {
-      "rendered-uppercase": 1
-    },
-    "src-ui/src/views/connections-hub/OutsideClientsSection.tsx": {
-      "rendered-uppercase": 1
-    },
-    "src-ui/src/views/project-settings/ProjectAgentsPanel.tsx": {
-      "rendered-uppercase": 2
-    },
-    "src-ui/src/workspace-panes/browser-pane/BrowserAnnotation.tsx": {
       "rendered-uppercase": 1
     }
   }

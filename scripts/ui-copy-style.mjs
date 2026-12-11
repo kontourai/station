@@ -164,6 +164,7 @@ const THIRD_PARTY_NAMES = [
   'Google Drive',
   'iOS',
   'Kiro',
+  'Kontour',
   'Linux',
   'Live Activities',
   'macOS',
@@ -185,13 +186,36 @@ function glossaryNames() {
   const labels = glossary
     .split(/^## User-facing labels\s*$/m)[1]
     ?.split(/^## /m)[0];
+  const runningText = labels?.match(
+    /^\| Casing in running text \| ([^|]+)/m,
+  )?.[1];
   const roles = labels?.match(/Project roles keep their names: ([^|\n]+)/)?.[1];
-  if (!labels || !roles)
-    throw new Error('Missing UI labels or Project roles in the glossary');
-  const bold = [
-    ...labels.matchAll(/\*\*([\p{Lu}][\p{L}\p{N}’' &-]*)\*\*/gu),
-  ].map((match) => match[1]);
-  return [...bold, ...roles.split(',').map((role) => role.trim())];
+  if (!labels || !runningText || !roles)
+    throw new Error(
+      'Missing UI labels, running-text casing or Project roles in the glossary',
+    );
+  const boldTerms = (text) =>
+    [...text.matchAll(/\*\*([^*]+)\*\*/g)].map((match) => match[1]);
+  const runningNames = boldTerms(runningText);
+  const pluralNames = runningNames
+    .filter((name) => new RegExp(String.raw`\b${name}s\b`).test(labels))
+    .map((name) => `${name}s`);
+  // Named features and contracts from the label table. Bold formatting alone
+  // also marks ordinary copy such as “Open”, so only these names qualify.
+  const namedLabels = new Set([
+    'Basis',
+    'Chat inventory',
+    'Do Not Track',
+    "Station's engine",
+    'Station operator',
+    'Workspace Pane',
+  ]);
+  return [
+    ...runningNames,
+    ...pluralNames,
+    ...roles.split(',').map((role) => role.trim()),
+    ...boldTerms(labels).filter((term) => namedLabels.has(term)),
+  ];
 }
 
 const names = [...new Set([...glossaryNames(), ...THIRD_PARTY_NAMES])]

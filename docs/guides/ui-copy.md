@@ -41,8 +41,8 @@ of telling the user what happened.
 5. **Sentence case** throughout Station, including buttons, headings, toast
    eyebrows and labels. Write "Chat settings" and preserve the spelling of
    proper names such as GitHub and Claude Code. Keep the capitalization of
-   [glossary labels](../glossary.md#user-facing-labels) and keyboard names.
-   The only uppercase treatment is the label above a live list. Its
+   [proper-noun glossary terms](../glossary.md#user-facing-labels) and keyboard names.
+   The only uppercase copy treatment is one label rule for live lists. Its
    `.st-list-label` rule is reserved in `src-ui/src/index.css` and must use
    `font-size: var(--st-label)` with sentence-case source text. Use `…` for
    ellipses and `›` for settings paths ("Settings › Privacy").
@@ -113,7 +113,8 @@ The title-case check also covers Basis, Board, Connect and SDK UI source.
 stylesheets and literal inline styles it counts uppercase and capitalize
 transforms, small-caps variants, and enabled OpenType `smcp` and `c2sc`
 features. It also counts direct `toUpperCase()` and `toLocaleUpperCase()`
-calls in JSX text and copy props. It does not trace text through helper
+calls in JSX text and copy props. First-character capitalization and avatar
+initials retain their casing. The scan does not trace text through helper
 functions or variables.
 
 The noun gate's `RETIRED_USER_TERMS` lists "AI app", "device hub", "Station

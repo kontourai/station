@@ -295,6 +295,14 @@ test('only the live-list label rule with the label token may add an uppercase tr
   writeFileSync(owner, listRule);
   const allowed = run();
   expect(allowed.status, allowed.stderr).toBe(0);
+  writeFileSync(
+    owner,
+    `${listRule}
+${listRule}`,
+  );
+  const duplicate = run();
+  expect(duplicate.status, duplicate.stderr).toBe(1);
+  expect(duplicate.stderr).toContain('src-ui/src/index.css: uppercase (+1)');
 
   writeFileSync(
     owner,
@@ -314,6 +322,11 @@ test('only the live-list label rule with the label token may add an uppercase tr
 
 test.each([
   ['CSS capitalize', 'capitalize', '.probe { text-transform: capitalize }'],
+  [
+    'CSS font shorthand',
+    'small-caps',
+    '.probe { font: small-caps var(--st-label) var(--k-font-ui) }',
+  ],
   ['CSS font-variant', 'small-caps', '.probe { font-variant: small-caps }'],
   [
     'CSS font-variant-caps',
@@ -384,3 +397,37 @@ test.each([
     expect(result.stderr).toContain(`${file}: ${kind} (+1)`);
   },
 );
+
+test('the CLI permits sentence starts and owned initials, and still rejects uppercased display text', () => {
+  const { cwd, baseline, sheet, run } = cssFixture();
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  writeFileSync(sheet, '.probe { color: inherit }');
+  const file = 'src-ui/src/views/Case.tsx';
+  const avatarFile = 'src-ui/src/components/modals/UserDetailModal.tsx';
+  const railFile = 'src-ui/src/components/coding-layout/CodingWorkbench.tsx';
+  for (const folder of ['components/modals', 'components/coding-layout']) {
+    mkdirSync(join(cwd, 'src-ui/src', folder), { recursive: true });
+  }
+  writeFileSync(
+    join(cwd, avatarFile),
+    '<span className="user-detail-avatar-initial">{alias[0]?.toUpperCase() || "?"}</span>',
+  );
+  writeFileSync(
+    join(cwd, railFile),
+    '<span className="coding-workbench__rail-initials">{label.trim().slice(0, 2).toLocaleUpperCase()}</span>',
+  );
+  writeFileSync(
+    join(cwd, file),
+    '<><p>{name[0]!.toUpperCase() + name.slice(1)}</p><p>{name.charAt(0).toUpperCase() + name.slice(1)}</p><p>{`${name.charAt(0).toUpperCase()}${name.slice(1)} is ready`}</p></>',
+  );
+  const allowed = run();
+  expect(allowed.status, allowed.stderr).toBe(0);
+
+  writeFileSync(
+    join(cwd, file),
+    '<><p>{labels[0].toUpperCase()}</p><span className="coding-workbench__rail-initials">{label.trim().slice(0, 2).toLocaleUpperCase()}</span></>',
+  );
+  const denied = run();
+  expect(denied.status, denied.stderr).toBe(1);
+  expect(denied.stderr).toContain(`${file}: rendered-uppercase (+2)`);
+});

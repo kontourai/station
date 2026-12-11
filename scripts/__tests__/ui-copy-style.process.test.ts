@@ -196,7 +196,7 @@ test('the CLI ratchets title case in JSX and labels while accepting sentence cas
     });
   writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
   write(
-    'const title = "Chat settings"; const view = <p>Connect to Claude Code or GitHub. Open Task. Choose a Project. Do Not Track. Chat inventory. Viewer and Contributor. Admin and Owner. Wi-Fi. Live Activities. Visual Studio. Google Drive. Press Enter to send. Press Esc to close. Shift+Return adds a line. Ctrl/Cmd+Return sends.</p>;',
+    'const title = "Chat settings"; const view = <p>Connect to Claude Code or GitHub. Open Task. Choose a Project. Do Not Track. Chat inventory. Viewer and Contributor. Admin and Owner. Wi-Fi. Live Activities. Visual Studio. Google Drive. Press Enter to send. Press Esc to close. Shift+Return adds a line. Ctrl/Cmd+Return sends. Search Tasks. Recent Tasks. All Projects. Shared Projects. No Kontour destination is configured.</p>;',
   );
   const packages = ['basis-pane', 'board-pane', 'connect', 'sdk'];
   for (const name of packages) {
@@ -229,6 +229,25 @@ test('the CLI ratchets title case in JSX and labels while accepting sentence cas
   expect(blocked.stderr).toContain('"Open Project Settings"');
   expect(blocked.stderr).toContain('"macOS Settings"');
   expect(blocked.stderr).toContain('"Claude Code Settings"');
+
+  const ordinaryWords = [
+    'Session History',
+    'Basis App',
+    'Model Provider',
+    'Whole Session',
+    'Per-Model Breakdown',
+    'Default Model:',
+    'Choose a Model to continue.',
+  ];
+  write(`<>${ordinaryWords.map((label) => `<p>${label}</p>`).join('')}</>`);
+  const genericLabels = run();
+  expect(genericLabels.status, genericLabels.stderr).toBe(1);
+  expect(genericLabels.stderr).toContain(`${file}: title-case (+7)`);
+  for (const label of ordinaryWords)
+    expect(genericLabels.stderr).toContain(`"${label}"`);
+  write(
+    '<><p>Chat Settings</p><p>Open Project Settings</p><p>macOS Settings</p><p>Claude Code Settings</p></>',
+  );
 
   writeFileSync(
     baseline,
