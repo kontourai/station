@@ -1194,7 +1194,8 @@ test.describe('Task-first Home (#332, mocked)', () => {
       .click();
     await picker
       .getByRole('button', {
-        name: /^Shared model Station · Bedrock · Prod\b/,
+        name: 'Shared model Bedrock · Prod',
+        exact: true,
       })
       .click();
 
