@@ -1330,6 +1330,7 @@ jobs:
     if: github.event_name == 'merge_group'
     permissions:
       contents: read
+      pull-requests: read
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
@@ -1383,6 +1384,7 @@ jobs:
       - name: Compare cold Home startup
         id: first-paint-probe
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           STATION_FIRST_PAINT_APPROVERS: ${{ vars.STATION_FIRST_PAINT_APPROVERS }}
         run: >-
           npm run ui:first-paint --

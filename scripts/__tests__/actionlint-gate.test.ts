@@ -1678,7 +1678,46 @@ describe('persistent runner policy', () => {
       file: '.github/workflows/ci.yml',
       jobId: 'ui-first-paint',
       message:
-        'Cold Home first paint must stay merge-group-only on hosted runners with read-only contents',
+        'Cold Home first paint must retain its reviewed merge-group runner, read-only permissions and step-scoped token',
+    });
+  });
+
+  test('rejects putting the first-paint token at job scope', () => {
+    const findings = persistentRunnerPolicyFindings(
+      primaryCiJobFixture('ui-first-paint', (job) => {
+        job.env = { GITHUB_TOKEN: `\${{ github.token }}` };
+      }),
+    );
+    expect(findings).toContainEqual({
+      file: '.github/workflows/ci.yml',
+      jobId: 'ui-first-paint',
+      message:
+        'ci.yml jobs must not reference secrets, the GitHub token, or the whole github context',
+    });
+  });
+
+  test('pins manual Cold Home A/A to its reviewed workflow', () => {
+    const file = '.github/workflows/first-paint-aa.yml';
+    const workflow = readWorkflowDocuments().find(
+      (entry) => entry.file === file,
+    );
+    if (!workflow) throw new Error('Expected the Cold Home A/A workflow');
+    expect(persistentRunnerPolicyFindings([workflow])).toEqual([]);
+    expect(
+      persistentRunnerPolicyFindings([
+        {
+          ...workflow,
+          document: {
+            ...workflow.document,
+            permissions: { contents: 'write' },
+          },
+        },
+      ]),
+    ).toContainEqual({
+      file,
+      jobId: 'aa',
+      message:
+        'Cold Home A/A must retain its reviewed dispatch-only hosted topology and read-only permissions',
     });
   });
 

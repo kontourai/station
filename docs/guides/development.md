@@ -1305,7 +1305,8 @@ marker in at least four samples on that side, including modulepreloads and
 prefetches. Repeated requests are charged when the repeat also reaches four
 samples. Vite content hashes are normalized before measuring full Brotli-11
 body sizes. The report includes raw transfer sizes and composer paint time
-for each sample. [#6061](https://github.com/kontourai/station/issues/6061)
+for each sample. It lists assets that start early in two to five samples on
+either side. [#6061](https://github.com/kontourai/station/issues/6061)
 
 The marker is the second consecutive animation frame in which the Home
 composer is visible within the viewport and the startup frame is absent.
@@ -1327,12 +1328,13 @@ npm run ui:first-paint -- <base-worktree>/dist-ui-first-paint dist-ui-first-pain
 ```
 
 If a feature needs more JavaScript before Home paints, explain the increase
-in its PR and get the owner's approval. The owner or a designated maintainer
-then applies `first-paint-approved`. The check honors the label only on a
-single-PR queue candidate and records both the measured increase and the
-approval. The repository variable `STATION_FIRST_PAINT_APPROVERS` lists
-the designated GitHub logins. GitHub's label permissions may also let
-triagers apply the label. The check verifies who applied it.
+in its PR and get the owner's approval. A designated maintainer applies
+`first-paint-approved`, and a designated maintainer submits an approving
+review on the current PR head. The single-PR queue check verifies that head
+against GitHub's queue entry and checks the latest review state per reviewer.
+A new head needs a fresh approval. The check records the increase and
+approval together. Set the designated GitHub logins in the repository
+variable `STATION_FIRST_PAINT_APPROVERS`.
 
 For the initial hosted qualification, dispatch
 `Cold Home first-paint A/A` with a full main SHA. One dispatch starts ten

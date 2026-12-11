@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
   firstPaintApprovalSource,
   firstPaintLabelApproved,
+  readFirstPaintApproval,
 } from '../lib/ui-first-paint-approval.mjs';
 import {
   compareFirstPaint,
@@ -247,5 +251,179 @@ describe('cold Home approval', () => {
     expect(
       firstPaintLabelApproved([labeled, unlabeled, reapplied], maintainers),
     ).toBe(false);
+  });
+});
+
+describe('first-paint approval on the queued source', () => {
+  const scratch = trackTempDirs();
+  const base = 'a'.repeat(40);
+  const queue = 'b'.repeat(40);
+  const previous = 'c'.repeat(40);
+  const current = 'd'.repeat(40);
+  const label = { name: 'first-paint-approved' };
+  const labeled = { event: 'labeled', label, actor: { login: 'maintainer' } };
+  const approved = {
+    user: { login: 'second-maintainer' },
+    state: 'APPROVED',
+    commit_id: current,
+  };
+  const labelHistory = [labeled];
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function check({
+    reviews,
+    events = labelHistory,
+    queuedSource = current,
+    queuedCandidate = queue,
+    status = 200,
+  }: {
+    reviews: (typeof approved)[];
+    events?: unknown[];
+    queuedSource?: string;
+    queuedCandidate?: string;
+    status?: number;
+  }) {
+    const eventFile = join(scratch('first-paint-approval-'), 'event.json');
+    writeFileSync(
+      eventFile,
+      JSON.stringify({
+        action: 'checks_requested',
+        merge_group: {
+          head_ref: `refs/heads/gh-readonly-queue/main/pr-42-${base}`,
+          base_ref: 'refs/heads/main',
+          base_sha: base,
+          head_sha: queue,
+        },
+      }),
+    );
+    const repository = 'fixture/station';
+    const routes = new Map<string, unknown>([
+      [
+        `/repos/${repository}/pulls/42`,
+        {
+          number: 42,
+          state: 'open',
+          base: { ref: 'main', repo: { full_name: repository } },
+          head: { sha: current },
+          labels: [label],
+        },
+      ],
+      [`/repos/${repository}/issues/42/events`, events],
+      [`/repos/${repository}/pulls/42/reviews`, reviews],
+      [
+        '/graphql',
+        {
+          data: {
+            repository: {
+              pullRequest: {
+                number: 42,
+                headRefOid: queuedSource,
+                mergeQueueEntry: {
+                  state: 'AWAITING_CHECKS',
+                  baseCommit: { oid: base },
+                  headCommit: { oid: queuedCandidate },
+                },
+              },
+            },
+          },
+        },
+      ],
+    ]);
+    vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+      expect(new Headers(init.headers).get('authorization')).toBe(
+        'Bearer fixture-token',
+      );
+      expect(routes.has(url.pathname)).toBe(true);
+      return Response.json(routes.get(url.pathname), {
+        status: url.pathname.endsWith('/reviews') ? status : 200,
+      });
+    });
+    return readFirstPaintApproval(
+      {
+        GITHUB_EVENT_NAME: 'merge_group',
+        GITHUB_EVENT_PATH: eventFile,
+        GITHUB_SHA: queue,
+        GITHUB_REPOSITORY: repository,
+        GITHUB_API_URL: 'https://api.github.test',
+        GITHUB_GRAPHQL_URL: 'https://api.github.test/graphql',
+        GITHUB_TOKEN: 'fixture-token',
+        STATION_FIRST_PAINT_APPROVERS: 'maintainer,second-maintainer',
+      },
+      (args: string[]) => {
+        expect(args).toEqual(['rev-list', '--count', `${base}..${queue}`]);
+        return '1';
+      },
+    );
+  }
+
+  it('rejects a push after the label and approval even without a push event', async () => {
+    await expect(
+      check({ reviews: [{ ...approved, commit_id: previous }] }),
+    ).resolves.toBe(false);
+  });
+
+  it('rejects a force-push after labeling and approving the earlier head', async () => {
+    await expect(
+      check({
+        events: [...labelHistory, { event: 'head_ref_force_pushed' }],
+        reviews: [{ ...approved, commit_id: previous }],
+      }),
+    ).resolves.toBe(false);
+  });
+
+  it('rejects an approval on an older SHA from the labeler', async () => {
+    await expect(
+      check({
+        reviews: [
+          {
+            ...approved,
+            user: { login: 'maintainer' },
+            commit_id: previous,
+          },
+        ],
+      }),
+    ).resolves.toBe(false);
+  });
+
+  it('rejects current-head approval from a non-maintainer', async () => {
+    await expect(
+      check({
+        reviews: [
+          {
+            ...approved,
+            user: { login: 'triager' },
+          },
+        ],
+      }),
+    ).resolves.toBe(false);
+  });
+
+  it('accepts a current-head review from another maintainer with the label', async () => {
+    await expect(check({ reviews: [approved] })).resolves.toBe(true);
+  });
+
+  it.each(['DISMISSED', 'CHANGES_REQUESTED'])(
+    'rejects a later %s review by the approver',
+    async (state) => {
+      await expect(
+        check({ reviews: [approved, { ...approved, state }] }),
+      ).resolves.toBe(false);
+    },
+  );
+
+  it('rejects a review on the live head when GitHub binds it to a different queue candidate', async () => {
+    await expect(
+      check({ reviews: [approved], queuedCandidate: previous }),
+    ).resolves.toBe(false);
+    await expect(
+      check({ reviews: [approved], queuedSource: previous }),
+    ).resolves.toBe(false);
+  });
+
+  it('fails closed when the authenticated reviews request fails', async () => {
+    await expect(check({ reviews: [], status: 403 })).rejects.toThrow(
+      'HTTP 403',
+    );
   });
 });

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { once } from 'node:events';
 import fs from 'node:fs';
@@ -15,6 +14,7 @@ import {
   fulfillStationShellRead,
   SHELL_FIXTURE_ENVIRONMENT_ID,
 } from '../tests/helpers/station-shell-fixtures.js';
+import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { readFirstPaintApproval } from './lib/ui-first-paint-approval.mjs';
 import {
   compareFirstPaint,
@@ -270,6 +270,28 @@ function assetHandler(dir: string) {
   });
 }
 
+function printBoundaryAssets(result: ReturnType<typeof compareFirstPaint>) {
+  const starts = new Map<string, [number, number]>();
+  for (const [side, data] of [result.base, result.candidate].entries()) {
+    for (const { identity, occurrence, starts: count } of data.assets) {
+      const key = `${identity} #${occurrence}`;
+      const counts = starts.get(key) ?? [0, 0];
+      counts[side] = count;
+      starts.set(key, counts);
+    }
+  }
+  const near = [...starts].filter(([, counts]) =>
+    counts.some((count) => count >= 2 && count <= 5),
+  );
+  console.log(
+    `Cold Home near-threshold assets (2–5 of ${pairCount} starts):${near.length ? '' : ' none'}`,
+  );
+  for (const [asset, [base, candidate]] of near)
+    console.log(
+      `${asset}: ${base}/${pairCount} → ${candidate}/${pairCount} starts`,
+    );
+}
+
 async function run(baseDir: string, candidateDir: string, output?: string) {
   const handlers = {
     base: assetHandler(baseDir),
@@ -334,15 +356,14 @@ async function run(baseDir: string, candidateDir: string, output?: string) {
       loadFirstPaintAssetSizes(baseDir),
       loadFirstPaintAssetSizes(candidateDir),
     );
+    printBoundaryAssets(result);
     const approved =
       !result.ok &&
-      (await readFirstPaintApproval(process.env, (base: string, head: string) =>
-        Number(
-          execFileSync('git', ['rev-list', '--count', `${base}..${head}`], {
-            encoding: 'utf8',
-            windowsHide: true,
-          }),
-        ),
+      (await readFirstPaintApproval(process.env, (args: string[]) =>
+        execFileSyncBounded('git', args, {
+          encoding: 'utf8',
+          windowsHide: true,
+        }).trim(),
       ));
     const verdict = result.ok || approved ? 'PASS' : 'FAIL';
     const summary = `Cold Home first paint: ${verdict} | majority requests ${result.base.requests} → ${result.candidate.requests} (Δ ${result.delta.requests}) | normalized Brotli JS bytes ${result.base.encodedBytes} → ${result.candidate.encodedBytes} (Δ ${result.delta.encodedBytes})${approved ? ' | Owner approved the increase (first-paint-approved)' : ''}`;
