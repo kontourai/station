@@ -153,8 +153,8 @@ export class CheckpointRestoreService {
           '--dst-prefix=b/',
           '--find-renames',
           '--end-of-options',
-          baseline.commitSha,
           settle.commitSha,
+          baseline.commitSha,
         ],
         {
           cwd: repository.top,
