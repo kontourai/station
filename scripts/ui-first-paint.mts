@@ -21,12 +21,12 @@ import {
   type FirstPaintPair,
   type FirstPaintRequest,
   loadFirstPaintAssetSizes,
+  FIRST_PAINT_PAIR_COUNT as pairCount,
   summarizeFirstPaintRequests,
 } from './lib/ui-first-paint-measurement.mjs';
 
 const selector = '.home-view [aria-label="What would you like done?"]';
 const marker = 'cold-home-composer-painted';
-const pairCount = 7;
 const timeout = 90_000;
 const viewport = { width: 1440, height: 900 };
 const network = {
@@ -270,26 +270,23 @@ function assetHandler(dir: string) {
   });
 }
 
-function printBoundaryAssets(result: ReturnType<typeof compareFirstPaint>) {
-  const starts = new Map<string, [number, number]>();
-  for (const [side, data] of [result.base, result.candidate].entries()) {
-    for (const { identity, occurrence, starts: count } of data.assets) {
-      const key = `${identity} #${occurrence}`;
-      const counts = starts.get(key) ?? [0, 0];
-      counts[side] = count;
-      starts.set(key, counts);
-    }
-  }
-  const near = [...starts].filter(([, counts]) =>
-    counts.some((count) => count >= 2 && count <= 5),
-  );
+function printAmbiguousAssets({
+  ambiguousAssets,
+}: ReturnType<typeof compareFirstPaint>) {
   console.log(
-    `Cold Home near-threshold assets (2–5 of ${pairCount} starts):${near.length ? '' : ' none'}`,
+    `Cold Home ambiguous assets (2–5 of ${pairCount} starts):${ambiguousAssets.length ? '' : ' none'}`,
   );
-  for (const [asset, [base, candidate]] of near)
-    console.log(
-      `${asset}: ${base}/${pairCount} → ${candidate}/${pairCount} starts`,
-    );
+  for (const {
+    identity,
+    occurrence,
+    baseStarts,
+    candidateStarts,
+  } of ambiguousAssets) {
+    const line = `${identity} #${occurrence}: ${baseStarts}/${pairCount} → ${candidateStarts}/${pairCount} starts`;
+    if (baseStarts === 0)
+      console.warn(`WARNING: candidate-only ambiguous asset ${line}`);
+    else console.log(line);
+  }
 }
 
 async function run(baseDir: string, candidateDir: string, output?: string) {
@@ -356,7 +353,7 @@ async function run(baseDir: string, candidateDir: string, output?: string) {
       loadFirstPaintAssetSizes(baseDir),
       loadFirstPaintAssetSizes(candidateDir),
     );
-    printBoundaryAssets(result);
+    printAmbiguousAssets(result);
     const approved =
       !result.ok &&
       (await readFirstPaintApproval(process.env, (args: string[]) =>
@@ -366,7 +363,7 @@ async function run(baseDir: string, candidateDir: string, output?: string) {
         }).trim(),
       ));
     const verdict = result.ok || approved ? 'PASS' : 'FAIL';
-    const summary = `Cold Home first paint: ${verdict} | majority requests ${result.base.requests} → ${result.candidate.requests} (Δ ${result.delta.requests}) | normalized Brotli JS bytes ${result.base.encodedBytes} → ${result.candidate.encodedBytes} (Δ ${result.delta.encodedBytes})${approved ? ' | Owner approved the increase (first-paint-approved)' : ''}`;
+    const summary = `Cold Home first paint: ${verdict} | charged requests ${result.base.requests} → ${result.candidate.requests} (Δ ${result.delta.requests}) | normalized Brotli JS bytes ${result.base.encodedBytes} → ${result.candidate.encodedBytes} (Δ ${result.delta.encodedBytes})${approved ? ' | Owner approved the increase (first-paint-approved)' : ''}`;
     console.log(summary);
     if (!result.ok) {
       for (const asset of result.assets) {
