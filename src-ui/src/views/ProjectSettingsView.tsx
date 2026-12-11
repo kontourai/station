@@ -895,7 +895,10 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
                 }
               />
               {activeSection === 'thread-execution' && (
-                <ProjectKeptWorktrees slug={slug} projectName={project?.name ?? form.name} />
+                <ProjectKeptWorktrees
+                  slug={slug}
+                  projectName={project?.name ?? form.name}
+                />
               )}
             </PageSection>
           </div>
