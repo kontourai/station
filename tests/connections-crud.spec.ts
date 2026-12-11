@@ -1058,7 +1058,7 @@ test.describe('Connections CRUD', () => {
     await expect(page).toHaveURL(/\/customize\/providers\/ollama-local$/);
     await expect(
       page.getByRole('link', { name: 'Providers', exact: true }),
-    ).toBeVisible();
+    ).toBeFocused();
     await page.goBack();
     await expect(page).toHaveURL(/\/customize\/providers$/);
     await expect(row).toBeFocused();

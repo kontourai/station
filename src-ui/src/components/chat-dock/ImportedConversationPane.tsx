@@ -40,11 +40,13 @@ export default function ImportedConversationPane({
   originLabel,
   showOrigin = false,
   onDetails,
+  onRemoved,
 }: {
   chatFontSize?: number;
   originLabel?: string;
   showOrigin?: boolean;
   onDetails?: () => void;
+  onRemoved?: () => void;
   threadId: string;
   apiBase: string;
   onContinueInDock: (
@@ -302,6 +304,13 @@ export default function ImportedConversationPane({
               !continued.isError
             }
             onTaskChanged={() => void source.refetch()}
+            onOwnedWorkRemoved={
+              onRemoved
+                ? () => {
+                    if (mounted.current) onRemoved();
+                  }
+                : undefined
+            }
             getSelectionIntent={() => intent.current}
             onAdopted={(child, adoptedIntent, message) => {
               if (

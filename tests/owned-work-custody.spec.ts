@@ -14,6 +14,10 @@ import {
   seedActiveChats,
 } from './helpers/orchestration';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
+import {
+  installVisualViewportFixture,
+  setVisualViewport,
+} from './helpers/visual-viewport';
 
 const session: OrchestrationSessionSummary = {
   threadId: 'owned-parent',
@@ -47,6 +51,7 @@ for (const width of [390, 1440])
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      if (width === 390) await installVisualViewportFixture(page);
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
       await seedMobileTaskSwitcher(page);
       await seedActiveChats(page, []);
@@ -199,16 +204,28 @@ for (const width of [390, 1440])
       const cleanup = detail.getByRole('region', {
         name: 'Owned child cleanup',
       });
+      const release = cleanup.getByRole('button', {
+        name: 'Release and remove',
+        exact: true,
+      });
+      const composer = detail.getByRole('textbox', {
+        name: 'Message',
+        exact: true,
+      });
+      await expect(composer).toBeInViewport();
+      await expect
+        .poll(() =>
+          detail
+            .locator('.conversation-body__scroll')
+            .evaluate((scroll) => scroll.clientHeight),
+        )
+        .toBeGreaterThan(0);
       await expect(cleanup).toContainText(
         'The Station process that owned the child has exited.',
       );
-      await cleanup
-        .getByRole('button', { name: 'Release and remove', exact: true })
-        .scrollIntoViewIfNeeded();
+      await release.scrollIntoViewIfNeeded();
       await capture(`session-detail-${width}-${theme}.png`);
-      await cleanup
-        .getByRole('button', { name: 'Release and remove', exact: true })
-        .click();
+      await release.click();
       const confirmation = page.getByRole('alertdialog');
       await expect(confirmation).toContainText(
         'Child processes may still be running and will no longer be tracked',
@@ -217,14 +234,14 @@ for (const width of [390, 1440])
       await capture(`confirmation-${width}-${theme}.png`);
       await confirmation.getByRole('button', { name: 'Keep tracking' }).click();
       expect(commands).toEqual([]);
-      await cleanup
-        .getByRole('button', { name: 'Release and remove', exact: true })
-        .click();
+      if (width === 390) await setVisualViewport(page, 670, 0);
+      await release.click();
       await page
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Release and remove', exact: true })
         .click();
       await expect.poll(() => commands.length).toBe(1);
       await expect(detail).toHaveCount(0);
+      await expect(row).toHaveCount(0);
     });
   }

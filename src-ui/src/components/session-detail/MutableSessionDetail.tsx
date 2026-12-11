@@ -83,6 +83,7 @@ export function MutableSessionDetail({
   apiBase,
   session,
   onTaskChanged,
+  onOwnedWorkRemoved,
   events,
   visualViewport,
   evidenceReveal,
@@ -99,6 +100,7 @@ export function MutableSessionDetail({
   conversationSession?: OrchestrationSessionSummary;
   conversationWritable?: boolean;
   onTaskChanged: () => void;
+  onOwnedWorkRemoved?: () => void;
   events: OrchestrationEvent[];
   connected: boolean;
   visualViewport: ReturnType<typeof useMobileVisualViewport>;
@@ -363,19 +365,6 @@ export function MutableSessionDetail({
       data-testid="session-detail"
       style={visualViewport.style}
     >
-      <SessionDetailHeader
-        session={session}
-        agents={agents}
-        title={title}
-        meta={meta}
-        isStopped={isStopped}
-        connected={livePhase === 'caught-up'}
-        connectionLabel={connectionLabel}
-        currentActivity={currentTool ? `Using ${currentTool}` : undefined}
-        onOpenInChat={openInChat}
-        menuActions={menuActions}
-      />
-
       <ConversationBody
         density="record"
         connection={connection}
@@ -411,6 +400,18 @@ export function MutableSessionDetail({
         }
         beforeTranscript={
           <>
+            <SessionDetailHeader
+              session={session}
+              agents={agents}
+              title={title}
+              meta={meta}
+              isStopped={isStopped}
+              connected={livePhase === 'caught-up'}
+              connectionLabel={connectionLabel}
+              currentActivity={currentTool ? `Using ${currentTool}` : undefined}
+              onOpenInChat={openInChat}
+              menuActions={menuActions}
+            />
             <SessionDetailErrors
               failureText={failureText}
               failureNote={failureNote}
@@ -422,7 +423,7 @@ export function MutableSessionDetail({
             <OwnedWorkCleanup
               session={session}
               apiBase={apiBase}
-              onRemoved={onTaskChanged}
+              onRemoved={onOwnedWorkRemoved ?? onTaskChanged}
             />
 
             <SessionDetailAttention
