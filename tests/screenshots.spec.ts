@@ -6516,6 +6516,32 @@ function agentsSheetScreens(): Screen[] {
               localStorage.setItem(key, JSON.stringify(envelope));
               // Opens on This chat whatever an earlier screen chose.
               localStorage.removeItem('station.agents-pane.scope');
+              // The fixture execution exists in the HTTP reads below.
+              // Hold its stream open so the live Station's empty snapshot
+              // cannot clear the seeded transcript as the desktop pane opens.
+              const fetchPage = window.fetch.bind(window);
+              window.fetch = async (input, init) => {
+                const url =
+                  input instanceof Request ? input.url : String(input);
+                if (
+                  new URL(url, location.href).pathname !==
+                  '/api/orchestration/events'
+                ) {
+                  return fetchPage(input, init);
+                }
+                return new Response(
+                  new ReadableStream<Uint8Array>({
+                    start(controller) {
+                      init?.signal?.addEventListener(
+                        'abort',
+                        () => controller.close(),
+                        { once: true },
+                      );
+                    },
+                  }),
+                  { headers: { 'Content-Type': 'text/event-stream' } },
+                );
+              };
             },
             { theme, parent },
           );
