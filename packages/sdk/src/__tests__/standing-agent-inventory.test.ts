@@ -88,8 +88,7 @@ test.each([
   },
 );
 
-function mountInventory() {
-  const client = new QueryClient();
+function mountInventory(client = new QueryClient()) {
   return {
     client,
     ...renderHook(useStandingAgentInventory, {
@@ -120,12 +119,79 @@ function successfulRead() {
   return Response.json({ success: true, data: { agents, peers: [] } });
 }
 
+function preview(enabled: boolean) {
+  return {
+    id: 'standing-agents',
+    label: 'Standing Agents',
+    description: '',
+    enabled,
+  };
+}
+
+function serveInventory(
+  readInventory: () => Promise<Response>,
+  previewEnabled = true,
+) {
+  vi.stubGlobal('fetch', async (input: string) => {
+    switch (new URL(input).pathname) {
+      case '/api/feature-previews':
+        return Response.json({
+          success: true,
+          data: [preview(previewEnabled)],
+        });
+      case '/api/orchestration/standing-agents':
+        return readInventory();
+      default:
+        throw new Error(`Unexpected inventory request: ${input}`);
+    }
+  });
+}
+
+test('keeps a warm inventory visible while refreshing on remount', async () => {
+  const readInventory = vi.fn(async () => successfulRead());
+  serveInventory(readInventory);
+  const first = mountInventory();
+  await waitFor(() => expect(first.result.current.state).toBe('ready'));
+  const cached = first.result.current;
+  first.unmount();
+
+  readInventory.mockImplementationOnce(() => new Promise(() => {}));
+  const remount = mountInventory(first.client);
+  expect(remount.result.current).toEqual(cached);
+  await waitFor(() => expect(readInventory).toHaveBeenCalledTimes(2));
+});
+
+test('reads inventory when the preview becomes enabled while still mounted', async () => {
+  let enabled = false;
+  const readInventory = vi.fn(async () =>
+    enabled
+      ? successfulRead()
+      : Response.json(
+          { code: 'feature_preview_disabled', previewId: 'standing-agents' },
+          { status: 404 },
+        ),
+  );
+  serveInventory(readInventory, false);
+  const { client, result } = mountInventory();
+  await waitFor(() => expect(result.current).toEqual({ state: 'preview-off' }));
+
+  enabled = true;
+  act(() => {
+    client.setQueryData(
+      ['feature-previews', scope.apiBase, scope.authorityKey],
+      [preview(true)],
+    );
+  });
+  await waitFor(() => expect(result.current.state).toBe('ready'));
+  expect(readInventory).toHaveBeenCalledOnce();
+});
+
 test('keeps the last authorized Standing Agent observation during an outage', async () => {
   const fetch = vi
     .fn(async () => successfulRead())
     .mockResolvedValueOnce(successfulRead())
     .mockResolvedValueOnce(Response.json({ success: false }, { status: 503 }));
-  vi.stubGlobal('fetch', fetch);
+  serveInventory(fetch);
   const { client, result } = mountInventory();
   await waitFor(() => expect(result.current.state).toBe('ready'));
   const key = ['standing-agent-inventory', scope.apiBase, scope.authorityKey];
@@ -162,7 +228,7 @@ test.each([
     const fetch = vi
       .fn(async () => Response.json(body, { status }))
       .mockResolvedValueOnce(successfulRead());
-    vi.stubGlobal('fetch', fetch);
+    serveInventory(fetch);
     const { result } = mountInventory();
     await act(() => vi.advanceTimersByTimeAsync(10));
     expect(result.current.state).toBe('ready');

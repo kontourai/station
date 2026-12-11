@@ -4,6 +4,7 @@ import {
   OrchestrationSessionsContext,
   projectWorkLanes,
   SDKProvider,
+  type WorkLaneProjection,
   type WorkLaneThread,
 } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
@@ -49,7 +50,10 @@ test('the strip collapses and scoped reads clear when another Station refuses ac
       if (url.pathname === '/api/feature-previews')
         return Response.json({
           success: true,
-          data: [{ id: 'ops-cockpit', enabled: true }],
+          data: [
+            { id: 'ops-cockpit', enabled: true },
+            { id: 'standing-agents', enabled: true },
+          ],
         });
       if (url.pathname !== '/api/orchestration/standing-agents')
         throw new Error(`Unexpected request ${input}`);
@@ -89,32 +93,35 @@ test('the strip collapses and scoped reads clear when another Station refuses ac
       observedAt: '2026-12-10T12:00:00Z',
     },
   };
-  const mounted = (scope: typeof first) => (
-    <QueryClientProvider client={client}>
-      <OrchestrationSessionsContext.Provider
-        value={{ scope, streamLive: false }}
-      >
-        <SDKProvider
-          value={{
-            apiBase: scope.apiBase,
-            contexts: {},
-            hooks: {},
-            workLanes: () =>
-              scope === first
-                ? projectWorkLanes({
-                    state: 'last-known',
-                    settlementAvailable: false,
-                    observedAt: Date.parse('2026-12-10T12:00:00Z'),
-                    threads: [waiting],
-                  })
-                : { state: 'unavailable' },
-          }}
+  const mounted = (scope: typeof first) => {
+    const work: WorkLaneProjection =
+      scope === first
+        ? projectWorkLanes({
+            state: 'last-known',
+            settlementAvailable: false,
+            observedAt: Date.parse('2026-12-10T12:00:00Z'),
+            threads: [waiting],
+          })
+        : { state: 'unavailable' };
+    const read = () => work;
+    return (
+      <QueryClientProvider client={client}>
+        <OrchestrationSessionsContext.Provider
+          value={{ scope, streamLive: false }}
         >
-          <OpsCockpit />
-        </SDKProvider>
-      </OrchestrationSessionsContext.Provider>
-    </QueryClientProvider>
-  );
+          <SDKProvider
+            value={{ apiBase: scope.apiBase, contexts: {}, hooks: {} }}
+            workLanesStore={{
+              subscribe: () => () => {},
+              getSnapshot: () => read,
+            }}
+          >
+            <OpsCockpit />
+          </SDKProvider>
+        </OrchestrationSessionsContext.Provider>
+      </QueryClientProvider>
+    );
+  };
   const view = render(mounted(first));
   await screen.findByText('Home chat started');
   const toggle = screen.getByRole('button', { name: 'Standing Agents' });

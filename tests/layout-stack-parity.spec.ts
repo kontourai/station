@@ -306,14 +306,26 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
     await railItem(page, 'Work lanes').click();
     await expect(work).toBeHidden();
 
+    const taskTitle = 'Review the Ops Cockpit rollout';
+    const task = await authenticatedE2EFetch(`${api}/api/tasks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId: projectSlug, title: taskTitle }),
+    });
+    expect(task.status, await task.text()).toBe(201);
     expect((await setOpsCockpitPreview(true)).ok).toBe(true);
     await page.goto(route);
     await expect(centreChat(page)).toBeVisible();
     await railItem(page, 'Work lanes').click();
     const standing = page.getByRole('button', { name: 'Standing Agents' });
+    const taskRow = work
+      .getByRole('region', { name: 'Idle' })
+      .getByRole('listitem')
+      .filter({ hasText: taskTitle });
     await expect(
       work.getByRole('heading', { name: /^Needs you/ }),
     ).toBeVisible();
+    await expect(taskRow).toBeVisible();
     await expect(centreChat(page)).toBeVisible();
     await expect
       .poll(async () => {
@@ -346,6 +358,7 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
     await expect(
       work.getByRole('heading', { name: /^Needs you/ }),
     ).toBeVisible();
+    await expect(taskRow).toBeVisible();
     await expect(centreChat(page)).toBeHidden();
     const touchTarget = await standing.boundingBox();
     expect(touchTarget?.height).toBeGreaterThanOrEqual(44);

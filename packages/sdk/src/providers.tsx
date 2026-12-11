@@ -20,7 +20,7 @@ import type {
   SDKToastContext,
   SDKToolApprovalHandler,
 } from './host-contexts';
-import type { WorkLaneProjection } from './work-lanes';
+import { WorkLanesContext, type WorkLanesStore } from './work-lanes';
 
 /**
  * SDK Context - Provides access to all core app contexts and hooks
@@ -38,8 +38,6 @@ export interface SDKContextValue {
    * when its host offers one (`useRelatedPanes`).
    */
   relatedPanes?: PaneRelatedPanesHost;
-  /** Current host work snapshot, optionally projected to a Project. */
-  workLanes?: (projectSlug?: string) => WorkLaneProjection;
 
   // Core contexts (injected by core app)
   contexts: {
@@ -78,6 +76,7 @@ export const SDKContext = createContext<SDKContextValue | null>(null);
 
 interface SDKProviderProps {
   value: SDKContextValue;
+  workLanesStore?: WorkLanesStore;
   children: ReactNode;
 }
 
@@ -86,8 +85,18 @@ interface SDKProviderProps {
  *
  * The core app uses this to inject contexts into plugins.
  */
-export function SDKProvider({ value, children }: SDKProviderProps) {
-  return <SDKContext.Provider value={value}>{children}</SDKContext.Provider>;
+export function SDKProvider({
+  value,
+  workLanesStore,
+  children,
+}: SDKProviderProps) {
+  return (
+    <SDKContext.Provider value={value}>
+      <WorkLanesContext.Provider value={workLanesStore ?? null}>
+        {children}
+      </WorkLanesContext.Provider>
+    </SDKContext.Provider>
+  );
 }
 
 /**

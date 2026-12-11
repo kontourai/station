@@ -12,7 +12,12 @@ import {
   type WorkLaneProjection,
   type WorkLaneThread,
 } from '@kontourai/station-sdk';
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useSyncExternalStore,
+} from 'react';
 import { useConversationWorkState } from '../../components/chat-dock/useConversationWorkState';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
@@ -261,4 +266,14 @@ export function usePluginWorkLanes(): (
       observedAt,
     ],
   );
+}
+
+export function PluginWorkLanesBridge({
+  publish,
+}: {
+  publish: (read: ReturnType<typeof usePluginWorkLanes>) => void;
+}) {
+  const read = usePluginWorkLanes();
+  useLayoutEffect(() => publish(read), [publish, read]);
+  return null;
 }

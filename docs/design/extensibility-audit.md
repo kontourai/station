@@ -192,8 +192,10 @@ Track enrollment and live behavior in [#6043](https://github.com/kontourai/stati
 ### Ops Cockpit reference slice
 
 The [reference package](../../examples/ops-cockpit/README.md) builds a Work
-lanes drill-in with the public SDK. The host adapter uses `workStatus` and
-`partitionHomeWorkItems`. The SDK groups the host-classified threads, binds
+lanes drill-in with the public SDK. The host starts a shared reader when a pane
+subscribes to work lanes. The reader uses `workStatus` and
+`partitionHomeWorkItems`. Work lane updates have a dedicated SDK context.
+The SDK groups the host-classified threads, binds
 the Standing Agent read to the selected authority and preserves last-known
 observations. The reference Work lanes pane checks the **Ops Cockpit** preview
 before showing either inventory. The host exposes work lanes and scoped reads

@@ -67,6 +67,7 @@ import { PushNotificationsProvider } from './contexts/PushNotificationsContext';
 import { useRegionModelOptional } from './contexts/RegionModelContext';
 import { useToast } from './contexts/ToastContext';
 import { useShowSurface } from './contexts/useShowSurface';
+import { PluginWorkLanesHost } from './core/PluginWorkLanesHost';
 import { useDeveloperFeatures } from './hooks/useDeveloperFeatures';
 import { useDockSlotPlacement } from './hooks/useIsMobile';
 import { useSurfaceVisibility } from './hooks/useSurfaceVisibilityFlags';
@@ -997,7 +998,9 @@ function AppWithStationConnections(props: Parameters<typeof App>[0]) {
   return (
     <StationConnectionsProvider>
       <ChatSidebarSlotsProvider>
-        <App {...props} />
+        <PluginWorkLanesHost>
+          <App {...props} />
+        </PluginWorkLanesHost>
       </ChatSidebarSlotsProvider>
     </StationConnectionsProvider>
   );

@@ -8,6 +8,7 @@ import {
   projectWorkLanes,
   useWorkLanes,
   WORK_LANE_LABELS,
+  type WorkLanesStore,
   type WorkLaneThread,
 } from '../work-lanes';
 
@@ -86,8 +87,8 @@ test('groups host-classified work in the five canonical lanes and preserves scop
   });
 });
 
-test('reads updated host snapshots through the same mounted plugin hook', () => {
-  const older: SDKContextValue = {
+test('scopes reads to the requested Project as a host binding comes and goes', () => {
+  const value: SDKContextValue = {
     apiBase: 'https://station.test',
     contexts: {},
     hooks: {},
@@ -95,24 +96,25 @@ test('reads updated host snapshots through the same mounted plugin hook', () => 
   const rows: WorkLaneThread[] = [
     { id: 'all', lane: 'idle', title: 'One chat', status: 'Idle' },
   ];
-  const updated: SDKContextValue = {
-    ...older,
-    workLanes: (projectSlug) =>
-      projectWorkLanes({
-        state: 'current',
-        observedAt: 100,
-        settlementAvailable: false,
-        threads: rows.filter((row) => !projectSlug || row.id === projectSlug),
-      }),
+  const read: ReturnType<WorkLanesStore['getSnapshot']> = (projectSlug) =>
+    projectWorkLanes({
+      state: 'current',
+      observedAt: 100,
+      settlementAvailable: false,
+      threads: rows.filter((row) => !projectSlug || row.id === projectSlug),
+    });
+  const binding: WorkLanesStore = {
+    subscribe: () => () => {},
+    getSnapshot: () => read,
   };
-  let value = older;
+  let workLanesStore: WorkLanesStore | undefined;
   const { result, rerender } = renderHook(({ slug }) => useWorkLanes(slug), {
     initialProps: { slug: 'all' },
     wrapper: ({ children }: { children: ReactNode }) =>
-      createElement(SDKProvider, { value, children }),
+      createElement(SDKProvider, { value, workLanesStore, children }),
   });
   expect(result.current).toEqual({ state: 'unavailable' });
-  value = updated;
+  workLanesStore = binding;
   rerender({ slug: 'all' });
   expect(result.current).toMatchObject({
     state: 'current',
@@ -120,7 +122,7 @@ test('reads updated host snapshots through the same mounted plugin hook', () => 
   });
   rerender({ slug: 'different-project' });
   expect(result.current).toMatchObject({ lanes: { idle: [] } });
-  value = older;
+  workLanesStore = undefined;
   rerender({ slug: 'all' });
   expect(result.current).toEqual({ state: 'unavailable' });
 });

@@ -13,6 +13,7 @@ import {
   StationRequestAuthorityError,
 } from './client/http';
 import { OrchestrationSessionsContext } from './orchestrationSessionsContext';
+import { useFeaturePreviewsQuery } from './query-domains/featurePreviews';
 
 export interface StandingAgentInventoryEntry {
   id: string;
@@ -85,6 +86,14 @@ export function useStandingAgentInventory():
   | StandingAgentInventoryRead
   | { state: 'loading' } {
   const scope = useStationReadScope();
+  const previews = useFeaturePreviewsQuery(
+    scope?.apiBase,
+    { enabled: !!scope, retry: false },
+    scope,
+  );
+  const previewOff =
+    previews.data?.find(({ id }) => id === STANDING_AGENT_PREVIEW)?.enabled ===
+    false;
   const query = useQuery({
     queryKey: [
       'standing-agent-inventory',
@@ -99,8 +108,9 @@ export function useStandingAgentInventory():
       }
       return read;
     },
-    enabled: !!scope,
+    enabled: !!scope && !previews.isPending && !previewOff,
     retry: false,
+    staleTime: 0,
     refetchOnMount: 'always',
     refetchInterval: ({ state }) => {
       const result = state.data?.state;
@@ -111,6 +121,7 @@ export function useStandingAgentInventory():
   });
   if (!scope || query.error instanceof StationRequestAuthorityError)
     return { state: 'unavailable' };
+  if (previewOff) return { state: 'preview-off' };
   if (query.isError) {
     return query.data?.state === 'ready'
       ? {
@@ -120,6 +131,5 @@ export function useStandingAgentInventory():
         }
       : (query.data ?? { state: 'unavailable' });
   }
-  if (!query.isFetchedAfterMount) return { state: 'loading' };
   return query.data ?? { state: 'loading' };
 }

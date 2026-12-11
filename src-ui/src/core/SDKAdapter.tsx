@@ -14,14 +14,13 @@ import {
   useProjectLayoutsQuery,
   useSDK,
   useNavigation as useSDKNavigation,
-  useStationReadScope,
 } from '@kontourai/station-sdk';
 import {
   getPluginHeaders,
   mountPluginTelemetryPane,
 } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useId, useMemo } from 'react';
+import { type ReactNode, useContext, useEffect, useId, useMemo } from 'react';
 import {
   useActiveChatActions,
   useActiveChatState,
@@ -47,7 +46,6 @@ import { useSlashCommandHandler } from '../hooks/useSlashCommandHandler';
 import { useToolApproval } from '../hooks/useToolApproval';
 import { copyToClipboard } from '../lib/clipboard';
 import { openPluginExternalLink } from '../platform/openExternalLink';
-import { usePluginWorkLanes } from '../views/home/usePluginWorkLanes';
 import {
   usePaneConfirmChrome,
   usePaneHostFacts,
@@ -60,6 +58,7 @@ import {
   hasProvider,
   registerProvider,
 } from './layoutProviders';
+import { PluginWorkLanesHostContext } from './PluginWorkLanesHost';
 import { useSDKShortcutsHost } from './sdkShortcutsHost';
 
 const EMPTY_LAYOUTS: never[] = [];
@@ -101,18 +100,6 @@ interface SDKAdapterProps {
    * the person's own. A chat the app starts is labelled "Sent from" it.
    */
   appName?: string;
-}
-
-function PluginSDKProvider({
-  value,
-  children,
-}: {
-  value: SDKContextValue;
-  children: ReactNode;
-}) {
-  // Work lanes are a general SDK read. Ops Cockpit checks its own pane preview.
-  const workLanes = usePluginWorkLanes();
-  return <SDKProvider value={{ ...value, workLanes }}>{children}</SDKProvider>;
 }
 
 /**
@@ -357,16 +344,17 @@ export function SDKAdapter({
     ],
   );
 
-  const readScope = useStationReadScope();
-  const Provider =
-    readScope && (boundPluginName || layout?.plugin)
-      ? PluginSDKProvider
-      : SDKProvider;
+  const workLanesStore = useContext(PluginWorkLanesHostContext);
   return (
-    <Provider value={sdkValue}>
+    <SDKProvider
+      value={sdkValue}
+      workLanesStore={
+        boundPluginName || layout?.plugin ? workLanesStore : undefined
+      }
+    >
       {children}
       {confirmChrome}
       {promptChrome}
-    </Provider>
+    </SDKProvider>
   );
 }

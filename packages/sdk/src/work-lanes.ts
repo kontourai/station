@@ -1,5 +1,9 @@
-import { useContext } from 'react';
-import { SDKContext } from './providers';
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useSyncExternalStore,
+} from 'react';
 
 export const WORK_LANE_LABELS = {
   needsYou: 'Needs you',
@@ -63,9 +67,25 @@ export function projectWorkLanes(
 }
 
 const UNAVAILABLE = { state: 'unavailable' } as const;
+const readUnavailable = () => UNAVAILABLE;
+const getUnavailableSnapshot = () => readUnavailable;
+const subscribeUnavailable = () => () => {};
+
+export interface WorkLanesStore {
+  subscribe: (notify: () => void) => () => void;
+  /** Keep the reader stable until a new host observation is published. */
+  getSnapshot: () => (projectSlug?: string) => WorkLaneProjection;
+}
+
+export const WorkLanesContext = createContext<WorkLanesStore | null>(null);
 
 /** Read the mounted host's canonical work lanes. Older hosts have no binding. */
 export function useWorkLanes(projectSlug?: string): WorkLaneProjection {
-  const readWorkLanes = useContext(SDKContext)?.workLanes;
-  return readWorkLanes?.(projectSlug) ?? UNAVAILABLE;
+  const store = useContext(WorkLanesContext);
+  const read = useSyncExternalStore(
+    store?.subscribe ?? subscribeUnavailable,
+    store?.getSnapshot ?? getUnavailableSnapshot,
+    getUnavailableSnapshot,
+  );
+  return useMemo(() => read(projectSlug), [read, projectSlug]);
 }

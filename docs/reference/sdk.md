@@ -46,8 +46,10 @@ receipt. This does not make a server command reversible.
 
 ## Work lanes and Standing Agents
 
-`useWorkLanes(projectSlug?)` reads threads from the mounted plugin host. Pass a
-Project slug to narrow the selected Station's inventory. The host uses the
+`useWorkLanes(projectSlug?)` reads threads from the mounted plugin host. The
+host shares one reader across subscribed panes and stops its reads and polling
+when the last subscriber unmounts. Pass a Project slug to narrow the selected
+Station's inventory. The host uses the
 same `workStatus` and lane partition as Home, including device-local snoozes
 and the caller's settlement records when **Open and Settled inbox** is on.
 The inventory includes local sessions, durable Tasks, and sessions reached
@@ -80,8 +82,10 @@ ids, names, host references, and whether each home chat has started. The home
 chat flag records setup progress. The inventory also reports `loading`,
 `preview-off`, `unauthorized`, `unavailable` or `last-known`. After a
 failed refresh, `last-known` includes the previous authorized inventory and
-its timestamp. The server's typed preview refusal maps to `preview-off` and
-pauses polling, as does `unauthorized`. For an explicit scoped read, use
+its timestamp. A warm inventory stays visible during a refresh. The
+**Standing Agents** preview pauses the inventory while off and enables it
+when switched on. A server preview refusal or `unauthorized` also pauses
+inventory polling. For an explicit scoped read, use
 `fetchStandingAgentInventory(scope, signal)` and handle transport errors.
 
 The [Ops Cockpit reference](../../examples/ops-cockpit/README.md) shows these

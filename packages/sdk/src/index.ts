@@ -1854,6 +1854,7 @@ export {
   type WorkLaneId,
   type WorkLaneObservation,
   type WorkLaneProjection,
+  type WorkLanesStore,
   type WorkLaneThread,
 } from './work-lanes';
 export type {
