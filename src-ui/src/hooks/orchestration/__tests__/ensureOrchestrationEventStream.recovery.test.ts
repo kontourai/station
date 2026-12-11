@@ -596,10 +596,12 @@ describe('ensureOrchestrationEventStream recovery (station#2301)', () => {
     const consoleError = vi
       .spyOn(console, 'error')
       .mockImplementation(() => {});
-    settleSemanticDeliveryBuffer.mockImplementation((base: unknown) => {
-      if (base === apiBase)
-        throw new Error('Could not settle the reader buffer');
-    });
+    settleSemanticDeliveryBuffer.mockImplementation(
+      (base: unknown, terminal?: boolean) => {
+        if (base === apiBase && terminal === false)
+          throw new Error('Could not settle the reader buffer');
+      },
+    );
     const release = ensureOrchestrationEventStream(apiBase);
     try {
       await settle();
