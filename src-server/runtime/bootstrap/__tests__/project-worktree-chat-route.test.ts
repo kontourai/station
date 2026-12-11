@@ -408,7 +408,14 @@ describe('Project worktrees through the chat route', () => {
         workingDirectory,
         defaultWorkspaceIsolation: locked ? 'worktree' : 'shared',
       });
-      if (locked) lockWorkspaceToCurrentCheckout();
+      if (locked) {
+        lockWorkspaceToCurrentCheckout();
+        const storage = runtime['storageAdapter'];
+        // Exercise the route's precedence when storage supplies the saved override.
+        vi.spyOn(storage, 'getProject').mockImplementation(
+          (slug) => storage.projectRevision(slug).value,
+        );
+      }
 
       async function readDefaults() {
         const response = await runtime['codexToolDispatch']!(

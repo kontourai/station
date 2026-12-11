@@ -8,7 +8,9 @@
  * soft fill, and a project whose own view is current is not highlighted.
  */
 import { resolve } from 'node:path';
+import { Select } from '@kontourai/ui/react';
 import { chromium } from '@playwright/test';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 import { paintLuminance } from '../../../tests/helpers/color-contrast';
 import {
@@ -32,6 +34,9 @@ const CSS = [
   '../components/editor-controls.css',
   '../components/project-sidebar/ProjectSidebar.css',
   '../components/ComposerChoice.css',
+  '../components/ComposerRunControl.css',
+  '../components/chat-start/StartComposer.css',
+  '../components/voice/VoiceOrb.css',
   '../components/control-surfaces.css',
   '../views/page-layout.css',
   '../views/ScheduleView.css',
@@ -383,5 +388,116 @@ describe.skipIf(!chromiumAvailable)(
         await browser.close();
       }
     }, 60_000);
+  },
+);
+
+describe.skipIf(!chromiumAvailable)(
+  'Workspace in a narrow New chat toolbar',
+  () => {
+    test.each([
+      ['right dock', 1440, 392],
+      ['bottom dock', 1024, 508],
+    ] as const)(
+      '%s keeps both workspace labels and the Attach target visible',
+      async (_dock, viewportWidth, composerWidth) => {
+        assertNoImportsSurvive(CSS);
+        const browser = await chromium.launch();
+        try {
+          const page = await browser.newPage({
+            viewport: { width: viewportWidth, height: 900 },
+          });
+          const select = renderToStaticMarkup(
+            <Select
+              className="start-composer__workspace"
+              aria-label="Workspace"
+            >
+              <option>Current checkout</option>
+              <option>New worktree</option>
+            </Select>,
+          );
+          await page.setContent(`<!doctype html><html data-theme="light"><head><style>${CSS}</style></head>
+        <body><form class="start-composer start-composer--draft" style="width:${composerWidth}px;padding-inline:16px;box-sizing:border-box">
+          <div class="start-composer__box">
+            <div class="start-composer__bar"><div class="start-composer__actions">
+              <span class="start-composer__tools">
+                <button type="button" class="start-composer__tool" aria-label="Attach files">+</button>
+                <button type="button" class="voice-orb" aria-label="Speak message">◉</button>
+                ${select}
+              </span>
+              <fieldset class="composer-choices start-composer__chips">
+                <button type="button" class="choice-trigger composer-choice composer-run-control"><span class="composer-choice__icon">◉</span><span class="composer-choice__value">Default (recommended)</span></button>
+              </fieldset>
+              <button type="submit" class="button button--primary start-composer__start">Start</button>
+            </div></div>
+          </div>
+        </form></body></html>`);
+          const workspace = page.getByRole('combobox', { name: 'Workspace' });
+          for (const label of ['Current checkout', 'New worktree']) {
+            await workspace.selectOption({ label });
+            const measurement = await workspace.evaluate(
+              (select: HTMLSelectElement) => {
+                const style = getComputedStyle(select);
+                const ctx = document.createElement('canvas').getContext('2d')!;
+                ctx.font = [
+                  style.fontWeight,
+                  style.fontSize,
+                  style.fontFamily,
+                ].join(' ');
+                const rect = select.getBoundingClientRect();
+                const textWidth = ctx.measureText(
+                  select.selectedOptions[0].text,
+                ).width;
+                const paddingAndBorder = [
+                  style.paddingInlineStart,
+                  style.paddingInlineEnd,
+                  style.borderInlineStartWidth,
+                  style.borderInlineEndWidth,
+                ].reduce((sum, part) => sum + parseFloat(part), 0);
+                const actions = select.closest('.start-composer__actions')!;
+                const toolbar = actions.getBoundingClientRect();
+                const controls = Array.from(
+                  actions.querySelectorAll('button, select'),
+                  (control) => control.getBoundingClientRect(),
+                );
+                const overlaps = controls.some((a, i) =>
+                  controls
+                    .slice(i + 1)
+                    .some(
+                      (b) =>
+                        a.left < b.right &&
+                        b.left < a.right &&
+                        a.top < b.bottom &&
+                        b.top < a.bottom,
+                    ),
+                );
+                const outside = controls.some(
+                  (control) =>
+                    control.left < toolbar.left ||
+                    control.right > toolbar.right,
+                );
+                return {
+                  textSpace: rect.width - paddingAndBorder,
+                  textWidth,
+                  overlaps,
+                  outside,
+                };
+              },
+            );
+            expect(measurement.textSpace).toBeGreaterThanOrEqual(
+              measurement.textWidth,
+            );
+            expect(measurement.overlaps).toBe(false);
+            expect(measurement.outside).toBe(false);
+            expect(
+              await page
+                .getByRole('button', { name: 'Attach files' })
+                .boundingBox(),
+            ).toMatchObject({ width: 44, height: 44 });
+          }
+        } finally {
+          await browser.close();
+        }
+      },
+    );
   },
 );

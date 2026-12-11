@@ -392,7 +392,7 @@
 .control.start-composer__workspace {
   height: 28px;
   min-height: var(--touch-target-min, 28px);
-  min-width: 0;
+  min-width: max-content;
   border: 1px solid var(--k-line);
   border-radius: var(--st-radius-pill);
   padding-block: 0;
@@ -414,7 +414,15 @@
 .start-composer__actions
   > .start-composer__tools:has(.start-composer__workspace) {
   flex-shrink: 1;
-  min-width: 0;
+  flex-wrap: wrap;
+  min-width: min-content;
+}
+.start-composer__tools:has(.start-composer__workspace) > .start-composer__tool {
+  flex-shrink: 0;
+}
+.start-composer__tools:has(.start-composer__workspace)
+  + .start-composer__chips {
+  flex: 1 1 0;
 }
 .start-composer__tools:empty {
   display: none;
