@@ -305,10 +305,14 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
 
     await setup.click();
     const dialog = page.getByRole('dialog', {
-      name: 'Agent & model',
+      name: 'Run settings',
       exact: true,
     });
-    await dialog.getByLabel(/Engine differs from Agent default/).click();
+    await dialog
+      .getByLabel('Engine details. Engine differs from Agent default', {
+        exact: true,
+      })
+      .click();
     expect(
       await dialog
         .getByText('Agent default: OpenCode Zen gateway (work)')
@@ -443,12 +447,13 @@ test('a phone composer\'s Agent & model trigger keeps "Default differs" whole wh
     // Default differs, with nothing wider than the sheet and nothing clipped.
     await trigger.click();
     const sheet = page.getByRole('dialog', {
-      name: 'Agent & model',
+      name: 'Run settings',
+      exact: true,
     });
     await sheet.waitFor();
     for (const name of [
       /^Agent: /,
-      /^Engine & model: /,
+      /^Agent & model: /,
       /^Session mode: /,
       /^Approval: /,
     ])
@@ -495,7 +500,9 @@ test('the Agent & model sheet puts even a short move on its own line', async () 
   );
   try {
     await page.getByTestId('run-setup-trigger').click();
-    await page.getByRole('dialog', { name: 'Agent & model' }).waitFor();
+    await page
+      .getByRole('dialog', { name: 'Run settings', exact: true })
+      .waitFor();
     await page.getByLabel(/^Engine details/).click();
     expect(
       await page

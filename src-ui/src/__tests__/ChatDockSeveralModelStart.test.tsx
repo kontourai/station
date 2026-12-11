@@ -1353,7 +1353,7 @@ test.each(['refused', 'unconfirmed'] as const)(
     expect(fixture.backgroundMounted.size).toBe(0);
     expect(toastStore.getSnapshot()).toHaveLength(0);
     if (outcome === 'unconfirmed') {
-      fireEvent.click(screen.getByRole('button', { name: /^Model:/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
       expect(
         screen.getByRole<HTMLButtonElement>('button', { name: 'Start' })
           .disabled,
@@ -1744,7 +1744,9 @@ test('starts the same model twice with distinct thinking effort', async () => {
     screen.getByRole('button', { name: 'Remove model Model A · High' }),
   ).toBeTruthy();
   await openAddModel();
-  const picker = await screen.findByRole('dialog', { name: 'Engine & model' });
+  const picker = await screen.findByRole('dialog', {
+    name: 'Agent & model',
+  });
   fireEvent.click(within(picker).getByRole('button', { name: /^Model A/ }));
   fireEvent.click(await within(picker).findByRole('radio', { name: 'High' }));
   expect(

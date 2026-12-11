@@ -1341,7 +1341,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The next-send destination stays visible while Run setup is closed. */
+/* The next-send destination stays visible while composer settings is closed. */
 .chat-input__next-turn-notice,
 .chat-input__composer-notice {
   display: block;
@@ -2162,8 +2162,8 @@
   flex: 0 0 auto;
 }
 /* A phone's empty draft has nothing to send or steer, so Send and its
-   Steer/Queue segment take no room until there is text: the toolbar's Run
-   setup label gets the width. Stop trails them, so it does not move when
+   Steer/Queue segment take no room until there is text: the toolbar's
+   composer settings label gets the width. Stop trails them, so it does not move when
    they appear. */
 .chat-input__submit-controls[data-concealed] {
   display: none;
@@ -2483,9 +2483,13 @@
 }
 
 .chat-input__activity > .agent-schedule-notes {
-  flex: 1 1 100%;
+  flex: 1 1 0;
   min-width: 0;
   margin: 0;
+}
+
+.chat-input__activity > .agent-schedule-notes:has(.agent-schedule-card) {
+  flex-basis: 100%;
 }
 
 .chat-input__activity .agent-schedule-notes__note,
