@@ -4,7 +4,7 @@ import {
   type FirstPaintRequest,
   type FirstPaintSample,
   summarizeFirstPaintRequests,
-} from '../lib/ui-first-paint-measurement.mts';
+} from '../lib/ui-first-paint-measurement.mjs';
 
 const origin = 'http://127.0.0.1:43123';
 const beforePaint = (

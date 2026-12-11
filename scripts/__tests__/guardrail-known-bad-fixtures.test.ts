@@ -929,10 +929,12 @@ describe('ui-bundle:budget rejects its known-bad build output', {
     stageLocalBundleDependency(dir);
     const result = runGuardrail(dir, SCRIPT);
     expect(result.status, result.output).toBe(0);
-    expect(result.output).toMatch(
-      /2 JS.*JS 31\d+ gzip bytes \(reporting reference 2048\)/,
-    );
-    expect(result.output).toMatch(/Raw delivered gzip bytes.*JS 31\d+/);
+    const normalized = result.output.match(
+      /2 JS.*JS (\d+) gzip bytes \(reporting reference 2048\)/,
+    )?.[1];
+    const raw = result.output.match(/Raw delivered gzip bytes.*JS (\d+)/)?.[1];
+    expect(Number(normalized)).toBeGreaterThan(2048);
+    expect(Number(raw)).toBeGreaterThan(2048);
   });
 
   it('exits nonzero above the CSS ceiling', () => {

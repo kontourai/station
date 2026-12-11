@@ -8,18 +8,18 @@ import { type Browser, chromium, type Page } from '@playwright/test';
 import {
   UI_MIME_TYPES,
   uiRequestHandler,
-} from '../packages/cli/src/commands/lifecycle.ts';
-import { E2E_STATION_COMPATIBILITY } from '../tests/helpers/current-station-contract.ts';
+} from '../packages/cli/src/commands/lifecycle.js';
+import { E2E_STATION_COMPATIBILITY } from '../tests/helpers/current-station-contract.js';
 import {
   fulfillStationShellRead,
   SHELL_FIXTURE_ENVIRONMENT_ID,
-} from '../tests/helpers/station-shell-fixtures.ts';
+} from '../tests/helpers/station-shell-fixtures.js';
 import {
   compareFirstPaint,
   type FirstPaintPair,
   type FirstPaintRequest,
   summarizeFirstPaintRequests,
-} from './lib/ui-first-paint-measurement.mts';
+} from './lib/ui-first-paint-measurement.mjs';
 
 const selector = '.home-view [aria-label="What would you like done?"]';
 const marker = 'cold-home-composer-painted';
