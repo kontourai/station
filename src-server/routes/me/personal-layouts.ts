@@ -1051,7 +1051,8 @@ export function createPersonalLayoutRoutes(
           return c.json(
             {
               success: false,
-              error: `Project '${projectSlug}' already has a layout named '${layoutSlug}'.`,
+              error:
+                'The Project changed before the Board could move. Try again.',
             },
             409,
           );

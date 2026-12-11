@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import type { OverflowAction } from '../components/ActionOverflowMenu';
 import { AnchoredMenu } from '../components/AnchoredMenu';
@@ -17,10 +16,6 @@ import { CloseGlyph } from '../components/icons/Glyph';
 import { withShortcutHint } from '../contexts/KeyboardShortcutsContext';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
-import {
-  DockPlacementTargets,
-  usePlacementDrag,
-} from '../regions/placement-drag';
 import {
   type DockRegionId,
   type RegionId,
@@ -738,50 +733,7 @@ export function RegionChromeBar({
     useChatWorkspacePreview().enabled &&
     !chrome.isMobile &&
     selectedSurfaceId === 'chat';
-  const placementDrag = usePlacementDrag({
-    placements: chrome.availableDockSlotPlacements,
-    onDrop: chrome.commitDockPlacement,
-    activateOnMove: true,
-  });
-  const placementHandlers = useRef(placementDrag.handlers);
-  placementHandlers.current = placementDrag.handlers;
-  useEffect(() => {
-    const bar = barRef.current;
-    if (!previewChat || !bar) return;
-    const start = (event: PointerEvent) => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest(
-          '[role="tab"], input, select, textarea, [contenteditable=true]',
-        )
-      )
-        return;
-      placementHandlers.current.onPointerDown(event);
-    };
-    const move = (event: PointerEvent) =>
-      placementHandlers.current.onPointerMove(event);
-    const end = (event: PointerEvent) =>
-      placementHandlers.current.onPointerUp(event);
-    const cancel = () => placementHandlers.current.onPointerCancel();
-    const click = (event: MouseEvent) => {
-      placementHandlers.current.onClick(event);
-      if (event.defaultPrevented) event.stopImmediatePropagation();
-    };
-    bar.addEventListener('pointerdown', start);
-    bar.addEventListener('pointermove', move);
-    bar.addEventListener('pointerup', end);
-    bar.addEventListener('pointercancel', cancel);
-    bar.addEventListener('lostpointercapture', cancel);
-    bar.addEventListener('click', click, true);
-    return () => {
-      bar.removeEventListener('pointerdown', start);
-      bar.removeEventListener('pointermove', move);
-      bar.removeEventListener('pointerup', end);
-      bar.removeEventListener('pointercancel', cancel);
-      bar.removeEventListener('lostpointercapture', cancel);
-      bar.removeEventListener('click', click, true);
-    };
-  }, [previewChat]);
+  const previewOwnsActions = previewChat && regionActionsAbsorbed;
   const addLabel = `Add pane to ${regionLabel(chrome.effectiveDockSlotPlacement)}`;
   const moveTargets = (surfaceId: string): RegionId[] =>
     regionMoveTargets(chrome, surfaceId);
@@ -882,10 +834,10 @@ export function RegionChromeBar({
     <div
       ref={barRef}
       className={`chat-dock__header region-chrome ${isDockMaximized ? 'is-maximized' : ''} ${chrome.isDragging ? 'is-dragging' : ''}${isCompact ? ' is-compact' : ''}`}
-      onPointerDown={previewChat ? undefined : onDragPointerDown}
-      onClickCapture={previewChat ? undefined : chrome.onHeaderDragClickCapture}
+      onPointerDown={onDragPointerDown}
+      onClickCapture={chrome.onHeaderDragClickCapture}
       data-dock-drag-surface=""
-      data-chat-header-drag={previewChat || undefined}
+      data-preview-chat={previewChat || undefined}
     >
       <div className="chat-dock__title">
         <span className="chat-dock__pane-toolbar" ref={startSlotRef} />
@@ -902,13 +854,11 @@ export function RegionChromeBar({
             <span className="region-chrome__back-label">{backLabel}</span>
           </button>
         ) : null}
-        {!previewChat && (
-          <DockPlacementControl
-            availablePlacements={chrome.availableDockSlotPlacements}
-            effectivePlacement={chrome.effectiveDockSlotPlacement}
-            onPlacementChange={chrome.commitDockPlacement}
-          />
-        )}
+        <DockPlacementControl
+          availablePlacements={chrome.availableDockSlotPlacements}
+          effectivePlacement={chrome.effectiveDockSlotPlacement}
+          onPlacementChange={chrome.commitDockPlacement}
+        />
         {showStrip ? (
           <RegionTabStrip
             groupId={groupId}
@@ -971,7 +921,7 @@ export function RegionChromeBar({
             <RegionAddGlyph />
           </button>
         ) : null}
-        {chrome.canMaximize && (!regionActionsAbsorbed || previewChat) ? (
+        {chrome.canMaximize && !regionActionsAbsorbed ? (
           <button
             type="button"
             className="chat-dock__maximize-btn"
@@ -991,52 +941,44 @@ export function RegionChromeBar({
             <RegionExtentGlyph expanded={isDockMaximized} />
           </button>
         ) : null}
-        <button
-          type="button"
-          className="chat-dock__icon-btn"
-          // `chrome.setRegionOpen`, not a snap expression written here:
-          // since #2155 the toolbar's toggle for this region presses the SAME
-          // derivation, so "hidden from the toolbar" and "hidden from the
-          // chevron" cannot mean two different things. It reopens to the
-          // shell's own snap (`chrome.dockSnap`): Chat's region seeds it from
-          // the persisted `station.chatDock.snap` (archive#795, a Full-height
-          // collapse reopens Full) and every other region keeps its own in
-          // memory, so "Show Activity" can never maximize Activity because
-          // Chat's key says `full` (#1385).
-          onClick={() => chrome.setRegionOpen(!isDockOpen)}
-          title={withShortcutHint(
-            visibilityLabel,
-            chrome.surfaceShortcutId,
-            () => toggleShortcut,
-          )}
-          aria-label={visibilityLabel}
-        >
-          <svg
-            aria-hidden="true"
-            className={`chat-dock__chevron-svg ${side ? `is-${side}-${isDockOpen ? 'open' : 'closed'}` : isDockOpen ? 'is-open' : 'is-closed'}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
+        {!previewOwnsActions && (
+          <button
+            type="button"
+            className="chat-dock__icon-btn"
+            // `chrome.setRegionOpen`, not a snap expression written here:
+            // since #2155 the toolbar's toggle for this region presses the SAME
+            // derivation, so "hidden from the toolbar" and "hidden from the
+            // chevron" cannot mean two different things. It reopens to the
+            // shell's own snap (`chrome.dockSnap`): Chat's region seeds it from
+            // the persisted `station.chatDock.snap` (archive#795, a Full-height
+            // collapse reopens Full) and every other region keeps its own in
+            // memory, so "Show Activity" can never maximize Activity because
+            // Chat's key says `full` (#1385).
+            onClick={() => chrome.setRegionOpen(!isDockOpen)}
+            title={withShortcutHint(
+              visibilityLabel,
+              chrome.surfaceShortcutId,
+              () => toggleShortcut,
+            )}
+            aria-label={visibilityLabel}
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M19 9l-7 7-7-7"
-            />
-          </svg>
-        </button>
-      </div>
-      {previewChat &&
-        placementDrag.dragging &&
-        createPortal(
-          <DockPlacementTargets
-            placements={chrome.availableDockSlotPlacements}
-            active={placementDrag.hovered}
-            wide
-          />,
-          document.body,
+            <svg
+              aria-hidden="true"
+              className={`chat-dock__chevron-svg ${side ? `is-${side}-${isDockOpen ? 'open' : 'closed'}` : isDockOpen ? 'is-open' : 'is-closed'}`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M19 9l-7 7-7-7"
+              />
+            </svg>
+          </button>
         )}
+      </div>
       {moving && !movingIsStale && onMoveTab ? (
         <RegionTabMoveMenu
           tab={moving.tab}

@@ -2479,11 +2479,11 @@
 
 .chat-input__activity:has(.agent-schedule-notes) {
   flex: 1 1 100%;
-  align-items: flex-end;
+  flex-wrap: wrap;
 }
 
 .chat-input__activity > .agent-schedule-notes {
-  flex: 1 1 auto;
+  flex: 1 1 100%;
   min-width: 0;
   margin: 0;
 }
@@ -2556,7 +2556,7 @@
 
   .chat-input__activity:not(
     :has(
-      .chat-status-pill,
+      .chat-status-pill__island[data-active],
       .chat-scroll-to-bottom,
       .agent-schedule-notes,
       .chat-check-backs
@@ -2569,7 +2569,11 @@
      shown (see data-composer-priority), so it cannot hold this row open. */
   .chat-dock__body[data-composer-priority]
     .chat-input__activity:not(
-      :has(.chat-status-pill, .agent-schedule-notes, .chat-check-backs)
+      :has(
+        .chat-status-pill__island[data-active],
+        .agent-schedule-notes,
+        .chat-check-backs
+      )
     ) {
     display: none;
   }
@@ -2659,65 +2663,6 @@ div.chat-input
   margin-inline-start: 0;
 }
 
-@container (max-width: 420px) {
-  .chat-input .chat-controls-row:has(.chat-input__model-btn--workspace) {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-
-  .chat-controls-row:has(.chat-input__model-btn--workspace)
-    > .chat-controls-row__spacer {
-    flex-basis: 100%;
-  }
-
-  div.chat-input
-    .chat-controls-row
-    > .composer-choices.chat-input__settings:has(
-      > .choice-trigger.chat-input__model-btn--workspace
-    ) {
-    --chat-setup-basis: 0px;
-    flex: 1 1 var(--chat-setup-basis);
-    justify-content: flex-end;
-    min-width: calc(2 * var(--touch-target-min, 44px) + var(--k-space-2));
-  }
-
-  .composer-choices.chat-input__settings
-    > .choice-trigger.composer-choice.chat-input__model-btn--workspace {
-    flex: 1 1 0;
-    min-width: var(--touch-target-min, 44px);
-    max-width: none;
-  }
-
-  .chat-input__model-btn--workspace
-    > :is(.composer-choice__icon, .choice-caret) {
-    display: none;
-  }
-
-  .composer-choices:has(> .chat-input__model-btn--workspace)
-    > .choice-trigger.composer-run-control {
-    flex: none;
-    gap: var(--k-space-1);
-  }
-
-  .composer-choices:has(> .chat-input__model-btn--workspace)
-    > .composer-run-control
-    > :is(.chat-input__chip-stack, .composer-run-control__notice) {
-    display: none;
-  }
-
-  .composer-choices:has(> .chat-input__model-btn--workspace)
-    > .composer-run-control:has(.composer-run-control__notice)
-    .composer-run-control__marks::after {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
-    width: var(--k-space-1);
-    aspect-ratio: 1;
-    border-radius: var(--st-radius-pill);
-    background: var(--k-caution);
-    content: "";
-  }
-}
 .chat-input__meta:not(
   :has(
     .chat-input__next-turn-notice,
