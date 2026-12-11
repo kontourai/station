@@ -974,7 +974,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
           conversationId: HANDOFF_CONVERSATION,
           sessionId: HANDOFF_SESSION,
           providerTurnId: 'dd-workspace-handoff-turn',
-          agent: 'claude',
+          agent: 'codex',
           resolution: {
             environmentId: environmentId(
               '11111111-1111-4111-8111-111111111111',
@@ -988,7 +988,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         });
         shell.recordHandoff(
           HANDOFF_CONVERSATION,
-          'claude',
+          'codex',
           receipt.sessionId,
           'codex',
         );
@@ -1003,7 +1003,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
                 currentSessionId: receipt.sessionId,
                 outcome: 'created',
                 target: {
-                  agentId: 'claude',
+                  agentId: 'codex',
                   engine: { kind: 'connection', connectionId: 'codex' },
                   modelId: 'gpt-5-codex',
                 },
@@ -1157,8 +1157,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     );
     await modelTrigger.click();
     await expect(
-      picker.getByRole('button', { name: /Claude Sonnet 4/ }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      picker.getByRole('button', {
+        name: 'Claude Sonnet 4 Claude Runtime',
+        exact: true,
+      }),
+    ).toHaveAttribute('aria-current', 'true');
     await chooseCodex();
     await confirm
       .getByRole('button', { name: 'Continue with Codex Runtime', exact: true })
@@ -1171,6 +1174,9 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       },
     });
     await expect(confirm).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: /^Agent & model:.*Codex.*GPT-5 Codex/ }),
+    ).toBeVisible();
     await expect(transcriptLocator(page)).toContainText(reply);
     expect(new URL(page.url()).searchParams.get('chat')).toBe(
       HANDOFF_CONVERSATION,
