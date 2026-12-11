@@ -54,6 +54,10 @@ export type LegacyDiscordAuthorization =
 
 type SendChatMessage = () => Promise<void | { externalMessageId: string }>;
 type DiscordImportPolicy = Pick<ChatDiscordImport, 'enabled' | 'guilds'>;
+type ChatChannelDestination = Pick<
+  ChatChannelBinding,
+  'app' | 'externalWorkspaceId' | 'externalChannelId' | 'externalThreadId'
+>;
 
 const logger = createLogger({ name: 'chat-app-core' });
 const snowflake = (id: string) => /^[0-9]{17,20}$/.test(id);
@@ -273,12 +277,16 @@ export class ChatAppCore {
     }, beforeCommit);
   }
 
-  async resolveBinding(input: {
-    app: ChatAppId;
-    externalWorkspaceId: string;
-    externalChannelId: string;
-    externalThreadId?: string;
-  }): Promise<ChatChannelBinding | undefined> {
+  resolveBuiltinBinding(
+    destination: ChatChannelDestination & { app: BuiltinChatAppId },
+  ): ChatChannelBinding | undefined {
+    if (!this.adapters.isBuiltin(destination.app)) return undefined;
+    return this.store.read((db) => this.resolveBindingIn(db, destination));
+  }
+
+  async resolveBinding(
+    input: ChatChannelDestination,
+  ): Promise<ChatChannelBinding | undefined> {
     const destination = { ...input };
     const admission = await this.adapters.admit(destination.app);
     if (!admission?.isCurrent()) return undefined;
@@ -287,12 +295,7 @@ export class ChatAppCore {
 
   private resolveBindingIn(
     db: DatabaseSync,
-    input: {
-      app: ChatAppId;
-      externalWorkspaceId: string;
-      externalChannelId: string;
-      externalThreadId?: string;
-    },
+    input: ChatChannelDestination,
   ): ChatChannelBinding | undefined {
     const read = (threadId: string) =>
       readChatRecord<ChatChannelBinding>(
@@ -474,7 +477,10 @@ export class ChatAppCore {
   ): Promise<boolean> {
     const context = { ...input };
     if (!parseChatAppId(context.app)) return false;
-    const admission = await this.adapters.admit(context.app);
+    const builtin = this.adapters.isBuiltin(context.app);
+    const admission = builtin
+      ? undefined
+      : await this.adapters.admit(context.app);
     const sender = admission?.send;
     const entry: ChatDeliveryLogEntry = {
       ...context,
@@ -482,13 +488,12 @@ export class ChatAppCore {
       createdAt: new Date().toISOString(),
       outcome: { state: 'pending' },
     };
-    if ((sender || !admission) && !parseChatDeliveryLogEntry(entry))
-      return false;
+    if (!builtin && !parseChatDeliveryLogEntry(entry)) return false;
     const refuse = (reason: 'not-connected' | 'invalid-message') => {
       this.recordDelivery(context, { state: 'refused', reason });
       return false;
     };
-    if (!admission) return refuse('not-connected');
+    if (!builtin && !sender) return refuse('not-connected');
     let send: SendChatMessage;
     if (sender) {
       if (typeof message !== 'string' || context.direction !== 'outbound')
@@ -541,7 +546,7 @@ export class ChatAppCore {
         });
         return false;
       }
-      if (!admission.isCurrent()) {
+      if (!admission?.isCurrent()) {
         this.settleDelivery(entry.id, {
           state: 'refused',
           reason: 'not-connected',

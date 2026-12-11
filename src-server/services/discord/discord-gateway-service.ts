@@ -425,7 +425,7 @@ export class DiscordGatewayService {
         payload.guild_id,
         payload.channel_id,
       );
-      const retained = this.core.resolveBinding({
+      const retained = this.core.resolveBuiltinBinding({
         app: 'discord',
         externalWorkspaceId: payload.guild_id,
         externalChannelId: payload.channel_id,
