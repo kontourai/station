@@ -74,12 +74,14 @@ interface AdapterWiring {
   propertyNames: Set<string>;
   calledNames: Set<string>;
   assignmentTargets: Set<string>;
+  approvalNameClaims: Set<string>;
 }
 
 function adapterWiring(source: string): AdapterWiring {
   const propertyNames = new Set<string>();
   const calledNames = new Set<string>();
   const assignmentTargets = new Set<string>();
+  const approvalNameClaims = new Set<string>();
   const visit = (node: ts.Node): void => {
     if (
       ts.isPropertyAssignment(node) ||
@@ -99,6 +101,16 @@ function adapterWiring(source: string): AdapterWiring {
           ? target.name.text
           : undefined;
       if (called) calledNames.add(called);
+      if (called === 'isAutoApprovedExternalTool') {
+        const provenance = node.arguments[3];
+        approvalNameClaims.add(
+          !provenance
+            ? 'self-reported'
+            : ts.isStringLiteral(provenance)
+              ? provenance.text
+              : 'unresolved',
+        );
+      }
     }
     if (
       ts.isBinaryExpression(node) &&
@@ -113,7 +125,7 @@ function adapterWiring(source: string): AdapterWiring {
     ts.forEachChild(node, visit);
   };
   visit(parse(source));
-  return { propertyNames, calledNames, assignmentTargets };
+  return { propertyNames, calledNames, assignmentTargets, approvalNameClaims };
 }
 
 /**
@@ -214,18 +226,28 @@ describe('tool-policy delivery declaration tripwire (station#2245)', () => {
       for (const [engine, { toolPolicy }] of Object.entries(
         ENGINE_CAPABILITY_MATRICES,
       )) {
-        const matches =
-          toolPolicy.state === 'native'
-            ? isAutoApproved(nativeName, [pattern])
-            : toolPolicy.state === 'partial' &&
-              isAutoApprovedExternalTool(
-                externalName,
-                [pattern],
-                servers,
-                toolPolicy.permissionHook === 'canUseTool'
-                  ? 'authentic'
-                  : 'self-reported',
-              );
+        let matches = false;
+        if (toolPolicy.state === 'native') {
+          matches = isAutoApproved(nativeName, [pattern]);
+        } else if (toolPolicy.state === 'partial') {
+          const { approvalNameClaims } = adapterWiring(
+            adapterSource(toolPolicy.adapterModule),
+          );
+          const [provenance] = approvalNameClaims;
+          if (
+            approvalNameClaims.size !== 1 ||
+            (provenance !== 'authentic' && provenance !== 'self-reported')
+          )
+            throw new Error(
+              `Unresolved approval tool-name provenance for ${engine}`,
+            );
+          matches = isAutoApprovedExternalTool(
+            externalName,
+            [pattern],
+            servers,
+            provenance,
+          );
+        }
         expect(
           adapterToolRuleSupport(engine, pattern) !== 'unsupported',
           engine,
