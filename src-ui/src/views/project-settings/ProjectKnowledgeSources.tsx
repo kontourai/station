@@ -17,6 +17,7 @@ import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
+import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 
 export default function ProjectKnowledgeSources({
@@ -240,7 +241,7 @@ export default function ProjectKnowledgeSources({
                     }}
                   />
                 </label>
-                <div className="project-sources__actions">
+                <ResponsiveSurfaceActions>
                   <Button
                     disabled={
                       busy ||
@@ -265,7 +266,7 @@ export default function ProjectKnowledgeSources({
                   >
                     Connect store
                   </Button>
-                </div>
+                </ResponsiveSurfaceActions>
                 {checked?.path === path && checked?.adapterId === adapterId && (
                   <p role="status">
                     Ready to connect. Reading and indexing are checked

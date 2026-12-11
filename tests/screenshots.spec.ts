@@ -7728,10 +7728,16 @@ function projectCoordinationScreens(): Screen[] {
               }
             } else if (section === 'rules-offer') {
               const notice = body.getByText(
-                "Agents on Station's engine still get this project's rules from Knowledge › Rules & Steering. Copy them into Instructions, or dismiss them so agents stop getting them. Save to apply.",
+                "Agents on Station's engine still get this project's rules from Knowledge › Rules & Steering.",
                 { exact: true },
               );
               await expect(notice).toBeVisible();
+              await expect(
+                body.getByText(
+                  'Copy them into Instructions, or dismiss them so agents stop getting them. Save to apply.',
+                  { exact: true },
+                ),
+              ).toBeVisible();
               await expect(
                 body.getByRole('button', { name: 'Copy them here' }),
               ).toBeVisible();

@@ -353,7 +353,7 @@ test('dismissing the legacy rules notice stops the old source only when the oper
   settings('general');
   expect(
     await screen.findByText(
-      "Agents on Station's engine still get this project's rules from Knowledge › Rules & Steering. Copy them into Instructions, or dismiss them so agents stop getting them. Save to apply.",
+      "Agents on Station's engine still get this project's rules from Knowledge › Rules & Steering.",
     ),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /^Dismiss$/ }));

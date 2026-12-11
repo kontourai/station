@@ -757,7 +757,7 @@ test('Workspace Runs on saves the chosen computer with the project draft', async
     id: 'fixture-computer',
   };
   await page.goto('/projects/demo/settings?section=workspace');
-  await expect(page.getByRole('heading', { name: 'Runs on' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Computer' })).toBeVisible();
   const computer = page.getByRole('combobox', { name: 'Runs on' });
   await expect(computer).toHaveValue('fixture-computer');
   await computer.selectOption('current');

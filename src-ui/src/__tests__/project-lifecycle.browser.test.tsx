@@ -111,7 +111,7 @@ test('Pause banner, Schedules and Delete counts fit and stay usable in both them
           ),
         ).toBe(true);
         if (width === 390)
-          for (const name of ['Resume', 'Archive', 'Delete Project']) {
+          for (const name of ['Resume', 'Archive', 'Delete…']) {
             const box = await page
               .getByRole('button', { name, exact: true })
               .first()
@@ -122,10 +122,19 @@ test('Pause banner, Schedules and Delete counts fit and stay usable in both them
           path: `${output}/${width}-${theme}.png`,
           fullPage: true,
         });
-        await page.getByRole('button', { name: 'Delete Project' }).click();
-        const dialog = page.getByRole('alertdialog');
+        await page
+          .getByRole('button', { name: 'Delete…', exact: true })
+          .click();
+        const dialog = page.getByRole('alertdialog', {
+          name: 'Delete Project',
+        });
         await dialog.getByText('27 Tasks').waitFor();
         await settled(page);
+        if (width === 390) {
+          const box = await dialog.boundingBox();
+          if (!box) throw new Error('Delete Project sheet did not open');
+          expect(Math.round(box.y + box.height)).toBe(1000);
+        }
         expect(await dialog.textContent()).toContain(
           'Project settings, saved views, 14 knowledge documents, 2 schedules',
         );

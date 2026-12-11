@@ -163,8 +163,11 @@ export function InstructionsCard({
         <div>
           <p>
             Agents on Station's engine still get this project's rules from
-            Knowledge › Rules &amp; Steering. Copy them into Instructions, or
-            dismiss them so agents stop getting them. Save to apply.
+            Knowledge › Rules &amp; Steering.
+          </p>
+          <p>
+            Copy them into Instructions, or dismiss them so agents stop getting
+            them. Save to apply.
           </p>
           <Button
             pending={copying}
