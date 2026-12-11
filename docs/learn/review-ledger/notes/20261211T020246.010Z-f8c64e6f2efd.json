@@ -1,0 +1,7 @@
+{
+  "revision": "660c66e1e1dd98e7002c6d91bf8c9c6f75cb8346",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the placement journey after adding the visible Back control assertion. The test uses Back for an open list carried across placements and Escape after explicitly focusing the list.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

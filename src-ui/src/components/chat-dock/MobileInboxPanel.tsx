@@ -42,6 +42,7 @@ import './MobileInboxPanel.css';
 function MobileInboxPanelImpl({
   open,
   toolsHost,
+  backInHeader = false,
   onNewChat,
   tasks,
   openChatSessionIds,
@@ -76,6 +77,7 @@ function MobileInboxPanelImpl({
 }: {
   open: boolean;
   toolsHost?: HTMLDivElement | null;
+  backInHeader?: boolean;
   onNewChat?: () => void;
   tasks: HomeWorkItem[];
   openChatSessionIds?: string[];
@@ -229,7 +231,7 @@ function MobileInboxPanelImpl({
           ? () => void refresh.run(Boolean(loadError))
           : undefined
       }
-      onBack={activeChatSessionId ? onClose : undefined}
+      onBack={!backInHeader && activeChatSessionId ? onClose : undefined}
       activity={
         open &&
         !showLoadError &&

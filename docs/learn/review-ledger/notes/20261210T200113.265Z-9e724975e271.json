@@ -1,0 +1,7 @@
+{
+  "revision": "1e1dd72d1146b5a87c1f0df9f897600d0c6113d1",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Checked ConversationBody against the shared composer and Stop ownership rule. Both dispatch paths and approval handling still use the existing connection-bound owners. The status change restores the shared pill computation and control placement.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

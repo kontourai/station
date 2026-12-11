@@ -509,7 +509,7 @@ describe('MCPToolUIFrame', () => {
     expect(mounts).toBe(1);
   });
 
-  test('keeps completed app calls in the streaming transcript outside the batch sheet', async () => {
+  test('keeps a completed app call visible in the streaming transcript', async () => {
     fetchMock.mockResolvedValue(response(['chart']));
     render(
       <QueryClientProvider client={new QueryClient()}>

@@ -268,51 +268,60 @@ describe('transcript: one work row per settled turn', () => {
     expect(summaries[0]!.textContent).not.toContain('failed');
   });
 
-  test('opening the work row shows the folded narration between the calls it was written between', async () => {
-    windowEvents.current = workedTurn({ settled: true });
-    renderTranscript(chatSession(), true);
+  test.each([false, true])(
+    'opening the work row keeps narration visible (preview enabled: %s)',
+    async (previewEnabled) => {
+      windowEvents.current = workedTurn({ settled: true });
+      renderTranscript(chatSession(), previewEnabled);
 
-    await waitFor(() => expect(screen.getByText(/OUTCOME:/)).toBeTruthy());
-    fireEvent.click(
-      answerRow().querySelector<HTMLElement>('.tool-call-batch__summary')!,
-    );
-    const row = answerRow();
-    const between = await within(row).findByText(/BETWEEN:/);
-    expect(within(row).getByText(/INTENT:/)).toBeTruthy();
-    expect(within(row).getByText(/OUTCOME:/)).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(within(row).getByText('exit 2')).toBeTruthy();
-    expect(within(row).getByText('8s')).toBeTruthy();
-    const start = row.querySelector(
-      'time[datetime="2026-10-06T09:00:03.000Z"]',
-    );
-    expect(start?.textContent).toBe(
-      messageTime(Date.parse('2026-10-06T09:00:03.000Z'), Date.now()),
-    );
-    const labels = [...row.querySelectorAll('.tool-call__label')].map(
-      (el) => el.textContent,
-    );
-    expect(labels).toEqual([
-      'Read useVisualViewport.ts',
-      'Edited ChatInput.tsx',
-      'Ran npm run typecheck:ui',
-      'Ran npm run typecheck:ui',
-    ]);
-    const readRow = within(row)
-      .getByText('Read useVisualViewport.ts')
-      .closest('.tool-call-batch__row')!;
-    const editRow = within(row)
-      .getByText('Edited ChatInput.tsx')
-      .closest('.tool-call-batch__row')!;
-    expect(
-      readRow.compareDocumentPosition(between) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      between.compareDocumentPosition(editRow) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
+      await waitFor(() => expect(screen.getByText(/OUTCOME:/)).toBeTruthy());
+      fireEvent.click(
+        answerRow().querySelector<HTMLElement>('.tool-call-batch__summary')!,
+      );
+      const row = answerRow();
+      const between = await within(row).findByText(/BETWEEN:/);
+      expect(within(row).getByText(/INTENT:/)).toBeTruthy();
+      expect(within(row).getByText(/OUTCOME:/)).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(
+        within(row).getByText('exit 2', {
+          selector: 'p.tool-call-batch__excerpt',
+        }),
+      ).toBeTruthy();
+      expect(Boolean(within(row).queryByText('8s'))).toBe(previewEnabled);
+      const start = row.querySelector(
+        'time[datetime="2026-10-06T09:00:03.000Z"]',
+      );
+      expect(start?.textContent).toBe(
+        previewEnabled
+          ? messageTime(Date.parse('2026-10-06T09:00:03.000Z'), Date.now())
+          : undefined,
+      );
+      const labels = [...row.querySelectorAll('.tool-call__label')].map(
+        (el) => el.textContent,
+      );
+      expect(labels).toEqual([
+        'Read useVisualViewport.ts',
+        'Edited ChatInput.tsx',
+        'Ran npm run typecheck:ui',
+        'Ran npm run typecheck:ui',
+      ]);
+      const readRow = within(row)
+        .getByText('Read useVisualViewport.ts')
+        .closest('.tool-call-batch__row')!;
+      const editRow = within(row)
+        .getByText('Edited ChatInput.tsx')
+        .closest('.tool-call-batch__row')!;
+      expect(
+        readRow.compareDocumentPosition(between) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        between.compareDocumentPosition(editRow) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    },
+  );
 
   test('desktop folds separate tool runs and the narration between them', async () => {
     mobile.current = false;
