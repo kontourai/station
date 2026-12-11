@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import {
   AgentEditorLoadFailureState,
   AgentEditorLoadingState,
   AgentEditorNotFoundState,
-  AgentEditorStartingPoints,
 } from '../views/agent-editor/AgentEditorStateViews';
 
 describe('agent editor state views', () => {
@@ -51,48 +49,5 @@ describe('agent editor state views', () => {
     expect(markup).toContain('Failed to fetch agent');
     expect(markup).toContain('Retry');
     expect(markup).toContain('Back to agents');
-  });
-
-  test('starting points let users choose a provider, an AI app, or an existing agent', () => {
-    const onStartModel = vi.fn();
-    const onStartCli = vi.fn();
-    const onCopy = vi.fn();
-    render(
-      createElement(AgentEditorStartingPoints, {
-        onStartModel,
-        onStartCli,
-        onCopy,
-        copyDisabled: false,
-      }),
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /Use a provider/ }));
-    expect(onStartModel).toHaveBeenCalledTimes(1);
-    expect(onStartCli).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole('button', { name: /Use a connected engine/ }),
-    );
-    expect(onStartCli).toHaveBeenCalledTimes(1);
-    expect(onStartModel).toHaveBeenCalledTimes(1);
-    fireEvent.click(
-      screen.getByRole('button', { name: /Copy an existing agent/ }),
-    );
-    expect(onCopy).toHaveBeenCalledTimes(1);
-  });
-
-  // §4: nothing to copy is a DISABLED card that says so, not a card that
-  // opens an empty picker.
-  test('AgentEditorStartingPoints disables Copy when there is nothing to copy', () => {
-    const markup = renderToStaticMarkup(
-      createElement(AgentEditorStartingPoints, {
-        onStartModel: () => {},
-        onStartCli: () => {},
-        onCopy: () => {},
-        copyDisabled: true,
-      }),
-    );
-
-    expect(markup).toContain('You have no agents to copy yet.');
-    expect(markup).toContain('disabled=""');
   });
 });

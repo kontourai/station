@@ -1,4 +1,5 @@
 import { useCredentialRecoveryQuery } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import { InfoTip } from '../../components/InfoTip';
 import type { AgentEditorFormProps } from './types';
 
@@ -99,8 +100,8 @@ export function AgentEditorCredentialProfile({
   // with accounts, the tooltip only explains the choice.
   const noAccounts = profiles.length === 0;
   const describeFallback = connectionActiveRef
-    ? `Uses the connection's account (${connectionActiveRef}).`
-    : "Uses the connection's account.";
+    ? `Use the engine's account (${connectionActiveRef})`
+    : "Use the engine's account";
 
   return (
     <div className="editor-field">
@@ -115,9 +116,8 @@ export function AgentEditorCredentialProfile({
           </InfoTip>
         )}
       </div>
-      <select
+      <Select
         id="ae-credential-profile"
-        className="editor-input"
         value={pinned}
         disabled={locked}
         aria-describedby={
@@ -149,7 +149,7 @@ export function AgentEditorCredentialProfile({
         {!pinnedIsKnown && (
           <option value={pinned}>{pinned} (not on this engine)</option>
         )}
-      </select>
+      </Select>
       {noAccounts && (
         <span className="editor-hint" id="ae-credential-profile-empty">
           No separate accounts yet. Add them on the engine&apos;s page in

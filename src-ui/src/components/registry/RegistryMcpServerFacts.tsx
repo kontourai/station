@@ -35,9 +35,11 @@ export function McpQualificationBadge({
 export function RegistryMcpServerFacts({
   listing,
   installed,
+  hideInstallHint = false,
 }: {
   listing: McpServerListing;
   installed: boolean;
+  hideInstallHint?: boolean;
 }) {
   const checkedOn = listing.qualification.checkedAt?.slice(0, 10);
   return (
@@ -74,13 +76,17 @@ export function RegistryMcpServerFacts({
           ))}
         </ul>
       ) : (
-        !installed && (
+        !installed &&
+        !hideInstallHint && (
           <p className="page__subtitle">
             {listing.qualification.state === 'setup-required'
               ? 'Adds it turned off. Enter your OAuth client in its settings, then sign in.'
               : 'Adds it turned off. Turn it on and sign in under Customize › Tools.'}
           </p>
         )
+      )}
+      {listing.qualification.summary && (
+        <p className="page__subtitle">{listing.qualification.summary}</p>
       )}
       <details>
         <summary>Details</summary>
@@ -102,9 +108,6 @@ export function RegistryMcpServerFacts({
           <dt>Checked</dt>
           <dd>{checkedOn ?? 'Not checked by Station'}</dd>
         </dl>
-        {listing.qualification.summary && (
-          <p className="page__subtitle">{listing.qualification.summary}</p>
-        )}
       </details>
     </div>
   );

@@ -92,6 +92,13 @@ export class SchedulerJobConflictError extends Error {
 }
 
 /** A request key was sent again for a different request. */
+export interface SchedulerProposalCreate {
+  readonly id: string;
+  readonly key: string;
+  readonly personId: string;
+  readonly replayOnly: boolean;
+}
+
 export class SchedulerRequestKeyReusedError extends Error {
   constructor() {
     super('That request key was already used for a different request.');
@@ -455,7 +462,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
   readonly id = 'built-in';
   readonly displayName = 'Built-in Scheduler';
   /** `request-key-replay`: a create or a manual run sent again under its request key is answered with the first. */
-  readonly capabilities: SchedulerCapability[] = ['request-key-replay'];
+  readonly capabilities: SchedulerCapability[] = [
+    'request-key-replay',
+    'create-paused',
+    'proposal-approval-replay',
+  ];
   /** A manual run's key is answered with its run for this long. */
   readonly requestKeyReplayMs = RUN_REQUEST_KEY_RETENTION_MS;
 
@@ -1989,6 +2000,12 @@ export class BuiltinScheduler implements ISchedulerProvider {
 
   // ── ISchedulerProvider ──
 
+  readProposalReceipt(proposalId: string, personId: string, key: string) {
+    return this.requireRead(
+      this.ledger.readProposalReceipt(proposalId, personId, key),
+    );
+  }
+
   async listJobs(): Promise<SchedulerJob[]> {
     return this.requireRead(this.ledger.listViews()).map((job) => {
       if (!job.monitor || !job.unattendedPrincipal) return job;
@@ -2030,13 +2047,14 @@ export class BuiltinScheduler implements ISchedulerProvider {
    */
   async createJob(
     opts: AddJobOpts,
-    initiallyDisabled = false,
+    approval?: SchedulerProposalCreate,
   ): Promise<{
     readonly output: string;
     readonly name: string;
+    readonly jobId?: string;
     readonly replayed?: true;
   }> {
-    return this.storeNewJob(opts, initiallyDisabled);
+    return this.storeNewJob(opts, approval);
   }
 
   /**
@@ -2047,10 +2065,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
    */
   private storeNewJob(
     opts: AddJobOpts,
-    initiallyDisabled = false,
+    approval?: SchedulerProposalCreate,
   ): {
     readonly output: string;
     readonly name: string;
+    readonly jobId?: string;
     readonly replayed?: true;
   } {
     const displayName = opts.displayName?.trim() || undefined;
@@ -2094,7 +2113,6 @@ export class BuiltinScheduler implements ISchedulerProvider {
       // A monitor has exactly one Task-Agent authority: monitor.agentId.
       // Never persist a second scheduler-level agent that could diverge.
       agent: opts.monitor ? undefined : opts.agent,
-      notifyStart: opts.notifyStart,
       retryCount: opts.retryCount,
       retryDelaySecs: opts.retryDelaySecs,
       ...(target ? { target } : {}),
@@ -2107,7 +2125,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
             budget: normalizeMonitorBudget(opts.monitor.budget),
           }
         : undefined,
-      enabled: !initiallyDisabled && (opts.enabled ?? true),
+      enabled: opts.enabled !== false,
       createdAt,
     });
     // An explicit slug is the caller's identity: a taken one is refused. A
@@ -2118,34 +2136,62 @@ export class BuiltinScheduler implements ISchedulerProvider {
       : schedulerJobSlugCandidates(displayName!);
     // A key is bound to the creator and to what was asked, so it replays only
     // the same request from the same person.
-    const request =
-      typeof opts.requestKey === 'string' && opts.requestKey
+    const fingerprintFields = {
+      name: opts.name?.trim() || undefined,
+      displayName,
+      cron: opts.cron,
+      schedule,
+      eventTrigger: opts.eventTrigger,
+      prompt: opts.prompt,
+      agent: opts.agent,
+      retryCount: opts.retryCount ?? 0,
+      retryDelaySecs: opts.retryDelaySecs ?? 0,
+      target,
+      projectId,
+      monitor: opts.monitor
         ? {
-            key: opts.requestKey,
+            ...opts.monitor,
+            budget: normalizeMonitorBudget(opts.monitor.budget),
+          }
+        : undefined,
+      trustAllTools: opts.trustAllTools === true,
+    };
+    if (approval && opts.createdBy?.userId !== approval.personId)
+      throw new SchedulerRequestKeyReusedError();
+    const key = approval?.key ?? opts.requestKey;
+    const request =
+      typeof key === 'string' && key
+        ? {
+            key,
             scope: opts.createdBy?.userId ?? '',
             fingerprint: createRequestFingerprint({
-              name: opts.name?.trim() || undefined,
-              displayName,
-              cron: opts.cron,
-              schedule,
-              eventTrigger: opts.eventTrigger,
-              prompt: opts.prompt,
-              agent: opts.agent,
-              // What the job will do, defaults applied: an omitted field and
-              // the same value sent explicitly are one request.
-              notifyStart: opts.notifyStart === true,
-              retryCount: opts.retryCount ?? 0,
-              retryDelaySecs: opts.retryDelaySecs ?? 0,
-              target,
-              projectId,
-              monitor: opts.monitor
-                ? {
-                    ...opts.monitor,
-                    budget: normalizeMonitorBudget(opts.monitor.budget),
-                  }
-                : undefined,
-              trustAllTools: opts.trustAllTools === true,
+              ...fingerprintFields,
+              enabled: opts.enabled !== false,
+              ...(approval
+                ? { action: 'approve-proposal', proposalId: approval.id }
+                : {}),
             }),
+            ...(approval
+              ? {
+                  proposal: {
+                    id: approval.id,
+                    replayOnly: approval.replayOnly,
+                  },
+                }
+              : opts.enabled === false
+                ? {}
+                : {
+                    compatibleFingerprints: [
+                      createRequestFingerprint(fingerprintFields),
+                      ...[false, true].map((notifyStart) =>
+                        createRequestFingerprint({
+                          ...fingerprintFields,
+                          notifyStart,
+                        }),
+                      ),
+                    ],
+                    allowLegacyFingerprint: true,
+                  }),
           }
         : undefined;
     for (const name of candidates) {
@@ -2157,10 +2203,15 @@ export class BuiltinScheduler implements ISchedulerProvider {
         return {
           output: `Job '${result.name}' created`,
           name: result.name,
+          ...(approval ? { jobId: result.jobId } : {}),
           replayed: true,
         };
       if (result.kind !== 'exists')
-        return { output: `Job '${name}' created`, name };
+        return {
+          output: `Job '${name}' created`,
+          name,
+          ...(approval ? { jobId: result.jobId } : {}),
+        };
     }
     throw opts.name?.trim()
       ? new SchedulerJobConflictError(opts.name)
@@ -2614,7 +2665,6 @@ export class BuiltinScheduler implements ISchedulerProvider {
       prompt: SCHEDULER_STARTER_CHECK_PROMPT,
       agent: 'station',
       enabled: false,
-      notifyStart: false,
       retryCount: 0,
       createdAt: new Date(now).toISOString(),
     };

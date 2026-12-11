@@ -14,6 +14,7 @@ import {
   type TenantExecutionContext,
 } from '@kontourai/station-contracts/tenancy';
 import { MS_PER_MINUTE } from '@kontourai/station-contracts/time';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { approvalDuration, approvalOps } from '../../telemetry/metrics.js';
 import type { EventBus } from '../orchestration/event-bus.js';
 
@@ -49,6 +50,7 @@ interface ApprovalRegisterOptions {
   /** Explicit backing session; never infer this from public event consumers. */
   sessionId?: string;
   timeoutMs?: number;
+  requiresAnswer?: true;
 }
 
 // Lifecycle frames can carry the session identity needed for hosted SSE even
@@ -242,6 +244,10 @@ export class ApprovalRegistry {
         this.eventBus?.emit(SERVER_EVENTS.APPROVAL_OPENED, {
           approvalId,
           ...serializeMetadata(eventMetadata),
+          allowedDecisions:
+            typeof options !== 'number' && options.requiresAnswer
+              ? []
+              : approvalDecisions(),
         });
       },
     );

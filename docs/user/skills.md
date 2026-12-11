@@ -1,0 +1,11 @@
+# Skills
+
+Open **Customize › Skills** to find reusable instructions for agents. **Your skills** includes skills you wrote or imported, skills added from Browse, and skills supplied by apps. Use **Has a command** to find skills with a slash command.
+
+Use **New skill** to write one, import a Markdown file, or browse published skills. **Import from Codex…** appears when Station can read your Codex prompts.
+
+A skill’s detail shows how often it ran, its word count, its command and inputs, and the agents that use it. **Readable** displays the instructions as Markdown. **Source** shows the text as written. Choose **Use** to supply any inputs, pick an agent and start a new chat. Choose **Edit** to change a writable skill.
+
+**Browse** shows published skills from the sources used in **Apps › Discover**. Select a skill to read its instructions, then choose **Add to my skills**. Add keeps the skill in Your skills. To make it available to an agent, attach it in the agent’s Skills settings. If the skill has a command, you can edit the local copy and turn on **Offer to every agent**.
+
+To remove a published skill from Your skills, select it in Browse and confirm **Remove**. Agents that use it lose it in new chats.

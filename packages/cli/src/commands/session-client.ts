@@ -14,6 +14,7 @@ import {
   type ExecutionTarget,
   executionProfileAgentId,
 } from '@kontourai/station-contracts/execution-target';
+import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import { isAcpFamilyEngine } from '@kontourai/station-contracts/provider';
 import {
   authenticatedFetch,
@@ -24,6 +25,10 @@ import {
 } from '@kontourai/station-sdk/client';
 import { describeApiError, printJson, requestJson } from './core-api.js';
 import { EXIT_ON_REQUEST_FAIL, type OnRequestMode } from './model-options.js';
+import {
+  type PublishedApprovalChoices,
+  terminalApprovalDecisions,
+} from './operate/keys.js';
 
 export interface CliSessionSummary {
   id: string;
@@ -56,24 +61,37 @@ export interface CliSessionClient {
  * request` (managed) event is normalized into for CLI surfacing, regardless
  * of which dispatch path produced it.
  */
-export interface PendingRequestNotice {
+export interface PendingRequestNotice extends PublishedApprovalChoices {
   requestId: string;
   requestType: string;
   title: string;
 }
 
+/** Wire decisions supported by this request and its adapter. */
+export function approvalDecisionPlaceholder(
+  source?: PublishedApprovalChoices,
+): string {
+  const decisions = terminalApprovalDecisions(source ?? {});
+  return decisions.length
+    ? `<${[...new Set(decisions.map(({ decision }) => decision))].join('|')}>`
+    : '';
+}
+
 /**
  * The exact ready-to-run command a `station approvals respond` notice
- * points at — the decision itself is left as a placeholder for the operator
- * to fill in, since only they know which of the four is correct.
+ * points at, with the choices offered for the observed request.
  */
 export function buildApprovalsRespondCommand(
   threadId: string,
   requestId: string,
+  source: PublishedApprovalChoices = {
+    allowedDecisions: terminalApprovalDecisions(),
+  },
 ): string {
-  return `station approvals respond ${shellQuote(threadId)} ${shellQuote(
-    requestId,
-  )} <accept|acceptForSession|decline|cancel>`;
+  const choices = approvalDecisionPlaceholder(source);
+  return choices
+    ? `station approvals respond ${shellQuote(threadId)} ${shellQuote(requestId)} ${choices}`
+    : 'Open the request in Station.';
 }
 
 /**
@@ -90,12 +108,13 @@ function printPendingRequestNotice({
   requestType,
   title,
   threadId,
+  ...limits
 }: PendingRequestNotice & { threadId: string }): void {
   process.stderr.write(
     `Pending ${requestType} request${
       title ? `: ${title}` : ''
     } (id: ${requestId}) on thread ${threadId} — the turn is waiting for a response.\n` +
-      `Respond: ${buildApprovalsRespondCommand(threadId, requestId)}\n`,
+      `${approvalDecisionPlaceholder(limits) ? 'Respond: ' : ''}${buildApprovalsRespondCommand(threadId, requestId, limits)}\n`,
   );
 }
 
@@ -542,13 +561,20 @@ async function confirmPendingRequest(
       inspected.canRespond &&
       !inspected.requiresAnswers
     ) {
+      const limits = {
+        allowedDecisions: readAllowedApprovalDecisions(
+          candidate.allowedDecisions,
+        ),
+      };
       return {
         requestId: candidate.requestId,
         requestType: inspected.requestType,
         title: inspected.title,
+        ...limits,
         respondCommand: buildApprovalsRespondCommand(
           sessionId,
           candidate.requestId,
+          limits,
         ),
       };
     }
@@ -1162,6 +1188,9 @@ function consumeOrchestrationEvents({
                 ? event.requestType
                 : 'unknown',
             title: typeof event.title === 'string' ? event.title : '',
+            allowedDecisions: readAllowedApprovalDecisions(
+              event.allowedDecisions,
+            ),
           },
           typeof event.eventId === 'string' ? event.eventId : undefined,
         ) === true
@@ -1197,6 +1226,7 @@ function consumeOrchestrationEvents({
         'requestType',
         'title',
         'finishReason',
+        'provider',
       ]) {
         if (typeof raw[key] === 'string') {
           event[key] = raw[key];
@@ -1215,6 +1245,10 @@ function consumeOrchestrationEvents({
         ].includes(String(event.method))
       )
         return;
+      if (event.method === 'request.opened')
+        event.allowedDecisions = readAllowedApprovalDecisions(
+          raw.allowedDecisions,
+        );
       if (early.length >= 512 || bufferedBytes + bytes > 1024 * 1024) {
         throw new Error(
           'Chat observation exceeded its early-event buffer before acceptance. Inspect the conversation; do not retry automatically.',

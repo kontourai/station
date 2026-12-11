@@ -390,7 +390,7 @@ type SessionCacheEntry = {
 };
 
 /** Session metadata subscription; composer drafts and live text have their own readers. */
-export function useSessionChats() {
+function useSessionChats() {
   const selection = useRef<{
     raw: ReturnType<typeof activeChatsStore.getSnapshot>;
     value: ReturnType<typeof activeChatsStore.getSnapshot>;

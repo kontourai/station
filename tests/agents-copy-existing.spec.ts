@@ -1,13 +1,15 @@
 import { expect, type Page } from '@playwright/test';
 import {
-  createButton,
   deleteAgent,
   readAgent,
   seedAgent,
-  startingPoint,
-  testWithReadyEngine as test,
+  seedAgentEditorProvider,
+  waitForSeededAgent,
 } from './helpers/agents-journey';
-import type { AuthenticatedE2ERequest } from './helpers/authenticated-request';
+import {
+  type AuthenticatedE2ERequest,
+  test,
+} from './helpers/authenticated-request';
 
 /**
  * E4 — "Copy an existing agent" (`reports/agents-lane/DESIGN.md` §4):
@@ -30,10 +32,12 @@ const SOURCE_DESCRIPTION = 'Seeded source for the copy journey.';
 const CREDENTIAL_REF = 'e2e-credential-profile-must-not-copy';
 const COPY_SLUG = `${SOURCE_SLUG}-copy`;
 
-async function seedSource(
-  request: AuthenticatedE2ERequest,
-  engineId: string,
-): Promise<void> {
+let fixtureProvider:
+  | Awaited<ReturnType<typeof seedAgentEditorProvider>>
+  | undefined;
+
+async function seedSource(request: AuthenticatedE2ERequest): Promise<void> {
+  fixtureProvider = await seedAgentEditorProvider(request);
   await deleteAgent(request, COPY_SLUG);
   await deleteAgent(request, SOURCE_SLUG);
   await seedAgent(request, {
@@ -42,10 +46,13 @@ async function seedSource(
     prompt: SOURCE_PROMPT,
     description: SOURCE_DESCRIPTION,
     execution: {
-      agentConnectionId: engineId,
+      modelConnectionId: fixtureProvider.modelConnectionId,
+      modelId: fixtureProvider.modelId,
+      approvalMode: 'auto',
       credentialProfileRef: CREDENTIAL_REF,
     },
   });
+  await waitForSeededAgent(request, SOURCE_SLUG);
   // The seed only counts if the server actually persisted the credential
   // binding: a source without one cannot prove the copy dropped it.
   const source = await readAgent(request, SOURCE_SLUG);
@@ -57,31 +64,30 @@ async function seedSource(
 
 async function pickCopySource(page: Page): Promise<void> {
   await page.goto('/agents/new');
-  const copyCard = startingPoint(page, 'copy');
-  await expect(copyCard).toBeEnabled({ timeout: 20_000 });
-  await copyCard.click();
-
+  const dialog = page.getByRole('dialog', { name: 'New agent' });
+  await dialog
+    .getByRole('button', { name: 'Copy an agent' })
+    .click({ timeout: 20_000 });
+  const picker = dialog.getByLabel('Agent to copy');
   await expect(
-    page.getByRole('heading', { name: 'Copy an existing agent', level: 3 }),
-  ).toBeVisible();
-  // EXACT text: a previous run's clone is named "<source> copy", which
-  // contains the source's whole name — a substring match picks the clone and
-  // the journey then copies a copy.
-  await page
-    .locator('.agent-editor__copy-row')
-    .filter({ has: page.getByText(SOURCE_NAME, { exact: true }) })
-    .locator('.agent-editor__copy-pick')
-    .click();
+    picker.getByRole('option', { name: SOURCE_NAME, exact: true }),
+  ).toHaveCount(1);
+  await picker.selectOption(SOURCE_SLUG);
+  await expect(dialog.getByText(/Station · Fixture provider/)).toBeVisible({
+    timeout: 20_000,
+  });
 }
 
 test.describe('New agent — Copy an existing agent', () => {
-  test.beforeEach(async ({ authenticatedRequest, readyEngine }) => {
-    await seedSource(authenticatedRequest, readyEngine.id);
+  test.beforeEach(async ({ authenticatedRequest }) => {
+    await seedSource(authenticatedRequest);
   });
 
   test.afterEach(async ({ authenticatedRequest }) => {
     await deleteAgent(authenticatedRequest, COPY_SLUG);
     await deleteAgent(authenticatedRequest, SOURCE_SLUG);
+    await fixtureProvider?.close();
+    fixtureProvider = undefined;
   });
 
   test('the clone is named "<original> copy", carries the authored fields, and carries no credential binding', async ({
@@ -90,13 +96,16 @@ test.describe('New agent — Copy an existing agent', () => {
   }) => {
     await pickCopySource(page);
 
-    await expect(page.locator('#ae-name')).toHaveValue(`${SOURCE_NAME} copy`);
-    await expect(page.locator('#ae-prompt')).toHaveValue(SOURCE_PROMPT);
-    await expect(page.locator('#ae-description')).toHaveValue(
-      SOURCE_DESCRIPTION,
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
+      `${SOURCE_NAME} copy`,
     );
-
-    await createButton(page).click();
+    await expect(page.getByLabel('What should it do?')).toHaveValue(
+      SOURCE_PROMPT,
+    );
+    await page
+      .getByRole('dialog', { name: 'New agent' })
+      .getByRole('button', { name: 'Create', exact: true })
+      .click();
     await page.waitForURL(new RegExp(`/agents/${COPY_SLUG}\\?created=1$`), {
       timeout: 30_000,
     });
@@ -121,28 +130,43 @@ test.describe('New agent — Copy an existing agent at 390x844', () => {
     hasTouch: true,
   });
 
-  test.beforeEach(async ({ authenticatedRequest, readyEngine }) => {
-    await seedSource(authenticatedRequest, readyEngine.id);
+  test.beforeEach(async ({ authenticatedRequest }) => {
+    await seedSource(authenticatedRequest);
   });
 
   test.afterEach(async ({ authenticatedRequest }) => {
     await deleteAgent(authenticatedRequest, COPY_SLUG);
     await deleteAgent(authenticatedRequest, SOURCE_SLUG);
+    await fixtureProvider?.close();
+    fixtureProvider = undefined;
   });
 
-  test('the copy picker and the named clone survive the phone', async ({
+  test('on a phone New agent is a full-screen step with Create pinned', async ({
     page,
     authenticatedRequest,
   }) => {
     await pickCopySource(page);
 
-    await expect(page.locator('#ae-name')).toHaveValue(`${SOURCE_NAME} copy`);
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
+      `${SOURCE_NAME} copy`,
+    );
     const noHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     );
     expect(noHorizontalScroll).toBe(true);
+    const dialog = page.getByRole('dialog', { name: 'New agent' });
+    const box = await dialog.boundingBox();
+    const create = await dialog
+      .getByRole('button', { name: 'Create', exact: true })
+      .boundingBox();
+    expect(box?.width).toBe(390);
+    expect(box?.height).toBeGreaterThan(810);
+    expect((create?.y ?? 0) + (create?.height ?? 0)).toBeGreaterThan(790);
 
-    await createButton(page).click();
+    await page
+      .getByRole('dialog', { name: 'New agent' })
+      .getByRole('button', { name: 'Create', exact: true })
+      .click();
     await page.waitForURL(new RegExp(`/agents/${COPY_SLUG}\\?created=1$`), {
       timeout: 30_000,
     });

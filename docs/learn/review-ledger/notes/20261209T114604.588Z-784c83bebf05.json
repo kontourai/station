@@ -1,0 +1,73 @@
+{
+  "revision": "89811d98031eb6361d3c631620e3c1d38756de18",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the CLI introduction and reference link against the changed import section. Local file preflight is an additional validation step and does not involve a paired Station target.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture.md","note":"Checked the install transaction and extension ownership descriptions. The transaction still copies through locked integration publication and uses the existing rollback when a staged launch is refused.","inputs":["docs/architecture.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the local CLI mutation and recovery boundary against the import reference and command. The launch shape preflight runs before the import progress record. The documented uncertain effect remains relevant to failures during application.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the tool definition storage and plugin installation owners. The staging copier remains separate from the locked publisher, which now applies the shared launch check and transaction refusal.","inputs":["docs/architecture/module-map.md","src-server/domain/config-loader-storage.ts","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked receipt and provenance boundaries against the install transaction change. The fixed launch validation result does not change evidence identity, trust attestation or review authorization.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the operation and recovery vocabulary against the plugin installation path. A refused bundled launch uses existing transaction compensation and leaves runtime operation contracts unchanged.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the CLI reference revision against the local diagnostic command and artifact boundaries. The change belongs to configuration import and does not affect triage context, redaction or authority.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked contribution publication and compensation against install and update callers. The native bundle launch check runs under the integration lock before replacement, and the install rollback regression checks both the plugin tree and integration output.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/plugin-knowledge-store-contributions.md","note":"Checked contribution lifecycle and implementation scope against the plugin transaction. The new refusal belongs to native bundled tool server launches and does not add Knowledge store mount or contribution behavior.","inputs":["docs/design/plugin-knowledge-store-contributions.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked package trust, provenance, and retained-artifact checks against the install transaction. Validation of bundled launch arguments occurs after the existing source authorization steps.","inputs":["docs/design/registry-trust-policy.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the Terminal API cross-reference against the changed API section. Native bundled MCP publication is separate from terminal import, attach and lifecycle routes.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked authored Agent validation and assignment claims. The validator now uses a contracts helper for the ToolDef launch shape, while the authored Agent schema and attachment rules are unchanged.","inputs":["docs/guides/agent-configuration.md","src-server/domain/validator.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked the plugin preview, approval and install walkthrough. The install transaction still owns compensation, including a new validation failure for a bundled tool server launch.","inputs":["docs/guides/build-your-first-plugin.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked command-skill validation and prompt expansion against the validator change. The shared helper checks only the ToolDef command and argument types before the existing full tool schema.","inputs":["docs/guides/commands.md","src-server/domain/validator.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the managed Add, Advanced and check flow against the validator change. The shared type check keeps the same validation behavior for the managed launch fields and does not change consent or Check.","inputs":["docs/guides/connections.md","src-server/domain/validator.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the linked API and CLI integration guidance. Plugin lifecycle endpoints and CLI invocation stay the same. The references now describe launch checks before native bundle publication and CLI import effects.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked install and update lifecycle, required integrations, and compensation. Native integrations are staged then checked before publication and the separate required registry validation continues to use the same fixed copy.","inputs":["docs/guides/plugins.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the allowed Agent configuration and Station Control flow. The new contracts helper validates the tool server launch shape without changing the Agent schema or granting a capability.","inputs":["docs/guides/self-configuring-agent.md","src-server/domain/validator.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked native copied integrations against live portable package projections. Locked validation applies to native bundled integration publication. Portable MCP package definitions continue through their own projection and consent path.","inputs":["docs/reference/agent-plugins.md","src-server/domain/config-loader-storage.ts","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the live setup route and authored Agent schema boundary. The schema change is confined to the tool definition launch preflight, so the Agent route validation evidence still applies.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/domain/validator.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the new bundled tool server paragraph against the locked validation of changed launch fields, declared field names, refused publication and byte-preserving update test.","inputs":["docs/reference/api.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the new import text against validateIntegrationImport and the Claude Desktop import tests. Non-string arguments get fixed copy in preflight before either the malformed or preceding valid definition is applied.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/portability.test.ts","packages/cli/src/commands/portability-io.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked schema ownership against the validator diff. The shared launch guard matches the optional string command and array-of-strings args of the tool schema. The full tool schema and Agent and application validation still run at their existing boundaries.","inputs":["docs/reference/config.md","src-server/domain/validator.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked plugin install and update status, consent and data policy against the transaction. Launch validation fails through the existing installer error path and preserves the documented SDK result shape.","inputs":["docs/reference/sdk.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked copyPluginIntegrations versus the locked publication path. The copier still stages bundle bytes and performs file checks. The host publisher now checks changed command and args before moving definitions into place.","inputs":["docs/reference/shared.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the operator approval and agent-tool boundary against the plugin transaction. Validation of a native bundled launch is an installation invariant and does not add an agent install action.","inputs":["docs/reference/station-docs.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"Checked plugin installation, separate server permission and layout activation against the install transaction. The new tool-launch check is in native integration publication and leaves this example's permission and layout steps intact.","inputs":["examples/builder-delivery-viewer/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked the server-module and plugin installation boundaries. The bundled tool launch check happens before an integration definition can be published, and the example's server-module data scope is unaffected.","inputs":["examples/fieldwork-review/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Checked the catalogue recipe, disabled default and activation copy against the storage diff. Catalogue definitions still use the managed writer, which now shares its launch shape and classifier handling with native publication.","inputs":["examples/registry/integrations/README.md","src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the example authored Agent definition and its validation scope. The shared launch guard applies to tool definitions and leaves the example's Agent JSON and delegation authority intact.","inputs":["examples/self-configuring-agent/README.md","src-server/domain/validator.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked the provider-only package and the dependency consent step. The new validation is confined to changing a native bundled integration launch, separate from provider registration.","inputs":["examples/shared-providers/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"Checked the example's server module, routes and installation prerequisites. The plugin transaction's bundled launch validation does not change the Survey module or its permission boundary.","inputs":["examples/survey-review-workbench/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the linked CLI reference against this change. The added launch preflight is local file import behavior and does not change pairing, Station targets or keyring custody.","inputs":["packages/cli/README.md","docs/reference/cli.md"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked host install and plugin capability claims against the installer diff. Native bundled launch validation reuses the existing installer error and rollback without changing SDK exports.","inputs":["packages/sdk/README.md","src-server/services/plugins/plugin-install-transaction.ts"]}
+  ]
+}

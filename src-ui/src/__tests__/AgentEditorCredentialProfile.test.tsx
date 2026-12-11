@@ -150,7 +150,7 @@ describe('AgentEditorCredentialProfile (station#3551)', () => {
     );
     // The unpinned option states the resolved outcome, not a blank.
     expect(
-      screen.getByText("Uses the connection's account (work-account)."),
+      screen.getByText("Use the engine's account (work-account)"),
     ).toBeTruthy();
     expect(screen.getByText('Work (work-account)')).toBeTruthy();
     expect(screen.getByText('personal-account')).toBeTruthy();

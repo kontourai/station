@@ -32,10 +32,14 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   // question. Documented exception, not an omission.
   home: null,
 
-  agents: SPLIT_PANE,
+  agents: {
+    width: 'full',
+    body: 'flow',
+    className: 'page-frame--mobile-inline-actions',
+  },
+  'agent-new': { width: 'full', body: 'flow' },
+  'agent-edit': { width: 'full', body: 'flow' },
   'standing-agents': SPLIT_PANE,
-  'agent-new': SPLIT_PANE,
-  'agent-edit': SPLIT_PANE,
 
   // archive#4463: a top-level nav page gets
   // NO eyebrow — the prior pattern of an eyebrow restating the title in caps
@@ -62,8 +66,8 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     body: 'flow',
     title: 'Add engine',
   },
-  'connections-tools': SPLIT_PANE,
-  'connections-tool-edit': SPLIT_PANE,
+  'connections-tools': { width: 'full', body: 'flow' },
+  'connections-tool-edit': { width: 'full', body: 'flow' },
   'connections-knowledge': {
     title: 'Knowledge',
     subtitle: 'What agents can look up',

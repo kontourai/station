@@ -1,0 +1,15 @@
+{
+  "revision": "f8ddafbf57405e97ae9e94bc8e6badeb00fed94b",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the browser approval fixtures and delivery-probe setup. Browser requests carry the host-published choices for their live and replayed openings. The matrix probe attaches its fixture MCP server and uses the native output path on the Station engine. No provider or runtime policy qualification is inferred from those fixture changes.","inputs":["docs/conformance/tool-policy-delivery.md","scripts/engine-delivery-probes.ts","tests/orchestration-chat-flow.spec.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the Agent editor and creation dialog's shared Runs on fields. The kit Engine Select uses the established readiness predicate, preserves the current unavailable binding, and links that binding to setup. Station is the empty external binding and the server still owns execution admission.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/agent-editor/AgentEditorEngineSelection.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the temporary probe Agent write against the Agent route's reserved tool policy. It attaches the probe's MCP server and uses Station's runtime-owned file declaration. The fixture tests retain exact delivery, artifact and cleanup assertions. No real provider delivery was exercised.","inputs":["docs/reference/agent-smoke-confidence.md","scripts/engine-delivery-probes.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed the Agent CRUD and orchestration approvals entries. CRUD now enters the routed dialog, explicitly selects its fixture provider, persists both edited fields across reload and checks delete. The approval fixtures publish choices in synthetic canonical events and retain the live and replay request identities. The manifest is unchanged.","inputs":["docs/testing/browser-smoke.md","tests/orchestration-chat-flow.spec.ts","tests/ui-crud-smoke.spec.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Compared the Agent configuration guidance with the completed identity inventory. The engine picker shows existing connection IDs and their readiness and keeps unavailable saved IDs visible. The Agent schema, supported identity grammar and inventory exemptions are unchanged.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]}
+  ]
+}

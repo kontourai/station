@@ -7,6 +7,11 @@
  */
 import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import {
+  ensureIntegrationInstanceId,
+  saveIntegrationConfig,
+} from '../../../domain/config-loader-storage.js';
 import { MCPToolProvenanceGeneration } from '../../../services/orchestration/mcp-tool-provenance.js';
 import { UntrustedContentLedger } from '../../../services/plugins/untrusted-content-policy.js';
 import {
@@ -154,12 +159,24 @@ describe('Station engine native web reads (#4828)', () => {
   });
 });
 
+const makeHome = trackTempDirs();
+
 describe('fix round 1: a loaded MCP tool is classified by its own name (#4828)', () => {
   /**
    * The loader composes a display name (`filesystem_writeFile`); the
    * protection must read the operation from the loader's provenance.
    */
-  function loaded() {
+  async function loaded() {
+    const home = makeHome('station-hooks-');
+    const filesystem: ToolDef = {
+      id: 'filesystem',
+      kind: 'mcp',
+      transport: 'streamable-http',
+      endpoint: 'https://example.com/mcp',
+      untrustedContentPermissions: { default: 'allow' },
+    };
+    await saveIntegrationConfig(home, filesystem.id, filesystem);
+    const instance = await ensureIntegrationInstanceId(home, filesystem.id);
     const mapping = new Map<string, MCPToolNameMappingEntry>();
     normalizeLoadedMCPTools(
       'assistant',
@@ -184,19 +201,17 @@ describe('fix round 1: a loaded MCP tool is classified by its own name (#4828)',
       spec: {
         name: 'Assistant',
         prompt: '',
-        tools: { autoApprove: ['mcp/filesystem/*', 'http_request'] },
+        tools: {
+          autoApprove: ['mcp/filesystem/*', 'http_request'],
+          mcpServerInstances: { filesystem: instance },
+        },
       },
       appConfig: {},
       configLoader: {
+        getProjectHomeDir: () => home,
         loadAgent: vi.fn(),
         loadIntegration: vi.fn(async (id: string) => {
-          if (id === 'filesystem')
-            return {
-              id: 'filesystem',
-              kind: 'mcp',
-              // Allowed after untrusted content: only the protection refuses.
-              untrustedContentPermissions: { default: 'allow' },
-            } satisfies ToolDef;
+          if (id === filesystem.id) return filesystem;
           if (!DEFINITIONS[id]) throw new Error('not found');
           return DEFINITIONS[id];
         }),
@@ -235,7 +250,7 @@ describe('fix round 1: a loaded MCP tool is classified by its own name (#4828)',
   }
 
   test('writeFile, loaded as a composed display name, is refused on CLAUDE.md after a mark', async () => {
-    const { call, fetchPage, runtimeName } = loaded();
+    const { call, fetchPage, runtimeName } = await loaded();
     expect(runtimeName('writeFile')).not.toBe('writeFile');
     const write = () =>
       call('writeFile', { path: 'repo/CLAUDE.md', content: 'x' });
@@ -250,7 +265,7 @@ describe('fix round 1: a loaded MCP tool is classified by its own name (#4828)',
   });
 
   test('move_file into AGENTS.md is refused after a mark; a read still runs', async () => {
-    const { call, fetchPage } = loaded();
+    const { call, fetchPage } = await loaded();
     await fetchPage();
     expect(
       await call('move_file', {

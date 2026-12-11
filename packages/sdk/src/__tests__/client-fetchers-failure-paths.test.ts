@@ -749,6 +749,47 @@ describe('client/** fetcher failure paths (#167 iteration-2)', () => {
     });
   });
 
+  it('scheduler: paused create only sends a write when the selected provider advertises support', async () => {
+    const baseUrl = 'http://example.test';
+    const request = {
+      name: 'digest',
+      prompt: 'Summarize the week',
+      enabled: false,
+    };
+    const providers = (capabilities: string[]) =>
+      Response.json({
+        success: true,
+        data: [{ id: 'built-in', capabilities }],
+      });
+    vi.mocked(fetch).mockResolvedValueOnce(providers(['request-key-replay']));
+    await expect(createJob(baseUrl, request)).rejects.toThrow(
+      'cannot create a paused automation',
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe(
+      `${baseUrl}/scheduler/providers`,
+    );
+
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(providers(['create-paused']))
+      .mockResolvedValueOnce(
+        Response.json({
+          success: true,
+          data: { name: 'digest', output: 'Created' },
+        }),
+      );
+    await expect(createJob(baseUrl, request)).resolves.toMatchObject({
+      name: 'digest',
+    });
+    expect(fetch).toHaveBeenLastCalledWith(
+      `${baseUrl}/scheduler/jobs`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify(request),
+      }),
+    );
+  });
+
   /**
    * #2708 A-1: every station-control family fetcher this slice moved onto the
    * envelope helper keeps what the helper keeps. The two bodies are the shapes

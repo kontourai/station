@@ -831,8 +831,7 @@ export function NotificationContainer() {
             {' · View all'}
           </Button>
           {/* In the row at every threshold: wherever the row shows, the
-              person can clear the lot from it (two toasts on a phone: one
-              card and this row). */}
+              person can clear the lot from it, even when the phone shows one toast. */}
           <Button
             variant="ghost"
             size="sm"
