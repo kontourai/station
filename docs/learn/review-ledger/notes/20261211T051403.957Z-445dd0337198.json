@@ -1,0 +1,17 @@
+{
+  "revision": "7c37700cae8957b56615678283edf0b89a34f881",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Command palette entry through the shortcut, header and tray bridge. The dialog now focuses the actual search field as it opens. The same registered commands, scoped search, route handling and SDK palette inventory still apply.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the Command palette entry through the shortcut, header and tray bridge. The dialog now focuses the actual search field as it opens. The same registered commands, scoped search, route handling and SDK palette inventory still apply.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the Command palette entry through the shortcut, header and tray bridge. The dialog now focuses the actual search field as it opens. The same registered commands, scoped search, route handling and SDK palette inventory still apply.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the Command palette entry through the shortcut, header and tray bridge. The dialog now focuses the actual search field as it opens. The same registered commands, scoped search, route handling and SDK palette inventory still apply.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked how the chat switcher opens its search, navigates its exact result and returns focus after dismissal. It gives its search field to the dialog lifecycle and retains the same chat selection and return path described here.","inputs":["src-ui/src/components/chat-dock/ChatPalette.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked how the chat switcher opens its search, navigates its exact result and returns focus after dismissal. It gives its search field to the dialog lifecycle and retains the same chat selection and return path described here.","inputs":["src-ui/src/components/chat-dock/ChatPalette.tsx"]}
+  ]
+}
