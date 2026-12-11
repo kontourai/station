@@ -190,8 +190,8 @@ export function ConnectionManagerModalContent({
         }
       : null;
   const [hostPairingReturnPanel, setHostPairingReturnPanel] = useState<
-    'list' | 'devices'
-  >('devices');
+    'list' | 'devices' | null
+  >(null);
   const [panel, setPanel] = useState<ConnectionManagerPanel>(
     // An untargeted request-access panel is the FIRST-RUN shape: it asks for a
     // host address. Showing that to someone re-pairing a saved connection
@@ -1217,7 +1217,9 @@ export function ConnectionManagerModalContent({
             </button>
             <button
               type="button"
-              onClick={() => go(hostPairingReturnPanel)}
+              onClick={() =>
+                hostPairingReturnPanel ? go(hostPairingReturnPanel) : onClose()
+              }
               className="station-connect-btn station-connect-btn--secondary"
             >
               Back
@@ -1240,7 +1242,11 @@ export function ConnectionManagerModalContent({
           }
           request={authenticatedRequest}
           onReconnect={onReconnectLocalService}
-          onCancel={focusRequestId ? onClose : () => go(hostPairingReturnPanel)}
+          onCancel={
+            focusRequestId || !hostPairingReturnPanel
+              ? onClose
+              : () => go(hostPairingReturnPanel)
+          }
         />
       )}
 
