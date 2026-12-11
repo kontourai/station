@@ -70,13 +70,13 @@ export function turnPatchCommentContext(
     'id' | 'filePath' | 'side' | 'lineNumber' | 'body'
   >,
 ): string {
-  const escape = (value: string) =>
+  const escapeMarkdown = (value: string) =>
     value.replace(/[\\`*_{}[\]()<>!#|]/g, '\\$&');
-  const location = escape(JSON.stringify(comment.filePath));
+  const location = escapeMarkdown(JSON.stringify(comment.filePath));
   const side = comment.side === 'additions' ? 'after' : 'before';
   const body = comment.body
     .split('\n')
-    .map((line) => `> ${escape(line)}`)
+    .map((line) => `> ${escapeMarkdown(line)}`)
     .join('\n');
   return `Patch comment ${comment.id} on ${location}, ${side} line ${comment.lineNumber}\n\n${body}`;
 }
