@@ -159,17 +159,19 @@
   min-height: 0;
   overflow-y: auto;
 }
-@container new-chat-draft (min-width: 46rem) and (max-height: 23rem) {
-  .new-chat-draft__body
-    .chat-start__setup:has(> .chat-start__setup-agents:empty) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    padding-block: var(--k-space-2);
-  }
-  .new-chat-draft__body .chat-start__setup-agents:empty {
-    display: none;
-  }
+.new-chat-draft__body
+  .chat-start__setup:has(> .chat-start__setup-agents:empty) {
+  flex-flow: row wrap;
+  align-items: center;
+  padding-block: var(--k-space-2);
+}
+.new-chat-draft__body .chat-start__setup-agents:empty {
+  display: none;
+}
+.new-chat-draft__body
+  .chat-start__setup:has(> .chat-start__setup-agents:empty)
+  > .chat-start__recent-heading {
+  flex: 1 1 auto;
 }
 .new-chat-modal > .start-composer {
   gap: clamp(var(--k-space-1), 2cqh, var(--k-space-3));
