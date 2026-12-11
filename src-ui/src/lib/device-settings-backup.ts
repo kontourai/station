@@ -3,9 +3,6 @@ import {
   type DeviceSettingDefinition,
   type DeviceSettings,
   INBOX_SECTION_IDS,
-  NOTIFICATION_SOUND_CATEGORIES,
-  NOTIFICATION_SOUND_VALUES,
-  type NotificationSound,
   normalizePriorShortcutBinding,
   priorStringList,
 } from '@kontourai/station-contracts/device-settings';
@@ -18,6 +15,7 @@ import {
   toRegionArrangementRecord,
 } from '../regions/region-arrangement-record';
 import { isRecord } from '../utils/isRecord';
+import { normalizeImportedFeatureSettings } from './device-feature-settings';
 import { deviceSettingsStore } from './device-settings-store';
 import { parseLayoutPanelsRecord } from './layout-panels-record';
 
@@ -41,15 +39,6 @@ import { parseLayoutPanelsRecord } from './layout-panels-record';
  * `KeyboardShortcutsSection.tsx`'s `shortcut.key.toUpperCase`).
  */
 const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  featureSettings: [
-    'ttsReadbackEnabled',
-    'pushNotificationsEnabled',
-    'voiceS2SEnabled',
-    'mobilePairingEnabled',
-    'smoothReveal',
-    'bufferedDelivery',
-    'autoFloatAgentBrowserSessions',
-  ],
   chatDetailsCollapsed: ['setup', 'usage', 'work'],
   chatRowDetails: [
     'subagents',
@@ -77,49 +66,6 @@ const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'draftsHidden',
   ],
 };
-
-function validateFeatureSettings(
-  candidate: Record<string, unknown>,
-): { valid: true; value: Record<string, unknown> } | { valid: false } {
-  const booleanFields = COMPOSITE_BOOLEAN_FIELDS.featureSettings;
-  if (
-    booleanFields.some(
-      (field) =>
-        Object.hasOwn(candidate, field) &&
-        typeof candidate[field] !== 'boolean',
-    )
-  ) {
-    return { valid: false };
-  }
-
-  const sounds = candidate.notificationSounds;
-  if (sounds !== undefined) {
-    if (!isRecord(sounds)) return { valid: false };
-    for (const category of NOTIFICATION_SOUND_CATEGORIES) {
-      if (
-        Object.hasOwn(sounds, category) &&
-        !NOTIFICATION_SOUND_VALUES.includes(
-          sounds[category] as NotificationSound,
-        )
-      ) {
-        return { valid: false };
-      }
-    }
-  }
-
-  // These switches were retired; migration/import must not keep resurrecting
-  // them in the canonical envelope. Preserve unknown future fields otherwise.
-  const value = { ...candidate };
-  for (const key of [
-    'voiceModeEnabled',
-    'meetingTranscriptionEnabled',
-    'locationContextEnabled',
-    'offlineQueueEnabled',
-  ]) {
-    delete value[key];
-  }
-  return { valid: true, value };
-}
 
 /**
  * Validates an imported `shortcutOverrides` composite: EVERY entry must be
@@ -280,21 +226,12 @@ function validateImportedValue<K extends keyof DeviceSettings>(
       if (!isRecord(candidate)) return { valid: false };
 
       if (definition.key === 'featureSettings') {
-        const outcome = validateFeatureSettings(candidate);
-        return outcome.valid
-          ? {
-              valid: true,
-              value: {
-                ...(definition.defaultValue as object),
-                ...outcome.value,
-                notificationSounds: {
-                  ...(
-                    definition.defaultValue as DeviceSettings['featureSettings']
-                  ).notificationSounds,
-                  ...(outcome.value.notificationSounds as object | undefined),
-                },
-              } as unknown as DeviceSettings[K],
-            }
+        const value = normalizeImportedFeatureSettings(
+          candidate,
+          definition.defaultValue as DeviceSettings['featureSettings'],
+        );
+        return value
+          ? { valid: true, value: value as DeviceSettings[K] }
           : { valid: false };
       }
 

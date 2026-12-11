@@ -47,6 +47,7 @@ import {
   bootAppearanceFrom,
   readAppearanceCache,
 } from './appearance-cache';
+import { normalizeImportedFeatureSettings } from './device-feature-settings';
 import { resolveThemeMode, systemPrefersLight } from './theme-mode';
 
 const ENVELOPE_STORAGE_KEY = 'station-device-settings-v1';
@@ -500,13 +501,11 @@ class DeviceSettingsStore {
         definition.defaultValue,
       );
       if (definition.key === 'featureSettings') {
-        const normalized = validateImportedValue(
-          definition,
-          values.featureSettings,
-        );
-        values.featureSettings = normalized.valid
-          ? (normalized.value as DeviceSettings['featureSettings'])
-          : (definition.defaultValue as DeviceSettings['featureSettings']);
+        const defaults =
+          definition.defaultValue as DeviceSettings['featureSettings'];
+        values.featureSettings =
+          normalizeImportedFeatureSettings(values.featureSettings, defaults) ??
+          defaults;
       }
       migratedPriorKeys.add(priorStorageKey);
     }
