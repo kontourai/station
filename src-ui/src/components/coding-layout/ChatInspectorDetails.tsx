@@ -78,6 +78,7 @@ export function ChatInspectorAccount({
 }) {
   const accounts = useEngineAccountsQuery(connectionId, scope, true);
   const noProfileAccounts =
+    accounts.isError &&
     accounts.error instanceof EngineAccountRequestError &&
     accounts.error.status === 404;
   const accountError = accounts.isError && !noProfileAccounts;

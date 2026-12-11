@@ -248,6 +248,7 @@ vi.mock('../components/chat-dock/useChatDockViewModel', () => ({
       chatEngineConnection: accountRead.scope
         ? { id: 'future-engine-local', name: 'Future engine' }
         : undefined,
+      conversationAgents: [],
       activeSession: shown.session,
       activeChatAgent: undefined,
       activeChatModelLabel: undefined,
