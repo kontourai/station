@@ -133,6 +133,10 @@ import {
   ORCHESTRATION_STREAM_REPLAY_MAX_SERIALIZED_BYTES,
   ORCHESTRATION_STREAM_RESUME_GAP_THRESHOLD,
 } from '../../constants.js';
+import {
+  managedSettingRefusalBody,
+  withoutLockedNoOps,
+} from '../../domain/managed-settings.js';
 import { PROVIDER_PROVEN_FINISH_REASONS } from '../../providers/finish-reason-authority.js';
 import { providerFailure } from '../../providers/provider-failure.js';
 import type {
@@ -1364,6 +1368,7 @@ function requireForegroundBody(
 export const foregroundMessageSchema = foregroundMessageObjectSchema
   .extend({
     whenBusy: z.literal('queue').optional(),
+    startWorkspaceMode: z.enum(['shared', 'worktree']).optional(),
     clientObservation: z.unknown().optional(),
   })
   .superRefine(requireForegroundBody);
@@ -2503,6 +2508,7 @@ export function createOrchestrationRoutes(
       binding: AttachmentTurnBinding,
     ) => void;
     stagedHandoffEnabled?: () => boolean;
+    startWorkspaceChoice?: FeaturePreviewSelector;
     handoffConversation?: (
       input: ConversationHandoffRequest,
     ) => Promise<unknown>;
@@ -3318,12 +3324,16 @@ export function createOrchestrationRoutes(
         delegation: claimedDelegation,
         delegationAttestation,
         clientObservation: rawObservation,
+        startWorkspaceMode,
         ...body
       } = getBody(c) as z.infer<typeof foregroundMessageObjectSchema> & {
         delegation?: z.infer<typeof agentDelegationContextSchema>;
         delegationAttestation?: string;
         automaticBackground?: true;
         whenBusy?: 'queue';
+        startWorkspaceMode?: z.infer<
+          typeof foregroundMessageSchema
+        >['startWorkspaceMode'];
         clientObservation?: unknown;
       };
       if (!body.clientTurnId)
@@ -3335,6 +3345,51 @@ export function createOrchestrationRoutes(
           },
           400,
         );
+      const workspace = body.target.workspace;
+      if (startWorkspaceMode) {
+        if (
+          !deps.startWorkspaceChoice?.select({
+            enabled: () => true,
+            disabled: () => false,
+          })
+        ) {
+          return c.json(
+            new FeaturePreviewDisabledError(
+              'start-workspace-choice',
+              'Chat workspace choice',
+            ).refusal,
+            404,
+          );
+        }
+        if (
+          !route.composer ||
+          claimedDelegation ||
+          body.whenBusy ||
+          body.target.environment?.kind !== 'current' ||
+          workspace?.kind !== 'project' ||
+          workspace.cwd !== undefined ||
+          !personCredentialRequest(
+            c.req.raw,
+            deps.resolveInboundDeviceKind?.(c),
+          )
+        ) {
+          return c.json(
+            {
+              success: false,
+              error:
+                'Choose a workspace when starting a Project chat on this Station.',
+            },
+            400,
+          );
+        }
+        const { refused } = withoutLockedNoOps({
+          defaultWorkspaceIsolation: startWorkspaceMode,
+        });
+        if (refused) return c.json(managedSettingRefusalBody(refused), 403);
+        Object.assign(workspace, {
+          workspaceIsolation: { mode: startWorkspaceMode },
+        });
+      }
       let verifiedMcpPromptOrigin:
         | import('@kontourai/station-contracts/mcp-prompts').VerifiedMcpPromptOrigin
         | undefined;

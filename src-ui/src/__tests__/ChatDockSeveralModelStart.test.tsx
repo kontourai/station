@@ -84,6 +84,7 @@ import {
 
 const fixture = vi.hoisted(() => ({
   preview: true,
+  workspacePreview: false,
   sendAnother: false,
   mobile: false,
   effort: false,
@@ -294,6 +295,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useFeaturePreviewsQuery: () => ({
     data: [
       { id: 'several-model-start', enabled: fixture.preview },
+      { id: 'start-workspace-choice', enabled: fixture.workspacePreview },
       { id: 'send-and-start-another', enabled: fixture.sendAnother },
       { id: 'autopilot-mode', enabled: fixture.autopilot },
       { id: 'paired-station-chats', enabled: fixture.paired },
@@ -455,6 +457,7 @@ beforeEach(() => {
     removeListener: () => {},
   }));
   fixture.preview = true;
+  fixture.workspacePreview = false;
   fixture.sendAnother = false;
   fixture.mobile = false;
   fixture.effort = false;
@@ -2271,6 +2274,35 @@ test.each([
     expect(Boolean(screen.queryByRole('button', { name: 'Add model' }))).toBe(
       offered,
     );
+  },
+);
+
+test.each([false, true])(
+  'sends the chosen workspace from New chat only with the workspace preview %s',
+  async (enabled) => {
+    fixture.workspacePreview = enabled;
+    await openDraft({ runSetup: false });
+    const form = screen.getByRole('form', { name: 'Start work' });
+    const chip = within(form).queryByRole('button', { name: 'New worktree' });
+    if (enabled) {
+      fireEvent.click(
+        within(form).getByRole('button', { name: 'New worktree' }),
+      );
+      expect(
+        within(form).getByRole('button', { name: 'Current checkout' }),
+      ).toBeTruthy();
+    } else {
+      expect(chip).toBeNull();
+    }
+    fireEvent.click(within(form).getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(starts).toHaveLength(1));
+    expect(starts[0]).toMatchObject(
+      enabled
+        ? { startWorkspaceMode: 'shared' }
+        : { target: { workspace: { projectSlug: 'sample' } } },
+    );
+    if (!enabled) expect(starts[0]).not.toHaveProperty('startWorkspaceMode');
+    await act(async () => answer(0, enabled ? 'shared' : 'worktree'));
   },
 );
 

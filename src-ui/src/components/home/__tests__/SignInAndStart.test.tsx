@@ -386,7 +386,9 @@ vi.mock('@kontourai/station-sdk', () => ({
     };
   },
   useConnectAndMaterializeEngineMutation: () => ({ mutate: vi.fn() }),
-  useFeaturePreviewsQuery: () => ({ data: [] }),
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'start-workspace-choice', enabled: project.workspacePreview }],
+  }),
   useSshEnvironmentsQuery: () => ({
     data: [],
     isSuccess: true,
@@ -508,7 +510,10 @@ const { FirstRunStartProvider } = await import('../first-run-start');
 
 /** Home with nothing installed asks for an engine before anything is typed. */
 const nothingInstalled = { on: false };
-const project: { worktreeBase?: 'commit' | 'no-commits' } = {};
+const project: {
+  worktreeBase?: 'commit' | 'no-commits';
+  workspacePreview: boolean;
+} = { workspacePreview: false };
 
 function FirstRunHome() {
   const found = useFoundEngines();
@@ -641,6 +646,7 @@ beforeEach(() => {
   resetEngineState();
   nothingInstalled.on = false;
   project.worktreeBase = undefined;
+  project.workspacePreview = false;
   intents.length = 0;
   dockDecides.result = 'verified';
   dockDecides.recordedAtDecision = [];
@@ -1532,6 +1538,36 @@ describe('Every step is bound to the attempt and what was asked for', () => {
     expect(engine.state.recorded).toEqual([]);
     expect(engine.state.config?.newChatDefault).toBeUndefined();
   });
+
+  test.each([false, true])(
+    'carries the workspace choice from Home through sign-in with the preview %s',
+    async (enabled) => {
+      project.worktreeBase = 'commit';
+      project.workspacePreview = enabled;
+      renderHome();
+      fireEvent.change(message(), { target: { value: DRAFT } });
+      if (enabled) {
+        fireEvent.click(screen.getByRole('button', { name: 'New worktree' }));
+        expect(
+          screen.getByRole('button', { name: 'Current checkout' }),
+        ).toBeTruthy();
+      } else {
+        expect(
+          screen.queryByRole('button', { name: 'New worktree' }),
+        ).toBeNull();
+      }
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Sign in and start' }),
+      );
+      await pasteCode(
+        await screen.findByRole('dialog', { name: /Sign in to Claude Code/ }),
+      );
+      await waitFor(() => expect(intents).toHaveLength(1), { timeout: 10_000 });
+      const selection = intents[0].detail.selection;
+      if (enabled) expect(selection).toHaveProperty('workspaceMode', 'shared');
+      else expect(selection).not.toHaveProperty('workspaceMode');
+    },
+  );
 
   test('Home keeps a sign-in message if the commit disappears before it resumes the start', async () => {
     project.worktreeBase = 'commit';

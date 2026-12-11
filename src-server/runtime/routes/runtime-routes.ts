@@ -9333,6 +9333,12 @@ export function configureRuntimeRoutes(
           references,
           binding,
         ),
+      startWorkspaceChoice: context.featurePreviews.bind({
+        id: 'start-workspace-choice',
+        label: 'Chat workspace choice',
+        description:
+          'Choose a new worktree or the current checkout for a Project chat on this Station.',
+      }),
       stagedHandoffEnabled: () =>
         stagedHandoffPreview.select({
           enabled: () => true,

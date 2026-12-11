@@ -1095,6 +1095,13 @@ export function useSendMessage(
       }
       currentState = latestBeforeSend;
       const startAutopilot = currentState?.startAutopilot;
+      const startWorkspaceMode = currentState?.startWorkspaceMode;
+      if (startWorkspaceMode && options?.dispatch) {
+        return {
+          kind: 'not-invoked',
+          reason: 'Send the first turn with a workspace choice from the chat.',
+        } satisfies OutboundDispatchTransportResult;
+      }
       if (startAutopilot && options?.dispatch) {
         return {
           kind: 'not-invoked',
@@ -1197,6 +1204,7 @@ export function useSendMessage(
       if (
         !options?.dispatch &&
         !startAutopilot &&
+        !(isFirstSend && startWorkspaceMode) &&
         !sourceStart &&
         !mcpPromptOrigin &&
         !attachments?.length &&
@@ -1408,6 +1416,7 @@ export function useSendMessage(
             : currentState?.projectSlug,
           setApprovalMode: carriedAsHint ? undefined : carriedApprovalPick,
           setApprovalModeBasedOn: currentState?.approvalPostureSequence ?? null,
+          startWorkspaceMode: isFirstSend ? startWorkspaceMode : undefined,
           requestedModel: options?.executionSnapshot
             ? options.executionSnapshot.requestedModel
             : currentState?.requestedModel,
@@ -1456,6 +1465,7 @@ export function useSendMessage(
             (!preserveComposer ||
               (options?.queueOnBusy && !interruptedContinuation)) &&
             !dispatchInput.setApprovalMode &&
+            !dispatchInput.startWorkspaceMode &&
             !dispatchInput.expectedDefinitionFingerprint &&
             !dispatchInput.attachments?.length &&
             !dispatchInput.attachmentStages?.length &&
@@ -1634,6 +1644,9 @@ export function useSendMessage(
             : {}),
           // #2436: the carried pick is settled only by what the server
           // reports became of it, never by the send's success alone. A
+          ...(isFirstSend && startWorkspaceMode
+            ? { startWorkspaceMode: undefined }
+            : {}),
           // Station that reports nothing (an older one, or another Station
           // this send was forwarded to) leaves it queued, and the next send
           // carries it again, as the options channel always did there.
@@ -1965,11 +1978,16 @@ export function useSendMessage(
           return false;
         }
 
-        if (undeliverableCause && mcpPromptOrigin && !options?.dispatch) {
+        if (
+          undeliverableCause &&
+          (mcpPromptOrigin || (isFirstSend && startWorkspaceMode)) &&
+          !options?.dispatch
+        ) {
           updateChat(sessionId, {
             status: 'error',
-            error:
-              'The prompt send was not confirmed. Inspect the conversation before running it again.',
+            error: mcpPromptOrigin
+              ? 'The prompt send was not confirmed. Inspect the conversation before running it again.'
+              : 'The chat start was not confirmed. Check the conversation before sending again.',
             abortController: undefined,
             pendingClientTurnId: undefined,
             sendAwaitingTurnStart: undefined,

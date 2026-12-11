@@ -21,7 +21,10 @@ import {
   serializeClientReportedOrigin,
 } from '@kontourai/station-contracts/client-origin';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
-import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
+import type {
+  ProjectWorktreesRead,
+  WorkspaceIsolationMode,
+} from '@kontourai/station-contracts/workspace-isolation';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
@@ -92,6 +95,7 @@ describe('Project worktrees through the chat route', () => {
   function chatStation(
     project: ReturnType<typeof projectFixture>,
     turnOrdinalOffset = 0,
+    preview = { enabled: false },
   ) {
     const runtime = new StationRuntime({
       projectHomeDir: project.home,
@@ -195,6 +199,10 @@ describe('Project worktrees through the chat route', () => {
         logger,
         getUserId: () => owner,
         isRequestPrincipalCurrent: () => true,
+        startWorkspaceChoice: {
+          select: ({ enabled, disabled }) =>
+            preview.enabled ? enabled() : disabled(),
+        },
         executeForegroundMessage: (input) =>
           runAsStationServer(() =>
             executeExecutionTargetMessage(
@@ -265,7 +273,11 @@ describe('Project worktrees through the chat route', () => {
             }
           : undefined,
       );
-    const send = (conversationId: string, clientTurnId: string) =>
+    const send = (
+      conversationId: string,
+      clientTurnId: string,
+      startWorkspaceMode?: WorkspaceIsolationMode,
+    ) =>
       app.request('/api/orchestration/chat', {
         method: 'POST',
         headers: {
@@ -280,6 +292,7 @@ describe('Project worktrees through the chat route', () => {
           message: 'Read the project.',
           conversationId,
           clientTurnId,
+          startWorkspaceMode,
           target: {
             environment: { kind: 'current' },
             agent,
@@ -319,6 +332,22 @@ describe('Project worktrees through the chat route', () => {
       .toMatchObject({ turnId: data.providerTurnId });
     return data.sessionId;
   }
+
+  test('refuses a workspace override while off and starts in the current checkout when enabled', async () => {
+    const project = projectFixture();
+    const preview = { enabled: false };
+    const station = chatStation(project, 0, preview);
+
+    const refused = await station.send('shared-chat', 'start', 'shared');
+    expect(refused.status, await refused.clone().text()).toBe(404);
+    expect(station.adapter.starts).toHaveLength(0);
+
+    preview.enabled = true;
+    const started = await station.send('shared-chat', 'start', 'shared');
+    expect(started.status, await started.clone().text()).toBe(200);
+    expect(station.adapter.starts).toHaveLength(1);
+    expect(station.adapter.starts[0]?.cwd).toBe(project.repo);
+  });
 
   test('two new chats get separate worktrees and the first reuses its worktree after a reply and a restart', async () => {
     const project = projectFixture();

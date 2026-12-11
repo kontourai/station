@@ -1,6 +1,7 @@
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
+import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { RefetchOptions } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { resolveNewChatInitialContext } from '../components/modals/new-chat-modal-utils';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 
@@ -24,11 +25,41 @@ export function resolveStartContextFromProjectSlug(
   return resolveNewChatInitialContext(defaultProjectSlug, projects);
 }
 
+export function useStartWorkspaceChoice(
+  context: string,
+  enabled: boolean,
+  defaults: ProjectChatDefaultsView | undefined,
+  initial?: WorkspaceIsolationMode,
+) {
+  const [choice, setChoice] = useState({ context, mode: initial });
+  const mode = choice.context === context ? choice.mode : undefined;
+  const currentMode =
+    mode ?? (defaults?.worktreeBase === undefined ? 'shared' : 'worktree');
+  return {
+    mode,
+    reset: () => setChoice({ context, mode: undefined }),
+    control:
+      enabled && defaults
+        ? {
+            mode: currentMode,
+            toggle: () =>
+              setChoice({
+                context,
+                mode: currentMode === 'shared' ? 'worktree' : 'shared',
+              }),
+          }
+        : undefined,
+  };
+}
+
 export function worktreeBaseNoteForStation(
   defaults: ProjectChatDefaultsView | undefined,
   stationId: string,
+  mode?: WorkspaceIsolationMode,
 ): string | undefined {
-  return stationId === 'current' && defaults?.worktreeBase === 'no-commits'
+  return stationId === 'current' &&
+    mode !== 'shared' &&
+    defaults?.worktreeBase === 'no-commits'
     ? 'This Project’s current branch has no commit yet. Make a first commit to start in a separate folder.'
     : undefined;
 }

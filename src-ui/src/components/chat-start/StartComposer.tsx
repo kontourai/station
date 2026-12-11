@@ -1,5 +1,6 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import type { ProjectChatApprovalDefault } from '@kontourai/station-contracts/project-chat-defaults';
+import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { STTState } from '@kontourai/station-sdk';
 import {
   type ReactNode,
@@ -33,7 +34,13 @@ import { ComposerChoice } from '../ComposerChoice';
 import { ComposerRunControl } from '../ComposerRunControl';
 import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
-import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
+import {
+  ArrowDownGlyph,
+  BranchGlyph,
+  CloseGlyph,
+  FolderGlyph,
+  LockGlyph,
+} from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { Skeleton } from '../state';
 import { VoiceOrb } from '../voice/VoiceOrb';
@@ -329,6 +336,7 @@ export function StartComposer({
   onClearProject,
   projectFixed = false,
   stationControl,
+  workspace,
   overflowActions,
   skill,
   contextItems,
@@ -380,6 +388,7 @@ export function StartComposer({
   ) => ReactNode;
   closeRunSetupForModel?: boolean;
   modelChips?: ReactNode;
+  workspace?: { mode: WorkspaceIsolationMode; toggle: () => void };
   project: StartProjectChip;
   onOpenProject: (trigger: HTMLElement) => void;
   onClearProject?: () => void;
@@ -740,6 +749,26 @@ export function StartComposer({
           >
             {startUnavailableReason}
           </span>
+        )}
+        {workspace && (
+          <div className="start-composer__context">
+            <Button
+              type="button"
+              variant="secondary"
+              className="start-composer__chip"
+              disabled={pending || promptReadOnly}
+              onClick={workspace.toggle}
+            >
+              {workspace.mode === 'worktree' ? (
+                <BranchGlyph />
+              ) : (
+                <FolderGlyph />
+              )}
+              {workspace.mode === 'worktree'
+                ? 'New worktree'
+                : 'Current checkout'}
+            </Button>
+          </div>
         )}
         <div className="start-composer__bar">
           <div className="start-composer__actions">

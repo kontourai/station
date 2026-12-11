@@ -25,6 +25,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { StatusChipFrame } from '../StatusChipFrame';
 import { Tag } from '../Tag';
 
 /**
@@ -167,8 +168,7 @@ function ComposerModeSheetContent({
       panelClassName="composer-popover-panel composer-mode-sheet"
     >
       <ResponsiveDialogHeader
-        title="Approval mode"
-        subtitle="What the agent may do without asking"
+        title="Mode · what the agent may do without asking"
         closeLabel="Close mode picker"
         onClose={onClose}
       />
@@ -293,6 +293,14 @@ function ComposerModeSheetContent({
                         <Tag>Managed</Tag>
                       </>
                     ) : null}
+                    {option.value === 'never' && (
+                      <>
+                        {' '}
+                        <StatusChipFrame tone="caution">
+                          Caution
+                        </StatusChipFrame>
+                      </>
+                    )}
                   </strong>{' '}
                   <small>{option.description}</small>
                 </span>
@@ -336,6 +344,7 @@ function ComposerModeSheetContent({
           )}
           {(!target?.station || target.station.routeKind === 'host') && (
             <div className="composer-mode-sheet__notes">
+              <span>New chats start from</span>
               <Button
                 variant="ghost"
                 tone="link"
@@ -344,7 +353,7 @@ function ComposerModeSheetContent({
                   onClose();
                 }}
               >
-                Permissions and safety settings
+                Settings › Permissions and safety
               </Button>
             </div>
           )}

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { type ComponentProps, useRef } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -81,4 +82,18 @@ test.each([
   expect(account.save).toHaveBeenCalledWith({
     interactiveApprovalModes: { [id]: 'never' },
   });
+});
+
+test('shows the mode guidance and cautions before selecting Full access', () => {
+  renderSheet('codex');
+  expect(
+    screen.getByText('Mode · what the agent may do without asking'),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('radio', { name: /^Full access Caution/ }),
+  ).toBeVisible();
+  expect(screen.getByText('New chats start from')).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Settings › Permissions and safety' }),
+  ).toBeVisible();
 });
