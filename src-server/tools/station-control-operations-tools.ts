@@ -154,7 +154,6 @@ const schedulerJobUpdateSchema = {
   prompt: z.string().min(1).optional(),
   agent: z.string().min(1).optional(),
   enabled: z.boolean().optional(),
-  notifyStart: z.boolean().optional(),
   trustAllTools: z.boolean().optional(),
   retryCount: z.number().int().min(0).max(10).optional(),
   retryDelaySecs: z.number().int().min(0).max(3600).optional(),
@@ -444,9 +443,12 @@ export function registerOperationsTools(
       cron: z.string().optional(),
       schedule: schedulerScheduleSchema.optional().describe('Instead of cron'),
       prompt: z.string(),
+      enabled: z
+        .boolean()
+        .optional()
+        .describe('Set false to create paused on the built-in scheduler.'),
       agent: z.string().optional().describe('Agent slug (default: default)'),
       provider: z.string().optional(),
-      notifyStart: z.boolean().optional(),
       trustAllTools: z.boolean().optional(),
       retryCount: z.number().int().min(0).max(10).optional(),
       retryDelaySecs: z.number().int().min(0).max(3600).optional(),

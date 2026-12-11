@@ -45,7 +45,6 @@ import type {
 } from '@kontourai/station-contracts/delegation-group';
 import {
   CLIENT_PROTOCOL_HEADER,
-  pairingScopeIncludes,
   readClientProtocolHeader,
 } from '@kontourai/station-contracts/environment-security';
 import {
@@ -147,7 +146,7 @@ import type { StationControlDispatchScope } from '../../runtime/mcp/station-cont
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import {
   type FullAccessGrant,
-  isOperatorInPersonNotAgent,
+  mayAnswerServerLogRequest,
   requestMayBeAnAgent,
 } from '../../security/coding-authority.js';
 import { managedEngineRefusalBody } from '../../security/managed-engine-limits.js';
@@ -165,6 +164,10 @@ import {
   stationControlRequestCurrent,
 } from '../../security/station-control-request-authority.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  approvalEventForViewer,
+  approvalMessagesForViewer,
+} from '../../services/orchestration/approval-choices.js';
 import {
   type CliSessionGroupDispatchAdmission,
   type CliSessionGroupHost,
@@ -2744,23 +2747,42 @@ export function createOrchestrationRoutes(
   type StreamFrame = {
     event: string;
     data: string;
-    readerData?: string;
+    reader?: { data: string; nonOwnerData?: string };
     id?: string;
     threadId?: string;
     isAuthorized?: () => boolean;
+    nonOwnerData?: string;
   };
+  const canAnswerLogInChat = (c: Context) =>
+    mayAnswerServerLogRequest(
+      c.req.raw,
+      deps.isRequestPrincipalCurrent,
+      grantedPairingScope(c),
+    );
   const eventFrame = (
     payload: { event: CanonicalRuntimeEvent } & Record<string, unknown>,
     globalSequence?: number,
   ): StreamFrame => {
     const { event } = payload;
+    const serialize = (visible: CanonicalRuntimeEvent) => {
+      const nonOwnerEvent = approvalEventForViewer(visible, false);
+      return {
+        data: JSON.stringify({ ...payload, event: visible }),
+        ...(nonOwnerEvent !== visible
+          ? {
+              nonOwnerData: JSON.stringify({
+                ...payload,
+                event: nonOwnerEvent,
+              }),
+            }
+          : {}),
+      };
+    };
     const readerEvent = redactInputRequestLinksForReader(event, false);
     return {
       event: SERVER_EVENTS.ORCHESTRATION_EVENT,
-      data: JSON.stringify(payload),
-      ...(readerEvent !== event
-        ? { readerData: JSON.stringify({ ...payload, event: readerEvent }) }
-        : {}),
+      ...serialize(event),
+      ...(readerEvent !== event ? { reader: serialize(readerEvent) } : {}),
       threadId: event.threadId,
       ...(globalSequence !== undefined ? { id: String(globalSequence) } : {}),
     };
@@ -2791,7 +2813,9 @@ export function createOrchestrationRoutes(
       hasBinding: conversation !== undefined,
       bytes:
         Buffer.byteLength(frame.data) +
-        Buffer.byteLength(frame.readerData ?? ''),
+        Buffer.byteLength(frame.nonOwnerData ?? '') +
+        Buffer.byteLength(frame.reader?.data ?? '') +
+        Buffer.byteLength(frame.reader?.nonOwnerData ?? ''),
     };
     liveFrames.set(evt, prepared);
     return prepared;
@@ -2855,15 +2879,19 @@ export function createOrchestrationRoutes(
   const projectEventsFor = (c: Context) => {
     c.header('Cache-Control', 'private, no-store');
     const allowedBySession = new Map<string, boolean>();
+    let canAnswerLog: boolean | undefined;
     return (event: CanonicalRuntimeEvent): CanonicalRuntimeEvent => {
-      const redacted = redactInputRequestLinksForReader(event, false);
-      if (redacted === event) return event;
+      const nonOwnerEvent = approvalEventForViewer(event, false);
+      if (nonOwnerEvent !== event) canAnswerLog ??= canAnswerLogInChat(c);
+      const visible = canAnswerLog === false ? nonOwnerEvent : event;
+      const redacted = redactInputRequestLinksForReader(visible, false);
+      if (redacted === visible) return visible;
       let allowed = allowedBySession.get(event.threadId);
       if (allowed === undefined) {
         allowed = mayAnswerInputRequest(c, event.threadId);
         allowedBySession.set(event.threadId, allowed);
       }
-      return allowed ? event : redacted;
+      return allowed ? visible : redacted;
     };
   };
   const projectEventPage = <
@@ -7807,7 +7835,11 @@ export function createOrchestrationRoutes(
       param(c, 'requestId'),
       readAuthorityFor(c),
     );
-    if (!binding)
+    if (
+      !binding ||
+      (!canAnswerLogInChat(c) &&
+        approvalEventForViewer(binding.request, false) !== binding.request)
+    )
       return c.json({ success: false, error: 'Request not found' }, 404);
     return c.json({
       success: true,
@@ -8255,6 +8287,7 @@ export function createOrchestrationRoutes(
     return c.json({ success: true, data: outcome.page });
   });
   app.get('/sessions/:threadId/messages', async (c) => {
+    c.header('Cache-Control', 'private, no-store');
     const outcome = await orchestrationService.sessionQueries.read(
       { type: 'conversation', threadId: param(c, 'threadId') },
       readAuthorityFor(c),
@@ -8265,7 +8298,10 @@ export function createOrchestrationRoutes(
         503,
       );
     }
-    const data = outcome.status === 'found' ? outcome.messages : [];
+    const data =
+      outcome.status === 'found'
+        ? approvalMessagesForViewer(outcome.messages, canAnswerLogInChat(c))
+        : [];
     return c.json({ success: true, data });
   });
 
@@ -9031,13 +9067,7 @@ export function createOrchestrationRoutes(
               : {}),
             ...(command.type === 'respondToRequest'
               ? {
-                  serverLogReadDecisionAuthorized: () =>
-                    isOperatorInPersonNotAgent(c.req.raw) &&
-                    deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
-                    pairingScopeIncludes(
-                      grantedPairingScope(c) ?? 'access:manage',
-                      'access:manage',
-                    ),
+                  serverLogReadDecisionAuthorized: () => canAnswerLogInChat(c),
                 }
               : {}),
             // A person's Stop, by Station's person check: never a delegation-
@@ -9450,14 +9480,19 @@ export function createOrchestrationRoutes(
             const {
               threadId: frameThreadId,
               isAuthorized: _isAuthorized,
-              readerData,
+              reader,
+              nonOwnerData,
               ...wire
             } = frame;
-            const data =
-              readerData !== undefined &&
+            const audience =
+              reader &&
               (!frameThreadId || !mayAnswerInputRequest(c, frameThreadId))
-                ? readerData
-                : wire.data;
+                ? reader
+                : { data: wire.data, nonOwnerData };
+            const data =
+              audience.nonOwnerData !== undefined && !canAnswerLogInChat(c)
+                ? audience.nonOwnerData
+                : audience.data;
             await stream.writeSSE({ ...wire, data });
             framesWritten++;
           }

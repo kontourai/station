@@ -991,7 +991,9 @@ configuration; omission preserves the prior engine-specific behavior.
 loading. The session resolver carries these as `toolServerMode` and
 `toolServerLoading`. A resolved server's `allowedTools` contains exact original
 MCP names (empty means none); `disabledTools` excludes names independently, and
-`toolNames` is catalog metadata for known-tool exclusions. See the
+`toolNames` is catalog metadata for known-tool exclusions. `wildcardReviewed` is
+runtime evidence that the saved source review matches the current installation.
+Claude uses it only for an MCP source Station delivered to that session. See the
 [Agent Tools guide](../guides/agent-configuration.md#mcp-tool-configuration) for delivery limits.
 
 `OrchestrationSessionSummary.openRequestIds` is present when the server reads
@@ -1085,7 +1087,10 @@ scheduler's approval uses, and `isStationCheckBackTurn`, which tells a
 transcript that a turn is a check-back Station sent (its internal origin and
 a send key `parseWakeUpClientTurnId` accepts). A wake-up waiting for a
 person's approval is in state `needs_approval`. A proposal's job carries the
-proposing chat as its `target`, and `ConversationAgentSchedule.automations`
+proposing chat as its `target` or specifies a `projectId` for a Project Task.
+The proposed `displayName` participates in exact approval. The authorized
+`ConversationAgentSchedule.jobs` receipts contain the actual stored slug and
+may carry the job's stable `jobId`. `ConversationAgentSchedule.automations`
 (`ConversationAutomation`) lists the automations whose runs land in the
 conversation. `ConversationAgentSchedule.automationProposals` lists the
 agent's open Automation proposals (`AutomationProposal`, from the
@@ -1102,14 +1107,17 @@ checked by `isSchedulerJobDisplayName`) is what people read and rename.
 `schedulerJobSlug` and `schedulerJobSlugCandidates` derive the slugs a
 display name suggests, up to `SCHEDULER_JOB_SLUG_ATTEMPTS`, and
 `SCHEDULER_JOB_NAME_TAKEN` is the refusal code for a taken slug.
-`SchedulerCreateResponse` is the create answer, with the stored slug as
+`AddJobOpts.enabled` defaults to true. Creating with `enabled: false` requires
+the provider's `create-paused` capability. `SchedulerCreateResponse` is the
+create answer, with the stored slug as
 `name`; `replayed: true` says the create repeated an `AddJobOpts.requestKey`
 and was answered with its first job. A provider that answers a repeated create
 or manual run with the first one lists the `request-key-replay`
 `SchedulerCapability`, and may state in `SchedulerProviderInfo.requestKeyReplayMs`
 how long a manual run's key is answered (a create's key lives with its job); a
 client sends a run key again only while the key is younger than that, less an
-hour, and never when no window is stated. The list read's run summaries are `SchedulerJob.recentOutcomes` (the
+hour, and never when no window is stated. Exact proposal approval recovery is
+advertised separately as `proposal-approval-replay`. The list read's run summaries are `SchedulerJob.recentOutcomes` (the
 last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
 `SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
 which turning the job back on clears from the read); both are absent when

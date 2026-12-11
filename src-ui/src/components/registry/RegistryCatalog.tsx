@@ -1,11 +1,7 @@
 import type { RegistryCatalogTab } from '@kontourai/station-sdk';
 import { type ReactNode, useMemo } from 'react';
 import { describeStationFailure } from '../../utils/stationFailure';
-import {
-  PageEyebrowTrail,
-  PageFrameActions,
-  usePageHeader,
-} from '../page-frame';
+import { PageEyebrowTrail, usePageHeader } from '../page-frame';
 import { Empty, ErrorState, FilteredEmpty, SkeletonList } from '../state';
 import {
   RegistryCatalogCard,
@@ -57,8 +53,6 @@ export interface RegistryCatalogActions {
     action: RegistryLayoutAction,
   ) => void;
   onUseLayout: (id: string) => void;
-  manageSkills: () => void;
-  openSkill?: (name: string) => void;
   retryInstalled: () => void;
   retryCatalog: () => void;
   renderKits?: () => ReactNode;
@@ -98,7 +92,6 @@ export function RegistryCatalog({
     runAction: actions.runAction,
     runLayoutAction: actions.runLayoutAction,
     onUseLayout: actions.onUseLayout,
-    openSkill: actions.openSkill,
   };
   // Each catalogue is a page of its own: the tab decides its title,
   // description and the place its eyebrow climbs back to.
@@ -120,78 +113,66 @@ export function RegistryCatalog({
     return override ?? (installedIds.has(id) || !!item.installed);
   };
   return (
-    <>
-      {/* The page header is the frame's (SHELL-11); what is left here is the
-          tab's own action, which travels to the header's action cell, as the
-          one shared `Button` rather than a page-scoped button class. */}
-      <PageFrameActions>
-        {activeTab === 'skills' && (
-          <Button variant="secondary" size="sm" onClick={actions.manageSkills}>
-            Manage Installed Skills
-          </Button>
-        )}
-      </PageFrameActions>
-      <div className="page__section-stack">
-        {activeTab === 'kits' ? (
-          actions.renderKits?.()
-        ) : (
-          <>
-            <div className="page__search-row">
-              <input
-                type="text"
-                className="page__search-input"
-                placeholder={`Search ${copy.noun}…`}
-                value={search}
-                onChange={(event) => actions.setSearch(event.target.value)}
-                aria-label={`Search ${copy.noun}`}
-              />
-            </div>
-            <RegistryCatalogState
-              tab={activeTab}
-              message={message}
-              loading={isLoading}
-              error={loadError}
-              onRetryCatalog={actions.retryCatalog}
-              installedStatusError={installedStatusError}
-              onRetryInstalled={actions.retryInstalled}
-              availableCount={available.length}
-              filteredCount={filtered.length}
-              query={search}
-              onClearFilter={() => actions.setSearch('')}
+    <div className="page__section-stack">
+      {activeTab === 'kits' ? (
+        actions.renderKits?.()
+      ) : (
+        <>
+          <div className="page__search-row">
+            <input
+              type="text"
+              className="page__search-input"
+              placeholder={`Search ${copy.noun}…`}
+              value={search}
+              onChange={(event) => actions.setSearch(event.target.value)}
+              aria-label={`Search ${copy.noun}`}
             />
-            {!isLoading && !loadError && selectedItem && selectedItemId && (
-              <RegistryCatalogDetail
-                tab={activeTab}
-                item={selectedItem}
-                id={selectedItemId}
-                installed={selectedInstalled}
-                pending={selectedActionPending}
-                checkingInstalled={isCheckingInstalled}
-                actions={itemActions}
-              />
-            )}
-            {!isLoading && !loadError && filtered.length > 0 && (
-              <div className="page__card-grid">
-                {filtered.map((item) => {
-                  const id = getRegistryItemId(item);
-                  return (
-                    <RegistryCatalogCard
-                      key={id}
-                      tab={activeTab}
-                      item={item}
-                      installed={isInstalled(item, id)}
-                      selected={id === selectedItemId}
-                      layoutPending={layoutPending && layoutPendingId === id}
-                      actions={itemActions}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </>
+          </div>
+          <RegistryCatalogState
+            tab={activeTab}
+            message={message}
+            loading={isLoading}
+            error={loadError}
+            onRetryCatalog={actions.retryCatalog}
+            installedStatusError={installedStatusError}
+            onRetryInstalled={actions.retryInstalled}
+            availableCount={available.length}
+            filteredCount={filtered.length}
+            query={search}
+            onClearFilter={() => actions.setSearch('')}
+          />
+          {!isLoading && !loadError && selectedItem && selectedItemId && (
+            <RegistryCatalogDetail
+              tab={activeTab}
+              item={selectedItem}
+              id={selectedItemId}
+              installed={selectedInstalled}
+              pending={selectedActionPending}
+              checkingInstalled={isCheckingInstalled}
+              actions={itemActions}
+            />
+          )}
+          {!isLoading && !loadError && filtered.length > 0 && (
+            <div className="page__card-grid">
+              {filtered.map((item) => {
+                const id = getRegistryItemId(item);
+                return (
+                  <RegistryCatalogCard
+                    key={id}
+                    tab={activeTab}
+                    item={item}
+                    installed={isInstalled(item, id)}
+                    selected={id === selectedItemId}
+                    layoutPending={layoutPending && layoutPendingId === id}
+                    actions={itemActions}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 

@@ -329,7 +329,7 @@ describe('Agent Tool Routes', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          toolId: 'station-control',
+          toolId: 'reports',
           mcpLoading: 'on-demand',
         }),
       });
@@ -337,7 +337,7 @@ describe('Agent Tool Routes', () => {
     expect((await attach()).status).toBe(200);
     expect(ctx.configLoader.updateAgent).toHaveBeenLastCalledWith('claude', {
       tools: {
-        mcpServers: ['myServer', 'station-control'],
+        mcpServers: ['myServer', 'reports'],
         available: ['*'],
         mcpLoading: 'on-demand',
       },
@@ -350,7 +350,7 @@ describe('Agent Tool Routes', () => {
     expect((await attach()).status).toBe(200);
     expect(ctx.configLoader.updateAgent).toHaveBeenLastCalledWith('claude', {
       tools: {
-        mcpServers: ['myServer', 'station-control'],
+        mcpServers: ['myServer', 'reports'],
         mcpLoading: 'always',
       },
     });
@@ -358,7 +358,7 @@ describe('Agent Tool Routes', () => {
     // Already attached with a preference: nothing to write.
     ctx.configLoader.updateAgent.mockClear();
     ctx.configLoader.loadAgent.mockResolvedValue({
-      tools: { mcpServers: ['station-control'], mcpLoading: 'always' },
+      tools: { mcpServers: ['reports'], mcpLoading: 'always' },
     });
     expect((await attach()).status).toBe(200);
     expect(ctx.configLoader.updateAgent).not.toHaveBeenCalled();
@@ -470,4 +470,16 @@ describe('Agent Tool Routes', () => {
       "Agent 'station' exists but is not active",
     );
   });
+});
+
+test('the dedicated attachment route refuses to persist Station Control', async () => {
+  const ctx = createMockRuntimeContext();
+  const app = createAgentToolRoutes(ctx as any);
+  const response = await app.request('/planner/tools', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ toolId: 'station-control' }),
+  });
+  expect(response.status).toBe(403);
+  expect(ctx.configLoader.updateAgent).not.toHaveBeenCalled();
 });

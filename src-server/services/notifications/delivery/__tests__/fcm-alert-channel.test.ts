@@ -16,6 +16,7 @@ import type {
 } from '@kontourai/station-contracts/notification';
 import { defaultNotificationPreferences } from '@kontourai/station-contracts/notification-preferences';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { describe, expect, test, vi } from 'vitest';
 import { parseSendRequest } from '../../../../../deploy/push-gateway/src/send-request.js';
 import { verifyStationRequest } from '../../../../../deploy/push-gateway/src/station-auth.js';
@@ -300,6 +301,26 @@ function open(sealed: string, registration: NativePushRegistration) {
 }
 
 describe('FcmAlertChannel through the delivery router', () => {
+  test.each([true, false])(
+    'FCM seals the published approval IDs (known: %s)',
+    async (known) => {
+      const h = await harness();
+      const record = notification({
+        source: 'approval-inbox',
+        metadata: known
+          ? { allowedDecisions: approvalDecisions({ canAllow: false }) }
+          : {},
+      });
+      h.eventBus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, record as never);
+      await h.settle();
+      const alert = h.sent.find((send) => send.deviceId === h.phone);
+      expect(alert?.plaintext).toBeDefined();
+      expect(alert?.plaintext.allowedDecisions).toBe(
+        known ? 'decline' : undefined,
+      );
+    },
+  );
+
   test('an attention notification reaches each registered phone sealed, high priority, with no collapse key', async () => {
     const h = await harness();
     const record = notification();

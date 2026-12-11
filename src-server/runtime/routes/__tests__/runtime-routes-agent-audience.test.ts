@@ -23,21 +23,30 @@
  *  - `viewers-desk` b-project, audience: role `viewer` only        -> hidden
  *  - `elsewhere`   a-project, audience: members holding `view`     -> hidden
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { AGENT_AUDIENCE_VERSION } from '@kontourai/station-contracts/agent';
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import {
   DEPLOYMENT_AUTHENTICATION_VERSION,
   type DeploymentAuthenticationProvider,
 } from '@kontourai/station-contracts/deployment-authentication';
+import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { ensureStationHomeSchemaSync } from '../../../domain/home-schema-gate.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
 import {
@@ -136,6 +145,7 @@ const AGENTS = {
     name: 'Ops only',
     prompt: 'OPS-PRIVATE-PROMPT',
     project: 'b-project',
+    execution: { agentConnectionId: 'missing-engine' },
   },
   'viewers-desk': {
     name: 'Viewers desk',
@@ -172,7 +182,8 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
 
   async function setup(memberRole: 'contributor' | 'admin' = 'contributor') {
     __resetStationServerSelfAttestationForTests();
-    const home = makeTempDir('station-agent-audience-');
+    const home = realpathSync(makeTempDir('station-agent-audience-'));
+    ensureStationHomeSchemaSync(home);
 
     // Real session records: each session's owner is its start record.
     const store = new EventStore(join(home, 'orchestration.sqlite'));
@@ -361,20 +372,32 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),
       agentService,
+      getAgentConfigurationRevision: () => 1,
       getVoltAgent: () => ({ getAgents: async () => [] }),
       applyAgentConfigurationMutation: undefined,
       getLiveAppConfig: () => ({}),
       providerService: deepStub({ listProviderConnections: () => [] }),
       connectionService: deepStub({
         checkGatedModelConnectionIds: () => new Set<string>(),
-        listRuntimeConnections: async () => [
+        listRuntimeConnections: async (): Promise<AgentConnectionView[]> => [
           {
-            id: 'claude',
+            id: engineConnectionId('claude'),
             name: 'Claude Code',
-            engineId: 'claude',
             kind: 'agent',
+            type: 'claude',
             enabled: true,
             capabilities: ['agent-runtime'],
+            config: { engineId: 'claude' },
+            status: 'ready',
+            prerequisites: [],
+            setup: { state: 'ready', detected: true, configured: true },
+          },
+        ],
+        listEngineConnectionIdentities: async () => [
+          {
+            id: engineConnectionId('claude'),
+            engineId: 'claude',
+            type: 'claude',
           },
         ],
       }),
@@ -970,6 +993,18 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       ['concierge', 'elsewhere', 'ops-only', 'viewers-desk'].sort(),
     );
     expect(catalog.some((agent) => agent.kind === 'member-agent')).toBe(false);
+    const live = await asOperator(base, '/api/agents');
+    expect(live.status).toBe(200);
+    const unavailable = catalog.find((agent) => agent.slug === 'ops-only');
+    expect(unavailable).toMatchObject({
+      available: false,
+      unavailableReason: expect.any(String),
+    });
+    expect(unavailable).toEqual(
+      live.body.data.find(
+        (agent: { slug: string }) => agent.slug === 'ops-only',
+      ),
+    );
   });
 
   test('a member’s /api/boot carries the member Project catalogue that GET /api/projects gives it; the operator’s boot is unchanged', async () => {

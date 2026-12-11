@@ -1,0 +1,11 @@
+{
+  "revision": "5e17cb48f869ca24539d06a60cf9433fb58ac648",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The Help controller now owns its launch query, target selection, execution metadata and telemetry. Header warm-up still starts after Home paints or on opening Help. Close, retry, focus return and the guarded launch stay on their existing paths.","inputs":["docs/design/chat-composer.md","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/HelpMenuController.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The header still shows the active Station and uses the existing connection menu and authority. Moving the Help launch into its deferred controller leaves the no-eligible-agent link to the Engines page intact.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"The Help action keeps the existing opener and focus return. Only the launch dependencies move into the already deferred controller, leaving the reviewed sidebar interaction intact.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

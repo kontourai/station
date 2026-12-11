@@ -17,6 +17,19 @@ interface MenuFocusOptions {
   focusOnOpen?: boolean;
 }
 
+type EscapeEvent = Pick<
+  KeyboardEvent,
+  'key' | 'defaultPrevented' | 'preventDefault' | 'stopPropagation'
+>;
+
+export function dismissOnEscape(event: EscapeEvent, dismiss: () => void) {
+  if (event.key !== 'Escape' || event.defaultPrevented) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  dismiss();
+  return true;
+}
+
 export function useMenuFocus<T extends HTMLElement>(
   isOpen: boolean,
   onClose?: () => void,
@@ -96,23 +109,10 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     if (by === 'dismiss') dismissedAt.current = Date.now();
     onCloseRef.current?.();
   }, []);
-  const dismissOnEscape = useCallback(
-    (
-      event: Pick<
-        KeyboardEvent,
-        'key' | 'defaultPrevented' | 'preventDefault' | 'stopPropagation'
-      >,
-    ) => {
-      if (
-        event.key !== 'Escape' ||
-        event.defaultPrevented ||
-        !dismissLayer.current?.isTop()
-      )
-        return false;
-      event.preventDefault();
-      event.stopPropagation();
-      askClose('dismiss');
-      return true;
+  const dismissMenuOnEscape = useCallback(
+    (event: EscapeEvent) => {
+      if (!dismissLayer.current?.isTop()) return false;
+      return dismissOnEscape(event, () => askClose('dismiss'));
     },
     [askClose],
   );
@@ -124,7 +124,7 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     dismissLayer.current = layer;
     // The document listener also covers Escape from outside the panel.
     const onKeyDown = (event: KeyboardEvent) => {
-      if (dismissOnEscape(event) && !focusOnOpen)
+      if (dismissMenuOnEscape(event) && !focusOnOpen)
         event.stopImmediatePropagation();
     };
     document.addEventListener('keydown', onKeyDown, !focusOnOpen);
@@ -133,7 +133,7 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
       layer.leave();
       dismissLayer.current = null;
     };
-  }, [isOpen, dismissible, dismissOnEscape, containerRef, focusOnOpen]);
+  }, [isOpen, dismissible, dismissMenuOnEscape, containerRef, focusOnOpen]);
 
   useEffect(() => {
     if (!isOpen || !dismissible || !dismissOnOutsidePress) return;
@@ -398,5 +398,5 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     return () => container.removeEventListener('keydown', onKeyDown);
   }, [isOpen, containerRef]);
 
-  return { containerRef, dismissOnEscape };
+  return { containerRef, dismissOnEscape: dismissMenuOnEscape };
 }

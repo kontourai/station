@@ -1173,7 +1173,7 @@ describe('Invoke Routes', () => {
         args: { taskId: 'task-1', requestId: 'request-1', decision: 'accept' },
         caller: 'bound',
         answer: { status: 403, body: guardRefusal },
-        sentence: 'could not resolve the delegated task request',
+        sentence: GUARD_SENTENCE,
         code: 'station_control_caller_required',
         reason: 'station_control_caller_required',
       },

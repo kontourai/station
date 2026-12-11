@@ -408,6 +408,24 @@ describe('approval inbox notifications', () => {
     });
   });
 
+  test('the single-call Claude approval inbox card offers only Allow once and Deny', async () => {
+    await emit('orchestration:event', {
+      event: {
+        createdAt: new Date().toISOString(),
+        method: 'request.opened',
+        payload: { toolName: 'mcp__reports__read', singleCallApproval: true },
+        provider: 'claude',
+        requestId: 'req-reports',
+        eventId: 'event-reports',
+        requestType: 'approval',
+        threadId: 'thread-reports',
+        title: 'Allow Reports',
+      },
+    });
+    const [card] = await notificationService.list();
+    expect(card?.actions?.map(({ id }) => id)).toEqual(['accept', 'decline']);
+  });
+
   test('offers the session-wide grant only where the adapter marked the request, and sends the typed scope', async () => {
     const openShell = (requestId: string, payload: Record<string, unknown>) =>
       emit('orchestration:event', {
@@ -419,7 +437,7 @@ describe('approval inbox notifications', () => {
             rawInput: { action: 'shell' },
             ...payload,
           },
-          provider: 'opencode',
+          provider: 'acp',
           requestId,
           eventId: `event-${requestId}`,
           requestType: 'approval',
@@ -1245,6 +1263,132 @@ describe('approval inbox notifications', () => {
 
   test.each([
     [
+      'station-agent tool',
+      'station-agent',
+      { toolName: 'Bash' },
+      ['accept', 'decline'],
+    ],
+    [
+      'Codex MCP form',
+      'codex',
+      {
+        requestedSchema: {
+          type: 'object',
+          properties: { reason: { type: 'string' } },
+        },
+      },
+      ['decline'],
+    ],
+    [
+      'Codex URL-mode MCP request',
+      'codex',
+      {
+        serverName: 'fixture',
+        mode: 'url',
+        url: 'https://fixture.example/continue',
+        elicitationId: 'fixture-elicitation',
+      },
+      ['decline'],
+    ],
+    [
+      'Claude tool',
+      'claude',
+      { toolName: 'Bash' },
+      ['accept', 'acceptForSession', 'decline'],
+    ],
+  ] as const)(
+    'keeps only current choices on a restored %s approval notification',
+    async (_name, engine, payload, decisions) => {
+      const request = {
+        method: 'request.opened',
+        eventId: 'original-approval-event',
+        threadId: 'restored-session',
+        requestId: 'pending-approval',
+        requestType: 'approval',
+        provider: engine,
+        title: 'Review request',
+        createdAt: new Date().toISOString(),
+        payload,
+      } as const;
+      const requestKey = 'orchestration:restored-session:pending-approval';
+      const previous = await notificationService.schedule('approval-inbox', {
+        category: 'approval-request',
+        title: request.title,
+        actions: [
+          { id: 'accept', label: 'Allow once', variant: 'primary' },
+          {
+            id: 'acceptForSession',
+            label: 'Allow for this session',
+            variant: 'secondary',
+          },
+          { id: 'decline', label: 'Deny', variant: 'danger' },
+        ],
+        dedupeTag: requestKey,
+        metadata: {
+          provider: engine,
+          requestKind: 'orchestration',
+          requestKey,
+          requestEventId: request.eventId,
+          requestId: request.requestId,
+          threadId: request.threadId,
+        },
+      });
+      vi.mocked(orchestrationService.readRequestOutcome).mockReturnValue({
+        state: 'open',
+        request,
+      });
+      let signalRewriteEntered!: () => void;
+      let releaseRewrite!: () => void;
+      const rewriteEntered = new Promise<void>((resolve) => {
+        signalRewriteEntered = resolve;
+      });
+      const rewriteReleased = new Promise<void>((resolve) => {
+        releaseRewrite = resolve;
+      });
+      const schedule = notificationService.schedule.bind(notificationService);
+      const isUrl = 'mode' in payload && payload.mode === 'url';
+      const rewrite = isUrl
+        ? vi
+            .spyOn(notificationService, 'schedule')
+            .mockImplementationOnce(async (...args) => {
+              signalRewriteEntered();
+              await rewriteReleased;
+              return schedule(...args);
+            })
+        : undefined;
+      const unsubscribe = wireApprovalInboxNotifications(
+        bus,
+        provider,
+        notificationService,
+        logger,
+      );
+      try {
+        if (isUrl) {
+          await rewriteEntered;
+          const duringRewrite = await notificationService.get(previous.id);
+          expect(duringRewrite?.actions).toEqual([]);
+          await expect(
+            notificationService.action(previous.id, 'accept'),
+          ).resolves.toBe('not-actionable');
+          expect(orchestrationService.dispatch).not.toHaveBeenCalled();
+        }
+        releaseRewrite();
+        await notificationService.drainAsyncDispatch();
+        const restored = (await notificationService.list()).find(
+          ({ id }) => id === previous.id,
+        );
+        expect(restored?.status).toBe('delivered');
+        expect(restored?.actions?.map(({ id }) => id)).toEqual(decisions);
+      } finally {
+        releaseRewrite();
+        rewrite?.mockRestore();
+        unsubscribe();
+      }
+    },
+  );
+
+  test.each([
+    [
       'the exact open event',
       'thread-relayed',
       'approval-opened',
@@ -1526,7 +1670,7 @@ describe('approval inbox notifications', () => {
     const [orchestrationNotification] = await notificationService.list();
     await expect(
       notificationService.action(orchestrationNotification.id, 'allow-all'),
-    ).rejects.toThrow('Unsupported orchestration approval action');
+    ).resolves.toBe('not-actionable');
 
     const registryApprovalPromise = approvalRegistry.register('approval-2', {
       metadata: {
@@ -1547,7 +1691,7 @@ describe('approval inbox notifications', () => {
 
     await expect(
       notificationService.action(registryNotification.id, 'allow-all'),
-    ).rejects.toThrow('Unsupported registry approval action');
+    ).resolves.toBe('not-actionable');
 
     approvalRegistry.resolve('approval-2', false);
     await expect(registryApprovalPromise).resolves.toBe(false);

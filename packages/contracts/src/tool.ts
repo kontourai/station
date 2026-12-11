@@ -58,6 +58,8 @@ export interface ToolDef {
   kind: 'mcp' | 'builtin';
   /** Missing on pre-lifecycle records means enabled for read compatibility. */
   enabled?: boolean;
+  /** Station requires a receipt for the saved launch definition. */
+  executionReviewRequired?: true;
   /** Tool names excluded from delivery; updated atomically by the Apply action. */
   disabledTools?: string[];
   probe?: ToolServerProbeResult;
@@ -471,6 +473,8 @@ export interface ToolServerProbeResult {
 export interface ToolMetadata {
   credentialOwnership?: ToolCredentialOwnership;
   id: string;
+  /** Opaque receipt for an action on this saved launch configuration. */
+  executionReview?: string;
   kind: 'mcp' | 'builtin';
   displayName?: string;
   description?: string;
@@ -479,6 +483,9 @@ export interface ToolMetadata {
   /** Same-origin, output-only URL for signature-validated local raster art. */
   iconUrl?: string;
   transport?: string;
+  command?: string;
+  args?: string[];
+  hiddenArgumentIndexes?: number[];
   source?: string;
   origin?: ToolOrigin;
   /**
@@ -566,6 +573,9 @@ export interface ToolAccountStatus {
   project?: { slug: string; connected: boolean };
   shared: { usable: boolean; connected: boolean };
   catalogAvailable?: boolean;
+  /** Renewal facts for the account named by connectedAs. Older hosts omit them. */
+  hasRefreshToken?: boolean;
+  accessTokenExpiresAt?: number;
   /**
    * The scopes this caller chose at their last completed sign-in for the
    * account they would sign in as (empty: the server's own). Absent when

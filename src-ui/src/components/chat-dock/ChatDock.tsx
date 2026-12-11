@@ -4536,6 +4536,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onOpenBackgroundTasks: () => actions().showBackgroundTasks(),
       pendingMessages: sessionContextPendingMessages,
       conversationId: sessionContextConversationId,
+      chatAgent: activeChatAgent
+        ? {
+            name: activeChatAgent.name,
+            engine: activeExecutionAgent?.engineDisplayName,
+          }
+        : undefined,
       worktreeFacts,
       onOpenChatDetails: sessionContextDetailsId
         ? () => {
@@ -4581,6 +4587,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     backgroundTasksLimited,
     sessionContextPendingMessages,
     sessionContextConversationId,
+    activeChatAgent,
+    activeExecutionAgent,
     worktreeFacts,
     sessionContextDetailsId,
     sessionInventoryPressable,
@@ -6065,9 +6073,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             pending: taskItemsPending,
             loadError:
               taskItemsFailed || inboxSync.refresh?.recovering === true,
-            retry: inboxSync.refresh
-              ? () => void inboxSync.refresh?.run()
-              : undefined,
+            retry:
+              inboxSync.refresh && inboxRetryableNow
+                ? () => void inboxSync.refresh?.run()
+                : undefined,
             project:
               paletteProjectSlug && projectName
                 ? { slug: paletteProjectSlug, name: projectName }

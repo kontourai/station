@@ -107,7 +107,11 @@ function world() {
     }),
   } as never);
   worlds.push({ service, store });
-  const start = async (threadId: string, owner?: string) => {
+  const start = async (
+    threadId: string,
+    owner?: string,
+    agentSlug = 'claude',
+  ) => {
     await service.dispatch(
       {
         type: 'startSession',
@@ -116,7 +120,7 @@ function world() {
           provider: 'claude',
           metadata: {
             ...(owner ? { userId: owner } : {}),
-            agentSlug: 'claude',
+            agentSlug,
             conversationId: threadId,
           },
         },
@@ -134,36 +138,40 @@ function world() {
   return { service, state, starts, start };
 }
 
-test("a person's running chat gains Station Control only once its Agent attaches it and the preview is on", async () => {
+test('an ordinary owned Session cannot gain Station Control from a legacy attachment', async () => {
   const { service, state, starts, start } = world();
-  await start('chat', 'owner');
-  expect(starts[0]?.agent?.toolServers ?? []).not.toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ id: 'station-control' }),
-    ]),
-  );
-  // The Agent does not attach Station Control yet.
-  expect(await service.resolveAgentStationControl('chat')).toBeUndefined();
-
-  // The person adds Station tools from the chat.
   state.spec = {
     ...state.spec,
     tools: { mcpServers: ['station-control'], mcpLoading: 'on-demand' },
   };
-  state.previewOn = false;
+  await start('chat', 'owner');
+  expect(starts).toHaveLength(1);
+  expect(starts[0]?.agent?.toolServers).toEqual([]);
   expect(await service.resolveAgentStationControl('chat')).toBeUndefined();
-  state.previewOn = true;
-  expect(await service.resolveAgentStationControl('chat')).toMatchObject({
-    id: 'station-control',
-  });
 });
 
-test('a Session no person owns never gains Station Control mid-run', async () => {
-  const { service, state, start } = world();
-  state.spec = {
-    ...state.spec,
-    tools: { mcpServers: ['station-control'] },
-  };
-  await start('unowned');
+test('an owned Station Session can resolve its Control attachment while the preview is on', async () => {
+  const { service, state, starts, start } = world();
+  await start('station-chat', 'owner', 'station');
+  expect(starts[0]?.agent?.toolServers).toEqual([
+    expect.objectContaining({ id: 'station-control' }),
+  ]);
+  expect(
+    await service.resolveAgentStationControl('station-chat'),
+  ).toMatchObject({
+    id: 'station-control',
+  });
+  state.previewOn = false;
+  expect(
+    await service.resolveAgentStationControl('station-chat'),
+  ).toBeUndefined();
+});
+
+test('an unowned Station Session cannot resolve Control mid-run', async () => {
+  const { service, starts, start } = world();
+  await start('unowned', undefined, 'station');
+  expect(starts[0]?.agent?.toolServers).toEqual([
+    expect.objectContaining({ id: 'station-control' }),
+  ]);
   expect(await service.resolveAgentStationControl('unowned')).toBeUndefined();
 });
