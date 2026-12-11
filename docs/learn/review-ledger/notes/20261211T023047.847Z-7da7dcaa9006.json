@@ -1,0 +1,21 @@
+{
+  "revision": "24c2b541eeaacf6a004f1e7ada2e0c17957afb96",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Reviewed the shared compact hit area for link-style actions after adding the toast selector. The toast uses the existing expansion recipe and reserves space around the dismiss control. Button and layout ownership in the guide still applies.","inputs":["docs/guides/code-hygiene.md","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the shared compact hit area for link-style actions after adding the toast selector. The toast uses the existing expansion recipe and reserves space around the dismiss control. Button and layout ownership in the guide still applies.","inputs":["docs/patterns/frontend.md","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Tasks load-failure branch beside its start, held-read and retry paths. An unanswered first read now uses the stacked error row. Task creation, retry ownership and navigation keep the documented behavior.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed Project Tasks and the pull-to-refresh guide against the stacked failed-read row. The Retry action still refetches Tasks and held content still carries its age.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Reviewed the Updates panel and Release notes controls against the compact link-action selector changes. The captured controls use the same selector and recipe as before, and the still retains its scope.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Reviewed the Updates panel and Release notes controls against the compact link-action selector changes. The captured controls use the same selector and recipe as before, and the still retains its scope.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Reviewed the Updates panel and Release notes controls against the compact link-action selector changes. The captured controls use the same selector and recipe as before, and the still retains its scope.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Reviewed the Updates panel and Release notes controls against the compact link-action selector changes. The captured controls use the same selector and recipe as before, and the still retains its scope.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/styles/control-recipes.css"]}
+  ]
+}
