@@ -320,8 +320,8 @@ export function PermissionsSettings({
           title="Guard rails and safety"
         >
           <p>
-            <strong>Session grants</strong> Given from an approval. They end
-            with the chat's session, so nothing is listed here.
+            <strong>Session grants.</strong> These come from an approval and end
+            with the chat session.
           </p>
           <StationConfigSection
             {...settingProps}

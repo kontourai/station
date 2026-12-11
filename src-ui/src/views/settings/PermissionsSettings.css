@@ -79,3 +79,23 @@
   padding: var(--k-space-2);
   border-block-end: var(--k-border-thin) solid var(--k-line);
 }
+
+.agent-permission-rules__heading,
+.agent-permission-rules__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.agent-permission-rules__list {
+  display: grid;
+  gap: var(--k-space-1);
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.agent-permission-rules__row .status-pill__dot {
+  display: none;
+}

@@ -9,8 +9,8 @@ const SELF_REPORTED_RULES: Record<RuleKind, RuleCoverage> = {
 };
 
 /** Coverage on the adapter's actual tool-policy path, subject to higher-priority policy. */
-export const ADAPTER_TOOL_RULE_SUPPORT: Partial<
-  Record<string, Record<RuleKind, RuleCoverage>>
+const ADAPTER_TOOL_RULE_SUPPORT: Readonly<
+  Partial<Record<string, Readonly<Record<RuleKind, RuleCoverage>>>>
 > = {
   station: {
     named: 'eligible-calls',
@@ -28,11 +28,13 @@ export const ADAPTER_TOOL_RULE_SUPPORT: Partial<
   opencode: SELF_REPORTED_RULES,
 };
 
-const RESERVED_SERVERS = [
+export const STATION_BROWSER_MCP_SERVER_ID = 'station-browser';
+
+export const RESERVED_BUILTIN_SERVER_IDS: readonly string[] = Object.freeze([
   'station-control',
   'station-knowledge',
-  'station-browser',
-];
+  STATION_BROWSER_MCP_SERVER_ID,
+]);
 
 export function adapterToolRuleSupport(
   engineId: string,
@@ -40,7 +42,7 @@ export function adapterToolRuleSupport(
 ): RuleCoverage {
   const kind = pattern.startsWith('mcp/')
     ? 'mcpPath'
-    : RESERVED_SERVERS.some(
+    : RESERVED_BUILTIN_SERVER_IDS.some(
           (id) =>
             pattern === id ||
             pattern.startsWith(`${id}_`) ||

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { ProjectMetadata } from '@kontourai/station-contracts/project';
-import { ADAPTER_TOOL_RULE_SUPPORT } from '@kontourai/station-contracts/tool-rule-support';
+import * as ruleSupport from '@kontourai/station-contracts/tool-rule-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Suspense } from 'react';
@@ -32,6 +32,11 @@ const fixture = vi.hoisted(() => ({
       toolsConfig: {
         autoApprove: ['Search', 'mcp/github/read', 'station-control_*'],
       },
+    },
+    {
+      slug: 'three',
+      name: 'Three',
+      toolsConfig: { autoApprove: ['Read'] },
     },
   ],
   engines: [
@@ -253,18 +258,27 @@ test('agent rule coverage follows the bound adapter, including custom connection
   const rows = (agent: string) =>
     within(screen.getByRole('list', { name: `${agent} always-allowed tools` }))
       .getAllByRole('listitem')
-      .map((row) => row.textContent);
+      .map((row) => Array.from(row.children, (item) => item.textContent));
   expect(rows('One')).toEqual([
-    'Read · Applies to eligible calls the engine asks about',
-    'Read* · Applies to eligible calls the engine asks about',
-    'mcp/github/read · Applies to eligible calls the engine asks about',
-    'station-control_* · Applies to eligible calls the engine asks about',
+    ['Read', 'Partial'],
+    ['Read*', 'Partial'],
+    ['mcp/github/read', 'Partial'],
+    ['station-control_*', 'Partial'],
   ]);
   expect(rows('Two')).toEqual([
-    'Search · Only calls that invoke requestPermission and report a tool name enter this policy seam.',
-    'mcp/github/read · This rule does not apply',
-    'station-control_* · This rule does not apply',
+    ['Search', 'Partial'],
+    ['mcp/github/read', 'Not supported'],
+    ['station-control_*', 'Not supported'],
   ]);
+  expect(rows('Three')).toEqual([['Read', 'Supported']]);
+  const detail = screen.getByRole('button', {
+    name: 'More about Two’s rule support',
+  });
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  fireEvent.click(detail);
+  expect(screen.getByRole('tooltip').textContent).toBe(
+    'Rules apply when the engine asks for approval and names the tool.',
+  );
 });
 
 test('a Member with previews off sees no empty grant headings', async () => {
@@ -282,9 +296,14 @@ test('a Member with previews off sees no empty grant headings', async () => {
 });
 
 test('a change to the bound adapter’s wildcard support affects only wildcard rules', async () => {
-  const original = ADAPTER_TOOL_RULE_SUPPORT.claude;
-  if (!original) throw new Error('Expected Claude’s rule declaration');
-  ADAPTER_TOOL_RULE_SUPPORT.claude = { ...original, wildcard: 'unsupported' };
+  const original = ruleSupport.adapterToolRuleSupport;
+  const support = vi
+    .spyOn(ruleSupport, 'adapterToolRuleSupport')
+    .mockImplementation((engine, rule) =>
+      engine === 'claude' && rule === 'Read*'
+        ? 'unsupported'
+        : original(engine, rule),
+    );
   try {
     await setup();
     const rules = screen.getByText('Rules by agent').closest('details')!;
@@ -293,14 +312,16 @@ test('a change to the bound adapter’s wildcard support affects only wildcard r
       screen.getByRole('list', { name: 'One always-allowed tools' }),
     );
     expect(
-      agentRules.getAllByRole('listitem').map((row) => row.textContent),
+      agentRules
+        .getAllByRole('listitem')
+        .map((row) => Array.from(row.children, (item) => item.textContent)),
     ).toEqual([
-      'Read · Applies to eligible calls the engine asks about',
-      'Read* · This rule does not apply',
-      'mcp/github/read · Applies to eligible calls the engine asks about',
-      'station-control_* · Applies to eligible calls the engine asks about',
+      ['Read', 'Partial'],
+      ['Read*', 'Not supported'],
+      ['mcp/github/read', 'Partial'],
+      ['station-control_*', 'Partial'],
     ]);
   } finally {
-    ADAPTER_TOOL_RULE_SUPPORT.claude = original;
+    support.mockRestore();
   }
 });
