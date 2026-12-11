@@ -31,6 +31,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
+import { RequiredSlotRecoveryKernel } from '../app-shell/RequiredSlotRenderRecovery';
 import { resolveViewFromPath } from '../app-shell/routing';
 import {
   ChatWorkspacePane,
@@ -47,7 +48,6 @@ import { navigationStore } from '../contexts/navigation-store';
 import { dispatchNewChatIntent } from '../lib/newChatIntent';
 import type { ChatSession } from '../types';
 import { RegionPaneHost } from '../workspace-panes/RegionPaneHost';
-import { subscribeRequiredSlotFailures } from '../workspace-panes/requiredSlotRecovery';
 import {
   entryState,
   reportHistoryPositions,
@@ -691,7 +691,7 @@ test.each([false, true])(
   },
 );
 
-test('real Chat render crashes preserve frame recovery, diagnose on the third catch, and Close clears the URL', async () => {
+test('a built-in Chat render error in the hydrated dock offers kernel recovery actions', async () => {
   const locks = Object.getOwnPropertyDescriptor(navigator, 'locks');
   Object.defineProperty(navigator, 'locks', {
     configurable: true,
@@ -703,8 +703,7 @@ test('real Chat render crashes preserve frame recovery, diagnose on the third ca
       ) => callback({}),
     },
   });
-  const signal = vi.fn();
-  const unsubscribe = subscribeRequiredSlotFailures(signal);
+  const enterSafeMode = vi.fn();
   const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
   navigationStore.navigate('/', { chat: null, dock: 'open', maximize: null });
   try {
@@ -714,19 +713,20 @@ test('real Chat render crashes preserve frame recovery, diagnose on the third ca
           new QueryClient({ defaultOptions: { queries: { retry: false } } })
         }
       >
-        <KeyboardShortcutsProvider>
-          <NavigationProvider>
-            <RegionPaneHost
-              renderChatPane={renderAmbientChatPane}
-              chatPaneFailureContext={ambientChatPaneFailureContext}
-            />
-          </NavigationProvider>
-        </KeyboardShortcutsProvider>
+        <RequiredSlotRecoveryKernel enterSafeMode={enterSafeMode}>
+          <KeyboardShortcutsProvider>
+            <NavigationProvider>
+              <RegionPaneHost
+                renderChatPane={renderAmbientChatPane}
+                chatPaneFailureContext={ambientChatPaneFailureContext}
+              />
+            </NavigationProvider>
+          </KeyboardShortcutsProvider>
+        </RequiredSlotRecoveryKernel>
       </QueryClientProvider>,
     );
     await screen.findByRole('region', { name: 'Chat dock' });
-    // Let persistence hydrate before crashing: the host replaces its frame
-    // with its own failure record on this production path.
+    // Exercise the dock after the workspace host has restored its document.
     await waitFor(() =>
       expect(
         Object.keys(localStorage).some((key) =>
@@ -745,33 +745,13 @@ test('real Chat render crashes preserve frame recovery, diagnose on the third ca
     expect(
       within(failure).getByRole('button', { name: 'Minimize' }),
     ).toBeTruthy();
-    expect(signal).not.toHaveBeenCalled();
-    fireEvent.click(within(failure).getByRole('button', { name: 'Retry' }));
-    await screen.findByRole('region', { name: 'Chat unavailable' });
-    expect(signal).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() =>
-      expect(signal).toHaveBeenCalledExactlyOnceWith({
-        slot: 'chat',
-        defaultFiller: 'builtin:workspace-chat',
-        reason: 'repeated-render-failure',
-      }),
+    fireEvent.click(
+      within(failure).getByRole('button', { name: 'Close this chat' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Close this chat' }));
-    await screen.findByRole('region', { name: 'Chat dock' });
-    expect(navigationStore.getSnapshot().activeChat).toBeNull();
-    expect(new URL(location.href).searchParams.get('chat')).toBeNull();
-    act(() => navigationStore.setActiveChat('conversation-crash'));
-    await screen.findByRole('region', { name: 'Chat unavailable' });
-    // Clearing the conversation kept this pane occurrence and its diagnostic history.
-    expect(signal).toHaveBeenCalledTimes(1);
-    for (let retry = 0; retry < 2; retry++) {
-      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-      await screen.findByRole('region', { name: 'Chat unavailable' });
-      expect(signal).toHaveBeenCalledTimes(1);
-    }
+    expect(within(failure).getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(enterSafeMode).not.toHaveBeenCalled();
+    expect(navigationStore.getSnapshot().activeChat).toBe('conversation-crash');
   } finally {
-    unsubscribe();
     consoleError.mockRestore();
     if (locks) Object.defineProperty(navigator, 'locks', locks);
     else delete (navigator as { locks?: unknown }).locks;

@@ -1112,8 +1112,12 @@ Safe mode is a kernel boot state. Station enters it when:
 
 - the operator requests it: a CLI flag, a Settings action, or a reserved URL
   that plugins cannot claim;
-- or no required slot and no working layout can be resolved even after
-  default-filler fallback.
+- a required default cannot load or be selected after fallback;
+- a render failure sequence in a required default continues through two
+  failed explicit retries.
+
+A healthy commit resets the sequence, including a loading state that commits
+before an asynchronous failure.
 
 It mounts:
 
@@ -2205,28 +2209,18 @@ or release qualification.
 
 Implementation note (#3002): [required slots](../guides/plugins.md#required-home-and-inboxchat-slots)
 now models the built-in Home and shared Inbox/Chat pane as defaults. Existing
-Home-role grants are adapted on every installation read; the original consent
-file is retained. The shared UI host reports non-authoritative default-failure diagnostics;
-slice f must establish its own kernel-owned recovery channel.
-Distribution preferences do not assign roles, and bundled extraction remains
-k/l. OPEN-1's approval-slot split remains undecided. Source and focused tests
-are separate from independent security and hosted qualification.
+Home-role grants are adapted on every installation read and retain the original
+consent file. Distribution preferences do not assign roles. Bundled extraction
+remains in #3010 and #3011. OPEN-1's approval-slot split remains undecided.
 
 - One resolver for the required slots (OPEN-1). It is derived on every read
   from the live installation.
 - Overrides can be added and removed. The default filler can be neither
   uninstalled nor disabled.
-- The resolver returns the safe-mode result for an unavailable default. Home
-  computes selection refusal; Chat mounts its built-in directly. Neither
-  production caller computes a module-load failure. Default render errors retain the pane frame’s recovery actions. Renderer
-  diagnostics report the third default boundary catch per pane occurrence,
-  including render/effect/update crashes and a failing remount after Chat’s
-  Close clears the conversation. The count persists across healthy renders,
-  elapsed time, and conversation changes; the third catch emits once. Removing
-  the occurrence from the host document, or switching the host to another
-  document, prunes its history. A standalone frame retains history until that
-  frame unmounts; Chat placements without a pane frame report no repeated-render
-  diagnostic. Home’s Close navigates away.
+- The resolver returns the safe-mode result for an unavailable default. The
+  boot check owns module loading and selection before plugin admission.
+  Broken overrides fall back locally. The built-in content has its own
+  render boundary, including when it is shown after a Home override fails.
 
 Acceptance:
 
@@ -2237,8 +2231,8 @@ Acceptance:
   - disabling a default filler.
 - A broken, disabled or uninstalled override resolves to the default filler.
 
-Proof: resolver unit tests and route tests for the refusals. A resolver
-that can return an empty slot must fail them.
+Proof uses resolver and route tests for refusals and a Chromium journey for
+the live installation and legacy consent read-through.
 
 ### f. Safe mode [security]
 
@@ -2246,24 +2240,30 @@ The current implementation checks the built-in Home and Inbox/Chat module
 loads and Home renderer selection before admitting any plugin bundles. The
 CLI boot option, Settings action and reserved `/safe-mode` URL open the
 kernel's recovery manager. Browser-code disablement keeps the package,
-installation state and grants intact. Existing pane render Retry and Close
-continue to work locally. Escalation after two failed explicit render retries
-still needs an independent observation channel after in-page plugins have
-been admitted. See [Safe mode](../guides/plugins.md#safe-mode) for the operator flow.
+installation state and grants intact. The
+[shell render boundary](../../src-ui/src/app-shell/RequiredSlotRenderRecovery.tsx)
+tracks explicit retries of the built-ins. See
+[Safe mode](../guides/plugins.md#safe-mode) for the operator flow.
 
 - Kernel boot state with explicit entry: a CLI flag, a Settings action and a
   reserved URL.
-- Automatic entry when no working layout resolves, a default cannot load or
-  be selected, or the initial default render failure is followed by two failed
-  explicit retries. Two retries allow transient recovery without an endless
-  crash loop; a successful render resets the count and Close remains usable.
-- Recovery signals and retry accounting must come from a kernel-owned channel.
-  Never consume `station:required-slot-safe-mode` window events or the slice e
-  renderer diagnostic callbacks as authority. A granted in-page Home plugin
-  can forge or suppress same-realm observations; module privacy does not solve
-  that trust boundary. Slice e removed the window event and exposes only
-  module-local diagnostics. Slice f must validate kernel-owned failure state
-  independently, including the claimed pane and retry sequence.
+- Automatic entry when a required default cannot load or be selected, or
+  when two explicit retries fail in the same render failure sequence.
+- The shell installs one capture listener at module load. It accepts
+  browser-trusted clicks on recovery buttons registered by the built-in
+  boundary of the active kernel and keeps its priority across kernel
+  remounts. A healthy commit clears the sequence. Close and an unmount end
+  it. The shell replaces the document with `/safe-mode` when the second
+  explicit retry fails.
+- The boot imports register the Home and Chat boundaries before the shell
+  opens the app. Registration closes before the first plugin runs, so a live
+  plugin cannot register its renderer as a required default.
+- Window events, renderer diagnostics, synthetic clicks and page-supplied
+  click callbacks carry no recovery authority. The browser supplies trusted
+  activation, and the shell supplies the protected subtree and attempt state.
+  A same-realm plugin can still alter the DOM, interfere with React, or
+  navigate to the public recovery URL directly. Isolation begins at the clean
+  recovery document, where plugin browser code is never admitted.
 - It loads no plugin browser code.
 - Add its path to the reserved plugin identities.
 
@@ -2278,9 +2278,10 @@ Acceptance:
 - An operator can disable a plugin and leave.
 - A plugin claiming the safe-mode path is refused at install.
 
-Proof: a real-browser spec with a broken plugin set, asserting both the
-rendered surface and zero bundle requests. Removing the automatic entry must
-fail it.
+Proof uses `tests/shell-safe-mode.spec.ts` to assert live fallback, the visible
+recovery screen and zero installed or draft plugin bundle requests in the new
+document. Home and Inbox/Chat still run as built-ins. #3010 and #3011 must
+preserve boot and render failure ownership when they replace those fillers.
 
 ### g. Distribution manifest, precedence and reset [security]
 

@@ -9,6 +9,7 @@ import {
   type SchedulerJob,
   type SchedulerManualRunReceipt,
 } from '@kontourai/station-contracts/scheduler';
+import { standingAgentIdForRoutine } from '@kontourai/station-contracts/standing-agents';
 import {
   isHostedSessionReadAuthority,
   type SessionReadAuthority,
@@ -328,6 +329,15 @@ export function createSchedulerRoutes(
         expectedJobId !== job.unattendedPrincipal?.jobId)
     )
       return jobNotFound(c);
+    if (job.provider === 'built-in' && standingAgentIdForRoutine(job.name))
+      return c.json(
+        {
+          success: false,
+          code: 'standing_agent_routine',
+          error: 'Manage this routine in Standing Agents.',
+        },
+        403,
+      );
     if (!job.target && !job.createdBy && !job.projectId) return job;
     if (!options.admitAutomationJob)
       return c.json(
@@ -644,6 +654,15 @@ export function createSchedulerRoutes(
         const { proposalId, requestKey, ...body } = getBody(c) as {
           proposalId?: string;
         } & Parameters<SchedulerService['addJob']>[0];
+        if (body.name && standingAgentIdForRoutine(body.name))
+          return c.json(
+            {
+              success: false,
+              error: 'Choose a different job name.',
+              persisted: false,
+            },
+            400,
+          );
         const approval =
           proposalId === undefined
             ? undefined

@@ -36,6 +36,7 @@ import {
   SchedulerJobNotFoundError,
   type SchedulerProposalCreate,
 } from './builtin-scheduler.js';
+import type { SchedulerWebhookAdmission } from './scheduler-ledger.js';
 
 export class SchedulerPausedCreateUnsupportedError extends Error {
   constructor() {
@@ -347,6 +348,14 @@ export class SchedulerService {
     return p === this.builtin
       ? this.builtin.runJob(target, job?.unattendedPrincipal?.jobId, requestKey)
       : p.runJob(target);
+  }
+
+  startWebhookEvent(target: string, admission: SchedulerWebhookAdmission) {
+    return this.builtin.startWebhookEvent(target, admission);
+  }
+
+  containsClaimedBuiltinJob(runId: string, jobNamePrefix: string): boolean {
+    return this.builtin.containsClaimedJob(runId, jobNamePrefix);
   }
 
   prepareStarterManualIntent(operationId: string): PreparedStarterScheduledRun {

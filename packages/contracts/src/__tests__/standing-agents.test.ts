@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
-import { standingAgentStarterDraft } from '../standing-agents.js';
+import {
+  standingAgentIdForRoutine,
+  standingAgentIdForRoutineTurn,
+  standingAgentStarterDraft,
+} from '../standing-agents.js';
 
 test('prepares a local PR watcher proposal with the template and augmented intent', () => {
   expect(
@@ -36,4 +40,21 @@ test('names a custom agent from the first line of its intent', () => {
       instructions: intent.trim(),
     },
   );
+});
+
+test('keeps Wave 1 routine names routable without treating other job slugs as Standing Agent routines', () => {
+  const agent = 'fbe69825-3181-402a-b3bd-1d8a00db5288';
+  const routine = 'c7b39887-8ed3-427b-a359-cc3ae606cbc2';
+  expect(standingAgentIdForRoutine(`standing-agent-${agent}-${routine}`)).toBe(
+    agent,
+  );
+  expect(
+    standingAgentIdForRoutine(`standing-agent-${agent}-daily-digest`),
+  ).toBeUndefined();
+  expect(
+    standingAgentIdForRoutineTurn(`standing-agent:${agent}:scheduler:attempt`),
+  ).toBe(agent);
+  expect(
+    standingAgentIdForRoutineTurn(`standing-agent:${agent}:manual`),
+  ).toBeUndefined();
 });

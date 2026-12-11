@@ -1,0 +1,7 @@
+{
+  "revision": "f431bb18d3a51be3630836bf7f5fba30972ae2ed",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the scheduler ledger claim, tracked execution, and Standing Agent placement check. A signed wake returns the claim's run ID, and placement matches the active claim to the same Standing Agent's routine prefix.","inputs":["docs/architecture/module-map.md","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts"]}
+  ]
+}

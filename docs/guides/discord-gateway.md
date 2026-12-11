@@ -106,6 +106,15 @@ A missing file means the gateway is off. An invalid file at startup logs
 `Discord gateway configuration is unavailable` and leaves the gateway off;
 Station itself keeps running.
 
+## Bind a Standing Agent
+
+Configure the channel for the Standing Agent's home conversation using the same
+gateway configuration and identity link. In that agent's inspector, choose
+**Bind** under **Reach from**. Only the linked owner can send messages to
+the home conversation. A reply also requires `transcript:read`. **Unbind**,
+turning off the preview, or disabling the channel stops delivery. These
+refusals produce no chat turn or Discord acknowledgement.
+
 ## Scoping
 
 A message is considered only when all of these hold:
@@ -165,7 +174,7 @@ A message from a person who is not linked, is revoked or lacks `turn:start`
 gets no reply in Discord. A durable link revocation cannot be undone by
 reimporting the old file.
 
-Authorization for a reply is checked again when the turn completes, against
+For an ordinary conversation, authorization is checked again when the turn completes, against
 `transcript:read`. If the sender lost access while the turn ran (the mapping
 was revoked, the capability removed or the channel taken off the allowlist),
 Station does not post the answer, but it still posts "Station completed the
