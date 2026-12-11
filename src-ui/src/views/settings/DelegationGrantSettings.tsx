@@ -4,6 +4,7 @@ import { Empty } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { InfoTip } from '../../components/InfoTip';
 import { PageSection } from '../../components/PageSection';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
@@ -152,7 +153,17 @@ function GrantControls({ authority }: { authority: Authority }) {
   });
 
   return (
-    <PageSection title="Delegation grants">
+    <PageSection
+      headingAs="h5"
+      title={
+        <>
+          Delegation{' '}
+          <InfoTip label="Delegation">
+            Set the grants used for confined coding.
+          </InfoTip>
+        </>
+      }
+    >
       {grants.isPending && <SkeletonBlock />}
       {grants.isError && (
         <ErrorState
