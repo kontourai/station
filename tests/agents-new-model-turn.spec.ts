@@ -183,7 +183,10 @@ async function runModelAgent(
       async () => {
         const { agents, reconciling } = await readAgentCatalogEnvelope(request);
         return (
-          !reconciling && agents.find((agent) => agent.slug === slug)?.available
+          !reconciling &&
+          agents.some(
+            (agent) => agent.slug === slug && agent.available !== false,
+          )
         );
       },
       { timeout: 30_000 },
