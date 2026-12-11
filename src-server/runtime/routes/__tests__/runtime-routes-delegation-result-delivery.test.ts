@@ -344,17 +344,21 @@ async function composeOver(
   };
   let shutdown: ReturnType<typeof shutdownRuntimeServices> | undefined;
   const stopRuntime = () =>
-    (shutdown ??= shutdownRuntimeServices({
-      logger: context.logger,
-      timers: [],
-      orchestrationService: context.orchestrationService,
-      mcpConfigs: new Map(),
-      activeAgents: new Map(),
-      acpBridge: { shutdown: async () => {} },
-      feedbackService: { stop: () => {} },
-      voiceService: { stop: async () => {} },
-      configLoader: { dispose: async () => {} },
-    }));
+    (shutdown ??= (async () => {
+      result.stopWorktreeSizes?.();
+      await result.projectRoomRuntime.close();
+      await shutdownRuntimeServices({
+        logger: context.logger,
+        timers: [],
+        orchestrationService: context.orchestrationService,
+        mcpConfigs: new Map(),
+        activeAgents: new Map(),
+        acpBridge: { shutdown: async () => {} },
+        feedbackService: { stop: () => {} },
+        voiceService: { stop: async () => {} },
+        configLoader: { dispose: async () => {} },
+      });
+    })());
   closers.splice(1, 0, stopRuntime);
   return {
     base: `http://127.0.0.1:${await listening}`,
