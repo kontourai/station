@@ -518,6 +518,9 @@ for (const width of [1440, 390]) {
             await approval
               .getByRole('button', { name: 'Allow once' })
               .boundingBox(),
+            await approval
+              .getByRole('button', { name: 'Details', exact: true })
+              .boundingBox(),
           ];
           for (const box of targets) {
             expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);

@@ -32,6 +32,7 @@
 .exact-request__toggle,
 .exact-request__link {
   display: inline-flex;
+  min-width: var(--touch-target-min, 0px);
   min-height: var(--touch-target-min, 32px);
   align-items: center;
   padding: 0;
