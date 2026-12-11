@@ -389,6 +389,42 @@
   align-items: center;
   gap: var(--k-space-2);
 }
+.start-composer__workspace {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  height: 28px;
+  min-width: 0;
+  border: 1px solid var(--k-line);
+  border-radius: var(--st-radius-pill);
+  padding-inline: var(--k-space-2);
+  background: transparent;
+  color: var(--k-text-muted);
+  font: inherit;
+  font-size: var(--k-text-sm);
+  white-space: nowrap;
+}
+.start-composer__workspace svg {
+  width: var(--k-space-4);
+  height: var(--k-space-4);
+  flex: none;
+}
+.start-composer__workspace:not(:disabled):hover {
+  background: var(--k-panel);
+  color: var(--k-text);
+}
+.start-composer__workspace:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+.start-composer__actions > .start-composer__tools:has(.start-composer__workspace) {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.start-composer__workspace span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .start-composer__tools:empty {
   display: none;
 }

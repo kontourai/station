@@ -1642,11 +1642,11 @@ export function useSendMessage(
                 agentConnectionObservedFor: receipt.sessionId,
               }
             : {}),
-          // #2436: the carried pick is settled only by what the server
-          // reports became of it, never by the send's success alone. A
           ...(isFirstSend && startWorkspaceMode
             ? { startWorkspaceMode: undefined }
             : {}),
+          // #2436: the carried pick is settled only by what the server
+          // reports became of it, never by the send's success alone. A
           // Station that reports nothing (an older one, or another Station
           // this send was forwarded to) leaves it queued, and the next send
           // carries it again, as the options channel always did there.

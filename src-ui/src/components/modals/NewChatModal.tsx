@@ -1788,15 +1788,19 @@ export function NewChatModal({
         };
   const draftChoice = draftAgent && start.modelChoiceFor(draftAgent);
   const worktreeBase = selectionModel.projectChatDefaults?.worktreeBase;
+  const workspaceMode = workspaceModeFor(startEnvironmentId);
+  const availability = workspaceEnabled
+    ? selectionModel.projectChatDefaults?.workspaceChoice
+    : undefined;
   const severalModelsOffered = Boolean(
     onSelectSeveral &&
       draftAgent &&
       agentChip.status === 'ready' &&
       selectedProject &&
-      workspaceModeFor(startEnvironmentId) !== 'shared' &&
-      (worktreeBase !== undefined ||
-        workspaceModeFor(startEnvironmentId) === 'worktree') &&
-      worktreeBase !== 'no-commits' &&
+      (availability
+        ? (workspaceMode ?? availability.defaultMode) === 'worktree' &&
+          availability.worktreeBase === 'commit'
+        : worktreeBase !== undefined && worktreeBase !== 'no-commits') &&
       stationIdForEnvironment(startEnvironmentId) === 'current' &&
       !startFiles.length &&
       !sanitizeChatInput(prompt).trimStart().startsWith('/') &&

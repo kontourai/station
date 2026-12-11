@@ -101,6 +101,7 @@ const fixture = vi.hoisted(() => ({
   preferencesScopeStale: false,
   dispatchStart: undefined as (() => void) | undefined,
   worktreeBase: 'commit' as ProjectChatDefaultsView['worktreeBase'],
+  workspaceChoice: undefined as ProjectChatDefaultsView['workspaceChoice'],
   project: {
     slug: 'sample',
     name: 'Sample',
@@ -239,6 +240,7 @@ vi.mock('../contexts/ProjectsContext', () => ({
           version: 'station.project-chat-defaults/v1',
           projectSlug: slug,
           worktreeBase: fixture.worktreeBase,
+          workspaceChoice: fixture.workspaceChoice,
           model: { selection: 'fixed', lastUsed: [] },
           approvalMode: { selection: 'fixed', resolved: { source: 'none' } },
         } satisfies ProjectChatDefaultsView)
@@ -474,6 +476,7 @@ beforeEach(() => {
   fixture.preferencesScopeStale = false;
   fixture.dispatchStart = undefined;
   fixture.worktreeBase = 'commit';
+  fixture.workspaceChoice = undefined;
   fixture.scope.isCurrent = () => fixture.authorityCurrent;
   fixture.project.defaultWorkspaceIsolation = 'worktree';
   window.localStorage.clear();
@@ -2298,16 +2301,21 @@ test.each([false, true])(
   'sends the chosen workspace from New chat only with the workspace preview %s',
   async (enabled) => {
     fixture.workspacePreview = enabled;
+    if (enabled)
+      fixture.workspaceChoice = {
+        defaultMode: 'worktree',
+        locked: false,
+        worktreeBase: 'commit',
+      };
     await openDraft({ runSetup: false });
     const form = screen.getByRole('form', { name: 'Start work' });
-    const chip = within(form).queryByRole('button', { name: 'New worktree' });
+    const chip = within(form).queryByRole('switch', { name: 'Workspace' });
     if (enabled) {
-      fireEvent.click(
-        within(form).getByRole('button', { name: 'New worktree' }),
-      );
+      fireEvent.click(within(form).getByRole('switch', { name: 'Workspace' }));
       expect(
-        within(form).getByRole('button', { name: 'Current checkout' }),
-      ).toBeTruthy();
+        within(form).getByRole('switch', { name: 'Workspace', checked: false })
+          .textContent,
+      ).toContain('Current checkout');
     } else {
       expect(chip).toBeNull();
     }
@@ -2320,6 +2328,56 @@ test.each([false, true])(
     );
     if (!enabled) expect(starts[0]).not.toHaveProperty('startWorkspaceMode');
     await act(async () => answer(0, enabled ? 'shared' : 'worktree'));
+  },
+);
+
+test('starts a new worktree from a shared-default Project and offers Add model after choosing it', async () => {
+  fixture.workspacePreview = true;
+  fixture.worktreeBase = undefined;
+  fixture.workspaceChoice = {
+    defaultMode: 'shared',
+    locked: false,
+    worktreeBase: 'commit',
+  };
+  await openDraft({ runSetup: false });
+  fireEvent.click(
+    screen.getByRole('switch', { name: 'Workspace', checked: false }),
+  );
+  expect(
+    screen.getByRole('switch', { name: 'Workspace', checked: true })
+      .textContent,
+  ).toContain('New worktree');
+  expect(screen.getByText('Runs in a new worktree')).toBeTruthy();
+  await openAddModel();
+  expect(await screen.findByRole('button', { name: /^Model B/ })).toBeTruthy();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  await waitFor(() => expect(starts).toHaveLength(1));
+  expect(starts[0]).toHaveProperty('startWorkspaceMode', 'worktree');
+  await act(async () => answer(0, 'worktree'));
+});
+
+test.each([
+  ['not-git', false, 'A new worktree requires a Git repository.'],
+  ['no-commits', false, 'Make a first commit to start in a new worktree.'],
+  ['commit', true, 'Workspace is managed by your organization.'],
+] as const)(
+  'keeps the shared checkout when the worktree choice is %s (managed %s)',
+  async (worktreeBase, locked, reason) => {
+    fixture.workspacePreview = true;
+    fixture.worktreeBase = undefined;
+    fixture.workspaceChoice = { defaultMode: 'shared', locked, worktreeBase };
+    await openDraft({ runSetup: false });
+    const chip = screen.getByRole('switch', {
+      name: 'Workspace',
+      checked: false,
+    });
+    expect(chip).toHaveProperty('disabled', true);
+    expect(chip.getAttribute('aria-describedby')).toBe(
+      screen.getByText(reason).id,
+    );
+    openRunSettings();
+    expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
   },
 );
 

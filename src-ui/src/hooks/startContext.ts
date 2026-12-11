@@ -32,24 +32,47 @@ export function useStartWorkspaceChoice(
   initial?: WorkspaceIsolationMode,
 ) {
   const [choice, setChoice] = useState({ context, mode: initial });
-  const mode = choice.context === context ? choice.mode : undefined;
-  const currentMode =
-    mode ?? (defaults?.worktreeBase === undefined ? 'shared' : 'worktree');
+  const availability = enabled ? defaults?.workspaceChoice : undefined;
+  const selected = choice.context === context ? choice.mode : undefined;
+  const mode = availability && !availability.locked ? selected : undefined;
+  const currentMode = mode ?? availability?.defaultMode;
+  const disabledReason = availability?.locked
+    ? 'Workspace is managed by your organization.'
+    : currentMode === 'shared'
+      ? worktreeUnavailableReason(availability?.worktreeBase)
+      : undefined;
   return {
     mode,
     reset: () => setChoice({ context, mode: undefined }),
-    control:
-      enabled && defaults
-        ? {
-            mode: currentMode,
-            toggle: () =>
-              setChoice({
-                context,
-                mode: currentMode === 'shared' ? 'worktree' : 'shared',
-              }),
-          }
-        : undefined,
+    control: currentMode
+      ? {
+          mode: currentMode,
+          disabledReason,
+          toggle: () =>
+            setChoice({
+              context,
+              mode: currentMode === 'shared' ? 'worktree' : 'shared',
+            }),
+        }
+      : undefined,
   };
+}
+
+function worktreeUnavailableReason(
+  base?: NonNullable<
+    ProjectChatDefaultsView['workspaceChoice']
+  >['worktreeBase'],
+): string | undefined {
+  switch (base) {
+    case 'no-commits':
+      return 'Make a first commit to start in a new worktree.';
+    case 'not-git':
+      return 'A new worktree requires a Git repository.';
+    case 'unchecked':
+      return 'Station could not check this repository.';
+    default:
+      return undefined;
+  }
 }
 
 export function worktreeBaseNoteForStation(
@@ -57,10 +80,12 @@ export function worktreeBaseNoteForStation(
   stationId: string,
   mode?: WorkspaceIsolationMode,
 ): string | undefined {
-  return stationId === 'current' &&
-    mode !== 'shared' &&
-    defaults?.worktreeBase === 'no-commits'
-    ? 'This Project’s current branch has no commit yet. Make a first commit to start in a separate folder.'
+  if (stationId !== 'current' || mode === 'shared') return undefined;
+  if (defaults?.worktreeBase === 'no-commits')
+    return 'This Project’s current branch has no commit yet. Make a first commit to start in a separate folder.';
+  const choice = defaults?.workspaceChoice;
+  return choice && (mode ?? choice.defaultMode) === 'worktree'
+    ? worktreeUnavailableReason(choice.worktreeBase)
     : undefined;
 }
 

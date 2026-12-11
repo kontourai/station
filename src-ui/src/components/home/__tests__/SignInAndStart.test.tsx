@@ -452,6 +452,13 @@ vi.mock('@kontourai/station-sdk', () => ({
         slug && project.worktreeBase
           ? {
               worktreeBase: project.worktreeBase,
+              workspaceChoice: project.workspacePreview
+                ? {
+                    defaultMode: 'worktree',
+                    locked: false,
+                    worktreeBase: project.worktreeBase,
+                  }
+                : undefined,
               model: { selection: 'fixed', lastUsed: [] },
               approvalMode: {
                 selection: 'fixed',
@@ -1548,15 +1555,16 @@ describe('Every step is bound to the attempt and what was asked for', () => {
       fireEvent.change(message(), { target: { value: DRAFT } });
       if (enabled) {
         fireEvent.click(
-          await screen.findByRole('button', { name: 'New worktree' }),
+          await screen.findByRole('switch', {
+            name: 'Workspace',
+            checked: true,
+          }),
         );
         expect(
-          screen.getByRole('button', { name: 'Current checkout' }),
+          screen.getByRole('switch', { name: 'Workspace', checked: false }),
         ).toBeTruthy();
       } else {
-        expect(
-          screen.queryByRole('button', { name: 'New worktree' }),
-        ).toBeNull();
+        expect(screen.queryByRole('switch', { name: 'Workspace' })).toBeNull();
       }
       fireEvent.click(
         await screen.findByRole('button', { name: 'Sign in and start' }),

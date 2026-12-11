@@ -154,7 +154,7 @@ test('the composer and Permissions page show the same four mode descriptions', a
       within(options).getByRole('radio', {
         name:
           label === 'Full access'
-            ? `${label} Caution ${description}`
+            ? `${label} Caution ${description} Stays until you change it.`
             : `${label} ${description}`,
       }),
     ).toBeTruthy();

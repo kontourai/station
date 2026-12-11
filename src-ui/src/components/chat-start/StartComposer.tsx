@@ -388,7 +388,11 @@ export function StartComposer({
   ) => ReactNode;
   closeRunSetupForModel?: boolean;
   modelChips?: ReactNode;
-  workspace?: { mode: WorkspaceIsolationMode; toggle: () => void };
+  workspace?: {
+    mode: WorkspaceIsolationMode;
+    disabledReason?: string;
+    toggle: () => void;
+  };
   project: StartProjectChip;
   onOpenProject: (trigger: HTMLElement) => void;
   onClearProject?: () => void;
@@ -523,6 +527,7 @@ export function StartComposer({
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
   const pendingReasonId = useId();
+  const workspaceReasonId = useId();
   const projectControl = (
     <>
       {project.status === 'ready' && (
@@ -667,9 +672,9 @@ export function StartComposer({
             ))}
           </fieldset>
         )}
-        {promptReadOnly !== undefined && (
+        {(promptReadOnly !== undefined || pending) && (
           <span id={pendingReasonId} className="sr-only" role="status">
-            {promptReadOnly ? PENDING_START_DRAFT_REASON : null}
+            {promptReadOnly || pending ? PENDING_START_DRAFT_REASON : null}
           </span>
         )}
         <textarea
@@ -750,26 +755,6 @@ export function StartComposer({
             {startUnavailableReason}
           </span>
         )}
-        {workspace && (
-          <div className="start-composer__context">
-            <Button
-              type="button"
-              variant="secondary"
-              className="start-composer__chip"
-              disabled={pending || promptReadOnly}
-              onClick={workspace.toggle}
-            >
-              {workspace.mode === 'worktree' ? (
-                <BranchGlyph />
-              ) : (
-                <FolderGlyph />
-              )}
-              {workspace.mode === 'worktree'
-                ? 'New worktree'
-                : 'Current checkout'}
-            </Button>
-          </div>
-        )}
         <div className="start-composer__bar">
           <div className="start-composer__actions">
             <span className="start-composer__tools">
@@ -799,6 +784,45 @@ export function StartComposer({
                   />
                 )}
               {firstRun && projectControl}
+              {workspace && (
+                <button
+                  type="button"
+                  className="start-composer__workspace"
+                  role="switch"
+                  aria-label="Workspace"
+                  aria-checked={workspace.mode === 'worktree'}
+                  aria-describedby={
+                    pending || promptReadOnly
+                      ? pendingReasonId
+                      : workspace.disabledReason
+                        ? workspaceReasonId
+                        : undefined
+                  }
+                  disabled={
+                    pending ||
+                    promptReadOnly ||
+                    Boolean(workspace.disabledReason)
+                  }
+                  title={
+                    workspace.disabledReason ??
+                    (workspace.mode === 'worktree'
+                      ? 'Separate folder on a new branch'
+                      : 'Shares files with other work')
+                  }
+                  onClick={workspace.toggle}
+                >
+                  {workspace.mode === 'worktree' ? (
+                    <BranchGlyph />
+                  ) : (
+                    <FolderGlyph />
+                  )}
+                  <span>
+                    {workspace.mode === 'worktree'
+                      ? 'New worktree'
+                      : 'Current checkout'}
+                  </span>
+                </button>
+              )}
             </span>
             {!startBlockedReason && (
               <fieldset
@@ -818,6 +842,7 @@ export function StartComposer({
                       : undefined
                   }
                   label={agentIdentity.label}
+                  agentLabel={agentName}
                   modelLabel={agentModel}
                   effort={
                     agent.status === 'ready' ? agent.effortLabel : undefined
@@ -925,10 +950,19 @@ export function StartComposer({
           </div>
         </div>
       </div>
-      {!hideLocation && (
+      {(!hideLocation || workspace) && (
         <div className="start-composer__location">
-          {stationControl}
-          {project.status === 'ready' &&
+          {!hideLocation && stationControl}
+          {workspace?.disabledReason ? (
+            <span id={workspaceReasonId} className="start-composer__folder">
+              {workspace.disabledReason}
+            </span>
+          ) : workspace?.mode === 'worktree' ? (
+            <span className="start-composer__folder">
+              Runs in a new worktree
+            </span>
+          ) : (
+            project.status === 'ready' &&
             project.folder &&
             (project.folderIsHelp ? (
               <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
@@ -939,7 +973,8 @@ export function StartComposer({
               >
                 {project.folder}
               </span>
-            ))}
+            ))
+          )}
         </div>
       )}
       {note && <p className="start-composer__note">{note}</p>}

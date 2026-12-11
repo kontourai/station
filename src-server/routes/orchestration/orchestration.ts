@@ -3377,7 +3377,7 @@ export function createOrchestrationRoutes(
             {
               success: false,
               error:
-                'Choose a workspace when starting a Project chat on this Station.',
+                'Workspace choices require a personal foreground Project start on this Station, without a custom folder or queue.',
             },
             400,
           );

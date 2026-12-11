@@ -168,7 +168,8 @@ function ComposerModeSheetContent({
       panelClassName="composer-popover-panel composer-mode-sheet"
     >
       <ResponsiveDialogHeader
-        title="Mode · what the agent may do without asking"
+        title="Approval mode"
+        subtitle="Mode · what the agent may do without asking"
         closeLabel="Close mode picker"
         onClose={onClose}
       />
@@ -302,7 +303,10 @@ function ComposerModeSheetContent({
                       </>
                     )}
                   </strong>{' '}
-                  <small>{option.description}</small>
+                  <small>
+                    {option.description}
+                    {option.value === 'never' && ' Stays until you change it.'}
+                  </small>
                 </span>
                 <span
                   className="composer-mode-sheet__option-mark"

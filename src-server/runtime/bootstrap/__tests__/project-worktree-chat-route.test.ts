@@ -96,6 +96,7 @@ describe('Project worktrees through the chat route', () => {
     project: ReturnType<typeof projectFixture>,
     turnOrdinalOffset = 0,
     preview = { enabled: false },
+    defaultWorkspaceIsolation: WorkspaceIsolationMode = 'worktree',
   ) {
     const runtime = new StationRuntime({
       projectHomeDir: project.home,
@@ -121,7 +122,7 @@ describe('Project worktrees through the chat route', () => {
           id: 'project-example',
           slug: 'example',
           workingDirectory: project.repo,
-          defaultWorkspaceIsolation: 'worktree',
+          defaultWorkspaceIsolation,
         },
       ],
       resolveProjectSessionDirectory: async () => project.repo,
@@ -175,7 +176,7 @@ describe('Project worktrees through the chat route', () => {
             success: true,
             data: {
               workingDirectory: project.repo,
-              defaultWorkspaceIsolation: 'worktree',
+              defaultWorkspaceIsolation,
             },
           });
         default:
@@ -347,6 +348,20 @@ describe('Project worktrees through the chat route', () => {
     expect(started.status, await started.clone().text()).toBe(200);
     expect(station.adapter.starts).toHaveLength(1);
     expect(station.adapter.starts[0]?.cwd).toBe(project.repo);
+  });
+
+  test('provisions an explicit worktree on a shared-default Project', async () => {
+    const project = projectFixture();
+    const station = chatStation(project, 0, { enabled: true }, 'shared');
+    const started = await station.send('worktree-chat', 'start', 'worktree');
+    expect(started.status, await started.clone().text()).toBe(200);
+    expect(station.adapter.starts).toHaveLength(1);
+    const cwd = station.adapter.starts[0]?.cwd;
+    if (!cwd) throw new Error('Missing worktree folder');
+    expect(cwd).not.toBe(project.repo);
+    expect(git(cwd, 'rev-parse', 'HEAD')).toBe(
+      git(project.repo, 'rev-parse', 'HEAD'),
+    );
   });
 
   test('two new chats get separate worktrees and the first reuses its worktree after a reply and a restart', async () => {
