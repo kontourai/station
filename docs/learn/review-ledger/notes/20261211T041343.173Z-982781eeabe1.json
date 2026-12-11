@@ -1,0 +1,17 @@
+{
+  "revision": "1d235320f76261fd7e1be0cb347dbbe9f2493d54",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked that account preferences still bind to the verified person and keep the same persistence owner. The provider now checks Station support before forwarding the two new keys.","inputs":["docs/architecture/module-map.md","src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the Model Picker projection and write guards through the verified account provider. Model preferences retain their existing account and device handling. The added capability applies to interruption choices and snooze shortcuts.","inputs":["docs/guides/connections.md","src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the account capability, import, per-kind write and independent sibling publication against the provider, account section and store.","inputs":["docs/design/settings-architecture.md","packages/contracts/src/account-preferences.ts","src-server/services/identity/account-preferences.ts","src-ui/src/contexts/__tests__/AccountPreferencesContext.test.tsx","src-ui/src/pages/AppearancePage.tsx","src-ui/src/views/settings/AccountPreferencesSection.tsx","src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Settings journey list against the route coverage. The Appearance highlight cases extend the existing legacy-link and keyboard coverage.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/settings.spec.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the optional response marker, version-one sibling projection, and merge versus replacement behavior against the route and storage tests.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the three redirects and the Appearance page's heading focus, row scroll and highlight query cleanup against the route and Chromium cases.","inputs":["docs/reference/settings-deep-links.md"]}
+  ]
+}
