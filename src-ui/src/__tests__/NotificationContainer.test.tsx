@@ -187,11 +187,14 @@ describe('approval toast inspection', () => {
   });
 
   test('a decision receipt survives removal of the last approval toast and a failed refresh', async () => {
-    const decision = Promise.withResolvers<Response>();
+    let finishDecision!: (response: Response) => void;
+    const decision = new Promise<Response>((resolve) => {
+      finishDecision = resolve;
+    });
     let refetchFails = false;
     const fetch = vi.fn(async (_url: unknown, init?: RequestInit) =>
       init?.method === 'POST'
-        ? decision.promise
+        ? decision
         : refetchFails
           ? new Response(null, { status: 503 })
           : reply(open),
@@ -213,7 +216,7 @@ describe('approval toast inspection', () => {
     );
     refetchFails = true;
     await act(async () =>
-      decision.resolve(
+      finishDecision(
         reply(null, { receipt: { commandId: 'fixture-receipt' } }),
       ),
     );
