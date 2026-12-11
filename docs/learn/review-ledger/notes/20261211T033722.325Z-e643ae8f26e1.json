@@ -1,0 +1,9 @@
+{
+  "revision": "9c431843b6240afee34fefb90acb494f892c2848",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the model chooser activation and child reply against the composer guide and getting-started flow. The regular composer still opens the picker when the preview or model capability permits it. Child replies lack a model-opening action and expose their model row as unavailable.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the model chooser activation and child reply against the composer guide and getting-started flow. The regular composer still opens the picker when the preview or model capability permits it. Child replies lack a model-opening action and expose their model row as unavailable.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}
