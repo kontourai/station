@@ -833,8 +833,16 @@ test('mid-run user records stay in the run as muted notices, and a result with n
     return button;
   });
   fireEvent.click(summary);
-  const activity = await screen.findByRole('dialog');
-  expect(await within(activity).findByText(/Tool result/)).toBeTruthy();
+  const activity = document.getElementById(
+    summary.getAttribute('aria-controls') ?? '',
+  );
+  if (!activity || !transcript.contains(activity)) {
+    throw new Error('Expected tool activity inside the child transcript');
+  }
+  const result = await within(activity).findByText(/Tool result/, {
+    selector: '.tool-call__label',
+  });
+  expect(result.closest('.tool-call')).toBeTruthy();
   const prose = [
     ...transcript.querySelectorAll(
       '[data-message-role="assistant"] .markdown-content, [data-message-role="assistant"] p:not(.message-notice)',

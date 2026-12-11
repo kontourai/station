@@ -150,11 +150,10 @@ test('sample shows chat and tool history, and a local review action', async () =
   expect(
     screen.getByRole('main', { name: 'Sample conversation' }),
   ).toBeTruthy();
-  fireEvent.click(await screen.findByRole('button', { name: 'Read 4 files' }));
+  const tools = await screen.findByRole('button', { name: 'Read 4 files' });
+  fireEvent.click(tools);
   expect(await screen.findByText('Read monday.md')).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Close tool call details' }),
-  );
+  fireEvent.click(tools);
   fireEvent.click(screen.getByRole('button', { name: 'Approve sample draft' }));
   expect(
     screen.getByText('Sample decision recorded. Nothing was shared.'),

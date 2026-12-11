@@ -57,16 +57,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderOpenedBatch(parts: ToolCallLike[], inline: boolean) {
+function renderOpenedBatch(parts: ToolCallLike[], previewEnabled: boolean) {
   const { container } = render(
     <ChatWorkspacePreviewContext.Provider
-      value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: inline }}
+      value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: previewEnabled }}
     >
       <ToolCallBatch run={runFor(parts)} renderCall={renderCall} />
     </ChatWorkspacePreviewContext.Provider>,
   );
   fireEvent.click(summaryButton());
-  return inline ? container : screen.getByRole('dialog');
+  return container;
 }
 
 describe('ToolCallBatch — live child rows', () => {
@@ -323,15 +323,15 @@ describe('ToolCallBatch — live child rows', () => {
   });
 
   test.each([true, false])(
-    'every running call is highlighted in the opened list (inline: %s)',
-    (inline) => {
+    'every running call is highlighted in the opened list (preview enabled: %s)',
+    (previewEnabled) => {
       const list = renderOpenedBatch(
         [
           command('a', 'completed'),
           command('b', 'running'),
           command('c', 'running'),
         ],
-        inline,
+        previewEnabled,
       );
       const active = list.querySelectorAll('.tool-call__label--active');
       expect([...active].map((label) => label.textContent)).toEqual([
@@ -342,8 +342,8 @@ describe('ToolCallBatch — live child rows', () => {
   );
 
   test.each([true, false])(
-    'opening a running group shows the calls for its detail surface (inline: %s)',
-    (inline) => {
+    'opening a running group keeps older calls reachable (preview enabled: %s)',
+    (previewEnabled) => {
       const list = renderOpenedBatch(
         [
           command('a', 'completed'),
@@ -352,14 +352,14 @@ describe('ToolCallBatch — live child rows', () => {
           command('c', 'completed'),
           command('d', 'completed'),
         ],
-        inline,
+        previewEnabled,
       );
       const labels = () =>
         [...list.querySelectorAll('.tool-call__label')].map(
           (label) => label.textContent,
         );
 
-      if (!inline) {
+      if (!previewEnabled) {
         expect(labels()).toEqual([
           'Ran step a',
           'Running step live',
