@@ -30,7 +30,7 @@
   position: absolute;
   inline-size: var(--k-space-1);
   block-size: var(--k-space-5);
-  border-radius: var(--k-radius-pill);
+  border-radius: var(--k-radius-control);
   background: var(--k-line-strong);
 }
 
