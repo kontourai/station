@@ -88,9 +88,6 @@ test('fresh Station completes real Work', async ({
     ).toBeVisible();
     await page.getByRole('button', { name: 'Open provider page' }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/[^/?]+(?:\?|$)/);
-    const connectionId = decodeURIComponent(
-      new URL(page.url()).pathname.split('/').pop() ?? '',
-    );
     // The page's own check answers Ready for the saved provider.
     await page.getByRole('button', { name: 'Retry check' }).click();
     await expect(
@@ -110,7 +107,7 @@ test('fresh Station completes real Work', async ({
     // Station's own agent runs on that connection. The wizard step that asked
     // is gone; the choice is the same saved setting Settings writes.
     const saved = await authenticatedRequest.put('/config/app', {
-      data: { builtinAgentEngineConnectionId: connectionId },
+      data: { builtinAgentEngineConnectionId: null },
     });
     expect(saved.ok(), 'PUT /config/app').toBe(true);
     const savedConfig = await readData<{ telemetryEnabled?: boolean }>(
