@@ -218,3 +218,27 @@ test('chip roots can retire but cannot trade places or be recorded with --update
   expect(reintroduced.status, reintroduced.stdout).toBe(1);
   expect(reintroduced.stderr).toContain(`${file}: new chip CSS root .old-pill`);
 }, 60_000);
+
+test('only the live-list label rule with the label token may add an uppercase transform', () => {
+  const { cwd, baseline, sheet, run } = cssFixture();
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  writeFileSync(
+    sheet,
+    '@media (min-width: 600px) { .st-list-label { text-transform: uppercase; font-size: var(--st-label); } }',
+  );
+  const allowed = run();
+  expect(allowed.status, allowed.stderr).toBe(0);
+
+  writeFileSync(
+    sheet,
+    '.st-list-label, .toolbar { font-size: var(--st-label); text-transform: uppercase; } .st-list-label { text-transform: uppercase; } .badge { font-size: var(--st-label); text-transform: uppercase; }',
+  );
+  writeFileSync(
+    join(cwd, 'src-ui/src/views/List.tsx'),
+    '<span style={{ textTransform: "uppercase" }} />',
+  );
+  const denied = run('--update');
+  expect(denied.status, denied.stderr).toBe(1);
+  expect(denied.stderr).toContain('src-ui/src/views/Card.css: uppercase (+3)');
+  expect(denied.stderr).toContain('src-ui/src/views/List.tsx: uppercase (+1)');
+});

@@ -438,7 +438,8 @@
       "literal-spacing": 4
     },
     "src-ui/src/components/acp-connections/ACPConnectionDetailModal.tsx": {
-      "literal-spacing": 15
+      "literal-spacing": 15,
+      "uppercase": 1
     },
     "src-ui/src/components/acp-connections/ACPConnections.css": {
       "literal-spacing": 9
@@ -546,7 +547,8 @@
       "literal-spacing": 5
     },
     "src-ui/src/components/modals/PermissionRequestModal.tsx": {
-      "literal-spacing": 5
+      "literal-spacing": 5,
+      "uppercase": 1
     },
     "src-ui/src/components/modals/PromptModal.css": {
       "literal-spacing": 1
@@ -579,7 +581,8 @@
       "literal-spacing": 5
     },
     "src-ui/src/components/report-problem/ReportProblemDialog.tsx": {
-      "literal-spacing": 2
+      "literal-spacing": 2,
+      "uppercase": 1
     },
     "src-ui/src/components/room/RoomComposer.css": {
       "literal-spacing": 1

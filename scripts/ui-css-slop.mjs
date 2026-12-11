@@ -359,7 +359,7 @@ const REMEDIES = Object.freeze({
     'use a type role, or keep em/% only where the text must track its parent; the baseline lists the reviewed cases.',
   'font-size-small-em': 'use a readable Station type role such as --st-meta.',
   'letter-spacing': 'inherit tracking from the shared typography role.',
-  uppercase: 'keep the casing of the source label.',
+  uppercase: 'keep sentence case outside the live-list label rule.',
   'literal-spacing': 'use the owning layout recipe or a --k-space-* token.',
   'font-family-literal':
     'use var(--k-font-ui) or var(--k-font-mono), with no fallback of its own; a literal family ignores the Interface and Code font settings.',
@@ -370,7 +370,7 @@ const REMEDIES = Object.freeze({
 });
 
 /** The slop kinds one declaration carries. */
-export function declarationKinds({ property, value }, file) {
+export function declarationKinds({ property, value, rule }, file) {
   const kinds = [];
   const custom = property.startsWith('--');
   const mask = MASK_PROPERTY.test(property);
@@ -400,6 +400,13 @@ export function declarationKinds({ property, value }, file) {
   const candidates = literalCandidates(withoutLegacyVarCalls(literal));
   if (
     property === 'text-transform' &&
+    !(
+      rule?.selector === '.st-list-label' &&
+      rule.declarations.some(
+        ({ property, value }) =>
+          property === 'font-size' && value === 'var(--st-label)',
+      )
+    ) &&
     literalCandidates(literal).some((part) =>
       part
         .split(/\s+/)
@@ -468,7 +475,7 @@ export function declarationKinds({ property, value }, file) {
 /** Every slop finding in one stylesheet: `{ kind, declaration }`. */
 export function inspectCssSlop(source, file) {
   const findings = [];
-  for (const declaration of cssDeclarations(source))
+  for (const declaration of cssDeclarations(source, { rules: true }))
     for (const kind of declarationKinds(declaration, file))
       findings.push({
         kind,
@@ -506,6 +513,7 @@ const INLINE_PROPERTY = {
   fontSize: 'font-size',
   fontFamily: 'font-family',
   font: 'font',
+  textTransform: 'text-transform',
 };
 // A quoted value (group 2 is its text) or a bare number (group 3).
 // The quote is a named group so the closing quote does not depend on where the
@@ -515,18 +523,21 @@ const QUOTED_OR_NUMBER =
   '`' +
   String.raw`])((?:(?!\k<quote>).)*)\k<quote>|(-?\d*\.?\d+)(?![\w.]))`;
 const REACT_STYLE = new RegExp(
-  String.raw`\b(fontSize|fontFamily|font)\s*:\s*` + QUOTED_OR_NUMBER,
+  String.raw`\b(fontSize|fontFamily|font|textTransform)\s*:\s*` +
+    QUOTED_OR_NUMBER,
   'g',
 );
 const STYLE_ASSIGN = new RegExp(
-  String.raw`\.(fontSize|fontFamily|font)\s*=\s*` + QUOTED_OR_NUMBER,
+  String.raw`\.(fontSize|fontFamily|font|textTransform)\s*=\s*` +
+    QUOTED_OR_NUMBER,
   'g',
 );
 const SET_PROPERTY =
-  /setProperty\(\s*(['"])(font-size|font-family|font)\1\s*,\s*(['"`])((?:(?!\3).)*)\3/g;
+  /setProperty\(\s*(['"])(font-size|font-family|font|text-transform)\1\s*,\s*(['"`])((?:(?!\3).)*)\3/g;
 const CSS_STRING_DECLARATION =
-  /(?<![\w-])(font-size|font-family|font)\s*:\s*([^;"'`}\n]+)/g;
-const INLINE_TYPE_KINDS = new Set([
+  /(?<![\w-])(font-size|font-family|font|text-transform)\s*:\s*([^;"'`}\n]+)/g;
+const INLINE_KINDS = new Set([
+  'uppercase',
   'font-size-literal',
   'font-size-relative',
   'font-family-literal',
@@ -541,7 +552,7 @@ function inlineKinds(property, value) {
     .trim();
   if (!text || text.includes('${')) return [];
   return declarationKinds({ property, value: text }).filter((kind) =>
-    INLINE_TYPE_KINDS.has(kind),
+    INLINE_KINDS.has(kind),
   );
 }
 
@@ -638,12 +649,17 @@ export function cssSlopInventory(root = process.cwd()) {
     const roots = inspectChipRoots(source);
     if (Object.keys(roots).length) chipRoots[file] = roots;
   }
-  for (const file of script)
-    if (!INLINE_FONT_SIZE_ALLOWED.has(file))
-      record(
-        file,
-        inspectInlineFontSizes(readFileSync(resolve(root, file), 'utf8')),
-      );
+  for (const file of script) {
+    const findings = inspectInlineFontSizes(
+      readFileSync(resolve(root, file), 'utf8'),
+    );
+    record(
+      file,
+      INLINE_FONT_SIZE_ALLOWED.has(file)
+        ? findings.filter(({ kind }) => kind === 'uppercase')
+        : findings,
+    );
+  }
   for (const [file, findings] of literalSpacingFindings(root))
     record(file, findings);
   return { counts, detailCounts, declarations, chipRoots };

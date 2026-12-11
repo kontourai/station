@@ -39,6 +39,7 @@
  *   the name the person gave it, not the id behind it. Placeholders and
  *   other attribute values are examples or identifiers, not shown names, and
  *   are not read.
+ * - `title-case`: consecutive capitalized copy words, excluding named products.
  * - `title-dup`: a JSX element whose literal `title` equals its own
  *   non-empty literal visible text. The tooltip repeats what is already on
  *   screen. An icon-only control's `title` matching its `aria-label` is not
@@ -145,6 +146,11 @@ const SLUG = {
 const VISIBLE_NAME_KEY =
   /^(?:text:|attr:(?:title|label)$|prop:(?:title|label)$)/;
 
+const PRODUCT_NAMES =
+  /(?<![\p{L}\p{N}])(?:Claude Code|GitHub Copilot|Visual Studio Code|GitHub Actions|Station|Kontour|Codex|OpenCode|Kiro|GitHub|GitLab|OpenAI|Anthropic|Claude|Ollama|Gemini|ChatGPT|Docker|Linux|macOS|Windows|Android|iOS)(?![\p{L}\p{N}])/gu;
+const TITLE_CASE =
+  /(?<![\p{L}\p{N}])\p{Lu}\p{Ll}+(?:['’]\p{Ll}+)?(?:\s+(?:a|an|and|as|at|by|for|from|in|of|on|or|the|to|with))*[\s/&-]+\p{Lu}\p{Ll}+(?![\p{L}\p{N}])/u;
+
 /** Style findings for one piece of copy, one per kind it matches. */
 export function styleKinds(text) {
   const kinds = [];
@@ -156,6 +162,8 @@ export function styleKinds(text) {
   if (ASCII_ELLIPSIS.test(text)) kinds.push('ascii-ellipsis');
   if (EMOJI.test(text)) kinds.push('emoji');
   if (EM_DASH.test(text)) kinds.push('em-dash');
+  if (TITLE_CASE.test(text.replace(PRODUCT_NAMES, ' ')))
+    kinds.push('title-case');
   if (LOAD_VARIANT.test(text)) kinds.push('load-variant');
   if (RETRY_FILLER.test(text)) kinds.push('retry-filler');
   if (STATUS_PREFIX.test(text)) kinds.push('status-prefix');

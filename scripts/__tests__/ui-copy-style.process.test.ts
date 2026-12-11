@@ -130,7 +130,7 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   mkdirSync(join(cwd, 'src-ui/src/hooks'));
   writeFileSync(
     join(cwd, 'src-ui/src/hooks/useAgentModelLabel.ts'),
-    'export const ENGINE_MODEL_LABEL = "Engine & model";\nexport const CURRENT_AGENT_LABEL = "Current Agent";',
+    'export const ENGINE_MODEL_LABEL = "Engine & model";\nexport const CURRENT_AGENT_LABEL = "Current agent";',
   );
   expect(run().status).toBe(0);
   writeFileSync(
@@ -145,3 +145,56 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
     );
   }
 }, 60_000);
+
+test('the CLI ratchets title case in JSX and labels while accepting sentence case and product names', () => {
+  const cwd = makeTempDir('station-ui-title-case-');
+  mkdirSync(join(cwd, 'scripts'));
+  mkdirSync(join(cwd, 'src-ui/src'), { recursive: true });
+  const env = sanitizedGitEnvironment();
+  const git = spawnSyncBounded('git', ['init', '--quiet'], {
+    cwd,
+    env,
+    encoding: 'utf8',
+    timeout: 10_000,
+  });
+  expect(git.status, git.stderr).toBe(0);
+  const baseline = join(cwd, 'scripts/ui-copy-style-baseline.json');
+  const file = 'src-ui/src/View.tsx';
+  const write = (source: string) => writeFileSync(join(cwd, file), source);
+  const run = (...args: string[]) =>
+    spawnSyncBounded(process.execPath, [entry, ...args], {
+      cwd,
+      env,
+      encoding: 'utf8',
+      timeout: 15_000,
+    });
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  write(
+    'const title = "Chat settings"; const view = <p>Connect to Claude Code or GitHub. Open Station.</p>;',
+  );
+  const clean = run();
+  expect(clean.status, clean.stderr).toBe(0);
+
+  write(
+    'const title = "Chat Settings"; const view = <p>Open Project Settings</p>;',
+  );
+  const growth = run('--update');
+  expect(growth.status, growth.stderr).toBe(1);
+  expect(growth.stderr).toContain(`${file}: title-case (+2)`);
+  const blocked = run();
+  expect(blocked.status, blocked.stderr).toBe(1);
+  expect(blocked.stderr).toContain('"Chat Settings"');
+  expect(blocked.stderr).toContain('"Open Project Settings"');
+
+  writeFileSync(
+    baseline,
+    JSON.stringify({ version: 1, files: { [file]: { 'title-case': 2 } } }),
+  );
+  expect(run().status).toBe(0);
+  write(
+    'const title = "Chat settings"; const view = <p>Open project settings</p>;',
+  );
+  const shrunk = run('--update');
+  expect(shrunk.status, shrunk.stderr).toBe(0);
+  expect(JSON.parse(readFileSync(baseline, 'utf8')).files).toEqual({});
+});

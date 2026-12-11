@@ -38,9 +38,12 @@ of telling the user what happened.
    that name in `title`.
    - Bad: `<button title="Save">Save</button>`
    - Good: `<button>Save</button>`
-5. **Sentence case** for buttons, headings, toast eyebrows and labels ("Chat
-   settings", not "Chat Settings"). Use `…`, not `...`. Write settings paths
-   with `›` ("Settings › Privacy").
+5. **Sentence case** throughout Station, including buttons, headings, toast
+   eyebrows and labels. Write "Chat settings" and preserve the spelling of
+   proper names such as GitHub and Claude Code. The only uppercase treatment is
+   the label above a live list. Its `.st-list-label` rule uses `--st-label` and
+   applies the uppercase transform to sentence-case source text. Use `…` for
+   ellipses and `›` for settings paths ("Settings › Privacy").
 6. **No filler or hype:** "Let's", "just", "simply", "please", exclamation
    marks, taglines as headings, "not X, it's Y", "not just" and em-dash
    punchlines. Prefer a full stop to an em-dash aside.
@@ -141,8 +144,9 @@ it: other attributes and multi-word constants are read too. Regenerate a baselin
 --update`) only to record shrinkage, or for an exception a reviewer accepted
 with a reason in the pull request, such as a loading spinner that must loop.
 
-The CSS ratchet also caps nonzero literal padding and gaps, uppercase
-transforms, letter spacing and `em` text sizes below 11px at the default
+The copy-style ratchet caps title-case findings in source copy. The CSS
+ratchet caps uppercase transforms outside the live-list label rule, nonzero
+literal padding and gaps, letter spacing and `em` text sizes below 11px at the default
 Compact body size. Use `StatusChip`, `Tag` or `Count` for new chip treatments.
 For a failed read or task error, use `ReadFailure` or `ErrorState` with one
 recovery action. The component-style ratchet counts literal `role="alert"`
