@@ -1,0 +1,33 @@
+{
+  "revision": "033a79319d4770edb4a260b14b6cc797118d7b8b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the persisted outgoing record key against the incoming sender and supported route readers. New local delivery anchors are namespaced so older delivered rows retain their previous session-only navigation.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the persisted outgoing record key against the incoming sender and supported route readers. New local delivery anchors are namespaced so older delivered rows retain their previous session-only navigation.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Reviewed the persisted outgoing record key against the incoming sender and supported route readers. New local delivery anchors are namespaced so older delivered rows retain their previous session-only navigation.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the persisted outgoing record key against the incoming sender and supported route readers. New local delivery anchors are namespaced so older delivered rows retain their previous session-only navigation.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the persisted outgoing record key against the incoming sender and supported route readers. New local delivery anchors are namespaced so older delivered rows retain their previous session-only navigation.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed the persisted outgoing record key against the incoming sender and supported route readers. New local delivery anchors are namespaced so older delivered rows retain their previous session-only navigation.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Reviewed the persisted outgoing record key against the incoming sender and supported route readers. New local delivery anchors are namespaced so older delivered rows retain their previous session-only navigation.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the persisted outgoing record key against the incoming sender and supported route readers. New local delivery anchors are namespaced so older delivered rows retain their previous session-only navigation.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the persisted outgoing record key against the incoming sender and supported route readers. New local delivery anchors are namespaced so older delivered rows retain their previous session-only navigation.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the persisted outgoing record key against the incoming sender and supported route readers. New local delivery anchors are namespaced so older delivered rows retain their previous session-only navigation.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the persisted outgoing record key against the incoming sender and supported route readers. New local delivery anchors are namespaced so older delivered rows retain their previous session-only navigation.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the new transcript-anchor namespace against the receipt key and engine-facing frame. Recipient provenance now marks confirmed-capable local sources without changing the retry key or the text sent to the engine.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the new transcript-anchor namespace against the receipt key and engine-facing frame. Recipient provenance now marks confirmed-capable local sources without changing the retry key or the text sent to the engine.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the new transcript-anchor namespace against the receipt key and engine-facing frame. Recipient provenance now marks confirmed-capable local sources without changing the retry key or the text sent to the engine.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]}
+  ]
+}

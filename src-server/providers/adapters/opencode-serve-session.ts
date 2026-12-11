@@ -496,6 +496,7 @@ interface ChildSession {
   title?: string;
   agent?: string;
   running: boolean;
+  lastStepFinish?: string;
   /** The running item last reported for it, re-listed by each snapshot. */
   item?: ChildWorkItem;
 }
@@ -1986,6 +1987,9 @@ export class OpenCodeNativeSession {
       case 'session.moved':
         this.onMoved(sessionId, data);
         return;
+      case 'session.step.ended':
+        child.lastStepFinish = readString(data.finish);
+        return;
       case 'session.execution.succeeded':
         this.settleChild(child, 'completed');
         return;
@@ -2037,6 +2041,7 @@ export class OpenCodeNativeSession {
   /** A descendant's execution started: the running set is reported again. */
   private markChildRunning(child: ChildSession): void {
     child.running = true;
+    delete child.lastStepFinish;
     child.item = {
       producer: 'engine-subagent',
       reporterThreadId: this.deps.threadId,
@@ -2087,6 +2092,9 @@ export class OpenCodeNativeSession {
         reporterThreadId: this.deps.threadId,
         childId: child.childId,
         status,
+        ...(status === 'completed' && child.lastStepFinish === 'length'
+          ? { identity: { cutOff: true as const } }
+          : {}),
         ...(status === 'unresolved' ? { endedBy: 'engine-exit' as const } : {}),
       },
     });
