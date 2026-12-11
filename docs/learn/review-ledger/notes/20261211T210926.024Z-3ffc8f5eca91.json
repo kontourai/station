@@ -1,0 +1,19 @@
+{
+  "revision": "60be1669e7581a937b2f8a5aa1dc20bb5df518e3",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Verified that the style gate recognizes the two exact shared dialog-module paths after the split. Native role checks still apply to caller files and the cap still applies to Connect.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the pane form and inline picker split. The callers import their dialog primitives directly, and Escape, focus entry and restoration still use the same behavior and DOM nodes.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"The inline and form components keep their DOM and CSS classes while loading with their callers. The shell and pane ownership and theming guidance still applies.","inputs":["docs/guides/theming.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Reviewed the style gate change. Only the exact dialog owner paths changed. Copy and other component-style rules are unaffected.","inputs":["docs/guides/ui-copy.md","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/patterns/backend.md","note":"The split moves UI-only dialogue primitives and their exact gate ownership. Request, authorization and route contracts are unaffected.","inputs":["docs/patterns/backend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the deep imports from BrowserPageDialog and ModelPickerDialogFrame. The dialog family still owns role markup and shared Escape handling, while styling and sequential focus are preserved.","inputs":["docs/patterns/frontend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked shared dialog ownership after splitting the inline frame and pane form from the eager surface. The existing guidance remains accurate.","inputs":["src-ui/AGENTS.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}
