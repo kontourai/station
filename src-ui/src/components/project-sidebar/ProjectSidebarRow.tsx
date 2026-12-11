@@ -352,9 +352,7 @@ export function ProjectSidebarRow({
             aria-expanded={!folded}
             onClick={() => setFolded((value) => !value)}
           >
-            {showProjectChats ? (
-              <ArrowDownGlyph className="disclosure-toggle__caret" />
-            ) : folded ? (
+            {folded ? (
               <ArrowRightGlyph className="sidebar__project-disclosure-icon" />
             ) : (
               <ArrowDownGlyph className="sidebar__project-disclosure-icon" />

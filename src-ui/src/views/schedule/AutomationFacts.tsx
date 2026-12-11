@@ -7,16 +7,12 @@ import { scheduleForJob } from '../../components/scheduler/scheduleValue';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
-import { useIsMobile } from '../../hooks/useIsMobile';
-import { usePreviewSchedule } from '../../hooks/useScheduler';
+import { agentRunsOn } from '../../lib/agentRunsOn';
 import { runInstant } from '../../utils/runTime';
 import type { EngineCondition } from './automationEngine';
-import { automationAgentSlug, scheduleSentence } from './automationRow';
-import {
-  automationLimits,
-  nextRunTimes,
-  pausedReasonLine,
-} from './automationRuns';
+import { automationAgentSlug } from './automationRow';
+import { automationLimits, pausedReasonLine } from './automationRuns';
+import { ScheduleReadBack } from './ScheduleReadBack';
 
 /** "Fri 20 Nov, 8:00 AM": a moment in the reader's zone. */
 export function runMoment(time: number): string {
@@ -63,46 +59,14 @@ export function AutomationWhen({
   paused: boolean;
   finished: boolean;
 }) {
-  const cron =
-    job.schedule?.kind === 'cron' ? job.schedule.expr : (job.cron ?? null);
-  const timezone =
-    job.schedule?.kind === 'cron' ? job.schedule.timezone : undefined;
-  // A paused automation still says when it resumes, so the preview is asked
-  // for whether or not it is on.
-  const preview = usePreviewSchedule(cron, timezone);
-  const compact = useIsMobile();
-  const upcoming = nextRunTimes(
-    { ...job, enabled: true },
-    preview.data,
-    Date.now(),
-  ).slice(0, compact ? 3 : undefined);
-  const resumes = upcoming[0];
   return (
     <PageSection title="When" className="automation-page__card">
-      <p className="automation-page__when">
-        {scheduleSentence(scheduleForJob(job), undefined)}
-      </p>
-      {paused ? (
-        <p className="automation-page__muted">
-          No runs while paused.
-          {resumes ? ` Resumes with the next ${runInstant(resumes)}.` : ''}
-        </p>
-      ) : finished || upcoming.length === 0 ? null : (
-        <ol className="automation-page__next" aria-label="Next runs">
-          {upcoming.map((time) => (
-            <li key={time} aria-label={runMoment(time)}>
-              <span className="automation-page__next-day">
-                {new Date(time).toLocaleDateString(undefined, {
-                  weekday: 'short',
-                  day: 'numeric',
-                  month: 'short',
-                })}
-              </span>
-              <span className="automation-page__muted">{runInstant(time)}</span>
-            </li>
-          ))}
-        </ol>
-      )}
+      <ScheduleReadBack
+        schedule={scheduleForJob(job)}
+        paused={paused}
+        finished={finished}
+        nextRun={job.nextRun}
+      />
     </PageSection>
   );
 }
@@ -134,13 +98,7 @@ export function WhoRunsIt({
     job.target?.conversationId && !job.projectId
       ? job.target.conversationId
       : undefined;
-  // An agent with no engine binding runs on Station's own engine.
-  const engineName =
-    agent?.engineDisplayName ??
-    (agent?.execution?.agentConnectionId ? undefined : 'Station');
-  const engine = agent
-    ? [engineName, agent.model].filter(Boolean).join(' · ')
-    : '';
+  const engine = agent ? agentRunsOn(agent).text : '';
   return (
     <PageSection
       title="Who runs it"
@@ -153,7 +111,7 @@ export function WhoRunsIt({
           <>
             <dt>Engine</dt>
             <dd>
-              {engine || 'Station'}
+              {engine}
               {condition.flag && (
                 <span className="automation-page__flag">
                   <WarningGlyph /> {condition.flag}

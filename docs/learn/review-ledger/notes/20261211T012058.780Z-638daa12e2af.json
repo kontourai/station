@@ -1,0 +1,7 @@
+{
+  "revision": "d300639b2664a1820363b9e11106d04a5f34c664",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Agent readiness browser case now saves an authored Agent against the fake ACP fixture and checks that the server marks it runnable. The browser opens the draft from that Agent's detail page and verifies the selected Agent. The engine-delivery specs remain the evidence for a sent turn.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/agents-readiness-board.spec.ts"]}
+  ]
+}

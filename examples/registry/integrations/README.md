@@ -2,9 +2,10 @@
 
 The bundled marketplace offers a small starting set for research, coding and
 document work. These are ordinary MCP integration definitions, not bundled
-executables or new Station Browser hosts. Add an entry from **Browse tool servers**
-(Customize › Tools), then configure and enable it in **Customize › Tools** and
-select it for the Agent that needs it. Adding it saves it disabled; installing
+executables or new Station Browser hosts. Open **Customize › Tools › Add tool
+server › From the list**, choose a server and review its setup before adding it.
+Configure and enable it in **Customize › Tools**, then select it for the Agent
+that needs it. Adding it saves it disabled; installing
 a definition does not install a local runtime, connect an account or grant an
 Agent access automatically.
 

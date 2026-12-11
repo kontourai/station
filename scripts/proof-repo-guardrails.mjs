@@ -293,7 +293,7 @@ if (!registryView.includes('useRegistryItemsQuery')) {
 const integrationsView = readRequiredSource(
   '../src-ui/src/views/IntegrationsView.tsx',
 );
-if (integrationsView.includes('fetch(')) {
+if (hasRawFetchCall(integrationsView)) {
   errors.push('IntegrationsView must not issue raw fetch() calls.');
 }
 if (!integrationsView.includes('useIntegrationsQuery')) {

@@ -1059,6 +1059,11 @@ ownership are ignored. A new imported integration takes Station's own
 classification (trusted, unless Station's bundled curated catalog classifies
 it) and the default ask permission; existing person choices are preserved.
 
+Station checks the tool server launch configuration before applying the file.
+Each launch argument must be a string. A malformed argument returns
+“Enter a valid credential-free tool server configuration.” and leaves the
+file’s integrations unapplied.
+
 An import records its progress locally before applying guidance, Agents, or
 integrations. Each target is pending, applied, or uncertain. An error or
 interruption can leave part of an uncertain target applied. Use
@@ -1840,8 +1845,10 @@ another dispatch. See [attempt claims](../guides/delegation-attempt-claims.md).
 
 #### Recorded versus acknowledged decisions
 
-`station delegate respond` records a decision; it does not wait for the
-engine. Its `resolved` result, and the `request.resolved` event, mean
+`station delegate respond` and Station Control accept the choices published
+by the Station hosting the task. When a request has no published choices, both
+direct the caller to open it in Station. A recorded decision may still await
+the engine. The `resolved` result and the `request.resolved` event mean
 "Station recorded this decision", never "the engine applied it". What the
 engine reports afterwards is shown separately as `lastDecision` on
 `station delegate status`, with one of these `delivery` values:
@@ -2270,6 +2277,16 @@ Keybindings:
 
 (This table is transcribed from `packages/cli/src/commands/operate/keys.ts`'s
 `OPERATE_KEYBINDINGS` — the canonical source; the two must not drift.)
+
+The host supplies the choices for each approval. A pending request from an
+older Station without that list directs you to open it in Station. The
+terminal also directs the owner to chat for server log requests. A delegated
+task offers the decisions its respond command can apply, so an edit-mode
+grant that needs chat approval-mode authority is handled in chat.
+
+For a single-call approval, the footer omits `s` and only `a` can approve the
+call. The `chat` and `delegate` response hints list only the decisions available
+for that request.
 
 Examples:
 

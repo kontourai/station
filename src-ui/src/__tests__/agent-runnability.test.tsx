@@ -21,7 +21,6 @@ import {
   resolveNewChatDefaultSelection,
 } from '../components/modals/new-chat-modal-utils';
 import type { AgentData } from '../contexts/AgentsContext';
-import { buildAgentsViewItems } from '../views/agent-editor/agentsViewHelpers';
 
 const CONNECTIONS = [
   {
@@ -226,57 +225,6 @@ describe('the three consumers agree on one fixture set', () => {
       agentConnections: CONNECTIONS,
     });
     expect(chatReadyAgents.map((agent) => agent.slug)).toEqual(runnableSlugs);
-  });
-
-  test('the Agents list renders exactly one server-derived readiness state', () => {
-    const items = buildAgentsViewItems(FIXTURES);
-    // DESIGN.md §2: exactly one state per row, and exactly three of them.
-    // An engine row with no Agent behind it is `Not set up`; anything else
-    // that cannot run says what it needs, in the server's own words. The row
-    // carries it once, in its trailing badge — `subtitle` is deliberately
-    // empty so the state is not printed twice.
-    expect(items.every((item) => item.subtitle === '')).toBe(true);
-    const flagged = FIXTURES.filter(
-      (agent) => readinessLabel(agent) !== 'Ready',
-    ).map((agent) => agent.slug);
-    expect(flagged).toEqual(
-      FIXTURES.map((agent) => agent.slug).filter(
-        (slug) => !runnableSlugs.includes(slug),
-      ),
-    );
-    expect(readinessLabel(NOT_SET_UP)).toBe('Not set up');
-    // And it prints the SAME reason the picker would speak.
-    expect(readinessLabel(CONNECTION_DOWN)).toContain(
-      "Needs: Engine connection 'kiro' is unavailable.",
-    );
-  });
-
-  test('a duplicate engine binding does not displace the readiness state', () => {
-    // The server decides which row is canonical; the list only renders that
-    // verdict. Two rows reading identically for one engine is the state this
-    // marker exists to stop.
-    const items = buildAgentsViewItems(
-      [
-        READY,
-        {
-          ...READY,
-          slug: 'codex-agent',
-          name: 'Codex Agent',
-          secondaryEngineBinding: { engineDisplayName: 'Codex' },
-        } as unknown as AgentData,
-      ],
-      { onChat: () => {}, onFix: () => {} },
-    );
-    const markup = renderToStaticMarkup(
-      createElement(
-        'div',
-        undefined,
-        items.map((item) =>
-          createElement('span', { key: item.id }, item.badge, item.trailing),
-        ),
-      ),
-    );
-    expect(markup.match(/Ready/g)?.length).toBe(2);
   });
 
   test('Home never recommends an Agent the picker calls Not set up', () => {

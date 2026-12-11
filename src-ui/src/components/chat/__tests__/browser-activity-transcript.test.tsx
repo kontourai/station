@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
@@ -175,6 +176,7 @@ test('a settled card retains the pending approval and answers its exact request'
     approvalId: 'approval-a',
     approvalThreadId: 'thread',
     approvalEventId: 'event-a',
+    allowedDecisions: approvalDecisions({ singleCallApproval: true }),
   };
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },

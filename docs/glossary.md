@@ -241,7 +241,7 @@ with two explicit, structurally identical exceptions, both off by default and ne
 - **Integration** — an MCP server that exposes tools. People see it as a **tool server**.
 - **Tool** — one callable: a function from an integration, or a `station-control` platform function.
 - **Command** — a slash command.
-- **Plugin** — an installable platform extension (layouts, agents, integrations, providers, …). It is the packaging and developer word (`plugin.json`, `station plugin`, the developer docs). A plugin with a screen of its own is what people see as an **App**; one that only adds skills, agents or providers is found where those are used. The **Registry** is the catalogue infrastructure behind sources, never a place people go: its plugin catalogue is shown as **Apps › Discover**, and its other catalogues are pages entered from where their kind is used (**Browse skills** from Skills, **Browse tool servers** from Tools, **Browse layouts** from a project's Add Layout; the agent catalogue is gone). Copy never sends a reader to "the Registry" or to "Plugins".
+- **Plugin** — an installable platform extension (layouts, agents, integrations, providers, …). It is the packaging and developer word (`plugin.json`, `station plugin`, the developer docs). A plugin with a screen of its own is what people see as an **App**; one that only adds skills, agents or providers is found where those are used. The **Registry** is the catalogue infrastructure behind sources, never a place people go: its plugin catalogue is shown as **Apps › Discover**, and its other catalogues are pages entered from where their kind is used (**Browse** from Skills, **Add tool server › From the list** from Tools, **Browse layouts** from a project's Add Layout; the agent catalogue is gone). Copy never sends a reader to "the Registry" or to "Plugins".
 - **Personal access token** — a credential a person makes for a script (`stp_…`): it acts as them, carries Read and optionally Operate, never exceeds their own access, and can expire or be revoked (#3557). It is not a paired device: it cannot manage Station access or a Project's members.
 - **Telemetry producer token** — a credential the operator makes for a program that only reports activity (`sti_…`), such as Flow Agents' telemetry hooks. It is accepted only on `POST /v1/agent-events`, `/v1/traces` and `/v1/logs`, works from this machine unless created with remote access, can expire or be revoked, and names itself on every row it writes (`station.telemetry.producer`). It is not a personal access token or a paired device: it reads nothing.
 - **Station group** — Admin or Member: what any device tied to a person may do at most, Station-wide (#3557). Not a Project role: Project roles (Viewer, Contributor, Admin, Owner) say what a person may do in one Project, and neither grants the other. The operator is the Owner, outside both.
@@ -525,6 +525,8 @@ release delivery.
 
 ## User-facing labels
 
+- **Ready-made agent** — an agent Station provides: Station Assistant and one per engine you have added. Use **Copy to customize** to make your own.
+
 | Concept | Show to users |
 |---|---|
 | agent run by Station's engine | **"Station" engine chip** + agent name |
@@ -540,8 +542,8 @@ release delivery.
 | Something installable with a screen of its own | **App**: **Apps › Discover** finds them and **Apps › Library** manages what is installed. Not the Project's **Library** of files. "Plugin" stays the packaging and developer word |
 | The sidebar section after Projects | **Apps**: one row for each Layout you own, each with its own icon, then **Discover**, which opens **Apps › Discover**. Today's Boards are such Layouts, so both meanings of Apps are one: things with a screen of their own. An installed app reaches a row through **Add to my apps** on its detail or **Where it goes** in its install review; chat steps about plugins say "app" too ("Proposed adding an app"). |
 | An app row's menu, with Plugin apps on | **Open**, **Open beside chat**, **Add to a project as a view…** (an installed app that brings a layout), **Move up** and **Move down** (the order is yours, kept by Station), **Rename**, **About** (the app in **Apps › Library**) and **Remove…**. There is no **Turn off** yet: an app turned off would come back from Library's "Off" list, which is not built. A chat an app starts is labelled **Sent from** the app. |
-| An MCP server that provides tools | **Tool server** |
-| A catalogue of one kind of installable thing (skills, tool servers, layouts) | **Browse <kind>** ("Browse skills"), a page opened from where that kind is used. Not "Registry" |
+| An MCP server that provides tools | **Tool server**. Status can show Connected, Needs sign-in, Needs setup, Needs attention, Not checked yet, Off, or Restart Station to apply. |
+| A catalogue of one kind of installable thing | Skills opens **Browse**. Tools opens **Add tool server › From the list**. Projects open **Browse layouts**. |
 | A place at the edge of the window a surface can occupy | **Region** |
 | A thing that can occupy a region (Chat, Agents) | **Surface** |
 | The smallest addressable unit of workspace UI | **Pane** (developer contract: **Workspace Pane**) |
@@ -555,7 +557,7 @@ release delivery.
 | Execution episode | **Session** |
 | The navigable record of what one chat drew on and produced (inputs, execution, sources, outputs, kept results), whole or scoped to one answer | **Chat inventory**, part of **Basis**. An answer's **Basis** chip opens it scoped to that answer; the dock's More menu opens the whole chat. Never "Session inventory" in Station's UI. The developer contract keeps the name: `@kontourai/station-contracts/session-inventory`, the SDK's `useSessionInventoryQuery`, and the portable MCP App's server identity (its visible text says Chat inventory) |
 | One agent working through a request from start to stop | **Agent run** (the Settings card is **Agent runs**) |
-| An authored instruction a user or agent can reuse (some are runnable as `/command`) | **Skill** — the page is **Skills** (`/guidance`, with a Commands tab) |
+| An authored instruction a user or agent can reuse (some are runnable as `/command`) | **Skill** — the page is **Skills** (`/skills`, with a Has a command filter) |
 | The live transcript's map of user turns, and stepping between them | **Conversation turns** (the desktop gutter's name; contributors call it the turn rail); **Previous turn** / **Next turn** on desktop, or **Browse turns** in the chat More menu on desktop and phones. History replay's separate view is **History** |
 | An automation's state | **Active**, **Paused** or **Running**, as a word beside the row, never a clickable "on"/"off"; **Done** for a one-time automation that has had its run, and **Missed** for one whose time came while Station was off and was recorded missed (more than 6 hours late) instead of run; neither runs again. Station turning one off after repeated runs that didn't work (failed, or ended unknown) is **Paused** with the flag **Paused itself after N runs that didn't work**, and its own page opens with the notice **Paused itself after N runs in a row that didn't work** and the reason they shared; such runs that have not paused it are the flag **Last N runs didn't work**. Not "failed" for that count: it includes runs whose outcome is unknown |
 | `missing_prerequisites` | name what's missing (e.g. "AWS credentials required") |
@@ -597,13 +599,11 @@ and [reset command](reference/cli.md#home-reset) for the separate outcomes.
   first-release design; the `noun-consistency-gate` enforces it), **Engine** in
   Engines, **Model** for the option selected within a provider. Station/external and model/agent
   distinctions remain execution properties.
-- **Guidance → Skills (#2144):** the page a reader reaches at `/guidance` is
-  labelled **Skills** — in Customize, in the command palette, and
-  as its own `h1`. The rename is user-facing only: the `/guidance` route, the
-  `guidance` navigation view, the `guidance` destination id and the tab memory
-  key are unchanged, `/skills` still redirects to `/guidance?tab=skills`, and
-  "guidance" survives as a palette keyword so the retired word still finds the
-  surface. Commands remains a tab on that page, not a separate label.
+- **Skills:** `/skills` opens the same page from Customize and the command
+  palette. The **Your skills** tab includes **Has a command**. The **Browse**
+  tab shows published skills from the sources used in Apps › Discover.
+  Older Guidance, Prompts, Playbooks and Commands addresses redirect to
+  Skills.
 - **Data model:** `ConnectionKind` is `'model' | 'agent'`; Agent execution uses
   `agentConnectionId`; execution mode is `'external' | 'station'`; and adapter
   capability derives from `engineId` plus the engine capability matrix. Agent

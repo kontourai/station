@@ -31,6 +31,7 @@ import {
   OverlayLayerContext,
 } from './overlay-layer';
 import { useResponsiveSheetGesture } from './useResponsiveSheetGesture';
+import './ResponsiveDialogSurface.css';
 
 type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
 /**
@@ -99,6 +100,7 @@ export interface ResponsiveDialogSurfaceProps {
   anchorRef?: RefObject<HTMLElement | null>;
   /** Defaults to enabled for ordinary dialogs. Opt in for a sheet that keeps its drag handle during confirmation. */
   sheetGesture?: boolean;
+  startFull?: boolean;
   /**
    * Desktop only: while a `popover` opened from inside this surface is open,
    * this panel hides and the child takes its place at this surface's anchor,
@@ -257,6 +259,7 @@ function ResponsiveDialogFrame({
   historyMode = 'entry',
   anchorRef,
   sheetGesture = role === 'dialog',
+  startFull,
   yieldToChildPopover = false,
 }: ResponsiveDialogSurfaceProps) {
   const inheritedTextareaRef = useContext(ComposerTextarea);
@@ -318,10 +321,12 @@ function ResponsiveDialogFrame({
   onCloseRef.current = onClose;
 
   // Drag the sheet up to expand it, down to close it.
+  const sheetCanDrag = sheetGesture && isMobile && open && dismissible;
   const sheetHandle = useResponsiveSheetGesture({
-    enabled: sheetGesture && isMobile && open && dismissible,
+    enabled: sheetCanDrag,
     overlayRef,
     panelRef,
+    startFull,
     onDismiss: () => onCloseRef.current(),
   });
 
@@ -711,6 +716,7 @@ function ResponsiveDialogFrame({
       // What this surface decided it is on this viewport, so a consumer
       // styles its sheet without restating the mobile media query.
       data-sheet={isMobile ? '' : undefined}
+      data-sheet-start-full={sheetCanDrag && startFull ? '' : undefined}
       data-anchored={anchorVars ? '' : undefined}
       data-anchor-side={anchorVars ? anchorSide : undefined}
       role="presentation"

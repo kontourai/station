@@ -1,0 +1,15 @@
+{
+  "revision": "16fcdf022abbad7b26b2ceb156204859e7954918",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked the exact inspector’s named semantic section. Long content scrolls inside it and the clipped preview cannot displace the decision. The ordinary illustrated request keeps its same inspector flow.","inputs":["docs/guides/starter-work.md","src-ui/src/components/attention/RequestInspectionDialog.css","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked that the exact inspector still shows the approval identity and both eligible choices for the walkthrough fixture. A long request keeps both actions in view while its content scrolls.","inputs":["docs/learn/walkthroughs.md","src-ui/src/components/attention/RequestInspectionDialog.css","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The ordinary review steps remain the same. A long approval uses the same inspector with a named area for full content and with decision buttons in view.","inputs":["docs/user/getting-started.md","src-ui/src/components/attention/RequestInspectionDialog.css","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The capture depicts an ordinary, short request. The long-content semantic wrapper is absent for that captured case and preserves its dialog and choices.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/attention/RequestInspectionDialog.css","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The ordinary request sequence still enters the same inspector and accepts against the same event. A scrollable region appears only when full request content is required.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/attention/RequestInspectionDialog.css","src-ui/src/components/attention/RequestInspectionDialog.tsx"]}
+  ]
+}

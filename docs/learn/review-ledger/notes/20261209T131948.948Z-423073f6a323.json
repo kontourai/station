@@ -1,0 +1,147 @@
+{
+  "revision": "b75501c0f361d15a9bd782b25efa8f3afb5632a9",
+
+  "notes": [
+    {"path":"README.md","note":"The CLI link still leads to the public reference. Its operate section now explains the host-owned choices and the fallback for an older Station.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The chat client still follows the canonical stream and accepted Session. The new field only controls the pending approval hint after that binding.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"The new field belongs to request.opened. The Flow producer identity and governance claim definitions in the same contract keep their existing shapes.","inputs":["docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Compared peer observation and Attention reads with the ADR. The opening Station supplies choices, and current reader answerability still gates the decision independently.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","packages/contracts/src/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Orchestration still owns managed-chat execution and the event path. The host attaches choices before persisting or emitting the opening on that path.","inputs":["docs/architecture.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The Session command still owns the outcome and receipt. The new check rejects a decision outside the recorded choices before the command reaches the engine.","inputs":["docs/architecture/abstraction-review.md","docs/guides/web-push-notifications.md","docs/reference/cli.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the mapping from runtime events through storage to the chat projection and delegation view. Approval choices are part of the existing opening rather than a second request resource.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The round-ten matrix and consent suites exercise the same Claude and Codex tool-policy rows through the published decision list. A restored Codex URL request still withholds Allow.","inputs":["docs/conformance/tool-policy-delivery.md","packages/shared/src/runtime-event-projection.ts","src-server/services/approvals/approval-inbox.ts","src-ui/src/components/chat/ApprovalSheetProvider.tsx","src-ui/src/components/chat/ToolCallDisplay.tsx","src-ui/src/hooks/orchestration/__tests__/approvalHandlers.test.ts","src-ui/src/hooks/orchestration/approvalHandlers.ts","src-ui/src/hooks/orchestration/pendingRequestRows.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Orchestration remains the engine caller and owns cancellation. The approval projector consults the adapter declaration before publication. Monument's claim and recovery seams retain their existing inputs.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"The host marks edit-mode decisions when it publishes the opening. The chat retains its approval-posture write and the inbox omits that choice because it cannot apply the posture change.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Notification delivery still owns automation alert routing and status. The new action rule is scoped to approval-inbox requests.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The approval projection adds no writer admission or checkpoint transition. The Channel Home closure and accepted-work predicates stay in their owning path.","inputs":["docs/design/channel-home-authority.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The chat state carries the approval list with the request part. The composer continues to use its existing Session targeting and send authority.","inputs":["docs/design/chat-composer.md","packages/contracts/src/orchestration.ts","src-server/services/orchestration/orchestration-session-state.ts","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Confirmed that the wording in the CLI reference covers interactive request hints. Triage keeps its separate headless invocation and engine settings.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The connection-repair opener and its authority are separate from the request.opened projection. The new choices concern approval requests after a Session exists.","inputs":["docs/design/connections-onboarding.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Legacy approval openings recover choices when read. Ledger tables, commit boundaries and delivery watermarks keep the documented schemas.","inputs":["docs/design/event-store-ledger-migration.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Tool display still mounts MCP UI results from the transcript. A distinct approval opening now carries its decisions, and form and URL cards retain their established input paths.","inputs":["docs/design/mcp-ui-host.md","packages/contracts/src/runtime-events.ts","src-server/services/orchestration/event-store.ts","src-ui/src/components/chat/ToolCallDisplay.tsx","src-ui/src/hooks/orchestration/conversationTranscriptParts.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The guide now records the host choice list, restored notification gate, encrypted push IDs and the Open action. The race test and Android and Swift model tests cover those claims.","inputs":["docs/design/notification-delivery.md","src-desktop/plugins/agent-activity/android/src/main/java/io/kontourai/station/agentactivity/AgentActivityModel.kt","src-server/services/approvals/approval-inbox.ts","src-server/services/notifications/agent-activity-card.ts","src-server/services/notifications/agent-activity-publisher.ts","src-server/services/notifications/delivery/apns-alert-channel.ts","src-server/services/notifications/delivery/fcm-alert-channel.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"The service-worker approval change affects push and click handlers. Its offline shell eligibility, navigation handling and outbound queue boundary are separate.","inputs":["docs/design/offline-outbound-queue.md","src-ui/public/sw.js"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"The new projector runs at canonical publication. The orchestration command and event-read modules retain their responsibilities in the decomposition.","inputs":["docs/design/orchestration-decomposition-map.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The new opening field rides on the existing Session read. The work-region, cached placement and route selection paths keep their documented inputs.","inputs":["docs/design/placement.md","packages/contracts/src/orchestration.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The peer status change adds the host's choice list to the pending request. Where a Project is resolved and how its identity is bound to a Session stay separate.","inputs":["docs/design/portable-project-identity.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Replay adds choices to canonical openings on read. Task-room history checkpoints, page bounds and the rolling digest keep their own representations.","inputs":["docs/design/project-task-room-history.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Delegate's pending request still binds to the same remote task or accepted Session. Human hints and JSON now carry the recorded choices.","inputs":["docs/design/remote-execution-preparation.md","packages/cli/src/__tests__/delegate.test.ts","packages/cli/src/commands/delegate.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"The stored opening keeps its event ID when its choices are reconstructed, so the command's exact-event binding and existing ledger receipts still name the same request.","inputs":["docs/design/revision-bound-evidence.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The transcript and toast tests exercise approval projections with choices captured on the opening. Replay still shares the event reducer and applies effects on the existing live path.","inputs":["docs/design/session-tape-replay.md","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Delegation forwards the paired host's list on the same status read. Both token admission and the observe/respond binding precede a peer decision.","inputs":["docs/design/station-peer-pairing.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The task-room request still precedes delegation. Choice propagation changes the later pending-request view.","inputs":["docs/design/task-room-agent-requests.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the tool-consent wording against restored URL and one-call Claude tests. Agent configuration chooses policy, and the host applies that policy when publishing the request.","inputs":["docs/guides/agent-configuration.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/projects/attention-projection.ts","src-server/tools/station-control-delegation.ts","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/agent-development.md","note":"The SDK still exposes the same delegation calls and task identity. The optional list extends the pending request observation.","inputs":["docs/guides/agent-development.md","packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Pairing and connection credentials keep the same action routes and access checks. The new peer observation includes permitted decisions alongside answerability.","inputs":["docs/guides/connections.md","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Attempt claiming and duplicate suppression happen on create. The list appears only on a pending request reported by the accepted task.","inputs":["docs/guides/delegation-attempt-claims.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Session state forwards the published list when rebuilding observations. The guide's development instance and verification commands run the same fixture entry points.","inputs":["docs/guides/development.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Home-transfer capabilities and exchanges keep their existing contracts. The delegated-task observation uses the same SDK transport and gains an optional list.","inputs":["docs/guides/home-transfer-controller.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"CLI setup, API credentials and SDK entry points remain the same. The CLI reference now describes behavior on older approval payloads.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The delegation caller continues to check the paired Station and target task. The new list cannot advance a decision past the relationship or scope checks.","inputs":["docs/guides/machine-relationships.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The activity publisher carries decision IDs on the sealed card and alert. Host model tests cover Open wording, and the release build and signing instructions remain applicable.","inputs":["docs/guides/mobile-release.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"EventStore keeps analytics invalidation and floor behavior separate from canonical request event replay. The read enrichment leaves checkpoint positions intact.","inputs":["docs/guides/monitoring.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"The activity payload gains an optional field tolerated by current Android and iOS parsers. Signing and packaging still follow the existing native-release path.","inputs":["docs/guides/native-releases.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"The activity publisher emits a compatible payload field. Nightly promotion and channel selection do not depend on that field.","inputs":["docs/guides/nightly.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Delegation request transport and runner selection retain their existing bounds. Only the pending approval observation carries the choice list.","inputs":["docs/guides/private-runner-partition.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Published approval choices concern a Session decision. Product-law authoring and proof task delegation use the existing declaration and command paths.","inputs":["docs/guides/product-law-authoring.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"The optional native field is compatible across client versions. Release promotion and ring configuration keep their own state and selectors.","inputs":["docs/guides/release-rings.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The approval change uses the documented server, SDK, contracts and UI roots. No package or runtime ownership moved.","inputs":["docs/guides/repository-layout.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The Agent still uses its usual scoped tooling and child-task responses. The Session detects and displays the host's list when an approval interrupts it.","inputs":["docs/guides/self-configuring-agent.md","packages/contracts/src/orchestration.ts","packages/shared/src/conversation-message.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The exact-request browser fixture shows the same inspector journey and the host's Approve once and Deny choices for the fixture file read.","inputs":["docs/guides/starter-work.md","src-ui/src/components/attention/RequestInspectionDialog.tsx","tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/guides/store-entry.md","note":"The activity alert payload adds only decision IDs, and model tests confirm the Open action. Extension packaging and device signing were outside this host run.","inputs":["docs/guides/store-entry.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/store-listing.md","note":"The product still opens the same Session from native alert surfaces. The public listing offers no promise of isolated lock-screen approval dispatch.","inputs":["docs/guides/store-listing.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Updated the guide for host choice IDs and the browser Open action. The Web Push composer and worker tests cover current and historical payloads.","inputs":["docs/guides/web-push-notifications.md","src-server/services/notifications/notification-service.ts","src-server/services/notifications/push-payload-composer.ts","src-server/services/notifications/web-push-service.ts","src-server/services/projects/attention-projection.ts","src-ui/public/sw.js"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"A delegation status observation has no effect on the Work Board Home role or pane eligibility. The published choices are read with the existing scope checks.","inputs":["docs/guides/work-board-security.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Workspace export and unpack formats are unchanged by the optional task-status field. The approval event is bound to a Session, outside the pack-and-unpack operation.","inputs":["docs/guides/workspace-packages.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The exact-request fixture still supports inspecting, approving or denying the illustrated file read. Newer clients display only the decisions provided by the host.","inputs":["docs/learn/walkthroughs.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/attention/RequestInspectionDialog.tsx","tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The consent fixtures check the canonical and replayed approval contract. This remains fixture evidence, separate from the guide's live engine acceptance.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/orchestration-session-state.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The JSON Session and notification reads forward choices through the established authority checks. The response route retains the same exact event and decision fields.","inputs":["docs/reference/api.md","packages/contracts/src/runtime-events.ts","src-server/services/notifications/notification-service.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/orchestration-session-state.ts","src-server/tools/station-control-delegation.ts","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Updated the operate reference for host-owned choices and the Open fallback. Live and confirmed terminal hints and operate keys use the delivered list.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/core-http.test.ts","packages/cli/src/__tests__/delegate.test.ts","packages/cli/src/commands/delegate.ts","packages/cli/src/commands/operate/derive.ts","packages/cli/src/commands/operate/render.ts","packages/cli/src/commands/session-client.ts","packages/sdk/src/client/delegations.ts","packages/sdk/src/client/request-inspection.ts"]},
+
+    {"path":"docs/reference/config.md","note":"File spill configuration and attachment lookup stay on the same store paths. For historical spilled approval payloads, choice recovery waits for the full body.","inputs":["docs/reference/config.md","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The input-request, runtime event, attention and notification types carry the optional list. Legacy payloads decode without granting a choice.","inputs":["docs/reference/contracts.md","packages/cli/src/commands/delegate.ts","packages/contracts/src/attention.ts","packages/contracts/src/native-push.ts","packages/contracts/src/orchestration.ts","packages/contracts/src/runtime-events.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/orchestration-session-state.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Approval projection has no environment toggle. Session parking and the documented environment inputs keep their current semantics.","inputs":["docs/reference/env-vars.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The inspection client now validates and forwards the host's list. The SDK fixture retains the encoded event binding, response receipt and missing-choices handling.","inputs":["docs/reference/sdk.md","packages/contracts/src/notification.ts","packages/sdk/src/client/delegations.ts","packages/sdk/src/client/request-inspection.ts","src-server/services/notifications/notification-service.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/orchestration-session-state.ts","src-server/services/orchestration/request-inspection.ts","src-ui/src/components/chat/useApprovalContent.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Session status and request inspection retain the exact request reference. Attention and paired task observations preserve the originating choice list.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/orchestration-session-state.ts","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Notification action rendering reads the canonical decision IDs and scopes. Notification delivery still goes through its existing envelope and audience path.","inputs":["docs/reference/shared.md","packages/contracts/src/notification.ts","src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The published Station Docs surface still presents Session ownership and approval policy through the existing guides. The serialized list reflects the hosting Station's policy.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The additional request field is published with the opening. No new usage event, property or decision label is sent through analytics.","inputs":["docs/reference/usage-telemetry.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The reviewed journey still opens an approval from Notifications and uses the inspector to decide against the exact event. The fixture models its file read with a real inbox publisher.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts","src-ui/public/sw.js","src-ui/src/components/attention/RequestInspectionDialog.tsx","src-ui/src/contexts/active-chats-state.ts","tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The approval list changes request replay only. Checkpoint identity, preview and restoration continue through their existing command paths.","inputs":["docs/user/workspace-checkpoints.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The example's delegation path still accepts the same task input. Pending approvals now include an optional observation of host choices.","inputs":["examples/self-configuring-agent/README.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"packages/cli/README.md","note":"The packaged command and deployment entry points remain accurate. The CLI HTTP fixtures verify the hosted list selects what the request hint offers.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/__tests__/core-http.test.ts","packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked the EventStore integration. Request choice restoration does not change Monument's invocation identity, fencing or recovery.","inputs":["packages/monument/CONTEXT.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Monument storage and workspace entry points retain the same exports. Station adds the list at its own canonical event read boundary.","inputs":["packages/monument/README.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Compared the illustrated exact file-read inspector with the fixture's browser screenshot. Its identity and Approve once and Deny actions still match.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/attention/RequestInspectionDialog.tsx","tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Replayed the fixture approval journey. The Inspect request entry, dialog, visible choices and single delivered decision still match the walkthrough recording.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/attention/RequestInspectionDialog.tsx","tests/helpers/exact-request-backend.ts"]}
+  ]
+}

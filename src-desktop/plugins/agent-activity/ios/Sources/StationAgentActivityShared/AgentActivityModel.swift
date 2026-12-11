@@ -42,7 +42,7 @@ public enum ActivityPhase: String, CaseIterable, Equatable {
   public var chip: String {
     switch self {
     case .starting, .running: return "Working"
-    case .approval: return "Approve"
+    case .approval: return "Review"
     case .input: return "Answer"
     case .stale, .completed, .failed: return status
     }
@@ -51,7 +51,7 @@ public enum ActivityPhase: String, CaseIterable, Equatable {
   /// The card's button: the verb the user is asked for, else Open.
   public var action: String {
     switch self {
-    case .approval: return "Approve"
+    case .approval: return "Open"
     case .input: return "Answer"
     case .starting, .running, .stale, .completed, .failed: return "Open"
     }
@@ -118,6 +118,7 @@ public struct ActivityModel: Equatable {
   public let rows: [ActivityRow]
   public let phase: ActivityPhase?
   /// The sender's totals win: they count threads beyond the five rows.
+  public let allowedDecisions: [String]?
   public let activeCount: Int
   public let attentionCount: Int
   public let failedCount: Int
@@ -130,6 +131,11 @@ public struct ActivityModel: Equatable {
     self.active = active
     self.rows = rows
     self.phase = activityPhase(data, rows: rows)
+    self.allowedDecisions = data["allowedDecisions"].flatMap { wire in
+      let choices = wire.isEmpty ? [] : wire.components(separatedBy: ",")
+      return choices.allSatisfy { ["accept", "acceptForSession", "decline", "cancel"].contains($0) }
+        ? choices : nil
+    }
     self.activeCount = total(data, "activity_active_count") ?? (rows.count - finished)
     self.attentionCount = total(data, "activity_attention_count") ?? waiting
     self.failedCount = rows.reduce(0) { $0 + ($1.status == ActivityPhase.failed.status ? 1 : 0) }
@@ -150,6 +156,7 @@ public struct ActivityModel: Equatable {
   /// value: a finished card with no phase reads "Done".
   public var chip: String {
     guard let current = phase else { return active ? "Active" : "Done" }
+    if current == .approval && allowedDecisions?.isEmpty != false { return "Open" }
     guard active, current == .running, activeCount > 1 else { return current.chip }
     return activeCount > 9 ? "9+ live" : "\(activeCount) live"
   }
