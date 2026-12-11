@@ -986,6 +986,7 @@ import type { EventStore } from '../../services/orchestration/event-store.js';
 import { memoryContinuationForInbox } from '../../services/orchestration/memory-exhaustion-continuation.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import type { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
+import { PeerDelegationRecovery } from '../../services/orchestration/peer-delegation-recovery.js';
 import { ProjectTaskRoomRevisionEvidenceBridge } from '../../services/orchestration/project-task-room-revision-evidence-bridge.js';
 import { ProjectTaskRoomRuntime } from '../../services/orchestration/project-task-room-runtime.js';
 import { RestartContinuation } from '../../services/orchestration/restart-continuation.js';
@@ -1211,6 +1212,7 @@ import {
   discoverDelegationOptions,
   executeExecutionTargetMessage,
   handoffExecutionTargetMessage,
+  inspectRemoteDelegationAttempt,
   interruptDelegatedTask,
   listDelegatedTasks,
   observeDelegatedTask,
@@ -8241,6 +8243,7 @@ export function configureRuntimeRoutes(
             owner.remoteEnvironmentId,
             owner.taskId,
             remoteStations,
+            owner.remoteAttempt,
           );
           if (
             child.taskId !== owner.taskId ||
@@ -8248,7 +8251,9 @@ export function configureRuntimeRoutes(
           )
             return;
           return {
-            sessionId: child.currentSessionId,
+            sessionId: owner.remoteAttempt
+              ? owner.taskId
+              : child.currentSessionId,
             status: child.status,
             ...(typeof child.stallEpisode === 'string'
               ? { stallEpisode: child.stallEpisode.slice(0, 512) }
@@ -8433,6 +8438,57 @@ export function configureRuntimeRoutes(
         error: error instanceof Error ? error.message : String(error),
       });
       return undefined;
+    }
+  })();
+
+  const peerDelegationRecoveryPreview = isPersonalHost
+    ? context.featurePreviews.bind({
+        id: 'peer-delegation-recovery',
+        label: 'Remote delegation recovery',
+        description:
+          'Recover portable delegations after this Station restarts. Station checks pending attempts on the paired runner and returns verified results to the calling Task.',
+      })
+    : undefined;
+  const peerDelegationRecovery = (() => {
+    const eventStore = context.orchestrationEventStore;
+    if (!isPersonalHost || !eventStore || !delegationResults) return;
+    try {
+      const delivery = new PeerDelegationRecovery(
+        eventStore.peerDelegationAttemptStore(),
+        {
+          parentIsCurrent: (request) => {
+            const sessionId =
+              context.orchestrationService.currentConversationSessionId(
+                request.parentConversationId,
+              );
+            return (
+              context.orchestrationService.sessionRecordedOwnerId(sessionId) ===
+                request.actor.userId &&
+              eventStore.latestEventByMethods(
+                sessionId,
+                PARENT_LIFETIME_METHODS,
+                true,
+                false,
+              )?.method !== 'session.exited'
+            );
+          },
+          lookup: (attempt) =>
+            inspectRemoteDelegationAttempt(attempt, remoteStations),
+          arm: (owner) => delegationResults.arm(owner),
+          warn: () =>
+            context.logger.warn(
+              'peer delegation recovery could not reconcile a tracked attempt',
+            ),
+        },
+      );
+      registerConversationDeliveryShutdown(context.orchestrationService, {
+        name: 'peerDelegationRecovery',
+        stop: () => delivery.stop(),
+        idle: () => delivery.idle(),
+      });
+      return delivery;
+    } catch {
+      context.logger.warn('peer delegation recovery storage is unavailable');
     }
   })();
 
@@ -9342,8 +9398,11 @@ export function configureRuntimeRoutes(
           !delegationResults
         )
           return snapshot;
+        if (input.settlementTurnId && input.taskId !== snapshot.taskId)
+          return snapshot;
         const resultSettlement = delegationResults.readChildSettlement(
-          snapshot.currentSessionId,
+          input.settlementTurnId ? snapshot.taskId : snapshot.currentSessionId,
+          input.settlementTurnId,
         );
         return resultSettlement ? { ...snapshot, resultSettlement } : snapshot;
       }),
@@ -9391,6 +9450,12 @@ export function configureRuntimeRoutes(
       '/api/orchestration/session-control',
       createSessionAgentControlRoutes({
         delegationResults,
+        peerDelegationRecovery,
+        peerDelegationRecoveryEnabled: () =>
+          peerDelegationRecoveryPreview?.select({
+            enabled: () => true,
+            disabled: () => false,
+          }) ?? false,
         watchPullRequest: (source, projectId, ref, owner) =>
           pullRequestFeedback?.subscribeStatus(source, projectId, ref, owner),
         waiter: sessionTurnWaiter,
@@ -15822,6 +15887,12 @@ export function configureRuntimeRoutes(
         context.logger.warn('delegation result reconcile failed', {
           error: error instanceof Error ? error.message : String(error),
         }),
+      );
+  if (peerDelegationRecovery)
+    void kitLifecycleReady
+      .then(() => peerDelegationRecovery.start())
+      .catch(() =>
+        context.logger.warn('peer delegation recovery could not start'),
       );
   // #3568: follow-ups a restart left queued or mid-send. Never part of
   // readiness, like the delegated results above.

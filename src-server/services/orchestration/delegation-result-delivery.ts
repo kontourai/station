@@ -190,6 +190,9 @@ export const DELEGATION_RESULT_DELIVERY_SCHEMA = `CREATE TABLE IF NOT EXISTS del
   owner_principal_json TEXT,
   child_agent TEXT,
   remote_environment_id TEXT,
+  remote_grant_binding TEXT,
+  remote_attempt_id TEXT,
+  remote_initial_turn_id TEXT,
   start_failure_reason TEXT,
   armed_at INTEGER NOT NULL,
   last_activity_at INTEGER NOT NULL
@@ -357,6 +360,18 @@ function migrateDelegationResultSchemaNow(db: SqliteDatabase): void {
     db.exec(
       'ALTER TABLE delegation_result_owners ADD COLUMN remote_environment_id TEXT',
     );
+  if (!owners.has('remote_grant_binding'))
+    db.exec(
+      'ALTER TABLE delegation_result_owners ADD COLUMN remote_grant_binding TEXT',
+    );
+  if (!owners.has('remote_attempt_id'))
+    db.exec(
+      'ALTER TABLE delegation_result_owners ADD COLUMN remote_attempt_id TEXT',
+    );
+  if (!owners.has('remote_initial_turn_id'))
+    db.exec(
+      'ALTER TABLE delegation_result_owners ADD COLUMN remote_initial_turn_id TEXT',
+    );
   if (!owners.has('start_failure_reason'))
     db.exec(
       'ALTER TABLE delegation_result_owners ADD COLUMN start_failure_reason TEXT',
@@ -448,6 +463,11 @@ export interface DelegationResultOwner {
   readonly childAgent?: string;
   readonly armedAt: number;
   readonly remoteEnvironmentId?: string;
+  readonly remoteAttempt?: {
+    readonly attemptId: string;
+    readonly grantBinding: string;
+    readonly turnId: string;
+  };
   readonly startFailureReason?: string;
 }
 
@@ -486,6 +506,7 @@ export type DelegationResultArm = Pick<
   | 'parentConversationId'
   | 'actor'
   | 'remoteEnvironmentId'
+  | 'remoteAttempt'
 > & { readonly childAgent?: string };
 
 /**
@@ -567,6 +588,17 @@ export function createSqliteDelegationResultStore(
         : {}),
       ...(typeof row.remote_environment_id === 'string'
         ? { remoteEnvironmentId: row.remote_environment_id }
+        : {}),
+      ...(typeof row.remote_attempt_id === 'string' &&
+      typeof row.remote_grant_binding === 'string' &&
+      typeof row.remote_initial_turn_id === 'string'
+        ? {
+            remoteAttempt: {
+              attemptId: row.remote_attempt_id,
+              grantBinding: row.remote_grant_binding,
+              turnId: row.remote_initial_turn_id,
+            },
+          }
         : {}),
     };
   };
@@ -770,8 +802,9 @@ export function createSqliteDelegationResultStore(
         .prepare(
           `INSERT OR IGNORE INTO delegation_result_owners
              (child_conversation_id, task_id, parent_conversation_id, owner_user_id,
-              owner_attribution, owner_principal_json, child_agent, armed_at, last_activity_at, remote_environment_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              owner_attribution, owner_principal_json, child_agent, armed_at, last_activity_at,
+              remote_environment_id, remote_attempt_id, remote_grant_binding, remote_initial_turn_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           owner.childConversationId,
@@ -784,6 +817,9 @@ export function createSqliteDelegationResultStore(
           at,
           at,
           owner.remoteEnvironmentId ?? null,
+          owner.remoteAttempt?.attemptId ?? null,
+          owner.remoteAttempt?.grantBinding ?? null,
+          owner.remoteAttempt?.turnId ?? null,
         );
       return changes(inserted) > 0 ? 'armed' : 'already-armed';
     },
@@ -1521,6 +1557,7 @@ export function openDelegationRequests(
 
 export interface DelegatedChildSettlement {
   readonly eventId: string;
+  readonly turnId?: string;
   readonly outcome: SessionSettledTurn['outcome'] | 'interrupted';
   readonly output: string;
   readonly outputIncomplete: boolean;
@@ -1554,6 +1591,9 @@ export function readRemoteDelegatedSettlement(
     return;
   return {
     eventId,
+    ...('turnId' in settlement && typeof settlement.turnId === 'string'
+      ? { turnId: settlement.turnId }
+      : {}),
     outcome,
     output: output.slice(0, DELEGATION_RESULT_OUTPUT_MAX_CHARS),
     outputIncomplete:
@@ -2023,19 +2063,33 @@ export class DelegationResultDelivery {
    * Record that a caller's conversation owns a child's results, then look at
    * the child once: a child that settled before this ran is not missed.
    */
-  arm(owner: DelegationResultArm): void {
+  arm(
+    owner: DelegationResultArm,
+  ): 'armed' | 'already-armed' | 'capacity' | 'conflict' {
     const armed = this.ports.store.arm(owner);
     if (armed === 'capacity') {
       this.ports.logger.warn('delegation result ownership capacity reached', {
         limit: DELEGATION_RESULT_MAX_OWNERS,
       });
-      return;
+      return armed;
     }
+    const saved = this.ports.store.owner(owner.childConversationId);
+    if (
+      owner.remoteAttempt &&
+      (!saved ||
+        saved.remoteAttempt?.grantBinding !==
+          owner.remoteAttempt.grantBinding ||
+        saved.remoteAttempt?.turnId !== owner.remoteAttempt.turnId ||
+        saved.remoteAttempt?.attemptId !== owner.remoteAttempt.attemptId ||
+        saved.actor.userId !== owner.actor.userId ||
+        saved.parentConversationId !== owner.parentConversationId)
+    )
+      return 'conflict';
     this.evaluateChild(owner.childConversationId);
     this.observeStall(owner.childConversationId);
     this.driveChild(owner.childConversationId);
-    const saved = this.ports.store.owner(owner.childConversationId);
     if (saved) this.scheduleChildPoll(saved);
+    return armed;
   }
 
   recordStartFailure(childConversationId: string, reason: string): void {
@@ -2446,7 +2500,10 @@ export class DelegationResultDelivery {
     const failure = this.ports.store.owner(
       owner.childConversationId,
     )?.startFailureReason;
-    if (owner.remoteEnvironmentId && child.settlement) {
+    if (owner.remoteAttempt) {
+      if (child.settlement?.turnId === owner.remoteAttempt.turnId)
+        this.recordRemoteSettlement(owner, child.sessionId, child.settlement);
+    } else if (owner.remoteEnvironmentId && child.settlement) {
       this.recordRemoteSettlement(owner, child.sessionId, child.settlement);
     } else if (
       (child.status === 'queued' || failure !== undefined) &&
@@ -2550,7 +2607,10 @@ export class DelegationResultDelivery {
   }
 
   /** A scoped task read can carry a verified settlement to its delegating Station. */
-  readChildSettlement(thread: string): DelegatedChildSettlement | undefined {
+  readChildSettlement(
+    thread: string,
+    turnId?: string,
+  ): DelegatedChildSettlement | undefined {
     const events = this.ports.foldEvents(thread);
     const { view, interrupted, lastTurnEndSequence } = evaluateSessionWait(
       {
@@ -2561,17 +2621,19 @@ export class DelegationResultDelivery {
       thread,
       'turn-settled',
       0,
-      { reportEngineExit: true },
+      { reportEngineExit: true, turnId },
     );
     if (view.state !== 'idle') return;
     const settled = view.settledTurn;
     if (
       interrupted &&
       interrupted.sequence === lastTurnEndSequence &&
+      (turnId === undefined || interrupted.turnId === turnId) &&
       (!settled || interrupted.sequence > settled.sequence)
     )
       return {
         eventId: interrupted.eventId,
+        ...(turnId ? { turnId } : {}),
         outcome: 'interrupted',
         output: '',
         outputIncomplete: false,
@@ -2579,6 +2641,7 @@ export class DelegationResultDelivery {
     if (
       !settled ||
       settled.sequence !== lastTurnEndSequence ||
+      (turnId !== undefined && settled.turnId !== turnId) ||
       !this.hasSettlementProof(thread, settled)
     )
       return;
@@ -2596,6 +2659,7 @@ export class DelegationResultDelivery {
       : { text: '', incomplete: false };
     return {
       eventId: terminal.eventId,
+      ...(turnId ? { turnId } : {}),
       outcome: settled.outcome,
       output: output.text.slice(0, DELEGATION_RESULT_OUTPUT_MAX_CHARS),
       outputIncomplete:

@@ -405,6 +405,10 @@ import {
   recordSessionOwnership,
   reserveOwnershipStart,
 } from './ownership-tree.js';
+import {
+  createPeerDelegationAttemptStore,
+  type PeerDelegationAttemptStore,
+} from './peer-delegation-recovery.js';
 import { decodeTurnIntent } from './prepared-turn-intent.js';
 import { createSqliteProjectSupervisionStore } from './project-supervision.js';
 import {
@@ -3065,6 +3069,7 @@ export class EventStore {
     ConnectionRecoveryOutcomeReason
   >;
   private delegationResults?: DelegationResultStore;
+  private peerDelegationAttempts?: PeerDelegationAttemptStore;
   private threadInbox?: ThreadInboxStore;
   private taskMemory?: TaskMemoryStore;
   private taskReview?: TaskReviewStore;
@@ -18550,6 +18555,11 @@ export class EventStore {
   }
 
   /** #3158: who receives a delegated child's results, and what was sent. */
+  peerDelegationAttemptStore(): PeerDelegationAttemptStore {
+    this.peerDelegationAttempts ??= createPeerDelegationAttemptStore(this.db);
+    return this.peerDelegationAttempts;
+  }
+
   delegationResultStore(): DelegationResultStore {
     this.delegationResults ??= createSqliteDelegationResultStore(this.db);
     return this.delegationResults;

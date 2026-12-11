@@ -51,6 +51,27 @@ of a forwarded portable create, the sender returns HTTP 409 with code
 The peer may have started the Task. Check the original attempt through its
 executing receiver. The sender does not resend the request.
 
+## Recover a paired delegation after restart
+
+The default-off **Remote delegation recovery** Feature Preview applies to portable
+creates from a verified Station Control caller to a paired Station when the
+caller leaves the attempt ID to Station. Manually keyed and prepared creates
+use the existing explicit attempt protocol. The sender
+records the request key, parent conversation, intent digest, selected Environment,
+and a fingerprint of the peer connection before forwarding. It mints an
+attempt ID for this record. A repeat of the same request key uses the
+original record without sending a second create. Changed intent or destination
+requires a separate operator decision. A storage refusal starts no remote work.
+
+After restart the sender can look up the original attempt using the same peer
+credential and address. Only an accepted claim with its initial turn can arm
+result delivery to the recorded parent. A missing, preparing, unreachable, or
+unresolved claim remains subject to read-only recovery for up to seven days.
+The sender retains request keys beyond that window to prevent replay. The preview
+holds up to 1,024 records and refuses new work at capacity. Turning it off stops
+new tracked requests. Existing records still reconcile within their original
+scope. Both Stations need the current build for turn-specific result delivery.
+
 ## Lookup
 
 `GET /api/orchestration/delegations/attempts/:attemptId`, served by the

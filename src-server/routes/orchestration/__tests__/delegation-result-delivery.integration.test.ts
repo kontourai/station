@@ -42,12 +42,18 @@ import {
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
+import { PeerDelegationRecovery } from '../../../services/orchestration/peer-delegation-recovery.js';
 import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
 import { ACTIVE_TURN_FOLD_METHODS } from '../../../services/orchestration/session-lifecycle-service.js';
 import { UntrustedContentLedger } from '../../../services/plugins/untrusted-content-policy.js';
-import { createRemoteStationForwarder } from '../../../services/remote-stations/remote-station-forwarder.js';
+import {
+  createRemoteStationForwarder,
+  type RemoteStationForwarder,
+} from '../../../services/remote-stations/remote-station-forwarder.js';
 import type { SshEnvironmentView } from '../../../services/ssh/ssh-environment-service.js';
 import {
+  delegateTask,
+  inspectRemoteDelegationAttempt,
   observeRemoteDelegatedChild,
   snapshotFor,
 } from '../../../tools/station-control-delegation.js';
@@ -271,6 +277,9 @@ function routes(
     /** What `resolveAgentDispatchActor` says of the caller (default verified). */
     actor?: 'verified' | 'unattributed' | 'none';
     remoteEnvironmentId?: string;
+    peerRecovery?: PeerDelegationRecovery;
+    forwarder?: RemoteStationForwarder;
+    peerPreviewEnabled?: boolean;
     /** The interrupt itself is refused (e.g. the task is not interruptible). */
     interruptRefused?: boolean;
     /** Holds the interrupt until the test settles it (refused or not). */
@@ -349,7 +358,13 @@ function routes(
           },
           provenance: 'caller-derived',
         }),
-        delegateTask: async (input: { prompt: string }) => {
+        peerDelegationRecovery: options.peerRecovery,
+        peerDelegationRecoveryEnabled: () =>
+          options.peerPreviewEnabled ?? false,
+        isRequestPrincipalCurrent: () => true,
+        delegateTask: async (input: Parameters<typeof delegateTask>[0]) => {
+          if (options.forwarder)
+            return delegateTask(input, undefined, options.forwarder);
           const child = input.prompt.includes('grandchild')
             ? GRANDCHILD
             : CHILD;
@@ -410,31 +425,46 @@ function routes(
     'content-type': 'application/json',
     [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
   };
+  const requestDelegation = (
+    prompt: string,
+    clientTurnId: string = randomUUID(),
+  ) =>
+    app.request('/delegations', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        clientTurnId,
+        prompt,
+        target: {
+          environment: options.remoteEnvironmentId
+            ? { kind: 'saved', id: options.remoteEnvironmentId }
+            : { kind: 'current' },
+          agent: 'writer',
+          ...(options.forwarder
+            ? {
+                workspace: {
+                  kind: 'project-portable',
+                  portableProjectId: 'prj_shared',
+                  resourceId: 'git.example/acme/repo',
+                },
+              }
+            : {}),
+        },
+        // A model-written claim naming another conversation: ignored.
+        delegation: {
+          mode: 'isolated-child',
+          depth: 1,
+          maxDepth: 3,
+          parentAgentSlug: 'lead',
+          parentConversationId: 'conversation-someone-else',
+          rootAgentSlug: 'lead',
+        },
+      }),
+    });
   return {
+    requestDelegation,
     delegate: async (prompt = 'write the notes') => {
-      const response = await app.request('/delegations', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          clientTurnId: randomUUID(),
-          prompt,
-          target: {
-            environment: options.remoteEnvironmentId
-              ? { kind: 'saved', id: options.remoteEnvironmentId }
-              : { kind: 'current' },
-            agent: 'writer',
-          },
-          // A model-written claim naming another conversation: ignored.
-          delegation: {
-            mode: 'isolated-child',
-            depth: 1,
-            maxDepth: 3,
-            parentAgentSlug: 'lead',
-            parentConversationId: 'conversation-someone-else',
-            rootAgentSlug: 'lead',
-          },
-        }),
-      });
+      const response = await requestDelegation(prompt);
       expect(response.status).toBe(200);
     },
     getTask: async (taskId: string) => {
@@ -702,6 +732,223 @@ describe('delegated task result delivery (#3158)', () => {
       await vi.advanceTimersByTimeAsync(60_000);
       expect(reads).toBe(2);
     } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  test('a sender restart recovers the original accepted turn from its recorded peer and wakes its parent once', async () => {
+    vi.useFakeTimers();
+    const path = join(
+      makeTempDir('peer-delegation-recovery-'),
+      'orchestration.sqlite',
+    );
+    const environmentId = 'environment-runner';
+    const apiBase = 'https://runner.example';
+    const taskId = 'task:17798b04-a066-4e88-b8e2-9860db065ea1';
+    const turnId = 'initial-remote-turn';
+    const clientTurnId = 'portable-delegation-request';
+    let credential = 'first-grant';
+    const forwarder = createRemoteStationForwarder({
+      ssh: {
+        list: () => [],
+        connect: async () => {
+          throw new Error('no SSH environment');
+        },
+      },
+      peers: {
+        get: (id) =>
+          id === environmentId
+            ? {
+                environmentId: id,
+                apiBase,
+                credential,
+                label: 'Runner',
+                scope: 'orchestration:read orchestration:operate',
+                createdAt: 0,
+                updatedAt: 0,
+              }
+            : null,
+      },
+    });
+    const receiver = setup();
+    const first = setup(path);
+    const recover = (h: Harness) =>
+      new PeerDelegationRecovery(h.store.peerDelegationAttemptStore(), {
+        parentIsCurrent: (request) =>
+          request.parentConversationId === PARENT &&
+          request.actor.userId === OWNER,
+        lookup: (attempt) => inspectRemoteDelegationAttempt(attempt, forwarder),
+        arm: (owner) => h.delivery.arm(owner),
+        warn: h.warn,
+      });
+    const beforeRestart = recover(first);
+    let afterRestart: PeerDelegationRecovery | undefined;
+    const postAttempts: string[] = [];
+    const readAttempts: string[] = [];
+    let settlementReads = 0;
+    const receiverRoutes = createOrchestrationRoutes({} as never, {
+      eventBus: { subscribe: () => () => {} },
+      logger: { debug: vi.fn() },
+      getUserId: () => OWNER,
+      resolveInboundDelegationDevice: () => ({ id: 'original-grant' }),
+      lookupDelegationAttempt: async (input) => {
+        expect(input.callerDeviceId).toBe('original-grant');
+        return input.attemptId === postAttempts[0]
+          ? { attemptId: input.attemptId, state: 'accepted', taskId, turnId }
+          : { attemptId: input.attemptId, state: 'none' };
+      },
+      observeDelegatedTask: async (input) => ({
+        taskId,
+        currentSessionId: 'a-successor-session',
+        status: 'completed',
+        resultSettlement: receiver.delivery.readChildSettlement(
+          taskId,
+          input.settlementTurnId,
+        ),
+      }),
+    });
+    vi.stubGlobal('fetch', async (request: string, init?: RequestInit) => {
+      const url = new URL(request);
+      if (url.pathname === '/.well-known/station/v1') {
+        return Response.json(
+          url.origin === apiBase
+            ? {
+                environmentId,
+                capabilities: {
+                  portableExecutionOffers: true,
+                  delegationAttemptClaims: true,
+                },
+              }
+            : { environmentId: 'environment-sender' },
+        );
+      }
+      expect(url.origin).toBe(apiBase);
+      expect(new Headers(init?.headers).get('authorization')).toBe(
+        'Bearer first-grant',
+      );
+      if (init?.method === 'POST') {
+        expect(url.pathname).toBe('/api/orchestration/delegations');
+        const sent: unknown = JSON.parse(String(init.body));
+        const stored = beforeRestart.store.read({
+          actor: { userId: OWNER, attribution: 'verified-bound' },
+          parentConversationId: PARENT,
+          clientTurnId,
+        });
+        expect(stored?.attemptId).toEqual(expect.any(String));
+        expect(sent).toMatchObject({ attemptId: stored?.attemptId });
+        if (!stored)
+          throw new Error('sender did not record the attempt before POST');
+        postAttempts.push(stored.attemptId);
+        runChildTurn(receiver, taskId, turnId, 'the original result');
+        runChildTurn(
+          receiver,
+          taskId,
+          'later-turn',
+          'the unrelated later result',
+        );
+        throw new Error('acceptance reply lost');
+      }
+      if (url.pathname.includes('/delegations/attempts/')) {
+        const attemptId = decodeURIComponent(
+          url.pathname.split('/').at(-1) ?? '',
+        );
+        readAttempts.push(attemptId);
+        return receiverRoutes.request(url.pathname + url.search, init);
+      }
+      expect(decodeURIComponent(url.pathname)).toBe(
+        `/api/orchestration/delegations/${taskId}`,
+      );
+      expect(url.searchParams.get('settlementAttemptId')).toBe(postAttempts[0]);
+      settlementReads += 1;
+      return receiverRoutes.request(url.pathname + url.search, init);
+    });
+    try {
+      const unavailable = await routes(first, PARENT, () => 'running', {
+        remoteEnvironmentId: environmentId,
+        forwarder,
+        peerPreviewEnabled: true,
+      }).requestDelegation('do the work', clientTurnId);
+      expect(unavailable.status).toBe(400);
+      expect(await unavailable.json()).toMatchObject({
+        error: expect.stringContaining('recovery storage is unavailable'),
+      });
+      expect(postAttempts).toHaveLength(0);
+      const caller = routes(first, PARENT, () => 'running', {
+        remoteEnvironmentId: environmentId,
+        peerRecovery: beforeRestart,
+        forwarder,
+        peerPreviewEnabled: true,
+      });
+      const failed = await caller.requestDelegation(
+        'do the work',
+        clientTurnId,
+      );
+      expect(failed.status).toBe(409);
+      expect(await failed.json()).toMatchObject({
+        code: 'delegation_attempt_indeterminate',
+        details: { attemptId: postAttempts[0], environmentId },
+      });
+      expect(
+        await caller.requestDelegation('do the work', clientTurnId),
+      ).toMatchObject({ status: 409 });
+      const changed = await caller.requestDelegation(
+        'different intent',
+        clientTurnId,
+      );
+      expect(changed.status).toBe(409);
+      expect(await changed.json()).toMatchObject({
+        code: 'create_request_conflict',
+      });
+      expect(postAttempts).toHaveLength(1);
+      expect(readAttempts).toHaveLength(0);
+
+      first.delivery.stop();
+      await first.delivery.idle();
+      open.splice(open.indexOf(first), 1);
+      first.store.close();
+
+      credential = 'rotated-grant';
+      const restarted = setup(path, {
+        readChild: async (owner) => {
+          const snapshot = await observeRemoteDelegatedChild(
+            environmentId,
+            owner.taskId,
+            forwarder,
+            owner.remoteAttempt,
+          );
+          return {
+            sessionId: owner.taskId,
+            status: snapshot.status,
+            settlement: readRemoteDelegatedSettlement(snapshot),
+          };
+        },
+      });
+      afterRestart = recover(restarted);
+      afterRestart.start();
+      await afterRestart.idle();
+      expect(readAttempts).toHaveLength(0);
+      expect(restarted.starts).toHaveLength(0);
+      // Simulate the original credential becoming available again.
+      credential = 'first-grant';
+      await vi.advanceTimersByTimeAsync(15_001);
+      await afterRestart.idle();
+      await restarted.delivery.idle();
+      expect(readAttempts).toEqual(postAttempts);
+      expect(restarted.starts).toHaveLength(1);
+      expect(restarted.starts[0]?.parentConversationId).toBe(PARENT);
+      expect(restarted.starts[0]?.text).toContain('the original result');
+      expect(restarted.starts[0]?.text).not.toContain(
+        'the unrelated later result',
+      );
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(postAttempts).toHaveLength(1);
+      expect(readAttempts).toHaveLength(1);
+      expect(settlementReads).toBe(1);
+      expect(restarted.starts).toHaveLength(1);
+    } finally {
+      afterRestart?.stop();
+      await afterRestart?.idle();
       vi.unstubAllGlobals();
       vi.useRealTimers();
     }
