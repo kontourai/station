@@ -718,6 +718,15 @@
       "configKey": "chatReturnBehavior"
     },
     {
+      "id": "reply-signature",
+      "label": "Reply signature",
+      "help": "Fields shown in the reply signature.",
+      "scope": "device",
+      "section": "chat",
+      "route": "/settings?view=chat&highlight=reply-signature",
+      "configKey": "replySignature"
+    },
+    {
       "id": "model-picker-preferences",
       "label": "Model picker preferences",
       "help": "The model picker in your interface orders, hides, and highlights models as you arranged them.",

@@ -25,6 +25,9 @@ const loadConnectedAttachUserInputToTaskButton = () =>
   import('./AttachAnswerToTaskButton').then((module) => ({
     default: module.ConnectedAttachUserInputToTaskButton,
   }));
+const loadReplySignatureCustomization = () =>
+  import('./ReplySignatureCustomization');
+
 const ANSWER_TASK_LABEL = 'Add to Task';
 const ANSWER_TASK_UNAVAILABLE = 'Add to Task is unavailable.';
 
@@ -118,6 +121,7 @@ export interface TurnActionsMenuProps {
     shareContent?: React.ReactNode;
   };
   reasoning?: { content: string };
+  customizeSignature?: boolean;
   /** Opens the menu from the bubble it belongs to (a right-click on it). */
   handleRef?: Ref<OverflowMenuHandle>;
   /**
@@ -136,11 +140,12 @@ export default function TurnActionsMenu({
   onRegenerate,
   provenance,
   reasoning,
+  customizeSignature,
   handleRef,
   inline = false,
 }: TurnActionsMenuProps) {
   const [view, setView] = useState<
-    'closed' | 'menu' | 'picker' | 'provenance' | 'reasoning'
+    'closed' | 'menu' | 'picker' | 'provenance' | 'reasoning' | 'customize'
   >('closed');
   const open = view === 'menu';
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -153,6 +158,7 @@ export default function TurnActionsMenu({
 
   const reasoningWordCount = reasoning ? countWords(reasoning.content) : 0;
   const rowCount =
+    (customizeSignature ? 1 : 0) +
     (provenance ? 1 : 0) +
     (reasoning && reasoningWordCount > 0 ? 1 : 0) +
     (taskTarget ? 1 : 0) +
@@ -215,6 +221,9 @@ export default function TurnActionsMenu({
       />
     ) : null;
     return [
+      customizeSignature
+        ? item('customize', 'Customize', () => setView('customize'))
+        : null,
       provenance
         ? item('provenance', itemRole ? 'Answer details' : 'Provenance', () =>
             setView('provenance'),
@@ -258,6 +267,15 @@ export default function TurnActionsMenu({
 
   const dialogs = (
     <>
+      {view === 'customize' && (
+        <LazyBoundary
+          load={loadReplySignatureCustomization}
+          componentProps={{
+            onClose: closeDialog,
+            returnFocusTarget: triggerRef.current ?? undefined,
+          }}
+        />
+      )}
       {view === 'provenance' && provenance && (
         <Dialog
           title="Provenance"

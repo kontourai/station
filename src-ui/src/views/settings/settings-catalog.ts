@@ -930,6 +930,14 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['chatReturnBehavior'],
   },
   {
+    id: 'reply-signature',
+    title: 'Reply signature',
+    section: 'chat',
+    conditional: 'chat-workspace',
+    keywords: ['reply fields'],
+    configKeys: ['replySignature'],
+  },
+  {
     id: 'model-picker-preferences',
     title: 'Model picker preferences',
     section: 'chat',

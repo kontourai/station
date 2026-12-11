@@ -929,7 +929,6 @@ function MessageBubbleComponent({
   // The answer's per-turn rows: the desktop footer's ⋯ menu, or on a phone
   // rows of the answer sheet itself, below its summary (#4404 A40).
   const showReplySignature =
-    chatWorkspace &&
     isAssistant &&
     !sender &&
     !rowIsLiveTurn &&
@@ -966,6 +965,7 @@ function MessageBubbleComponent({
             onForkFromTurn:
               !isMobile || showReplySignature ? onForkFromTurn : undefined,
             onRegenerate: regenerate,
+            customizeSignature: chatWorkspace && showReplySignature,
             provenance:
               showReplySignature || msg.provenance !== undefined
                 ? {
@@ -1182,6 +1182,21 @@ function MessageBubbleComponent({
       ? (modelIdentity.claims.find((claim) => claim.slot !== 'requested') ??
         modelIdentity.claims[0])
       : undefined;
+  const replySignature = showReplySignature && (
+    <ReplySignature
+      model={
+        answerModel
+          ? answerModel.slot === 'requested'
+            ? `Requested ${answerModel.value}`
+            : answerModel.value
+          : modelIdentity.source === 'metadata-absent' && msg.model
+            ? modelIdentityLabel(msg.model)
+            : undefined
+      }
+      envelope={envelope}
+      customizable={chatWorkspace}
+    />
+  );
   const time =
     isMobile && Number.isFinite(settledAt)
       ? messageTime(settledAt, Date.now())
@@ -1205,6 +1220,7 @@ function MessageBubbleComponent({
       {inlineCopy}
       {inlineBranch}
       {details}
+      {replySignature}
       {time && envelope && (
         <time
           className="message-meta__time"
@@ -1485,9 +1501,11 @@ function MessageBubbleComponent({
               )}
           </>
         )}
+        {!chatWorkspace && !isMobile && replySignature}
       </div>
-      {showReplySignature ||
-      (chatWorkspace && msg.role === 'user' && !sender && !rowIsLiveTurn) ? (
+      {chatWorkspace &&
+      (showReplySignature ||
+        (msg.role === 'user' && !sender && !rowIsLiveTurn)) ? (
         <MessageActionBar
           copy={
             textContent
@@ -1515,21 +1533,7 @@ function MessageBubbleComponent({
                 projectSlug={activeSession.projectSlug}
               />
             )}
-          {showReplySignature && (
-            <ReplySignature
-              model={
-                answerModel
-                  ? answerModel.slot === 'requested'
-                    ? `Requested ${answerModel.value}`
-                    : answerModel.value
-                  : modelIdentity.source === 'metadata-absent' && msg.model
-                    ? modelIdentityLabel(msg.model)
-                    : undefined
-              }
-              envelope={envelope}
-              showTime={!isMobile}
-            />
-          )}
+          {replySignature}
         </MessageActionBar>
       ) : (
         isMobile && !chatWorkspace && mobileDetails

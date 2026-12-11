@@ -33,6 +33,7 @@ import {
   type AccountPreferencesPatch,
 } from '@kontourai/station-contracts/account-preferences';
 import {
+  DEFAULT_REPLY_SIGNATURE,
   DEVICE_SETTINGS_REGISTRY,
   type DeviceSettingDefinition,
   type DeviceSettings,
@@ -269,6 +270,7 @@ const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'autoFloatAgentBrowserSessions',
   ],
   chatDetailsCollapsed: ['setup', 'usage', 'work'],
+  replySignature: Object.keys(DEFAULT_REPLY_SIGNATURE),
   chatRowDetails: [
     'subagents',
     'pullRequests',

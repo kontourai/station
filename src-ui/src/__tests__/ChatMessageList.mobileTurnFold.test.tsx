@@ -24,6 +24,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { setShowEstimatedCosts } from '../lib/cost-formatting';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 
 const { mobile, windowEvents } = vi.hoisted(() => ({
   mobile: { current: true },
@@ -500,7 +501,8 @@ describe('transcript: one work row per settled turn', () => {
         name: 'Reply signature',
       });
       expect(within(signature).getByText('Opus 4.5')).toBeTruthy();
-      expect(within(signature).getByText('1,500 tokens')).toBeTruthy();
+      expect(within(signature).queryByText('1,500 tokens')).toBeNull();
+      expect(within(signature).queryByRole('time')).toBeNull();
       expect(within(signature).getByText(expectedCost)).toBeTruthy();
       try {
         act(() => setShowEstimatedCosts(false));
@@ -518,13 +520,41 @@ describe('transcript: one work row per settled turn', () => {
       expect(
         await screen.findByRole('menuitem', { name: 'Answer details' }),
       ).toBeTruthy();
+
+      if (_source === 'estimate') {
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Customize' }));
+        const dialog = await screen.findByRole('dialog', {
+          name: 'Reply signature',
+        });
+        try {
+          for (const [label, value] of [
+            ['Model', 'Opus 4.5'],
+            ['Cost', expectedCost],
+            ['Duration', '1m 52s'],
+            ['Tokens', '1,500 tokens'],
+            ['Time of day', undefined],
+          ] as const) {
+            const toggle = within(dialog).getByRole('switch', { name: label });
+            const chip = () =>
+              value
+                ? within(signature).queryByText(value)
+                : within(signature).queryByRole('time');
+            const wasVisible = Boolean(chip());
+            fireEvent.click(toggle);
+            expect(Boolean(chip())).toBe(!wasVisible);
+            fireEvent.click(toggle);
+            expect(Boolean(chip())).toBe(wasVisible);
+          }
+        } finally {
+          act(() => deviceSettingsStore.reset('replySignature'));
+        }
+      }
     },
   );
 
-  test('shows the desktop settle time when the engine supplied no model or usage', async () => {
+  test('shows actions on settled replies without measured fields', async () => {
     mobile.current = false;
     const turnId = 'unmeasured-reply';
-    const settledAt = '2026-10-06T09:01:53.000Z';
     windowEvents.current = [
       runtimeEvent({
         method: 'content.text-delta',
@@ -532,7 +562,7 @@ describe('transcript: one work row per settled turn', () => {
         itemId: 'reply-text',
         delta: 'Ready for review.',
       }),
-      runtimeEvent({ method: 'turn.completed', turnId, createdAt: settledAt }),
+      runtimeEvent({ method: 'turn.completed', turnId }),
     ];
     render(
       <ChatWorkspacePreviewContext.Provider
@@ -545,9 +575,11 @@ describe('transcript: one work row per settled turn', () => {
     );
     await screen.findByText('Ready for review.');
     const signature = screen.getByRole('group', { name: 'Reply signature' });
-    const time = within(signature).getByRole('time');
-    expect(time.getAttribute('datetime')).toBe(settledAt);
-    expect(signature.textContent).toBe(time.textContent);
+    expect(signature.textContent).toBe('');
+    expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'More answer actions' }),
+    ).toBeTruthy();
   });
 
   test('a call still waiting on a grant stays visible and answers its request through the sheet outside the fold', async () => {
