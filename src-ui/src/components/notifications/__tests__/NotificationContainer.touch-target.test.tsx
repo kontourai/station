@@ -86,6 +86,16 @@ vi.mock('../../../contexts/ToastContext', async (importOriginal) => ({
 vi.mock('../../../contexts/ActiveChatsContext', () => ({
   useActiveChatIds: () => [],
 }));
+vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../contexts/ApiBaseContext')
+  >()),
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'https://station.test',
+    authorityKey: 'approval-geometry',
+    isCurrent: () => true,
+  }),
+}));
 vi.mock('../../../contexts/NavigationContext', () => {
   // NavigationContext publishes two read hooks: `useNavigation` (subscribes to
   // the store, optionally through a selector) and `useNavigationActions` (the

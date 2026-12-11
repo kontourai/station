@@ -140,8 +140,10 @@ describe('approval toast inspection', () => {
     });
     const tree = () => (
       <QueryClientProvider client={client}>
-        <main>Conversation</main>
-        <NotificationContainer />
+        <main>
+          Conversation
+          <NotificationContainer />
+        </main>
       </QueryClientProvider>
     );
     const view = render(tree());
@@ -185,13 +187,12 @@ describe('approval toast inspection', () => {
   });
 
   test('a decision receipt survives removal of the last approval toast and a failed refresh', async () => {
-    let finish!: (response: Response) => void;
+    const decision = Promise.withResolvers<Response>();
+    let refetchFails = false;
     const fetch = vi.fn(async (_url: unknown, init?: RequestInit) =>
       init?.method === 'POST'
-        ? new Promise<Response>((resolve) => {
-            finish = resolve;
-          })
-        : finish
+        ? decision.promise
+        : refetchFails
           ? new Response(null, { status: 503 })
           : reply(open),
     );
@@ -199,15 +200,22 @@ describe('approval toast inspection', () => {
     const { opener, dialog, approve, client, refresh } = await inspect();
     approve.focus();
     fireEvent.click(approve);
-    await waitFor(() => expect(finish).toBeTypeOf('function'));
+    await waitFor(() =>
+      expect(fetch.mock.calls.some((call) => call[1]?.method === 'POST')).toBe(
+        true,
+      ),
+    );
     notifications = [];
     refresh();
     expect(opener.isConnected).toBe(false);
     expect(screen.getByRole('dialog', { name: 'Inspect request' })).toBe(
       dialog,
     );
+    refetchFails = true;
     await act(async () =>
-      finish(reply(null, { receipt: { commandId: 'fixture-receipt' } })),
+      decision.resolve(
+        reply(null, { receipt: { commandId: 'fixture-receipt' } }),
+      ),
     );
     expect(await within(dialog).findByText('Decision accepted.')).toBeTruthy();
     const queryKey = attentionRequestQueryKey(
