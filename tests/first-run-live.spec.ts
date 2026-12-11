@@ -772,7 +772,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
     await expect(taskDialog).toBeHidden();
     await openTaskSwitcher('reopened to read back the restored selection');
     await expect(originalChat).toHaveAttribute('aria-current', 'true');
-    await taskDialog
+    await chatDock
       .getByRole('button', { name: 'Actions for Chats', exact: true })
       .click();
     await page
