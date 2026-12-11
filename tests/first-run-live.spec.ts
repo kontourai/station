@@ -716,7 +716,8 @@ test('phone first run recovers from no provider to a real streamed reply', async
     const currentChat = new URL(page.url()).searchParams.get('chat');
     expect(currentChat).toBeTruthy();
     const taskSwitcher = page.getByRole('button', {
-      name: /^(Inbox|Back to chat)$/,
+      name: 'Chats',
+      exact: true,
     });
     // Await the inbox's lazy boundary before acting on its rows.
     const openTaskSwitcher = async (occasion: string) => {
@@ -771,8 +772,11 @@ test('phone first run recovers from no provider to a real streamed reply', async
     await expect(taskDialog).toBeHidden();
     await openTaskSwitcher('reopened to read back the restored selection');
     await expect(originalChat).toHaveAttribute('aria-current', 'true');
+    await taskDialog
+      .getByRole('button', { name: 'Actions for Chats', exact: true })
+      .click();
     await page
-      .getByRole('button', { name: 'Back to chat', exact: true })
+      .getByRole('menuitem', { name: 'Back to chat', exact: true })
       .click();
 
     await expect(page.getByText(REPLY, { exact: true })).toBeVisible();
