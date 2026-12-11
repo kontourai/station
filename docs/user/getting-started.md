@@ -885,11 +885,12 @@ holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
 with a recorded patch, choose **Open turn patch** to review it under Changes.
 
 To change engines, open **Agent & model**, choose **Agent**, and select an Agent
-that uses the engine you want. **Switch agent** shows what carries over and
+that uses the engine you want. **Switch agent** explains what carries over and
 what starts fresh. With **Stage chat Agent changes** enabled,
 confirm the change and send your next message when you are ready. With that
-preview off, confirming starts the switch right away. Use **/model** to pick
-a model on the current engine.
+preview off, you can change the destination model in **Switch agent**, and
+confirming starts the switch right away. Use **/model** to pick a model on the
+current engine.
 
 ### Open a side chat
 

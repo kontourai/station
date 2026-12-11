@@ -929,7 +929,9 @@ that could adopt it. See the
    Unknown custody explains why Station cannot assign the stop. In Session
    detail, **Release and remove** can remove the parent's unknown cleanup after
    explicit confirmation that child processes may still be running and will no
-   longer be tracked by this Session. Child history stays available; this action
+   longer be tracked by this Session. The record and its cleanup controls scroll
+   together above the composer. After release succeeds, the Chat dock closes the
+   removed record and refreshes the session lists. Child history stays available; this action
    never claims that the child stopped. Known owners and changed custody refuse
    release. Unknown probing backs off for 30 seconds, with at most 64 entries
    checked per maintenance pass; an explicit command requests a fresh check.

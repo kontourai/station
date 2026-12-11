@@ -24,6 +24,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -217,8 +218,23 @@ function glyphPath(Glyph: React.ComponentType<{ className?: string }>) {
   return /\sd="([^"]+)"/.exec(renderToStaticMarkup(<Glyph />))?.[1];
 }
 
-function rowFor(labelStart: string): HTMLElement {
-  const label = screen
+function openToolDetails(summary: HTMLElement): HTMLElement {
+  fireEvent.click(summary);
+  const details = document.getElementById(
+    summary.getAttribute('aria-controls') ?? '',
+  );
+  if (
+    !details ||
+    !summary.closest('.tool-call-batch')?.contains(details) ||
+    details.hidden
+  ) {
+    throw new Error('Expected expanded inline tool details');
+  }
+  return details;
+}
+
+function rowFor(details: HTMLElement, labelStart: string): HTMLElement {
+  const label = within(details)
     .getAllByText((content, element) =>
       Boolean(
         element?.classList.contains('tool-call__label') &&
@@ -302,31 +318,32 @@ describe('ACP (OpenCode) tool rows', () => {
     ];
     await renderTranscript();
 
-    // The settled turn's calls fold into one activity row; its sheet lists them.
-    fireEvent.click(
+    // The settled turn's activity row reveals its calls inline.
+    const details = openToolDetails(
       await screen.findByRole('button', { name: /Ran 5 commands/i }),
     );
-    await screen.findByRole('dialog');
     const terminal = glyphPath(TerminalGlyph);
     // #4266: the engine's description leads; the command follows it.
-    await waitFor(() => expect(rowFor('List processes · echo')).toBeTruthy());
+    await waitFor(() =>
+      expect(rowFor(details, 'List processes · echo')).toBeTruthy(),
+    );
     // Item 1: the command's own text, flags and all.
-    expect(rowFor('List processes · echo').textContent).toContain(
+    expect(rowFor(details, 'List processes · echo').textContent).toContain(
       'ps -o pid,lstart,etime,rss,cmd',
     );
     // Item 2: a command that writes a file is a command, not "Read"/"Search".
-    expect(rowFor('Fetch the file · cd /tmp && gh api').textContent).toContain(
-      'base64 -d > gsd.mjs',
-    );
     expect(
-      rowFor('Check the tree · git status --short; echo; grep'),
+      rowFor(details, 'Fetch the file · cd /tmp && gh api').textContent,
+    ).toContain('base64 -d > gsd.mjs');
+    expect(
+      rowFor(details, 'Check the tree · git status --short; echo; grep'),
     ).toBeTruthy();
     // Item 4: leading env assignments give way to the command; `--` and the
     // hyphenated path survive.
     expect(
-      rowFor('Gate · npm run gate:for -- Dockerfile').textContent,
+      rowFor(details, 'Gate · npm run gate:for -- Dockerfile').textContent,
     ).toContain('docs/user/getting-started.md');
-    expect(rowFor('List · ls -la /tmp')).toBeTruthy();
+    expect(rowFor(details, 'List · ls -la /tmp')).toBeTruthy();
     for (const label of [
       'List processes · echo',
       'Fetch the file · cd /tmp',
@@ -334,7 +351,7 @@ describe('ACP (OpenCode) tool rows', () => {
       'Gate · npm run gate:for',
       'List · ls -la',
     ]) {
-      expect(rowGlyph(rowFor(label)), label).toBe(terminal);
+      expect(rowGlyph(rowFor(details, label)), label).toBe(terminal);
     }
     expect(screen.queryByText(/^(Read|Searched|Used) /)).toBeNull();
   });
@@ -364,16 +381,21 @@ describe('ACP (OpenCode) tool rows', () => {
     ];
     await renderTranscript();
 
-    fireEvent.click(
+    const details = openToolDetails(
       await screen.findByRole('button', {
         name: /Read 1 file, edited 1 file, ran 1 search/i,
       }),
     );
-    await screen.findByRole('dialog');
-    await waitFor(() => expect(rowFor('Edited bgp.mjs')).toBeTruthy());
-    expect(rowGlyph(rowFor('Edited bgp.mjs'))).toBe(glyphPath(EditGlyph));
-    expect(rowGlyph(rowFor('Read app.tsx'))).toBe(glyphPath(DocumentGlyph));
-    expect(rowGlyph(rowFor('Searched version'))).toBe(glyphPath(SearchGlyph));
+    await waitFor(() => expect(rowFor(details, 'Edited bgp.mjs')).toBeTruthy());
+    expect(rowGlyph(rowFor(details, 'Edited bgp.mjs'))).toBe(
+      glyphPath(EditGlyph),
+    );
+    expect(rowGlyph(rowFor(details, 'Read app.tsx'))).toBe(
+      glyphPath(DocumentGlyph),
+    );
+    expect(rowGlyph(rowFor(details, 'Searched version'))).toBe(
+      glyphPath(SearchGlyph),
+    );
     expect(screen.queryByText(/\.\.\/\.\.\//)).toBeNull();
     expect(glyphPath(PlugGlyph)).not.toBe(glyphPath(TerminalGlyph));
   });

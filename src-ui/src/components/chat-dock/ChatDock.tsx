@@ -7112,6 +7112,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     chatFontSize,
                                     originLabel: importedOrigin,
                                     showOrigin: isMobile,
+                                    onRemoved: () => {
+                                      closeImportedSession();
+                                      if (isMobile) setMobileInboxOpen(true);
+                                      invalidate(
+                                        orchestrationQueries.sessions()
+                                          .queryKey,
+                                      );
+                                      invalidate(
+                                        conversationQueries.inventory()
+                                          .queryKey,
+                                      );
+                                    },
                                     onContinueInDock: (
                                       id: string,
                                       isCurrent: () => boolean,

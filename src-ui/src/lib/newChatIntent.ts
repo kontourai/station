@@ -289,13 +289,13 @@ const DOCK_LISTEN_FRAMES = 90;
  */
 export function openNewChatDraft(
   intent: NewChatIntent,
-  showChat: () => void,
+  showChat: (() => void) | undefined,
   frames = DOCK_LISTEN_FRAMES,
   isCurrent = () => true,
 ): Promise<boolean> {
   if (!isCurrent()) return Promise.resolve(false);
   if (dispatchNewChatIntent(intent)) return Promise.resolve(true);
-  showChat();
+  showChat?.();
   return new Promise((resolve) => {
     let waited = 0;
     const retry = () => {

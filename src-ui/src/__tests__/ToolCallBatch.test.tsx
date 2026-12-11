@@ -4,7 +4,7 @@ import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
  * @vitest-environment jsdom
  */
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   ChatWorkspacePreviewContext,
@@ -170,7 +170,7 @@ describe('ToolCallBatch', () => {
     expect(button.tagName).toBe('BUTTON');
   });
 
-  test('with Chat workspace off, the summary opens the tool call sheet', () => {
+  test('with Chat workspace off, the summary toggles its inline details', () => {
     const run = runFor([
       {
         type: 'tool-invocation',
@@ -201,17 +201,16 @@ describe('ToolCallBatch', () => {
     expect(screen.queryByTestId('tool-call-detail-0')).toBeNull();
 
     const trigger = screen.getByRole('button', { name: summary });
-    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
     fireEvent.click(trigger);
-
-    const sheet = within(screen.getByRole('dialog'));
-    expect(sheet.getByTestId('tool-call-detail-0')).toBeTruthy();
-    expect(sheet.getByTestId('tool-call-detail-1')).toBeTruthy();
-    expect(sheet.getByTestId('tool-call-detail-2')).toBeTruthy();
-    fireEvent.click(
-      sheet.getByRole('button', { name: 'Close tool call details' }),
-    );
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('tool-call-detail-0')).toBeTruthy();
+    expect(screen.getByTestId('tool-call-detail-1')).toBeTruthy();
+    expect(screen.getByTestId('tool-call-detail-2')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('tool-call-detail-0')).toBeNull();
   });
 
   test('a single-call run renders the plain call detail with no batch button', () => {
