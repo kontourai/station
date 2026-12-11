@@ -1701,7 +1701,9 @@ describe('persistent runner policy', () => {
     const workflow = readWorkflowDocuments().find(
       (entry) => entry.file === file,
     );
-    if (!workflow) throw new Error('Expected the Cold Home A/A workflow');
+    if (!workflow?.document || typeof workflow.document !== 'object') {
+      throw new Error('Expected the Cold Home A/A workflow');
+    }
     expect(persistentRunnerPolicyFindings([workflow])).toEqual([]);
     expect(
       persistentRunnerPolicyFindings([
