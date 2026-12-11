@@ -16,7 +16,6 @@ import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { RefreshGlyph } from '../icons/Glyph';
 import {
   LiveStatusGlyph,
-  type LiveStatusGlyphKind,
   trackPageVisibilityForStatusMotion,
 } from '../status/LiveStatusGlyph';
 import './ListRefresh.css';
@@ -163,18 +162,8 @@ export function ListRefreshStatus({
       : phase === 'idle' && updating && showBackground
         ? 'updating'
         : 'idle';
-  const label = {
-    idle: '',
-    updating: activity,
-    refreshing: activity,
-    done: 'Updated',
-  }[state];
-  const glyphs: Record<typeof state, LiveStatusGlyphKind> = {
-    idle: 'idle',
-    updating: 'working',
-    refreshing: 'working',
-    done: 'done',
-  };
+  const done = state === 'done';
+  const label = done ? 'Updated' : activity;
 
   return (
     <div className="list-refresh__status" aria-live="polite" aria-atomic="true">
@@ -186,7 +175,7 @@ export function ListRefreshStatus({
           title={glyphOnly ? label : undefined}
           aria-hidden={state === 'updating' || undefined}
         >
-          <LiveStatusGlyph kind={glyphs[state]} />
+          <LiveStatusGlyph kind={done ? 'done' : 'working'} />
           <span className={glyphOnly ? 'sr-only' : undefined}>{label}</span>
         </div>
       )}
