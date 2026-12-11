@@ -462,7 +462,7 @@ describe('another agent’s message in the recipient’s transcript (#3419)', ()
           sessionId: SENDER_THREAD,
           title: 'Check the Inbox row',
           engine: 'claude',
-          requestKey: 'wake-1',
+          requestKey: 'delegation-result:dr-wake-1',
         },
         't1',
       ),
@@ -500,7 +500,10 @@ describe('another agent’s message in the recipient’s transcript (#3419)', ()
       name: 'Open Check the Inbox row, the Session that sent this message',
     });
     expect(senderLink.getAttribute('href')).toBe(
-      `/?surface=chat&session=${SENDER_THREAD}`,
+      `/?surface=chat&session=${SENDER_THREAD}&messageSession=${SENDER_THREAD}&messageDirection=sent&messageRequest=delegation-result%3Adr-wake-1`,
+    );
+    expect(rows[1]?.querySelector('a')?.getAttribute('href')).toBe(
+      '/?surface=chat&session=other-sender',
     );
   });
 
