@@ -8,7 +8,11 @@ import {
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
 import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
-import { useAttentionQuery } from '@kontourai/station-sdk';
+import {
+  telemetry,
+  useAttentionQuery,
+  useEngineConnectionsQuery,
+} from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterHomeStartPaint } from '../../app-shell/after-home-paint';
@@ -30,6 +34,8 @@ import { recordStationUse } from '../../lib/stationSwitcher';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
+import { resolveAgentExecution } from '../../utils/execution';
+import { selectHelpPromptTarget } from '../agent-selection-policy';
 import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
@@ -69,6 +75,21 @@ const loadNotificationHistory = () =>
 const loadOverflowMenu = () =>
   import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
 
+// Home's composer shares these dependencies with Help.
+const helpLaunch = {
+  useEngineConnections: () => useEngineConnectionsQuery().data,
+  selectTarget: selectHelpPromptTarget,
+  resolveExecution: resolveAgentExecution,
+  track: (
+    outcome: 'no-target' | 'launched' | 'send-failed',
+    projectScoped: boolean,
+  ) =>
+    telemetry.track('ui.chat.entry', {
+      source: 'header-help',
+      outcome,
+      projectScoped: Number(projectScoped),
+    }),
+};
 interface HeaderActionsProps {
   currentView?: NavigationView;
   showHelp: boolean;
@@ -667,6 +688,7 @@ export function HeaderActions({
             isOpen: showHelp,
             currentView,
             onClose: onCloseHelp,
+            launch: helpLaunch,
             returnFocusTarget: helpOpener ?? null,
           }}
           pending={showHelp ? <HelpMenuPending /> : null}

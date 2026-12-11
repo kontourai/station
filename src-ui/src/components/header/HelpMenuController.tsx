@@ -1,12 +1,12 @@
-import { telemetry, useEngineConnectionsQuery } from '@kontourai/station-sdk';
+import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { getPathForView } from '../../app-shell/routing';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useLaunchChat } from '../../hooks/useActiveChatSessions';
 import type { NavigationView } from '../../types';
-import { resolveAgentExecution } from '../../utils/execution';
-import { selectHelpPromptTarget } from '../agent-selection-policy';
+import type { resolveAgentExecution } from '../../utils/execution';
+import type { selectHelpPromptTarget } from '../agent-selection-policy';
 import { HelpMenu } from './HelpMenu';
 import { getHelpPrompts } from './help-prompts';
 import { getHeaderBreadcrumb } from './utils';
@@ -15,6 +15,7 @@ export default function HelpMenuController({
   isOpen,
   currentView,
   onClose,
+  launch,
   returnFocusTarget,
 }: {
   isOpen: boolean;
@@ -22,33 +23,34 @@ export default function HelpMenuController({
   onClose: () => void;
   /** Where focus goes on close, when the control that opened Help is gone. */
   returnFocusTarget?: HTMLElement | null;
+  launch: {
+    useEngineConnections: () => ConnectionConfig[] | undefined;
+    selectTarget: typeof selectHelpPromptTarget;
+    resolveExecution: typeof resolveAgentExecution;
+    track: (
+      outcome: 'no-target' | 'launched' | 'send-failed',
+      projectScoped: boolean,
+    ) => void;
+  };
 }) {
   const { apiBase } = useApiBase();
   const { navigate } = useNavigationActions();
   const agents = useAgents();
-  const agentConnections = useEngineConnectionsQuery().data ?? [];
+  const agentConnections = launch.useEngineConnections() ?? [];
   const launchChat = useLaunchChat(apiBase);
   const projectSlug = getHeaderBreadcrumb(currentView)?.projectSlug;
-
-  function track(outcome: 'no-target' | 'launched' | 'send-failed') {
-    telemetry.track('ui.chat.entry', {
-      source: 'header-help',
-      outcome,
-      projectScoped: Number(Boolean(projectSlug)),
-    });
-  }
 
   function handleHelpPrompt(prompt: string) {
     onClose();
     // A Project-owned agent is eligible only in that Project.
-    const chatTarget = selectHelpPromptTarget({
+    const chatTarget = launch.selectTarget({
       agents,
       agentConnections,
       selectedProjectSlug: projectSlug,
     });
     if (!chatTarget) {
       navigate(getPathForView({ type: 'connections-engines' })!);
-      track('no-target');
+      launch.track('no-target', Boolean(projectSlug));
       return;
     }
     void launchChat(
@@ -57,10 +59,10 @@ export default function HelpMenuController({
       prompt,
       projectSlug,
       undefined,
-      resolveAgentExecution(chatTarget),
+      launch.resolveExecution(chatTarget),
     ).then(
-      () => track('launched'),
-      () => track('send-failed'),
+      () => launch.track('launched', Boolean(projectSlug)),
+      () => launch.track('send-failed', Boolean(projectSlug)),
     );
   }
 
