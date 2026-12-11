@@ -1,6 +1,11 @@
 import { environmentId } from '@kontourai/station-contracts/execution-target';
 import { z } from 'zod/v3';
-import type { ProjectRecoveryScope } from './project-onboarding-recovery';
+import {
+  type ProjectRecoveryScope,
+  readProjectCloneRecovery,
+  removeProjectCloneRecovery,
+  writeProjectCloneRecovery,
+} from './project-onboarding-recovery';
 
 const cloneSetupSchema = z
   .object({
@@ -22,18 +27,10 @@ const cloneSetupSchema = z
 type CloneSetup = z.infer<typeof cloneSetupSchema>;
 export type NewProjectCloneDraft = Omit<CloneSetup, 'requestId'>;
 
-function cloneSetupKey(scope: ProjectRecoveryScope): string {
-  return JSON.stringify([
-    'new-project-clone',
-    scope.apiBase,
-    scope.draftRecoveryKey ?? scope.authorityKey,
-  ]);
-}
-
 export function readNewProjectClone(
   scope: ProjectRecoveryScope,
 ): CloneSetup | undefined {
-  const raw = localStorage.getItem(cloneSetupKey(scope));
+  const raw = readProjectCloneRecovery(scope);
   if (!raw) return undefined;
   if (raw.length > 65536) throw new Error('Saved clone exceeds its bound.');
   return cloneSetupSchema.parse(JSON.parse(raw));
@@ -46,7 +43,7 @@ export function writeNewProjectClone(
   const serialized = JSON.stringify(cloneSetupSchema.parse(setup));
   if (serialized.length > 65536)
     throw new Error('Clone setup exceeds its bound.');
-  localStorage.setItem(cloneSetupKey(scope), serialized);
+  writeProjectCloneRecovery(scope, serialized);
 }
 
 export function removeNewProjectClone(
@@ -54,5 +51,5 @@ export function removeNewProjectClone(
   id?: string,
 ): void {
   if (!id || readNewProjectClone(scope)?.requestId === id)
-    localStorage.removeItem(cloneSetupKey(scope));
+    removeProjectCloneRecovery(scope);
 }
