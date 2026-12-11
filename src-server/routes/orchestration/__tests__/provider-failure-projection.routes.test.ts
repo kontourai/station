@@ -314,8 +314,14 @@ describe('foreground patch comment delivery', () => {
       );
       if (!comment) throw new Error('Patch comment fixture was not stored');
       const readComment = () => store.list(scope, observation.revision)[0];
-      const dispatched = Promise.withResolvers<void>();
-      const settle = Promise.withResolvers<void>();
+      let signalDispatch!: () => void;
+      const dispatched = new Promise<void>((resolve) => {
+        signalDispatch = resolve;
+      });
+      let releaseDispatch!: () => void;
+      const dispatchReleased = new Promise<void>((resolve) => {
+        releaseDispatch = resolve;
+      });
       const app = new Hono();
       app.use('*', async (c, next) => {
         setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
@@ -340,8 +346,8 @@ describe('foreground patch comment delivery', () => {
           },
           executeForegroundMessage: async (request) => {
             expect(request.personAuthored).toBe(true);
-            dispatched.resolve();
-            await settle.promise;
+            signalDispatch();
+            await dispatchReleased;
             if (outcome === 'refused') throw new ProviderSessionStartingError();
             return {
               conversationId: body.conversationId,
@@ -380,15 +386,15 @@ describe('foreground patch comment delivery', () => {
       try {
         expect(
           await Promise.race([
-            dispatched.promise.then(() => 'dispatched'),
-            response.then(
+            dispatched.then(() => 'dispatched'),
+            Promise.resolve(response).then(
               async (early) => `HTTP ${early.status}: ${await early.text()}`,
             ),
           ]),
         ).toBe('dispatched');
         expect(readComment()).toEqual(comment);
       } finally {
-        settle.resolve();
+        releaseDispatch();
       }
       expect((await response).status).toBe(outcome === 'refused' ? 400 : 200);
       expect(readComment()).toEqual(
