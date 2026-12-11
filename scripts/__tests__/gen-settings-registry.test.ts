@@ -230,6 +230,7 @@ const DECLARED_SCOPE: ReadonlyMap<string, string> = new Map(
 );
 
 const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
+  'account-status': 'account',
   'account-preference-sync': 'account',
   'chat-default-send-mode': 'account',
   // On the account preferences page, but stored on the Station (`userProfile`).
@@ -322,6 +323,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'show-estimated-costs': 'device',
   'checkout-stale-after-commits': 'station',
   'checkout-stale-after-days': 'station',
+  'chat-dock-position': 'device',
   'chat-dock-auto-hide': 'account',
   'chat-auto-float-browser': 'device',
   'diff-style': 'account',
