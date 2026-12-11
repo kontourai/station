@@ -1,0 +1,27 @@
+{
+  "revision": "9319752573f7147b0900400dfe2f938040026cbf",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the shell provider wiring. Warning visibility uses the existing feature-preview lookup without adding requests or changing routes, layout, placement, Developer navigation, or delivery subscriptions.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed the shell provider wiring. Warning visibility uses the existing feature-preview lookup without adding requests or changing routes, layout, placement, Developer navigation, or delivery subscriptions.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the shell provider wiring. Warning visibility uses the existing feature-preview lookup without adding requests or changing routes, layout, placement, Developer navigation, or delivery subscriptions.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the shell provider wiring. Warning visibility uses the existing feature-preview lookup without adding requests or changing routes, layout, placement, Developer navigation, or delivery subscriptions.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the live-update condition identity and Station details projection. A reachable Station can show a stream recovery warning. Connection failures keep their recovery controls.","inputs":["src-ui/src/contexts/banner-store.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed preview-enabled Station details cases for decision failures and live-update disruptions. The warning hides across catch-up, clears from Settings after recovery, and returns on the next disruption.","inputs":["src-ui/src/__tests__/ConnectionBannerSource.test.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the allowance warning fixtures and preview setup. The retained usage and provider reason remain available, and engine connection and readiness journeys retain their established controls.","inputs":["src-ui/src/__tests__/EngineAccountOverview.test.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the new checkout case and retained existing Project settings fixtures. The changes cover preview-gated warning visibility and do not alter knowledge or other settings journeys.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed update offer and error branches. The launch announcement can be hidden by the observed mobile version. Release-feed validation, endpoint trust, and update execution retain their existing contract. Local test execution was slot-blocked.","inputs":["src-ui/src/__tests__/CoreUpdateLaunchCheck.test.tsx"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed update offer and error branches. The launch announcement can be hidden by the observed mobile version. Release-feed validation, endpoint trust, and update execution retain their existing contract. Local test execution was slot-blocked.","inputs":["src-ui/src/__tests__/CoreUpdateLaunchCheck.test.tsx"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed update offer and error branches. The launch announcement can be hidden by the observed mobile version. Release-feed validation, endpoint trust, and update execution retain their existing contract. Local test execution was slot-blocked.","inputs":["src-ui/src/__tests__/CoreUpdateLaunchCheck.test.tsx"]}
+  ]
+}
