@@ -4,6 +4,7 @@ import { useDockSlotDevice } from '../../hooks/useIsMobile';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { SearchGlyph } from '../icons/Glyph';
+import { useChatRowDetailActions } from '../inbox-row/ChatRowDetails';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -42,6 +43,7 @@ export function MobileInboxTools({
   activity?: ReactNode;
 }) {
   const { viewportWidth } = useDockSlotDevice();
+  const rowDetailActions = useChatRowDetailActions();
   const [filters, setFilters] = useState(false);
   const [query, setQuery] = useState('');
   const [station, setStation] = useState('all');
@@ -138,6 +140,7 @@ export function MobileInboxTools({
           ...(onBack
             ? [{ key: 'chat', label: 'Back to chat', onSelect: onBack }]
             : []),
+          ...rowDetailActions,
         ]}
       />
       {filters && (

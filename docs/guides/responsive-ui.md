@@ -415,12 +415,13 @@ is known, the slot shows `quiet 5m`. The hover card shows the same durations
 as the row. Screen readers get the durations in words.
 
 With the Chat workspace preview on, Chats rows put the project and run time
-above the title. Another machine, a branch that differs from its recorded
-comparison base, and a failure reason appear below the title when available.
-**Row details** in the list chooses which indicators appear at the lower right.
-The choice is saved on this device. Issues and browser tabs are optional reads
-and start off. The phone layout uses one line for the title and keeps approvals
-and swipe actions in the list.
+above a title that can wrap to two lines. The chat’s recorded Station, a
+branch that differs from its recorded comparison base, and a failure reason
+appear below the title when available. On desktop, open **Row details** from
+the Chats toolbar. On phones, find the same choices under **Actions for
+Chats**. These choices control the indicators at the lower right and are
+saved on this device. Issues and browser tabs are optional reads and start
+off. Approvals and swipe actions remain in the phone list.
 
 A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
 appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list. This list replaces the title-triggered Chats and tasks sheet

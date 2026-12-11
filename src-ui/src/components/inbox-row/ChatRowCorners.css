@@ -140,25 +140,11 @@
   --inbox-row-title-size: var(--k-text-lg);
 }
 
-.inbox-row.chat-row--phone
-  .inbox-row__title[data-title]
-  > .inbox-row__title-text,
-.inbox-row.chat-row--phone .inbox-row__title[data-title]::after {
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.chat-row-details-trigger.action-overflow__trigger--labelled {
-  align-self: flex-end;
-  min-block-size: var(
-    --touch-target-min,
-    calc(var(--k-space-6) + var(--k-space-1))
-  );
-}
-
-.chat-row-details-trigger svg {
-  inline-size: var(--k-space-3);
-  block-size: var(--k-space-3);
+.inbox-row.chat-row .inbox-row__title[data-title] > .inbox-row__title-text,
+.inbox-row.chat-row .inbox-row__title[data-title]::after {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
