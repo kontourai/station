@@ -886,9 +886,10 @@ and offers quick controls for reasoning and tool details. The inspector also
 holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
 with a recorded patch, choose **Open turn patch** to review it under Changes.
 
-To change engines, open the composer's model picker and choose a model under
-**Switches agent**. **Switch agent** shows what carries over and what starts
-fresh. With **Stage chat Agent changes** enabled,
+To change engines, open **Agent & model** in the composer. Choose the
+destination Agent, then select a model from that Agent's list.
+**Switch agent** shows what carries over and what starts fresh. With
+**Stage chat Agent changes** enabled,
 confirm the change and send your next message when you are ready. With that
 preview off, confirming starts the switch right away. Use **/model** to pick
 a model on the current engine.
