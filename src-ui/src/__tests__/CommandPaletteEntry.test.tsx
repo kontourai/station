@@ -41,7 +41,8 @@ const startup = vi.hoisted(() => ({
   onHandoff: undefined as (() => void) | undefined,
 }));
 
-vi.mock('../lib/startup-presentation', () => ({
+vi.mock('../lib/startup-presentation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/startup-presentation')>()),
   initialStartupIsActive: () => startup.active,
   afterInitialStartup: (callback: () => void) => {
     startup.onHandoff = callback;
@@ -257,10 +258,10 @@ describe('CommandPaletteEntry (#4694)', () => {
 
     // JSDOM cannot give the native launch dialog exclusive browser focus.
     search.blur();
-    expect(search).not.toHaveFocus();
+    expect(document.activeElement).not.toBe(search);
     startup.active = false;
     act(() => startup.onHandoff?.());
-    expect(search).toHaveFocus();
+    expect(document.activeElement).toBe(search);
   });
 
   test('the pill opens a keyboard-contained palette and Escape returns focus to it', async () => {
