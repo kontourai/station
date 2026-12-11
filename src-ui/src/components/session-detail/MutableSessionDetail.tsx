@@ -359,12 +359,29 @@ export function MutableSessionDetail({
       : []),
   ];
 
+  const headerScrollsWithCleanup = session.ownedWork?.state === 'unknown';
+  const detailHeader = (
+    <SessionDetailHeader
+      session={session}
+      agents={agents}
+      title={title}
+      meta={meta}
+      isStopped={isStopped}
+      connected={livePhase === 'caught-up'}
+      connectionLabel={connectionLabel}
+      currentActivity={currentTool ? `Using ${currentTool}` : undefined}
+      onOpenInChat={openInChat}
+      menuActions={menuActions}
+    />
+  );
+
   return (
     <section
       className={`sessions-detail${viewportIsCompact ? ' sessions-detail--viewport-compact' : ''}`}
       data-testid="session-detail"
       style={visualViewport.style}
     >
+      {!headerScrollsWithCleanup && detailHeader}
       <ConversationBody
         density="record"
         connection={connection}
@@ -400,18 +417,7 @@ export function MutableSessionDetail({
         }
         beforeTranscript={
           <>
-            <SessionDetailHeader
-              session={session}
-              agents={agents}
-              title={title}
-              meta={meta}
-              isStopped={isStopped}
-              connected={livePhase === 'caught-up'}
-              connectionLabel={connectionLabel}
-              currentActivity={currentTool ? `Using ${currentTool}` : undefined}
-              onOpenInChat={openInChat}
-              menuActions={menuActions}
-            />
+            {headerScrollsWithCleanup && detailHeader}
             <SessionDetailErrors
               failureText={failureText}
               failureNote={failureNote}
