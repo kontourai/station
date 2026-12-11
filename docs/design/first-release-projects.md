@@ -160,7 +160,7 @@ On a phone: The status button goes full width (44px), with Share and ⋯ beside 
    | --- | --- |
    | Checking | Wait for the reads |
    | Enablement unsupported | Update Station |
-   | Enablement unavailable | "Sharing isn't available from here." · **Sharing settings** (`/settings?view=system`) |
+   | Enablement unavailable | "Sharing isn't available from here." · **Sharing settings** (`/settings?view=system&highlight=project-sharing`) |
    | Sharing off, direct enablement | Project settings › People |
    | Sharing off, operator sign-in | Sign in through a verified HTTP or HTTPS link |
    | Sharing off, passkey required | Project settings › People |

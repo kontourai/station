@@ -204,7 +204,10 @@ function ProjectTaskSharingControlInner({
         >
           <p id={reasonId}>{reason}</p>
           {fix === 'sharing-settings' && (
-            <a className="inline-link" href="/settings?view=system">
+            <a
+              className="inline-link"
+              href="/settings?view=system&highlight=project-sharing"
+            >
               Sharing settings
             </a>
           )}

@@ -275,6 +275,11 @@ test('the Share reason stays inside 390 px without resizing the Task header', as
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
+    expect(
+      await reason
+        .getByRole('link', { name: 'Sharing settings' })
+        .getAttribute('href'),
+    ).toBe('/settings?view=system&highlight=project-sharing');
     await expectAppLink(page, 'Sharing settings');
     expect(errors).toEqual([]);
   } finally {

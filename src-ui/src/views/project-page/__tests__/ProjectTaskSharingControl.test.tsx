@@ -173,7 +173,7 @@ describe('ProjectTaskSharingControl', () => {
       screen
         .getByRole('link', { name: 'Sharing settings' })
         .getAttribute('href'),
-    ).toBe('/settings?view=system');
+    ).toBe('/settings?view=system&highlight=project-sharing');
     expect(share).not.toHaveBeenCalled();
   });
 
