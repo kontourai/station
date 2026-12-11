@@ -20,7 +20,7 @@ export function HiddenWarnings() {
       description="Hidden warnings come back if something changes."
     >
       {!warnings.length && (
-        <Empty variant="compact" label="No hidden warnings" />
+        <Empty variant="compact" label="All warnings are visible" />
       )}
       {warnings.map(({ id, label, showAgain }) => (
         <PageRow

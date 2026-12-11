@@ -806,7 +806,7 @@ test('a hidden allowance warning survives the same fact and remount, then return
     fireEvent.click(screen.getByRole('button', { name: hide }));
     fireEvent.click(screen.getByRole('button', { name: showAgain }));
     expect(screen.getByText(warning)).toBeTruthy();
-    expect(screen.getByText('No hidden warnings')).toBeTruthy();
+    expect(screen.getByText('All warnings are visible')).toBeTruthy();
     expect(
       screen
         .getByRole('heading', { name: 'Hidden warnings' })
