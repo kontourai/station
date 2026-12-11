@@ -1,4 +1,6 @@
+import { Count } from '../Count';
 import { BranchGlyph } from '../icons/Glyph';
+import { Tag } from '../Tag';
 import { GitTooltip } from './GitTooltip';
 
 interface GitData {
@@ -17,23 +19,17 @@ interface GitData {
   behind: number;
 }
 
-export function GitBadge({
-  git,
-  className = '',
-}: {
-  git: GitData;
-  className?: string;
-}) {
+export function GitBadge({ git }: { git: GitData }) {
   return (
     <GitTooltip git={git}>
-      <span className={`git-badge ${className}`.trim()}>
-        <span className="git-badge__branch">
-          <BranchGlyph className="git-badge__branch-icon" /> {git.branch}
+      <Tag className="git-ref">
+        <span className="git-ref__branch">
+          <BranchGlyph className="git-ref__icon" /> {git.branch}
         </span>
         {git.changes.length > 0 && (
-          <span className="git-badge__dirty">+{git.changes.length}</span>
+          <Count quiet tone="warning" value={`+${git.changes.length}`} />
         )}
-      </span>
+      </Tag>
     </GitTooltip>
   );
 }

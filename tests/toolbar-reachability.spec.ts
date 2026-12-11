@@ -508,9 +508,8 @@ async function measureToolbarControls(page: Page): Promise<ToolbarMeasurement> {
           ?.querySelector<HTMLElement>('.app-toolbar__conn-label')
           ?.getBoundingClientRect().width ?? 0,
       notificationBadgeWidth:
-        toolbar
-          ?.querySelector('.app-toolbar__notification-badge')
-          ?.getBoundingClientRect().width ?? 0,
+        toolbar?.querySelector('.count-pill--danger')?.getBoundingClientRect()
+          .width ?? 0,
       homeLinks: Array.from(
         toolbar?.querySelectorAll<HTMLElement>('[role="link"]') ?? [],
       )
@@ -818,6 +817,7 @@ for (const width of TOOLBAR_WIDTHS) {
             body: JSON.stringify(measurement),
             contentType: 'application/json',
           });
+          expect(measurement.notificationBadgeWidth).toBeGreaterThan(0);
           assertToolbarPreconditions(measurement, state.modifier);
           assertReachability(measurement);
           if (
