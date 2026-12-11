@@ -20869,7 +20869,7 @@ function hasLegacyClaudeNoticeShape(prompt: unknown): boolean {
   if (typeof prompt !== 'string') return false;
   const text = prompt.trim();
   const end = CLAUDE_NOTICE_END_TAG;
-  if (!text.endsWith(end) || text.indexOf(end) !== text.length - end.length)
+  if (!text.endsWith(end) || text.slice(0, -end.length).includes(end))
     return false;
   if (hasLegacyClaudeStatusNoticeHeader(text)) return true;
   const monitorLines = text.split(/\r?\n/);
