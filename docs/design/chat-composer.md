@@ -432,8 +432,8 @@ connection. Returning to an earlier Session of the selected Agent can resume
 its engine context when Station verifies the original binding and engine
 support.
 
-With **Chat workspace** enabled, **Model** in the reply composer's **Agent & model**
-panel opens a searchable picker. The picker uses the current engine's catalog
+With **Chat workspace** enabled, **Model** in the reply composer’s **Chat settings**
+panel opens the searchable **Agent & model** picker. The picker uses the current engine's catalog
 for changes within this chat and shows thinking effort on the selected model.
 To change engines, choose **Agent** in the same panel and select an Agent that uses the engine you want.
 
@@ -2029,14 +2029,13 @@ rows are visible. The conversation inventory supplies the parent relationship.
 
 ### Agent-scoped model picker
 
-Choose **Model** under **Agent & model** to open the searchable picker.
+Choose **Model** under **Chat settings** to open the searchable **Agent & model** picker.
 **Favorites**, **Recent**, **All** and search use the agent’s engine
 catalog. The picker also offers provider filters when that catalog has models
 from multiple providers. Saved favorites on other engines stay available in
 those engines’ pickers. Agent choices open the existing handoff flow.
 
-With the preview off, open **Chat settings** to find the **Agent & model**
-control. The picker uses the regular catalog in this mode. The model control’s
+With the preview off, the same picker uses the regular catalog. The model control’s
 accessible name lists the Agent, model and chosen effort. The accessible
 description gives the source and explains when selection is unavailable.
 
@@ -2235,7 +2234,7 @@ shelves behave as before.
 
 Appearance offers Comfortable, Wide and Full answer widths.
 The compact context ring places its percentage inside the ring beside Send;
-Agent, model, Mode and Approval remain choices inside Agent & model. Basis stays
+Agent, Model, Mode and Approval remain choices inside **Chat settings**. Basis stays
 answer-scoped. Chat inventory and Browse turns are conversation overflow actions.
 
 The dev UI proxy uses the production unavailable envelope during API restarts.
