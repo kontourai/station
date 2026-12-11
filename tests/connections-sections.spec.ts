@@ -655,7 +655,9 @@ test.describe('Customize page', () => {
       name: 'Remove',
       exact: true,
     });
-    const builtInTag = page.getByText('Built into Station', { exact: true });
+    const builtInTag = page
+      .getByRole('heading', { level: 1 })
+      .getByText('Built into Station', { exact: true });
 
     await open('Station Docs', 'station-docs');
     await expect(builtInTag).toBeVisible();

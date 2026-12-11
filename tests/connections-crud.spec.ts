@@ -1793,14 +1793,32 @@ test.describe('Connections CRUD', () => {
       const checkNow = page
         .getByRole('region', { name: 'Tools it provides' })
         .getByRole('button', { name: 'Check now', exact: true });
+      await page.route(
+        '**/integrations/filesystem-tools/reconnect',
+        async (route) => {
+          if (route.request().method() !== 'POST') {
+            await route.fallback();
+            return;
+          }
+          await route.fulfill(json({ success: true }));
+        },
+      );
+      await checkNow.click();
+      const review = page.getByRole('dialog', { name: 'Run a check?' });
+      await expect(
+        review.getByText(/This program runs on this computer/),
+      ).toBeVisible();
       const [checked] = await Promise.all([
         page.waitForResponse(
           (response) =>
             response.request().method() === 'POST' &&
-            new URL(response.url()).pathname ===
-              '/api/integrations/filesystem-tools/reconnect',
+            new URL(response.url()).pathname.endsWith(
+              '/integrations/filesystem-tools/reconnect',
+            ),
         ),
-        checkNow.click(),
+        review
+          .getByRole('button', { name: 'Run a check', exact: true })
+          .click(),
       ]);
       expect(checked.ok()).toBe(true);
     });
