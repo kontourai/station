@@ -37,7 +37,10 @@ import {
 } from '@kontourai/station-contracts/workspace-pane-availability';
 import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
 import type { Page } from '@playwright/test';
-import { SHELL_FIXTURE_ENVIRONMENT_ID } from './station-shell-fixtures';
+import {
+  fulfillStationShellRead,
+  SHELL_FIXTURE_ENVIRONMENT_ID,
+} from './station-shell-fixtures';
 
 const E2E_MOCK_CONNECTION_ID = 'e2e-mock-host';
 const E2E_MOCK_CREDENTIAL = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
@@ -113,6 +116,9 @@ export async function installE2EMockedStationConnection(
         },
       }),
     ),
+    page.route('**/api/auth/authority', async (route) => {
+      if (!(await fulfillStationShellRead(route))) await route.fallback();
+    }),
     page.route('**/api/system/identity', (route) =>
       route.fulfill({
         json: {
