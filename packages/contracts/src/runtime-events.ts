@@ -869,6 +869,13 @@ export interface ToolCompletedEvent extends CanonicalRuntimeEventBase {
   /** Exact appearance proposal identity retained before output excerpts or spill. */
   appearanceProposal?: CustomAppearanceProposalReference;
   method: 'tool.completed';
+  /** Station authors this for confirmed automatic delegation results. */
+  stationDelivery?: {
+    sessionId: string;
+    requestKey: string;
+    text: string;
+    recipientAnchor?: false;
+  };
   /** Station stamps this from an already-open tool definition, never from result metadata. */
   mcpAppResourceUri?: string;
   itemId: string;
@@ -1792,5 +1799,9 @@ export type ProviderRuntimeErrorBody = Omit<
 >;
 
 export type ProviderRuntimeEvent =
-  | Exclude<CanonicalRuntimeEvent, RuntimeErrorEvent | ContentHostImagesEvent>
+  | Exclude<
+      CanonicalRuntimeEvent,
+      RuntimeErrorEvent | ContentHostImagesEvent | ToolCompletedEvent
+    >
+  | Omit<ToolCompletedEvent, 'stationDelivery'>
   | ProviderRuntimeErrorEvent;

@@ -16,9 +16,6 @@
   display: inline-flex;
   gap: 2px;
 }
-.room-thread-summary__faces > .task-room-avatar {
-  font-size: calc(var(--st-label) * 0.8);
-}
 .room-thread-summary .button.room-thread-summary__count {
   min-height: calc(var(--k-space-5) + var(--k-space-1));
   padding: 0 var(--k-space-1);

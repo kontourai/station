@@ -29,8 +29,10 @@ import {
   endConversationReferenceDrag,
   startConversationReferenceDrag,
 } from '../components/chat/conversationReferenceDrag';
+import { ScrollToBottomButton } from '../components/chat/ScrollToBottomButton';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import { useComposerAttachments } from '../hooks/useComposerAttachments';
+import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import {
   modelPreferenceKey,
@@ -2476,6 +2478,61 @@ function renderProps(overrides: Record<string, unknown> = {}) {
 }
 
 describe('ChatInputArea dock reservation', () => {
+  test('a mobile draft rests when the reader scrolls away and expands on focus', async () => {
+    const desktop = window.matchMedia(MOBILE_MEDIA_QUERY);
+    vi.mocked(window.matchMedia).mockImplementation((media) => ({
+      ...desktop,
+      media,
+      matches: media === MOBILE_MEDIA_QUERY,
+    }));
+    const scrollHeight = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(90);
+    class QuietObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', QuietObserver);
+
+    try {
+      const props = renderProps({ input: 'One line\nTwo lines\nThree lines' });
+      const composer = (reading: boolean) => (
+        <ChatWorkspacePreviewContext.Provider
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
+        >
+          <ChatInputArea
+            {...props}
+            activity={
+              reading ? <ScrollToBottomButton onClick={vi.fn()} /> : null
+            }
+          />
+        </ChatWorkspacePreviewContext.Provider>
+      );
+      const view = render(composer(false));
+      const draft = screen.getByRole<HTMLTextAreaElement>('textbox', {
+        name: 'Message',
+      });
+      expect(draft.style.height).toBe('90px');
+
+      view.rerender(composer(true));
+      await waitFor(() =>
+        expect(Number.parseFloat(draft.style.height)).toBeLessThan(74),
+      );
+      act(() => draft.focus());
+      await waitFor(() => expect(draft.style.height).toBe('90px'));
+      expect(draft.value).toBe(props.input);
+      view.unmount();
+    } finally {
+      scrollHeight.mockRestore();
+      vi.unstubAllGlobals();
+      vi.mocked(window.matchMedia).mockImplementation((media) => ({
+        ...desktop,
+        media,
+      }));
+    }
+  });
+
   // jsdom has no layout: give the dock body and the composer root the sizes a
   // 375x667 half dock would, so the reservation sees a dock too short for it.
   function stubShortDock() {

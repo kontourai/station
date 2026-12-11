@@ -5,6 +5,8 @@ export {
   type AppearanceRoleProperty,
   CUSTOM_APPEARANCE_CSS_MAX_LENGTH,
   CUSTOM_APPEARANCE_PREVIEW_SECONDS,
+  CUSTOM_APPEARANCE_SAFE_PARAM,
+  CUSTOM_APPEARANCE_SAFE_VALUE,
   CUSTOM_CSS_ALLOWED_AT_RULES,
   isAppearanceHex,
 } from './custom-appearance-constants.js';

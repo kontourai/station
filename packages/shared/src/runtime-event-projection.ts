@@ -1645,6 +1645,7 @@ function createRuntimeMessageProjection(
             toolName: ev.toolName,
             ...(ev.toolKind !== undefined ? { toolKind: ev.toolKind } : {}),
             purpose: ev.purpose,
+            ...(ev.stationDelivery ? { args: ev.stationDelivery } : {}),
             state: derivedState,
             output: ev.output,
             ...(ev.spilledContent ? { contentThreadId: ev.threadId } : {}),

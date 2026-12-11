@@ -86,11 +86,6 @@ export interface CustomAppearanceLibraryUpdateInput {
 }
 
 export const CUSTOM_APPEARANCE_NAME_MAX_LENGTH = 80;
-/** The reserved query parameter and value that suspend custom appearance in one tab. */
-export const CUSTOM_APPEARANCE_SAFE_PARAM = 'appearance';
-export const CUSTOM_APPEARANCE_SAFE_VALUE = 'safe';
-/** How long a preview stays before it reverts on its own. */
-
 export interface CustomAppearanceProposalReference {
   id: string;
   name: string;

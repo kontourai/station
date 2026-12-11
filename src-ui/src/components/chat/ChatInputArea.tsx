@@ -616,7 +616,7 @@ function draftIsResting(root: HTMLElement, textarea: HTMLTextAreaElement) {
   return (
     root.hasAttribute('data-rest-while-reading') &&
     document.activeElement !== textarea &&
-    root.querySelector('.chat-scroll-to-bottom[data-labelled]') !== null
+    root.querySelector('.chat-scroll-to-bottom') !== null
   );
 }
 

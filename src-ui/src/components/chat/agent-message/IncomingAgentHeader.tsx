@@ -11,7 +11,7 @@ import {
   senderSessionLabel,
   unattributedLabel,
 } from '../../../utils/agent-sender-labels';
-import { ArrowDownGlyph, InboxGlyph } from '../../icons/Glyph';
+import { ArrowDownGlyph, DocumentGlyph, InboxGlyph } from '../../icons/Glyph';
 import { AgentSessionLink } from './AgentSessionLink';
 import './agent-message.css';
 
@@ -83,16 +83,23 @@ export function IncomingAgentHeader({
     );
   const session = senderSessionLabel(sender);
   const agent = senderAgentLabel(sender);
+  const requestKey =
+    sender.kind === 'delegation-result' &&
+    !sender.requestKey?.startsWith('delegation-result:')
+      ? undefined
+      : sender.requestKey;
   return (
     <div className="agent-incoming__header">
       <span className="agent-incoming__icon" aria-hidden="true">
-        <InboxGlyph />
+        {sender.kind === 'delegation-result' && !requestKey ? (
+          <DocumentGlyph />
+        ) : (
+          <InboxGlyph />
+        )}
       </span>
       <AgentSessionLink
         sessionId={sender.sessionId}
-        requestKey={
-          sender.kind === 'delegation-result' ? undefined : sender.requestKey
-        }
+        requestKey={requestKey}
         direction="sent"
         className="agent-incoming__link"
         label={`Open ${session}, the Session that sent this message`}
