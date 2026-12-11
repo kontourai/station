@@ -63,7 +63,10 @@ export function AgentPermissionRules({
             : resolveEngineCapabilityMatrix(connectionId, connection);
         const rules = agent.toolsConfig?.autoApprove ?? [];
         return (
-          <div key={agent.slug} className="content-stack">
+          <div
+            key={agent.slug}
+            className="content-stack agent-permission-rules__group"
+          >
             <h5 className="agent-permission-rules__heading">
               <InlineLink to={`/agents/${encodeURIComponent(agent.slug)}`}>
                 {agent.name}
