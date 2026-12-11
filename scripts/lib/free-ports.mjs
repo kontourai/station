@@ -4,13 +4,17 @@
  */
 import { createServer } from 'node:http';
 
+// Match Station's wildcard bind. On macOS, a loopback probe can succeed
+// even while a service on another interface prevents Station from binding.
+const probeHost = '0.0.0.0';
+
 /** Allocate a single free port (OS-assigned ephemeral, then released). */
 export async function findFreePort() {
   return new Promise((resolve, reject) => {
     const server = createServer();
     server.unref();
     server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
+    server.listen(0, probeHost, () => {
       const address = server.address();
       if (!address || typeof address === 'string') {
         server.close(() => reject(new Error('Failed to allocate a port')));
@@ -22,7 +26,7 @@ export async function findFreePort() {
   });
 }
 
-/** True if `port` can be bound right now on 127.0.0.1. */
+/** True if `port` can be bound right now on all IPv4 interfaces. */
 async function isPortAvailable(port) {
   // A block starting near the top of the ephemeral range can run past 65535,
   // and `listen()` rejects an out-of-range port by *throwing synchronously* —
@@ -35,7 +39,7 @@ async function isPortAvailable(port) {
     const server = createServer();
     server.unref();
     server.on('error', () => resolve(false));
-    server.listen(port, '127.0.0.1', () => {
+    server.listen(port, probeHost, () => {
       server.close(() => resolve(true));
     });
   });
