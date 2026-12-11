@@ -3,7 +3,6 @@ import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview'
 import { attentionWord } from '../../views/home/work-status';
 import { BrainGlyph, PlugGlyph } from '../icons/Glyph';
 import { useStationSessionTitle } from './station-session-titles';
-import { ToolCallBatchSheet } from './ToolCallBatchSheet';
 import { ToolCallBatchTiming } from './ToolCallBatchTiming';
 import { ToolCallGlyph } from './ToolCallDisplay';
 import { ToolCallElapsed } from './ToolCallElapsed';
@@ -46,7 +45,7 @@ export function ToolCallBatch<P extends ToolCallLike>({
   renderInterlude,
   disclosure,
 }: ToolCallBatchProps<P>) {
-  const inline = useChatWorkspacePreview().enabled;
+  const previewEnabled = useChatWorkspacePreview().enabled;
   const run = useRunWithObservedRunningCalls(recordedRun);
   const [localOpen, setLocalOpen] = useState(false);
   const [showEarlier, setShowEarlier] = useState(false);
@@ -77,9 +76,7 @@ export function ToolCallBatch<P extends ToolCallLike>({
         type="button"
         className="tool-call-batch__summary"
         aria-expanded={isOpen}
-        data-inline={inline || undefined}
-        aria-haspopup={inline ? undefined : 'dialog'}
-        aria-controls={inline ? rowsId : undefined}
+        aria-controls={rowsId}
         onClick={toggle}
       >
         {!reasoning && kinds.size === 1 ? (
@@ -141,13 +138,13 @@ export function ToolCallBatch<P extends ToolCallLike>({
                 : `${group.cancelledCount} cancelled`}
             </span>
           )}
-          {inline && <ToolCallBatchTiming group={group} />}
+          {previewEnabled && <ToolCallBatchTiming group={group} />}
         </span>
         <span className="tool-call-batch__chevron" aria-hidden="true">
           ›
         </span>
       </button>
-      {(!isOpen || !inline) && <LiveCallRows group={group} />}
+      {!isOpen && <LiveCallRows group={group} />}
       {!isOpen &&
         group.calls
           .filter(
@@ -163,27 +160,18 @@ export function ToolCallBatch<P extends ToolCallLike>({
               {renderCall(call.part, call.index, true)}
             </div>
           ))}
-      {inline ? (
-        <div id={rowsId} className="tool-call-batch__details" hidden={!isOpen}>
-          {isOpen && (
-            <ToolCallBatchRows
-              group={group}
-              renderCall={renderCall}
-              renderInterlude={renderInterlude}
-              showEarlier={showEarlier}
-              toggleEarlier={() => setShowEarlier((shown) => !shown)}
-            />
-          )}
-        </div>
-      ) : isOpen ? (
-        <ToolCallBatchSheet
-          group={group}
-          renderCall={renderCall}
-          renderInterlude={renderInterlude}
-          titleId={rowsId}
-          onClose={toggle}
-        />
-      ) : null}
+      <div id={rowsId} className="tool-call-batch__details" hidden={!isOpen}>
+        {isOpen && (
+          <ToolCallBatchRows
+            group={group}
+            renderCall={renderCall}
+            renderInterlude={renderInterlude}
+            prioritizeLiveCalls={previewEnabled}
+            showEarlier={showEarlier}
+            toggleEarlier={() => setShowEarlier((shown) => !shown)}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -192,19 +180,24 @@ function ToolCallBatchRows<P extends ToolCallLike>({
   group,
   renderCall,
   renderInterlude,
+  prioritizeLiveCalls,
   showEarlier,
   toggleEarlier,
 }: Pick<ToolCallBatchProps<P>, 'renderCall' | 'renderInterlude'> & {
   group: ToolCallGroup<P>;
+  prioritizeLiveCalls: boolean;
   showEarlier: boolean;
   toggleEarlier: () => void;
 }) {
-  const settled = group.calls.filter((call) => !call.inProgress);
-  const earlier = group.inProgress
-    ? settled
-        .slice(0, Math.max(0, settled.length - MAX_LIVE_CALL_ROWS))
-        .filter((call) => !call.awaitingApproval && !call.failed)
-    : [];
+  const orderedCalls = prioritizeLiveCalls
+    ? group.calls.filter((call) => !call.inProgress)
+    : group.calls;
+  const earlier =
+    prioritizeLiveCalls && group.inProgress
+      ? orderedCalls
+          .slice(0, Math.max(0, orderedCalls.length - MAX_LIVE_CALL_ROWS))
+          .filter((call) => !call.awaitingApproval && !call.failed)
+      : [];
   const hidden = showEarlier ? new Set() : new Set(earlier);
   const notes = group.interludes.map(({ part, index }) => ({
     index,
@@ -243,14 +236,14 @@ function ToolCallBatchRows<P extends ToolCallLike>({
         </button>
       )}
       {[
-        ...settled
+        ...orderedCalls
           .filter((call) => !hidden.has(call))
           .map((call) => ({ index: call.index, node: callRow(call) })),
         ...notes,
       ]
         .sort((a, b) => a.index - b.index)
         .map(({ node }) => node)}
-      {group.activeCalls.map(callRow)}
+      {prioritizeLiveCalls && group.activeCalls.map(callRow)}
     </>
   );
 }
