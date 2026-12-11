@@ -19,9 +19,11 @@ const checks = {
 export function InboxLinkedPullRequest({
   links,
   projectSlug,
+  forceVisual = false,
 }: {
   links: ConversationPullRequestLinkObservation[];
   projectSlug?: string;
+  forceVisual?: boolean;
 }) {
   const { projects } = useProjects();
   const projectId = projects.find(
@@ -29,7 +31,8 @@ export function InboxLinkedPullRequest({
   )?.id;
   const openPullRequest = useOpenPullRequestInRegion();
   const model = useRegionModelOptional();
-  const visual = useLinkedPullRequestsPreview();
+  const preview = useLinkedPullRequestsPreview();
+  const visual = forceVisual || preview;
   const [opened, setOpened] = useState<{
     surfaceId: string;
     returnFocus: HTMLButtonElement;

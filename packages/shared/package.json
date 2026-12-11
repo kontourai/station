@@ -88,6 +88,7 @@
     "./usage-fold": "./src/usage-fold.ts",
     "./usage-lineage-fold": "./src/usage-lineage-fold.ts",
     "./usage-semantics": "./src/usage-semantics.ts",
+    "./usage-pricing-snapshot": "./src/usage-pricing-snapshot.ts",
     "./usage-measurement": "./src/usage-measurement.ts",
     "./usage-rollup": "./src/usage-rollup.ts",
     "./thread-usage-tree": "./src/thread-usage-tree.ts",

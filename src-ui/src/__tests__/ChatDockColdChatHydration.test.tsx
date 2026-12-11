@@ -373,7 +373,7 @@ function ChatsRoute() {
   return (
     <ChatWorkspacePreviewContext.Provider
       value={{
-        enabled: true,
+        enabled: preview.enabled,
         foldLeft: false,
         foldRight: false,
         foldSidebar: false,
@@ -519,8 +519,12 @@ describe('a warm deep link while another conversation is shown', () => {
   });
 });
 
-function mountExistingRouteChat({ mobile = false, changes = false } = {}) {
-  preview.enabled = true;
+function mountExistingRouteChat({
+  mobile = false,
+  changes = false,
+  chatWorkspace = true,
+} = {}) {
+  preview.enabled = chatWorkspace;
   shown.mobile = mobile;
   shown.changes = changes;
   const session: Partial<ChatSession> = {
@@ -598,10 +602,15 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   await act(async () => {
     await vi.dynamicImportSettled();
   });
+  expect(screen.queryByRole('tab', { name: 'Details' })).toBeNull();
+  const list = await screen.findByRole('complementary', { name: 'Chats' });
+  const workspace = list.closest('.chat-dock__workspace');
+  expect(workspace?.contains(screen.getByTestId('reader'))).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /^Details/ }));
   const details = await screen.findByRole('tab', { name: 'Details' });
   expect(details.getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('button', { name: 'Changes: 1 file' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '1 changed file' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Changes: 1 file' }));
   expect(
     screen.getByRole('tab', { name: 'Changes' }).getAttribute('aria-selected'),
   ).toBe('true');
@@ -614,26 +623,41 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   expect(window.location.pathname).toBe('/chats/missing-conversation');
 });
 
-test('the Usage route selects the inspector tab for the open conversation', async () => {
-  mountExistingRouteChat();
-  expect(
-    (await screen.findByRole('tab', { name: 'Details' })).getAttribute(
-      'aria-selected',
-    ),
-  ).toBe('true');
-  act(() => navigationStore.navigate('/usage/conversation-original'));
-  expect(
-    (await screen.findByRole('tab', { name: 'Usage' })).getAttribute(
-      'aria-selected',
-    ),
-  ).toBe('true');
-  const tab = within(screen.getByRole('tabpanel', { name: 'Usage' }));
-  expect(tab.getByText('1,200')).toBeTruthy();
-  expect(tab.getByText('Tool calls').nextElementSibling?.textContent).toBe('4');
-  expect(
-    screen.queryByRole('dialog', { name: 'Conversation Statistics' }),
-  ).toBeNull();
-});
+test.each([false, true])(
+  'the Usage route selects the inspector tab with Chat workspace %s',
+  async (chatWorkspace) => {
+    mountExistingRouteChat({ chatWorkspace });
+    if (chatWorkspace) {
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+      expect(screen.queryByRole('tab', { name: 'Details' })).toBeNull();
+    } else {
+      expect(
+        (await screen.findByRole('tab', { name: 'Details' })).getAttribute(
+          'aria-selected',
+        ),
+      ).toBe('true');
+    }
+    act(() => navigationStore.navigate('/usage/conversation-original'));
+    expect(
+      (await screen.findByRole('tab', { name: 'Usage' })).getAttribute(
+        'aria-selected',
+      ),
+    ).toBe('true');
+    expect(Boolean(screen.queryByRole('tab', { name: 'Delegated' }))).toBe(
+      chatWorkspace,
+    );
+    const tab = within(screen.getByRole('tabpanel', { name: 'Usage' }));
+    expect(tab.getByText('1,200')).toBeTruthy();
+    expect(tab.getByText('Tool calls').nextElementSibling?.textContent).toBe(
+      '4',
+    );
+    expect(
+      screen.queryByRole('dialog', { name: 'Conversation Statistics' }),
+    ).toBeNull();
+  },
+);
 
 test('Chats exits the opening state and offers Retry when the Agent catalog is unavailable', async () => {
   shown.agentsLoaded = false;

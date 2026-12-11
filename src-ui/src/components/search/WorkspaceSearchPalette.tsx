@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-contracts/unified-search';
 import { useUnifiedSearchQuery } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { openChatsStore } from '../../contexts/open-chats-store';
@@ -48,6 +49,7 @@ export default function WorkspaceSearchPalette({
   find?: GlobalFindShell;
 }) {
   const [projectId, setProjectId] = useState(initialProject);
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const [filter, setFilter] = useState<FindFilter>(initialFilter);
   const shellOnly =
     !!find &&
@@ -318,7 +320,9 @@ export default function WorkspaceSearchPalette({
         placeholder={
           initialFilter === 'Messages'
             ? 'Search messages…'
-            : 'Search Tasks and messages…'
+            : chatWorkspace
+              ? 'Search tasks and messages…'
+              : 'Search Tasks and messages…'
         }
         value={query}
         role="combobox"

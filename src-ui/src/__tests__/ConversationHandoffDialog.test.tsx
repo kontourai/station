@@ -1703,7 +1703,7 @@ describe('handoff polish-round fixes', () => {
     expect(screen.getByText(/> q\s+follow up/)).toBeTruthy();
   });
 
-  test('a refusal because the current agent is busy reads as what to do', async () => {
+  test('a refusal because the agent is busy reads as what to do', async () => {
     handoffExecutionMessage.mockRejectedValueOnce(
       Object.assign(new Error('An Agent/engine handoff requires ...'), {
         status: 409,
@@ -1717,7 +1717,7 @@ describe('handoff polish-round fixes', () => {
     );
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toBe(
-        'The current agent is still working. Wait for it to finish, then try again.',
+        'This agent is still working. Wait for it to finish, then try again.',
       ),
     );
   });

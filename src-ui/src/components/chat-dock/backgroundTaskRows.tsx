@@ -5,7 +5,10 @@ import type { StationConnection } from '../../connections/station-connection';
 // sheet's — the row is the same row, and renaming its styling would have been
 // the only change a reader could see.
 
-import type { ChildWorkDisplayStatus } from '@kontourai/station-contracts/child-work';
+import type {
+  ChildWorkDisplayStatus,
+  ChildWorkItem,
+} from '@kontourai/station-contracts/child-work';
 import {
   useInterruptDelegatedTaskMutation,
   useOrchestrationSessionActivityQuery,
@@ -18,6 +21,7 @@ import {
 } from '@kontourai/station-shared/usage-fold';
 import { type SemanticTone } from '@kontourai/ui/react';
 import { useMemo, useState } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type {
   BackgroundTaskEntry,
   BackgroundTaskState,
@@ -34,6 +38,7 @@ import {
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { BackgroundTaskActivity } from '../chat/BackgroundTaskActivity';
 import { ChildWorkIdentity } from '../chat/ChildWorkIdentity';
+import { DelegatedWorkCard } from '../chat/DelegatedWorkCard';
 import {
   AgentGlyph,
   ArrowRightGlyph,
@@ -140,6 +145,7 @@ function TaskGlyph({ kind }: { kind: BackgroundTaskEntry['kind'] }) {
 
 export function TaskRow({
   entry,
+  chatPanelChild,
   elapsedMs,
   outcomeChip,
   onOpenTranscript,
@@ -150,6 +156,7 @@ export function TaskRow({
   station,
 }: {
   entry: BackgroundTaskEntry;
+  chatPanelChild?: ChildWorkItem;
   /**
    * The row's work has a chat of its own: a tap opens it, as a
    * `ChildWorkRow` does, rather than expanding the row's details.
@@ -164,6 +171,7 @@ export function TaskRow({
   outcomeChip?: BackgroundTaskState;
   onOpenTranscript: (threadId: string, title?: string) => void;
 }) {
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const [expanded, setExpanded] = useState(false);
   const readTarget = station;
   const delegateThreadId = entry.delegateThreadId ?? '';
@@ -245,6 +253,85 @@ export function TaskRow({
   // Where the work cannot be reached from here, the row explains instead.
   const opens = Boolean(onOpen) && !unavailable;
 
+  const childProvider = provider ?? activity.data?.session?.provider;
+  const childAgent =
+    agent ??
+    (delegateThreadId && activity.data?.session && agents
+      ? sessionIconAgent(activity.data.session, agents)
+      : undefined);
+  const stopDelegate = isRunningDelegate && (
+    <button
+      type="button"
+      className="background-tasks-sheet__action background-tasks-sheet__action--stop"
+      disabled={stopRequested || unavailable}
+      title={
+        unavailable && station
+          ? `Open on ${station.stationName} to stop this work`
+          : undefined
+      }
+      onClick={() => interrupt.mutate({ taskId: delegateThreadId })}
+    >
+      {stopRequested ? 'Stopping…' : 'Stop'}
+    </button>
+  );
+  const stopProvider = isRunningProviderTask && (
+    <button
+      type="button"
+      className="background-tasks-sheet__action background-tasks-sheet__action--stop"
+      disabled={providerStopRequested || unavailable}
+      title={
+        unavailable && station
+          ? `Open on ${station.stationName} to stop this work`
+          : undefined
+      }
+      onClick={() =>
+        stopProviderTask.mutate({
+          threadId: providerSessionThreadId,
+          taskId: entry.id,
+        })
+      }
+    >
+      {providerStopRequested ? 'Stopping…' : 'Stop'}
+    </button>
+  );
+  const delegateStopError = interrupt.isError && (
+    <span className="background-tasks-sheet__error" role="alert">
+      Could not stop this task. Try again.
+    </span>
+  );
+  const providerStopError = stopProviderTask.isError && (
+    <span className="background-tasks-sheet__error" role="alert">
+      Could not stop this subagent. Try again.
+    </span>
+  );
+
+  if (chatWorkspace && chatPanelChild && opens) {
+    return (
+      <li>
+        <DelegatedWorkCard
+          item={chatPanelChild}
+          title={entry.title}
+          provider={childProvider}
+          agent={childAgent}
+          stationName={station?.stationName}
+          observedElapsedMs={elapsedMs}
+          runningActivity={
+            <BackgroundTaskActivity
+              entry={entry}
+              latestTool={latestTool}
+              elapsedMs={undefined}
+              kindShown
+            />
+          }
+          onOpen={onOpen}
+          actions={stopDelegate || stopProvider}
+        />
+        {delegateStopError}
+        {providerStopError}
+      </li>
+    );
+  }
+
   return (
     <li className="background-tasks-sheet__row">
       <button
@@ -262,15 +349,7 @@ export function TaskRow({
       >
         <span className="background-tasks-sheet__glyph">
           {entry.kind === 'agent' ? (
-            <ChildWorkIdentity
-              provider={provider ?? activity.data?.session?.provider}
-              agent={
-                agent ??
-                (delegateThreadId && activity.data?.session && agents
-                  ? sessionIconAgent(activity.data.session, agents)
-                  : undefined)
-              }
-            />
+            <ChildWorkIdentity provider={childProvider} agent={childAgent} />
           ) : (
             <TaskGlyph kind={entry.kind} />
           )}
@@ -392,56 +471,17 @@ export function TaskRow({
                 Open chat
               </button>
             )}
-            {isRunningDelegate && (
-              <button
-                type="button"
-                className="background-tasks-sheet__action background-tasks-sheet__action--stop"
-                disabled={stopRequested || unavailable}
-                title={
-                  unavailable && station
-                    ? `Open on ${station.stationName} to stop this work`
-                    : undefined
-                }
-                onClick={() => interrupt.mutate({ taskId: delegateThreadId })}
-              >
-                {stopRequested ? 'Stopping…' : 'Stop'}
-              </button>
-            )}
+            {stopDelegate}
           </span>
-          {interrupt.isError && (
-            <span className="background-tasks-sheet__error" role="alert">
-              Could not stop this task. Try again.
-            </span>
-          )}
+          {delegateStopError}
         </div>
       )}
       {isRunningProviderTask && (
         <div className="background-tasks-sheet__task-footer">
           <span className="background-tasks-sheet__task-actions">
-            <button
-              type="button"
-              className="background-tasks-sheet__action background-tasks-sheet__action--stop"
-              disabled={providerStopRequested || unavailable}
-              title={
-                unavailable && station
-                  ? `Open on ${station.stationName} to stop this work`
-                  : undefined
-              }
-              onClick={() =>
-                stopProviderTask.mutate({
-                  threadId: providerSessionThreadId,
-                  taskId: entry.id,
-                })
-              }
-            >
-              {providerStopRequested ? 'Stopping…' : 'Stop'}
-            </button>
+            {stopProvider}
           </span>
-          {stopProviderTask.isError && (
-            <span className="background-tasks-sheet__error" role="alert">
-              Could not stop this subagent. Try again.
-            </span>
-          )}
+          {providerStopError}
         </div>
       )}
     </li>

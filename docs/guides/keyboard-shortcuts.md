@@ -37,11 +37,18 @@ and its items, the Station by name, Discover apps and Settings. It uses two
 columns on a wide screen and one on a phone. **Actions** starts with New chat,
 New project, Connect a device and Add a provider. **Chats** follows.
 
-Type to search a ranked list of places, actions and chats. **Ask Station about
-…** appears at the end of the unfiltered list and opens a new chat with your
-text as a draft. Start with `>` for actions only. Typing `>` on its own keeps
+Type to search a ranked list of places, actions and chats. When an unfiltered
+search has no matches, **Ask Station about …** opens a new chat with your text
+as a draft. Start with `>` for actions only. Typing `>` on its own keeps
 the four common actions at the top. Among close matches, items you use often
 rank higher. **Reset command history** clears that preference on this device.
+
+With the **Chat workspace** Feature Preview enabled, you can search Settings
+pages and controls by title or terms such as `sandbox`. When a chat is open,
+**Change this chat’s permission mode** opens its permission picker if the
+engine supports it. **Review pending approvals** opens Notifications when
+approvals are waiting. **Copy link**, or **⌘C** (**Ctrl+C**) with no text
+selected, copies a link to the current chat or page.
 
 Enable the **Global find** Feature Preview in Settings → Advanced to include
 chat titles, Tasks and messages in the same ranked list. Type two characters to
@@ -53,7 +60,7 @@ Projects or choose **All Projects**.
 Choose **Read matched message** to inspect the exact historical text. **Back
 to search** restores the selected result and scroll position. From **Messages**,
 choose **Search connected Stations** to search other Stations. With Global find
-off, choose **Search Tasks and messages** in the palette to open workspace search.
+off, choose **Search tasks and messages** in the palette to open workspace search.
 
 Use the arrow keys to move and Enter to open the highlighted item. **⌘Enter**
 (or **Ctrl+Enter**) opens an app beside the page in a dock region. For other
@@ -69,6 +76,10 @@ With the [Chat workspace preview](https://github.com/kontourai/station/blob/main
 enabled, **⌘O** on macOS or **Ctrl+O** on Windows and Linux opens the chat
 palette. Use the arrow keys to move and Enter to open the selected chat.
 Ctrl+Enter opens it in the dock. Escape closes the palette.
+
+On the desktop Chats page, **⌥↑** and **⌥↓** move through the displayed chats.
+**⌘J** opens the next chat that needs you and **⌘\** shows or hides the list.
+On Windows and Linux, use Alt for Option and Ctrl for Command.
 
 ## Shortcut list
 

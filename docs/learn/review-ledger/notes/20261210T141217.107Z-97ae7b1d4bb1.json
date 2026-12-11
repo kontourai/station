@@ -1,0 +1,25 @@
+{
+  "revision": "202f8747827339c87869bdd0d5b5611b815bf595",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the mounted Settings search cases against the palette index. The Chat workspace preview requires contiguous Settings matching. The legacy catalog still accepts a subsequence and both modes open the existing Settings destination.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced both start and reply model pickers through the preview gate. The legacy picker keeps access to other engines; the preview narrows to the Agent's engine. The tool group still opens the legacy sheet with the preview disabled, and the chat reader provides turn-patch navigation to the active conversation only.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/__tests__/ToolCallBatch.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockContentArea.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx","src-ui/src/components/chat-start/__tests__/StartModelPicker.test.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the desktop Chats list, conversation reader and Details inspector assembly. The list remains a sibling of the reader, and turn changes enter that reader's inspector while it is uncovered.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the desktop Chats column, header notice and running-child entry point. Both child presentations call the same chat navigation, and the preview keeps the Chats column at the start of the reader workspace.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/workspace-panes/agents/ChildWorkRow.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the notice against each dock header branch and the Chats column's desktop-only mount. The existing mobile header and phone sheet rules still own navigation and dismissal.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the dock patch callback through the active transcript and the inspector. The same patch fetch still owns the Station request, so the API description and request scope remain accurate.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked that the moved reader and header wiring continue to use the existing Chat workspace preview. No settings keys, configuration defaults or server-side switches were added.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Chats route and the running-child opener. The same chat owns its reader and the child is still opened within that pane in both preview modes.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the preview header, fallback phone header and start picker. The same New chat and Agent and model entry points lead to the draft and picker. The notice stays below the active header.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the dock diff against the Board launch path and workspace placement. The edits move the Chats list and turn patch wiring within the reader. Board choices and launch routing still use the existing entry points.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}
