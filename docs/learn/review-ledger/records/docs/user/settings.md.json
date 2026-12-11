@@ -174,7 +174,11 @@
 
     "src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts",
 
-    "src-ui/src/views/standing-agents/__tests__/StandingAgentsView.test.tsx"
+    "src-ui/src/views/standing-agents/__tests__/StandingAgentsView.test.tsx",
+
+    "src-ui/src/components/chat/ReplySignature.tsx",
+
+    "src-ui/src/components/chat/ReplySignatureCustomization.tsx"
   ],
 
   "checks": [
