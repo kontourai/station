@@ -260,7 +260,7 @@ describe('ProjectTaskBoard', () => {
         .getByRole('article')
         .querySelector('.task-card__status-line')?.textContent;
     expect(line('In review')).toBe('Checks not passing · #41 · sent 3m');
-    expect(line('Running')).toBe('Running · fixing checks on #42');
+    expect(line('Running')).toBe('Working · fixing checks on #42');
   });
 
   test('an empty lane says so, and still counts', () => {
@@ -276,8 +276,8 @@ describe('ProjectTaskBoard', () => {
     given({ tasks: MIXED, sessions: MIXED_SESSIONS, pullRequests: MIXED_PRS });
     render(<Harness tasks={MIXED} />);
     const expected: Record<string, [line: string, action: string]> = {
-      'Work approve': ['Needs approval', 'Approve…'],
-      'Work running': ['Running', 'Open run'],
+      'Work approve': ['Needs you', 'Approve…'],
+      'Work running': ['Working', 'Open run'],
       'Work review': ['Checks not passing · #41', 'Open PR'],
       'Work ready': ['Ready to merge · #42', 'Merge…'],
       'Work fresh': ['Not started', 'Start'],

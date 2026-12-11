@@ -4778,7 +4778,7 @@ function roomConversationScreens(): Screen[] {
                 conversation.getByText('Couldn’t finish'),
               ).toBeVisible();
               await expect(
-                conversation.getByText('Stopped', { exact: true }),
+                conversation.getByText('Canceled', { exact: true }),
               ).toBeVisible();
             }
             if (scene === 'keyboard') {
@@ -5389,7 +5389,7 @@ function roomCoordinatorScreens(): Screen[] {
             name: 'Suggested Tasks, 3',
           });
           await expect(card).toBeVisible();
-          await expect(card.getByText('Done')).toBeVisible();
+          await expect(card.getByText('Idle')).toBeVisible();
           await expect(
             card.getByRole('button', {
               name: 'Start Document the redirect flag',

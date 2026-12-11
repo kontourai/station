@@ -56,7 +56,7 @@ const STATES: Record<
   waiting: { word: 'Waiting for a slot', tone: 'caution' },
   starting: { word: 'Starting', tone: 'active' },
   working: { word: WORK_STATUS_WORDS.working, tone: 'active' },
-  done: { word: WORK_STATUS_WORDS.idle, tone: 'positive' },
+  done: { word: WORK_STATUS_WORDS.idle, tone: 'neutral' },
   failed: { word: WORK_STATUS_WORDS.failed, tone: 'negative' },
   refused: { word: 'Not started', tone: 'negative' },
 };

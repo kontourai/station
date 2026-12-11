@@ -291,7 +291,7 @@ describe('Open and Settled conversation responsibility', () => {
       'snoozed',
     ]);
     expect(groups.map((group) => group.label)).toEqual([
-      'Needs attention',
+      'Needs you',
       'Working',
       'Idle',
       'Snoozed',

@@ -489,7 +489,7 @@ const TABLE: ReadonlyArray<
     'stopped',
     { lifecycleLabel: 'Stopped', terminalAt: NOW - 60_000 },
     undefined,
-    'Cut off',
+    'Canceled',
     'finished',
     'recentlyFinished',
   ],
@@ -670,7 +670,7 @@ describe('the status ladder, state by state', () => {
         }),
         NOW,
       ),
-    ).toMatchObject({ line: 'Cut off', reason: 'Stopped by request.' });
+    ).toMatchObject({ line: 'Canceled', reason: 'Stopped by request.' });
     expect(
       workStatus(
         item({ lifecycleLabel: 'Running', controlMode: 'read-only-attached' }),
@@ -888,7 +888,7 @@ describe('status facts for chat, task and merged rows', () => {
 
 describe('blocking forms from server summaries across work surfaces', () => {
   it.each([false, true])(
-    'uses Needs input with a real session and chat=%s',
+    'shows Needs you and retains request precedence with chat=%s',
     (withChat) => {
       // Shaped like the real writer: forms stay a pending review on the server.
       const summary = folded('approvalInOpenTurn', {
@@ -919,7 +919,10 @@ describe('blocking forms from server summaries across work surfaces', () => {
       expect(workStatus(items[0], NOW, facts.get(items[0].id)).word).toBe(
         'Needs you',
       );
-      expect(sessionWorkStatus(summary, [], NOW).word).toBe('Needs you');
+      expect(sessionWorkStatus(summary, [], NOW)).toMatchObject({
+        rung: 'answer',
+        word: 'Needs you',
+      });
       const mixed = {
         ...summary,
         blockingOpenRequestIds: ['form', 'permission'],
@@ -928,14 +931,31 @@ describe('blocking forms from server summaries across work surfaces', () => {
           permission: 'approval' as const,
         },
       };
-      expect(sessionWorkStatus(mixed, [], NOW).word).toBe('Needs you');
+      expect(sessionWorkStatus(mixed, [], NOW)).toMatchObject({
+        rung: 'approval',
+        word: 'Needs you',
+      });
       const mixedFacts = buildWorkFacts({ items, chats, sessions: [mixed] });
       expect(workStatus(items[0], NOW, mixedFacts.get(items[0].id)).word).toBe(
         'Needs you',
       );
       expect(
-        sessionWorkStatus({ ...summary, openRequestKinds: {} }, [], NOW).word,
-      ).toBe('Needs you');
+        sessionWorkStatus({ ...summary, openRequestKinds: {} }, [], NOW),
+      ).toMatchObject({ rung: 'approval', word: 'Needs you' });
+      expect(
+        sessionWorkStatus(
+          {
+            ...summary,
+            lifecycleState: 'needs_input',
+            pendingReview: false,
+            transitionReason: undefined,
+            openRequestKinds: {},
+            blockingOpenRequestIds: [],
+          },
+          [],
+          NOW,
+        ),
+      ).toMatchObject({ rung: 'waiting', word: 'Needs you' });
     },
   );
 });

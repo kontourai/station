@@ -347,7 +347,7 @@ test.describe('Notifications hierarchy', () => {
     await expect(
       page.getByRole('heading', { name: 'Notifications', level: 1 }),
     ).toBeVisible();
-    await expect(page.getByText('Needs you (4)')).toBeVisible();
+    await expect(page.getByText('Needs attention (4)')).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Activity', level: 2 }),
     ).toBeVisible();
@@ -364,7 +364,7 @@ test.describe('Notifications hierarchy', () => {
     // showing — and it is the tab the tray opens on.
     await expect(
       compactNotifications.getByRole('tab', {
-        name: 'Needs you 4',
+        name: 'Needs attention 4',
         exact: true,
       }),
     ).toHaveAttribute('aria-selected', 'true');
@@ -431,7 +431,7 @@ test.describe('Notifications hierarchy', () => {
     });
 
     await expect(page.getByText('Job failed')).toBeVisible();
-    await expect(page.getByText('Needs you (4)')).toBeVisible();
+    await expect(page.getByText('Needs attention (4)')).toBeVisible();
     await expect(
       page.getByText('Approval needed', { exact: true }),
     ).toHaveCount(1);
@@ -590,7 +590,7 @@ test.describe('Failed-session notifications on a phone (#3203)', () => {
     );
 
     await page.goto('/notifications');
-    await expect(page.getByText('Needs you (3)')).toBeVisible();
+    await expect(page.getByText('Needs attention (3)')).toBeVisible();
 
     // Every row says WHAT failed, WHY, and WHICH engine/agent — the three
     // things the reported tray said none of.
@@ -667,7 +667,7 @@ test.describe('Failed-session notifications on a phone (#3203)', () => {
     // archive#3222: the count lives in the attention tab, so the 390px
     // containment assertions below cover it too.
     await expect(
-      tray.getByRole('tab', { name: 'Needs you 3', exact: true }),
+      tray.getByRole('tab', { name: 'Needs attention 3', exact: true }),
     ).toBeVisible();
     await expect(tray.getByText(LONG_TITLE)).toBeVisible();
     await expect(

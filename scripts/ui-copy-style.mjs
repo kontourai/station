@@ -147,6 +147,10 @@ const SLUG = {
 };
 const RETIRED_WORK_STATUS =
   /^(?:Running|Needs attention|Stopped|Done)(?:$| ·|:| \(\d+\)$)/;
+// These owners render work lifecycle. Setup, health and automation labels
+// have their own vocabulary, including Needs attention and Done.
+const WORK_STATUS_PATH =
+  /^src-ui\/src\/(?:components\/(?:status|inbox-row|chat-dock(?!\/TerminalRunNotes\.tsx$)|flow|scheduler)\/|components\/(?:TaskPlanProgress\.tsx|room\/RoomAgentActivity\.tsx|home\/HomeCoordinatorCard\.tsx|project-sidebar\/ProjectSidebarRow\.tsx)$|views\/(?:home\/work-status\.ts|project-page\/(?:taskStatusPresentation\.ts|ProjectRoomCoordinator\.tsx))$|workspace-panes\/AgentsWorkspacePane\.tsx$)/;
 const DONE_ACTION = /^(?:text:(?:button|Button))$/;
 const VISIBLE_NAME_KEY =
   /^(?:text:|attr:(?:title|label)$|prop:(?:title|label)$)/;
@@ -234,6 +238,7 @@ export function inspectUiCopyStyle(file, source) {
   })) {
     for (const kind of styleKinds(text)) findings.push({ kind, text });
     if (
+      WORK_STATUS_PATH.test(file) &&
       !key.startsWith('literal:') &&
       RETIRED_WORK_STATUS.test(text) &&
       !(text === 'Done' && DONE_ACTION.test(key))

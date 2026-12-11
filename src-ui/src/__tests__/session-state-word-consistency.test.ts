@@ -53,12 +53,12 @@ const LANE_VOCABULARY: Record<SessionLaneId, ReadonlySet<string>> = {
   // activity" complaint in the other direction.
   idle: new Set(['Idle', 'Read only', 'Unknown']),
   // Over. The refinement is which ending.
-  recentlyFinished: new Set(['Idle', 'Cut off', 'Failed']),
+  recentlyFinished: new Set(['Idle', 'Cut off', 'Canceled', 'Failed']),
   // #2310: nothing has been sent. Not "Queued" or "Running" — the raw state
   // of a never-prompted session is a transport fact, and either word would
   // claim work exists.
   drafts: new Set(['Draft']),
-  earlier: new Set(['Idle', 'Cut off', 'Failed']),
+  earlier: new Set(['Idle', 'Cut off', 'Canceled', 'Failed']),
 };
 
 const NOW = Date.parse('2026-08-18T12:00:00.000Z');
@@ -283,7 +283,7 @@ describe('a row word can never contradict its lane heading', () => {
     const displayWordByContractWord = new Map<string, string>([
       ['Running', 'Working'],
       ['Done', 'Idle'],
-      ['Stopped', 'Cut off'],
+      ['Stopped', 'Canceled'],
       ['Needs approval', 'Needs you'],
       ['Needs input', 'Needs you'],
       ['Waiting on you', 'Needs you'],
@@ -384,7 +384,7 @@ describe('a row status word never contradicts its lane', () => {
     running: new Set(['Working']),
     idle: new Set(['Idle', 'Read only']),
     drafts: new Set(['Draft']),
-    finished: new Set(['Idle', 'Cut off', 'Failed']),
+    finished: new Set(['Idle', 'Cut off', 'Canceled', 'Failed']),
   };
   const statusOf = (
     lifecycleLabel: HomeLifecycleLabel,

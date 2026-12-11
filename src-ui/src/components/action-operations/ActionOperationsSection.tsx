@@ -8,7 +8,6 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
 import { relativeTimeAgo } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { SkeletonList } from '../state';
@@ -65,7 +64,7 @@ function progressLabel(operation: ActionOperation): string | undefined {
   if (operation.progress.kind === 'determinate') {
     return `${operation.progress.completed}/${operation.progress.total} ${operation.progress.unit}`;
   }
-  return operation.status === 'accepted' ? 'Queued' : WORK_STATUS_WORDS.working;
+  return operation.status === 'accepted' ? 'Queued' : 'Working';
 }
 function reentryLabel(operation: ActionOperation): string {
   if (operation.reentry.kind === 'conversation') return 'Open conversation';
@@ -277,7 +276,7 @@ export function ActionOperationsSection() {
           cancelling={cancel.isPending}
         />
         <Group
-          title={WORK_STATUS_WORDS.needsYou}
+          title="Needs attention"
           items={groups.needsAttention}
           onOpen={open}
           onCancel={(operation) => cancel.mutate(operation.id)}

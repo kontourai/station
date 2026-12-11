@@ -2166,18 +2166,18 @@ describe('useActiveChatTranscript', () => {
     ).toEqual([
       ['turn-1', 0, 'No reply', undefined],
       // The engine's reason is not drawn as text in its place.
-      ['turn-2', 0, 'Stopped', undefined],
-      ['turn-3', 0, 'Stopped', { text: 'No progress for too long' }],
+      ['turn-2', 0, 'Canceled', undefined],
+      ['turn-3', 0, 'Canceled', { text: 'No progress for too long' }],
       [
         'turn-4',
         0,
-        'Stopped',
+        'Canceled',
         { text: 'No progress for too long', title: stallText },
       ],
-      ['turn-5', 0, 'Stopped', { text: 'Station restarted mid-turn' }],
-      ['turn-5c', 1, 'Stopped', undefined],
-      ['turn-5b', 0, 'Stopped', { text: 'Station restarted mid-turn' }],
-      ['turn-6', 0, 'Stopped', { text: 'The agent exited before starting' }],
+      ['turn-5', 0, 'Canceled', { text: 'Station restarted mid-turn' }],
+      ['turn-5c', 1, 'Canceled', undefined],
+      ['turn-5b', 0, 'Canceled', { text: 'Station restarted mid-turn' }],
+      ['turn-6', 0, 'Canceled', { text: 'The agent exited before starting' }],
     ]);
     expect(
       result.current.messages.filter((message) => message.role === 'user'),

@@ -60,7 +60,7 @@ export function useTaskPlanProgress(
 }
 
 const HALT_TEXT = {
-  stopped: WORK_STATUS_WORDS.cutOff,
+  stopped: 'Ended',
   waiting: WORK_STATUS_WORDS.needsYou,
 } as const;
 

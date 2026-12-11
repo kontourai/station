@@ -21,7 +21,11 @@ export const STATUS_GLYPH_BY_STATE = {
     ariaLabel: WORK_STATUS_WORDS.needsYou,
   },
   Failed: { glyph: '×', color: 'danger', ariaLabel: WORK_STATUS_WORDS.failed },
-  Stopped: { glyph: '■', color: 'muted', ariaLabel: WORK_STATUS_WORDS.cutOff },
+  Stopped: {
+    glyph: '■',
+    color: 'muted',
+    ariaLabel: WORK_STATUS_WORDS.canceled,
+  },
   Running: {
     glyph: '●',
     color: 'active',
@@ -37,8 +41,8 @@ export const STATUS_GLYPH_BY_STATE = {
     ariaLabel: 'Read only',
   },
   Completed: {
-    glyph: '✓',
-    color: 'success',
+    glyph: '○',
+    color: 'muted',
     ariaLabel: WORK_STATUS_WORDS.idle,
   },
 } as const satisfies Record<SessionStateLabel, StatusGlyphPresentation>;

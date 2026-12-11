@@ -10,7 +10,6 @@ import { Button } from '../../components/Button';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { TerminalCommandAction } from '../../components/TerminalCommandAction';
 import { errorText } from '../../utils/errorText';
-import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 
 export function ProjectRepositoryAccess({
   authority,
@@ -181,7 +180,7 @@ function AuthenticationFacts({
             {signIn === 'signed-in'
               ? 'Signed in'
               : signIn === 'failed'
-                ? WORK_STATUS_WORDS.needsYou
+                ? 'Needs attention'
                 : 'Not confirmed'}
           </dd>
           <dt>Account</dt>

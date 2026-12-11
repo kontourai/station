@@ -481,9 +481,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
               : 'Status unavailable — resync this conversation',
         }),
       ).toBeTruthy();
-      expect(
-        screen.queryByRole('button', { name: /Needs approval/ }),
-      ).toBeNull();
+      expect(screen.queryByRole('button', { name: /Needs you/ })).toBeNull();
     },
   );
 
@@ -645,7 +643,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
             setStreamConnectionState('http://localhost:3242', 'caught-up'),
           );
           if (scenario === 'approval-focus')
-            await screen.findByRole('button', { name: /Needs approval/ });
+            await screen.findByRole('button', { name: /Needs you/ });
           else await screen.findByText('Connected');
         }
         await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());

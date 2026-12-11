@@ -106,7 +106,7 @@ describe('projectLiveLanes', () => {
     expect(lanes.map((lane) => lane.id)).toEqual(['needsYou', 'running']);
     expect(lanes.map((lane) => lane.heading)).toEqual([
       'Needs you · 1',
-      'Running · 1',
+      'Working · 1',
     ]);
   });
 
@@ -122,7 +122,7 @@ describe('projectLiveLanes', () => {
     expect(lanesFor([justFinished])).toEqual([]);
     expect(projectLiveCount(lanesFor([justFinished, running]))).toBe(1);
     expect(projectLiveLabel(lanesFor([justFinished, running]))).toBe(
-      'Running: 1',
+      'Working: 1',
     );
   });
 
@@ -195,7 +195,7 @@ describe('the badge number and the section list are one derivation', () => {
 
   test('the label accounts for every session the count totals', () => {
     const lanes = lanesFor([waiting, alsoWaiting, running]);
-    expect(projectLiveLabel(lanes)).toBe('Needs you: 2 · Running: 1');
+    expect(projectLiveLabel(lanes)).toBe('Needs you: 2 · Working: 1');
     const labelled = projectLiveLabel(lanes)
       .split(' · ')
       .reduce((total, part) => total + Number(part.split(': ')[1]), 0);

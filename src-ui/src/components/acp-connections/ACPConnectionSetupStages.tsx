@@ -169,7 +169,7 @@ function repairActions(props: ACPConnectionSetupActionProps): SetupActionSlots {
           : undefined;
   const done: OverflowAction = {
     key: 'done',
-    label: 'Close',
+    label: 'Done',
     onSelect: props.onDone,
   };
   if (props.isCustom) {

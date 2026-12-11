@@ -365,7 +365,7 @@ describe('EnginesPage', () => {
       }),
     ];
     render(<EnginesPage />);
-    const attention = group('Needs you');
+    const attention = group('Needs attention');
     expect(within(attention).getByText('Codex')).toBeTruthy();
     fireEvent.click(
       within(attention).getByRole('button', { name: 'Retry check, Codex' }),
@@ -382,7 +382,7 @@ describe('EnginesPage', () => {
     state.unregistered = [{ id: 'lab', name: 'Lab Engine', status: 'error' }];
     render(<EnginesPage />);
     fireEvent.click(
-      within(group('Needs you')).getByRole('button', {
+      within(group('Needs attention')).getByRole('button', {
         name: 'Retry check, Lab Engine',
       }),
     );
@@ -493,7 +493,7 @@ describe('EnginesPage', () => {
       } as Partial<AgentConnectionView>),
     ];
     render(<EnginesPage />);
-    const attention = group('Needs you');
+    const attention = group('Needs attention');
     expect(
       within(attention).getByText(
         /The engine exited when Station started it\./,
@@ -541,7 +541,7 @@ describe('EnginesPage', () => {
       ];
       state.providers = [provider('zai', 'Z.AI', 'not-checked')];
       render(<EnginesPage />);
-      const attention = group('Needs you');
+      const attention = group('Needs attention');
       expect(
         within(attention).getByText("Z.AI hasn't passed a check yet."),
       ).toBeTruthy();
@@ -567,7 +567,7 @@ describe('EnginesPage', () => {
         provider('groq', 'Groq', 'failed'),
       ];
       render(<EnginesPage />);
-      const attention = group('Needs you');
+      const attention = group('Needs attention');
       expect(
         within(attention).getByText('Z.AI and Groq failed their last checks.'),
       ).toBeTruthy();
@@ -588,7 +588,7 @@ describe('EnginesPage', () => {
       state.engines = [STATION];
       render(<EnginesPage />);
       expect(
-        within(group('Needs you'))
+        within(group('Needs attention'))
           .getByRole('link', { name: 'Add provider, Station' })
           .getAttribute('href'),
       ).toBe('/customize/providers/new');

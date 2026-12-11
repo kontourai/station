@@ -257,7 +257,7 @@ test.describe('Command palette', () => {
     await page.goto('/');
     const openSearch = page
       .getByRole('banner')
-      .getByRole('button', { name: 'Search or jump to…' });
+      .getByRole('button', { name: 'Search or run a command' });
     await openSearch.click();
     const palette = page.getByRole('dialog', { name: 'Command palette' });
     const input = palette.getByRole('combobox', {
@@ -352,7 +352,7 @@ test.describe('Command palette entry — touch', () => {
     await page.goto('/');
     const entry = page
       .getByRole('banner')
-      .getByRole('button', { name: 'Search or jump to…' });
+      .getByRole('button', { name: 'Search or run a command' });
     await entry.tap();
     await expectGuidedEmptyState(page);
 
@@ -375,7 +375,7 @@ test.describe('Command palette entry — desktop', () => {
     await page.goto('/');
     const entry = page
       .getByRole('banner')
-      .getByRole('button', { name: 'Search or jump to…' });
+      .getByRole('button', { name: 'Search or run a command' });
     await expect(entry).toContainText(/⌘K|Ctrl\+K/);
     await entry.click();
     await expectGuidedEmptyState(page);
@@ -412,7 +412,7 @@ test.describe('Command palette entry — desktop', () => {
     await page.goto('/');
     await page
       .getByRole('banner')
-      .getByRole('button', { name: 'Search or jump to…' })
+      .getByRole('button', { name: 'Search or run a command' })
       .click();
     await expectGuidedEmptyState(page);
 

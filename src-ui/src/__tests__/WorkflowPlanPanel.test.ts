@@ -150,12 +150,12 @@ describe('deriveWorkflowRuntimeStrip — runtime-state strip derivation', () => 
   test('completed/exited status is a complete, non-live state', () => {
     expect(deriveWorkflowRuntimeStrip({ status: 'completed' })).toEqual({
       label: 'Idle',
-      tone: 'complete',
+      tone: 'idle',
       live: false,
     });
     expect(deriveWorkflowRuntimeStrip({ status: 'exited' })).toEqual({
       label: 'Idle',
-      tone: 'complete',
+      tone: 'idle',
       live: false,
     });
   });

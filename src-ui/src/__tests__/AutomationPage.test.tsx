@@ -2094,7 +2094,7 @@ describe('the page’s status pill and next runs', () => {
   test.each([
     ['Active', 'Active'],
     ['Paused', 'Paused'],
-    ['Running', 'Working'],
+    ['Running', 'Running'],
     ['Done', 'Done'],
     ['Missed', 'Missed'],
   ] as const)('the page status %s reads %s', (status, label) => {

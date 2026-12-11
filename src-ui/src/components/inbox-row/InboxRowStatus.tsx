@@ -6,7 +6,6 @@ import {
 } from '../../views/home/work-status';
 import { ElapsedDuration } from '../ElapsedDuration';
 import {
-  CheckGlyph,
   CloseGlyph,
   EditGlyph,
   HandGlyph,
@@ -51,7 +50,7 @@ const RUNG_GLYPHS: Record<
   scheduled: TimeGlyph,
   running: PlayGlyph,
   draft: EditGlyph,
-  done: CheckGlyph,
+  done: MoonGlyph,
   cutOff: WarningGlyph,
   idle: MoonGlyph,
   external: MonitorGlyph,

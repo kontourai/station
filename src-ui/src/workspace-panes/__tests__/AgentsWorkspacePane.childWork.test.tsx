@@ -1124,9 +1124,8 @@ test('section counts name what they count, and a tool card and a subagent row sa
     const status = subagent?.querySelector('.child-work-row__status');
     expect(status?.getAttribute('data-status')).toBe('running');
     expect(status?.firstChild?.textContent).toBe('Working');
-    // A finished tool reads in sentence case, in the success tone.
-    const [completed] = pill('Completed');
-    expect(completed?.classList.contains('status-pill--positive')).toBe(true);
+    const [completed] = pill('Idle');
+    expect(completed?.classList.contains('status-pill--neutral')).toBe(true);
   } finally {
     activeChatsStore.removeChat(OTHER_CHAT);
   }

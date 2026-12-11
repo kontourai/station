@@ -48,9 +48,9 @@ export const INBOX_STATUS_LABELS = {
   'All statuses': 'All statuses',
   'Needs attention': WORK_STATUS_WORDS.needsYou,
   Running: WORK_STATUS_WORDS.working,
-  Waiting: 'Waiting',
+  Waiting: 'Waiting or scheduled',
   Open: WORK_STATUS_WORDS.idle,
-  Finished: 'Finished',
+  Finished: 'Finished work',
 } satisfies Record<InboxStatusFilter, string>;
 
 export interface InboxPanelControllerOptions extends WorkItemOpenHandlers {

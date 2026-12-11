@@ -43,7 +43,7 @@ export function RoomAgentActivity({
         ? 'Working on it…'
         : phase === 'failed'
           ? 'Couldn’t finish'
-          : WORK_STATUS_WORDS.cutOff;
+          : WORK_STATUS_WORDS.canceled;
   const when = at && Number.isFinite(Date.parse(at)) ? roomShortTime(at) : '';
   return (
     <div

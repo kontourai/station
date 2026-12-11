@@ -297,7 +297,7 @@ type WorkflowPlanRuntimeState = {
 
 type WorkflowPlanRuntimeStrip = {
   label: string;
-  tone: 'live' | 'attention' | 'complete';
+  tone: 'live' | 'attention' | 'idle';
   live: boolean;
 };
 
@@ -350,7 +350,7 @@ export function deriveWorkflowRuntimeStrip(
     runtimeState?.status === 'completed' ||
     runtimeState?.status === 'exited'
   ) {
-    return { label: WORK_STATUS_WORDS.idle, tone: 'complete', live: false };
+    return { label: WORK_STATUS_WORDS.idle, tone: 'idle', live: false };
   }
   return null;
 }

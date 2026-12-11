@@ -53,7 +53,7 @@ export { backgroundTaskElapsedMs } from '../chat/BackgroundTaskActivity';
 const OUTCOME_LABEL: Partial<Record<BackgroundTaskState, string>> = {
   running: WORK_STATUS_WORDS.working,
   completed: WORK_STATUS_WORDS.idle,
-  stopped: WORK_STATUS_WORDS.cutOff,
+  stopped: WORK_STATUS_WORDS.canceled,
   // station#1558: not "Stopped" and not "Failed" — the session ended before
   // any result arrived, and whether the tool ran is unknown.
   unresolved: 'No result',
@@ -64,8 +64,7 @@ const OUTCOME_LABEL: Partial<Record<BackgroundTaskState, string>> = {
 };
 
 /**
- * A card's status words. A tool call that completed reported success, so it
- * reads "Completed". An agent card's "completed" is only its turn ending,
+ * A card's status words. A settled tool call is Idle. An agent card's "completed" is only its turn ending,
  * which says nothing about whether the work succeeded: it reads like a
  * child-work row ("Run finished"), so one word keeps one meaning in a list
  * that shows both.
@@ -91,13 +90,12 @@ export type WorkStatus =
   | 'cut-off';
 
 /**
- * One tone per status, so every successful end reads alike whichever row
- * shows it. An unconfirmed stop and a missing result are neutral: neither is
+ * One tone per status, regardless of row. An unconfirmed stop and a missing result are neutral: neither is
  * an outcome anyone observed.
  */
 const WORK_STATUS_TONE: Record<WorkStatus, SemanticTone> = {
   running: 'active',
-  completed: 'positive',
+  completed: 'neutral',
   failed: 'negative',
   interrupted: 'caution',
   'cut-off': 'caution',

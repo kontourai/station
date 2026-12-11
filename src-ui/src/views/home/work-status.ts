@@ -207,7 +207,7 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         rung: 'stopped',
         lane: 'finished',
         tone: 'neutral',
-        word: WORK_STATUS_WORDS.cutOff,
+        word: WORK_STATUS_WORDS.canceled,
         reason: item.failureNotice,
       };
     case 'Unanswerable':

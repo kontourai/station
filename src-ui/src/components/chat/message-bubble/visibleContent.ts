@@ -91,13 +91,13 @@ export function useHasVisibleTranscriptContent(
  */
 export function endedTurnMarker(
   msg: Pick<ChatMessage, 'turnEnded' | 'provenance'>,
-): 'No reply' | typeof WORK_STATUS_WORDS.cutOff | undefined {
+): 'No reply' | typeof WORK_STATUS_WORDS.canceled | undefined {
   const outcome =
     msg.turnEnded ??
     (isSupportedTurnProvenanceEnvelope(msg.provenance)
       ? msg.provenance.outcome
       : undefined);
-  if (outcome === 'aborted') return WORK_STATUS_WORDS.cutOff;
+  if (outcome === 'aborted') return WORK_STATUS_WORDS.canceled;
   return outcome === 'completed' ? 'No reply' : undefined;
 }
 
