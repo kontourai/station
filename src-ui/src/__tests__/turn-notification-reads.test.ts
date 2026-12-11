@@ -12,15 +12,16 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-const { markNotificationRead } = vi.hoisted(() => ({
+const { markNotificationRead, notificationFeed } = vi.hoisted(() => ({
   markNotificationRead: vi.fn(),
+  notificationFeed: [] as Notification[],
 }));
 vi.mock('@kontourai/station-sdk/notification-read', () => ({
   markNotificationRead,
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useNotificationsQuery: () => ({ data: [] }),
+  useNotificationsQuery: () => ({ data: notificationFeed }),
 }));
 
 import { act, renderHook } from '@testing-library/react';
@@ -101,6 +102,7 @@ beforeEach(() => {
   focused = true;
   principal = 'operator';
   readerBase = 'https://station.test';
+  notificationFeed.length = 0;
   vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
   markNotificationRead.mockReset().mockResolvedValue('read');
@@ -231,6 +233,19 @@ test('an alert opened before the reader loads is still read once it does', async
   await vi.dynamicImportSettled();
   expect(readIds()).toEqual(['n-early']);
   view.unmount();
+});
+
+test('the first input starts the reader and marks the notification for the visible chat', async () => {
+  notificationFeed.push(turnRecord('n-attended'));
+  const view = renderHook(() => useTurnNotificationReads());
+  try {
+    expect(readIds()).toEqual([]);
+    input();
+    await vi.dynamicImportSettled();
+    expect(readIds()).toEqual(['n-attended']);
+  } finally {
+    view.unmount();
+  }
 });
 
 test('a desktop alert click: the app navigates to the link and reads the record it names', async () => {
