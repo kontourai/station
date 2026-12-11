@@ -1,0 +1,7 @@
+{
+  "revision": "72a9f4300e430385ce3f90de3a06341b992a799b",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed both phone widths after #6142 replaced /stats with /usage. The test still verifies header clearance, suggestion popup height and hit testing, and the Platform badge. The unsent draft opens the exact Usage route with no chat selected and shows the phone Chats list with no open Usage tab.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

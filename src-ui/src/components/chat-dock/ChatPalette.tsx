@@ -126,10 +126,10 @@ export function ChatPalette({
       <CommandPalettePanel
         id={id}
         label="Open chat"
-        restoreFocusOnClose={false}
         onKeyDown={onKeyDown}
         bounds={bounds}
         coarsePointer={coarsePointer}
+        restoreFocusOnClose={false}
       >
         <div className="command-palette__input-row">
           <div className="command-palette__search-field">

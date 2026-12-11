@@ -208,6 +208,12 @@
 
     "tests/shell-safe-mode.spec.ts",
 
+    "src-server/services/plugins/plugin-operational-contributions.ts",
+
+    "src-server/services/chat-apps/chat-app-core.ts",
+
+    "src-server/services/chat-apps/chat-identity-links.ts",
+
     "src-ui/src/app-shell/RequiredSlotRenderRecovery.tsx",
 
     "src-ui/src/components/chat-dock/ChatDock.tsx",

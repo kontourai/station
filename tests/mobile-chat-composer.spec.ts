@@ -6902,12 +6902,20 @@ for (const width of [320, 431]) {
       }),
     ).toBe(true);
     await closeRunSetup(page);
-    await input.fill('/stats');
-    await expect(menu.getByText('Platform', { exact: true })).toBeVisible();
-    await menu.getByRole('option').click();
+    await input.fill('/usage');
+    const usage = menu.getByRole('option', { name: /^\/usage\b/ });
+    await expect(usage.getByText('Platform', { exact: true })).toBeVisible();
+    await usage.click();
+    await expect(page).toHaveURL(
+      (url) => url.pathname === '/usage' && !url.searchParams.has('chat'),
+    );
+    const main = page.getByRole('main');
     await expect(
-      page.getByText('Messages: 0. No usage recorded yet.', { exact: true }),
+      main.getByRole('region', { name: 'Chats', exact: true }),
     ).toBeVisible();
+    await expect(
+      main.getByRole('tabpanel', { name: 'Usage', exact: true }),
+    ).toHaveCount(0);
     await expect(page.getByText('No conversation ID available.')).toHaveCount(
       0,
     );

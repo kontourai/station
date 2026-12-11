@@ -76,7 +76,7 @@ export interface ResponsiveDialogSurfaceProps {
   /** Respect focus a child already took while mounting. */
   preserveInitialFocus?: boolean;
   returnFocusTarget?: HTMLElement | null;
-  /** The caller handles both dismissal and successful activation. */
+  /** Set false when the caller restores or hands off focus on close. */
   restoreFocusOnClose?: boolean;
   /** A compact composer popover can leave an already focused draft active. */
   preserveComposerFocus?: boolean;
